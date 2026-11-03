@@ -30,47 +30,6 @@ retained_builtin_swizzle_array_types_and_modes :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
 		}
 
-		// Reference: m3builtin_swizzle_nonconstant and m3builtin_swizzle_indices.
-		@(test)
-		retained_builtin_swizzle_checks_index_kind_and_count :: proc(t: ^testing.T) {
-			for no_indices in ([2]bool{false, true}) {
-				f: Retained_Builtin_Test
-				ok := retained_builtin_test_make(t, &f, "L(x)", .Identifier) if no_indices else retained_builtin_minmax_test_make(t, &f)
-				if !ok {retained_builtin_test_destroy(&f); return}
-				if no_indices {
-					universe, _ := artifact_scope(f.artifact, 0, .Universe)
-					if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {
-						retained_builtin_test_destroy(&f)
-						return
-					}
-					f.scope = universe
-				}
-				data := (^Retained_Checker_Data)(f.checker)
-				elem, _ := retained_typed_basic(f.artifact, .I32)
-				array, _ := artifact_array(f.artifact, elem, 3)
-				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = array})
-				if !no_indices {
-					_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = elem})
-				}
-				input := retained_builtin_test_input(&f)
-				messages: [1]diagnostic.Message
-				text: [192]u8
-				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
-				input.diagnostics = &sink
-				report: Uncovered_Report
-				result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Swizzle), &report)
-				if testing.expect_value(t, error, Error.None) {
-					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
-					if testing.expect_value(t, sink.message_count, 1) {
-						message := "Not enough 'swizzle' indices, 0 < 2" if no_indices else "Indices to 'swizzle' must be constant integers"
-						primary := source.Span{1, 0, 4} if no_indices else source.Span{1, 4, 5}
-						testing.expect_value(t, messages[0].message, message)
-						testing.expect_value(t, messages[0].primary, primary)
-					}
-				}
-				retained_builtin_test_destroy(&f)
-			}
-		}
 		input := retained_builtin_test_input(&f)
 		if example.hint {input.expected_type = hint}
 		report: Uncovered_Report
@@ -126,6 +85,48 @@ retained_builtin_swizzle_checks_index_bounds :: proc(t: ^testing.T) {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
 				testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+// Reference: m3builtin_swizzle_nonconstant and m3builtin_swizzle_indices.
+@(test)
+retained_builtin_swizzle_checks_index_kind_and_count :: proc(t: ^testing.T) {
+	for no_indices in ([2]bool{false, true}) {
+		f: Retained_Builtin_Test
+		ok := retained_builtin_test_make(t, &f, "L(x)", .Identifier) if no_indices else retained_builtin_minmax_test_make(t, &f)
+		if !ok {retained_builtin_test_destroy(&f); return}
+		if no_indices {
+			universe, _ := artifact_scope(f.artifact, 0, .Universe)
+			if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {
+				retained_builtin_test_destroy(&f)
+				return
+			}
+			f.scope = universe
+		}
+		data := (^Retained_Checker_Data)(f.checker)
+		elem, _ := retained_typed_basic(f.artifact, .I32)
+		array, _ := artifact_array(f.artifact, elem, 3)
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = array})
+		if !no_indices {
+			_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = elem})
+		}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Swizzle), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				message := "Not enough 'swizzle' indices, 0 < 2" if no_indices else "Indices to 'swizzle' must be constant integers"
+				primary := source.Span{1, 0, 4} if no_indices else source.Span{1, 4, 5}
+				testing.expect_value(t, messages[0].message, message)
+				testing.expect_value(t, messages[0].primary, primary)
 			}
 		}
 		retained_builtin_test_destroy(&f)
