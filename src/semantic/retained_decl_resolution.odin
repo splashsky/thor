@@ -120,6 +120,9 @@ retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_
 	declaration_input.scope = entry.declaring_scope
 	declaration_input.enclosing_procedure = entry.enclosing_procedure
 	declaration_input.context_availability = .Unknown
+	declaration_input.foreign_syntax = false
+	declaration_input.foreign_proc_declaration = 0
+	declaration_input.foreign_default_convention = ""
 	declaration_input.retention_owner = entry.collected.symbol
 	declaration_input.node = entry.collected.declaration
 	declaration_input.expected_type = 0

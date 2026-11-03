@@ -55,11 +55,16 @@ retained_field_tag :: proc(artifact: Artifact, symbol: Symbol_ID) -> (string, Er
 @(private="package", require_results)
 retained_field_tag_decode :: proc(input: Retained_Check_Input, id: syntax.Node_ID, report: ^Uncovered_Report) -> ([]u8, int, Error) {
 	if id == 0 {return nil, 0, .None}
+	return retained_string_node_decode(input, id, .Literal_Expression, report)
+}
+
+@(private="package", require_results)
+retained_string_node_decode :: proc(input: Retained_Check_Input, id: syntax.Node_ID, kind: syntax.Kind, report: ^Uncovered_Report) -> ([]u8, int, Error) {
 	uncovered := input
 	uncovered.node = id
 	node, error := syntax.node(input.tree, id)
 	if error != .None {return nil, 0, .Invalid_Value}
-	if node.kind != .Literal_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 ||
+	if node.kind != kind || u64(node.tokens.end) != u64(node.tokens.start) + 1 ||
 	   input.text_reader.decode == nil {return nil, 0, retained_uncovered_node(uncovered, report)}
 	token, token_error := syntax.token(input.tree, node.tokens.start)
 	view, view_error := source.view(input.snapshot)

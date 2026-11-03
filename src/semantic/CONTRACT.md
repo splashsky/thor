@@ -592,8 +592,10 @@ symbols in distinct, exclusive block scopes. `retained_proc_add` copies each
 name, rejects duplicate nonblank names across both scopes, and records the
 provided type and span; unnamed and blank entries may repeat.
 `retained_proc_type` completes a signature with no optional or diverging flags
-and an already selected default, Odin, contextless, C or cdecl convention. It
-normalizes the Odin default and the C/cdecl aliases. It accepts a final
+and an already selected convention. It normalizes the Odin default and the
+C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
+must validate target-specific conventions against the selected target first.
+It accepts a final
 variadic parameter represented as a slice; the optional zero-based variadic
 index is `-1` for non-variadic signatures. `#c_vararg` requires a variadic
 parameter and a non-Odin, non-contextless convention. Identity compares the
@@ -606,15 +608,30 @@ cancellation between calls. Legacy publication rejects retained procedures.
 
 The retained type resolver handles ordinary parameter and result declarations,
 including multiple names and shorthand single results. Earlier parameter names
-are in scope for subsequent parameter and result type expressions. The bare
-procedure spelling selects the ordinary Odin default; callers checking a
-foreign-block declaration with a different default must supply that context
-separately rather than use this resolution as its complete signature. Default parameters, non-final variadics, polymorphic parameters, procedure
-flags, and other convention spellings remain uncovered. `procedure_variadic`
+are in scope for subsequent parameter and result type expressions. Explicit
+conventions use the text reader when their literal requires decoding. The
+selected target controls `system` and the architecture restrictions for
+stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
+uncovered. Bare procedures outside foreign syntax use the Odin default.
+Default parameters, non-final variadics, polymorphic parameters and procedure
+flags remain uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
 Call consumers must distinguish variadic and C-vararg signatures from fixed
 signatures; this query allocates and retains nothing.
+
+`Retained_Check_Input.foreign_syntax` is supplied by the declaration owner for
+syntax parsed in a foreign block. Its omitted procedure conventions default to
+C. For a foreign procedure declaration, `foreign_proc_declaration` identifies
+that declaration's `Procedure_Type` node in the input tree, and
+`foreign_default_convention` is the decoded block attribute or empty for C.
+That attribute applies to the identified procedure, not nested procedure types
+or foreign variables; explicit syntax takes precedence. The caller validates
+the foreign block and attribute, supplies these fields for the appropriate
+tree only, and clears them for unrelated declarations. A nonzero declaration
+node requires foreign syntax, and a nonempty default requires that node. The
+string is borrowed only for the call. Foreign collection must provide this
+provenance; it is not inferred from source names.
 
 The package-private retained enum constructors use an initially empty,
 exclusive block scope and an explicitly supplied target description.

@@ -51,6 +51,10 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	case "", "odin":
 	case "contextless": normalized = "contextless"
 	case "c", "cdecl": normalized = "cdecl"
+	case "std", "stdcall": normalized = "stdcall"
+	case "fast", "fastcall": normalized = "fastcall"
+	case "none", "naked", "win64", "sysv", "preserve/none", "preserve/most", "preserve/all":
+		normalized = convention
 	case: return 0, .Invalid_Value
 	}
 	for info in data.types {

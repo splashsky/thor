@@ -89,6 +89,8 @@ generated fields. Other field and layout tags remain separate work.
 Procedure identity includes its signature and relevant convention and flags.
 Final variadic parameters retain their element as a slice plus explicit
 variadic and C-vararg flags; call checking consumes `procedure_variadic`.
+Foreign syntax provenance supplies the C default, while the foreign-block
+attribute overrides only the explicitly identified declared procedure.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
 queries consume the driver-supplied `target.Description` and its basic layout

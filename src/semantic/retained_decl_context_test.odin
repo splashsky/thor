@@ -100,6 +100,15 @@ retained_declarations_restore_their_procedure_context :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_register_lexical_declaration(checker, file, outer_decl, outer_proc), Error.None)
 	testing.expect_value(t, retained_register_lexical_declaration(checker, file, outer_decl, inner_proc), Error.Invalid_Value)
 	data := (^Retained_Checker_Data)(checker)
+	foreign_input := input
+	foreign_input.foreign_syntax = true
+	foreign_input.foreign_proc_declaration = 2
+	foreign_input.foreign_default_convention = "contextless"
+	ordinary_input, ordinary_error := retained_declaration_input(foreign_input, data.declarations[0], files[0], &report)
+	testing.expect_value(t, ordinary_error, Error.None)
+	testing.expect(t, !ordinary_input.foreign_syntax)
+	testing.expect_value(t, ordinary_input.foreign_proc_declaration, syntax.Node_ID(0))
+	testing.expect_value(t, ordinary_input.foreign_default_convention, "")
 	for expectation in ([?]struct {index: int, scope: Scope_ID, procedure: Type_ID}{
 		{0, file, 0}, {1, outer, outer_proc}, {3, inner, inner_proc},
 	}) {

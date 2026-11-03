@@ -23,6 +23,9 @@ Retained_Check_Input :: struct {
 	enclosing_procedure: Type_ID,
 	runtime_scope: Scope_ID,
 	context_availability: Retained_Context_Availability,
+	foreign_syntax: bool,
+	foreign_proc_declaration: syntax.Node_ID,
+	foreign_default_convention: string,
 }
 
 Builtin_Uncovered :: struct {
@@ -49,6 +52,14 @@ retained_check_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) {return {}, .Invalid_Scope}
 	if input.retention_owner != 0 && u64(input.retention_owner) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	if input.expected_type != 0 && u64(input.expected_type) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+	if !input.foreign_syntax && (input.foreign_proc_declaration != 0 || len(input.foreign_default_convention) != 0) {
+		return {}, .Invalid_Value
+	}
+	if input.foreign_proc_declaration == 0 && len(input.foreign_default_convention) != 0 {return {}, .Invalid_Value}
+	if input.foreign_proc_declaration != 0 {
+		foreign_node, foreign_error := syntax.node(input.tree, input.foreign_proc_declaration)
+		if foreign_error != .None || foreign_node.kind != .Procedure_Type {return {}, .Invalid_Value}
+	}
 	if input.enclosing_procedure != 0 {
 		if u64(input.enclosing_procedure) > u64(len(artifact.types)) {return {}, .Invalid_Type}
 		signature := artifact.types[int(input.enclosing_procedure) - 1]

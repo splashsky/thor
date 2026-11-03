@@ -498,22 +498,25 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if part_node_error != .None {return 0, .Invalid_Value}
 			convention := ""
 			if part_node.kind == .Calling_Convention {
-				if part_node.span.end < part_node.span.start || part_node.span.end > u64(len(view.text)) {return 0, .Invalid_Value}
-				written := view.text[int(part_node.span.start):int(part_node.span.end)]
-				switch written {
-				case "\"odin\"": convention = "odin"
-				case "\"contextless\"": convention = "contextless"
-				case "\"c\"": convention = "c"
-				case "\"cdecl\"": convention = "cdecl"
-				case:
-					uncovered := input
-					uncovered.node = part
-					return 0, retained_uncovered_node(uncovered, report)
-				}
+				written_convention, convention_error := retained_proc_written_convention(input, part, report)
+				if convention_error != .None {return 0, convention_error}
+				convention = written_convention
 				part, part_error = syntax.next_sibling(input.tree, part)
 				if part_error != .None || part == 0 {return 0, .Invalid_Value}
 				part_node, part_node_error = syntax.node(input.tree, part)
 				if part_node_error != .None {return 0, .Invalid_Value}
+			} else if input.foreign_syntax {
+				convention = "cdecl"
+				if current == input.foreign_proc_declaration && len(input.foreign_default_convention) != 0 {
+					default_convention, convention_error := retained_proc_convention(input.foreign_default_convention, input.description)
+					if convention_error == .Invalid_Value || convention_error == .Invalid_Kind {
+						uncovered := input
+						uncovered.node = current
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					if convention_error != .None {return 0, convention_error}
+					convention = default_convention
+				}
 			}
 			if part_node.kind != .Parameter_List {return 0, .Invalid_Value}
 			after, after_error := syntax.next_sibling(input.tree, part)
