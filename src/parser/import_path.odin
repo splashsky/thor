@@ -3,6 +3,7 @@ package parser
 import "core:mem"
 
 import "../diagnostic"
+import "../source"
 
 Import_Path_Error :: enum {None, Invalid, Missing_Collection}
 
@@ -88,6 +89,13 @@ descent_import_path :: proc(state: ^Descent, start, end, path_position: int, has
 		} else {
 			path = descent_spelling(state, path_position)
 		}
+	} else {
+		kind := state.tokens[path_position].kind
+		if kind != .Integer && kind != .Float && kind != .Imaginary && kind != .Rune {
+			token := state.tokens[path_position]
+			point := source.Span{token.span.file, token.span.start, token.span.start}
+			descent_message(state, point, []string{"Syntax Error: Invalid token literal"}, deferred = deferred)
+		}
 	}
 	normalized, invalid, path_error := normalize_import_path(path)
 	if path_error == .None {
@@ -121,7 +129,18 @@ descent_import_path :: proc(state: ^Descent, start, end, path_position: int, has
 	}
 	span := state.tokens[start].span
 	if end > start {span.end = state.tokens[end - 1].span.end}
-	if !has_path {span.end = state.tokens[path_position].span.end}
+	if !has_path {
+		token := state.tokens[path_position]
+		span.end = token.span.end
+		if token.synthetic {
+			view, error := source.view(state.snapshot)
+			if error == .None && token.span.start < u64(len(view.text)) && view.text[int(token.span.start)] == '\n' {
+				span.end = token.span.start + 1
+			} else {
+				span.end = span.start
+			}
+		}
+	}
 	if path_error == .Missing_Collection {
 		parts := [?]string{"Syntax Error: Expected a collection name"}
 		descent_message(state, span, parts[:], deferred = deferred)

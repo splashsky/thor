@@ -134,6 +134,9 @@ whole-file parsing. Foreign and conditional import-path findings are suppressed
 when a fatal parse error stops file declaration setup. Invalid-path diagnostics
 interpolate only the portion before the first NUL, while validation still examines
 the entire decoded spelling.
+An expected import path that is not a literal also reports the invalid-token
+literal at that token; a synthetic newline ends the invalid-path span on the
+following line.
 
 The `using import` finding points at the written import name, or at the next
 token when the name is omitted, including a path literal or malformed path.
