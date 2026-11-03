@@ -106,6 +106,19 @@ descent_assignment :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package", require_results)
+descent_count_text :: proc "contextless" (value: int, storage: ^[24]u8) -> string {
+	at := len(storage^)
+	n := value
+	for {
+		at -= 1
+		storage[at] = u8(n % 10) + '0'
+		n /= 10
+		if n == 0 {break}
+	}
+	return string(storage[at:])
+}
+
+@(private="package", require_results)
 descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 	start := state.position
 	left, left_count := descent_expression_list(state, true, lhs = true)
@@ -139,6 +152,21 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 				descent_error(state, state.position, "Syntax Error: All constant declarations must be defined")
 			} else if value_count == 0 {
 				descent_error(state, state.position, "Syntax Error: Expected an expression for this declaration")
+			}
+			if file_scope && values != 0 && value_count != left_count {
+				first_value := state.nodes[values - 1].first
+				if first_value != 0 {
+					node := state.nodes[first_value - 1]
+					span := state.tokens[node.start].span
+					if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+					left_text, value_text: [24]u8
+					parts := [?]string{
+						"Syntax Error: Expected ", descent_count_text(left_count, &left_text),
+						" expressions on the right hand side, got ", descent_count_text(value_count, &value_text),
+						" \n\tNote: Global declarations do not allow for multi-valued expressions",
+					}
+					descent_message(state, span, parts[:])
+				}
 			}
 		} else if type_node == 0 {
 			descent_error(state, state.position, "Syntax Error: Missing variable type or initialization")

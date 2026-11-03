@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "recursive_global_value_counts",
+      "category": "package_loading",
+      "path": "cases/recursive_global_value_counts",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected 1 expressions on the right hand side, got 2"
+    },
+    {
+      "id": "recursive_global_value_counts_json",
+      "category": "package_loading",
+      "path": "cases/recursive_global_value_counts_json",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected 2 expressions on the right hand side, got 3"
+    },
+    {
       "id": "recursive_statement_expression_starters",
       "category": "package_loading",
       "path": "cases/recursive_statement_expression_starters",
