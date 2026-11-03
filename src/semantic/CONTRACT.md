@@ -969,16 +969,29 @@ Call dispatch routes a direct `#config` directive by its parsed name to
 directive calls remain uncovered. Ordinary call dispatch checks the callee
 without a result-type hint. A resolved builtin
 operand is routed by its stored ID to `check_retained_builtin` with the original
-call input; argument checking belongs to that builtin. An invalid callee fails
-closed because argument checking can add reference recovery diagnostics. A
+call input; argument checking belongs to that builtin. The package-private
+`retained_check_builtin_callee` uses the resolved builtin symbol to diagnose
+the replaced `expand_to_tuple` spelling before dispatch. It borrows the input
+and argument list, records no diagnostic for mixed named and positional
+arguments, and fails closed when the resolved identity or required sink is
+absent, or when the callee is not an identifier, selector, parenthesized form,
+or a constant `when` whose two branches have such forms. It propagates syntax,
+symbol and diagnostic failures. An invalid callee
+fails closed because argument checking can add reference recovery diagnostics. A
 value or variable with a retained, non-variadic contextless, C or Odin
 procedure type can be called with the exact number of positional and named
-arguments and zero or one results. Named arguments follow positional arguments, name distinct
+arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion.
-The result is a value of the sole result type, or no-value for a void procedure.
+One positional argument may supply all parameters as a multiple-result tuple;
+its elements must have identical parameter types in order.
+The result is no-value for a void procedure, or a value with the plain result
+type or artifact-owned named tuple from `procedure_result_type`. A tuple denotes
+multiple result values, not a scalar; consumers must account for its arity.
+Binary expressions and runtime/compile-time conditional branches fail closed
+on tuple-valued operands rather than treating them as single values.
 Arity mismatches, invalid or spread arguments, unsupported conversions,
-polymorphism and multiple results fail closed. Odin-convention calls require
+polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
 proven available context and a resolved injected runtime `Context` type;
 unknown or unavailable context fails closed. This expression
 result alone does not establish call effects, dependencies or liveness roots.
@@ -1071,6 +1084,12 @@ defaulting allocates a fresh basic type in a writable artifact, while an
 unchanged result allocates nothing. Invalid handles and allocation failures
 propagate as errors. It borrows no storage after return, performs no I/O, and
 has deterministic results modulo the artifact's handle allocation order.
+
+`retained_operand_is_tuple(artifact, operand)` checks whether the operand's
+direct type handle denotes a tuple; a zero type is not a tuple. It borrows
+both inputs only for the call, allocates nothing, and propagates invalid
+nonzero type or artifact handles. It does not unwrap named types or emit
+diagnostics.
 
 `retained_convert_to_typed(input, operand, destination)` accepts a valid
 value operand, an artifact-scoped destination and an explicit valid target

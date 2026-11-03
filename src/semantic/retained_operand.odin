@@ -15,6 +15,14 @@ Retained_Value_Class :: enum {
 	Pointer,
 }
 
+@(private="package", require_results)
+retained_operand_is_tuple :: proc(artifact: Artifact, operand: Retained_Operand) -> (bool, Error) {
+	if operand.type == 0 {return false, .None}
+	info, error := type_info(artifact, operand.type)
+	if error != .None {return false, error}
+	return info.kind == .Tuple, .None
+}
+
 @(private="package")
 retained_basic_spelling :: proc "contextless" (basic: Retained_Basic) -> string {
 	#partial switch basic.untyped {

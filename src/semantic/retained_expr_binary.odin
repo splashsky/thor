@@ -156,6 +156,12 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if is_comparison {right_input.expected_type = 0}
 	right, right_check_error := check_retained_expression(right_input, report)
 	if right_check_error != .None {return {}, right_check_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	left_tuple, left_tuple_error := retained_operand_is_tuple(data.artifact, left)
+	right_tuple, right_tuple_error := retained_operand_is_tuple(data.artifact, right)
+	if left_tuple_error != .None {return {}, left_tuple_error}
+	if right_tuple_error != .None {return {}, right_tuple_error}
+	if left_tuple || right_tuple {return retained_expr_uncovered(input, report)}
 	if left.mode == .Invalid || right.mode == .Invalid {
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
@@ -163,7 +169,6 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group {
 		return retained_expr_uncovered(input, report)
 	}
-	data := (^Retained_Checker_Data)(input.checker)
 	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
 	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
 	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}

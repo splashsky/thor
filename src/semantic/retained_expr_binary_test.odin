@@ -147,57 +147,57 @@ retained_binary_constants_and_zero_division :: proc(t: ^testing.T) {
 			testing.expect_value(t, value.components[0].text, example.value)
 		}
 	}
+}
 
-	// Reference: m3expr_shift_negative.
-	@(test)
-	retained_binary_negative_shift_reports_operand :: proc(t: ^testing.T) {
-		snapshot, snapshot_error := source.create_snapshot(1, "input", "1 << -1", context.allocator)
-		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
-		defer source.destroy_snapshot(&snapshot)
-		tokens := [5]syntax.Token{
-			{kind = .Integer, span = {1, 0, 1}},
-			{kind = .Shift_Left, span = {1, 2, 4}, origin = 1},
-			{kind = .Subtract, span = {1, 5, 6}, origin = 2},
-			{kind = .Integer, span = {1, 6, 7}, origin = 3},
-			{kind = .EOF, span = {1, 7, 7}, origin = 4},
-		}
-		nodes := [7]syntax.Node{
-			{kind = .File, span = {1, 0, 7}, tokens = {0, 5}},
-			{kind = .Binary_Expression, parent = 1, span = {1, 0, 7}, tokens = {0, 4}},
-			{kind = .Literal_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-			{kind = .Operator, parent = 2, span = {1, 2, 4}, tokens = {1, 2}},
-			{kind = .Unary_Expression, parent = 2, span = {1, 5, 7}, tokens = {2, 4}},
-			{kind = .Operator, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
-			{kind = .Literal_Expression, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
-		}
-		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
-		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-		defer syntax.destroy_tree(&tree)
-		artifact, artifact_error := create_artifact(context.allocator)
-		if !testing.expect_value(t, artifact_error, Error.None) {return}
-		defer destroy_artifact(&artifact)
-		scope, _ := artifact_scope(artifact, 0, .Package)
-		checker, checker_error := create_retained_checker(artifact, context.allocator)
-		if !testing.expect_value(t, checker_error, Error.None) {return}
-		defer destroy_retained_checker(&checker)
-		digits := [?]u8{1}
-		number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
-		numbers := Retained_Binary_Test_Numbers{number, number}
-		messages: [1]diagnostic.Message
-		text: [128]u8
-		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
-		input := Retained_Check_Input{
-			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-			description = target.windows_amd64(), diagnostics = &sink,
-			number_reader = {user_data = &numbers, decode = retained_binary_test_number}, scratch = context.allocator,
-		}
-		report: Uncovered_Report
-		operand, error := check_retained_expression(input, &report)
-		testing.expect_value(t, error, Error.None)
-		testing.expect_value(t, report.node_total, u64(0))
-		testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
-		if !testing.expect_value(t, sink.message_count, 1) {return}
-		testing.expect_value(t, messages[0].message, "Shift amount '-1' cannot be negative")
-		testing.expect_value(t, messages[0].primary, source.Span{1, 5, 7})
+// Reference: m3expr_shift_negative.
+@(test)
+retained_binary_negative_shift_reports_operand :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "1 << -1", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [5]syntax.Token{
+		{kind = .Integer, span = {1, 0, 1}},
+		{kind = .Shift_Left, span = {1, 2, 4}, origin = 1},
+		{kind = .Subtract, span = {1, 5, 6}, origin = 2},
+		{kind = .Integer, span = {1, 6, 7}, origin = 3},
+		{kind = .EOF, span = {1, 7, 7}, origin = 4},
 	}
+	nodes := [7]syntax.Node{
+		{kind = .File, span = {1, 0, 7}, tokens = {0, 5}},
+		{kind = .Binary_Expression, parent = 1, span = {1, 0, 7}, tokens = {0, 4}},
+		{kind = .Literal_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Operator, parent = 2, span = {1, 2, 4}, tokens = {1, 2}},
+		{kind = .Unary_Expression, parent = 2, span = {1, 5, 7}, tokens = {2, 4}},
+		{kind = .Operator, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Literal_Expression, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	digits := [?]u8{1}
+	number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
+	numbers := Retained_Binary_Test_Numbers{number, number}
+	messages: [1]diagnostic.Message
+	text: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), diagnostics = &sink,
+		number_reader = {user_data = &numbers, decode = retained_binary_test_number}, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	operand, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, report.node_total, u64(0))
+	testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
+	if !testing.expect_value(t, sink.message_count, 1) {return}
+	testing.expect_value(t, messages[0].message, "Shift amount '-1' cannot be negative")
+	testing.expect_value(t, messages[0].primary, source.Span{1, 5, 7})
 }

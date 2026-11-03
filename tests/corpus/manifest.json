@@ -1,6 +1,55 @@
 {
   "cases": [
     {
+      "id": "m3expr_expand_alias_when",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_expand_alias_when",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'expand_to_tuple' has been replaced with 'expand_values'",
+      "diagnostic_position": {"offset": 36, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_expand_alias_autocast",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_expand_alias_autocast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_expand_alias_mixed",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_expand_alias_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {"offset": 55, "line": 4, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_multi_return_single",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_multi_return_single",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {"offset": 115, "line": 8, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_multi_return_calls",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_multi_return_calls",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3_retained_tuple_values",
       "category": "type_acceptance",
       "path": "cases/m3_retained_tuple_values",
@@ -58,6 +107,17 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Redeclaration of 'b' in this scope"
+    },
+    {
+      "id": "m3expr_expand_alias_parenthesized",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_expand_alias_parenthesized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'expand_to_tuple' has been replaced with 'expand_values'",
+      "diagnostic_position": {"offset": 36, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
     },
     {
       "id": "m3expr_context",

@@ -118,7 +118,7 @@ retained_named_procedure_arguments :: proc(t: ^testing.T) {
 	}
 }
 
-// Reference: m3expr_procedure_calls.
+// Reference: m3expr_procedure_calls and m3expr_multi_return_calls.
 @(test)
 retained_simple_procedure_calls :: proc(t: ^testing.T) {
 	for example in ([?]struct {
@@ -137,7 +137,7 @@ retained_simple_procedure_calls :: proc(t: ^testing.T) {
 		{"f()", 0, 1, false, false, false, "contextless", true, .Value},
 		{"f()", 0, 1, false, false, false, "c", true, .Value},
 		{"f()", 0, 0, false, false, false, "contextless", true, .No_Value},
-		{"f()", 0, 2, false, false, false, "contextless", false, .Invalid},
+		{"f()", 0, 2, false, false, false, "contextless", true, .Value},
 		{"f(y)", 1, 1, true, false, false, "contextless", false, .Invalid},
 		{"f()", 1, 1, false, false, false, "contextless", false, .Invalid},
 		{"f()", 0, 1, false, false, false, "odin", false, .Invalid},
@@ -163,8 +163,13 @@ retained_simple_procedure_calls :: proc(t: ^testing.T) {
 		for _ in 0..<example.parameters {
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "x", parameter_type, {}), Error.None)
 		}
-		for _ in 0..<example.results {
-			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
+		for i in 0..<example.results {
+			name, result_type := "", integer
+			if example.results == 2 {
+				name = "first" if i == 0 else "second"
+				if i == 1 {result_type = boolean}
+			}
+			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, name, result_type, {}), Error.None)
 		}
 		procedure, procedure_error := retained_proc_type(f.artifact, params, results, example.convention)
 		if !testing.expect_value(t, procedure_error, Error.None) {
@@ -193,7 +198,21 @@ retained_simple_procedure_calls :: proc(t: ^testing.T) {
 		if example.covered {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.mode, example.mode)
-			if example.mode == .Value {testing.expect_value(t, result.type, integer)}
+			if example.mode == .Value && example.results == 1 {testing.expect_value(t, result.type, integer)}
+			if example.results == 2 {
+				count, count_error := tuple_count(f.artifact, result.type)
+				testing.expect_value(t, count_error, Error.None)
+				testing.expect_value(t, count, 2)
+				for index in 0..<count {
+					element, element_error := tuple_element(f.artifact, result.type, index)
+					testing.expect_value(t, element_error, Error.None)
+					testing.expect_value(t, element, integer if index == 0 else boolean)
+					name: [6]u8
+					length, name_error := tuple_element_name(f.artifact, result.type, index, name[:])
+					testing.expect_value(t, name_error, Error.None)
+					testing.expect_value(t, string(name[:length]), "first" if index == 0 else "second")
+				}
+			}
 			testing.expect_value(t, result.provenance.id, syntax.Node_ID(2))
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)

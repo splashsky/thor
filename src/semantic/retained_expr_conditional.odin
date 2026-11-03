@@ -81,6 +81,9 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		branch.node = chosen
 		operand, branch_error := check_retained_expression(branch, report)
 		if branch_error != .None {return {}, branch_error}
+		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
+		if tuple_error != .None {return {}, tuple_error}
+		if is_tuple {return retained_expr_uncovered(input, report)}
 		operand.provenance = {input.node, node.span}
 		return operand, .None
 	}
@@ -103,6 +106,11 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 	right_input.node = children[4]
 	right, right_error := check_retained_expression(right_input, report)
 	if right_error != .None {return {}, right_error}
+	left_tuple, left_tuple_error := retained_operand_is_tuple(data.artifact, left)
+	right_tuple, right_tuple_error := retained_operand_is_tuple(data.artifact, right)
+	if left_tuple_error != .None {return {}, left_tuple_error}
+	if right_tuple_error != .None {return {}, right_tuple_error}
+	if left_tuple || right_tuple {return retained_expr_uncovered(input, report)}
 	if left.mode == .Invalid || right.mode == .Invalid {
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}

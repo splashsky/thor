@@ -47,6 +47,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	}
 	if callee.mode == .Builtin {
 		if callee.builtin == 0 {return {}, .Invalid_Value}
+		if callee_error := retained_check_builtin_callee(input, report, callee, args_id); callee_error != .None {
+			return {}, callee_error
+		}
 		return check_retained_builtin(input, callee.builtin, report)
 	}
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
@@ -70,16 +73,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	} else if convention != "contextless" && convention != "cdecl" {
 		return retained_expr_uncovered(input, report)
 	}
-	parameter_count, result_count := 0, 0
-	result_type: Type_ID
+	parameter_count := 0
 	for symbol in artifact.symbols {
 		if symbol.scope == info.params {parameter_count += 1}
-		if symbol.scope == info.results {
-			result_count += 1
-			result_type = symbol.type
-		}
 	}
-	if result_count > 1 {return retained_expr_uncovered(input, report)}
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, .Invalid_Value}
 	count := 0
@@ -93,7 +90,12 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		current, argument_error = syntax.next_sibling(input.tree, current)
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
-	if count != parameter_count {return retained_expr_uncovered(input, report)}
+	if count != parameter_count {
+		if count == 1 && parameter_count > 1 {
+			return retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)
+		}
+		return retained_expr_uncovered(input, report)
+	}
 	Prepared_Argument :: struct {
 		node: syntax.Node_ID,
 		parameter: Symbol_ID,
@@ -182,9 +184,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if equal_error != .None {return {}, equal_error}
 		if !equal {return retained_expr_uncovered(input, report)}
 	}
-	if result_count == 0 {
+	result_type, result_error := procedure_result_type(checker.artifact, callee.type)
+	if result_error != .None {return {}, result_error}
+	if result_type == 0 {
 		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
 	}
-	if result_type == 0 {return {}, .Invalid_Type}
 	return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }
