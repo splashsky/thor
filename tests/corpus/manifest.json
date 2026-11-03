@@ -1,6 +1,138 @@
 {
   "cases": [
     {
+      "id": "m3_entry_missing",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undefined entry point procedure 'main'"
+    },
+    {
+      "id": "m3_entry_non_main_file",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_non_main_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_entry_wrong_parameter",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_wrong_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc(int)",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_entry_wrong_result",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_wrong_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc() -> int"
+    },
+    {
+      "id": "m3_entry_variable",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'main' is reserved as the entry point procedure"
+    },
+    {
+      "id": "m3_entry_no_entry_flag",
+      "category": "checker_entry",
+      "path": "cases/m3_entry_no_entry_flag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_cycle_constant_self",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_constant_self",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `a`"
+    },
+    {
+      "id": "m3_cycle_constant_indirect",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_constant_indirect",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `a`"
+    },
+    {
+      "id": "m3_cycle_alias",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`"
+    },
+    {
+      "id": "m3_cycle_struct_value",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_struct_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`"
+    },
+    {
+      "id": "m3_cycle_struct_pointer",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_struct_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_cycle_struct_slice",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_struct_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_cycle_init_mutual",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_init_mutual",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `a`"
+    },
+    {
+      "id": "m3_cycle_init_forward_run",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_init_forward_run",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-vet", "-strict-style", "-warnings-as-errors"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_cycle_const_forward",
+      "category": "checker_cycles",
+      "path": "cases/m3_cycle_const_forward",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
       "id": "m3_import_selector",
       "category": "checker_imports",
       "path": "cases/m3_import_selector",
