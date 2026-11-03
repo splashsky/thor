@@ -1,7 +1,37 @@
 package semantic
 
 import "../target"
+import "core:mem"
 import "core:testing"
+
+@(private="package")
+retained_poison_free :: proc(data: rawptr, mode: mem.Allocator_Mode, size, alignment: int, old_memory: rawptr, old_size: int, loc := #caller_location) -> ([]byte, mem.Allocator_Error) {
+	backing := (^mem.Allocator)(data)
+	if mode == .Free && old_memory != nil {
+		bytes := ([^]byte)(old_memory)
+		for i in 0..<old_size {bytes[i] = 0xff}
+	}
+	return backing.procedure(backing.data, mode, size, alignment, old_memory, old_size, loc)
+}
+
+@(test)
+retained_enum_copies_name_before_releasing_scratch :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	base, _ := retained_typed_basic(artifact, .U8)
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	description := target.windows_amd64()
+	enum_type, _ := retained_enum_type(artifact, scope, base, description)
+	backing := context.allocator
+	scratch := mem.Allocator{retained_poison_free, &backing}
+	symbol, add_error := retained_enum_add(artifact, enum_type, 0, "Alpha", exact_test_int("1"), false, {}, description, scratch)
+	if !testing.expect_value(t, add_error, Error.None) {return}
+	testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+	found, lookup_error := retained_enum_member(artifact, enum_type, "Alpha")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, symbol)
+}
 
 @(test)
 retained_enum_identity_and_exact_members :: proc(t: ^testing.T) {

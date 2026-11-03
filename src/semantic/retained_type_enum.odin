@@ -117,9 +117,9 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 	if !blank {
 		name_copy = make([]u8, len(name), scratch)
 		if name_copy == nil {return 0, .Allocation_Failed}
-		defer delete(name_copy, scratch)
 		copy(name_copy, name)
 	}
+	defer if name_copy != nil {delete(name_copy, scratch)}
 	if len(name_copy) > max(int) - len(text) {return 0, .Too_Large}
 	pool_extra := len(text) + len(name_copy)
 	if u64(len(data.pool)) + u64(pool_extra) > u64(max(u32)) ||
