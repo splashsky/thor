@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3stmt_blank_scalar_invalid",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_scalar_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 62, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_blank_scalar_list",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_scalar_list",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_forward_tuple",
       "category": "checker_statements",
       "path": "cases/m3stmt_forward_tuple",

@@ -2851,8 +2851,10 @@ side and applies the assignment checker without evaluating `_` as a value.
 It preserves a right-hand-side diagnostic without adding a duplicate. A single
 call returning a tuple can supply a matching list of two or more blank targets
 when its elements are typed and non-tuple; each element is checked as a blank
-assignment. Other targets, compound assignments, other multiple-operand forms,
-optional values, and unsupported calls remain uncovered. Scalar blank
+assignment. Matching lists of multiple scalar expressions are checked in
+expression order before their corresponding blank assignments. Other targets,
+compound assignments, other multiple-operand forms, optional values, and
+unsupported calls remain uncovered. Scalar blank
 assignments and initialized local declarations accept single-valued literal,
 identifier, unary and binary expressions, including parentheses around them.
 
