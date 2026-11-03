@@ -1,6 +1,47 @@
 {
   "cases": [
     {
+      "id": "m3stmt_block_local_vet_tag",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_block_local_vet_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'value' declared but not used",
+      "diagnostic_position": {"offset": 81, "line": 5, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_block_local_constant_order",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_block_local_constant_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: value",
+      "diagnostic_position": {"offset": 89, "line": 5, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_block_local",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_block_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_block_local_vet",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_block_local_vet",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-vet-unused-variables"],
+      "diagnostic_contains": "'value' declared but not used",
+      "diagnostic_position": {"offset": 53, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_return_block",
       "category": "checker_statements",
       "path": "cases/m3stmt_return_block",

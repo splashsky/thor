@@ -126,6 +126,10 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if name == "_" {return .None}
 	type := destination if destination != 0 else assigned.type
 	if type == 0 {return .Invalid_Type}
+	basic, basic_error := retained_underlying_basic(data.artifact, type)
+	if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+	if basic_error != .None {return basic_error}
+	if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
 	_, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
 	return symbol_error
 }

@@ -83,6 +83,130 @@ retained_local_variable_checks_initializer_and_binds_name :: proc(t: ^testing.T)
 }
 
 @(test)
+retained_block_preflights_local_constants_and_vet :: proc(t: ^testing.T) {
+	for example in ([?]struct {constant, vet: bool, error: Error}{
+		{false, false, .None},
+		{true, false, .Uncovered_Construct},
+		{false, true, .Uncovered_Construct},
+	}) {
+		text := "{x:=1;y::1}" if example.constant else "{x:=1;y:=1}"
+		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [12]syntax.Token{
+			{kind = .Open_Brace, span = {1, 0, 1}},
+			{kind = .Identifier, span = {1, 1, 2}, origin = 1},
+			{kind = .Colon, span = {1, 2, 3}, origin = 2},
+			{kind = .Assign, span = {1, 3, 4}, origin = 3},
+			{kind = .Integer, span = {1, 4, 5}, origin = 4},
+			{kind = .Semicolon, span = {1, 5, 6}, origin = 5},
+			{kind = .Identifier, span = {1, 6, 7}, origin = 6},
+			{kind = .Colon, span = {1, 7, 8}, origin = 7},
+			{kind = .Assign, span = {1, 8, 9}, origin = 8},
+			{kind = .Integer, span = {1, 9, 10}, origin = 9},
+			{kind = .Close_Brace, span = {1, 10, 11}, origin = 10},
+			{kind = .EOF, span = {1, 11, 11}, origin = 11},
+		}
+		if example.constant {tokens[8].kind = .Colon}
+		nodes := [16]syntax.Node{
+			{kind = .File, span = {1, 0, 11}, tokens = {0, 12}},
+			{kind = .Block_Statement, parent = 1, span = {1, 0, 11}, tokens = {0, 11}},
+			{kind = .Local_Declaration, parent = 2, span = {1, 1, 5}, tokens = {1, 5}},
+			{kind = .Name_List, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+			{kind = .Name, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
+			{kind = .Operator, parent = 3, span = {1, 2, 3}, tokens = {2, 3}},
+			{kind = .Operator, parent = 3, span = {1, 3, 4}, tokens = {3, 4}},
+			{kind = .Expression_List, parent = 3, span = {1, 4, 5}, tokens = {4, 5}},
+			{kind = .Literal_Expression, parent = 8, span = {1, 4, 5}, tokens = {4, 5}},
+			{kind = .Local_Declaration, parent = 2, span = {1, 6, 10}, tokens = {6, 10}},
+			{kind = .Name_List, parent = 10, span = {1, 6, 7}, tokens = {6, 7}},
+			{kind = .Name, parent = 11, span = {1, 6, 7}, tokens = {6, 7}},
+			{kind = .Operator, parent = 10, span = {1, 7, 8}, tokens = {7, 8}},
+			{kind = .Operator, parent = 10, span = {1, 8, 9}, tokens = {8, 9}},
+			{kind = .Expression_List, parent = 10, span = {1, 9, 10}, tokens = {9, 10}},
+			{kind = .Literal_Expression, parent = 15, span = {1, 9, 10}, tokens = {9, 10}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		scope, _ := artifact_scope(artifact, 0, .Procedure)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		digits := [1]u8{1}
+		number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(),
+			number_reader = {user_data = &number, decode = retained_literal_test_operand_number},
+			scratch = context.allocator,
+		}
+		if example.vet {input.options.vet = {.Unused_Variables}}
+		report: Uncovered_Report
+		testing.expect_value(t, check_retained_statement(input, &report), example.error)
+		data := (^Artifact_Data)(artifact)
+		if example.error == .None {
+			testing.expect_value(t, len(data.symbols), 2)
+			testing.expect_value(t, data.symbols[0].scope, data.symbols[1].scope)
+			testing.expect_value(t, data.scopes[int(data.symbols[0].scope) - 1].parent, scope)
+		} else {
+			testing.expect_value(t, len(data.symbols), 0)
+			testing.expect_value(t, report.node_counts[int(syntax.Kind.Local_Declaration)], u64(1))
+		}
+	}
+}
+
+@(test)
+retained_block_with_file_tag_does_not_assume_vet_policy :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "#+vet\n{x:=1}", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [8]syntax.Token{
+		{kind = .File_Tag, span = {1, 0, 5}},
+		{kind = .Open_Brace, span = {1, 6, 7}, origin = 1},
+		{kind = .Identifier, span = {1, 7, 8}, origin = 2},
+		{kind = .Colon, span = {1, 8, 9}, origin = 3},
+		{kind = .Assign, span = {1, 9, 10}, origin = 4},
+		{kind = .Integer, span = {1, 10, 11}, origin = 5},
+		{kind = .Close_Brace, span = {1, 11, 12}, origin = 6},
+		{kind = .EOF, span = {1, 12, 12}, origin = 7},
+	}
+	nodes := [10]syntax.Node{
+		{kind = .File, span = {1, 0, 12}, tokens = {0, 8}},
+		{kind = .File_Tag, parent = 1, span = {1, 0, 5}, tokens = {0, 1}},
+		{kind = .Block_Statement, parent = 1, span = {1, 6, 12}, tokens = {1, 7}},
+		{kind = .Local_Declaration, parent = 3, span = {1, 7, 11}, tokens = {2, 6}},
+		{kind = .Name_List, parent = 4, span = {1, 7, 8}, tokens = {2, 3}},
+		{kind = .Name, parent = 5, span = {1, 7, 8}, tokens = {2, 3}},
+		{kind = .Operator, parent = 4, span = {1, 8, 9}, tokens = {3, 4}},
+		{kind = .Operator, parent = 4, span = {1, 9, 10}, tokens = {4, 5}},
+		{kind = .Expression_List, parent = 4, span = {1, 10, 11}, tokens = {5, 6}},
+		{kind = .Literal_Expression, parent = 9, span = {1, 10, 11}, tokens = {5, 6}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Procedure)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 3, snapshot = snapshot,
+		scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
+	testing.expect_value(t, report.node_first[int(syntax.Kind.Local_Declaration)], nodes[3].span)
+	testing.expect_value(t, len((^Artifact_Data)(artifact).symbols), 0)
+}
+
+@(test)
 retained_local_explicit_type_checks_conversion :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, name: string}{
 		{"_: bool = 1", "_"},

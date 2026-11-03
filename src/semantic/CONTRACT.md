@@ -2806,12 +2806,13 @@ uncovered for `Unknown` and also enforce any independent calling-convention
 rules; a signature alone does not establish context availability.
 
 Statement dispatch accepts empty statements and checks ordinary blocks containing
-empty statements, nested blocks, expression statements, simple blank assignments
-and if statements. Each checked block
+empty statements, nested blocks, expression statements, simple blank assignments,
+restricted initialized local variables and if statements. Each checked block
 creates an artifact-owned block scope with the supplied scope as parent. The
 checker first rejects other direct statement kinds as uncovered, before checking
-the block's contents: declaration precollection, control flow, and scope-exit
-checks cannot be inferred from a partially checked list.
+the block's contents. A block with locals accepts only mutable declarations,
+with no vet flags, strict-style setting, or file tags, so the unimplemented
+constant precollection and scope-exit checks cannot be silently skipped.
 
 An if without an initializer or `do` body opens a scope, checks its condition,
 then checks both its block body and any block or nested-if alternative in order.
@@ -2832,15 +2833,15 @@ Direct local-declaration dispatch checks one mutable name with one initializer
 in a procedure, nested-procedure, or block scope. It resolves an explicit basic
 type if present, evaluates the initializer in the existing scope, and uses the
 assignment checker before adding an artifact-owned variable symbol with its
-declared or inferred type. A blank name records the no-new-declarations finding
+declared or inferred basic type. A blank name records the no-new-declarations finding
 and its suggestion, still checks the initializer, and adds no binding.
 Redeclarations, using imports in the same scope, constants, multiple names or
 values, omitted initializers, and unsupported conversions report uncovered.
 An error can leave diagnostics, types, or exact values, but no new symbol is
 added until initializer checking succeeds. Procedure-level declaration
 precollection, usage checks and local variable operand lookup remain the
-caller's obligations; block checking therefore still rejects local declarations
-before traversal. No syntax or source pointer is retained in the symbol.
+caller's obligations. Block preflight rejects any constant before it inserts
+any same-block variable. No syntax or source pointer is retained in the symbol.
 
 For simple assignment to `_`, the statement checker evaluates the right-hand
 side and applies the assignment checker without evaluating `_` as a value.

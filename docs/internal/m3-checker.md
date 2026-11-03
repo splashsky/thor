@@ -495,6 +495,11 @@ Direct assignments of one value to `_` now also check inside blocks. Both
 paths conservatively reject calls and optional-value operands pending the
 assignment-unpacking seam.
 
+Blocks can check initialized scalar-basic mutable locals when vet and
+strict-style options are off and the file has no tags. They preflight every
+direct declaration and reject constants before adding any variables; local
+operand reads and vet-driven usage/shadow checks remain uncovered.
+
 The isolated comparison of `c2245ae6` to `cbe6a961` gave these uncovered
 dispatch-event counts:
 
