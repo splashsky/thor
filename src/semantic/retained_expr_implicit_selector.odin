@@ -114,5 +114,12 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		if record_error != .None {return {}, record_error}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	base, base_error := retained_underlying_type(data.artifact, input.expected_type)
+	if base_error != .None {return {}, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return {}, info_error}
+	if info.kind == .Union {
+		return retained_implicit_union_selector(input, report, node, base, info, spelling)
+	}
 	return retained_enum_selector(input, report, node, input.expected_type, spelling)
 }

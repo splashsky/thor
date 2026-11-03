@@ -499,6 +499,14 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_implicit_union",
+      "category": "expressions",
+      "path": "cases/m3expr_implicit_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3expr_invalid_range",
       "category": "expression_rejection",
       "path": "cases/m3expr_invalid_range",

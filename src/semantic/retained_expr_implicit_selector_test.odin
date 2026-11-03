@@ -8,7 +8,7 @@ import "core:testing"
 
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
 // or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
-// and m3expr_implicit_basic_types.
+// m3expr_implicit_basic_types and m3expr_implicit_union.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
@@ -64,6 +64,62 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	formatted, format_error := retained_exact_format(checker, value.exact, 36, buffer[:], context.allocator)
 	testing.expect_value(t, format_error, Error.None)
 	testing.expect_value(t, formatted, "42")
+	other_members, _ := artifact_scope(artifact, scope, .Block)
+	other, other_error := retained_enum_type(artifact, other_members, base, description)
+	if !testing.expect_value(t, other_error, Error.None) {return}
+	_, other_error = retained_enum_add(artifact, other, 0, "Other", exact_value, false, {}, description, context.allocator)
+	if !testing.expect_value(t, other_error, Error.None) ||
+	   !testing.expect_value(t, retained_enum_finish(artifact, other), Error.None) {return}
+	ambiguous_members, _ := artifact_scope(artifact, scope, .Block)
+	ambiguous, ambiguous_error := retained_enum_type(artifact, ambiguous_members, base, description)
+	if !testing.expect_value(t, ambiguous_error, Error.None) {return}
+	different, _ := exact_rune(43, buffer[:])
+	_, ambiguous_error = retained_enum_add(artifact, ambiguous, 0, "Missing", different, false, {}, description, context.allocator)
+	if !testing.expect_value(t, ambiguous_error, Error.None) ||
+	   !testing.expect_value(t, retained_enum_finish(artifact, ambiguous), Error.None) {return}
+	incomplete_members, _ := artifact_scope(artifact, scope, .Block)
+	incomplete, incomplete_error := retained_enum_type(artifact, incomplete_members, base, description)
+	if !testing.expect_value(t, incomplete_error, Error.None) {return}
+	owner, owner_error := artifact_symbol(artifact, "owner", scope, .Procedure, 0, false, {})
+	if !testing.expect_value(t, owner_error, Error.None) {return}
+	nested: Type_ID
+	for variants, index in ([4][2]Type_ID{{enum_type, other}, {enum_type, ambiguous}, {enum_type, incomplete}, {other, base}}) {
+		union_members, _ := artifact_scope(artifact, scope, .Block)
+		for variant in variants {
+			if !testing.expect_value(t, retained_union_add(artifact, union_members, variant, {}), Error.None) {return}
+		}
+		union_type, union_error := retained_union_type(artifact, union_members)
+		if !testing.expect_value(t, union_error, Error.None) {return}
+		if index == 3 {nested = union_type}
+		input.expected_type = union_type
+		input.retention_owner = owner if index == 0 else 0
+		value, error = check_retained_expression(input, &report)
+		if index != 0 {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			continue
+		}
+		if !testing.expect_value(t, error, Error.None) {return}
+		testing.expect_value(t, value.mode, Addressing_Mode.Constant)
+		testing.expect_value(t, value.type, enum_type)
+		testing.expect_value(t, value.symbol, symbol)
+		testing.expect_value(t, value.provenance, syntax.Node_Ref{2, nodes[1].span})
+		count, count_error := retention_dependency_count(artifact)
+		testing.expect_value(t, count_error, Error.None)
+		testing.expect_value(t, count, 1)
+		dependency, dependency_error := retention_dependency_at(artifact, 0)
+		testing.expect_value(t, dependency_error, Error.None)
+		testing.expect_value(t, dependency.symbol, symbol)
+		testing.expect_value(t, dependency.owner, owner)
+		testing.expect_value(t, dependency.reason, Retention_Dependency_Reason.Reference)
+	}
+	input.retention_owner = 0
+	nested_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, nested_members, enum_type, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, nested_members, nested, {}), Error.None) {return}
+	input.expected_type, error = retained_union_type(artifact, nested_members)
+	if !testing.expect_value(t, error, Error.None) {return}
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 	for example in ([?]struct {kind: target.Basic_Kind, message: string}{
 		{.Int, "Invalid type 'int' for implicit selector expression '.Missing'"},
 		{.Bool, "Invalid type 'bool' for implicit selector expression '.Missing'"},
