@@ -322,6 +322,12 @@ allocator. Invalid inputs and reader, arithmetic, allocation, or size failures
 return an error without adding a value. Buffer growth is deterministic,
 performs no I/O, and permits cancellation between calls.
 
+The package-private `retained_integer_zero_policy` maps the supplied checking
+options to the exact engine's integer zero-divisor policy. `Unspecified`
+selects the reference default, `Trap`; invalid enum values return
+`Invalid_Kind`. The call allocates and retains nothing, performs no I/O, and is
+deterministic.
+
 `Uncovered_Report` belongs to the caller. For each uncovered syntax dispatch,
 it records a count and the first span by kind, plus a total. For each uncovered
 builtin dispatch it records the ID, count and first span in caller-provided

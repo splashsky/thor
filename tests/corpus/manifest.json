@@ -34,6 +34,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_zero_division_policy",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_zero_division_policy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-integer-division-by-zero:zero"]
+    },
+    {
       "id": "vet_tag_negation_text",
       "category": "file_tags",
       "path": "cases/vet_tag_negation",
