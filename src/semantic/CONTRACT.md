@@ -2,6 +2,17 @@
 
 `Type_ID`, `Symbol_ID`, and `Expression` identify checked semantic values.
 
+`Check_Options` carries the selected vet bit set and optional package names,
+strict-style and warning-promotion booleans, entry-point policy, named
+definitions, custom attribute names, and integer-division-by-zero policy.
+`custom_attributes_present` records the flag even if its list contains no
+names. `Definition.value` is the nonempty raw flag value, interpreted by the checker;
+its name and value are case-sensitive. `Integer_Division_By_Zero.Unspecified`
+selects the reference default. Option slices and strings are caller-owned,
+immutable, and borrowed only for the checking call; no option allocates,
+performs I/O, or survives the call. Identical option values and inputs produce
+identical results; cancellation and failures follow the checking entry point.
+
 Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be compared across sessions. Type identity is semantic, not a pointer/address or host layout. The artifact owns symbol/type storage. Its published values are immutable. Static errors emit diagnostics and prevent lowering of erroneous expressions. Constant evaluation must reproduce reference behavior and target widths.
 
 The package-private exact-value engine consumes decoded `literal.Number`

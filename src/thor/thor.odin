@@ -5,6 +5,7 @@ import "core:mem"
 import "../source"
 import "../driver"
 import "../diagnostic"
+import "../lexer"
 
 // Exit codes are stable: clean checks pass, findings and tool
 // failures fail, unusable arguments are usage errors.
@@ -92,6 +93,11 @@ Arguments :: struct {
 	max_error_value: string,
 	flags: []string,
 	collection_value: string,
+	options: driver.Check_Options,
+	definitions: [dynamic]driver.Definition,
+	custom_attributes: [dynamic]string,
+	flag_error_name: string,
+	flag_error_value: string,
 }
 
 // How command-line parsing failed.
@@ -114,6 +120,41 @@ Argument_Error :: enum {
 	Collection_Underscore,
 	Warnings_Duplicate,
 	Warnings_Parameter,
+	Flag_Missing,
+	Flag_Duplicate,
+	Flag_Parameter,
+	Define_Syntax,
+	Define_Identifier,
+	Define_Underscore,
+	Define_Duplicate,
+	Attribute_Identifier,
+	Division_Mode,
+	Allocation,
+}
+
+@(private="package", require_results)
+flag_ascii_equal_fold :: proc(value, expected: string) -> bool {
+	if len(value) != len(expected) {return false}
+	for c, i in value {
+		ch := c
+		if ch >= 'A' && ch <= 'Z' {ch += 'a' - 'A'}
+		if ch != rune(expected[i]) {return false}
+	}
+	return true
+}
+
+@(private="package", require_results)
+flag_trim :: proc(value: string) -> string {
+	start, end := 0, len(value)
+	for start < end && (value[start] == ' ' || value[start] == '\t' || value[start] == '\r' || value[start] == '\n') {start += 1}
+	for end > start && (value[end - 1] == ' ' || value[end - 1] == '\t' || value[end - 1] == '\r' || value[end - 1] == '\n') {end -= 1}
+	return value[start:end]
+}
+
+@(private="package")
+destroy_arguments :: proc(parsed: ^Arguments) {
+	delete(parsed.definitions)
+	delete(parsed.custom_attributes)
 }
 
 @(private="package", require_results)
@@ -204,6 +245,68 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	}
 	parsed = Arguments{command = "check", path = args[2], flags = args[3:], max_errors = 36}
 	for flag in args[3:] {
+		word := flag
+		if len(word) >= 2 && word[:2] == "--" {word = word[1:]}
+		if len(word) > 0 && word[0] == '-' {
+			separator := 1
+			for separator < len(word) && word[separator] != ':' && word[separator] != '=' {separator += 1}
+			name := word[1:separator]
+			param := ""
+			if separator < len(word) {param = word[separator + 1:]}
+			if name == "no-entry-point" || name == "define" || name == "custom-attribute" || name == "integer-division-by-zero" {
+				parsed.flag_error_name = name
+				parsed.flag_error_value = param
+				if name == "no-entry-point" {
+					if parsed.options.no_entry_point {return parsed, .Flag_Duplicate}
+					if param != "" {return parsed, .Flag_Parameter}
+					parsed.options.no_entry_point = true
+					continue
+				}
+				if name == "integer-division-by-zero" && parsed.options.integer_division_by_zero != .Unspecified {return parsed, .Flag_Duplicate}
+				if param == "" {return parsed, .Flag_Missing}
+				value := param
+				if len(value) > 1 && value[0] == '"' && value[len(value) - 1] == '"' {value = value[1:len(value) - 1]}
+				switch name {
+				case "define":
+					equal := 0
+					for equal < len(value) && value[equal] != '=' {equal += 1}
+					if equal == 0 || equal >= len(value) - 1 {return parsed, .Define_Syntax}
+					key := value[:equal]
+					if !lexer.valid_flag_identifier(key) {parsed.flag_error_value = key; return parsed, .Define_Identifier}
+					if key == "_" {return parsed, .Define_Underscore}
+					for item in parsed.definitions {
+						if item.name == key {parsed.flag_error_value = key; return parsed, .Define_Duplicate}
+					}
+					if append(&parsed.definitions, driver.Definition{name = key, value = value[equal + 1:]}) != 1 {return parsed, .Allocation}
+				case "custom-attribute":
+					parsed.options.custom_attributes_present = true
+					start := 0
+					for start < len(value) {
+						end := start
+						for end < len(value) && value[end] != ',' {end += 1}
+						attribute := flag_trim(value[start:end])
+						if attribute != "" {
+							if !lexer.valid_flag_identifier(attribute) {parsed.flag_error_value = attribute; return parsed, .Attribute_Identifier}
+							if append(&parsed.custom_attributes, attribute) != 1 {return parsed, .Allocation}
+						}
+						start = end + 1
+					}
+				case "integer-division-by-zero":
+					if flag_ascii_equal_fold(value, "trap") {
+						parsed.options.integer_division_by_zero = .Trap
+					} else if flag_ascii_equal_fold(value, "zero") {
+						parsed.options.integer_division_by_zero = .Zero
+					} else if flag_ascii_equal_fold(value, "self") {
+						parsed.options.integer_division_by_zero = .Self
+					} else if flag_ascii_equal_fold(value, "all-bits") {
+						parsed.options.integer_division_by_zero = .All_Bits
+					} else {
+						return parsed, .Division_Mode
+					}
+				}
+				continue
+			}
+		}
 		warning_name := "-warnings-as-errors"
 		warning_flag := flag
 		if len(warning_flag) >= 2 && warning_flag[:2] == "--" {warning_flag = warning_flag[1:]}
@@ -274,13 +377,13 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 		}
 		switch flag {
 		case "--json-errors", "-json-errors":
-			if parsed.json_errors {return {}, .Extra_Arguments}
+			if parsed.json_errors {return parsed, .Extra_Arguments}
 			parsed.json_errors = true
 		case "-file":
-			if parsed.file_mode {return {}, .Extra_Arguments}
+			if parsed.file_mode {return parsed, .Extra_Arguments}
 			parsed.file_mode = true
 		case:
-			return {}, .Extra_Arguments
+			return parsed, .Extra_Arguments
 		}
 	}
 	return parsed, .None

@@ -30,6 +30,7 @@ write_error :: proc(console: platform.Console, text: string) {
 @(private="package", require_results)
 run :: proc(args: []string, console: platform.Console) -> int {
 	parsed, argument_error := parse_arguments(args)
+	defer destroy_arguments(&parsed)
 	if argument_error != .None {
 		#partial switch argument_error {
 		case .Thread_Missing:
@@ -81,6 +82,52 @@ run :: proc(args: []string, console: platform.Console) -> int {
 			write_error(console, parsed.warning_parameter)
 			write_error(console, "'\n")
 			return EXIT_FAILURE
+		case .Flag_Missing:
+			write_error(console, "Flag missing for '")
+			write_error(console, parsed.flag_error_name)
+			write_error(console, "'\n")
+			return EXIT_FAILURE
+		case .Flag_Duplicate:
+			write_error(console, "Previous flag set: '")
+			write_error(console, parsed.flag_error_name)
+			write_error(console, "'\n")
+			return EXIT_FAILURE
+		case .Flag_Parameter:
+			write_error(console, "Flag '")
+			write_error(console, parsed.flag_error_name)
+			write_error(console, "' was not expecting a parameter '")
+			write_error(console, parsed.flag_error_value)
+			write_error(console, "'\n")
+			return EXIT_FAILURE
+		case .Define_Syntax:
+			write_error(console, "Expected 'name=value', got '")
+			write_error(console, parsed.flag_error_value)
+			write_error(console, "'\n")
+			return EXIT_FAILURE
+		case .Define_Identifier:
+			write_error(console, "Defined constant name '")
+			write_error(console, parsed.flag_error_value)
+			write_error(console, "' must be a valid identifier\n")
+			return EXIT_FAILURE
+		case .Define_Underscore:
+			write_error(console, "Defined constant name cannot be an underscore\n")
+			return EXIT_FAILURE
+		case .Define_Duplicate:
+			write_error(console, "Defined constant '")
+			write_error(console, parsed.flag_error_value)
+			write_error(console, "' already exists\n")
+			return EXIT_FAILURE
+		case .Attribute_Identifier:
+			write_error(console, "-custom-attribute '")
+			write_error(console, parsed.flag_error_value)
+			write_error(console, "' must be a valid identifier\n")
+			return EXIT_FAILURE
+		case .Division_Mode:
+			write_error(console, "-integer-division-by-zero options are 'trap', 'zero', 'self', and 'all-bits'.\n")
+			return EXIT_FAILURE
+		case .Allocation:
+			write_error(console, "Cannot allocate command-line options.\n")
+			return EXIT_FAILURE
 		case:
 			write_error(console, USAGE)
 		}
@@ -90,6 +137,9 @@ run :: proc(args: []string, console: platform.Console) -> int {
 		console.write(console.data, .Stdout, transmute([]u8)string(VERSION_LINE))
 		return EXIT_CLEAN
 	}
+	parsed.options.definitions = parsed.definitions[:]
+	parsed.options.custom_attributes = parsed.custom_attributes[:]
+	parsed.options.warnings_as_errors = parsed.warnings_as_errors
 	if parsed.thread_warning {
 		write_error(console, "thread-count expected a positive non-zero number, got ")
 		write_error(console, parsed.thread_value)
@@ -111,7 +161,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 		return EXIT_FAILURE
 	}
 	host_os, host_arch := host_build_words()
-	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch}, error_limit = parsed.max_errors, environment = platform.default_environment(), build_root = LIBRARY_ROOT, flags = parsed.flags, warnings_as_errors = parsed.warnings_as_errors)
+	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch}, error_limit = parsed.max_errors, environment = platform.default_environment(), build_root = LIBRARY_ROOT, flags = parsed.flags, warnings_as_errors = parsed.warnings_as_errors, options = parsed.options)
 	defer driver.destroy_source_result(&bundle)
 	if read_error != .None {
 		message := "thor: out of memory reading input\n" if read_error == .Out_Of_Memory else "thor: cannot read input\n"
@@ -119,7 +169,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 		return EXIT_FAILURE
 	}
 	if bundle.tool_failure != "" {
-		write_error(console, "thor: check pipeline failed\n")
+		write_error(console, "Requested checking options could not be evaluated.\n" if bundle.tool_failure == "check-options" else "thor: check pipeline failed\n")
 		return EXIT_FAILURE
 	}
 	output: []u8
@@ -145,7 +195,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 @(private="package", require_results)
 run_directory :: proc(parsed: Arguments, fs: platform.File_System, environment: platform.Environment, console: platform.Console) -> int {
 	host_os, host_arch := host_build_words()
-	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator, parsed.max_errors, parsed.warnings_as_errors)
+	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator, parsed.max_errors, parsed.warnings_as_errors, parsed.options)
 	defer driver.destroy_package_result(&result)
 	if result.tool_failure {
 		write_error(console, result.tool_message if result.tool_message != "" else "thor: check pipeline failed\n")

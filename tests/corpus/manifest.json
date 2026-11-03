@@ -27,6 +27,134 @@
       "diagnostic_contains": "cycle"
     },
     {
+      "id": "cli_checker_parse_error",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-define:FEATURE=true", "-custom-attribute:custom", "-integer-division-by-zero:zero", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 57, "line": 4, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "cli_define_string_value",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:FEATURE=not_a_literal", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "cli_define_missing",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:"],
+      "diagnostic_contains": "Flag missing for 'define'"
+    },
+    {
+      "id": "cli_define_syntax",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:FEATURE="],
+      "diagnostic_contains": "Expected 'name=value', got 'FEATURE='"
+    },
+    {
+      "id": "cli_define_identifier",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:1FEATURE=true"],
+      "diagnostic_contains": "Defined constant name '1FEATURE' must be a valid identifier"
+    },
+    {
+      "id": "cli_define_underscore",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:_=true"],
+      "diagnostic_contains": "Defined constant name cannot be an underscore"
+    },
+    {
+      "id": "cli_define_duplicate",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-define:FEATURE=true", "--define:FEATURE=false"],
+      "diagnostic_contains": "Defined constant 'FEATURE' already exists"
+    },
+    {
+      "id": "cli_attribute_missing",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-custom-attribute"],
+      "diagnostic_contains": "Flag missing for 'custom-attribute'"
+    },
+    {
+      "id": "cli_attribute_identifier",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-custom-attribute:1custom"],
+      "diagnostic_contains": "-custom-attribute '1custom' must be a valid identifier"
+    },
+    {
+      "id": "cli_division_missing",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-integer-division-by-zero"],
+      "diagnostic_contains": "Flag missing for 'integer-division-by-zero'"
+    },
+    {
+      "id": "cli_division_invalid",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["--integer-division-by-zero:other"],
+      "diagnostic_contains": "-integer-division-by-zero options are 'trap', 'zero', 'self', and 'all-bits'."
+    },
+    {
+      "id": "cli_division_duplicate",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"],
+      "diagnostic_contains": "Previous flag set: 'integer-division-by-zero'"
+    },
+    {
+      "id": "cli_entry_duplicate",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "--no-entry-point"],
+      "diagnostic_contains": "Previous flag set: 'no-entry-point'"
+    },
+    {
+      "id": "cli_entry_parameter",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point:yes"],
+      "diagnostic_contains": "Flag 'no-entry-point' was not expecting a parameter 'yes'"
+    },
+    {
       "id": "cli_promoted_warning_text",
       "category": "cli",
       "path": "cases/cli_promoted_warnings",

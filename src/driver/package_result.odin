@@ -121,7 +121,7 @@ validate_collections :: proc(fs: platform.File_System, environment: platform.Env
 }
 
 @(require_results)
-compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator, error_limit := 36, warnings_as_errors := false) -> Package_Graph_Result {
+compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator, error_limit := 36, warnings_as_errors := false, options: Check_Options = {}) -> Package_Graph_Result {
 	_, valid_target := check_description_for_config(config)
 	if !valid_target {return Package_Graph_Result{tool_failure = true, tool_message = "The target configuration is incomplete or unknown.\n"}}
 	graph, err := new(Package_Graph, allocator)
@@ -151,6 +151,9 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 		}
 		if result.has_errors {
 			if !package_sort_findings(graph) {graph.tool_failure = true}
+		} else if checker_options_requested(options) {
+			graph.tool_failure = true
+			graph.tool_message = "Requested checking options could not be evaluated.\n"
 		} else if graph.root_files != 1 || graph.root_imports != 0 || !roots_have_names {
 			graph.tool_failure = true
 		} else {

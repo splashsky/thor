@@ -26,6 +26,7 @@
 | `scan_preallocated` | Scans once into caller-owned buffers; insufficient capacity returns `Insufficient_Buffers` without counts and may modify the buffers |
 | `scan_growing` | Scans once, using caller-supplied buffer-growth and formatted-text storage callbacks on demand |
 | `spelling` | Checks a token's file identity and byte bounds, returning its complete source spelling borrowed until snapshot destruction |
+| `valid_flag_identifier` | Checks the first UTF-8 scalar of a nonempty flag name against the reference's flag-identifier rule; borrows text for the call |
 
 The caller owns the buffers and publishes their returned prefixes as immutable
 lexical artifacts. Dynamically formatted diagnostic strings borrow the returned

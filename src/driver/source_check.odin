@@ -128,7 +128,7 @@ parser_reserved_name :: proc(snapshot: source.Snapshot, token: lexer.Token, allo
 }
 
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil, warnings_as_errors := false) -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil, warnings_as_errors := false, options: Check_Options = {}) -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
 	snapshot, snapshot_error := source.create_snapshot(file_id, name, text, allocator)
 	if snapshot_error != .None {
@@ -372,6 +372,10 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	}
 	for message in messages[:check_tail] {
 		if message.severity == .Error {bundle.parse_phase = true; break}
+	}
+	if !inspect_package && !result.has_errors && checker_options_requested(options) {
+		bundle.tool_failure = "check-options"
+		return bundle
 	}
 	checking_complete := true
 	if !inspect_package && !result.has_errors && result.complete {

@@ -65,6 +65,13 @@ is provided by `diagnostic`.
   errors. Parser warnings are promoted at emission, before the error budget,
   and use the reference's syntax-error text and excerpt. A repeated flag or
   nonempty parameter is an argument failure.
+- `-no-entry-point`, repeated `-define:name=value`, repeated
+  `-custom-attribute:name[,name...]`, and `-integer-division-by-zero:mode`
+  accept one or two leading dashes. Definitions and attributes are borrowed
+  from the process argument storage through the checking call. The division
+  mode is case-insensitive and must be `trap`, `zero`, `self`, or `all-bits`.
+  The flag parser reports invalid names, missing values, and duplicates before
+  loading sources.
 - `-collection:name=path` configures a named collection relative to the
   process working directory, with reference flag validation in both directory
   and file modes.

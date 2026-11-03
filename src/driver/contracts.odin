@@ -2,10 +2,22 @@ package driver
 
 import "../identity"
 import "../target"
+import "../semantic"
+
+Check_Options :: semantic.Check_Options
+Definition :: semantic.Definition
+Integer_Division_By_Zero :: semantic.Integer_Division_By_Zero
 
 Request :: struct {
 	metadata: identity.Metadata,
 	target: target.Description,
 	inputs: []string,
 	output: string,
+	options: Check_Options,
+}
+
+@(private="package", require_results)
+checker_options_requested :: proc(options: Check_Options) -> bool {
+	return options.no_entry_point || len(options.definitions) > 0 || options.custom_attributes_present ||
+	       options.integer_division_by_zero != .Unspecified || options.vet != {}
 }

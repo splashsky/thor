@@ -149,6 +149,13 @@ identifier_start :: proc(r: rune) -> bool {
 	return r == '_' || unicode.is_letter(r)
 }
 
+@(require_results)
+valid_flag_identifier :: proc(text: string) -> bool {
+	if text == "" {return false}
+	r, width := utf8.decode_rune(text)
+	return !(r == utf8.RUNE_ERROR && width == 1) && identifier_start(r)
+}
+
 @(private="package", require_results)
 identifier_continue :: proc(r: rune) -> bool {
 	return identifier_start(r) || unicode.is_digit(r)

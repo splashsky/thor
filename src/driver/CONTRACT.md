@@ -3,6 +3,11 @@
 `Request` holds injected identity, explicit target description, source paths, and destination.
 
 The caller owns all request strings/slices for the entire compilation call. The driver validates configuration, sequences stages, owns session cleanup, and aggregates ordered diagnostics. It injects platform and observation capabilities. Source errors, configuration failures, internal failures, and cancellation remain distinguishable. No behavior is delegated to the reference compiler. No stage may import this composition root.
+`Request.options` is the semantic `Check_Options` value. Composition borrows
+its slices and strings read-only for the call, allocating and retaining none of
+them. Parse findings remain reportable before checking; requests requiring
+checker option evaluation fail as a distinct tool failure if that evaluation
+cannot be performed.
 
 `compose_package` takes injected filesystem and environment capabilities, the
 input directory, configured source suffix and build root, explicit target words,
