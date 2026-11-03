@@ -47,6 +47,12 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
 		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		digits, exact_output: []u8
+		defer if digits != nil {delete(digits)}
+		defer if exact_output != nil {delete(exact_output)}
 		universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 		if !testing.expect_value(t, universe_error, semantic.Error.None) {return}
 		packages := make([]semantic.Scope_ID, graph.package_count, context.allocator)
@@ -62,7 +68,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 		first_span: source.Span
 		first_position: source.Position
 		first_kind := syntax.Kind.Invalid
-		selected, names, uncovered, text_size := 0, 0, 0, 0
+		selected, names, constants, uncovered, text_size := 0, 0, 0, 0, 0
 		order := make([]int, graph.file_count, context.allocator)
 		defer delete(order)
 		if !testing.expect(t, len(order) == graph.file_count) {return}
@@ -102,6 +108,40 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			}
 			names += result.count
 			uncovered += result.uncovered
+			view, view_error := source.view(unit.snapshot)
+			if !testing.expect_value(t, view_error, source.Error.None) ||
+			   !testing.expect(t, grow_buffer(&digits, max(1, len(view.text)), context.allocator)) ||
+			   !testing.expect(t, grow_buffer(&exact_output, max(1, len(view.text)), context.allocator)) {
+				delete(collected)
+				syntax.destroy_tree(&tree)
+				return
+			}
+			number_reader := semantic.Number_Literal_Reader{user_data = unit, decode = graph_decode_number_literal}
+			for declaration in collected[:result.count] {
+				kind, kind_error := semantic.symbol_kind(artifact, declaration.symbol)
+				if kind_error != .None {
+					delete(collected)
+					syntax.destroy_tree(&tree)
+					testing.expect_value(t, kind_error, semantic.Error.None)
+					return
+				}
+				if kind != .Constant {continue}
+				for {
+					_, covered, resolve_error := semantic.resolve_numeric_declaration(checker, unit.snapshot, tree, declaration, number_reader, digits, exact_output, context.allocator)
+					if resolve_error == .Too_Small && len(exact_output) <= max(int) / 2 &&
+					   grow_buffer(&exact_output, max(1, len(exact_output) * 2), context.allocator) {
+						continue
+					}
+					if resolve_error != .None {
+						delete(collected)
+						syntax.destroy_tree(&tree)
+						testing.expect_value(t, resolve_error, semantic.Error.None)
+						return
+					}
+					if covered {constants += 1}
+					break
+				}
+			}
 			first := result.first
 			kind := result.first_kind
 			previous := syntax.Node_ID(0)
@@ -124,12 +164,6 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			if first.id != 0 {
 				first_counts[int(kind)] += 1
 				if first_path == "" {
-					view, view_error := source.view(unit.snapshot)
-					if !testing.expect_value(t, view_error, source.Error.None) {
-						delete(collected)
-						syntax.destroy_tree(&tree)
-						return
-					}
 					first_path, first_span, first_kind = view.name, first.span, kind
 					position, position_error := source.locate(unit.snapshot, first.span.start)
 					if !testing.expect_value(t, position_error, source.Error.None) {
@@ -139,12 +173,6 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 					}
 					first_position = position
 				}
-			}
-			view, view_error := source.view(unit.snapshot)
-			if !testing.expect_value(t, view_error, source.Error.None) {
-				delete(collected)
-				syntax.destroy_tree(&tree)
-				return
 			}
 			if len(view.text) > max(int) - text_size {
 				delete(collected)
@@ -202,7 +230,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			testing.expect_value(t, first_kind, syntax.Kind.Value_Declaration)
 			testing.expect(t, first_path != "" && first_span.start > 0 && first_position.line > 0)
 		} else {
-			testing.expectf(t, false, "collection coverage: packages=%d files=%d names=%d diagnostics=%d uncovered=%d first=%v %s:%d:%d offset=%d", graph.package_count, selected, names, count, uncovered, first_kind, first_path, first_position.line, first_position.column, first_span.start)
+			testing.expectf(t, false, "collection coverage: packages=%d files=%d names=%d exact_literals=%d diagnostics=%d uncovered=%d first=%v %s:%d:%d offset=%d", graph.package_count, selected, names, constants, count, uncovered, first_kind, first_path, first_position.line, first_position.column, first_span.start)
 			for _ in 0..<len(first_counts) {
 				best, frequency := 0, 0
 				for candidate, i in first_counts {

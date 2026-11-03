@@ -56,9 +56,10 @@ warnings.
 
 For retained-file collection the driver supplies a text-literal reader backed by
 the file's live raw lexer tokens and snapshot. It validates each normalized token's
-origin, kind, and span before decoding, writes into caller storage, allocates and
-retains nothing, and distinguishes non-string values, insufficient output, and
-invalid inputs. The bundle and output are borrowed only during the call.
+origin, kind, and span before decoding text or numeric literals, writes into
+caller storage, allocates and retains nothing, and distinguishes other token
+kinds, insufficient output, and invalid inputs. The bundle and output are
+borrowed only during the call.
 
 `validate_collections` applies the same root and collection-flag validation
 without reading source files. It borrows the injected filesystem, environment,

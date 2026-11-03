@@ -191,6 +191,33 @@ returns the recorded prefix on capacity, validation, or allocation failure;
 the caller must discard or account for that prefix before retrying.
 Cancellation is between calls. Traversal and records are deterministic in tree order.
 
+`Retained_Checker` is an opaque owner for exact values associated with collected
+symbols. Creation borrows a writable artifact, which must outlive the checker;
+the checker allocates with its supplied allocator and its destruction frees all
+owned values and zeros the handle. Never forge handles or use aliases after
+destruction. `Exact_ID` is nonzero and scoped to that checker.
+`resolve_numeric_declaration` requires a clean file tree from the same live
+snapshot and evaluates an untyped numeric literal
+initializer on demand through the exact-value engine. It returns `covered=false`
+without a value for other expressions or declared types; this is not a complete
+declaration check. Numeric decoding is injected through `Number_Literal_Reader`
+using authentic raw tokens. The callback borrows its context, normalized token
+and output buffer only for the call, allocates and retains nothing, returns
+digit slices in that buffer, and distinguishes nonnumeric tokens and capacity
+or input errors. The caller supplies distinct digit and exact-output buffers
+and a scratch allocator; insufficient buffers return `Too_Small`. Inputs are
+borrowed only for the call. Exact results copy their text into checker-owned
+storage and survive input destruction or buffer reuse. Resolution allocates
+through the checker and scratch allocators; an error creates no exact ID, but
+may change scratch output. Repeated resolution of
+the same validated symbol returns its existing ID. `retained_exact_format`
+borrows a checker and ID, a nonnegative display limit, and caller output;
+it uses the supplied scratch allocator and returns text borrowing that output;
+an error may leave a written output prefix.
+Invalid handles, allocation and evaluation failures return `Error`; no
+diagnostic or successful compilation is implied. Calls are deterministic and
+cancellation is between calls; destruction requires exclusive ownership.
+
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
