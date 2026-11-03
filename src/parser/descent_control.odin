@@ -248,6 +248,13 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		children := [?]int{operator, first, first_separator, iteration, body}
 		return descent_node(state, .Range_For_Statement, start, state.position, children[:])
 	}
+	if first != 0 && condition == 0 && post == 0 {
+		node := state.nodes[first - 1]
+		span := state.tokens[node.start].span
+		if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		parts := [?]string{"Syntax Error: 'for init; ; {' without an explicit condition nor post statement is not allowed, please prefer something like 'for init; true; /**/{'"}
+		descent_message(state, span, parts[:])
+	}
 	children := [?]int{operator, first, first_separator, condition, second_separator, post, body}
 	return descent_node(state, .For_Statement, start, state.position, children[:])
 }
