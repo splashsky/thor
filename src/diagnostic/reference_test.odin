@@ -63,3 +63,23 @@ reference_grapheme_width_uses_first_scalar :: proc(t: ^testing.T) {
 	testing.expect_value(t, reference_grapheme_width("👨‍👩‍👧‍👦"), 2)
 	testing.expect_value(t, reference_grapheme_width("a\u0301"), 1)
 }
+
+@(test)
+reference_token_end_counts_bytes_only_within_the_token :: proc(t: ^testing.T) {
+	text := "λ A界\n`α\nλ` tail"
+	snapshot, error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	cases := [?]struct {span: source.Span, line, column: u64}{
+		{{1, u64(len("λ ")), u64(len("λ A界"))}, 1, 7},
+		{{1, u64(len("λ A界\n")), u64(len("λ A界\n`α\nλ`"))}, 3, 4},
+	}
+	for item in cases {
+		message := Message{code = "PAR150", primary = item.span, message = "Expected a separator"}
+		position, position_error := reference_position(snapshot, message)
+		testing.expect_value(t, position_error, source.Error.None)
+		testing.expect_value(t, position.line, item.line)
+		testing.expect_value(t, position.column, item.column)
+		testing.expect_value(t, reference_offset(text, message), item.span.end)
+	}
+}

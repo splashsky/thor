@@ -78,10 +78,13 @@ write_reference_json_finding :: proc(writer: ^Writer, record: Reference_Record) 
 		return writer.error
 	}
 	view, view_error := source.view(snapshot)
-	start, start_error := source.locate(snapshot, message.primary.start)
+	start, start_error := reference_position(snapshot, message)
 	end, end_error := source.locate(snapshot, message.primary.end)
-	start.column = reference_column(message, start.column)
-	end.column = reference_column(message, end.column)
+	if message.code == "PAR150" {
+		end = start
+	} else {
+		end.column = reference_column(message, end.column)
+	}
 	if view_error != .None || start_error != .None || end_error != .None || message.primary.file != view.file {
 		return .Invalid_Source
 	}
@@ -96,7 +99,9 @@ write_reference_json_finding :: proc(writer: ^Writer, record: Reference_Record) 
 	write_number(writer, start.column)
 	write_text(writer, ",\n\t\t\t\t\"end_column\": ")
 	end_column := start.column
-	if end.line == start.line {
+	if message.code == "PAR150" {
+		end_column = start.column
+	} else if end.line == start.line {
 		end_column += message.primary.end - message.primary.start
 	} else {
 		end_column = max(end_column, end.column)

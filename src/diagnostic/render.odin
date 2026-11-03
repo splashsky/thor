@@ -64,7 +64,7 @@ write_escaped :: proc "contextless" (writer: ^Writer, text: string) {
 }
 
 @(private="package", require_results)
-write_location :: proc "contextless" (writer: ^Writer, span: source.Span, snapshots: []source.Snapshot) -> Render_Error {
+write_location :: proc "contextless" (writer: ^Writer, span: source.Span, snapshots: []source.Snapshot, point_at_end := false) -> Render_Error {
 	found: source.Snapshot
 	for snapshot in snapshots {
 		view, error := source.view(snapshot)
@@ -81,9 +81,10 @@ write_location :: proc "contextless" (writer: ^Writer, span: source.Span, snapsh
 	if found == nil || source.validate_span(found, span) != .None {
 		return .Invalid_Source
 	}
-	position, position_error := source.locate(found, span.start)
+	position, position_error := source.locate(found, span.end if point_at_end else span.start)
+	_, start_error := source.locate(found, span.start)
 	_, end_error := source.locate(found, span.end)
-	if position_error != .None || end_error != .None {
+	if position_error != .None || start_error != .None || end_error != .None {
 		return .Invalid_Source
 	}
 	view, _ := source.view(found)
@@ -102,7 +103,7 @@ write_message :: proc "contextless" (writer: ^Writer, message: Message, snapshot
 		return .Invalid_Message
 	}
 	if message.primary.file != 0 {
-		location_error := write_location(writer, message.primary, snapshots)
+		location_error := write_location(writer, message.primary, snapshots, message.code == "PAR150")
 		if location_error != .None {
 			return location_error
 		}

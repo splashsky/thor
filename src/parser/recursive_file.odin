@@ -103,14 +103,15 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	write := 0
 	for message in messages[:state.message_count] {
 		suppress := false
+		offset := diagnostic.reference_offset(view.text, message)
 		if continuations > 0 && len(message.code) >= 3 && message.code[:3] == "PAR" &&
-		   message.code != "PAR001" && message.code != "PAR148" && message.primary.start < u64(len(view.text)) {
+		   message.code != "PAR001" && message.code != "PAR148" && offset < u64(len(view.text)) {
 			low, high := 0, continuations
 			for low < high {
 				mid := low + (high - low) / 2
-				if points[mid] < message.primary.start {low = mid + 1} else {high = mid}
+				if points[mid] < offset {low = mid + 1} else {high = mid}
 			}
-			suppress = low < continuations && points[low] == message.primary.start
+			suppress = low < continuations && points[low] == offset
 		}
 		if suppress {continue}
 		messages[write] = message

@@ -290,8 +290,9 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	for i in outline_start + 1..<discharge_base {
 		for j := i; j > outline_start; j -= 1 {
 			left, right := messages[j - 1], messages[j]
-			swap := left.primary.start > right.primary.start
-			if left.primary.start == right.primary.start && left.primary.start == u64(len(text)) && left.code == "PAR001" && right.code != "PAR001" {swap = true}
+			left_offset, right_offset := diagnostic.reference_offset(text, left), diagnostic.reference_offset(text, right)
+			swap := left_offset > right_offset
+			if left_offset == right_offset && left_offset == u64(len(text)) && left.code == "PAR001" && right.code != "PAR001" {swap = true}
 			if !swap {break}
 			messages[j - 1], messages[j] = right, left
 		}
@@ -368,7 +369,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		if bundle.has_parse_stop {
 			write := 0
 			for message in messages[:check_tail] {
-				if message.primary.start <= bundle.parse_stop {
+				if diagnostic.reference_offset(text, message) <= bundle.parse_stop {
 					messages[write] = message
 					write += 1
 				}

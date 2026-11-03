@@ -193,6 +193,12 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string, se
 }
 
 @(private="package")
+descent_token_end_message :: proc(state: ^Descent, token: Input_Token, parts: []string) {
+	descent_message(state, token.span, parts)
+	if state.last_published {state.messages[state.message_count - 1].code = "PAR150"}
+}
+
+@(private="package")
 descent_note :: proc(state: ^Descent, parts: []string) {
 	if state.capacity_exceeded || !state.last_published {return}
 	if state.note_count >= len(state.notes) {
@@ -332,9 +338,8 @@ descent_separator :: proc(state: ^Descent) {
 		if before.line == current.line {return}
 	}
 	if previous.kind == .Semicolon || before.line != current.line {return}
-	point := source.Span{previous.span.file, previous.span.end, previous.span.end}
 	parts := [?]string{"Syntax Error: Expected ';', got ", descent_token_text(state, state.position)}
-	descent_message(state, point, parts[:])
+	descent_token_end_message(state, previous, parts[:])
 	descent_next_statement(state)
 }
 
@@ -480,9 +485,8 @@ descent_list_separator :: proc(state: ^Descent) -> bool {
 	if state.options.strict_style || state.options.vet_style || !token.synthetic ||
 	   (state.tokens[state.position + 1].kind != .Close_Paren && state.tokens[state.position + 1].kind != .Close_Brace) {
 		previous := state.tokens[state.previous]
-		point := source.Span{previous.span.file, previous.span.end, previous.span.end}
 		parts := [?]string{"Syntax Error: Expected a comma, got a ", descent_token_text(state, state.position)}
-		descent_message(state, point, parts[:])
+		descent_token_end_message(state, previous, parts[:])
 	}
 	descent_advance(state)
 	return true

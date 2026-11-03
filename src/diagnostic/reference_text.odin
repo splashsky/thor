@@ -5,6 +5,7 @@ import "core:unicode/utf8"
 
 @(require_results)
 reference_offset :: proc(text: string, message: Message) -> u64 {
+	if message.code == "PAR150" {return message.primary.end}
 	offset := message.primary.start
 	if (message.code == "LEX001" || message.code == "LEX003" || message.code == "LEX004" ||
 	    message.code == "LEX005" || message.code == "LEX006" || message.code == "LEX007" ||
@@ -13,6 +14,26 @@ reference_offset :: proc(text: string, message: Message) -> u64 {
 		offset += u64(width)
 	}
 	return offset
+}
+
+@(require_results)
+reference_position :: proc(snapshot: source.Snapshot, message: Message) -> (source.Position, source.Error) {
+	span_error := source.validate_span(snapshot, message.primary)
+	if span_error != .None {return {}, span_error}
+	start, start_error := source.locate(snapshot, message.primary.start)
+	if start_error != .None {return {}, start_error}
+	if message.code != "PAR150" {
+		start.column = reference_column(message, start.column)
+		return start, .None
+	}
+	end, end_error := source.locate(snapshot, message.primary.end)
+	if end_error != .None {return {}, end_error}
+	if start.line == end.line {
+		end.column = start.column + end.byte_column - start.byte_column
+	} else {
+		end.column = end.byte_column
+	}
+	return end, .None
 }
 
 @(require_results)
@@ -140,9 +161,9 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		return writer.error
 	}
 	view, view_error := source.view(snapshot)
-	position, position_error := source.locate(snapshot, message.primary.start)
+	position, position_error := reference_position(snapshot, message)
 	end_position, end_error := source.locate(snapshot, message.primary.end)
-	position.column = reference_column(message, position.column)
+	if message.code == "PAR150" {end_position = position}
 	if view_error != .None || position_error != .None || end_error != .None || view.file != message.primary.file {
 		return .Invalid_Source
 	}
@@ -176,7 +197,9 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		text = text[leading:end]
 		offset := reference_offset(view.text, message)
 		byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
-		reference_excerpt(writer, text, byte_offset, int(message.primary.end - message.primary.start), end_position.line > position.line)
+		span_bytes := int(message.primary.end - message.primary.start)
+		if message.code == "PAR150" {span_bytes = 0}
+		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line)
 	}
 	for note in message.notes {
 		write_text(writer, note)

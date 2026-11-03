@@ -23,6 +23,9 @@ No identity, version, implementation progress, or terminal styling is inserted.
 Source spans follow the source contract. An all-zero primary span denotes a
 non-source driver finding. Labels always identify source spans. The driver keeps
 all referenced snapshots alive and immutable throughout consumption/rendering.
+For `PAR150`, the primary span identifies the preceding token and the finding's
+location is its end; retaining the token is necessary for reference byte-column
+calculation. Other primary spans identify the finding directly.
 
 ## Operations
 
@@ -35,6 +38,7 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 | `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
 | `reference_offset` | Returns the reference tokenizer's effective byte offset for a finding in the supplied source text |
 | `reference_column` | Returns the reference tokenizer's display column for a finding and its resolved scalar column |
+| `reference_position` | Resolves the reference line and column of a finding against a live snapshot, including token-end byte counting |
 | `measure_reference_text`, `render_reference_text` | Measure or write one finding in reference text presentation, including excerpts and notes |
 | `measure_reference_json`, `render_reference_json` | Measure or write an ordered record batch in reference JSON presentation; an empty batch writes no bytes |
 
@@ -68,7 +72,13 @@ while the excerpt caret remains anchored to the unchanged byte offset; the
 independent EOF display convention also applies.
 Reference JSON reports tokenizer byte offsets and source display columns
 independently, including lookahead characters for lexical findings. Encoding
-findings use the prior scalar column, clamped to one. For
+findings use the prior scalar column, clamped to one. Token-end findings count
+bytes from the token's start column, or from the final newline within that token,
+and display the resulting location as a point in both reference formats. The
+ordinary text format locates the same point using source scalar columns.
+`reference_position` borrows its inputs only for the call, allocates nothing,
+returns source location errors, and is deterministic; cancellation is between
+calls. For
 multiline spans its end column is at least the starting display column.
 Promoted alignment findings render their source excerpts and suggestions as
 errors; unpromoted warnings retain their excerpt-free presentation.

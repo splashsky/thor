@@ -28,8 +28,8 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 		}
 		return left.snapshot == nil && right.snapshot != nil, true
 	}
-	a, a_error := source.locate(left.snapshot, left.message.primary.start)
-	b, b_error := source.locate(right.snapshot, right.message.primary.start)
+	a, a_error := diagnostic.reference_position(left.snapshot, left.message)
+	b, b_error := diagnostic.reference_position(right.snapshot, right.message)
 	av, av_error := source.view(left.snapshot)
 	bv, bv_error := source.view(right.snapshot)
 	if a_error != .None || b_error != .None || av_error != .None || bv_error != .None {return false, false}
@@ -38,8 +38,6 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 	if a_offset != b_offset {return a_offset < b_offset, true}
 	if left.eof_point {a.column -= 1}
 	if right.eof_point {b.column -= 1}
-	a.column = diagnostic.reference_column(left.message, a.column)
-	b.column = diagnostic.reference_column(right.message, b.column)
 	if a.line != b.line {return a.line < b.line, true}
 	if a.column != b.column {return a.column < b.column, true}
 	return av.name < bv.name, true
@@ -49,13 +47,11 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 package_same_finding_position :: proc(left, right: Package_Finding) -> (bool, bool) {
 	if left.snapshot == nil || left.snapshot != right.snapshot {return false, true}
 	view, view_error := source.view(left.snapshot)
-	a, a_error := source.locate(left.snapshot, left.message.primary.start)
-	b, b_error := source.locate(right.snapshot, right.message.primary.start)
+	a, a_error := diagnostic.reference_position(left.snapshot, left.message)
+	b, b_error := diagnostic.reference_position(right.snapshot, right.message)
 	if view_error != .None || a_error != .None || b_error != .None {return false, false}
 	if left.eof_point {a.column -= 1}
 	if right.eof_point {b.column -= 1}
-	a.column = diagnostic.reference_column(left.message, a.column)
-	b.column = diagnostic.reference_column(right.message, b.column)
 	return diagnostic.reference_offset(view.text, left.message) == diagnostic.reference_offset(view.text, right.message) &&
 	       a.line == b.line && a.column == b.column, true
 }

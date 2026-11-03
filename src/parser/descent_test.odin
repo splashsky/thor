@@ -277,8 +277,8 @@ descent_separator_reports_previous_end_and_recovers :: proc(t: ^testing.T) {
 	descent_separator(&state)
 	testing.expect_value(t, state.message_count, 1)
 	testing.expect_value(t, messages[0].message, "Syntax Error: Expected ';', got identifier")
-	testing.expect_value(t, messages[0].primary.start, fixture.tokens[current - 1].span.end)
-	testing.expect_value(t, messages[0].primary.end, messages[0].primary.start)
+	testing.expect_value(t, messages[0].code, "PAR150")
+	testing.expect_value(t, messages[0].primary, fixture.tokens[current - 1].span)
 	testing.expect_value(t, fixture.tokens[state.position].kind, .Semicolon)
 }
 

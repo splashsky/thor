@@ -102,6 +102,9 @@ EOF. `PAR148` identifies a synthetic-newline finding whose byte offset stays
 at the newline or EOF while its displayed column is decremented; the EOF
 tokenizer convention applies independently. Consumers preserve these positions
 when ordering and presenting findings.
+`PAR150` identifies a separator finding at the end of the preceding token; its
+primary span retains that token so consumers can compute the reference's
+byte-counted end column without losing the source byte offset.
 Input and output storage must remain alive during the call and input storage
 must remain immutable; cancellation is between calls.
 

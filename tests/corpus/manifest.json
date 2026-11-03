@@ -1,6 +1,26 @@
 {
   "cases": [
     {
+      "id": "unicode_separator_positions_json",
+      "category": "syntax_error",
+      "path": "cases/unicode_separator_positions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Expected a comma, got a ;",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unicode_separator_positions_text",
+      "category": "syntax_error",
+      "path": "cases/unicode_separator_positions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a comma, got a ;"
+    },
+    {
       "id": "m3expr_assign_typed_mismatch",
       "category": "checker_expressions",
       "path": "cases/m3expr_assign_typed_mismatch",

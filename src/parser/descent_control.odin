@@ -105,9 +105,9 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 			if state.tokens[state.position].kind == .Semicolon &&
 			   (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
 				if state.tokens[state.position].synthetic {
-					previous := state.tokens[state.previous].span
+					previous := state.tokens[state.previous]
 					parts := [?]string{"Syntax Error: Expected ';', got newline"}
-					descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+					descent_token_end_message(state, previous, parts[:])
 				}
 				initializer = statement
 				separator = descent_node(state, .Operator, state.position, state.position + 1)
@@ -197,9 +197,9 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		} else if state.tokens[state.position].kind == .Semicolon &&
 		          (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
 			if state.tokens[state.position].synthetic {
-				previous := state.tokens[state.previous].span
+				previous := state.tokens[state.previous]
 				parts := [?]string{"Syntax Error: Expected ';', got newline"}
-				descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+				descent_token_end_message(state, previous, parts[:])
 			}
 			first_separator = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
@@ -293,9 +293,9 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		} else if state.tokens[state.position].kind == .Semicolon &&
 		          (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
 			if state.tokens[state.position].synthetic {
-				previous := state.tokens[state.previous].span
+				previous := state.tokens[state.previous]
 				parts := [?]string{"Syntax Error: Expected ';', got newline"}
-				descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+				descent_token_end_message(state, previous, parts[:])
 			}
 			initializer = selector
 			separator = descent_node(state, .Operator, state.position, state.position + 1)
