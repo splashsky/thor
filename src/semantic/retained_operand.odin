@@ -109,7 +109,8 @@ retained_binary_allowed :: proc(artifact: Artifact, type: Type_ID, op: Exact_Bin
 	case .Add: return numeric || class == .String, .None
 	case .Sub, .Mul, .Div: return numeric, .None
 	case .Rem, .Modulo, .Shl, .Shr: return class == .Integer, .None
-	case .And, .Or, .Xor, .And_Not: return class == .Integer || class == .Bool, .None
+	case .And, .Or, .Xor: return class == .Integer || class == .Bool, .None
+	case .And_Not: return class == .Integer, .None
 	case .Logical_And, .Logical_Or: return class == .Bool, .None
 	}
 	return false, .Invalid_Kind

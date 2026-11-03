@@ -260,6 +260,121 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3expr_shift_negative",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_shift_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Shift amount '-1' cannot be negative",
+      "diagnostic_position": {"offset": 20, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_shift_too_large",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_shift_too_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Shift amount '1025' must be <= 1024",
+      "diagnostic_position": {"offset": 20, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_complex_order",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_complex_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'untyped complex' and 'untyped complex'.",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_string_concat_nonconstant",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_string_concat_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings",
+      "diagnostic_position": {"offset": 38, "line": 3, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_float_mod",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_float_mod",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers",
+      "diagnostic_position": {"offset": 19, "line": 2, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_numeric_logical",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_numeric_logical",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Operator '&&' is only allowed with boolean expressions",
+      "diagnostic_position": {"offset": 17, "line": 2, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_bool_and_not",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_bool_and_not",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {"offset": 20, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_division_by_zero",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_division_by_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 19, "line": 2, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_float_division_by_zero",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_float_division_by_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_mixed_zero_policy",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_mixed_zero_policy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-integer-division-by-zero:zero"]
+    },
+    {
+      "id": "m3expr_complex_zero_divisor",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_complex_zero_divisor",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3expr_unary_complement",
       "category": "checker_expressions",
       "path": "cases/m3expr_unary_complement",

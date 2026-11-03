@@ -1,3 +1,361 @@
 package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_numeric_rank :: proc "contextless" (kind: Retained_Untyped_Kind) -> int {
+	#partial switch kind {
+	case .Integer: return 1
+	case .Float: return 2
+	case .Complex: return 3
+	case .Quaternion: return 4
+	case .Rune: return 5
+	}
+	return 0
+}
+
+@(private="package")
+retained_binary_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, span: source.Span, message: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	finding := diagnostic.Message{code = "SEM009", severity = .Error, primary = span, message = message}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_binary_operator_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, operator: syntax.Token, op: Exact_Binary) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	suffix: string
+	#partial switch op {
+	case .Add, .Sub, .Mul, .Div: suffix = "' is only allowed with numeric expressions"
+	case .Rem, .Modulo: suffix = "' is only allowed with integers"
+	case .And, .Or, .Xor: suffix = "' is only allowed with integers, booleans, or bit sets"
+	case .And_Not: suffix = "' is only allowed with integers and bit sets"
+	case .Logical_And, .Logical_Or: suffix = "' is only allowed with boolean expressions"
+	case: return retained_expr_uncovered(input, report)
+	}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || operator.span.end < operator.span.start || operator.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	name := view.text[int(operator.span.start):int(operator.span.end)]
+	prefix := "Operator '"
+	message: [128]u8
+	if len(name) > len(message) - len(prefix) - len(suffix) {return retained_expr_uncovered(input, report)}
+	at := copy(message[:], prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], suffix)
+	point := source.Span{operator.span.file, operator.span.start, operator.span.start}
+	return retained_binary_error(input, report, node, point, string(message[:at]))
+}
+
+@(private="package")
+retained_unordered_basic_name :: proc(basic: Retained_Basic) -> string {
+	#partial switch basic.untyped {
+	case .Bool: return "untyped bool"
+	case .Complex: return "untyped complex"
+	case .Quaternion: return "untyped quaternion"
+	}
+	#partial switch basic.typed {
+	case .Bool: return "bool"
+	case .B8: return "b8"
+	case .B16: return "b16"
+	case .B32: return "b32"
+	case .B64: return "b64"
+	case .Complex32: return "complex32"
+	case .Complex64: return "complex64"
+	case .Complex128: return "complex128"
+	case .Quaternion64: return "quaternion64"
+	case .Quaternion128: return "quaternion128"
+	case .Quaternion256: return "quaternion256"
+	}
+	return ""
+}
+
+@(private="package")
+retained_unordered_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, operator: syntax.Token, type: Type_ID) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	basic, basic_error := retained_basic_info(data.artifact, type)
+	if basic_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if basic_error != .None {return {}, basic_error}
+	name := retained_unordered_basic_name(basic)
+	if name == "" {return retained_expr_uncovered(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || operator.span.end < operator.span.start || operator.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	op := view.text[int(operator.span.start):int(operator.span.end)]
+	if len(op) > 16 {return retained_expr_uncovered(input, report)}
+	message: [256]u8
+	at := copy(message[:], "Cannot compare expression. Operator '")
+	at += copy(message[at:], op)
+	at += copy(message[at:], "' not defined between the types '")
+	at += copy(message[at:], name)
+	at += copy(message[at:], "' and '")
+	at += copy(message[at:], name)
+	at += copy(message[at:], "'.")
+	return retained_binary_error(input, report, node, node.span, string(message[:at]))
+}
+
+@(private="package")
+retained_shift_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, amount: syntax.Node_ID, negative: bool) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	amount_node, node_error := syntax.node(input.tree, amount)
+	if node_error != .None || amount_node.span.end < amount_node.span.start ||
+	   amount_node.span.end - amount_node.span.start > u64(max(int) - 64) {return {}, .Invalid_Value}
+	buffer := make([]u8, max(1, int(amount_node.span.end - amount_node.span.start)), input.scratch)
+	if buffer == nil {return {}, .Allocation_Failed}
+	defer delete(buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, amount, buffer)
+	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if spelling_error != .None {return {}, spelling_error}
+	suffix := "' cannot be negative" if negative else "' must be <= 1024"
+	message := make([]u8, len(spelling) + len("Shift amount '") + len(suffix), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Shift amount '")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], suffix)
+	return retained_binary_error(input, report, node, amount_node.span, string(message[:at]))
+}
+
+@(private="package")
+retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	left_id, left_error := syntax.first_child(input.tree, input.node)
+	if left_error != .None || left_id == 0 {return {}, .Invalid_Value}
+	operator_id, operator_error := syntax.next_sibling(input.tree, left_id)
+	if operator_error != .None || operator_id == 0 {return {}, .Invalid_Value}
+	right_id, right_error := syntax.next_sibling(input.tree, operator_id)
+	if right_error != .None || right_id == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, right_id)
+	if next_error != .None || next != 0 {return {}, .Invalid_Value}
+	operator_node, node_error := syntax.node(input.tree, operator_id)
+	if node_error != .None || operator_node.kind != .Operator ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return {}, .Invalid_Value}
+	operator, token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if token_error != .None || operator.span != operator_node.span {return {}, .Invalid_Value}
+	op: Exact_Binary
+	comparison: Exact_Comparison
+	is_comparison := false
+	#partial switch operator.kind {
+	case .Add:         op = .Add
+	case .Subtract:    op = .Sub
+	case .Multiply:    op = .Mul
+	case .Divide:      op = .Div
+	case .Remainder:   op = .Rem
+	case .Modulo:      op = .Modulo
+	case .And:         op = .And
+	case .Or:          op = .Or
+	case .Xor:         op = .Xor
+	case .And_Not:     op = .And_Not
+	case .Shift_Left:  op = .Shl
+	case .Shift_Right: op = .Shr
+	case .Logical_And: op = .Logical_And
+	case .Logical_Or:  op = .Logical_Or
+	case .Equal:         is_comparison = true; comparison = .Equal
+	case .Not_Equal:     is_comparison = true; comparison = .Not_Equal
+	case .Less:          is_comparison = true; comparison = .Less
+	case .Less_Equal:    is_comparison = true; comparison = .Less_Equal
+	case .Greater:       is_comparison = true; comparison = .Greater
+	case .Greater_Equal: is_comparison = true; comparison = .Greater_Equal
+	case: return retained_expr_uncovered(input, report)
+	}
+	left_input := input
+	left_input.node = left_id
+	left, check_error := check_retained_expression(left_input, report)
+	if check_error != .None {return {}, check_error}
+	right_input := input
+	right_input.node = right_id
+	if is_comparison {right_input.expected_type = 0}
+	right, right_check_error := check_retained_expression(right_input, report)
+	if right_check_error != .None {return {}, right_check_error}
+	if left.mode == .Invalid || right.mode == .Invalid {
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group ||
+	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group {
+		return retained_expr_uncovered(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
+	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
+	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}
+	if right_basic_error != .None && right_basic_error != .Invalid_Kind {return {}, right_basic_error}
+	left_untyped := left_basic_error == .None && left_basic.untyped != .Invalid
+	right_untyped := right_basic_error == .None && right_basic.untyped != .Invalid
+	left_class, left_class_error := retained_value_class(data.artifact, left.type)
+	right_class, right_class_error := retained_value_class(data.artifact, right.type)
+	if left_class_error == .Invalid_Kind || right_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if left_class_error != .None {return {}, left_class_error}
+	if right_class_error != .None {return {}, right_class_error}
+	shift := !is_comparison && (op == .Shl || op == .Shr)
+	logical := !is_comparison && (op == .Logical_And || op == .Logical_Or)
+	if !is_comparison && (op == .Div || op == .Rem || op == .Modulo) &&
+	   left_untyped && left_basic.untyped == .Float && !right_untyped && right_class == .Integer {
+		return retained_expr_uncovered(input, report)
+	}
+	result_type := left.type
+	if shift {
+		if left.mode != .Constant || right.mode != .Constant || left_class != .Integer || right_class != .Integer {
+			return retained_expr_uncovered(input, report)
+		}
+		if !right_untyped {
+			right_base, base_error := retained_underlying_basic(data.artifact, right.type)
+			if base_error != .None {return {}, base_error}
+			destination, destination_error := retained_exact_destination(input.description, right_base.typed)
+			if destination_error != .None {return {}, destination_error}
+			if destination.kind != .Uint {return retained_expr_uncovered(input, report)}
+		}
+	} else if logical && left_class == .Bool && right_class == .Bool {
+		// Logical operands may have different boolean types.
+	} else if left_untyped && right_untyped {
+		left_rank, right_rank := retained_numeric_rank(left_basic.untyped), retained_numeric_rank(right_basic.untyped)
+		if left_rank != 0 && right_rank != 0 {
+			if right_rank > left_rank {result_type = right.type}
+		} else if left_basic.untyped != right_basic.untyped {
+			return retained_expr_uncovered(input, report)
+		}
+	} else if left_untyped != right_untyped {
+		if left_untyped {
+			left, error = retained_convert_to_typed(input, left, right.type)
+			if error == .Invalid_Value || error == .Invalid_Kind || error == .Overflow || error == .Truncates {
+				return retained_expr_uncovered(input, report)
+			}
+			if error != .None {return {}, error}
+			result_type = right.type
+		} else {
+			right, error = retained_convert_to_typed(input, right, left.type)
+			if error == .Invalid_Value || error == .Invalid_Kind || error == .Overflow || error == .Truncates {
+				return retained_expr_uncovered(input, report)
+			}
+			if error != .None {return {}, error}
+		}
+	} else {
+		equal, equal_error := types_equal(data.artifact, left.type, right.type)
+		if equal_error != .None {return {}, equal_error}
+		if !equal {return retained_expr_uncovered(input, report)}
+	}
+	class, class_error := retained_value_class(data.artifact, result_type)
+	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if class_error != .None {return {}, class_error}
+	if is_comparison {
+		allowed, allowed_error := retained_comparison_allowed(data.artifact, result_type, comparison)
+		if allowed_error != .None {return {}, allowed_error}
+		if !allowed {return retained_unordered_error(input, report, node, operator, result_type)}
+	} else {
+		allowed, allowed_error := retained_binary_allowed(data.artifact, result_type, op)
+		if allowed_error != .None {return {}, allowed_error}
+		if !allowed {return retained_binary_operator_error(input, report, node, operator, op)}
+		if op == .Add && class == .String && (left.mode != .Constant || right.mode != .Constant) {
+			span := node.span
+			if left.mode != .Constant {span = {operator.span.file, operator.span.start, operator.span.start}}
+			return retained_binary_error(input, report, node, span, "String concatenation is only allowed with constant strings")
+		}
+	}
+	options: Exact_Integer_Options
+	options.zero_policy, error = retained_integer_zero_policy(input.options)
+	if error != .None {return {}, error}
+	basic, basic_error := retained_underlying_basic(data.artifact, result_type)
+	if basic_error != .None {return {}, basic_error}
+	if basic.untyped == .Invalid && class == .Integer {
+		destination, destination_error := retained_exact_destination(input.description, basic.typed)
+		if destination_error != .None {return {}, destination_error}
+		options.size_bytes, options.signed = destination.size_bytes, destination.signed
+	}
+	if right.mode == .Constant {
+		if right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+		right_value := data.values[int(right.exact) - 1].value
+		if !is_comparison && (op == .Div || op == .Rem || op == .Modulo) &&
+		   (left.mode == .Constant || class == .Integer) &&
+		   (right_value.kind == .Integer || right_value.kind == .Rational || right_value.kind == .Float) {
+			zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+			is_zero, zero_error := exact_compare(.Equal, right_value, zero, input.scratch)
+			if zero_error != .None {return {}, zero_error}
+			integer_policy := class == .Integer
+			if left.mode == .Constant {
+				if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+				integer_policy = integer_policy || data.values[int(left.exact) - 1].value.kind == .Integer
+			}
+			if is_zero && integer_policy && options.zero_policy != .Trap && class != .Integer {
+				return retained_expr_uncovered(input, report)
+			}
+			if is_zero && (!integer_policy || options.zero_policy == .Trap) {
+				right_node, right_node_error := syntax.node(input.tree, right_id)
+				if right_node_error != .None {return {}, .Invalid_Value}
+				message := "Division by zero not allowed"
+				if op == .Rem {message = "Division by zero through '%' not allowed"}
+				if op == .Modulo {message = "Division by zero through '%%' not allowed"}
+				return retained_binary_error(input, report, node, right_node.span, message)
+			}
+		}
+	}
+	result := Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}
+	if is_comparison || logical {
+		result.type, error = retained_untyped_basic(data.artifact, .Bool)
+		if error != .None {return {}, error}
+	}
+	if left.mode != .Constant || right.mode != .Constant {return result, .None}
+	if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+	left_value := data.values[int(left.exact) - 1].value
+	right_value := data.values[int(right.exact) - 1].value
+	if shift {
+		if left_value.kind != .Integer || right_value.kind != .Integer {return retained_expr_uncovered(input, report)}
+		zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+		maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1024"}, {}, {}, {}}}
+		negative, negative_error := exact_compare(.Less, right_value, zero, input.scratch)
+		over, over_error := exact_compare(.Greater, right_value, maximum, input.scratch)
+		if negative_error != .None {return {}, negative_error}
+		if over_error != .None {return {}, over_error}
+		if negative || over {return retained_shift_error(input, report, node, right_id, negative)}
+	}
+	if is_comparison {
+		if basic.typed == .String16 || basic.typed == .CString16 {return retained_expr_uncovered(input, report)}
+		value, compare_error := exact_compare(comparison, left_value, right_value, input.scratch)
+		if compare_error == .Invalid_Value {return retained_expr_uncovered(input, report)}
+		if compare_error != .None {return {}, compare_error}
+		result.exact, error = retained_store_exact(data, 0, exact_bool(value))
+		if error != .None {return {}, error}
+		result.mode = .Constant
+		return result, .None
+	}
+	capacity := 16
+	for {
+		output := make([]u8, capacity, input.scratch)
+		if output == nil {return {}, .Allocation_Failed}
+		value, fold_error := exact_binary(op, left_value, right_value, options, output, input.scratch)
+		if fold_error == .Too_Small {
+			delete(output, input.scratch)
+			if capacity > max(int) / 2 {return {}, .Too_Large}
+			capacity *= 2
+			continue
+		}
+		if fold_error == .Invalid_Value || fold_error == .Division_By_Zero {
+			delete(output, input.scratch)
+			return retained_expr_uncovered(input, report)
+		}
+		if fold_error != .None {delete(output, input.scratch); return {}, fold_error}
+		converted: [64]u8
+		if basic.untyped == .Invalid {
+			destination, destination_error := retained_exact_destination(input.description, basic.typed)
+			if destination_error == .Invalid_Kind {delete(output, input.scratch); return retained_expr_uncovered(input, report)}
+			if destination_error != .None {delete(output, input.scratch); return {}, destination_error}
+			checked, represent_error := exact_convert(value, destination, converted[:], input.scratch)
+			if represent_error == .Overflow || represent_error == .Truncates || represent_error == .Invalid_Value {
+				delete(output, input.scratch)
+				return retained_expr_uncovered(input, report)
+			}
+			if represent_error != .None {delete(output, input.scratch); return {}, represent_error}
+			value = checked
+		}
+		result.exact, error = retained_store_exact(data, 0, value)
+		delete(output, input.scratch)
+		if error != .None {return {}, error}
+		result.mode = .Constant
+		return result, .None
+	}
+}

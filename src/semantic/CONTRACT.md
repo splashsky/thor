@@ -325,6 +325,14 @@ Applicable source findings are copied to the caller's diagnostic sink. When
 a required expression spelling, type rule, or exact result is not supported,
 dispatch reports an uncovered construct instead of fabricating a finding.
 
+Binary dispatch checks supported scalar operands, promotes untyped numeric
+identities, validates operator categories, and folds constants with the exact
+engine. Comparison and logical results have untyped boolean identity. Integer
+zero-divisor behavior uses the supplied checking option. Supported operator
+and zero-divisor errors are copied to the diagnostic sink; rules that cannot
+be determined or represented return an uncovered construct. Operand storage
+is borrowed during checking; successful exact results remain checker-owned.
+
 The package-private `retained_literal_exact` decodes one literal node using
 the injected readers and exact-value engine. It returns a checker-owned exact
 ID and does not assign a type or emit a finding. The caller supplies a matching

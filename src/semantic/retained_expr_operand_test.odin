@@ -170,6 +170,7 @@ retained_operator_category_rules :: proc(t: ^testing.T) {
 		{.Bool, .And, true}, {.B32, .Logical_Or, true}, {.Bool, .Add, false},
 		{.Int, .Shl, true}, {.F32, .Modulo, false},
 		{.Complex64, .Mul, true}, {.Quaternion128, .Div, true},
+		{.Bool, .And_Not, false}, {.I32, .And_Not, true},
 		{.CString16, .Add, true}, {.String, .Sub, false},
 	}) {
 		type, error := retained_typed_basic(artifact, example.kind)

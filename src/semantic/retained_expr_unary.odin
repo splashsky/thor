@@ -17,28 +17,54 @@ Retained_Unary_Failure :: enum {
 retained_simple_expression_text :: proc(input: Retained_Check_Input, id: syntax.Node_ID, output: []u8) -> (string, Error) {
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return "", .Invalid_Value}
-	count := 0
+	closings := 0
+	at := 0
 	current := id
 	for {
 		node, error := syntax.node(input.tree, current)
 		if error != .None {return "", .Invalid_Value}
-		if node.kind != .Parenthesized_Expression {
+		if node.kind == .Parenthesized_Expression {
+			if at == len(output) || closings == max(int) {return "", .Too_Small}
+			output[at] = '('
+			at += 1
+			closings += 1
+			child, child_error := syntax.first_child(input.tree, current)
+			if child_error != .None || child == 0 {return "", .Invalid_Value}
+			next, next_error := syntax.next_sibling(input.tree, child)
+			if next_error != .None || next != 0 {return "", .Invalid_Value}
+			current = child
+		} else if node.kind == .Unary_Expression {
+			operator_id, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator_id == 0 {return "", .Invalid_Value}
+			operator_node, node_error := syntax.node(input.tree, operator_id)
+			if node_error != .None || operator_node.kind != .Operator ||
+			   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return "", .Invalid_Value}
+			operator, token_error := syntax.token(input.tree, operator_node.tokens.start)
+			if token_error != .None || operator.span != operator_node.span {return "", .Invalid_Value}
+			#partial switch operator.kind {
+			case .Add, .Subtract, .Xor, .Not:
+			case: return "", .Invalid_Kind
+			}
+			if operator.span.end < operator.span.start || operator.span.end > u64(len(view.text)) {
+				return "", .Invalid_Value
+			}
+			text := view.text[int(operator.span.start):int(operator.span.end)]
+			if len(text) > len(output) - at {return "", .Too_Small}
+			at += copy(output[at:], text)
+			child, child_error := syntax.next_sibling(input.tree, operator_id)
+			if child_error != .None || child == 0 {return "", .Invalid_Value}
+			next, next_error := syntax.next_sibling(input.tree, child)
+			if next_error != .None || next != 0 {return "", .Invalid_Value}
+			current = child
+		} else {
 			if node.kind != .Literal_Expression && node.kind != .Identifier_Expression {return "", .Invalid_Kind}
 			if node.span.end < node.span.start || node.span.end > u64(len(view.text)) {return "", .Invalid_Value}
 			text := view.text[int(node.span.start):int(node.span.end)]
-			if len(text) > len(output) || count > (len(output) - len(text)) / 2 {return "", .Too_Small}
-			for i in 0..<count {output[i] = '('}
-			copy(output[count:], text)
-			for i in 0..<count {output[count + len(text) + i] = ')'}
-			return string(output[:2 * count + len(text)]), .None
+			if len(text) > len(output) - at || closings > len(output) - at - len(text) {return "", .Too_Small}
+			at += copy(output[at:], text)
+			for _ in 0..<closings {output[at] = ')'; at += 1}
+			return string(output[:at]), .None
 		}
-		child, child_error := syntax.first_child(input.tree, current)
-		if child_error != .None || child == 0 {return "", .Invalid_Value}
-		next, next_error := syntax.next_sibling(input.tree, child)
-		if next_error != .None || next != 0 {return "", .Invalid_Value}
-		if count == max(int) {return "", .Too_Large}
-		count += 1
-		current = child
 	}
 }
 
