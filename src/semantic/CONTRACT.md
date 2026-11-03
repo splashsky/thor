@@ -2023,3 +2023,25 @@ Procedure-group argument notes render nil literals as `untyped nil`, including
 named arguments, while preserving their source order.
 
 `artifact_proc_signature_text` records one caller-rendered, nonempty signature for an existing procedure type in a writable artifact. The artifact copies the supplied bytes; the caller retains ownership of its input and may release it immediately. A procedure may be recorded once. Invalid handles, non-procedure types, empty text, duplicates, capacity limits, and allocation failures return an error without adding a record. Publication validates the procedure and text bounds; forks own independent copies. The text does not affect type identity. When present, `render_group_signature` returns a copy using its scratch allocator; otherwise it renders the semantic signature as before.
+
+## Retained statement checking
+
+Statement dispatch accepts empty statements and checks ordinary blocks containing
+empty statements, nested blocks, and expression statements. Each checked block
+creates an artifact-owned block scope with the supplied scope as parent. The
+checker first rejects other direct statement kinds as uncovered, before checking
+the block's contents: declaration precollection, control flow, and scope-exit
+checks cannot be inferred from a partially checked list.
+
+Expression statements check simple identifier, literal, parenthesized and unary
+spellings through the expression dispatcher. A value produces the reference's
+unused-expression error; a basic type produces its type-as-statement error using
+the resolved type identity. A child finding is preserved without a duplicate
+statement finding. Other spellings and operand modes report uncovered; a missing
+sink also reports uncovered when a statement finding is required.
+Malformed tree roles return `Invalid_Value`. Scope and expression allocations
+use the artifact, checker and supplied scratch allocators; an error can leave
+valid scope, type, value or diagnostic prefixes. The checker and all syntax,
+source, report, reader and sink inputs are borrowed as described above; no
+external storage is retained. Calls perform no I/O, are deterministic for the
+same inputs and checker state, and allow cancellation between calls.

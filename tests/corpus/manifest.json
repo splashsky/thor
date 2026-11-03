@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3stmt_blank_expression",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 54, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_type_alias_expression",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_alias_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'u8' is not an expression but a type and cannot be used as a statement",
+      "diagnostic_position": {"offset": 59, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_empty_blocks",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_empty_blocks",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_unused_expression",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_unused_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expression is not used: '(1)'",
+      "diagnostic_position": {"offset": 55, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_type_expression",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'int' is not an expression but a type and cannot be used as a statement",
+      "diagnostic_position": {"offset": 53, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_overflow_rune",
       "category": "checker_constants",
       "path": "cases/m3decl_overflow_rune",
