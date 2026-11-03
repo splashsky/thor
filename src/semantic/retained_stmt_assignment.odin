@@ -14,6 +14,7 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
 	target_count := 0
+	variable_target := syntax.Node_ID(0)
 	for target != 0 {
 		target_node, target_node_error := syntax.node(input.tree, target)
 		if target_node_error != .None {return .Invalid_Value}
@@ -22,12 +23,14 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 			return .Invalid_Value
 		}
 		if view.text[int(target_node.span.start):int(target_node.span.end)] != "_" {
-			return retained_uncovered_node(input, report)
+			if variable_target != 0 {return retained_uncovered_node(input, report)}
+			variable_target = target
 		}
 		target_count += 1
 		target, target_error = syntax.next_sibling(input.tree, target)
 		if target_error != .None {return .Invalid_Value}
 	}
+	if variable_target != 0 && target_count != 1 {return retained_uncovered_node(input, report)}
 	operator_id, operator_error := syntax.next_sibling(input.tree, left)
 	if operator_error != .None || operator_id == 0 {return .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator_id)
@@ -61,13 +64,43 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_uncovered_node(uncovered, report)
 	}
 	nested := input
-	nested.node, nested.expected_type = expression, 0
+	destination := Type_ID(0)
+	context_name := "assignment to '_' identifier"
+	if variable_target != 0 {
+		known, known_error := retained_block_local_options_known(input)
+		if known_error != .None {return known_error}
+		if !known {return retained_uncovered_node(input, report)}
+		statement, statement_error := syntax.node(input.tree, input.node)
+		if statement_error != .None {return .Invalid_Value}
+		for parent := statement.parent; parent != 0; {
+			node, node_error := syntax.node(input.tree, parent)
+			if node_error != .None {return .Invalid_Value}
+			if node.kind == .Defer_Statement {return retained_uncovered_node(input, report)}
+			if node.kind == .Procedure_Expression {break}
+			parent = node.parent
+		}
+		nested.node, nested.expected_type = variable_target, 0
+		target_operand, target_error := check_retained_expression(nested, report)
+		if target_error != .None {return target_error}
+		if target_operand.mode != .Variable || target_operand.symbol == 0 {
+			return retained_uncovered_node(nested, report)
+		}
+		registered, registered_error := retained_lexical_operand(input.checker, input.scope, target_operand.symbol)
+		if registered_error == .Unresolved {return retained_uncovered_node(nested, report)}
+		if registered_error != .None {return registered_error}
+		if registered.mode != .Variable || registered.type != target_operand.type {
+			return retained_uncovered_node(nested, report)
+		}
+		destination = registered.type
+		context_name = "assignment"
+	}
+	nested.node, nested.expected_type = expression, destination
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
-	_, assignment_error := retained_check_assignment(nested, operand, 0, "assignment to '_' identifier", false, report)
+	_, assignment_error := retained_check_assignment(nested, operand, destination, context_name, false, report)
 	return assignment_error
 }
 

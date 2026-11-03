@@ -544,7 +544,9 @@ assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
 Multiple blank assignment targets can discard a call's matching typed tuple or
-a matching scalar expression list.
+a matching scalar expression list. A registered mutable local can be assigned
+a single scalar expression outside a defer when local vet/style handling is
+known inactive.
 Body termination, general tuple unpacking, and traversal through nested blocks
 containing returns remain separate obligations. A direct procedure-body block
 can check a final return followed only by empty statements.
