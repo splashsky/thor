@@ -488,6 +488,9 @@ descent_expression :: proc(state: ^Descent, minimum: int, lhs := false) -> int {
 		}
 		start := state.nodes[left - 1].start
 		operator := descent_node(state, .Operator, state.position, state.position + 1)
+		if kind == .Range {
+			descent_error(state, state.position, "Syntax Error: '..' for ranges are not allowed, did you mean '..<' or '..='?")
+		}
 		descent_advance(state)
 		if kind == .Question || kind == .Kw_If || kind == .Kw_When {
 			middle := descent_expression(state, 1, is_lhs)
