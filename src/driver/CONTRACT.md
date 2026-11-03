@@ -104,7 +104,8 @@ and immutable for the lifetime of the result.
 The driver scans each source once, growing caller-owned lexer token and finding
 buffers on demand and allocating stable text for formatted lexical findings.
 Allocation and capacity failures remain tool failures and publish no partial
-lexical artifacts.
+lexical artifacts. Normalization uses a preallocated buffer sized for at most
+one output token per raw token plus a possible final EOF separator.
 
 `compose_source_file` reads a named source through the injected `File_System`
 and composes it using the same positive error limit as `compose_source`.

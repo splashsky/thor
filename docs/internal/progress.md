@@ -407,3 +407,24 @@ the same version and digest recorded above. Raw outputs, compiler digests,
 workload sources, and the reproducer are retained in
 `build/fe-hot/single-lex-paired.json` and `build/fe-hot/paired.py`.
 These wall times remain sensitive to shared-host load.
+
+Preallocated parser input normalization now validates and produces its output
+in one pass; the existing atomic measured interface remains available.
+Interleaved three-run wall-clock medians, in seconds:
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Empty main | 0.294 | 0.242 |
+| Main importing `core:fmt` | 2.161 | 1.727 |
+| Malformed import of `core:strings` | 0.510 | 0.480 |
+| `examples/demo` | 1.916 | 1.745 |
+| `examples/all` | 13.725 | 10.059 |
+| `core/fmt` | 1.682 | 1.400 |
+
+Only the empty main completed successfully; the import and library checks
+ended in pipeline failures, and the malformed import produced its syntax
+error. Exit status and output matched for all paired runs. The reference is
+the same version and digest recorded above. Raw outputs, compiler digests,
+workload sources, and the reproducer are retained in
+`build/fe-hot/normalize-paired.json` and `build/fe-hot/paired.py`.
+These wall times remain sensitive to shared-host load.

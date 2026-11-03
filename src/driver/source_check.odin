@@ -192,15 +192,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "lex"
 		return bundle
 	}
-	input_measured, input_measure_error := parser.measure_input(snapshot, raw[:lexical.token_count])
-	if input_measure_error != .None || input_measured.diagnostic_count > max(int) - base ||
-	   !grow_buffer(&messages, base + input_measured.diagnostic_count, allocator) {
-		bundle.messages = messages
-		bundle.tool_failure = "normalize"
-		return bundle
-	}
-	bundle.messages = messages
-	normalized, normalize_error := parser.normalize_input(snapshot, raw[:lexical.token_count], input, messages[base:])
+	normalized, normalize_error := parser.normalize_preallocated(snapshot, raw[:lexical.token_count], input, messages[base:])
 	if normalize_error != .None {
 		bundle.tool_failure = "normalize"
 		return bundle

@@ -20,20 +20,25 @@ check_input :: proc(t: ^testing.T, text: string, expected: []lexer.Kind, errors 
 		return
 	}
 	output: [512]Input_Token
+	single_output: [512]Input_Token
 	messages: [64]diagnostic.Message
 	previous := context.allocator
 	context.allocator = mem.panic_allocator()
 	required, measure_error := measure_input(snapshot, raw[:lexical.token_count])
 	result, error := normalize_input(snapshot, raw[:lexical.token_count], output[:], messages[:])
+	single, single_error := normalize_preallocated(snapshot, raw[:lexical.token_count], single_output[:], nil)
 	context.allocator = previous
-	if !testing.expect_value(t, measure_error, Input_Error.None) || !testing.expect_value(t, error, Input_Error.None) {
+	if !testing.expect_value(t, measure_error, Input_Error.None) || !testing.expect_value(t, error, Input_Error.None) ||
+	   !testing.expect_value(t, single_error, Input_Error.None) {
 		return
 	}
 	testing.expect_value(t, result, required)
+	testing.expect_value(t, single, result)
 	testing.expect_value(t, result.token_count, len(expected))
 	testing.expect_value(t, result.diagnostic_count, errors)
 	testing.expect_value(t, result.has_errors, errors > 0 || lexical.has_errors)
 	for token, i in output[:result.token_count] {
+		testing.expect_value(t, single_output[i], token)
 		if i < len(expected) {
 			testing.expect_value(t, token.kind, expected[i])
 		}
@@ -58,6 +63,26 @@ check_input :: proc(t: ^testing.T, text: string, expected: []lexer.Kind, errors 
 		testing.expect_value(t, message.code, "PAR001")
 		testing.expect_value(t, source.validate_span(snapshot, message.primary), source.Error.None)
 	}
+}
+
+@(test)
+preallocated_normalization_checks_capacity_and_invalid_streams :: proc(t: ^testing.T) {
+	snapshot, creation_error := source.create_snapshot(1, "input", "a", context.allocator)
+	if !testing.expect_value(t, creation_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	raw := [?]lexer.Token{{kind = .Identifier, span = source.Span{1, 0, 1}}, {kind = .EOF, span = source.Span{1, 1, 1}}}
+	output: [3]Input_Token
+	short, short_error := normalize_preallocated(snapshot, raw[:], output[:1], nil)
+	testing.expect_value(t, short_error, Input_Error.Insufficient_Buffers)
+	testing.expect_value(t, short, Input_Result{})
+	raw[1].span.file = 2
+	invalid, invalid_error := normalize_preallocated(snapshot, raw[:], output[:], nil)
+	testing.expect_value(t, invalid_error, Input_Error.Invalid_Stream)
+	testing.expect_value(t, invalid, Input_Result{})
+	_, empty_error := normalize_preallocated(snapshot, nil, output[:], nil)
+	testing.expect_value(t, empty_error, Input_Error.Invalid_Stream)
+	_, source_error := normalize_preallocated(nil, raw[:], output[:], nil)
+	testing.expect_value(t, source_error, Input_Error.Invalid_Source)
 }
 
 @(test)

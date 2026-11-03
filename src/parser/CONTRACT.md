@@ -12,12 +12,17 @@ writing to caller-owned token and diagnostic arrays. Insufficient capacity retur
 required counts and leaves both arrays unchanged. Other API failures publish no
 output. Success changes only returned prefixes. Neither operation allocates,
 performs I/O, invokes callbacks, or uses the context allocator.
+`normalize_preallocated` validates and writes in one pass into caller-owned
+arrays. It returns the same result as `normalize_input` on success. Invalid
+input, insufficient capacity, or overflow returns no counts or published
+output, but may have modified the arrays. It performs no allocations or I/O,
+does not invoke callbacks, and does not use the context allocator.
 
 Inputs must be the complete raw stream produced by `lexer` for the same immutable
 snapshot. Validation checks one terminal EOF, kinds in range, source identity,
 contiguous nonempty lexeme spans, and byte bounds. It does not authenticate a
 manually forged token's spelling or kind. Source and input/output arrays must not
-alias and remain unchanged through both passes. Arrays remain caller-owned;
+alias and remain unchanged throughout the operation. Arrays remain caller-owned;
 consumers retain the raw stream and snapshot while using origins or source views.
 Input/output counts fit unsigned 32-bit indices and host ints. Mutation and source
 destruction require exclusive ownership; cancellation is between calls.
