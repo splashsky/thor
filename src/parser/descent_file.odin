@@ -217,7 +217,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declarat
 		if type_kind != .Colon && type_kind != .Assign &&
 		   (!expression_unary(type_kind) || type_kind == .Multiply) &&
 		   descent_starts_expression(type_kind) {
-			type_node = descent_type(state)
+			type_node = descent_optional_type(state)
 		}
 		initializer := 0
 		value_start := state.position
