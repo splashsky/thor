@@ -22,6 +22,7 @@ Retained_Check_Input :: struct {
 	retention_owner: Symbol_ID,
 	enclosing_procedure: Type_ID,
 	runtime_scope: Scope_ID,
+	context_availability: Retained_Context_Availability,
 }
 
 Builtin_Uncovered :: struct {

@@ -446,7 +446,10 @@ scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
 The resolver checks in the declaring file or lexical scope and with that file's
 readers, not the use site's. It restores the lexical declaration's procedure
-signature and clears it for file/package declarations. Declarations with one initializer per name whose expression
+signature and clears it for file/package declarations. It resets the separately
+supplied context-availability state to `Unknown` for every declaration replay;
+the reference independently establishes declaration scope context, which may
+differ from that of the caller. Declarations with one initializer per name whose expression
 produces a constant resolve to a type and checker-owned exact value. An explicit
 type is resolved in the declaring scope and passed to the assignment checker;
 supported typed basic conversions retain the declared type and converted exact
@@ -2387,6 +2390,13 @@ statement and expression checks. An out-of-range, non-procedure, or non-retained
 handle returns `Invalid_Type`. The handle is borrowed for the call; its owner
 must remain live. This field identifies the enclosing signature only: it does
 not report lexical `context` availability, which can change within a body.
+`context_availability` separately states whether the implicit context is
+available at the evaluation site. Its zero/default `Unknown` is not proof of
+either availability or absence. The caller may supply `Available` or
+`Unavailable` only after establishing the reference's scope flags and relevant
+feature settings. Context-sensitive expression and call checks must report
+uncovered for `Unknown` and also enforce any independent calling-convention
+rules; a signature alone does not establish context availability.
 
 Statement dispatch accepts empty statements and checks ordinary blocks containing
 empty statements, nested blocks, expression statements and if statements. Each checked block

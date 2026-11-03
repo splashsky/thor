@@ -91,7 +91,7 @@ retained_declarations_restore_their_procedure_context :: proc(t: ^testing.T) {
 	input := Retained_Check_Input{
 		checker = checker, tree = tree, scope = inner, node = 1, snapshot = snapshot,
 		description = target.windows_amd64(), scratch = context.allocator,
-		declaration_files = files[:], enclosing_procedure = inner_proc,
+		declaration_files = files[:], enclosing_procedure = inner_proc, context_availability = .Available,
 	}
 	report: Uncovered_Report
 	_, unknown_error := retained_resolve_declaration(input, x, &report)
@@ -107,6 +107,7 @@ retained_declarations_restore_their_procedure_context :: proc(t: ^testing.T) {
 		testing.expect_value(t, context_error, Error.None)
 		testing.expect_value(t, context_input.scope, expectation.scope)
 		testing.expect_value(t, context_input.enclosing_procedure, expectation.procedure)
+		testing.expect_value(t, context_input.context_availability, Retained_Context_Availability.Unknown)
 	}
 	for expectation in ([?]struct {symbol: Symbol_ID, value: string}{{p, "true"}, {x, "true"}, {shadow, "false"}}) {
 		operand, resolution_error := retained_resolve_declaration(input, expectation.symbol, &report)
