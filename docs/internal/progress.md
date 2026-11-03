@@ -5,10 +5,7 @@ code. Directory input discovers selected files and follows imports, while
 semantic success remains restricted to proven single-file packages. Package
 parse diagnostics are not yet reference-compatible for all malformed input,
 including unmatched delimiters and procedure signatures. Recovery after a
-missing operand in parentheses can emit extraneous subsequent findings; the
-reference can recover across an outline region boundary, while later regions
-are discharged independently. The reference builtin package also produces
-different syntax findings. File-mode
+missing operand in parentheses can emit extraneous subsequent findings. File-mode
 checking has separate limits and can still return success with unchecked semantic
 declarations. The existing IR, lowering, and backend contracts do not constitute
 a working native compiler. Reference parity is not established.
@@ -283,3 +280,26 @@ Three-run median failure timings for `examples/all`, `examples/demo`, and
 `core/fmt` were 4.156, 1.062, and 0.938 seconds respectively
 (`build/m2d-10/timings.json`); these are not successful compile timings.
 Parser non-test size is 8,506 lines, versus 6,445 at `6190a0c5`.
+
+Allocator-backed compose and parse storage removes the former source, package,
+finding, and retained-text limits. Recovery fixes cover expression spans,
+selectors, parameter types, keyword notes, matrix indices, and package headers.
+The reference was `dev-2026-10-nightly:84bc3fc` with SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+The reference corpus passed 4,405/4,405; comparison passed 3,212/4,405,
+with zero regressions and three existing syntax-case improvements against
+`artifacts/corpus/20261103T023824Z-f840e6e3/report.json`
+(`artifacts/corpus/20261103T035016Z-c9a4bdd5/report.json`).
+
+Fresh seed `2026110310` recorded 37 syntax-output mismatches and 195 pipeline
+failures in 1,000 variations; all 195 syntax-clean reference inputs had no
+candidate syntax errors in the independent gate. A separate seed from an accepted
+program had 21 accepted inputs, all accepted by the candidate. Evidence and
+minimized classes are under `build/m2e-final/`.
+The 336-directory sweep had 333 clean parses and three exact syntax outputs,
+including all 18 previously size-limited directories; 333 production checks
+still failed later in the pipeline (`build/m2e-final/sweep-default.json`).
+Three-run median failure timings for `examples/all`, `examples/demo`, and
+`core/fmt` were 8.781, 1.344, and 1.125 seconds, respectively
+(`build/m2e-final/timings-default.json`). The first exceeds its 7.922-second
+baseline; these measure incomplete checking, not successful compilation.
