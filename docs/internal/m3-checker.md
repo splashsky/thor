@@ -331,7 +331,9 @@ heterogeneous inferred structs, contextual structs, `any` element conversions
 and other diagnostics remain uncovered.
 `expand_values` covers nonempty arrays and represented structs for ordinary
 identifier callees, producing tuples for multiple fields or elements. Empty
-aggregates and the legacy-alias diagnostic remain uncovered.
+aggregates remain uncovered. The package-private checked-callee entry can also
+dispatch after expression checking proves the callee and records the
+legacy-alias finding; conservative direct calls still fail closed.
 `byte_swap` covers basic scalar integer, boolean and floating operands,
 defaulted untyped values, and one-byte basic-type diagnostics. Vector, enum,
 bit-set and other diagnostics remain uncovered.

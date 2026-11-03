@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 import "../source"
 import "../target"
@@ -153,4 +154,44 @@ retained_builtin_expand_defers_legacy_alias :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	input := Retained_Check_Input{tree = tree, snapshot = snapshot}
 	testing.expect(t, !retained_builtin_expand_callee(input, 2))
+}
+
+// Reference: m3builtin_expand_alias.
+@(test)
+retained_builtin_expand_accepts_checked_callee :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	name := "expand_to_tuple"
+	if !retained_builtin_test_make(t, &f, "expand_to_tuple(x)", .Identifier, u64(len(name))) {return}
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	f.scope = universe
+	data := (^Retained_Checker_Data)(f.checker)
+	element, _ := retained_typed_basic(f.artifact, .I32)
+	array, _ := artifact_array(f.artifact, element, 1)
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = array})
+	input := retained_builtin_test_input(&f)
+	messages: [1]diagnostic.Message
+	text: [96]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	entries: [1]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	id := Builtin_ID(Builtin_Kind.Expand_Values)
+	_, direct_error := check_retained_builtin(input, id, &report)
+	testing.expect_value(t, direct_error, Error.Uncovered_Construct)
+	report = {builtins = entries[:]}
+	callee_input := input
+	callee_input.node = 3
+	callee, callee_error := check_retained_expression(callee_input, &report)
+	if !testing.expect_value(t, callee_error, Error.None) {return}
+	if !testing.expect_value(t, retained_check_builtin_callee(input, &report, callee, 4), Error.None) {return}
+	testing.expect_value(t, sink.message_count, 1)
+	testing.expect_value(t, messages[0].message, "'expand_to_tuple' has been replaced with 'expand_values'")
+	result, result_error := retained_check_builtin_after_callee(input, id, &report)
+	if testing.expect_value(t, result_error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		testing.expect_value(t, result.type, element)
+		testing.expect_value(t, sink.message_count, 1)
+	}
 }

@@ -40,7 +40,7 @@ retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID
 }
 
 @(private="package")
-retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, callee_checked: bool) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	if node.kind != .Call_Expression {return {}, .Invalid_Value}
@@ -96,7 +96,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_compress(input, id, report, node, first, count)
 	}
-	if id == Builtin_ID(Builtin_Kind.Expand_Values) {
+	if id == Builtin_ID(Builtin_Kind.Expand_Values) && !callee_checked {
 		if !retained_builtin_expand_callee(input, callee) {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}

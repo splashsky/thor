@@ -24,31 +24,31 @@ retained_builtin_test_destroy :: proc(f: ^Retained_Builtin_Test) {
 }
 
 @(private="package")
-retained_builtin_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, text: string, arg_kind: type_of((syntax.Token{}).kind)) -> bool {
+retained_builtin_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, text: string, arg_kind: type_of((syntax.Token{}).kind), callee_end: u64 = 1) -> bool {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return false}
 	f.snapshot = snapshot
 	end := u64(len(text))
-	has_arg := end > 3
+	has_arg := end > callee_end + 2
 	tokens := [5]syntax.Token{
-		{kind = .Identifier, span = {1, 0, 1}},
-		{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
-		{kind = arg_kind, span = {1, 2, end - 1}, origin = 2},
+		{kind = .Identifier, span = {1, 0, callee_end}},
+		{kind = .Open_Paren, span = {1, callee_end, callee_end + 1}, origin = 1},
+		{kind = arg_kind, span = {1, callee_end + 1, end - 1}, origin = 2},
 		{kind = .Close_Paren, span = {1, end - 1, end}, origin = 3},
 		{kind = .EOF, span = {1, end, end}, origin = 4},
 	}
 	nodes := [5]syntax.Node{
 		{kind = .File, span = {1, 0, end}, tokens = {0, 5}},
 		{kind = .Call_Expression, parent = 1, span = {1, 0, end}, tokens = {0, 4}},
-		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-		{kind = .Argument_List, parent = 2, span = {1, 1, end}, tokens = {1, 4}},
-		{kind = .Literal_Expression, parent = 4, span = {1, 2, end - 1}, tokens = {2, 3}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, callee_end}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, callee_end, end}, tokens = {1, 4}},
+		{kind = .Literal_Expression, parent = 4, span = {1, callee_end + 1, end - 1}, tokens = {2, 3}},
 	}
 	if arg_kind == .Identifier {nodes[4].kind = .Identifier_Expression}
 	token_count, node_count := 5, 5
 	if !has_arg {
-		tokens[2] = {kind = .Close_Paren, span = {1, 2, 3}, origin = 2}
-		tokens[3] = {kind = .EOF, span = {1, 3, 3}, origin = 3}
+		tokens[2] = {kind = .Close_Paren, span = {1, end - 1, end}, origin = 2}
+		tokens[3] = {kind = .EOF, span = {1, end, end}, origin = 3}
 		nodes[0].tokens.end = 4
 		nodes[1].tokens.end = 3
 		nodes[3].tokens.end = 3

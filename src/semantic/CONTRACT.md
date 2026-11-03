@@ -894,6 +894,12 @@ selected for this compilation and validates it before layout-dependent use. `che
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
 builtin entity; the ID's meaning is stable across checker sessions, and spelling
 alone does not establish such an ID.
+The package-private `retained_check_builtin_after_callee` has the same input,
+ownership and failure contract, but requires `retained_check_builtin_callee`
+to have succeeded for this call and resolved operand, including recording any
+legacy-alias finding. This call-specific proof permits dispatch after that
+finding without repeating or suppressing it. Other callers must use the
+conservative `check_retained_builtin` entry.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
@@ -998,8 +1004,10 @@ type for a one-element fixed array or the sole field type of a represented
 one-field struct, including distinct wrappers. Larger arrays produce an
 artifact-owned tuple of unnamed element types; larger represented structs
 produce a tuple of their field types and names in declaration order. It accepts
-identifier callees except the legacy `expand_to_tuple` spelling; other callee
-forms, empty aggregates and unrepresented diagnostics fail closed.
+identifier callees except the legacy `expand_to_tuple` spelling at the
+conservative entry. The checked-callee entry also accepts the proven forms,
+after alias findings have been recorded. Empty aggregates and unrepresented
+diagnostics fail closed at either entry.
 The retained `byte_swap` intrinsic checks its operand twice and covers basic
 integer, boolean and floating types, including distinct wrappers. It defaults
 and checks untyped values, returns a value of that type, and uses the selected

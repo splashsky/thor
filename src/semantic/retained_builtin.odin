@@ -1,7 +1,7 @@
 package semantic
 
 @(private="package")
-Retained_Builtin_Handler :: #type proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error)
+Retained_Builtin_Handler :: #type proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, callee_checked: bool) -> (Retained_Operand, Error)
 
 @(private="package")
 Retained_Builtin_Entry :: struct {
@@ -38,11 +38,21 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 
 @(require_results)
 check_retained_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_dispatch_builtin(input, id, report, false)
+}
+
+@(private="package")
+retained_check_builtin_after_callee :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_dispatch_builtin(input, id, report, true)
+}
+
+@(private="package")
+retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, callee_checked: bool) -> (Retained_Operand, Error) {
 	_, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	if id == 0 {return {}, .Invalid_Value}
 	for entry in RETAINED_BUILTINS {
-		if entry.id == id {return entry.handler(input, id, report)}
+		if entry.id == id {return entry.handler(input, id, report, callee_checked)}
 	}
 	return {}, retained_uncovered_builtin(input, id, report)
 }

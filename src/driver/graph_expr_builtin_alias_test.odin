@@ -52,6 +52,7 @@ retained_parsed_builtin_alias_reports_reference_error :: proc(t: ^testing.T) {
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot,
 		description = description, scratch = context.allocator, diagnostics = &sink,
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 	}
 	builtins: [4]semantic.Builtin_Uncovered
 	report := semantic.Uncovered_Report{builtins = builtins[:]}
