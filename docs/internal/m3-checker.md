@@ -241,6 +241,21 @@ proof that a construct must be checked. Builtin counts include only calls
 actually dispatched with a resolved builtin ID; an unresolved callee is not
 classified by spelling. Counts of zero therefore do not imply builtin coverage.
 
+The separate opt-in `driver.graph_retained_development` test uses the same
+environment and define. It retains all selected files, collects unconditional
+bindings across the graph, registers declarations and imports, selects
+file-level `when` branches, and resolves declarations in source order. The
+runtime is not trusted or excluded. It reports its stopping stage, source
+location, partial findings and uncovered counts, and always fails as a tool
+probe rather than authorizing compilation. Nested imports, unresolved
+collection items, duplicate-name diagnostic ordering, package variables, and
+procedure declaration/body checking currently stop it uncovered. Intrinsics
+imports use their explicit virtual package scope; other unlinked virtual
+imports also stop uncovered. A name conflict or the first semantic finding
+stops the probe because a complete graph diagnostic ordering and budget are
+not yet established. Direct syntax inventory remains a separate probe and is
+not evidence of semantic traversal.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
