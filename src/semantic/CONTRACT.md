@@ -738,6 +738,10 @@ value selector on a struct or single pointer to one. It resolves direct and
 promoted non-pointer fields with the selected target layout and produces a
 typed `uintptr` constant in bytes. Promoted pointer fields, missing fields,
 unsupported selectors and other unrepresented diagnostics fail closed.
+The retained `conj` handler preserves complex or quaternion type identity,
+folds constant imaginary components through exact arithmetic, and returns a
+runtime value for represented arrays or matrices of these types. Invalid
+represented basic operands report a diagnostic; other domains fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

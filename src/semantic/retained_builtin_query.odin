@@ -113,7 +113,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if operand.mode == .Invalid {
 		if id == Builtin_ID(Builtin_Kind.Real) || id == Builtin_ID(Builtin_Kind.Imag) ||
 		   id == Builtin_ID(Builtin_Kind.Jmag) || id == Builtin_ID(Builtin_Kind.Kmag) ||
-		   id == Builtin_ID(Builtin_Kind.Abs) {
+		   id == Builtin_ID(Builtin_Kind.Abs) || id == Builtin_ID(Builtin_Kind.Conj) {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		operand.provenance = {input.node, node.span}
@@ -137,6 +137,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	if id == Builtin_ID(Builtin_Kind.Abs) {
 		return retained_builtin_abs(input, id, report, node, operand)
+	}
+	if id == Builtin_ID(Builtin_Kind.Conj) {
+		return retained_builtin_conj(input, id, report, node, operand)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
