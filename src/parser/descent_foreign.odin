@@ -42,7 +42,7 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 			} else {
 				descent_expect(state, .String, "string")
 			}
-			if !in_procedure && (has_path || name != 0) {
+			if !in_procedure {
 				descent_import_path(state, start, path_position + int(has_path), path_position, has_path, true)
 			}
 			descent_append(state, &first, &last, path)
