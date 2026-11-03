@@ -54,7 +54,15 @@ descent_composite :: proc(state: ^Descent, type_node: int) -> int {
 @(private="package", require_results)
 descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int {
 	start := state.position
-	descent_expect(state, .Open_Brace, "{")
+	if aggregate == .Struct_Type {
+		descent_expect_after(state, .Open_Brace, "{", "struct")
+	} else if aggregate == .Union_Type {
+		descent_expect_after(state, .Open_Brace, "{", "union")
+	} else if aggregate == .Bit_Field_Type {
+		descent_expect_after(state, .Open_Brace, "{", "bit_field")
+	} else {
+		descent_expect(state, .Open_Brace, "{")
+	}
 	level := state.expression_level
 	state.expression_level = 0
 	first, last := 0, 0

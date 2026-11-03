@@ -101,7 +101,7 @@ descent_assignment :: proc "contextless" (kind: lexer.Kind) -> bool {
 @(private="package", require_results)
 descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 	start := state.position
-	left, left_count := descent_expression_list(state)
+	left, left_count := descent_expression_list(state, true)
 	if left == 0 {return 0}
 	kind := state.tokens[state.position].kind
 	if kind == .Colon {
@@ -282,7 +282,13 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 	if child == 0 {return}
 	node := state.nodes[child - 1]
 	if node.kind == .Expression_Statement {
-		descent_error(state, node.start, "Syntax Error: Only declarations are allowed at file scope, got expression statement")
+		start := state.tokens[node.start].span
+		end := start.start
+		if state.tokens[node.start].kind != .Hash && node.end > node.start {
+			end = state.tokens[node.end - 1].span.end
+		}
+		parts := [?]string{"Syntax Error: Only declarations are allowed at file scope, got expression statement"}
+		descent_message(state, {start.file, start.start, end}, parts[:])
 	} else if node.kind == .When_Statement || node.kind == .Block_Statement || node.kind == .Do_Body {
 		for nested := node.first; nested != 0; nested = state.nodes[nested - 1].next {
 			descent_file_declaration_check(state, nested)

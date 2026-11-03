@@ -289,7 +289,8 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 			descent_expect_after(state, .Colon, ":", "field list")
 		}
 		type_node, equals, value := 0, 0, 0
-		if state.tokens[state.position].kind != .Assign && (descent_starts_expression(state.tokens[state.position].kind) || state.tokens[state.position].kind == .Range) {
+		if names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}
+		if state.tokens[state.position].kind != .Assign {
 			type_node = descent_parameter_type(state)
 		}
 		if state.tokens[state.position].kind == .Assign {
@@ -298,10 +299,6 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 			descent_advance(state)
 			value = descent_expression(state, 1)
 			state.expression_level = level + 1
-		}
-		if type_node == 0 && value == 0 {
-			descent_error(state, state.position, "Syntax Error: Expected a type")
-			if state.tokens[state.position].kind != .EOF {descent_advance(state)}
 		}
 		children := [?]int{prefixes, names, colon, type_node, equals, value}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
@@ -318,6 +315,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 @(private="package", require_results)
 descent_procedure :: proc(state: ^Descent) -> int {
 	start := state.position
+	type_only := state.allow_empty_operand && state.expression_level < 0
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
 	if state.tokens[state.position].kind == .Open_Brace {
@@ -364,7 +362,10 @@ descent_procedure :: proc(state: ^Descent) -> int {
 		where_start := state.position
 		where_operator := descent_node(state, .Operator, where_start, where_start + 1)
 		descent_advance(state)
-		constraints, _ := descent_expression_list(state)
+		level := state.expression_level
+		state.expression_level = -1
+		constraints, _ := descent_expression_list(state, true)
+		state.expression_level = level
 		children := [?]int{where_operator, constraints}
 		constraint = descent_node(state, .Where_Clause, where_start, state.position, children[:])
 	}
@@ -386,6 +387,7 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	if tag_first != 0 {tags = descent_list(state, .Procedure_Tag_List, tags_start, state.position, tag_first)}
 	children := [?]int{operator, convention, parameters, arrow, results, constraint, tags}
 	signature := descent_node(state, .Procedure_Type, start, state.position, children[:])
+	if type_only {return signature}
 	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
 	body := 0
 	if state.tokens[state.position].kind == .Open_Brace {
