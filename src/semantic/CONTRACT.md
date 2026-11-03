@@ -192,8 +192,9 @@ returns the recorded prefix on capacity, validation, or allocation failure;
 the caller must discard or account for that prefix before retrying.
 Cancellation is between calls. Traversal and records are deterministic in tree order.
 
-`Retained_Checker` is an opaque owner for exact values associated with collected
-symbols. Creation borrows a writable artifact, which must outlive the checker;
+`Retained_Checker` is an opaque owner for exact values and imported-package
+targets associated with collected symbols. Creation borrows a writable artifact,
+which must outlive the checker;
 the checker allocates with its supplied allocator and its destruction frees all
 owned values and zeros the handle. Never forge handles or use aliases after
 destruction. `Exact_ID` is nonzero and scoped to that checker.
@@ -219,6 +220,18 @@ an error may leave a written output prefix.
 Invalid handles, allocation and evaluation failures return `Error`; no
 diagnostic or successful compilation is implied. Calls are deterministic and
 cancellation is between calls; destruction requires exclusive ownership.
+
+`collect_retained_import` records a file-local import entity and its target
+package scope. The name is nonempty (`_` is permitted), and its supplied
+nonzero-file span identifies the written alias or path. The file and target
+scopes must belong to the checker's artifact and have file and package kinds.
+It copies the name through the artifact allocator and records the target
+through the checker allocator; an error creates no binding. Name collisions are
+reported separately by `validate_names`. `retained_import_target` returns that
+target scope for a recorded import, `Unresolved` for another import entity, or
+an error for an invalid/non-import symbol. Both calls borrow inputs for the
+call, retain no external storage, are deterministic, and allow cancellation
+between calls.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while

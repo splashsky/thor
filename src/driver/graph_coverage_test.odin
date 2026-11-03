@@ -58,6 +58,9 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 		packages := make([]semantic.Scope_ID, graph.package_count, context.allocator)
 		defer delete(packages)
 		if !testing.expect(t, len(packages) == graph.package_count) {return}
+		files := make([]semantic.Scope_ID, graph.file_count, context.allocator)
+		defer delete(files)
+		if !testing.expect(t, len(files) == graph.file_count) {return}
 		for &pkg in packages {
 			scope_error: semantic.Error
 			pkg, scope_error = semantic.artifact_scope(artifact, universe, .Package)
@@ -89,6 +92,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			selected += 1
 			file_scope, scope_error := semantic.artifact_scope(artifact, packages[file.package_index], .File)
 			if !testing.expect_value(t, scope_error, semantic.Error.None) {return}
+			files[file_index] = file_scope
 			nodes := (^Parsed_Unit_Data)(unit.front_parsed).file_nodes
 			tree, tree_error := syntax.create_tree(unit.snapshot, unit.front_input[:unit.front_input_count], nodes, context.allocator)
 			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -184,14 +188,18 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			delete(collected)
 			syntax.destroy_tree(&tree)
 		}
-		if names > (max(int) - text_size) / 64 {testing.expect(t, false); return}
-		messages := make([]diagnostic.Message, names, context.allocator)
-		labels := make([]diagnostic.Label, names, context.allocator)
-		text := make([]u8, text_size + 64 * names, context.allocator)
+		imports, import_error := graph_collect_imports(&graph, checker, packages, files)
+		if !testing.expect_value(t, import_error, semantic.Error.None) {return}
+		if imports > max(int) - names {testing.expect(t, false); return}
+		bindings := names + imports
+		if bindings > (max(int) - text_size) / 64 {testing.expect(t, false); return}
+		messages := make([]diagnostic.Message, bindings, context.allocator)
+		labels := make([]diagnostic.Label, bindings, context.allocator)
+		text := make([]u8, text_size + 64 * bindings, context.allocator)
 		defer delete(messages)
 		defer delete(labels)
 		defer delete(text)
-		if !testing.expect(t, len(messages) == names && len(labels) == names && len(text) == text_size + 64 * names) {return}
+		if !testing.expect(t, len(messages) == bindings && len(labels) == bindings && len(text) == text_size + 64 * bindings) {return}
 		count, check_error := semantic.validate_names(artifact, messages, labels, text)
 		if !testing.expect_value(t, check_error, semantic.Error.None) {return}
 		when #config(THOR_M3_COVERAGE, false) {
@@ -230,7 +238,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			testing.expect_value(t, first_kind, syntax.Kind.Value_Declaration)
 			testing.expect(t, first_path != "" && first_span.start > 0 && first_position.line > 0)
 		} else {
-			testing.expectf(t, false, "collection coverage: packages=%d files=%d names=%d exact_literals=%d diagnostics=%d uncovered=%d first=%v %s:%d:%d offset=%d", graph.package_count, selected, names, constants, count, uncovered, first_kind, first_path, first_position.line, first_position.column, first_span.start)
+			testing.expectf(t, false, "collection coverage: packages=%d files=%d names=%d imports=%d exact_literals=%d diagnostics=%d uncovered=%d first=%v %s:%d:%d offset=%d", graph.package_count, selected, names, imports, constants, count, uncovered, first_kind, first_path, first_position.line, first_position.column, first_span.start)
 			for _ in 0..<len(first_counts) {
 				best, frequency := 0, 0
 				for candidate, i in first_counts {

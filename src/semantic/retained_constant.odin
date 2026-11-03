@@ -25,6 +25,7 @@ Retained_Checker_Data :: struct {
 	artifact: Artifact,
 	allocator: mem.Allocator,
 	values: [dynamic]Retained_Exact,
+	imports: [dynamic]Retained_Import,
 }
 
 @(require_results)
@@ -43,6 +44,14 @@ create_retained_checker :: proc(artifact: Artifact, allocator: mem.Allocator) ->
 		free(data, allocator)
 		return nil, .Allocation_Failed
 	}
+	imports, imports_error := make([dynamic]Retained_Import, 0, 4, allocator)
+	data.imports = imports
+	if imports_error != nil {
+		delete(data.values)
+		delete(data.imports)
+		free(data, allocator)
+		return nil, .Allocation_Failed
+	}
 	return Retained_Checker(data), .None
 }
 
@@ -53,6 +62,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 		if value.storage != nil {delete(value.storage, data.allocator)}
 	}
 	delete(data.values)
+	delete(data.imports)
 	free(data, data.allocator)
 	checker^ = nil
 }

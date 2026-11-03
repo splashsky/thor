@@ -60,6 +60,10 @@ origin, kind, and span before decoding text or numeric literals, writes into
 caller storage, allocates and retains nothing, and distinguishes other token
 kinds, insufficient output, and invalid inputs. The bundle and output are
 borrowed only during the call.
+Resolved graph imports are bound to their target package scopes in the retained
+checker. Written aliases supply the name span; otherwise the import path supplies
+it. This composition borrows the graph and scope arrays for the call and does not
+perform selector, unused-import, or compilation checks.
 
 `validate_collections` applies the same root and collection-flag validation
 without reading source files. It borrows the injected filesystem, environment,

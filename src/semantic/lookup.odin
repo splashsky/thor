@@ -130,9 +130,9 @@ lookup_package_member :: proc "contextless" (artifact: Artifact, scope: Scope_ID
 
 // Reports SEM001 direct redeclarations, SEM002 direct-against-using
 // collisions, and SEM003 using-against-using collisions in scope and source
-// order. Import aliases never collide here; assembly already owns PKG002
-// and PKG003. Message text composes into the caller text pool and previous
-// locations ride along as labels. Exhausted caller buffers stop the pass
+// order. File-scope import aliases participate; legacy package-scope aliases
+// remain owned by assembly's PKG002 and PKG003. Message text composes into
+// the caller text pool and previous locations ride along as labels. Exhausted caller buffers stop the pass
 // with the recorded count and Exhausted rather than dropping findings.
 @(require_results)
 validate_names :: proc(artifact: Artifact, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
