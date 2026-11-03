@@ -300,7 +300,14 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		descent_separator(state)
 		return node
 	}
-	if descent_starts_expression(kind) {
+	statement_expression := false
+	#partial switch kind {
+	case .Identifier, .Kw_Context, .Kw_Proc, .Kw_Asm, .Integer, .Float, .Imaginary, .Rune,
+	     .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Open_Paren,
+	     .Pointer, .Add, .Subtract, .Xor, .Not, .And, .Multiply, .Increment, .Decrement:
+		statement_expression = true
+	}
+	if statement_expression {
 		if kind == .Identifier && state.tokens[start + 1].kind == .Colon {
 			after := state.tokens[start + 2].kind
 			directed_label := false

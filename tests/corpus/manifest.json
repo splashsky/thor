@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_statement_expression_starters",
+      "category": "package_loading",
+      "path": "cases/recursive_statement_expression_starters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a statement, got '.'"
+    },
+    {
       "id": "recursive_case_in_block",
       "category": "package_loading",
       "path": "cases/recursive_case_in_block",
