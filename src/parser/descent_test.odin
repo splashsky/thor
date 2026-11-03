@@ -336,6 +336,31 @@ descent_file_preserves_header_and_parameter_failures :: proc(t: ^testing.T) {
 }
 
 @(test)
+descent_foreign_statement_span_respects_line_boundaries :: proc(t: ^testing.T) {
+	Example :: struct {body: string, width: u64}
+	examples := [?]Example{
+		{"package main\nmain :: proc() {\nforeign {\nif true {}\n}\n}\n", 10},
+		{"package main\nmain :: proc() {\nforeign {\nif true {\n}\n}\n}\n", 1},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if !make_outline(t, example.body, &fixture) {continue}
+		messages: [8]diagnostic.Message
+		text: [1024]u8
+		nodes: [128]Descent_Node
+		state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+		_ = descent_file(&state)
+		if testing.expect_value(t, state.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Syntax Error: Foreign blocks only allow procedure and variable declarations")
+			start := u64(len("package main\nmain :: proc() {\nforeign {\n"))
+			testing.expect_value(t, messages[0].primary.start, start)
+			testing.expect_value(t, messages[0].primary.end, start + example.width)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 descent_file_retains_procedure_and_types :: proc(t: ^testing.T) {
 	fixture: Outline_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)

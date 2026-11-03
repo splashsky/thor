@@ -1,5 +1,7 @@
 package parser
 
+import "../source"
+
 @(private="package", require_results)
 descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
@@ -78,6 +80,9 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 				token := state.tokens[node.start]
 				span := token.span
 				if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+				start_location, start_error := source.locate(state.snapshot, span.start)
+				end_location, end_error := source.locate(state.snapshot, span.end)
+				if start_error == .None && end_error == .None && start_location.line != end_location.line {span.end = span.start + 1}
 				parts := [?]string{"Syntax Error: Foreign blocks only allow procedure and variable declarations"}
 				descent_message(state, span, parts[:])
 			}
