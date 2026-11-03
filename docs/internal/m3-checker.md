@@ -193,3 +193,10 @@ reduce its uncovered counts.
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a
 name there does not establish a valid entry signature.
+
+`retained_register_declaration` records collected constant handles without
+retaining syntax storage. `retained_resolve_declaration` uses the caller's
+borrowed `Retained_Declaration_File` records to restore declaring-file context,
+then dispatches the initializer and caches successful constant operands.
+Typed declarations, nonconstant results, and cycles report uncovered until
+their conversion and diagnostic rules are checked.

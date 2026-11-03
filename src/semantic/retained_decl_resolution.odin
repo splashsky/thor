@@ -1,0 +1,193 @@
+package semantic
+
+import "../source"
+import "../syntax"
+
+Retained_Declaration_File :: struct {
+	file: source.File_ID,
+	scope: Scope_ID,
+	snapshot: source.Snapshot,
+	tree: syntax.Tree,
+	number_reader: Number_Literal_Reader,
+	text_reader: Text_Literal_Reader,
+}
+
+@(private="package")
+Retained_Declaration_State :: enum {
+	Unresolved,
+	Resolving,
+	Resolved,
+}
+
+@(private="package")
+Retained_Declaration :: struct {
+	collected: Collected_Declaration,
+	file_scope: Scope_ID,
+	state: Retained_Declaration_State,
+	operand: Retained_Operand,
+}
+
+@(require_results)
+retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
+	if checker == nil {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if file_scope == 0 || u64(file_scope) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(file_scope) - 1].kind != .File {
+		return .Invalid_Scope
+	}
+	parent := artifact.scopes[int(file_scope) - 1].parent
+	if parent == 0 || u64(parent) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(parent) - 1].kind != .Package {
+		return .Invalid_Scope
+	}
+	if declaration.symbol == 0 || u64(declaration.symbol) > u64(len(artifact.symbols)) {
+		return .Invalid_Symbol
+	}
+	symbol := artifact.symbols[int(declaration.symbol) - 1]
+	if symbol.kind != .Constant {return .Invalid_Kind}
+	if symbol.scope != file_scope && symbol.scope != parent {
+		return .Invalid_Scope
+	}
+	if declaration.file == 0 || declaration.file != symbol.span.file ||
+	   declaration.declaration == 0 || declaration.value_index < 0 {
+		return .Invalid_Value
+	}
+	for previous in data.declarations {
+		if previous.collected.symbol != declaration.symbol {continue}
+		if previous.file_scope == file_scope && previous.collected == declaration {return .None}
+		return .Invalid_Value
+	}
+	if len(data.declarations) == max(int) {return .Too_Large}
+	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}
+	append(&data.declarations, Retained_Declaration{collected = declaration, file_scope = file_scope})
+	return .None
+}
+
+@(private="package", require_results)
+retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration: Collected_Declaration, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	node, node_error := syntax.node(input.tree, declaration.declaration)
+	if node_error != .None || node.kind != .Value_Declaration {return 0, .Invalid_Value}
+	symbol := artifact.symbols[int(declaration.symbol) - 1]
+	if node.span.file != declaration.file {return 0, .Invalid_Value}
+	names := 0
+	name_matched := false
+	value_region := syntax.Node_ID(0)
+	typed := false
+	child, child_error := syntax.first_child(input.tree, declaration.declaration)
+	if child_error != .None {return 0, .Invalid_Value}
+	for child != 0 {
+		part, part_error := syntax.node(input.tree, child)
+		if part_error != .None {return 0, .Invalid_Value}
+		#partial switch part.kind {
+		case .Name:
+			if names == declaration.value_index && part.span == symbol.span {name_matched = true}
+			names += 1
+		case .Type_Region:
+			typed = true
+		case .Value_Region:
+			if value_region != 0 {return 0, .Invalid_Value}
+			value_region = child
+		case:
+			return 0, .Invalid_Value
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return 0, .Invalid_Value}
+	}
+	if !name_matched || value_region == 0 {return 0, .Invalid_Value}
+	if typed {return 0, retained_uncovered_node(input, report)}
+	region, region_error := syntax.node(input.tree, value_region)
+	if region_error != .None || region.tokens.start == 0 {return 0, .Invalid_Value}
+	marker, marker_error := syntax.token(input.tree, syntax.Token_Index(int(region.tokens.start) - 1))
+	if marker_error != .None || marker.kind != .Colon {return 0, .Invalid_Value}
+	list, list_error := syntax.first_child(input.tree, value_region)
+	if list_error != .None || list == 0 {return 0, .Invalid_Value}
+	list_node, list_node_error := syntax.node(input.tree, list)
+	next, next_error := syntax.next_sibling(input.tree, list)
+	if list_node_error != .None || list_node.kind != .Expression_List || next_error != .None || next != 0 {
+		return 0, .Invalid_Value
+	}
+	expression, expression_error := syntax.first_child(input.tree, list)
+	if expression_error != .None {return 0, .Invalid_Value}
+	target := syntax.Node_ID(0)
+	count := 0
+	for expression != 0 {
+		if count == declaration.value_index {target = expression}
+		count += 1
+		expression, expression_error = syntax.next_sibling(input.tree, expression)
+		if expression_error != .None {return 0, .Invalid_Value}
+	}
+	if count != names || target == 0 {return 0, retained_uncovered_node(input, report)}
+	return target, .None
+}
+
+@(require_results)
+retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	_, input_error := retained_check_node(input, report)
+	if input_error != .None {return {}, input_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
+	index := -1
+	for declaration, i in data.declarations {
+		if declaration.collected.symbol == symbol {index = i; break}
+	}
+	if index < 0 {return {}, .Unresolved}
+	entry := data.declarations[index]
+	switch entry.state {
+	case .Resolved: return entry.operand, .None
+	case .Resolving: return {}, retained_uncovered_node(input, report)
+	case .Unresolved:
+	}
+	file_index := -1
+	for file, i in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return {}, .Invalid_Value}
+		file_index = i
+	}
+	if file_index < 0 {return {}, retained_uncovered_node(input, report)}
+	file := input.declaration_files[file_index]
+	if file.scope != entry.file_scope {return {}, .Invalid_Scope}
+	declaration_input := input
+	declaration_input.tree = file.tree
+	declaration_input.snapshot = file.snapshot
+	declaration_input.scope = file.scope
+	declaration_input.node = entry.collected.declaration
+	declaration_input.expected_type = 0
+	declaration_input.number_reader = file.number_reader
+	declaration_input.text_reader = file.text_reader
+	_, declaration_error := retained_check_node(declaration_input, report)
+	if declaration_error != .None {return {}, declaration_error}
+	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, report)
+	if value_error != .None {return {}, value_error}
+	data.declarations[index].state = .Resolving
+	declaration_input.node = value_node
+	operand, expression_error := check_retained_expression(declaration_input, report)
+	if expression_error != .None {
+		data.declarations[index].state = .Unresolved
+		return {}, expression_error
+	}
+	if operand.mode != .Constant {
+		data.declarations[index].state = .Unresolved
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	if operand.type == 0 || u64(operand.type) > u64(len(artifact.types)) ||
+	   operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
+		data.declarations[index].state = .Unresolved
+		return {}, .Invalid_Value
+	}
+	type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type)
+	if type_error != .None {
+		data.declarations[index].state = .Unresolved
+		return {}, type_error
+	}
+	operand.symbol = symbol
+	data.declarations[index].operand = operand
+	data.declarations[index].state = .Resolved
+	return operand, .None
+}

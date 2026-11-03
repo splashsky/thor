@@ -30,6 +30,7 @@ Retained_Checker_Data :: struct {
 	universe: [dynamic]Retained_Universe_Binding,
 	intrinsics_scope: Scope_ID,
 	intrinsics: [dynamic]Retained_Intrinsic_Binding,
+	declarations: [dynamic]Retained_Declaration,
 }
 
 @(require_results)
@@ -75,6 +76,17 @@ create_retained_checker :: proc(artifact: Artifact, allocator: mem.Allocator) ->
 		free(data, allocator)
 		return nil, .Allocation_Failed
 	}
+	declarations, declarations_error := make([dynamic]Retained_Declaration, 0, 0, allocator)
+	data.declarations = declarations
+	if declarations_error != nil {
+		delete(data.values)
+		delete(data.imports)
+		delete(data.universe)
+		delete(data.intrinsics)
+		delete(data.declarations)
+		free(data, allocator)
+		return nil, .Allocation_Failed
+	}
 	return Retained_Checker(data), .None
 }
 
@@ -88,6 +100,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.imports)
 	delete(data.universe)
 	delete(data.intrinsics)
+	delete(data.declarations)
 	free(data, data.allocator)
 	checker^ = nil
 }

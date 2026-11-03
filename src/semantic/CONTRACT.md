@@ -292,6 +292,36 @@ returns its builtin operand without provenance; an unregistered symbol returns
 `Unresolved`. It allocates and retains nothing. Selectors must look up direct
 package members rather than fall back to enclosing scopes.
 
+`retained_register_declaration` records a collected constant's symbol, declaring
+file scope, file ID, declaration node ID and value ordinal in checker-owned
+storage. The scope must be the declaring file scope and the symbol must belong
+to that file or its parent package. Identical registration is idempotent;
+conflicting or invalid records fail without a new binding. Allocation uses the
+checker allocator. The checker holds no tree or snapshot pointer in the record.
+
+`retained_resolve_declaration` resolves a registered constant on demand. The
+input's `declaration_files` slice maps file IDs to live trees, snapshots, file
+scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
+scratch allocator are borrowed through the entire nested call; the caller owns
+them and must keep them immutable except for the sink and scratch allocations.
+The resolver checks in the declaring file's scope and with that file's readers,
+not the use site's. Untyped declarations with one initializer per name whose
+expression produces a constant resolve to its type and checker-owned exact
+value; repeated successful calls reuse the same result. Other declaration forms,
+missing file contexts and in-progress cycles return `Uncovered_Construct` and
+are not cached as successful. Unregistered symbols return `Unresolved`.
+Resource and malformed-input failures remain separate. Allocation follows the
+expression checker and artifact; errors may leave their valid prefixes intact.
+Resolution may append diagnostics, but an uncovered result never authorizes
+compilation. All resolution calls on the same checker must supply the same
+target, option values, and immutable file contents and file-to-scope mappings;
+name bindings reachable from resolved declarations must also remain unchanged.
+The option buffers themselves need live only for each nested call. Conditional
+collection that can change name bindings must isolate its resolution trials.
+The checker
+requires exclusive access, performs no I/O, and is
+deterministic for identical supplied inputs; cancellation is between calls.
+
 `retained_check_missing_entry` performs only the missing-entry check for an
 executable non-test command. The caller supplies the fully collected initial
 package scope and the first token span of its first selected file; inactive

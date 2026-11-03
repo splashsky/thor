@@ -79,6 +79,9 @@ source and literal readers and installs universe bindings before creating
 package scopes. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
+Graph consumers that resolve declarations supply retained trees, snapshots,
+file scopes and literal-reader contexts for each declaring file through the
+semantic check input; these remain live through nested resolution.
 
 `validate_collections` applies the same root and collection-flag validation
 without reading source files. It borrows the injected filesystem, environment,

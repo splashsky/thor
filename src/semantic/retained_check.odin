@@ -18,6 +18,7 @@ Retained_Check_Input :: struct {
 	number_reader: Number_Literal_Reader,
 	text_reader: Text_Literal_Reader,
 	scratch: mem.Allocator,
+	declaration_files: []Retained_Declaration_File,
 }
 
 Builtin_Uncovered :: struct {
