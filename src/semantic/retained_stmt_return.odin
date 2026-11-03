@@ -83,7 +83,9 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
-	if next != 0 || result_count > 1 {return retained_uncovered_node(input, report)}
+	if next != 0 || result_count > 1 {
+		return retained_stmt_return_values(input, report, expression, result_count)
+	}
 	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
 	if scalar_error != .None {return scalar_error}
 	if !scalar {
@@ -110,4 +112,68 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, first_type, "return statement", false, report)
 	return assignment_error
+}
+
+@(private="package")
+retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count: int) -> Error {
+	if result_count < 2 {return retained_uncovered_node(input, report)}
+	count := 0
+	for expression := first; expression != 0; {
+		scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
+		if scalar_error != .None {return scalar_error}
+		if !scalar {
+			uncovered := input
+			uncovered.node = expression
+			return retained_uncovered_node(uncovered, report)
+		}
+		count += 1
+		next, next_error := syntax.next_sibling(input.tree, expression)
+		if next_error != .None {return .Invalid_Value}
+		expression = next
+	}
+	if count != result_count {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	result_type, result_error := procedure_result_type(data.artifact, input.enclosing_procedure)
+	if result_error != .None {return result_error}
+	tuple_size, tuple_error := tuple_count(data.artifact, result_type)
+	if tuple_error != .None {return tuple_error}
+	if tuple_size != result_count {return .Invalid_Type}
+	operands := make([]Retained_Operand, count, input.scratch)
+	if operands == nil {return .Allocation_Failed}
+	defer delete(operands, input.scratch)
+	nested := input
+	expression := first
+	for i in 0..<count {
+		destination, destination_error := tuple_element(data.artifact, result_type, i)
+		if destination_error != .None {return destination_error}
+		nested.node, nested.expected_type = expression, destination
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer ||
+		   operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin ||
+		   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+		if operand.mode != .Invalid {
+			base, base_error := retained_underlying_type(data.artifact, operand.type)
+			if base_error != .None {return base_error}
+			_, operand_tuple_error := tuple_count(data.artifact, base)
+			if operand_tuple_error == .None {return retained_uncovered_node(nested, report)}
+			if operand_tuple_error != .Invalid_Kind {return operand_tuple_error}
+		}
+		operands[i] = operand
+		next, next_error := syntax.next_sibling(input.tree, expression)
+		if next_error != .None {return .Invalid_Value}
+		expression = next
+	}
+	expression = first
+	for i in 0..<count {
+		destination, destination_error := tuple_element(data.artifact, result_type, i)
+		if destination_error != .None {return destination_error}
+		nested.node, nested.expected_type = expression, destination
+		_, assignment_error := retained_check_assignment(nested, operands[i], destination, "return statement", false, report)
+		if assignment_error != .None {return assignment_error}
+		next, next_error := syntax.next_sibling(input.tree, expression)
+		if next_error != .None {return .Invalid_Value}
+		expression = next
+	}
+	return .None
 }

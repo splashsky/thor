@@ -140,62 +140,62 @@ retained_single_return_value_checks_signature :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].message, example.message)
 		}
 	}
+}
 
-	@(test)
-	retained_procedure_block_checks_final_return :: proc(t: ^testing.T) {
-		for example in ([?]struct {nested, following: bool, error: Error}{
-			{false, false, .None},
-			{false, true, .Uncovered_Construct},
-			{true, false, .Uncovered_Construct},
-		}) {
-			snapshot, snapshot_error := source.create_snapshot(1, "input", "{;return;}", context.allocator)
-			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
-			defer source.destroy_snapshot(&snapshot)
-			tokens := [6]syntax.Token{
-				{kind = .Open_Brace, span = {1, 0, 1}},
-				{kind = .Semicolon, span = {1, 1, 2}, origin = 1},
-				{kind = .Kw_Return, span = {1, 2, 8}, origin = 2},
-				{kind = .Semicolon, span = {1, 8, 9}, origin = 3},
-				{kind = .Close_Brace, span = {1, 9, 10}, origin = 4},
-				{kind = .EOF, span = {1, 10, 10}, origin = 5},
-			}
-			nodes := [8]syntax.Node{
-				{kind = .File, span = {1, 0, 10}, tokens = {0, 6}},
-				{kind = .Procedure_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 5}},
-				{kind = .Region, parent = 2, span = {1, 0, 10}, tokens = {0, 5}},
-				{kind = .Block_Statement, parent = 3, span = {1, 0, 10}, tokens = {0, 5}},
-				{kind = .Empty_Statement, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
-				{kind = .Return_Statement, parent = 4, span = {1, 2, 8}, tokens = {2, 3}},
-				{kind = .Operator, parent = 6, span = {1, 2, 8}, tokens = {2, 3}},
-				{kind = .Empty_Statement, parent = 4, span = {1, 8, 9}, tokens = {3, 4}},
-			}
-			if example.nested {nodes[2].kind = .Block_Statement}
-			if example.following {nodes[7].kind = .Expression_Statement}
-			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
-			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-			defer syntax.destroy_tree(&tree)
-			artifact, artifact_error := create_artifact(context.allocator)
-			if !testing.expect_value(t, artifact_error, Error.None) {return}
-			defer destroy_artifact(&artifact)
-			scope, _ := artifact_scope(artifact, 0, .Procedure)
-			params, _ := artifact_scope(artifact, scope, .Block)
-			results, _ := artifact_scope(artifact, params, .Block)
-			signature, signature_error := retained_proc_type(artifact, params, results, "")
-			if !testing.expect_value(t, signature_error, Error.None) {return}
-			checker, checker_error := create_retained_checker(artifact, context.allocator)
-			if !testing.expect_value(t, checker_error, Error.None) {return}
-			defer destroy_retained_checker(&checker)
-			input := Retained_Check_Input{
-				checker = checker, tree = tree, scope = scope, node = 4, snapshot = snapshot,
-				enclosing_procedure = signature, scratch = context.allocator,
-			}
-			report: Uncovered_Report
-			testing.expect_value(t, check_retained_statement(input, &report), example.error)
-			if example.error == .Uncovered_Construct {
-				testing.expect_value(t, report.node_first[int(syntax.Kind.Return_Statement)], nodes[5].span)
-			} else {
-				testing.expect_value(t, report.node_total, u64(0))
-			}
+@(test)
+retained_procedure_block_checks_final_return :: proc(t: ^testing.T) {
+	for example in ([?]struct {nested, following: bool, error: Error}{
+		{false, false, .None},
+		{false, true, .Uncovered_Construct},
+		{true, false, .Uncovered_Construct},
+	}) {
+		snapshot, snapshot_error := source.create_snapshot(1, "input", "{;return;}", context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [6]syntax.Token{
+			{kind = .Open_Brace, span = {1, 0, 1}},
+			{kind = .Semicolon, span = {1, 1, 2}, origin = 1},
+			{kind = .Kw_Return, span = {1, 2, 8}, origin = 2},
+			{kind = .Semicolon, span = {1, 8, 9}, origin = 3},
+			{kind = .Close_Brace, span = {1, 9, 10}, origin = 4},
+			{kind = .EOF, span = {1, 10, 10}, origin = 5},
+		}
+		nodes := [8]syntax.Node{
+			{kind = .File, span = {1, 0, 10}, tokens = {0, 6}},
+			{kind = .Procedure_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 5}},
+			{kind = .Region, parent = 2, span = {1, 0, 10}, tokens = {0, 5}},
+			{kind = .Block_Statement, parent = 3, span = {1, 0, 10}, tokens = {0, 5}},
+			{kind = .Empty_Statement, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
+			{kind = .Return_Statement, parent = 4, span = {1, 2, 8}, tokens = {2, 3}},
+			{kind = .Operator, parent = 6, span = {1, 2, 8}, tokens = {2, 3}},
+			{kind = .Empty_Statement, parent = 4, span = {1, 8, 9}, tokens = {3, 4}},
+		}
+		if example.nested {nodes[2].kind = .Block_Statement}
+		if example.following {nodes[7].kind = .Expression_Statement}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		scope, _ := artifact_scope(artifact, 0, .Procedure)
+		params, _ := artifact_scope(artifact, scope, .Block)
+		results, _ := artifact_scope(artifact, params, .Block)
+		signature, signature_error := retained_proc_type(artifact, params, results, "")
+		if !testing.expect_value(t, signature_error, Error.None) {return}
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 4, snapshot = snapshot,
+			enclosing_procedure = signature, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		testing.expect_value(t, check_retained_statement(input, &report), example.error)
+		if example.error == .Uncovered_Construct {
+			testing.expect_value(t, report.node_first[int(syntax.Kind.Return_Statement)], nodes[5].span)
+		} else {
+			testing.expect_value(t, report.node_total, u64(0))
 		}
 	}
 }

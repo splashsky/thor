@@ -541,9 +541,11 @@ Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result
 signatures, or diagnose an unnamed result count; a single scalar result is
 assigned to its declared type. Returns in a defer are rejected before their
-operands are evaluated. Body termination, multi-result unpacking, and traversal
-through nested blocks containing returns remain separate obligations. A direct
-procedure-body block can check a final return followed only by empty statements.
+operands are evaluated. Equal-length lists of scalar expressions are checked
+against ordered result tuples. Body termination, tuple-valued expression
+unpacking, and traversal through nested blocks containing returns remain
+separate obligations. A direct procedure-body block can check a final return
+followed only by empty statements.
 Defer dispatch checks already-covered child statements and diagnoses direct
 local declarations; nested returns, named-result assignments, and control flow
 remain uncovered. The deferred-declaration and return-in-defer findings use

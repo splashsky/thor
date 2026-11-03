@@ -282,63 +282,63 @@ retained_local_explicit_type_checks_conversion :: proc(t: ^testing.T) {
 				testing.expect_value(t, basic.typed, target.Basic_Kind.U128)
 			}
 		}
-
-		@(test)
-		retained_local_call_requires_known_result_arity :: proc(t: ^testing.T) {
-			snapshot, snapshot_error := source.create_snapshot(1, "input", "x := (size_of(int))", context.allocator)
-			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
-			defer source.destroy_snapshot(&snapshot)
-			tokens := [10]syntax.Token{
-				{kind = .Identifier, span = {1, 0, 1}},
-				{kind = .Colon, span = {1, 2, 3}, origin = 1},
-				{kind = .Assign, span = {1, 3, 4}, origin = 2},
-				{kind = .Open_Paren, span = {1, 5, 6}, origin = 3},
-				{kind = .Identifier, span = {1, 6, 13}, origin = 4},
-				{kind = .Open_Paren, span = {1, 13, 14}, origin = 5},
-				{kind = .Identifier, span = {1, 14, 17}, origin = 6},
-				{kind = .Close_Paren, span = {1, 17, 18}, origin = 7},
-				{kind = .Close_Paren, span = {1, 18, 19}, origin = 8},
-				{kind = .EOF, span = {1, 19, 19}, origin = 9},
-			}
-			nodes := [12]syntax.Node{
-				{kind = .File, span = {1, 0, 19}, tokens = {0, 10}},
-				{kind = .Local_Declaration, parent = 1, span = {1, 0, 19}, tokens = {0, 9}},
-				{kind = .Name_List, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-				{kind = .Name, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
-				{kind = .Operator, parent = 2, span = {1, 2, 3}, tokens = {1, 2}},
-				{kind = .Operator, parent = 2, span = {1, 3, 4}, tokens = {2, 3}},
-				{kind = .Expression_List, parent = 2, span = {1, 5, 19}, tokens = {3, 9}},
-				{kind = .Parenthesized_Expression, parent = 7, span = {1, 5, 19}, tokens = {3, 9}},
-				{kind = .Call_Expression, parent = 8, span = {1, 6, 18}, tokens = {4, 8}},
-				{kind = .Identifier_Expression, parent = 9, span = {1, 6, 13}, tokens = {4, 5}},
-				{kind = .Argument_List, parent = 9, span = {1, 13, 18}, tokens = {5, 8}},
-				{kind = .Identifier_Expression, parent = 11, span = {1, 14, 17}, tokens = {6, 7}},
-			}
-			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
-			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-			defer syntax.destroy_tree(&tree)
-			artifact, artifact_error := create_artifact(context.allocator)
-			if !testing.expect_value(t, artifact_error, Error.None) {return}
-			defer destroy_artifact(&artifact)
-			universe, _ := artifact_scope(artifact, 0, .Universe)
-			scope, _ := artifact_scope(artifact, universe, .Procedure)
-			checker, checker_error := create_retained_checker(artifact, context.allocator)
-			if !testing.expect_value(t, checker_error, Error.None) {return}
-			defer destroy_retained_checker(&checker)
-			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
-			input := Retained_Check_Input{
-				checker = checker, tree = tree, scope = scope, node = 8, snapshot = snapshot,
-				description = target.windows_amd64(), scratch = context.allocator,
-			}
-			report: Uncovered_Report
-			operand, error := check_retained_expression(input, &report)
-			testing.expect_value(t, error, Error.None)
-			testing.expect_value(t, operand.mode, Addressing_Mode.Constant)
-			input.node = 2
-			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
-			testing.expect_value(t, report.node_counts[int(syntax.Kind.Parenthesized_Expression)], u64(1))
-			_, lookup_error := lookup_name(artifact, scope, "x")
-			testing.expect_value(t, lookup_error, Error.Unresolved)
-		}
 	}
+}
+
+@(test)
+retained_local_call_requires_known_result_arity :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "x := (size_of(int))", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [10]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}},
+		{kind = .Colon, span = {1, 2, 3}, origin = 1},
+		{kind = .Assign, span = {1, 3, 4}, origin = 2},
+		{kind = .Open_Paren, span = {1, 5, 6}, origin = 3},
+		{kind = .Identifier, span = {1, 6, 13}, origin = 4},
+		{kind = .Open_Paren, span = {1, 13, 14}, origin = 5},
+		{kind = .Identifier, span = {1, 14, 17}, origin = 6},
+		{kind = .Close_Paren, span = {1, 17, 18}, origin = 7},
+		{kind = .Close_Paren, span = {1, 18, 19}, origin = 8},
+		{kind = .EOF, span = {1, 19, 19}, origin = 9},
+	}
+	nodes := [12]syntax.Node{
+		{kind = .File, span = {1, 0, 19}, tokens = {0, 10}},
+		{kind = .Local_Declaration, parent = 1, span = {1, 0, 19}, tokens = {0, 9}},
+		{kind = .Name_List, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Operator, parent = 2, span = {1, 2, 3}, tokens = {1, 2}},
+		{kind = .Operator, parent = 2, span = {1, 3, 4}, tokens = {2, 3}},
+		{kind = .Expression_List, parent = 2, span = {1, 5, 19}, tokens = {3, 9}},
+		{kind = .Parenthesized_Expression, parent = 7, span = {1, 5, 19}, tokens = {3, 9}},
+		{kind = .Call_Expression, parent = 8, span = {1, 6, 18}, tokens = {4, 8}},
+		{kind = .Identifier_Expression, parent = 9, span = {1, 6, 13}, tokens = {4, 5}},
+		{kind = .Argument_List, parent = 9, span = {1, 13, 18}, tokens = {5, 8}},
+		{kind = .Identifier_Expression, parent = 11, span = {1, 14, 17}, tokens = {6, 7}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	scope, _ := artifact_scope(artifact, universe, .Procedure)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 8, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	operand, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, operand.mode, Addressing_Mode.Constant)
+	input.node = 2
+	testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
+	testing.expect_value(t, report.node_counts[int(syntax.Kind.Parenthesized_Expression)], u64(1))
+	_, lookup_error := lookup_name(artifact, scope, "x")
+	testing.expect_value(t, lookup_error, Error.Unresolved)
 }
