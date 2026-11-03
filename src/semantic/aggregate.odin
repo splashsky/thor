@@ -1673,6 +1673,10 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
+		if info.retained_union {
+			if _, found := find_policy(data, id); found {return 0, 0, .Invalid_Kind}
+			return retained_union_extent(data, info, description, depth + 1)
+		}
 		payload_size, payload_align, payload_error := union_payload(data, info, description, depth + 1)
 		if payload_error != .None {
 			return 0, 0, payload_error

@@ -64,6 +64,14 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3_retained_union_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_union_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_enum_identity",
       "category": "type_acceptance",
       "path": "cases/m3_retained_enum_identity",

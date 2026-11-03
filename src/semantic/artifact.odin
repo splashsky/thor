@@ -67,6 +67,7 @@ Type_Info :: struct {
 	poly_len: u32,
 	basic: Retained_Basic,
 	retained_struct: bool,
+	retained_union: bool,
 	retained_enum: bool,
 	retained_bit_set: bool,
 	enum_complete: bool,

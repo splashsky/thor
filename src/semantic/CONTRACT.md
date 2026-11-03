@@ -353,6 +353,19 @@ duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
 
+The retained type resolver constructs untagged anonymous unions from ordered
+variant types, rejecting duplicate identities as uncovered. Anonymous unions
+compare by ordered variant identity; named wrappers remain nominal. Their
+layout uses the supplied target's sizes and alignments, a tag sized and aligned
+for the variants, and the reference's tagless representation for a single
+pointer-like variant. An empty union has size zero and alignment one.
+`retained_union_add` records a variant in an exclusive block scope;
+`retained_union_type` completes the type, after which that scope cannot be
+extended by this API. Both borrow their inputs for the call, allocate from the
+artifact, fail without recording the attempted item, are deterministic, and
+permit cancellation between calls. Tagged or polymorphic union syntax remains
+uncovered. Legacy publication rejects these retained unions.
+
 The package-private retained enum constructors use an initially empty,
 exclusive block scope and an explicitly supplied target description.
 `retained_enum_type` accepts a typed integer base other than a 128-bit integer

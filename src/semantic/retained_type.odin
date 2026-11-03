@@ -63,6 +63,25 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 					uncovered.node = frame.node
 					return 0, retained_uncovered_node(uncovered, report)
 				}
+			case .Union_Type:
+				variant_node, variant_node_error := syntax.node(input.tree, frame.value)
+				if variant_node_error != .None {return 0, .Invalid_Value}
+				variant_error := retained_union_add(data.artifact, frame.members, result, variant_node.span)
+				if variant_error == .Invalid_Value {
+					uncovered := input
+					uncovered.node = frame.value
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+				if variant_error != .None {return 0, variant_error}
+				next, next_error := syntax.next_sibling(input.tree, frame.value)
+				if next_error != .None {return 0, .Invalid_Value}
+				if next != 0 {
+					frame.value = next
+					current = next
+					result = 0
+					continue
+				}
+				result, error = retained_union_type(data.artifact, frame.members)
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -274,6 +293,35 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Map_Type, node = current, value = value})
 			current = key
+		case .Union_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			fields, fields_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || fields_error != .None || fields == 0 {
+				return 0, .Invalid_Value
+			}
+			fields_node, fields_node_error := syntax.node(input.tree, fields)
+			if fields_node_error != .None {return 0, .Invalid_Value}
+			if fields_node.kind != .Field_List {
+				uncovered := input
+				uncovered.node = fields
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			next, next_error := syntax.next_sibling(input.tree, fields)
+			variant, variant_error := syntax.first_child(input.tree, fields)
+			if next_error != .None || next != 0 || variant_error != .None {return 0, .Invalid_Value}
+			members, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+			if scope_error != .None {return 0, scope_error}
+			if variant == 0 {
+				result, scope_error = retained_union_type(data.artifact, members)
+				if scope_error != .None {return 0, scope_error}
+				continue
+			}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Union_Type, value = variant, members = members})
+			current = variant
 		case .Struct_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
 			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
