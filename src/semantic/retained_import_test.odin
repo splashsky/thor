@@ -52,47 +52,47 @@ retained_imports_bind_file_local_package_scopes :: proc(t: ^testing.T) {
 		if testing.expect_value(t, len(messages[0].labels), 1) {
 			testing.expect_value(t, messages[0].labels[0].span.start, u64(10))
 		}
-
-		@(test)
-		retained_imports_reject_invalid_bindings :: proc(t: ^testing.T) {
-			artifact, artifact_error := create_artifact(context.allocator)
-			if !testing.expect_value(t, artifact_error, Error.None) {return}
-			defer destroy_artifact(&artifact)
-			universe, _ := artifact_scope(artifact, 0, .Universe)
-			pkg, _ := artifact_scope(artifact, universe, .Package)
-			file, _ := artifact_scope(artifact, pkg, .File)
-			checker, checker_error := create_retained_checker(artifact, context.allocator)
-			if !testing.expect_value(t, checker_error, Error.None) {return}
-			defer destroy_retained_checker(&checker)
-			_, wrong_file := collect_retained_import(checker, pkg, pkg, "dep", {1, 0, 3})
-			_, wrong_target := collect_retained_import(checker, file, file, "dep", {1, 0, 3})
-			_, wrong_span := collect_retained_import(checker, file, pkg, "dep", {0, 0, 3})
-			testing.expect_value(t, wrong_file, Error.Invalid_Scope)
-			testing.expect_value(t, wrong_target, Error.Invalid_Scope)
-			testing.expect_value(t, wrong_span, Error.Invalid_Value)
-			_, lookup_error := lookup_name(artifact, file, "dep")
-			testing.expect_value(t, lookup_error, Error.Unresolved)
-			unbound, _ := artifact_symbol(artifact, "unbound", file, .Import_Name, 0, false, {1, 4, 11})
-			_, target_error := retained_import_target(checker, unbound)
-			testing.expect_value(t, target_error, Error.Unresolved)
-			ordinary, _ := artifact_symbol(artifact, "ordinary", file, .Constant, 0, false, {1, 12, 20})
-			_, ordinary_error := retained_import_target(checker, ordinary)
-			testing.expect_value(t, ordinary_error, Error.Invalid_Symbol)
-			blank, blank_error := collect_retained_import(checker, file, pkg, "_", {1, 21, 22})
-			_, second_blank_error := collect_retained_import(checker, file, pkg, "_", {1, 23, 24})
-			testing.expect_value(t, blank_error, Error.None)
-			testing.expect_value(t, second_blank_error, Error.None)
-			blank_target, blank_target_error := retained_import_target(checker, blank)
-			testing.expect_value(t, blank_target_error, Error.None)
-			testing.expect_value(t, blank_target, pkg)
-			_, blank_lookup_error := lookup_name(artifact, file, "_")
-			testing.expect_value(t, blank_lookup_error, Error.Unresolved)
-			messages: [2]diagnostic.Message
-			labels: [2]diagnostic.Label
-			text: [128]u8
-			count, check_error := validate_names(artifact, messages[:], labels[:], text[:])
-			testing.expect_value(t, check_error, Error.None)
-			testing.expect_value(t, count, 0)
-		}
 	}
+}
+
+@(test)
+retained_imports_reject_invalid_bindings :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	_, wrong_file := collect_retained_import(checker, pkg, pkg, "dep", {1, 0, 3})
+	_, wrong_target := collect_retained_import(checker, file, file, "dep", {1, 0, 3})
+	_, wrong_span := collect_retained_import(checker, file, pkg, "dep", {0, 0, 3})
+	testing.expect_value(t, wrong_file, Error.Invalid_Scope)
+	testing.expect_value(t, wrong_target, Error.Invalid_Scope)
+	testing.expect_value(t, wrong_span, Error.Invalid_Value)
+	_, lookup_error := lookup_name(artifact, file, "dep")
+	testing.expect_value(t, lookup_error, Error.Unresolved)
+	unbound, _ := artifact_symbol(artifact, "unbound", file, .Import_Name, 0, false, {1, 4, 11})
+	_, target_error := retained_import_target(checker, unbound)
+	testing.expect_value(t, target_error, Error.Unresolved)
+	ordinary, _ := artifact_symbol(artifact, "ordinary", file, .Constant, 0, false, {1, 12, 20})
+	_, ordinary_error := retained_import_target(checker, ordinary)
+	testing.expect_value(t, ordinary_error, Error.Invalid_Symbol)
+	blank, blank_error := collect_retained_import(checker, file, pkg, "_", {1, 21, 22})
+	_, second_blank_error := collect_retained_import(checker, file, pkg, "_", {1, 23, 24})
+	testing.expect_value(t, blank_error, Error.None)
+	testing.expect_value(t, second_blank_error, Error.None)
+	blank_target, blank_target_error := retained_import_target(checker, blank)
+	testing.expect_value(t, blank_target_error, Error.None)
+	testing.expect_value(t, blank_target, pkg)
+	_, blank_lookup_error := lookup_name(artifact, file, "_")
+	testing.expect_value(t, blank_lookup_error, Error.Unresolved)
+	messages: [2]diagnostic.Message
+	labels: [2]diagnostic.Label
+	text: [128]u8
+	count, check_error := validate_names(artifact, messages[:], labels[:], text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 0)
 }
