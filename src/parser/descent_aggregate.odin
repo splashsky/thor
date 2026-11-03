@@ -231,6 +231,12 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 				name_first, name_last, name_count := 0, 0, 0
 				for {
 					name := descent_parameter_name(state)
+					if aggregate == .Bit_Field_Type && name_count == 1 && name != 0 {
+						name_node := state.nodes[name - 1]
+						span := state.tokens[name_node.start].span
+						if name_node.end > name_node.start {span.end = state.tokens[name_node.end - 1].span.end}
+						descent_message(state, span, []string{"Syntax Error: 'bit_field' fields do not support multiple names per field"})
+					}
 					descent_append(state, &name_first, &name_last, name)
 					name_count += 1
 					if state.tokens[state.position].kind != .Comma {break}
