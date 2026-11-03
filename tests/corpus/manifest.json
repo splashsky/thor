@@ -21,6 +21,14 @@
       "diagnostic_contains": "Expected a comma, got a ;"
     },
     {
+      "id": "m3expr_identifier_shadow",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_identifier_shadow",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3expr_assign_typed_mismatch",
       "category": "checker_expressions",
       "path": "cases/m3expr_assign_typed_mismatch",

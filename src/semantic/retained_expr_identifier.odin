@@ -24,10 +24,23 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if lookup_error != .None {return {}, lookup_error}
+	value, universe_error := retained_universe_operand(input.checker, symbol)
+	if universe_error == .None {
+		value.provenance = {input.node, node.span}
+		return value, .None
+	}
+	if universe_error != .Unresolved {return {}, universe_error}
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
-	if kind != .Type_Name {return retained_expr_uncovered(input, report)}
-	type, type_error := retained_resolve_type(input, report)
-	if type_error != .None {return {}, type_error}
-	return Retained_Operand{mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
+	if kind == .Type_Name {
+		type, type_error := retained_resolve_type(input, report)
+		if type_error != .None {return {}, type_error}
+		return Retained_Operand{mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
+	}
+	resolved, resolve_error := retained_resolve_declaration(input, symbol, report)
+	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if resolve_error != .None {return {}, resolve_error}
+	resolved.symbol = symbol
+	resolved.provenance = {input.node, node.span}
+	return resolved, .None
 }

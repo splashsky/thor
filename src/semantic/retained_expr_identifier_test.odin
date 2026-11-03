@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "../target"
 import "core:testing"
 
 // Reference: m3expr_blank_value.
@@ -88,4 +89,55 @@ retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
 	testing.expect_value(t, operand.symbol, symbol)
 	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 5}})
 	testing.expect_value(t, report.node_total, u64(0))
+}
+
+// Reference: m3decl_universe.
+@(test)
+retained_identifier_resolves_universe_entities :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+	for example in ([?]struct {name: string, mode: Addressing_Mode, builtin: Builtin_ID}{
+		{"true", .Constant, 0}, {"false", .Constant, 0},
+		{"nil", .Value, 0}, {"int", .Type, 0}, {"len", .Builtin, Builtin_ID(Builtin_Kind.Len)},
+	}) {
+		snapshot, snapshot_error := source.create_snapshot(1, "input", example.name, context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		end := u64(len(example.name))
+		tokens := [2]syntax.Token{
+			{kind = .Identifier, span = {1, 0, end}},
+			{kind = .EOF, span = {1, end, end}, origin = 1},
+		}
+		nodes := [2]syntax.Node{
+			{kind = .File, span = {1, 0, end}, tokens = {0, 2}},
+			{kind = .Identifier_Expression, parent = 1, span = {1, 0, end}, tokens = {0, 1}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		value, error := check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, example.mode)
+		testing.expect_value(t, value.builtin, example.builtin)
+		symbol, symbol_error := lookup_name(artifact, file, example.name)
+		testing.expect_value(t, symbol_error, Error.None)
+		testing.expect_value(t, value.symbol, symbol)
+		testing.expect_value(t, value.provenance, syntax.Node_Ref{2, {1, 0, end}})
+		if example.mode == .Constant {testing.expect(t, value.exact != 0)}
+		if example.mode == .Type || example.mode == .Constant || example.mode == .Value {testing.expect(t, value.type != 0)}
+	}
 }

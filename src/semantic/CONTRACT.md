@@ -464,8 +464,12 @@ alone does not establish such an ID.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
-An identifier bound to a resolved type name produces a type operand using
-`retained_resolve_type`. The blank identifier as a value records the SEM025
+An identifier resolves the symbol selected by ordinary scope lookup, preserving
+shadowing. Installed universe symbols produce their type, constant, value or
+builtin operand; other registered constants resolve in their declaring-file
+context, with their cached exact values. A resolved type name produces a type
+operand using `retained_resolve_type`. Every successful identifier has use-site
+provenance; unknown or unsupported entities fail closed. The blank identifier as a value records the SEM025
 finding and returns an invalid operand. Without a diagnostic sink, that
 finding instead fails closed as an uncovered construct. Parentheses preserve
 the child's operand and contextual input while changing provenance to their
