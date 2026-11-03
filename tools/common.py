@@ -62,6 +62,9 @@ def load_config() -> dict:
             root_flag.format(library_root="root")
         except (KeyError, ValueError, IndexError) as error:
             raise ValueError("candidate_build.library_root_flag has an invalid placeholder") from error
+        windows_flags = config["candidate_build"]["windows_linker_flags"]
+        if not isinstance(windows_flags, list) or not all(isinstance(v, str) and v.startswith("-") for v in windows_flags):
+            raise ValueError("candidate_build.windows_linker_flags must be a string array of flags")
         for name in ("reference", "candidate"):
             keys = ["version_arguments", "check_arguments", "file_check_arguments", "build_arguments"]
             if name == "reference":

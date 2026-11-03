@@ -18,7 +18,8 @@
   },
   "candidate_build": {
     "source_suffix_flag": "-define:THOR_SOURCE_SUFFIX={source_suffix}",
-    "library_root_flag": "-define:THOR_LIBRARY_ROOT={library_root}"
+    "library_root_flag": "-define:THOR_LIBRARY_ROOT={library_root}",
+    "windows_linker_flags": ["-extra-linker-flags:/STACK:67108864"]
   },
   "timeouts": {"compile_seconds": 30, "run_seconds": 5},
   "environment": {"TZ": "UTC", "LC_ALL": "C", "LANG": "C"}

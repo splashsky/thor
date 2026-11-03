@@ -42,6 +42,8 @@ def main() -> int:
             config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"]),
             config["candidate_build"]["library_root_flag"].format(library_root=library_root),
         ]
+        if os.name == "nt":
+            flags.extend(config["candidate_build"]["windows_linker_flags"])
         argv = [str(compiler)] + command(config["reference"]["build_arguments"], source=ROOT / "src/thor", output=output, flags=flags)
         result = capture(argv, cwd=ROOT, env=env, timeout=timeout)
         write_json(ROOT / "artifacts/checks/candidate-build.json", {

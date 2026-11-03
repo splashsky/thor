@@ -114,6 +114,8 @@ incomplete result; otherwise a skipped declaration is a tool failure.
   2 means unusable arguments. `version` always exits 0.
 - Units: file sizes in bytes. Compose and parse storage grows with the input
   using the injected allocator; source file IDs are nonzero 32-bit values.
+  Windows candidate builds reserve 64 MiB for the executable's main stack;
+  the operating system commits stack pages as needed.
   Ranges: empty and whitespace-only sibling files are ignored; an isolated
   source still requires an entry point. Source buffers grow through the supplied
   allocator until the read succeeds or allocation or representable size fails.

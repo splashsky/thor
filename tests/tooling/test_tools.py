@@ -121,6 +121,10 @@ class ProcessTests(unittest.TestCase):
         invalid["candidate_build"]["library_root_flag"] = "-define:NAME={other}"
         with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "library_root"):
             load_config()
+        invalid = deepcopy(original)
+        invalid["candidate_build"]["windows_linker_flags"] = "not-an-array"
+        with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "windows_linker_flags"):
+            load_config()
 
     def test_candidate_build_injects_configured_source_suffix(self):
         config = load_config()
@@ -139,6 +143,8 @@ class ProcessTests(unittest.TestCase):
             flag = config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"])
             self.assertIn(flag, argv)
             self.assertIn(config["candidate_build"]["library_root_flag"].format(library_root="library-root"), argv)
+            for flag in config["candidate_build"]["windows_linker_flags"] if os.name == "nt" else ():
+                self.assertIn(flag, argv)
             self.assertEqual(evidence.call_args.args[1]["compiler_sha256"], "measured")
 
     def test_built_candidate_reads_configured_single_file_package(self):
@@ -156,6 +162,24 @@ class ProcessTests(unittest.TestCase):
                               cwd=ROOT, env=os.environ.copy(), timeout=30)
             self.assertEqual(checked["exit_code"], 0, stream(checked, "stderr").decode("utf-8", errors="replace"))
             self.assertEqual(stream(checked, "stderr"), b"")
+            blocks = "package main\nmain :: proc() {\n" + "{\n" * 683 + "}\n" * 683 + "}\n"
+            for name, source, expected_exit, expected_message in (
+                ("blocks", blocks, 0, b""),
+                ("blocks-then-error", blocks + "x :: 0b2\n", 1, b"Syntax Error: Invalid integer literal"),
+                ("parentheses", "package main\nmain :: proc() {}\nx :: " + "(" * 100 + "1" + ")" * 100 + "\n", 0, b""),
+                ("procedures", "package main\nmain :: proc() {\n" + "f :: proc() {\n" * 100 + "}\n" * 100 + "}\n", 0, b""),
+                ("types", "package main\nmain :: proc() {}\nT :: " + "^" * 50 + "int\n", 0, b""),
+            ):
+                with self.subTest(shape=name):
+                    (package / f"main{suffix}").write_text(source, encoding="utf-8", newline="\n")
+                    checked = capture([str(output), "check", str(package), "-thread-count:1"],
+                                      cwd=ROOT, env=os.environ.copy(), timeout=30)
+                    self.assertIsNone(checked["error"])
+                    self.assertEqual(checked["exit_code"], expected_exit, stream(checked, "stderr").decode("utf-8", errors="replace"))
+                    if expected_exit == 0:
+                        self.assertEqual(stream(checked, "stderr"), b"")
+                    else:
+                        self.assertIn(expected_message, stream(checked, "stderr"))
 
     def test_candidate_build_refuses_to_overwrite_compiler(self):
         with workspace() as temp:
