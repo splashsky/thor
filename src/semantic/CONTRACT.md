@@ -615,6 +615,11 @@ provided type and span; unnamed and blank entries may repeat. Its optional
 enum, including named wrappers; it rejects other types and result fields
 without recording a symbol. The stored `Symbol.any_int` is read by call
 checking, but does not participate in procedure type identity.
+For a resolved non-integer `#any_int` parameter with an exactly renderable
+type and a diagnostic sink, the retained resolver records the reference error
+at each parameter name (or the unnamed type) and continues with an unmarked
+parameter for recovery. Without a sink or exact spelling it remains uncovered;
+exhausted sinks preserve the recorded diagnostic prefix.
 `retained_proc_type` completes a signature with no optional or diverging flags
 and an already selected convention. It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor

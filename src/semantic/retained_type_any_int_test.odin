@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -110,6 +111,26 @@ retained_any_int_parameter_resolves_syntax :: proc(t: ^testing.T) {
 		procedure, error := retained_resolve_type(input, &report)
 		if !example.valid {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
+			messages: [2]diagnostic.Message
+			text: [256]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			procedure, error = retained_resolve_type(input, &report)
+			if !testing.expect_value(t, error, Error.None) {return}
+			testing.expect(t, procedure != 0)
+			if testing.expect_value(t, sink.message_count, 2) {
+				for message, i in messages {
+					testing.expect_value(t, message.message, "A parameter with '#any_int' must be an integer, got f32")
+					testing.expect_value(t, message.primary, source.Span{1, u64(14 + i * 2), u64(15 + i * 2)})
+				}
+			}
+			short_messages: [1]diagnostic.Message
+			short_text: [256]u8
+			short_sink := Retained_Diagnostic_Sink{messages = short_messages[:], text = short_text[:]}
+			input.diagnostics = &short_sink
+			_, error = retained_resolve_type(input, &report)
+			testing.expect_value(t, error, Error.Exhausted)
+			testing.expect_value(t, short_sink.message_count, 1)
 			continue
 		}
 		if !testing.expect_value(t, error, Error.None) {return}

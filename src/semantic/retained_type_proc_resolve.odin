@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -111,19 +112,20 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 @(private="package", require_results)
 retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report) -> Error {
 	checker := (^Retained_Checker_Data)(input.checker)
+	valid_any_int := any_int
 	if any_int {
 		valid, valid_error := is_any_int_parameter_type(checker.artifact, value_type)
 		if valid_error != .None {return valid_error}
-		if !valid {
-			uncovered := input
-			uncovered.node = part
-			return retained_uncovered_node(uncovered, report)
-		}
+		valid_any_int = valid
 	}
 	node, error := syntax.node(input.tree, part)
 	if error != .None {return .Invalid_Value}
 	if node.kind != .Parameter_Declaration {
-		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, any_int)
+		if any_int && !valid_any_int {
+			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, node.span, report)
+			if diagnostic_error != .None {return diagnostic_error}
+		}
+		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int)
 	}
 	first, first_error := syntax.first_child(input.tree, part)
 	if first_error != .None || first == 0 {return .Invalid_Value}
@@ -136,7 +138,11 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		if first_node_error != .None {return .Invalid_Value}
 	}
 	if first_node.kind != .Name_List {
-		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, any_int)
+		if any_int && !valid_any_int {
+			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, first_node.span, report)
+			if diagnostic_error != .None {return diagnostic_error}
+		}
+		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int)
 	}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
@@ -151,11 +157,36 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		uncovered.node = name
 		if name_node.kind != .Name {return retained_uncovered_node(uncovered, report)}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
-		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, any_int)
+		if any_int && !valid_any_int {
+			diagnostic_error := retained_any_int_diagnostic(input, name, value_type, name_node.span, report)
+			if diagnostic_error != .None {return diagnostic_error}
+		}
+		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int)
 		if add_error == .Invalid_Value {return retained_uncovered_node(uncovered, report)}
 		if add_error != .None {return add_error}
 		name, name_error = syntax.next_sibling(input.tree, name)
 		if name_error != .None {return .Invalid_Value}
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_any_int_diagnostic :: proc(input: Retained_Check_Input, node: syntax.Node_ID, type: Type_ID, span: source.Span, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = node
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	spelling, ok := render_deref_type(checker.artifact, type, input.description, input.scratch)
+	if !ok {return retained_uncovered_node(uncovered, report)}
+	prefix := "A parameter with '#any_int' must be an integer, got "
+	if len(spelling) > max(int) - len(prefix) {return .Too_Large}
+	text := make([]u8, len(prefix) + len(spelling), input.scratch)
+	if text == nil {return .Allocation_Failed}
+	defer delete(text, input.scratch)
+	at := copy(text, prefix)
+	at += copy(text[at:], spelling)
+	if span.end <= span.start {return .Invalid_Value}
+	point := source.Span{span.file, span.start, span.start + 1}
+	message := diagnostic.Message{"SEM017", .Error, point, string(text[:at]), nil, nil, "Use an integer parameter type or remove the prefix."}
+	return retained_record_diagnostic(input.diagnostics, message)
 }

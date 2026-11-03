@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_any_int_invalid_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_any_int_invalid_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got string"
+    },
+    {
       "id": "m3_alignment_too_large",
       "category": "type_rejection",
       "path": "cases/m3_alignment_too_large",
