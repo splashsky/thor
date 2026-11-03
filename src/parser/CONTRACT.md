@@ -78,6 +78,18 @@ An initial bare `in` in a `for` header reports a missing binding at `in` and
 continues parsing the iterable and body as an iteration clause. A missing
 binding after an initializer follows the ordinary operand-recovery path.
 
+`normalize_import_path` trims surrounding spaces, tabs, CR, and LF and validates decoded
+ordinary or single foreign import paths without filesystem access. It returns
+the normalized spelling, the invalid path portion when applicable, and a
+distinct missing-collection error. Returned strings borrow the input, which
+must remain alive and immutable. The operation does not allocate and is
+deterministic; cancellation is between calls. Whole-file parsing applies this
+rule to file-scope imports in every written conditional branch, including
+recovery of missing ordinary paths. Imports inside procedures retain their
+placement diagnostics instead. Braced foreign path lists are not validated during
+whole-file parsing. Foreign and conditional import-path findings are suppressed
+when a fatal parse error stops file declaration setup.
+
 ## Foreign declaration bodies
 
 `measure_foreign_body` and `parse_foreign_body` consume the exact braced range of

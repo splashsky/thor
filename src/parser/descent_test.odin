@@ -72,6 +72,33 @@ recursive_file_identifies_each_exhausted_output :: proc(t: ^testing.T) {
 }
 
 @(test)
+import_path_normalization_and_validation :: proc(t: ^testing.T) {
+	Example :: struct {input, normalized, invalid: string, error: Import_Path_Error}
+	for example in ([?]Example{
+		{"  core:fmt  ", "core:fmt", "", .None},
+		{"foo bar", "foo bar", "", .None},
+		{"  ", "", "", .Invalid},
+		{"\v", "\v", "\v", .Invalid},
+		{"\f", "\f", "\f", .Invalid},
+		{"core:", "core:", "", .Invalid},
+		{":foo", ":foo", "", .Missing_Collection},
+		{"/foo", "/foo", "/foo", .Invalid},
+		{"C:/foo", "C:/foo", "C:/foo", .Invalid},
+		{"core:a:b", "core:a:b", "a:b", .Invalid},
+		{"  core:a?b  ", "core:a?b", "a?b", .Invalid},
+		{"a\\b", "a\\b", "a\\b", .Invalid},
+		{"\uFEFFfoo", "\uFEFFfoo", "", .None},
+		{"foo\uFEFFbar", "foo\uFEFFbar", "foo\uFEFFbar", .Invalid},
+		{"\xFF", "\xFF", "\xFF", .Invalid},
+	}) {
+		normalized, invalid, error := normalize_import_path(example.input)
+		testing.expect_value(t, normalized, example.normalized)
+		testing.expect_value(t, invalid, example.invalid)
+		testing.expect_value(t, error, example.error)
+	}
+}
+
+@(test)
 recursive_nodes_grow_and_release_on_allocation_failure :: proc(t: ^testing.T) {
 	for fail in ([?]bool{false, true}) {
 		probe := Expression_Allocation_Probe{backing = context.allocator, fail_at = 2 if fail else 0}

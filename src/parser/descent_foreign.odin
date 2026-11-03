@@ -33,11 +33,16 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 			descent_expect(state, .Close_Brace, "}")
 		} else {
 			path := 0
-			if is_import_string(state.tokens[state.position].kind) {
+			path_position := state.position
+			has_path := is_import_string(state.tokens[state.position].kind)
+			if has_path {
 				path = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 				descent_advance(state)
 			} else {
 				descent_expect(state, .String, "string")
+			}
+			if !in_procedure && (has_path || name != 0) {
+				descent_import_path(state, start, path_position + int(has_path), path_position, has_path, true)
 			}
 			descent_append(state, &first, &last, path)
 			count = 1

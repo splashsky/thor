@@ -57,6 +57,15 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 		if state.exhausted == .None {return {}, .Invalid_Source}
 		return {exhausted = state.exhausted}, .Insufficient_Buffers
 	}
+	if state.halted {
+		write := 0
+		for message in messages[:state.message_count] {
+			if message.code == "PAR149" {continue}
+			messages[write] = message
+			write += 1
+		}
+		state.message_count = write
+	}
 	if tokens[state.position].kind == .Kw_Package {
 		header_error := false
 		for message in messages[:state.message_count] {

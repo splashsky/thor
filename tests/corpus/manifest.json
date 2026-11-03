@@ -1,6 +1,51 @@
 {
   "cases": [
     {
+      "id": "m2_import_path_characters",
+      "category": "package_loading",
+      "path": "cases/m2_import_path_characters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid import path:"
+    },
+    {
+      "id": "m2_invalid_import_path",
+      "category": "package_loading",
+      "path": "cases/m2_invalid_import_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''"
+    },
+    {
+      "id": "m2_invalid_foreign_path",
+      "category": "package_loading",
+      "path": "cases/m2_invalid_foreign_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''"
+    },
+    {
+      "id": "m2_invalid_when_import",
+      "category": "package_loading",
+      "path": "cases/m2_invalid_when_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''"
+    },
+    {
+      "id": "m2_import_path_eof",
+      "category": "package_loading",
+      "path": "cases/m2_import_path_eof",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''"
+    },
+    {
       "id": "m2_many_warning_findings",
       "category": "aggregate_tag_warning",
       "path": "cases/m2_many_warning_findings",

@@ -107,10 +107,8 @@ escape_past_root_fails_closed :: proc(t: ^testing.T) {
 @(test)
 absolute_import_is_invalid :: proc(t: ^testing.T) {
 	c: Search_Case
-	defer package_destroy_case(&c.case_data)
-	if !search_assemble(t, &c, "pkg/a.odin", "package main\nimport \"/abs/x\"\nmain :: proc() {}\n") {
-		return
-	}
+	c.imports[0] = Package_Import{path = "/abs/x"}
+	c.assembled.imports = 1
 	summary := search_resolve(&c, "/pkg", nil)
 	testing.expect_value(t, summary.unresolved, 1)
 	testing.expect_value(t, c.resolutions[0].kind, Search_Kind.Invalid)
@@ -149,10 +147,10 @@ unknown_collection_reports_pkg008 :: proc(t: ^testing.T) {
 @(test)
 invalid_collection_rests_report_pkg009 :: proc(t: ^testing.T) {
 	c: Search_Case
-	defer package_destroy_case(&c.case_data)
-	if !search_assemble(t, &c, "pkg/a.odin", "package main\nimport \"mine:\"\nimport \"mine:a:b\"\nimport \"mine:/abs\"\nmain :: proc() {}\n") {
-		return
-	}
+	c.imports[0] = Package_Import{path = "mine:"}
+	c.imports[1] = Package_Import{path = "mine:a:b"}
+	c.imports[2] = Package_Import{path = "mine:/abs"}
+	c.assembled.imports = 3
 	collections := [1]Search_Collection{{"mine", "/coll/mine"}}
 	summary := search_resolve(&c, "/pkg", collections[:])
 	testing.expect_value(t, summary.resolved, 0)

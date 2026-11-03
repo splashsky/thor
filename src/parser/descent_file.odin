@@ -77,14 +77,21 @@ descent_import :: proc(state: ^Descent, in_procedure: bool) -> int {
 	}
 	path_start := state.position
 	path := 0
-	if is_import_string(state.tokens[state.position].kind) {
+	has_path := is_import_string(state.tokens[state.position].kind)
+	if has_path {
 		path = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 		descent_advance(state)
 	} else {
 		descent_expect_after(state, .String, "string", "import")
 	}
+	if !in_procedure {
+		descent_import_path(state, start, path_start + int(has_path), path_start, has_path, state.when_depth > 0)
+	}
 	if in_procedure {
 		descent_error(state, name_position, "Syntax Error: Cannot use 'import' within a procedure. This must be done at the file scope")
+	}
+	if state.when_depth > 0 {
+		descent_error(state, name_position, "Syntax Error: Cannot use 'import' within a 'when' statement. Prefer using the file suffixes (e.g. foo_windows.odin) or '#+build' tags")
 	}
 	path_children := [?]int{path}
 	region := descent_node(state, .Value_Region, path_start, state.position, path_children[:])

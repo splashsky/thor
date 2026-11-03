@@ -127,6 +127,8 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 	state.expression_level = level
 	condition := descent_condition(state, expression, file_scope)
 	body_context := "the if statement" if kind == .Kw_If else "then when statement"
+	if kind == .Kw_When {state.when_depth += 1}
+	defer if kind == .Kw_When {state.when_depth -= 1}
 	body := descent_control_body(state, file_scope, in_procedure, condition_start, body_context, kind == .Kw_When)
 	descent_literal_newline(state)
 	alternative_operator, alternative := 0, 0

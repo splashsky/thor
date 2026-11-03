@@ -34,7 +34,7 @@ Descent :: struct {
 	text_count: int,
 	nodes: []Descent_Node,
 	allocator: mem.Allocator,
-	node_count, expression_level: int,
+	node_count, expression_level, when_depth: int,
 	fix_position, fix_count: int,
 	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
 	allocation_failed, too_large: bool,

@@ -82,6 +82,20 @@ package_file_inspection_collects_imports_without_checker_policy :: proc(t: ^test
 }
 
 @(test)
+package_file_inspection_normalizes_import_path :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "package main\nimport \"  core:fmt  \"\n") {return}
+	imports: [2]Package_Import
+	messages: [2]diagnostic.Message
+	pool: [64]u8
+	result := inspect_package_file(c.files[0], imports[:], messages[:], pool[:])
+	if testing.expect_value(t, result.imports, 1) {
+		testing.expect_value(t, imports[0].path, "core:fmt")
+	}
+}
+
+@(test)
 package_inputs_collect_names_imports_and_order :: proc(t: ^testing.T) {
 	c: Package_Case
 	defer package_destroy_case(&c)

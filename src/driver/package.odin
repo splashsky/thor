@@ -171,7 +171,9 @@ package_collect_file :: proc(state: ^Package_State, file_index: int) {
 					continue
 				}
 				state.pool_used += decoded.byte_count
-				path = string(remaining[:decoded.byte_count])
+				normalized, _, path_error := parser.normalize_import_path(string(remaining[:decoded.byte_count]))
+				if path_error != .None {continue}
+				path = normalized
 				path_span = file.raw[origin].span
 				path_ok = true
 			}

@@ -70,6 +70,8 @@ imposing a fixed finding limit. Cancellation is between calls, and results are d
 for identical inputs. File parse findings use the same ownership and ordering
 policy as package composition. Parse retries grow only the caller buffer reported
 exhausted by the whole-file parser; capacity is independent of output policy.
+Package import collection uses the parser's decoded-path normalization before
+filesystem resolution. Decoded storage remains driver-owned through collection.
 
 `compose_source_file` reads a named source through the injected `File_System`
 and then calls `compose_source`. It grows a caller-allocator byte buffer on
