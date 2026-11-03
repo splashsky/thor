@@ -42,6 +42,67 @@ retained_attribute_diagnostic :: proc(input: Retained_Check_Input, span: source.
 	return retained_record_diagnostic(input.diagnostics, finding)
 }
 
+@(private="package", require_results)
+retained_constant_tag_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span) -> (bool, Error) {
+	if input.diagnostics == nil {return false, retained_uncovered_node(input, report)}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM040", severity = .Error, primary = span,
+		message = "Expected a string value for 'tag'",
+	})
+	return false, error
+}
+
+@(private="package", require_results)
+retained_constant_tag :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, name: syntax.Node_ID, span: source.Span, single: bool) -> (bool, Error) {
+	value := syntax.Node_ID(0)
+	if !single {
+		operator, operator_error := syntax.next_sibling(input.tree, name)
+		if operator_error != .None {return false, .Invalid_Value}
+		if operator != 0 {
+			operator_node, node_error := syntax.node(input.tree, operator)
+			value, operator_error = syntax.next_sibling(input.tree, operator)
+			if node_error != .None || operator_node.kind != .Operator || operator_error != .None || value == 0 {
+				return false, .Invalid_Value
+			}
+			next, next_error := syntax.next_sibling(input.tree, value)
+			if next_error != .None || next != 0 {return false, .Invalid_Value}
+		}
+	}
+	if value == 0 {return retained_constant_tag_error(input, report, span)}
+	region, region_error := syntax.node(input.tree, value)
+	expression, expression_error := syntax.first_child(input.tree, value)
+	if region_error != .None || region.kind != .Value_Region ||
+	   expression_error != .None || expression == 0 {return false, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, expression)
+	if next_error != .None || next != 0 {return false, .Invalid_Value}
+	node, node_error := syntax.node(input.tree, expression)
+	if node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Literal_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+		return false, retained_uncovered_node(input, report)
+	}
+	token, token_error := syntax.token(input.tree, node.tokens.start)
+	if token_error != .None {return false, .Invalid_Value}
+	#partial switch token.kind {
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
+		if input.text_reader.decode == nil {return false, retained_uncovered_node(input, report)}
+	case .Integer, .Float, .Imaginary:
+		if input.number_reader.decode == nil {return false, retained_uncovered_node(input, report)}
+	case: return false, retained_uncovered_node(input, report)
+	}
+	value_input := input
+	value_input.node, value_input.expected_type = expression, 0
+	operand, error := check_retained_expression(value_input, report)
+	if error != .None {return false, error}
+	data := (^Retained_Checker_Data)(input.checker)
+	if operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
+		return false, retained_uncovered_node(input, report)
+	}
+	if data.values[int(operand.exact) - 1].value.kind != .String {
+		return retained_constant_tag_error(input, report, span)
+	}
+	return true, .None
+}
+
 @(require_results)
 retained_check_constant_attributes :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
 	node, error := retained_check_node(input, report)
@@ -122,10 +183,15 @@ retained_check_constant_attributes :: proc(input: Retained_Check_Input, report: 
 			for attribute in input.options.custom_attributes {
 				if attribute == spelling {custom = true; break}
 			}
-			if !duplicate && (spelling == "private" || spelling == "tag" || spelling == "builtin") {
+			if !duplicate && (spelling == "private" || spelling == "builtin") {
 				return false, retained_uncovered_node(input, report)
 			}
-			if duplicate || forbidden || !custom {
+			tag := !duplicate && spelling == "tag"
+			if tag {
+				accepted, tag_error := retained_constant_tag(input, report, name, entry_node.span, single)
+				if tag_error != .None {return false, tag_error}
+				if !accepted {valid = false}
+			} else if duplicate || forbidden || !custom {
 				if sink == nil {return false, retained_uncovered_node(input, report)}
 				if diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, duplicate, forbidden); diagnostic_error != .None {
 					return false, diagnostic_error

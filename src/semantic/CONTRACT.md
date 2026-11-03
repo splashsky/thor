@@ -240,8 +240,10 @@ established is a compile-time constant. It checks groups and entries in source
 order, diagnoses repeated names, rejects the reference's forbidden constant
 attributes, and accepts configured custom names without evaluating their
 values. Unknown names produce the reference-shaped error and suggestion.
-`private`, `tag`, and package-sensitive `builtin` forms not handled by this
-call are uncovered, not unknown; other declaration kinds must not be passed as constants. It
+`tag` accepts a decoded string literal and diagnoses a missing or non-string
+literal value; other tag expressions are uncovered. `private` and
+package-sensitive `builtin` forms not handled by this call are uncovered,
+not unknown; other declaration kinds must not be passed as constants. It
 returns false when it recorded any error, and rolls back all diagnostics
 from this call on uncovered, capacity, validation, or allocation failure.
 Input trees, options, report, diagnostic buffers and scratch are borrowed for

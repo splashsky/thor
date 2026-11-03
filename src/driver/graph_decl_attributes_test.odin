@@ -112,7 +112,7 @@ retained_constant_attributes_match_reference :: proc(t: ^testing.T) {
 	valid, error = semantic.retained_check_constant_attributes(input, &report)
 	testing.expect_value(t, error, semantic.Error.None)
 	testing.expect(t, valid)
-	mixed_text := "package p\n@(strange, tag) value :: 1\n"
+	mixed_text := "package p\n@(strange, tag = undefined) value :: 1\n"
 	mixed := check_text("mixed.odin", mixed_text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&mixed)
 	if !testing.expect(t, mixed.front_parsed != nil) {return}
