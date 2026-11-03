@@ -466,7 +466,8 @@ descent_operand :: proc(state: ^Descent, lhs := false) -> int {
 	parts := [?]string{"Syntax Error: Expected an operand"}
 	descent_message(state, point, parts[:])
 	descent_next_statement(state)
-	return 0
+	bad := descent_node(state, .Invalid, start, state.position)
+	return descent_postfix(state, bad, lhs)
 }
 
 @(private="package", require_results)

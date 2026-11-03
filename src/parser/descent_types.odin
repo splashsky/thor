@@ -334,12 +334,14 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		names, colon, name_count := 0, 0, 0
 		polymorphic_names := false
 		if named_fields || descent_parameter_names(state) {
+			subsequent := named_fields
 			named_fields = true
 			name_start := state.position
 			name_first, name_last, name_style := 0, 0, 0
 			for {
 				prefixed_start := state.position
-				name_prefix := descent_parameter_prefixes(state)
+				name_prefix := 0
+				if !subsequent {name_prefix = descent_parameter_prefixes(state)}
 				polymorphic := state.tokens[state.position].kind == .Dollar
 				if polymorphic {polymorphic_names = true}
 				current_style := 2 if polymorphic else 1

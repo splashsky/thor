@@ -1011,3 +1011,28 @@ descent_accepts_directed_types_in_local_declarations :: proc(t: ^testing.T) {
 	_ = descent_file(&state)
 	testing.expect_value(t, state.message_count, 0)
 }
+
+@(test)
+descent_recovers_bad_operands_and_later_field_names :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { x := if true {1} else {2} }\n", "Syntax Error: Expected an operand"},
+		{"package p\nf :: proc(x: int, a, #const b: int) {}\n", "Syntax Error: Expected 'identifier', got '#'"},
+		{"package p\nforeign { #bounds_check X :: 1 }\n", "Syntax Error: #bounds_check may only be applied to a variable declaration, and not a constant value declaration"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := false
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}

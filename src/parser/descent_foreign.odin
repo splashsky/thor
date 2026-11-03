@@ -71,7 +71,9 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 	if block != 0 {
 		state.nodes[block - 1].kind = .Foreign_Declaration_Block
 		for child := state.nodes[block - 1].first; child != 0; child = state.nodes[child - 1].next {
-			node := state.nodes[child - 1]
+			actual, _, _ := descent_policy_target(state, child, "")
+			if actual == 0 {continue}
+			node := state.nodes[actual - 1]
 			if node.kind != .Foreign_Value_Declaration && node.kind != .When_Statement && node.kind != .Attributed_Declaration && node.kind != .Empty_Statement && node.kind != .Invalid {
 				token := state.tokens[node.start]
 				span := token.span
