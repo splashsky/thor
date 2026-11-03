@@ -135,11 +135,23 @@ descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
 	name := descent_node(state, .Name, start, start + 1)
 	descent_advance(state)
+	colon_position := state.position
 	colon := descent_node(state, .Operator, state.position, state.position + 1)
 	descent_expect_after(state, .Colon, ":", "identifier list")
 	label_children := [?]int{name, colon}
 	label := descent_node(state, .Label_Declaration, start, state.position, label_children[:])
+	body_position, body_previous := state.position, state.previous
 	value := descent_statement(state, file_scope, in_procedure)
+	target, _, _ := descent_policy_target(state, value, "")
+	if target == 0 || state.nodes[target - 1].kind == .Invalid {
+		descent_error(state, colon_position, "Syntax Error: Labels can only be applied to a loop or switch statement")
+	}
+	if !in_procedure && state.halted {
+		position, previous := state.position, state.previous
+		state.position, state.previous, state.halted = body_position, body_previous, false
+		descent_separator(state)
+		state.position, state.previous, state.halted = position, previous, true
+	}
 	children := [?]int{label, value}
 	result := descent_node(state, .Labeled_Statement, start, state.position, children[:])
 	descent_separator(state)

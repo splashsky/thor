@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_file_scope_label",
+      "category": "package_loading",
+      "path": "cases/recursive_file_scope_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Labels can only be applied to a loop or switch statement"
+    },
+    {
       "id": "recursive_global_value_counts",
       "category": "package_loading",
       "path": "cases/recursive_global_value_counts",
