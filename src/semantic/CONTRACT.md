@@ -2027,11 +2027,19 @@ named arguments, while preserving their source order.
 ## Retained statement checking
 
 Statement dispatch accepts empty statements and checks ordinary blocks containing
-empty statements, nested blocks, and expression statements. Each checked block
+empty statements, nested blocks, expression statements and if statements. Each checked block
 creates an artifact-owned block scope with the supplied scope as parent. The
 checker first rejects other direct statement kinds as uncovered, before checking
 the block's contents: declaration precollection, control flow, and scope-exit
 checks cannot be inferred from a partially checked list.
+
+An if without an initializer or `do` body opens a scope, checks its condition,
+then checks both its block body and any block or nested-if alternative in order.
+A covered non-boolean value condition records an error at the expression; an
+invalid condition's existing finding is preserved while its branches are
+checked. Conditions, branches and type categories that need further checking
+report uncovered. Branch blocks allocate their own child scopes. The scope
+rules above continue to apply inside both branches.
 
 Expression statements check simple identifier, literal, parenthesized and unary
 spellings through the expression dispatcher. A value produces the reference's

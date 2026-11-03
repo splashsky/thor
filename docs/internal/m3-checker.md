@@ -226,8 +226,8 @@ nonconstant results, conversion failures, and cycles report uncovered until
 their diagnostic rules are checked.
 ## Statement checkpoint
 
-Empty statements and blocks containing only empty, nested-block, or expression
-statements now have retained handlers. Blocks allocate nested artifact scopes and
+Empty statements and blocks containing only empty, nested-block, expression, or
+if statements now have retained handlers. Blocks allocate nested artifact scopes and
 reject other direct child kinds before traversal because declaration
 precollection, scope-exit checks and control-flow validation remain outstanding.
 Simple expression statements report unused values and resolved basic types used
@@ -235,6 +235,10 @@ as statements, preserving child findings and failing closed without a sink.
 Calls, compound expression spelling, declarations, returns, control flow and
 procedure-body termination still need their own rules. These handlers are not
 connected to the production driver.
+
+An `if` without a header initializer and with block bodies checks its condition and both
+branches in nested scopes. Non-boolean covered conditions receive the
+reference diagnostic. Initializer and `do` forms remain uncovered.
 
 Dispatch-inventory observations on Windows, reference
 `dev-2026-10-nightly:84bc3fc` (SHA-256
