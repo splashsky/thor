@@ -107,7 +107,8 @@ descent_using :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		return descent_node(state, .Using_Statement, start, state.position, children[:])
 	}
 	value := descent_simple_statement(state, file_scope)
-	if value != 0 && (state.nodes[value - 1].kind == .Local_Declaration || state.nodes[value - 1].kind == .Foreign_Value_Declaration) {
+	if value != 0 && (state.nodes[value - 1].kind == .Local_Declaration || state.nodes[value - 1].kind == .Foreign_Value_Declaration ||
+	                  state.nodes[value - 1].kind == .Value_Declaration) {
 		first := state.nodes[value - 1].first
 		state.nodes[operator - 1].next = first
 		state.nodes[value - 1].first = operator

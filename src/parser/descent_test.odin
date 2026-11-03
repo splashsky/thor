@@ -541,6 +541,73 @@ descent_reports_policy_and_type_name_findings :: proc(t: ^testing.T) {
 							view, _ := source.view(fixture.snapshot)
 							testing.expect_value(t, view.text[int(messages[0].primary.start):int(messages[0].primary.end)], example.span)
 						}
+
+						@(test)
+						descent_type_rejects_non_type_operands :: proc(t: ^testing.T) {
+							fixture: Outline_Fixture
+							defer source.destroy_snapshot(&fixture.snapshot)
+							if !make_outline(t, "package p\nT :: union {!}\n", &fixture) {return}
+							messages: [8]diagnostic.Message
+							message_text: [2048]u8
+							nodes: [128]Descent_Node
+							state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+							_ = descent_file(&state)
+							testing.expect_value(t, state.message_count, 1)
+							testing.expect_value(t, messages[0].message, "Syntax Error: Expected a type, got '!'")
+						}
+
+						@(test)
+						descent_type_directives_check_operand_shape :: proc(t: ^testing.T) {
+							Example :: struct {text, message: string}
+							for example in ([?]Example{
+								{"package p\nT :: #simd []int\n", ""},
+								{"package p\nT :: #simd int\n", "Syntax Error: Expected a fixed array type after #simd, got identifier"},
+								{"package p\nf :: proc() { _ = #partial 1 }\n", "Syntax Error: Expected a compound literal after #partial, got basic literal"},
+							}) {
+								fixture: Outline_Fixture
+								if make_outline(t, example.text, &fixture) {
+									messages: [8]diagnostic.Message
+									message_text: [2048]u8
+									nodes: [128]Descent_Node
+									state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+									_ = descent_file(&state)
+									if example.message == "" {
+										testing.expect_value(t, state.message_count, 0)
+									} else if testing.expect_value(t, state.message_count, 1) {
+										testing.expect_value(t, messages[0].message, example.message)
+									}
+
+									@(test)
+									descent_retains_file_using_declaration :: proc(t: ^testing.T) {
+										fixture: Outline_Fixture
+										defer source.destroy_snapshot(&fixture.snapshot)
+										if !make_outline(t, "package p\nusing value: int\n", &fixture) {return}
+										messages: [8]diagnostic.Message
+										message_text: [2048]u8
+										nodes: [128]Descent_Node
+										state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+										root := descent_file(&state)
+										if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+										testing.expect_value(t, state.message_count, 0)
+										output: [128]syntax.Node
+										stack: [128]Descent_Write_Frame
+										count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+										if !testing.expect(t, ok) {return}
+										tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+										defer syntax.destroy_tree(&tree)
+										if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+										pkg, _ := syntax.first_child(tree, 1)
+										decl, _ := syntax.next_sibling(tree, pkg)
+										node, _ := syntax.node(tree, decl)
+										testing.expect_value(t, node.kind, syntax.Kind.Value_Declaration)
+										prefix, _ := syntax.first_child(tree, decl)
+										prefix_node, _ := syntax.node(tree, prefix)
+										testing.expect_value(t, prefix_node.kind, syntax.Kind.Operator)
+									}
+								}
+								source.destroy_snapshot(&fixture.snapshot)
+							}
+						}
 					}
 					source.destroy_snapshot(&fixture.snapshot)
 				}

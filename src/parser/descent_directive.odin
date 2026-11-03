@@ -19,6 +19,98 @@ descent_directive_prefix :: proc(state: ^Descent) -> (int, int, string) {
 }
 
 @(private="package", require_results)
+descent_expression_name :: proc "contextless" (state: ^Descent, id: int) -> string {
+	node := state.nodes[id - 1]
+	#partial switch node.kind {
+	case .Identifier_Expression:
+		if state.tokens[node.start].kind == .Kw_Context {return "implicit"}
+		if state.tokens[node.start].kind == .Kw_Typeid {return "typeid"}
+		return "identifier"
+	case .Literal_Expression:
+		if state.tokens[node.start].kind == .Undefined {return "uninitialized value"}
+		return "basic literal"
+	case .Selector_Expression: return "selector expression"
+	case .Implicit_Selector_Expression: return "implicit selector expression"
+	case .Call_Expression: return "call expression"
+	case .Unary_Expression:
+		if state.tokens[node.start].kind == .Kw_Auto_Cast {return "auto_cast"}
+		return "unary expression"
+	case .Binary_Expression, .Range_Expression: return "binary expression"
+	case .Or_Else_Expression: return "or_else expression"
+	case .Index_Expression: return "index expression"
+	case .Slice_Expression: return "slice expression"
+	case .Matrix_Index_Expression: return "matrix index expression"
+	case .Dereference_Expression: return "dereference expression"
+	case .Or_Return_Expression: return "or_return expression"
+	case .Or_Branch_Expression: return "or branch expression"
+	case .Type_Assertion_Expression: return "type assertion"
+	case .Cast_Expression: return "type cast"
+	case .Pointer_Type: return "pointer type"
+	case .Multi_Pointer_Type: return "multi pointer type"
+	case .Array_Type: return "array type"
+	case .Slice_Type: return "array type"
+	case .Dynamic_Array_Type: return "dynamic array type"
+	case .Fixed_Dynamic_Array_Type: return "fixed capacity dynamic array type"
+	case .Map_Type: return "map type"
+	case .Matrix_Type: return "matrix type"
+	case .Distinct_Type: return "distinct type"
+	case .Struct_Type: return "struct type"
+	case .Union_Type: return "union type"
+	case .Enum_Type: return "enum type"
+	case .Bit_Set_Type: return "bit set type"
+	case .Bit_Field_Type: return "bit field type"
+	case .Procedure_Type: return "procedure type"
+	case .Procedure_Expression: return "procedure literal"
+	case .Procedure_Group: return "procedure group"
+	case .Asm_Template: return "asm template"
+	case .Asm_Group: return "asm group"
+	case .Composite_Expression: return "compound literal"
+	case .Polymorphic_Type: return "polymorphic type"
+	case .Basic_Directive: return "basic directive"
+	case .Helper_Type: return "helper type"
+	}
+	return "bad expression"
+}
+
+@(private="package")
+descent_check_type_directive :: proc(state: ^Descent, spelling: string, value: int) {
+	target := value
+	for target != 0 {
+		node := state.nodes[target - 1]
+		if node.kind == .Parenthesized_Expression {
+			target = node.first
+		} else if node.kind == .Type_Directive || node.kind == .Partial_Expression {
+			child := node.first
+			for child != 0 && state.nodes[child - 1].next != 0 {child = state.nodes[child - 1].next}
+			target = child
+		} else {break}
+	}
+	if target == 0 {return}
+	node := state.nodes[target - 1]
+	prefix := ""
+	valid := true
+	switch spelling {
+	case "simd":
+		valid, prefix = node.kind == .Array_Type || node.kind == .Slice_Type, "Expected a fixed array type after #"
+	case "sparse":
+		valid, prefix = node.kind == .Array_Type || node.kind == .Slice_Type, "Expected an enumerated array type after #"
+	case "soa":
+		valid = node.kind == .Array_Type || node.kind == .Slice_Type || node.kind == .Dynamic_Array_Type || node.kind == .Fixed_Dynamic_Array_Type || node.kind == .Pointer_Type
+		prefix = "Expected an array or pointer type after #"
+	case "row_major", "column_major":
+		valid, prefix = node.kind == .Matrix_Type, "Expected a matrix type after #"
+	case "partial":
+		valid, prefix = node.kind == .Composite_Expression, "Expected a compound literal after #"
+	}
+	if !valid {
+		span := state.tokens[node.start].span
+		if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		parts := [?]string{"Syntax Error: ", prefix, spelling, ", got ", descent_expression_name(state, target)}
+		descent_message(state, span, parts[:])
+	}
+}
+
+@(private="package", require_results)
 descent_directive_expression :: proc(state: ^Descent) -> int {
 	start := state.position
 	hash, name, spelling := descent_directive_prefix(state)
@@ -27,12 +119,14 @@ descent_directive_expression :: proc(state: ^Descent) -> int {
 	if type_directive_kind(spelling) != .Unknown {
 		value = descent_type(state)
 		node_kind = .Helper_Type if spelling == "type" else .Type_Directive
+		descent_check_type_directive(state, spelling, value)
 	} else if checking_kind(spelling) != .Unknown {
 		value = descent_expression(state, 1)
 		node_kind = .Checking_Expression
 	} else if spelling == "partial" {
 		value = descent_expression(state, 1)
 		node_kind = .Partial_Expression
+		descent_check_type_directive(state, spelling, value)
 	} else if call_policy_kind(spelling) != .Unknown {
 		value = descent_expression(state, 8)
 		node_kind = .Call_Policy_Expression

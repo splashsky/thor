@@ -8,7 +8,13 @@ descent_type :: proc(state: ^Descent) -> int {
 	allow_empty := state.allow_empty_operand
 	state.expression_level = -1
 	state.allow_empty_operand = true
-	result := descent_operand(state)
+	kind := state.tokens[state.position].kind
+	result := 0
+	if kind != .Open_Brace && kind != .Increment && kind != .Decrement &&
+	   kind != .Kw_Cast && kind != .Kw_Transmute && kind != .Dot &&
+	   (!expression_unary(kind) || kind == .Multiply) {
+		result = descent_operand(state)
+	}
 	state.expression_level = level
 	state.allow_empty_operand = allow_empty
 	if result == 0 && !state.halted && !state.capacity_exceeded {

@@ -394,10 +394,11 @@ descent_operand :: proc(state: ^Descent) -> int {
 		return descent_node(state, .Unary_Expression, start, state.position, children[:])
 	}
 	if kind == .Open_Paren {
-		state.expression_level += 1
+		level := state.expression_level
+		state.expression_level = max(level, 0) + 1
 		descent_advance(state)
 		value := descent_expression(state, 1)
-		state.expression_level -= 1
+		state.expression_level = level
 		descent_expect(state, .Close_Paren, ")")
 		children := [?]int{value}
 		group := descent_node(state, .Parenthesized_Expression, start, state.position, children[:])
