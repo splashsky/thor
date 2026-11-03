@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3_retained_bit_field",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_bit_field",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_bit_field_capacity",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_field_capacity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "The total bit size of a bit_field's fields (9)"
+    },
+    {
+      "id": "m3_retained_bit_field_endian",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_field_endian",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "field types must match the same endian kind as the backing type"
+    },
+    {
+      "id": "m3_retained_bit_field_shadow",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_field_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A bit_field's specified bit size must be a constant"
+    },
+    {
       "id": "m3builtin_invalid_operand",
       "category": "type_rejection",
       "path": "cases/m3builtin_invalid_operand",

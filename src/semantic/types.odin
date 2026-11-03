@@ -437,6 +437,8 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return retained_union_equal(data, a_id, b_id, a_info, b_info, true)
 	case .Enum:
 		return retained_enum_equal(data, a_id, b_id, a_info, b_info)
+	case .Bit_Field:
+		return retained_bit_field_equal(data, a_id, b_id, a_info, b_info, true)
 	case .Bit_Set:
 		return a_info.retained_bit_set && b_info.retained_bit_set && equal_infos(data, a_id, b_id, a_info, b_info)
 	case .Alias, .Distinct, .Poly:
@@ -557,6 +559,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return proc_types_equal(data, a, b)
 	case .Enum:
 		return retained_enum_equal(data, a_id, b_id, a, b)
+	case .Bit_Field:
+		return retained_bit_field_equal(data, a_id, b_id, a, b, false)
 	case .Bit_Set:
 		if a.elem_a != 0 || b.elem_a != 0 {
 			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count
@@ -614,12 +618,12 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	for info, i in data.types {
 		id := u64(i) + 1
 		if info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
-			if info.kind != .Struct && info.kind != .Union && info.kind != .Proc && info.kind != .Enum {
+			if info.kind != .Struct && info.kind != .Union && info.kind != .Proc && info.kind != .Enum && info.kind != .Bit_Field {
 				return .Dangling_Reference
 			}
 		}
 		switch info.kind {
-		case .Basic, .Dynamic_Array:
+		case .Basic, .Dynamic_Array, .Bit_Field:
 			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {

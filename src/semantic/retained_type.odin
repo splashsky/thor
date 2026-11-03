@@ -63,6 +63,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				enum_input := input
 				enum_input.node = frame.node
 				result, error = retained_enum_fields(enum_input, frame.value, result, report)
+			case .Bit_Field_Type:
+				field_input := input
+				field_input.node = frame.node
+				result, error = retained_bit_field_fields(field_input, frame.value, result, report)
 			case .Bit_Set_Type:
 				element := frame.key if frame.key != 0 else result
 				backing := result if frame.key != 0 else Type_ID(0)
@@ -236,6 +240,33 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Array_Type, count = count})
 			current = element
+		case .Bit_Field_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			backing, backing_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || backing_error != .None || backing == 0 {
+				return 0, .Invalid_Value
+			}
+			fields, fields_error := syntax.next_sibling(input.tree, backing)
+			if fields_error != .None {return 0, .Invalid_Value}
+			if fields == 0 {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			fields_node, fields_node_error := syntax.node(input.tree, fields)
+			after, after_error := syntax.next_sibling(input.tree, fields)
+			if fields_node_error != .None || after_error != .None {return 0, .Invalid_Value}
+			if fields_node.kind != .Field_List || after != 0 {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Bit_Field_Type, node = current, value = fields})
+			current = backing
 		case .Enum_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
 			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}

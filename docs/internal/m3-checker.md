@@ -106,6 +106,13 @@ Anonymous unions compare their ordered variant types and nil policy; named
 wrappers remain nominal. Layout uses the target's variant alignment and tag
 policy, including the tagless single-pointer representation. `#no_nil` requires
 two or more variants; `#shared_nil` requires nilable variants.
+Bit fields retain their integer or integer-array backing, ordered field types,
+names, widths and bit offsets; structural identity and extent follow those
+values. Construction binds the artifact to the supplied target layout and
+checks capacity, field widths and endian varieties. Retained syntax resolution
+checks field types and widths in order with earlier fields shadowing outer
+names. Bit-field selectors and `using` promotion remain uncovered until the
+field-selection seam represents both byte and bit offsets.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so
@@ -185,7 +192,7 @@ It currently resolves already-bound type names through pointer, multi-pointer,
 slice, dynamic array, map, named-field struct with packing/raw-union/alignment tags,
 union nil policies,
 ordinary procedure signature, anonymous enum,
-enum-element bit set, type-region and
+enum-element bit set, supported bit-field syntax, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for
 the count before resolving the element and reuse checker-owned exact values.
 Invalid and currently unsupported count forms report uncovered. Dynamic

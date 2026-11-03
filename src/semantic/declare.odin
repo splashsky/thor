@@ -1290,7 +1290,7 @@ compose_assign_matrix_mismatch :: proc(state: ^name_check_state, target, symbol,
 @(private="package", require_results)
 compound_domain_ok :: proc "contextless" (kind: Type_Kind, op: Assign_Op) -> bool {
 	switch kind {
-	case .Basic, .Dynamic_Array:
+	case .Basic, .Dynamic_Array, .Bit_Field:
 		return false
 	case .Integer:
 		return op != .None && op != .Invalid

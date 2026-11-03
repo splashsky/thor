@@ -54,6 +54,7 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.usings, source.usings[:]) ||
 	   !fork_table(&copy.enum_values, source.enum_values[:]) ||
 	   !fork_table(&copy.bit_ranges, source.bit_ranges[:]) ||
+	   !fork_table(&copy.bit_fields, source.bit_fields[:]) ||
 	   !fork_table(&copy.policies, source.policies[:]) ||
 	   !fork_table(&copy.defaults, source.defaults[:]) ||
 	   !fork_table(&copy.group_members, source.group_members[:]) ||

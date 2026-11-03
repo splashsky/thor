@@ -564,6 +564,33 @@ enum and bit-set constructions reject legacy publication until its consumers
 support these representations. They do not resolve type syntax, evaluate
 expressions, report source diagnostics, or establish complete checking.
 
+`Type_Kind.Bit_Field` denotes a retained bit-field type. The package-private
+`retained_bit_field_type` constructs one from an integer or integer-array
+backing, ordered field names, types, positive bit widths, source spans, and
+an explicit target description. Field types are typed integers, booleans or
+enums no wider than eight bytes; each width is at most 64 bits and must fit
+its field type, and total widths must fit the backing. Named nonblank fields
+must be unique. Multibyte endian varieties must satisfy the reference's
+backing and field-consistency rules. Anonymous identity compares backing,
+ordered names, types, widths and bit offsets; named wrappers remain nominal.
+Extent is the backing extent. The first successful construction binds the
+artifact to the supplied target layout, preserved by forks; incompatible
+layouts fail closed. Field names and symbols are copied into artifact storage.
+Input names must not overlap the artifact's text pool. The constructor borrows
+inputs only during the call, uses the artifact allocator, and records no type
+on validation or allocation failure. `retained_bit_field_member` accepts the
+type or a named wrapper and its field symbol, and returns the zero-based bit
+offset within the backing and width, or an error. It allocates and retains
+nothing. Calls are deterministic and cancellation is between calls. Legacy
+publication and legacy consumers reject this type.
+
+The retained type resolver accepts bit-field syntax with a supported backing,
+named field types and constant widths. Each earlier field shadows enclosing
+names while checking later fields. Unsupported type forms, tags, invalid
+widths, and bare bitwise-or width expressions remain uncovered. Field access
+and `using` promotion of bit fields are not yet represented by
+`retained_lookup_field`; callers must not treat a bit offset as a byte offset.
+
 The retained type resolver accepts anonymous enum syntax with an optional integer
 base and ordered fields, and enum-element bit sets with optional backing. It
 resolves the base before the fields and checks explicit field values with the
