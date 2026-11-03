@@ -362,7 +362,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			mode := "signature" if !result_list && !record else "other"
 			descent_validate_prefixes(state, prefixes, 0, mode)
 		}
-		type_node, equals, value := 0, 0, 0
+		type_node, equals, value, tag := 0, 0, 0, 0
 		if had_open && names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}
 		if state.tokens[state.position].kind != .Assign {
 			type_node = descent_parameter_type(state)
@@ -375,7 +375,12 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			state.expression_level = level + 1
 			if !allow_default {descent_error(state, state.position, "Syntax Error: Default parameters are only allowed for procedures")}
 		}
-		children := [?]int{prefixes, names, colon, type_node, equals, value}
+		if is_import_string(state.tokens[state.position].kind) {
+			descent_error(state, state.position, "Syntax Error: Field tags are only allowed within structures")
+			tag = descent_node(state, .Literal_Expression, state.position, state.position + 1)
+			descent_advance(state)
+		}
+		children := [?]int{prefixes, names, colon, type_node, equals, value, tag}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
 		descent_append(state, &first, &last, field)
 		if !descent_list_separator(state) {break}
@@ -490,24 +495,61 @@ descent_procedure :: proc(state: ^Descent) -> int {
 		constraint = descent_node(state, .Where_Clause, where_start, state.position, children[:])
 	}
 	tags_start, tag_first, tag_last := state.position, 0, 0
+	tag_seen: [7]bool
 	for state.tokens[state.position].kind == .Hash && !state.halted && !state.capacity_exceeded {
 		tag_start := state.position
 		hash := descent_node(state, .Operator, tag_start, tag_start + 1)
 		descent_advance(state)
 		name := 0
+		spelling := ""
 		if state.tokens[state.position].kind == .Identifier {
 			name = descent_node(state, .Name, state.position, state.position + 1)
+			spelling = descent_spelling(state, state.position)
 		}
 		descent_expect(state, .Identifier, "identifier")
 		children := [?]int{hash, name}
 		tag := descent_node(state, .Procedure_Tag, tag_start, state.position, children[:])
 		descent_append(state, &tag_first, &tag_last, tag)
+		index := -1
+		switch spelling {
+		case "optional_ok": index = 0
+		case "optional_allocator_error": index = 1
+		case "require_results": index = 2
+		case "bounds_check": index = 3
+		case "no_bounds_check": index = 4
+		case "type_assert": index = 5
+		case "no_type_assert": index = 6
+		}
+		if name != 0 {
+			span := state.tokens[tag_start].span
+			span.end = state.tokens[state.nodes[name - 1].start].span.end
+			if index < 0 {
+				parts := [?]string{"Syntax Error: Unknown procedure type tag #", spelling}
+				descent_message(state, span, parts[:])
+			} else if tag_seen[index] {
+				parts := [?]string{"Syntax Error: Procedure tag already used: ", spelling}
+				descent_message(state, span, parts[:])
+			}
+		}
+		if index >= 0 {tag_seen[index] = true}
+	}
+	if tag_seen[3] && tag_seen[4] {descent_error(state, state.position, "Syntax Error: You cannot apply both #bounds_check and #no_bounds_check to a procedure")}
+	if tag_seen[5] && tag_seen[6] {descent_error(state, state.position, "Syntax Error: You cannot apply both #type_assert and #no_type_assert to a procedure")}
+	if tag_seen[2] {
+		descent_error(state, state.position, "Syntax Error: #require_results has now been replaced as an attribute @(require_results) on the declaration")
+		tag_seen[2] = false
 	}
 	tags := 0
 	if tag_first != 0 {tags = descent_list(state, .Procedure_Tag_List, tags_start, state.position, tag_first)}
 	children := [?]int{operator, convention, parameters, arrow, results, constraint, tags}
 	signature := descent_node(state, .Procedure_Type, start, state.position, children[:])
-	if type_only {return signature}
+	if type_only {
+		for seen in tag_seen {
+			if seen {descent_error(state, start, "Syntax Error: A procedure type cannot have suffix tags"); break}
+		}
+		if constraint != 0 {descent_error(state, state.nodes[constraint - 1].start, "Syntax Error: 'where' clauses are not allowed on procedure types")}
+		return signature
+	}
 	descent_literal_newline(state)
 	body := 0
 	if state.tokens[state.position].kind == .Open_Brace {
@@ -521,8 +563,15 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	} else if state.tokens[state.position].kind == .Undefined {
 		body = descent_node(state, .Operator, state.position, state.position + 1)
 		descent_advance(state)
+		if constraint != 0 {descent_error(state, state.nodes[constraint - 1].start, "Syntax Error: 'where' clauses are not allowed on procedure literals without a defined body (replaced with ---)")}
 	}
-	if body == 0 {return signature}
+	if body == 0 {
+		for seen in tag_seen {
+			if seen {descent_error(state, start, "Syntax Error: A procedure type cannot have suffix tags"); break}
+		}
+		if constraint != 0 {descent_error(state, state.nodes[constraint - 1].start, "Syntax Error: 'where' clauses are not allowed on procedure types")}
+		return signature
+	}
 	procedure_children := [?]int{signature, body}
 	return descent_node(state, .Procedure_Expression, start, state.position, procedure_children[:])
 }

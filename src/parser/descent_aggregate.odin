@@ -170,23 +170,66 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 		backing = descent_type(state)
 	}
 	tags_start, tag_first, tag_last := state.position, 0, 0
+	tag_seen: [8]bool
 	for state.tokens[state.position].kind == .Hash && !state.halted && !state.capacity_exceeded {
 		tag_start := state.position
 		hash := descent_node(state, .Operator, tag_start, tag_start + 1)
 		descent_advance(state)
 		name := 0
-		if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+		spelling := ""
+		if state.tokens[state.position].kind == .Identifier {
+			name = descent_node(state, .Name, state.position, state.position + 1)
+			spelling = descent_spelling(state, state.position)
+		}
 		descent_expect_after(state, .Identifier, "identifier", "#")
+		index := -1
+		if kind == .Kw_Struct {
+			switch spelling {
+			case "packed": index = 0
+			case "all_or_none": index = 1
+			case "align": index = 2
+			case "field_align", "min_field_align": index = 3
+			case "max_field_align": index = 4
+			case "raw_union": index = 5
+			case "simple": index = 6
+			}
+		} else if kind == .Kw_Union {
+			switch spelling {
+			case "align": index = 2
+			case "no_nil": index = 3
+			case "shared_nil": index = 4
+			case "maybe": index = 5
+			}
+		}
+		if name != 0 && (kind == .Kw_Struct || kind == .Kw_Union) {
+			category := "struct" if kind == .Kw_Struct else "union"
+			point := state.tokens[state.nodes[name - 1].start].span
+			if index < 0 {
+				parts := [?]string{"Syntax Error: Invalid ", category, " tag '#", spelling, "'"}
+				descent_message(state, {point.file, point.start, point.start}, parts[:])
+			} else if tag_seen[index] {
+				parts := [?]string{"Syntax Error: Duplicate ", category, " tag '#", spelling, "'"}
+				descent_message(state, {point.file, point.start, point.start}, parts[:])
+			}
+		}
+		if index >= 0 {tag_seen[index] = true}
 		argument := 0
-		if state.tokens[state.position].kind == .Open_Paren {
+		if spelling == "align" || kind == .Kw_Struct && (spelling == "field_align" || spelling == "min_field_align" || spelling == "max_field_align") {
 			level := state.expression_level
 			state.expression_level = -1
-			argument = descent_operand(state)
+			argument = descent_expression(state, 1)
 			state.expression_level = level
 		}
 		children := [?]int{hash, name, argument}
 		tag := descent_node(state, .Aggregate_Tag, tag_start, state.position, children[:])
 		descent_append(state, &tag_first, &tag_last, tag)
+	}
+	if kind == .Kw_Struct && tag_seen[1] && tag_seen[5] {
+		descent_error(state, start, "Syntax Error: '#raw_union' cannot also be '#all_or_none'")
+	}
+	if kind == .Kw_Union {
+		if tag_seen[3] && tag_seen[4] {descent_error(state, state.position, "Syntax Error: #shared_nil and #no_nil cannot be applied together")}
+		if tag_seen[5] {descent_error(state, state.position, "Syntax Error: #maybe functionality has now been merged with standard 'union' functionality")}
 	}
 	tags := 0
 	if tag_first != 0 {tags = descent_list(state, .Aggregate_Tag_List, tags_start, state.position, tag_first)}

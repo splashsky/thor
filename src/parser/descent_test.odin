@@ -889,3 +889,34 @@ descent_checks_call_policy_operands_and_expression_checks :: proc(t: ^testing.T)
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
+
+@(test)
+descent_checks_type_tags_and_field_tags :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() #unknown {}\n", "Syntax Error: Unknown procedure type tag #unknown"},
+		{"package p\nf :: proc() #bounds_check #bounds_check {}\n", "Syntax Error: Procedure tag already used: bounds_check"},
+		{"package p\nf :: proc() #bounds_check #no_bounds_check {}\n", "Syntax Error: You cannot apply both #bounds_check and #no_bounds_check to a procedure"},
+		{"package p\nf :: proc() #bounds_check\n", "Syntax Error: A procedure type cannot have suffix tags"},
+		{"package p\nf :: proc() where true\n", "Syntax Error: 'where' clauses are not allowed on procedure types"},
+		{"package p\nf :: proc(x: int `tag`)\n", "Syntax Error: Field tags are only allowed within structures"},
+		{"package p\nT :: struct #unknown {}\n", "Syntax Error: Invalid struct tag '#unknown'"},
+		{"package p\nT :: struct #min_field_align(1) #field_align(2) {}\n", "Syntax Error: Duplicate struct tag '#field_align'"},
+		{"package p\nT :: union #no_nil #shared_nil {}\n", "Syntax Error: #shared_nil and #no_nil cannot be applied together"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := false
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
