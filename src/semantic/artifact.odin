@@ -122,6 +122,7 @@ Artifact_Data :: struct {
 	enum_values: [dynamic]Enum_Value,
 	bit_ranges:  [dynamic]Bit_Set_Range,
 	bit_fields:  [dynamic]Retained_Bit_Field_Entry,
+	field_tags:  [dynamic]Retained_Field_Tag,
 	policies:    [dynamic]Aggregate_Policy,
 	defaults:    [dynamic]Symbol_Default,
 	group_members: [dynamic]Proc_Group_Member,
@@ -161,6 +162,7 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	enum_values, enum_values_error := make([dynamic]Enum_Value, 0, 8, allocator)
 	bit_ranges, bit_ranges_error := make([dynamic]Bit_Set_Range, 0, 4, allocator)
 	bit_fields, bit_fields_error := make([dynamic]Retained_Bit_Field_Entry, 0, 4, allocator)
+	field_tags, field_tags_error := make([dynamic]Retained_Field_Tag, 0, 4, allocator)
 	policies, policies_error := make([dynamic]Aggregate_Policy, 0, 4, allocator)
 	defaults, defaults_error := make([dynamic]Symbol_Default, 0, 4, allocator)
 	group_members, group_members_error := make([dynamic]Proc_Group_Member, 0, 4, allocator)
@@ -176,11 +178,12 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.enum_values = enum_values
 	data.bit_ranges = bit_ranges
 	data.bit_fields = bit_fields
+	data.field_tags = field_tags
 	data.policies = policies
 	data.defaults = defaults
 	data.group_members = group_members
 	data.pool = pool
-	if scopes_error != nil || symbols_error != nil || types_error != nil || named_types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || bit_fields_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
+	if scopes_error != nil || symbols_error != nil || types_error != nil || named_types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || bit_fields_error != nil || field_tags_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
 		return nil, .Allocation_Failed
 	}
 	array_constants, array_constants_error := make([dynamic]Array_Constant_Record, 0, 4, allocator)
@@ -215,6 +218,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.enum_values)
 	delete(data.bit_ranges)
 	delete(data.bit_fields)
+	delete(data.field_tags)
 	delete(data.policies)
 	delete(data.defaults)
 	delete(data.group_members)

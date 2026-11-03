@@ -545,8 +545,10 @@ Named and unnamed `using` fields promote members of structs, bit fields,
 pointers to either, and fixed arrays of at most four elements. Array promotion supplies
 the corresponding `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` element names.
 Promotion collisions, incomplete types, other promotion targets, other
-aggregate tags, field tags, prefixes, and other unnamed fields remain
-uncovered. Field names and symbols are artifact-owned.
+aggregate tags, prefixes, and other unnamed fields remain uncovered. Field
+names, symbols, and decoded string-literal tags are artifact-owned. A tag on
+a multi-name field applies to each field; absent and empty tags are identical.
+Struct identity compares the decoded tag bytes.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
 
@@ -721,7 +723,8 @@ polymorphic and other directive forms remain uncovered instead of accepted.
 
 `retained_soa_type` constructs fixed and slice SOA records from a completed
 retained struct or an array of at most four elements. Fixed counts are
-nonnegative and at most `max(i32)`; a slice uses count zero. It rejects a
+nonnegative and at most `max(i32)`; a slice uses count zero. It copies struct
+field tags onto the corresponding generated fields. It rejects a
 field named `Base_Type`, nested SOA records, invalid handles, and unsupported
 element kinds. It copies generated field names and types into artifact-owned
 storage, using caller scratch only for the call. A failed operation may leave
@@ -735,6 +738,13 @@ repeated `#soa`. Dynamic and pointer forms require additional runtime type
 information or representation. `retained_lookup_field` and `using` return
 `Invalid_Kind` for SOA records. Calls are deterministic and cancellation is
 between calls; retained SOA records cannot be published to legacy consumers.
+
+`retained_field_tag(artifact, symbol)` reads the decoded tag of a variable
+field symbol, returning an empty string when no tag is present. The returned
+bytes are borrowed from the artifact and remain valid only until its next
+mutation or destruction; a fork owns an independent copy. The package-private
+setter copies bytes from storage independent of the artifact, requires a valid
+variable symbol and an unpublished artifact, and rejects a second nonempty tag.
 
 The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`

@@ -92,6 +92,7 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 		left_using := retained_field_using_target(data, a.members, Symbol_ID(ai + 1)) != 0
 		right_using := retained_field_using_target(data, b.members, Symbol_ID(bi + 1)) != 0
 		if left_using != right_using {return false}
+		if retained_field_tag_text(data, Symbol_ID(ai + 1)) != retained_field_tag_text(data, Symbol_ID(bi + 1)) {return false}
 		if shape {
 			if !shape_equal(data, left.type, right.type) {return false}
 		} else if !operands_equal(data, left.type, right.type) {
@@ -247,7 +248,14 @@ retained_struct_field_parts :: proc(input: Retained_Check_Input, field: syntax.N
 	}
 	extra, extra_error := syntax.next_sibling(input.tree, type_node)
 	if extra_error != .None {return 0, 0, false, .Invalid_Value}
-	if extra != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+	if extra != 0 {
+		tag, tag_error := syntax.node(input.tree, extra)
+		after_tag, after_error := syntax.next_sibling(input.tree, extra)
+		if tag_error != .None || after_error != .None {return 0, 0, false, .Invalid_Value}
+		if tag.kind != .Literal_Expression || after_tag != 0 {
+			return 0, 0, false, retained_uncovered_node(uncovered, report)
+		}
+	}
 	return names, type_node, using_field, .None
 }
 
@@ -258,7 +266,7 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 	if artifact_error != .None {return artifact_error}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
-	names, _, using_field, parts_error := retained_struct_field_parts(input, field, report)
+	names, type_node, using_field, parts_error := retained_struct_field_parts(input, field, report)
 	if parts_error != .None {return parts_error}
 	if names == 0 {
 		field_node, field_error := syntax.node(input.tree, field)
@@ -273,6 +281,11 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 		}
 		return using_error
 	}
+	tag, tag_error := syntax.next_sibling(input.tree, type_node)
+	if tag_error != .None {return .Invalid_Value}
+	tag_bytes, tag_length, decode_error := retained_field_tag_decode(input, tag, report)
+	if decode_error != .None {return decode_error}
+	defer delete(tag_bytes, input.scratch)
 	name, name_error := syntax.first_child(input.tree, names)
 	if name_error != .None {return .Invalid_Value}
 	for name != 0 {
@@ -298,6 +311,8 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 		}
 		symbol, symbol_error := artifact_symbol(data.artifact, spelling, members, .Variable, field_type, false, name_node.span)
 		if symbol_error != .None {return symbol_error}
+		store_error := retained_field_tag_set(data.artifact, symbol, string(tag_bytes[:tag_length]))
+		if store_error != .None {return store_error}
 		if using_field {
 			using_error := retained_struct_add_using(data.artifact, members, symbol, name_node.span)
 			if using_error == .Invalid_Kind || using_error == .Invalid_Type {

@@ -30,7 +30,7 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 	if info.kind == .Array {
 		coordinates := [?]string{"x", "y", "z", "w"}
 		for i in 0..<int(info.count) {
-			field_error := retained_soa_add_field(artifact, members, coordinates[i], info.elem_a, count, slice, {}, scratch)
+			field_error := retained_soa_add_field(artifact, members, coordinates[i], "", info.elem_a, count, slice, {}, scratch)
 			if field_error != .None {return 0, field_error}
 		}
 	} else {
@@ -38,7 +38,8 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 			symbol := data.symbols[i]
 			if symbol.scope != info.members {continue}
 			name := member_name(data, symbol)
-			field_error := retained_soa_add_field(artifact, members, name, symbol.type, count, slice, symbol.span, scratch)
+			tag := retained_field_tag_text(data, Symbol_ID(i + 1))
+			field_error := retained_soa_add_field(artifact, members, name, tag, symbol.type, count, slice, symbol.span, scratch)
 			if field_error != .None {return 0, field_error}
 		}
 	}
@@ -58,11 +59,15 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 }
 
 @(private="package", require_results)
-retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name: string, element: Type_ID, count: u64, slice: bool, span: source.Span, scratch: mem.Allocator) -> Error {
+retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name, tag: string, element: Type_ID, count: u64, slice: bool, span: source.Span, scratch: mem.Allocator) -> Error {
 	name_copy, allocation_error := make([]u8, len(name), scratch)
 	if allocation_error != nil {return .Allocation_Failed}
 	defer delete(name_copy, scratch)
 	copy(name_copy, name)
+	tag_copy, tag_allocation_error := make([]u8, len(tag), scratch)
+	if tag_allocation_error != nil {return .Allocation_Failed}
+	defer delete(tag_copy, scratch)
+	copy(tag_copy, tag)
 	field_type: Type_ID
 	type_error: Error
 	if slice {
@@ -71,6 +76,7 @@ retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name: stri
 		field_type, type_error = artifact_array(artifact, element, count)
 	}
 	if type_error != .None {return type_error}
-	_, symbol_error := artifact_symbol(artifact, string(name_copy), members, .Variable, field_type, false, span)
-	return symbol_error
+	symbol, symbol_error := artifact_symbol(artifact, string(name_copy), members, .Variable, field_type, false, span)
+	if symbol_error != .None {return symbol_error}
+	return retained_field_tag_set(artifact, symbol, string(tag_copy))
 }

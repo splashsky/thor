@@ -83,8 +83,9 @@ without changing field placement, and compares equal to a default-aligned
 struct when their effective alignment matches on the selected target. Struct
 and short-array `using` fields preserve the promotion path and identity flag;
 `retained_lookup_field` returns the selected symbol, path, byte offset and
-pointer-crossing flag to selector and builtin checking. Other field and layout
-tags remain separate work.
+pointer-crossing flag to selector and builtin checking. Decoded field tags are
+artifact-owned, participate in structural identity, and are copied into SOA
+generated fields. Other field and layout tags remain separate work.
 Procedure identity includes its signature and relevant convention and flags.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
@@ -212,8 +213,8 @@ Invalid and currently unsupported count forms report uncovered. Dynamic
 arrays compare by element identity and their extent comes from target integer
 and pointer sizes. Legacy publication rejects them before older consumers
 interpret them.
-Anonymous structs compare ordered field names, types and `using` flags;
-field tags, other prefixes and duplicate names remain uncovered. Map keys are covered only
+Anonymous structs compare ordered field names, types, decoded field tags and
+`using` flags; other prefixes and duplicate names remain uncovered. Map keys are covered only
 when their resolved basic, pointer or procedure type is known nonzero-sized
 and comparable; other keys are uncovered. Key and value resolution precede
 key validation. Missing, unresolved, or non-type
