@@ -7,7 +7,8 @@ import "../target"
 import "core:testing"
 
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
-// or_else_pair_implicit_bool_group_reject and or_else_pair_implicit_spacing_reject.
+// or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
+// and m3expr_implicit_basic_types.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
@@ -63,15 +64,22 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	formatted, format_error := retained_exact_format(checker, value.exact, 36, buffer[:], context.allocator)
 	testing.expect_value(t, format_error, Error.None)
 	testing.expect_value(t, formatted, "42")
-	for kind in ([?]target.Basic_Kind{.Int, .Bool}) {
-		input.expected_type, _ = retained_typed_basic(artifact, kind)
+	for example in ([?]struct {kind: target.Basic_Kind, message: string}{
+		{.Int, "Invalid type 'int' for implicit selector expression '.Missing'"},
+		{.Bool, "Invalid type 'bool' for implicit selector expression '.Missing'"},
+		{.U8, "Invalid type 'u8' for implicit selector expression '.Missing'"},
+		{.F32, "Invalid type 'f32' for implicit selector expression '.Missing'"},
+		{.String, "Invalid type 'string' for implicit selector expression '.Missing'"},
+		{.Rawptr, "Invalid type 'rawptr' for implicit selector expression '.Missing'"},
+		{.Any, "Invalid type 'any' for implicit selector expression '.Missing'"},
+		{.Typeid, "Invalid type 'typeid' for implicit selector expression '.Missing'"},
+	}) {
+		input.expected_type, _ = retained_typed_basic(artifact, example.kind)
 		value, error = check_retained_expression(input, &report)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
 		if testing.expect_value(t, sink.message_count, 1) {
-			expected := "Invalid type 'int' for implicit selector expression '.Missing'"
-			if kind == .Bool {expected = "Invalid type 'bool' for implicit selector expression '.Missing'"}
-			testing.expect_value(t, messages[0].message, expected)
+			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
 		}
 		sink.message_count, sink.text_count = 0, 0

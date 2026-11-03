@@ -638,6 +638,15 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_implicit_basic_types",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_basic_types",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'u8' for implicit selector expression '.Missing'"
+    },
+    {
       "id": "m3expr_implicit_basic",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_basic",

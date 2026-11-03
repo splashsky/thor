@@ -95,9 +95,10 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 	data := (^Retained_Checker_Data)(input.checker)
 	basic, basic_error := retained_basic_info(data.artifact, input.expected_type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-	if basic_error == .None && basic.untyped == .Invalid && (basic.typed == .Int || basic.typed == .Bool) {
+	if basic_error == .None && basic.untyped == .Invalid && basic.typed != .Invalid {
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		type_name := retained_basic_spelling(basic)
+		if len(type_name) == 0 {return retained_expr_uncovered(input, report)}
 		if len(spelling) > max(int) - len(type_name) - 64 {return {}, .Too_Large}
 		message := make([]u8, len(spelling) + len(type_name) + 64, input.scratch)
 		if message == nil {return {}, .Allocation_Failed}

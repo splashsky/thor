@@ -1247,7 +1247,7 @@ a retention owner, the resolved enumerator is recorded as a reference dependency
 at the selector's span.
 An implicit selector without a hint records the reference diagnostic at the
 written name, or fails closed if the sink is absent. An implicit selector
-hinted by the non-distinct basic `int` or `bool` type records the reference
+hinted by a non-distinct typed basic type records the reference
 invalid-type diagnostic at the written name, without accepting it as a value;
 a missing sink fails closed and recording failures propagate. Missing members,
 union hints and other implicit-selector type rules remain uncovered. Comparisons
