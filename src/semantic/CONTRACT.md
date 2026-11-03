@@ -500,6 +500,11 @@ reference-shaped error; untyped string literals are not defaulted first.
 Other operands whose diagnostic or type rules are not represented fail closed.
 Constructed pointer types belong to the semantic artifact. Input lifetimes,
 allocation, determinism, cancellation and failure follow the dispatch contract.
+The retained `type_of` handler returns the original type identity for values
+of covered typed basic types, including distinct wrappers. Untyped basic values
+report that their type cannot be determined at the argument. Type operands and
+other domains fail closed until their expression diagnostics and type rules are
+available. Its result has type addressing mode and no exact or symbol handle.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file

@@ -16,6 +16,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Size_Of), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Align_Of), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Raw_Data), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Type_Of), retained_builtin_query},
 }
 
 @(require_results)

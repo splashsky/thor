@@ -227,8 +227,11 @@ edges; these remain uncovered until the checker records those dependencies.
 `size_of` applied directly to address-of also remains uncovered until its
 warning is recorded. `raw_data` handles the represented slice, dynamic-array,
 typed-string, and pointer-to-array/matrix domains without defaulting untyped
-strings. Other builtin IDs and unrepresented domains continue to fail closed.
-The production driver still uses the previous checker.
+strings. `type_of` preserves typed basic identity and reports untyped basic
+values. Passing a type directly triggers expression checking before the
+type query in the reference; this remains uncovered. Other builtin IDs and
+unrepresented domains continue to fail closed. The production driver still
+uses the previous checker.
 
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a

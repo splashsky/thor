@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_type_of_type",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_type_of_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'u32' is not an expression but a type"
+    },
+    {
+      "id": "m3builtin_type_of",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_type_of",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_type_of_untyped",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_type_of_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'type_of' of untyped integer cannot be determined"
+    },
+    {
       "id": "m3builtin_raw_data_literal",
       "category": "checker_builtins",
       "path": "cases/m3builtin_raw_data_literal",
