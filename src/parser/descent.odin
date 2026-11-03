@@ -29,7 +29,7 @@ Descent :: struct {
 	nodes: []Descent_Node,
 	node_count, expression_level: int,
 	fix_position, fix_count: int,
-	has_fix, halted, capacity_exceeded, allow_range: bool,
+	has_fix, halted, capacity_exceeded, allow_range, stop_in: bool,
 }
 
 @(private="package", require_results)
@@ -395,6 +395,10 @@ descent_operand :: proc(state: ^Descent) -> int {
 		leaf := descent_node(state, node_kind, start, start + 1)
 		return descent_postfix(state, leaf)
 	}
+	if kind == .Kw_Proc {return descent_postfix(state, descent_procedure(state))}
+	if kind == .Pointer || kind == .Open_Bracket || kind == .Kw_Map || kind == .Kw_Matrix || kind == .Kw_Bit_Set || kind == .Kw_Distinct {
+		return descent_postfix(state, descent_type_constructor(state))
+	}
 	if kind == .Dot && state.tokens[start + 1].kind == .Identifier {
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)
@@ -419,6 +423,7 @@ descent_expression :: proc(state: ^Descent, minimum: int) -> int {
 	if left == 0 || state.halted || state.capacity_exceeded {return left}
 	for {
 		kind := state.tokens[state.position].kind
+		if state.stop_in && (kind == .Kw_In || kind == .Kw_Not_In) {return left}
 		precedence := descent_binary_precedence(kind, state.allow_range)
 		if precedence < minimum || precedence == 0 {return left}
 		if kind == .Kw_If || kind == .Kw_When {

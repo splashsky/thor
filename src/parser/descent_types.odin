@@ -1,0 +1,215 @@
+package parser
+
+import "../syntax"
+
+@(private="package", require_results)
+descent_type :: proc(state: ^Descent) -> int {
+	level := state.expression_level
+	state.expression_level = -1
+	result := descent_operand(state)
+	state.expression_level = level
+	return result
+}
+
+@(private="package", require_results)
+descent_type_constructor :: proc(state: ^Descent) -> int {
+	start := state.position
+	kind := state.tokens[start].kind
+	if kind == .Pointer || kind == .Kw_Distinct {
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		element := descent_type(state)
+		children := [?]int{operator, element}
+		node_kind := syntax.Kind.Pointer_Type if kind == .Pointer else syntax.Kind.Distinct_Type
+		return descent_node(state, node_kind, start, state.position, children[:])
+	}
+	keyword := 0
+	if kind != .Open_Bracket {
+		keyword = descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+	}
+	bracket := state.position
+	descent_expect(state, .Open_Bracket, "[")
+	state.expression_level += 1
+	first, last := 0, 0
+	node_kind := syntax.Kind.Array_Type
+	if kind == .Kw_Map {node_kind = .Map_Type}
+	if kind == .Kw_Matrix {node_kind = .Matrix_Type}
+	if kind == .Kw_Bit_Set {node_kind = .Bit_Set_Type}
+	if kind == .Open_Bracket && state.tokens[state.position].kind == .Close_Bracket {
+		node_kind = .Slice_Type
+	} else if kind == .Open_Bracket && state.tokens[state.position].kind == .Pointer {
+		node_kind = .Multi_Pointer_Type
+		marker := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_append(state, &first, &last, marker)
+		descent_advance(state)
+	} else if kind == .Open_Bracket && state.tokens[state.position].kind == .Kw_Dynamic {
+		node_kind = .Dynamic_Array_Type
+		marker := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_append(state, &first, &last, marker)
+		descent_advance(state)
+	} else if kind == .Open_Bracket && state.tokens[state.position].kind == .Question {
+		marker := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_append(state, &first, &last, marker)
+		descent_advance(state)
+	} else if state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
+		range := state.allow_range
+		state.allow_range = kind == .Kw_Bit_Set
+		value := descent_expression(state, 1)
+		state.allow_range = range
+		descent_append(state, &first, &last, value)
+	}
+	if state.tokens[state.position].kind == .Semicolon || state.tokens[state.position].kind == .Comma {
+		separator_kind := state.tokens[state.position].kind
+		separator := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_append(state, &first, &last, separator)
+		descent_advance(state)
+		if kind == .Open_Bracket && separator_kind == .Semicolon {node_kind = .Fixed_Dynamic_Array_Type}
+		if state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
+			value := descent_expression(state, 1)
+			descent_append(state, &first, &last, value)
+		}
+	}
+	state.expression_level -= 1
+	descent_expect(state, .Close_Bracket, "]")
+	parameters := descent_list(state, .Type_Parameters, bracket, state.position, first)
+	element := 0
+	if kind != .Kw_Bit_Set && !state.halted {element = descent_type(state)}
+	children := [?]int{keyword, parameters, element}
+	return descent_node(state, node_kind, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_parameter_names :: proc(state: ^Descent) -> bool {
+	index := state.position
+	if state.tokens[index].kind != .Identifier {return false}
+	for {
+		index += 1
+		kind := state.tokens[index].kind
+		if kind == .Colon {return true}
+		if kind != .Comma || state.tokens[index + 1].kind != .Identifier {return false}
+		index += 1
+	}
+}
+
+@(private="package", require_results)
+descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
+	start := state.position
+	descent_expect(state, .Open_Paren, "(")
+	level := state.expression_level
+	state.expression_level += 1
+	first, last := 0, 0
+	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+		field_start := state.position
+		names, colon := 0, 0
+		if descent_parameter_names(state) {
+			name_first, name_last := 0, 0
+			for {
+				name := descent_node(state, .Name, state.position, state.position + 1)
+				descent_append(state, &name_first, &name_last, name)
+				descent_advance(state)
+				if state.tokens[state.position].kind != .Comma {break}
+				descent_advance(state)
+			}
+			names = descent_list(state, .Name_List, field_start, state.position, name_first)
+			colon = descent_node(state, .Operator, state.position, state.position + 1)
+			descent_expect_after(state, .Colon, ":", "field list")
+		}
+		type_node, equals, value := 0, 0, 0
+		if state.tokens[state.position].kind != .Assign && descent_starts_expression(state.tokens[state.position].kind) {
+			type_node = descent_type(state)
+		}
+		if state.tokens[state.position].kind == .Assign {
+			equals = descent_node(state, .Operator, state.position, state.position + 1)
+			state.expression_level = 0
+			descent_advance(state)
+			value = descent_expression(state, 1)
+			state.expression_level = level + 1
+		}
+		if type_node == 0 && value == 0 {
+			descent_error(state, state.position, "Syntax Error: Expected a type")
+			if state.tokens[state.position].kind != .EOF {descent_advance(state)}
+		}
+		children := [?]int{names, colon, type_node, equals, value}
+		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
+		descent_append(state, &first, &last, field)
+		if !descent_list_separator(state) {break}
+		if state.position == field_start {descent_advance(state)}
+	}
+	state.expression_level = level
+	descent_expect_after(state, .Close_Paren, ")", "parameter list")
+	node_kind := syntax.Kind.Result_List if result_list else syntax.Kind.Parameter_List
+	return descent_list(state, node_kind, start, state.position, first)
+}
+
+@(private="package", require_results)
+descent_procedure :: proc(state: ^Descent) -> int {
+	start := state.position
+	operator := descent_node(state, .Operator, start, start + 1)
+	descent_advance(state)
+	convention := 0
+	if is_import_string(state.tokens[state.position].kind) {
+		convention = descent_node(state, .Calling_Convention, state.position, state.position + 1)
+		descent_advance(state)
+	}
+	parameters := descent_parameters(state, false)
+	arrow, results := 0, 0
+	if state.tokens[state.position].kind == .Arrow {
+		arrow = descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		if state.tokens[state.position].kind == .Open_Paren {
+			results = descent_parameters(state, true)
+		} else if descent_starts_expression(state.tokens[state.position].kind) {
+			result_start := state.position
+			result := descent_type(state)
+			children := [?]int{result}
+			results = descent_node(state, .Result_List, result_start, state.position, children[:])
+		} else if state.tokens[state.position].kind != .Undefined {
+			descent_error(state, state.position, "Syntax Error: Expected a type")
+		}
+	}
+	constraint := 0
+	if state.tokens[state.position].kind == .Kw_Where {
+		where_start := state.position
+		where_operator := descent_node(state, .Operator, where_start, where_start + 1)
+		descent_advance(state)
+		constraints, _ := descent_expression_list(state)
+		children := [?]int{where_operator, constraints}
+		constraint = descent_node(state, .Where_Clause, where_start, state.position, children[:])
+	}
+	tags_start, tag_first, tag_last := state.position, 0, 0
+	for state.tokens[state.position].kind == .Hash && !state.halted && !state.capacity_exceeded {
+		tag_start := state.position
+		hash := descent_node(state, .Operator, tag_start, tag_start + 1)
+		descent_advance(state)
+		name := 0
+		if state.tokens[state.position].kind == .Identifier {
+			name = descent_node(state, .Name, state.position, state.position + 1)
+		}
+		descent_expect(state, .Identifier, "identifier")
+		children := [?]int{hash, name}
+		tag := descent_node(state, .Procedure_Tag, tag_start, state.position, children[:])
+		descent_append(state, &tag_first, &tag_last, tag)
+	}
+	tags := 0
+	if tag_first != 0 {tags = descent_list(state, .Procedure_Tag_List, tags_start, state.position, tag_first)}
+	children := [?]int{operator, convention, parameters, arrow, results, constraint, tags}
+	signature := descent_node(state, .Procedure_Type, start, state.position, children[:])
+	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
+	body := 0
+	if state.tokens[state.position].kind == .Open_Brace {
+		body_start := state.position
+		level := state.expression_level
+		state.expression_level = 0
+		block := descent_block(state, false, true)
+		state.expression_level = level
+		body_children := [?]int{block}
+		body = descent_node(state, .Region, body_start, state.position, body_children[:])
+	} else if state.tokens[state.position].kind == .Undefined {
+		body = descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+	}
+	if body == 0 {return signature}
+	procedure_children := [?]int{signature, body}
+	return descent_node(state, .Procedure_Expression, start, state.position, procedure_children[:])
+}

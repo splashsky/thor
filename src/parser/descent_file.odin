@@ -29,7 +29,9 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 	if expression_literal(kind) || expression_unary(kind) {return true}
 	#partial switch kind {
-	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Dot:
+	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Dot, .Pointer,
+	     .Kw_Proc, .Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
+	     .Kw_Map, .Kw_Matrix, .Kw_Distinct:
 		return true
 	}
 	return false
@@ -108,7 +110,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		type_start := state.position
 		type_node := 0
 		if state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .Assign && descent_starts_expression(state.tokens[state.position].kind) {
-			type_node = descent_expression(state, 1)
+			type_node = descent_type(state)
 		}
 		initializer := 0
 		value_start := state.position
@@ -164,7 +166,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 @(private="package", require_results)
 descent_block :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
-	descent_advance(state)
+	descent_expect(state, .Open_Brace, "{")
 	first, last := 0, 0
 	for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		before := state.position
@@ -185,6 +187,28 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 	#partial switch kind {
 	case .Kw_Import:
 		return descent_import(state, in_procedure)
+	case .Kw_If, .Kw_When:
+		return descent_conditional(state, file_scope, in_procedure)
+	case .Kw_For:
+		return descent_for(state, file_scope, in_procedure)
+	case .Kw_Switch:
+		return descent_switch(state, file_scope, in_procedure)
+	case .Kw_Defer:
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		if !in_procedure {
+			descent_error(state, start, "Syntax Error: You cannot use a defer statement in the file scope")
+		}
+		child := descent_statement(state, file_scope, in_procedure)
+		if child != 0 && state.nodes[child - 1].kind == .Return_Statement {
+			descent_error(state, start, "Syntax Error: You cannot defer a return statement")
+		} else if child != 0 && state.nodes[child - 1].kind == .Defer_Statement {
+			descent_error(state, start, "Syntax Error: You cannot defer a defer statement")
+		} else if child != 0 && state.nodes[child - 1].kind == .Empty_Statement {
+			descent_error(state, start, "Syntax Error: Empty statement after defer (e.g. ';')")
+		}
+		children := [?]int{operator, child}
+		return descent_node(state, .Defer_Statement, start, state.position, children[:])
 	case .Open_Brace:
 		if !in_procedure {descent_error(state, start, "Syntax Error: You cannot use a block statement in the file scope")}
 		return descent_block(state, file_scope, in_procedure)
