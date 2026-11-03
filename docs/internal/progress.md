@@ -336,3 +336,24 @@ wall time. The imported `core:fmt` probe did not enter that checker and spent
 parsing. Instrumentation and host load affect these measurements; timings and
 the reproducer are in `build/fe-probes/profile.json` and
 `build/fe-probes/build_profile.py`.
+
+The subsequent fmt-import trace on `32f5b176` measured a 0.998 s median
+instrumented wall time over three runs. All 232 loaded files were scanned twice:
+the `check_text` sizing pass took 0.158 s (16% of wall), and the preallocated
+output pass took 0.165 s (17%). Each file entered `parse_file` once, totaling
+0.398 s (40%). Input normalization made three token-stream passes, totaling
+0.088 s (9%). Package inspection took 0.024 s (2%) and literal validation
+0.014 s (1%); file-tag selection was 0.0003 s and is included in parse time.
+There were no regional parser calls, old-checker calls, or diagnostic excerpts:
+this import probe ends in the existing package pipeline failure.
+
+Discovery took 0.073 s (7%), including 345 file-read calls for 232 distinct
+paths. Of those calls, 341 succeeded and four returned `Too_Large`. Sixty-six
+paths were read more than once, up to six times; directory-level buffer growth
+restarts discovery and rereads already successful files. The injected
+`File_System.read_file` has neither a size query nor a resumable read, so it
+cannot guarantee one call for arbitrary file sizes while retaining successful
+compilation after `Too_Large`. A streaming or sizing capability would require a
+platform contract change. No compiler change was made for this trace.
+Per-file counts, stage durations, raw records, and the temporary-build
+reproducer are retained in `build/fe-deep/`.
