@@ -1,6 +1,196 @@
 {
   "cases": [
     {
+      "id": "m3_group_cross_file",
+      "category": "checker_groups",
+      "path": "cases/m3_group_cross_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_group_member_missing",
+      "category": "checker_groups",
+      "path": "cases/m3_group_member_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_proc"
+    },
+    {
+      "id": "m3_group_member_duplicate",
+      "category": "checker_groups",
+      "path": "cases/m3_group_member_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Previous use of `int_proc` in procedure group",
+      "diagnostic_position": {"offset": 35, "line": 2, "column": 23},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_group_ambiguous",
+      "category": "checker_groups",
+      "path": "cases/m3_group_ambiguous",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Overloaded procedure 'a' has the same type"
+    },
+    {
+      "id": "m3_group_wrong_argument",
+      "category": "checker_groups",
+      "path": "cases/m3_group_wrong_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'f'"
+    },
+    {
+      "id": "m3_group_member_not_proc",
+      "category": "checker_groups",
+      "path": "cases/m3_group_member_not_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Expected a procedure entity"
+    },
+    {
+      "id": "m3_group_import_member",
+      "category": "checker_groups",
+      "path": "cases/m3_group_import_member",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_foreign_same_file",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_same_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_foreign_import_other_file",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_import_other_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: libc"
+    },
+    {
+      "id": "m3_foreign_unknown_library",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_unknown_library",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "m3_foreign_duplicate_decl",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_duplicate_decl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'ext'"
+    },
+    {
+      "id": "m3_foreign_block_export_reject",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_block_export_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "A foreign procedure cannot have an 'export' tag"
+    },
+    {
+      "id": "m3_foreign_import_shared_alias",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_import_shared_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_assert_true_cross_file",
+      "category": "checker_directives",
+      "path": "cases/m3_assert_true_cross_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_assert_false_cross_file",
+      "category": "checker_directives",
+      "path": "cases/m3_assert_false_cross_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Compile time assertion: value == 43"
+    },
+    {
+      "id": "m3_assert_missing_cross_file",
+      "category": "checker_directives",
+      "path": "cases/m3_assert_missing_cross_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "m3_config_default",
+      "category": "checker_directives",
+      "path": "cases/m3_config_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_config_override",
+      "category": "checker_directives",
+      "path": "cases/m3_config_override",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-define:M3_SETTING=11"]
+    },
+    {
+      "id": "m3_config_override_reject",
+      "category": "checker_directives",
+      "path": "cases/m3_config_override_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-define:M3_SETTING=11", "-json-errors"],
+      "diagnostic_contains": "Compile time assertion: setting == 7"
+    },
+    {
+      "id": "m3_config_defined",
+      "category": "checker_directives",
+      "path": "cases/m3_config_defined",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-define:M3_SETTING=11"]
+    },
+    {
+      "id": "m3_config_missing",
+      "category": "checker_directives",
+      "path": "cases/m3_config_missing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_config_when",
+      "category": "checker_directives",
+      "path": "cases/m3_config_when",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-define:M3_ENABLED=true"]
+    },
+    {
       "id": "m3_entry_missing",
       "category": "checker_entry",
       "path": "cases/m3_entry_missing",
