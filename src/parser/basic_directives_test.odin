@@ -93,12 +93,6 @@ basic_directive_semantic_requirements_do_not_become_grammar_findings :: proc(t: 
 		}
 		destroy_expression_fixture(&f)
 	}
-	f: Expression_Fixture
-	defer destroy_expression_fixture(&f)
-	if make_expression(t, "foreign import lib {#config(PATH,\"data\")}", &f, foreign_context = true) {
-		testing.expect(t, !f.result.has_errors)
-		testing.expect_value(t, f.result.region_count, 0)
-	}
 	g: Expression_Fixture
 	defer destroy_expression_fixture(&g)
 	if make_expression(t, "proc(x:$T) where #defined(T) {}", &g) {

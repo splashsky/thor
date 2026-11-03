@@ -6,12 +6,6 @@ import "../syntax"
 import "../diagnostic"
 
 @(require_results)
-measure_type :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool) -> (Type_Result, Expression_Error) {
-	result, error := measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Type)
-	return Type_Result{result.node_count, result.diagnostic_count, result.region_count, result.expression, result.has_errors}, error
-}
-
-@(require_results)
 parse_type :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Type_Result, Expression_Error) {
 	result, error := parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Type, nodes, messages)
 	return Type_Result{result.node_count, result.diagnostic_count, result.region_count, result.expression, result.has_errors}, error

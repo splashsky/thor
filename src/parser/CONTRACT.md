@@ -70,96 +70,6 @@ is the whole-file grammar producer in package and file modes. The regional
 entries below provide checker scratch for a previously parsed syntax-clean file;
 their findings are not republished as file parse diagnostics.
 
-## Attribute groups with constraints
-
-`measure_attribute_group` and `parse_attribute_group` consume an exact
-parenthesized group range through the shared grammar
-workspace and publication contract, including its four-allocation lifecycle,
-capacity bounds, call-only borrows, and failure-atomic sizing. Output node one
-is the full file wrapper; node two is `Attribute_Group` for the exact selection,
-with its `Attribute_Argument_List` at node three when published. The list holds
-`Attribute_Entry` children with written `Name`, optional '=' operator, and
-parsed value expression in source order; `Attribute_Group_Result.group` carries
-the list ID, or zero for an unresolved selection. A successful call or nonzero list cannot
-authorize compilation: literal findings, nested regions, policy, and semantic
-checks remain independent obligations.
-
-Entries are ordinary value expressions without range permission and without
-inheriting outer newline permission. A comma separates entries only after a
-complete value, so constraint commas inside 'where' clauses and nested
-delimiters remain inside their values without guessed boundaries. Bare names
-are valid entries; empty groups publish an empty list. Missing names, separator
-violations, and missing closers use the `PAR106`/`PAR107` vocabulary,
-and missing values reuse `PAR013`; recovery consumes one token per finding and
-never invents entries. Opaque values leave the selection unresolved, discard
-provisional findings, preserve upstream errors, and remain counted. Nested
-procedure bodies remain counted independent regions.
-
-No public allocator, import allowance, attribute policy, constant evaluation,
-or target default is added. Semantic analysis owns entry applicability, value
-validity, duplicate processing order, generic declaration/instantiation timing,
-and effects before lowering or default reachability/DCE. Spelling alone grants
-no retention or removal permission.
-
-## Foreign declarations
-
-`measure_foreign` and `parse_foreign` borrow an authentic complete normalized
-stream and snapshot, selecting exactly one declaration beginning with 'foreign'.
-The half-open range excludes EOF and the declaration's terminating separator;
-indices and origins remain full-stream indices. Empty selections produce a source
-finding. These APIs share `Expression_Workspace` and `Expression_Error`, including
-the same explicit four-allocation lifecycle, capacity of at least selected token
-count, u32/host limits, exclusive scratch access, immutable call-only borrows,
-no-alias rule, cancellation between calls, deterministic allocation-free parsing,
-and failure-atomic exact output sizing. They perform no I/O or callbacks and retain
-no source/token borrows after return. The required upstream-error flag is never
-cleared. Warning capacity and ordering follow the general grammar contract.
-All public entry wrappers select one exclusive private grammar context on each
-call; workspace reuse cannot combine prior entry modes or supply hidden policy.
-
-`Foreign_Result` reports node/diagnostic counts, remaining grammar `region_count`,
-artifact-local `declaration` ID, and `has_errors`. Source findings return
-`Expression_Error.None` with errors set. API failures remain separate and publish
-no nodes/messages; short outputs report exact required counts. A successful call
-or nonzero declaration cannot authorize compilation: all grammar regions, literal
-findings, file/context policy, and semantic checks remain independent obligations.
-
-Output node one is the full file wrapper; node two is `Declaration_Region` for
-the exact selection, with the declaration at node three when published. An
-`Invalid` tail retains unexpected remaining tokens. `Foreign_Import_Declaration`
-has 'foreign' and 'import' operators, optional written library `Name`, then
-`Foreign_Path_List`. A single path must be one quoted/raw/multiline string token.
-A braced list contains ordinary value expressions with ranges disabled, retaining
-order and all nested grammar obligations. List range includes braces for multiple
-paths and exactly the literal for a single path. No library name or evaluated path
-is invented. An empty braced list is a finding. Explicit blank import names are
-rejected; omitted names retain absence for separate resolution policy.
-
-Braced paths require commas; trailing commas and a final synthetic separator
-before '}' are accepted. An explicit semicolon is a finding. A synthetic separator
-between a written import name and its path cannot join a following braced list.
-Path expressions establish ordinary independent value/newline context. Unknown
-or opaque operand grammar retains the whole selection as one `Region`, with
-zero declaration ID and one remaining region, discarding provisional findings
-while preserving upstream errors. This is a grammar obligation, never acceptance.
-
-`Foreign_Block_Declaration` has 'foreign', an optional written library `Name`, and
-token-only `Foreign_Body_Region` including braces. A synthetic separator immediately
-before the opening brace is allowed. Brace extent is scanned iteratively; missing
-braces produce findings. Every published body, including an empty one, counts as
-one remaining declaration-grammar obligation. Its declarations, 'when' selection,
-attributes, nested procedure signatures, and context restrictions require a
-foreign-body consumer. Ordinary `parse_body` success cannot discharge that role.
-Missing children are omitted during recovery; no implicit blank name is created.
-
-`PAR109`/`PAR110` identify entry/header constraints, `PAR111` blank import names,
-`PAR112` single/nonempty paths, `PAR113` path-list separators/closers, `PAR114`
-block braces, and `PAR115` trailing tokens. Inner expression findings retain their
-codes. Literal decoding, path constant/string validity, empty/invalid path policy,
-library resolution, permitted placement, ABI/conventions, foreign definitions,
-initializers, linking, and roots/dependencies remain separate obligations. No host
-library, platform, calling convention, liveness root, or target default is inferred.
-
 ## Foreign declaration bodies
 
 `measure_foreign_body` and `parse_foreign_body` consume the exact braced range of
@@ -249,7 +159,7 @@ call and returns its token capacity and true; nil returns zero and false. It
 allocates and retains nothing, has no cancellation points, and does not alter
 the workspace. Forged or destroyed handles are invalid input.
 
-`measure_expression` and `parse_expression` borrow the authentic complete normalized
+`parse_expression` borrows the authentic complete normalized
 stream and snapshot, selecting exactly one expression with a half-open
 `syntax.Token_Range`. The selected range excludes EOF; an empty range is allowed
 and produces an operand finding. Indices and raw origins remain full-stream indices,
@@ -258,15 +168,6 @@ this API on declaration value lists. Scratch capacity must cover at least the ra
 length (and at least one token for construction). The two required booleans carry
 upstream source errors and whether the enclosing grammar permits range operators.
 Do not clear prior error state. This is explicit grammar context, never target policy.
-
-`parse_value_list` accepts the same snapshot, complete token stream, range,
-workspace, upstream error state, and caller-owned output buffers for a
-file-declaration initializer list. It parses comma-separated expressions
-with range operators disabled, retaining an `Expression_List` at node three
-and expression children in written order. Commas consumed by nested grammar,
-including procedure constraints, stay within their expressions. It shares
-the same allocation-free calls, exact sizing, ownership, cancellation,
-failure-atomic publication, recovery, and grammar-obligation rules.
 
 `Expression_Result` carries exact node/message counts, the count of regions requiring
 another grammar consumer, the expression ID (zero when no expression is published),
@@ -385,7 +286,7 @@ parentheses. Postfix increment/decrement uses the existing `PAR017` finding.
 
 ## Types, casts, and typed assertions
 
-`Type_Result`, `measure_type`, and `parse_type` provide a type-context entry point
+`Type_Result` and `parse_type` provide a type-context entry point
 over the same complete normalized stream, selected half-open range, and explicit
 `Expression_Workspace`. They reuse `Expression_Error` for identical resource and
 input failures. `Type_Result` carries exact node/message counts, `region_count`,
@@ -1132,7 +1033,7 @@ edges explicitly before lowering or default reachability/DCE transformation.
 
 ## Statement bodies
 
-`Body_Result`, `measure_body`, and `parse_body` consume exactly one braced
+`Body_Result` and `parse_body` consume exactly one braced
 statement-body range from the authentic full normalized stream and snapshot.
 `Body_Result` carries exact node/message counts, unresolved `region_count`, a
 `body` node handle, and `has_errors`. `Expression_Error` distinguishes the same

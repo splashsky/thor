@@ -33,7 +33,6 @@ Expression_Phase :: enum {
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
 	Attribute_Start, Attribute_Next, Attribute_Value, Attribute_Attach, Attribute_Declaration,
-	Foreign_Start, Foreign_Path_Next, Foreign_Path_Value,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,
@@ -41,7 +40,6 @@ Expression_Phase :: enum {
 	Checking_Value, Checking_Statement,
 	Control_Statement, Partial_Value,
 	Call_Policy_Value, Call_Policy_Statement,
-	Attribute_Group_Next, Attribute_Group_Value,
 	Unroll_Argument_Next, Unroll_Argument, Unroll_Argument_Value, Unroll_Input, Unroll_Body,
 	Asm_Group_Next, Asm_Group_Value,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
@@ -67,18 +65,16 @@ Expression_Frame :: struct {
 	switch_statement: Switch_Frame,
 	tags: Aggregate_Tag_Frame,
 	attributes: Attribute_Frame,
-	foreign_declaration: Foreign_Frame,
 	type_directive: Type_Directive_Frame,
 	checking: Checking_Frame,
 	control: Control_Directive_Frame,
 	call_policy: Call_Policy_Frame,
-	attribute_group: Constrained_Group_Frame,
 	unroll: Unroll_Frame,
 	assembly: Asm_Frame,
 }
 
 @(private="package")
-Grammar_Context :: enum {Value, Value_List, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group}
+Grammar_Context :: enum {Value, Type, Body, Foreign_Body_File, Foreign_Body_Procedure}
 
 @(private="package")
 Expression_Data :: struct {
@@ -269,20 +265,12 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		}
 		scope := Statement_Context.Foreign_File if data.entry == .Foreign_Body_File else Statement_Context.Foreign_Procedure
 		statement_block_push(data, scope)
-	} else if data.entry == .Foreign {
-		expression_push(data, 0, false, false)
-		data.frames[data.depth - 1].phase = .Foreign_Start
 	} else if data.entry == .Body {
 		if expression_peek(data) != .Open_Brace {
 			expression_message(data, "PAR045", "A statement body needs an opening '{'.", "Enclose the statements in '{' and '}'.")
 			return
 		}
 		statement_push(data)
-	} else if data.entry == .Attribute_Group {
-		constrained_group_push(data)
-	} else if data.entry == .Value_List {
-		statement_push(data)
-		statement_list_start(data, &data.frames[data.depth - 1], .File_Values)
 	} else {
 		expression_push(data, 8 if data.entry == .Type else 1, false, data.allow_ranges, data.entry == .Type)
 	}
@@ -292,7 +280,6 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
-		if expression_foreign_phase(data, frame, kind, snapshot) {continue}
 		if expression_polymorphic_phase(data, frame, kind) {continue}
 		if expression_switch_phase(data, frame, kind) {continue}
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
@@ -302,7 +289,6 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_control_directive_phase(data, frame, kind, snapshot) {continue}
 		if expression_checking_phase(data, frame, kind, snapshot) {continue}
 		if expression_call_policy_phase(data, frame, kind, snapshot) {continue}
-		if expression_attribute_group_phase(data, frame, kind) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind, snapshot) {continue}
 		if expression_asm_phase(data, frame, kind) {continue}
@@ -515,14 +501,10 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 		if data.position < data.end && (expression != 0 || data.result.diagnostic_count == 0) {
 			if entry == .Foreign_Body_File || entry == .Foreign_Body_Procedure {
 				expression_message(data, "PAR119", "Unexpected tokens follow the foreign declaration body.", "End the body at its closing '}'.")
-			} else if entry == .Foreign {
-				expression_message(data, "PAR115", "Unexpected tokens follow the foreign declaration.", "End the declaration after its path or closing '}'.")
 			} else if entry == .Body {
 				expression_message(data, "PAR053", "Unexpected tokens follow the statement body.", "End the body at its closing '}'.")
 			} else if entry == .Type {
 				expression_message(data, "PAR026", "Unexpected tokens follow the type.", "Remove the extra tokens, or group a type-producing expression in parentheses.")
-			} else if entry == .Attribute_Group {
-				expression_message(data, "PAR107", "The attribute group needs a closing parenthesis.", "Separate entries with commas and close the group with ')'.")
 			} else {
 				expression_message(data, "PAR014", "Unexpected tokens follow the expression.", "Separate values with a comma, or remove the extra tokens.")
 			}
@@ -533,12 +515,10 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	children := [?]int{expression, tail}
 	region_kind := syntax.Kind.Value_Region
 	switch entry {
-	case .Value, .Value_List:
+	case .Value:
 	case .Type: region_kind = .Type_Region
 	case .Body: region_kind = .Body_Region
-	case .Foreign: region_kind = .Declaration_Region
 	case .Foreign_Body_File, .Foreign_Body_Procedure: region_kind = .Foreign_Body_Region
-	case .Attribute_Group: region_kind = .Attribute_Group
 	}
 	data.root = expression_node(data, region_kind, int(range.start), int(range.end), children[:])
 	data.result.node_count = data.used + 1
@@ -575,16 +555,6 @@ parse_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: s
 }
 
 @(require_results)
-measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool) -> (Expression_Result, Expression_Error) {
-	return measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, .Value)
-}
-
-@(require_results)
 parse_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
 	return parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, .Value, nodes, messages)
-}
-
-@(require_results)
-parse_value_list :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
-	return parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Value_List, nodes, messages)
 }

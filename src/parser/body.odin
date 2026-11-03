@@ -6,19 +6,13 @@ import "../syntax"
 import "../diagnostic"
 
 @(require_results)
-measure_body :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool) -> (Body_Result, Expression_Error) {
-	result, error := measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Body)
-	return Body_Result{result.node_count, result.diagnostic_count, result.region_count, result.expression, result.has_errors}, error
-}
-
-@(require_results)
 parse_body :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Body_Result, Expression_Error) {
 	result, error := parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Body, nodes, messages)
 	return Body_Result{result.node_count, result.diagnostic_count, result.region_count, result.expression, result.has_errors}, error
 }
 
 @(private="package")
-Statement_List_Role :: enum {Left, Right, Values, Return, Using, File_Values}
+Statement_List_Role :: enum {Left, Right, Values, Return, Using}
 
 @(private="package")
 Statement_Context :: enum {Procedure, Foreign_File, Foreign_Procedure, Foreign_When_File, Foreign_When_Procedure}
@@ -461,8 +455,6 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		children := [?]int{s.operator, list}
 		node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])
 		statement_complete(data, frame, node)
-	case .File_Values:
-		expression_finish(data, list)
 	}
 }
 

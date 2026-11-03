@@ -91,8 +91,8 @@ make_resolve_fixture :: proc(t: ^testing.T, text: string, fixture: ^Resolve_Fixt
 		return false
 	}
 	fixture.workspace = workspace
-	typed, type_error := parser.measure_type(snapshot, input, full, workspace, normalized.has_errors)
-	if !testing.expect_value(t, type_error, parser.Expression_Error.None) {
+	typed, type_error := parser.parse_type(snapshot, input, full, workspace, normalized.has_errors, nil, nil)
+	if !testing.expect_value(t, type_error, parser.Expression_Error.Insufficient_Buffers) {
 		return false
 	}
 	nodes := make([]syntax.Node, typed.node_count + 1, context.allocator)

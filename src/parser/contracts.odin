@@ -52,14 +52,6 @@ Body_Result :: struct {
 	has_errors: bool,
 }
 
-Foreign_Result :: struct {
-	node_count: int,
-	diagnostic_count: int,
-	region_count: int,
-	declaration: syntax.Node_ID,
-	has_errors: bool,
-}
-
 Foreign_Body_Scope :: enum {File, Procedure}
 
 Foreign_Body_Result :: struct {
@@ -68,14 +60,6 @@ Foreign_Body_Result :: struct {
 	region_count: int,
 	body: syntax.Node_ID,
 	scope: Foreign_Body_Scope,
-	has_errors: bool,
-}
-
-Attribute_Group_Result :: struct {
-	node_count: int,
-	diagnostic_count: int,
-	region_count: int,
-	group: syntax.Node_ID,
 	has_errors: bool,
 }
 

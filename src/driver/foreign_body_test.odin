@@ -26,16 +26,11 @@ foreign_body_composition_keeps_scope_provenance_owned_literals_and_nested_body_o
 	workspace, workspace_error := parser.create_expression_workspace(input.token_count, context.allocator)
 	if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {return}
 	defer parser.destroy_expression_workspace(&workspace)
-	header, header_error := parser.parse_foreign(snapshot, tokens[:input.token_count], {0, syntax.Token_Index(end)}, workspace, lexical.has_errors || input.has_errors, nodes[:], messages[:])
-	if !testing.expect_value(t, header_error, parser.Expression_Error.None) {return}
-	testing.expect(t, !header.has_errors)
-	testing.expect_value(t, header.region_count, 1)
-	header_tree, header_tree_error := syntax.create_tree(snapshot, tokens[:input.token_count], nodes[:header.node_count], context.allocator)
-	if !testing.expect_value(t, header_tree_error, syntax.Error.None) {return}
-	defer syntax.destroy_tree(&header_tree)
-	selected: syntax.Node
-	for node in nodes[:header.node_count] {if node.kind == .Foreign_Body_Region {selected = node}}
-	body, body_error := parser.parse_foreign_body(snapshot, tokens[:input.token_count], selected.tokens, workspace, header.has_errors, .File, nodes[:], messages[:])
+	selected := syntax.Node{
+		span = {tokens[1].span.file, tokens[1].span.start, tokens[end - 1].span.end},
+		tokens = {1, syntax.Token_Index(end)},
+	}
+	body, body_error := parser.parse_foreign_body(snapshot, tokens[:input.token_count], selected.tokens, workspace, lexical.has_errors || input.has_errors, .File, nodes[:], messages[:])
 	if !testing.expect_value(t, body_error, parser.Expression_Error.None) {return}
 	testing.expect(t, !body.has_errors)
 	testing.expect_value(t, body.scope, parser.Foreign_Body_Scope.File)
@@ -82,7 +77,6 @@ foreign_body_composition_keeps_scope_provenance_owned_literals_and_nested_body_o
 		testing.expect(t, !decoded.has_errors)
 		number = decoded.number
 	}
-	syntax.destroy_tree(&header_tree)
 	syntax.destroy_tree(&tree)
 	parser.destroy_expression_workspace(&workspace)
 	source.destroy_snapshot(&snapshot)
