@@ -9,7 +9,7 @@ import "core:testing"
 // The reference accepts these implicit selectors by inferring the opposite operand's type.
 @(test)
 retained_implicit_context_fails_closed :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nE :: enum { A, B }\nf :: proc() {\n _ = E.A == (.A)\n _ = (.A) == E.B\n _ = (.A) if true else E.B\n _ = E.A if true else (.B)\n}\nbad :: +.A\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\nE :: enum { A, B }\nf :: proc() {\n _ = E.A == (.A)\n _ = (.A) == E.B\n _ = (.A) if true else E.B\n _ = E.A if true else (.B)\n}\nbad :: +.A\nbad_call :: (.A)(1 / 0)\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
@@ -62,4 +62,16 @@ retained_implicit_context_fails_closed :: proc(t: ^testing.T) {
 		found += 1
 	}
 	testing.expect_value(t, found, 5)
+	for node, i in nodes {
+		if node.kind != .Call_Expression || view.text[int(node.span.start):int(node.span.end)] != "(.A)(1 / 0)" {continue}
+		input.node = syntax.Node_ID(i + 1)
+		report: semantic.Uncovered_Report
+		_, error := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		if testing.expect_value(t, sink.message_count, 2) {
+			testing.expect_value(t, messages[1].message, "Cannot determine type for implicit selector expression '.A'")
+		}
+		found += 1
+	}
+	testing.expect_value(t, found, 6)
 }

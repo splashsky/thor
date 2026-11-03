@@ -580,6 +580,47 @@
       "diagnostic_contains": "Field 'x' is embedded via a pointer"
     },
     {
+      "id": "m3expr_procedure_calls",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_procedure_calls",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_call_overflow",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_call_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert numeric value '256' from '256' to 'i8' from 'untyped integer'",
+      "diagnostic_position": {"offset": 62, "line": 4, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_invalid_callee_arguments",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_invalid_callee_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 24, "line": 2, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_call_context",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_call_context",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedures requiring a 'context' cannot be called at the global scope",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_runtime_subscripts",
       "category": "checker_expressions",
       "path": "cases/m3expr_runtime_subscripts",

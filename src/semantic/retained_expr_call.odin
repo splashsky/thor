@@ -1,5 +1,6 @@
 package semantic
 
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -21,12 +22,143 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	callee, check_error := check_retained_expression(callee_input, report)
 	if check_error != .None {return {}, check_error}
 	if callee.mode == .Invalid {
-		callee.provenance = {input.node, node.span}
-		return callee, .None
+		return retained_expr_uncovered(input, report)
 	}
 	if callee.mode == .Builtin {
 		if callee.builtin == 0 {return {}, .Invalid_Value}
 		return check_retained_builtin(input, callee.builtin, report)
 	}
-	return retained_expr_uncovered(input, report)
+	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
+		return retained_expr_uncovered(input, report)
+	}
+	checker := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_underlying_type(checker.artifact, callee.type)
+	if type_error != .None {return {}, type_error}
+	info, info_error := type_info(checker.artifact, type)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Proc || !info.retained_proc {return retained_expr_uncovered(input, report)}
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)
+	if !convention_ok {return {}, .Invalid_Value}
+	if convention != "contextless" && convention != "cdecl" {
+		return retained_expr_uncovered(input, report)
+	}
+	parameter_count, result_count := 0, 0
+	result_type: Type_ID
+	for symbol in artifact.symbols {
+		if symbol.scope == info.params {parameter_count += 1}
+		if symbol.scope == info.results {
+			result_count += 1
+			result_type = symbol.type
+		}
+	}
+	if result_count > 1 {return retained_expr_uncovered(input, report)}
+	argument, argument_error := syntax.first_child(input.tree, args_id)
+	if argument_error != .None {return {}, .Invalid_Value}
+	count := 0
+	for current := argument; current != 0; {
+		arg_node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return {}, .Invalid_Value}
+		if arg_node.kind == .Spread_Argument {
+			return retained_expr_uncovered(input, report)
+		}
+		count += 1
+		current, argument_error = syntax.next_sibling(input.tree, current)
+		if argument_error != .None {return {}, .Invalid_Value}
+	}
+	if count != parameter_count {return retained_expr_uncovered(input, report)}
+	Prepared_Argument :: struct {
+		node: syntax.Node_ID,
+		parameter: Symbol_ID,
+		type: Type_ID,
+	}
+	prepared: []Prepared_Argument
+	if count > 0 {
+		prepared = make([]Prepared_Argument, count, input.scratch)
+		if prepared == nil {return {}, .Allocation_Failed}
+	}
+	defer if prepared != nil {delete(prepared, input.scratch)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return {}, .Invalid_Value}
+	parameter := 0
+	named := false
+	for i in 0..<count {
+		arg_node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return {}, .Invalid_Value}
+		value_node := argument
+		param_symbol: Symbol_ID
+		if arg_node.kind == .Named_Argument {
+			named = true
+			name_id, name_error := syntax.first_child(input.tree, argument)
+			if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
+			operator_id, operator_error := syntax.next_sibling(input.tree, name_id)
+			if operator_error != .None || operator_id == 0 {return {}, .Invalid_Value}
+			value_node, argument_error = syntax.next_sibling(input.tree, operator_id)
+			if argument_error != .None || value_node == 0 {return {}, .Invalid_Value}
+			after_value, after_value_error := syntax.next_sibling(input.tree, value_node)
+			name_node, name_node_error := syntax.node(input.tree, name_id)
+			operator, operator_node_error := syntax.node(input.tree, operator_id)
+			if after_value_error != .None || after_value != 0 || name_node_error != .None || operator_node_error != .None {
+				return {}, .Invalid_Value
+			}
+			if name_node.kind != .Identifier_Expression || operator.kind != .Operator ||
+			   u64(operator.tokens.end) != u64(operator.tokens.start) + 1 ||
+			   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return retained_expr_uncovered(input, report)
+			}
+			token, token_error := syntax.token(input.tree, operator.tokens.start)
+			if token_error != .None || token.span != operator.span || token.kind != .Assign {
+				return {}, .Invalid_Value
+			}
+			name := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if name == "_" {return retained_expr_uncovered(input, report)}
+			for symbol, index in artifact.symbols {
+				if symbol.scope == info.params && member_name(artifact, symbol) == name {
+					param_symbol = Symbol_ID(index + 1)
+					break
+				}
+			}
+			if param_symbol == 0 {return retained_expr_uncovered(input, report)}
+		} else {
+			if named {return retained_expr_uncovered(input, report)}
+			for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
+			if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
+			param_symbol = Symbol_ID(parameter + 1)
+			parameter += 1
+		}
+		for prior in prepared[:i] {
+			if prior.parameter == param_symbol {return retained_expr_uncovered(input, report)}
+		}
+		prepared[i] = {value_node, param_symbol, artifact.symbols[int(param_symbol) - 1].type}
+		argument, argument_error = syntax.next_sibling(input.tree, argument)
+		if argument_error != .None {return {}, .Invalid_Value}
+	}
+	for item in prepared {
+		argument_input := input
+		argument_input.node = item.node
+		argument_input.expected_type = item.type
+		value, value_error := check_retained_expression(argument_input, report)
+		if value_error != .None {return {}, value_error}
+		if (value.mode != .Value && value.mode != .Variable && value.mode != .Constant) || value.type == 0 {
+			return retained_expr_uncovered(input, report)
+		}
+		basic, basic_error := retained_basic_info(checker.artifact, value.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+		if basic_error == .None && basic.untyped != .Invalid {
+			value, value_error = retained_convert_to_typed(input, value, item.type)
+			if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+				return retained_expr_uncovered(input, report)
+			}
+			if value_error != .None {return {}, value_error}
+		}
+		equal, equal_error := types_equal(checker.artifact, value.type, item.type)
+		if equal_error != .None {return {}, equal_error}
+		if !equal {return retained_expr_uncovered(input, report)}
+	}
+	if result_count == 0 {
+		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
+	if result_type == 0 {return {}, .Invalid_Type}
+	return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }

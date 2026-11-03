@@ -929,8 +929,18 @@ closed because the reference can add an enclosing recovery diagnostic.
 
 Call dispatch checks the callee without a result-type hint. A resolved builtin
 operand is routed by its stored ID to `check_retained_builtin` with the original
-call input; argument checking belongs to that builtin. An invalid callee is
-propagated, while other call categories currently fail closed.
+call input; argument checking belongs to that builtin. An invalid callee fails
+closed because argument checking can add reference recovery diagnostics. A
+value or variable with a retained, non-variadic contextless or C procedure type
+can be called with the exact number of positional and named arguments and zero
+or one results. Named arguments follow positional arguments, name distinct
+parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
+arguments must have the identical type after representable untyped conversion.
+The result is a value of the sole result type, or no-value for a void procedure.
+Arity mismatches, invalid or spread arguments, unsupported conversions,
+polymorphism and multiple results fail closed. Odin-convention calls also fail
+closed until the caller's context availability is explicit. This expression
+result alone does not establish call effects, dependencies or liveness roots.
 
 Index and slice dispatch checks constant strings with constant, representable
 integer bounds, using UTF-8 bytes for `string` and UTF-16 code units for
@@ -1097,7 +1107,9 @@ The caller initializes all counters to zero and provides exclusive access during
 checking. The package-private `retained_record_diagnostic` validates one finding
 whose input storage must not overlap those buffers and copies its strings,
 labels, and notes into them; the recorded
-messages borrow only sink storage, never the input. Invalid sink state or an
+messages borrow only sink storage, never the input. Error, warning and
+information severities are preserved; the sink does not promote warnings or
+decide compilation success. Invalid sink state or an
 invalid finding returns `Invalid_Value`. Insufficient capacity returns
 `Exhausted` without changing the sink or its buffers. The call allocates
 nothing, performs no I/O, is deterministic, and permits cancellation between
