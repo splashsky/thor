@@ -2519,7 +2519,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	case .Basic:
 		spelling := retained_basic_spelling(info.basic)
 		return spelling, spelling != ""
-	case .SOA_Pointer, .Bit_Field, .Tuple:
+	case .Bit_Field, .Tuple:
 		return "", false
 	case .Integer:
 		if info.bits == UINTPTR_BITS {
@@ -2632,6 +2632,14 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		out[0] = '^'
 		copy(out[1:], element)
 		return string(out[:]), true
+	case .SOA_Pointer:
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok || len(element) > max(int) - len("#soa ^") {return "", false}
+		out := make([]u8, len("#soa ^") + len(element), scratch)
+		if out == nil {return "", false}
+		at := copy(out, "#soa ^")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
 	case .Multi_Pointer:
 		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
 		if !element_ok {
@@ -2692,6 +2700,26 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		at += copy(out[at:], element)
 		return string(out[:at]), true
 	case .Struct, .Distinct, .Enum, .Proc:
+		if info.kind == .Struct && info.retained_soa {
+			element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+			if !element_ok {return "", false}
+			digits: [24]u8
+			count := ""
+			if info.retained_soa_dynamic {
+				count = "dynamic"
+			} else if !info.retained_soa_slice {
+				count = render_u64(info.count, digits[:])
+				if count == "" {return "", false}
+			}
+			if len(element) > max(int) - len("#soa[]") - len(count) {return "", false}
+			out := make([]u8, len("#soa[]") + len(count) + len(element), scratch)
+			if out == nil {return "", false}
+			at := copy(out, "#soa[")
+			at += copy(out[at:], count)
+			at += copy(out[at:], "]")
+			at += copy(out[at:], element)
+			return string(out[:at]), true
+		}
 		if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
 			return nominal, true
 		}

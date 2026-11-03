@@ -43,12 +43,23 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	c_argument, _ := artifact_slice(artifact, any_type)
 	testing.expect_value(t, retained_proc_add(artifact, c_params, c_results, false, "items", c_argument, {}), Error.None)
 	c_variadic, _ := retained_proc_type(artifact, c_params, c_results, "c", 0, true)
+	record_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", record_members, .Variable, floating, false, {})
+	record, _ := retained_struct_type(artifact, record_members)
+	named_record, _ := artifact_distinct(artifact, record)
+	_, _ = artifact_symbol(artifact, "Record", scope, .Type_Name, named_record, false, {})
+	soa_fixed, _ := retained_soa_type(artifact, named_record, 4, false, context.allocator)
+	soa_slice, _ := retained_soa_type(artifact, named_record, 0, true, context.allocator)
+	soa_dynamic, _ := retained_soa_type(artifact, named_record, 0, false, context.allocator, true, integer)
+	soa_pointer, _ := retained_soa_pointer(artifact, soa_fixed)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
 		{integer, "int"}, {rune_type, "rune"}, {byte, "u8"},
 		{dynamic_array, "[dynamic]int"}, {fixed, "[dynamic; 4]int"},
 		{vector, "#simd[4]f32"}, {matrix_type, "#row_major matrix[2, 3]f32"},
 		{array, "[Index]int"}, {sparse, "#sparse[Index]int"},
 		{variadic, "proc(..int)"}, {c_variadic, "proc \"cdecl\" (#c_vararg ..any)"},
+		{soa_fixed, "#soa[4]Record"}, {soa_slice, "#soa[]Record"},
+		{soa_dynamic, "#soa[dynamic]Record"}, {soa_pointer, "#soa ^#soa[4]Record"},
 	}) {
 		spelling, ok := render_member_type(artifact, example.id, description, scratch)
 		testing.expect(t, ok)

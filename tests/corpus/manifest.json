@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_soa_pointer_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_soa_pointer_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot assign value 'item' of type '#soa ^#soa[4]Record' to 'int' in a variable declaration"
+    },
+    {
       "id": "m3_fixed_dynamic_type_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_fixed_dynamic_type_diagnostic",
