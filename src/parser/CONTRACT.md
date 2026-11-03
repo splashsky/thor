@@ -109,7 +109,9 @@ rule to file-scope imports in every written conditional branch, including
 recovery of missing ordinary paths. Imports inside procedures retain their
 placement diagnostics instead. Braced foreign path lists are not validated during
 whole-file parsing. Foreign and conditional import-path findings are suppressed
-when a fatal parse error stops file declaration setup.
+when a fatal parse error stops file declaration setup. Invalid-path diagnostics
+interpolate only the portion before the first NUL, while validation still examines
+the entire decoded spelling.
 
 ## Foreign declaration bodies
 

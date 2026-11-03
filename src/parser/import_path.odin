@@ -107,6 +107,9 @@ descent_import_path :: proc(state: ^Descent, start, end, path_position: int, has
 		parts := [?]string{"Syntax Error: Expected a collection name"}
 		descent_message(state, span, parts[:], deferred = deferred)
 	} else {
+		for i in 0..<len(invalid) {
+			if invalid[i] == 0 {invalid = invalid[:i]; break}
+		}
 		parts := [?]string{"Syntax Error: Invalid import path: '", invalid, "'"}
 		descent_message(state, span, parts[:], deferred = deferred)
 	}

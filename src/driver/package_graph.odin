@@ -336,7 +336,7 @@ graph_import_finding :: proc(graph: ^Package_Graph, file_index, import_index: in
 	imp := unit.imports[import_index]
 	span := unit.import_starts[import_index]
 	if span_end {span.end = imp.path_span.end}
-	text := graph_text(graph, []string{prefix, imp.path, suffix})
+	text := graph_text(graph, []string{prefix, search_nul_prefix(imp.path), suffix})
 	graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, unit.snapshot)
 }
 
@@ -373,6 +373,7 @@ graph_import_resolution :: proc(input: ^Import_Context, path: string, start, pat
 	span := start
 	text := ""
 	target := ""
+	display_path := search_nul_prefix(path)
 	switch resolutions[0].kind {
 	case .Missing_Collection:
 		span.end = path_span.end
@@ -381,21 +382,30 @@ graph_import_resolution :: proc(input: ^Import_Context, path: string, start, pat
 		colon := 0
 		for colon < len(path) && path[colon] != ':' {colon += 1}
 		span.end = path_span.end
-		text = graph_text(graph, []string{"Syntax Error: Unknown library collection: '", path[:colon], "'"})
+		text = graph_text(graph, []string{"Syntax Error: Unknown library collection: '", search_nul_prefix(path[:colon]), "'"})
 	case .Invalid:
 		span.end = path_span.end
-		text = graph_text(graph, []string{"Syntax Error: Invalid import path: '", resolutions[0].invalid_path, "'"})
+		text = graph_text(graph, []string{"Syntax Error: Invalid import path: '", search_nul_prefix(resolutions[0].invalid_path), "'"})
 	case .Relative, .Collection:
 		error := graph_directory_error(graph, resolutions[0].identity)
 		if error == .Not_Found {
 			span.end = span.start
-			text = graph_text(graph, []string{"Syntax Error: Path does not exist: ", path})
+			text = graph_text(graph, []string{"Syntax Error: Path does not exist: ", display_path})
+		} else if error == .Invalid_Path {
+			span.end = span.start
+			text = graph_text(graph, []string{"Syntax Error: Invalid path: ", display_path})
+		} else if error == .Not_Directory {
+			span.end = span.start
+			text = graph_text(graph, []string{"Syntax Error: Expected a directory for a package, got a file: ", display_path})
+		} else if error == .Directory_Unreadable {
+			span.end = span.start
+			text = graph_text(graph, []string{"Syntax Error: Unknown error whilst reading path ", display_path})
 		} else if error != .None {
 			probe: [1]u8
 			_, read_error := graph.fs.read_file(resolutions[0].identity, probe[:])
 			if read_error == .None || read_error == .Too_Large {
 				span.end = span.start
-				text = graph_text(graph, []string{"Syntax Error: Expected a directory for a package, got a file: ", path})
+				text = graph_text(graph, []string{"Syntax Error: Expected a directory for a package, got a file: ", display_path})
 			} else {
 				return {}, false, "", true
 			}

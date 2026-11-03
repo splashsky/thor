@@ -9,11 +9,10 @@ import "core:os"
 // path resolution) are released before returning. Symbolic links are never
 // followed, so directory walks cannot loop through them. Directory entries
 // sort by name bytes for deterministic order on every platform. Failures
-// classify coarsely but fail closed: missing paths report Not_Found, caller
-// buffer exhaustion reports Too_Large for bytes or Too_Many for entries,
-// empty paths report Invalid_Path, and every other operating-system failure
-// — including permission and allocation failures — reports IO. Digests are
-// plain FNV-1a 64 change-detection hashes, never cryptographic identities.
+// report missing paths, invalid paths, non-directories, unreadable directories
+// and caller-buffer exhaustion separately. Unclassified operating-system and
+// allocation failures report IO. Digests are plain FNV-1a 64 change-detection
+// hashes, never cryptographic identities.
 
 File_Error :: enum {
 	None,
@@ -21,6 +20,8 @@ File_Error :: enum {
 	Too_Large,
 	Too_Many,
 	Invalid_Path,
+	Not_Directory,
+	Directory_Unreadable,
 	IO,
 }
 
@@ -103,13 +104,31 @@ list_directory :: proc(path: string, entries: []Directory_Entry, name_pool: []u8
 	if path == "" {
 		return 0, .Invalid_Path
 	}
+	when ODIN_OS == .Windows {
+		if error := windows_directory_error(path, false); error != .None {
+			return 0, error
+		}
+	}
 	handle, open_error := os.open(path)
 	if open_error != nil {
+		when ODIN_OS == .Windows {
+			if error := windows_directory_error(path, true); error != .None {
+				return 0, error
+			}
+		}
 		return 0, map_os_error(open_error)
 	}
 	defer os.close(handle)
 	infos, read_error := os.read_directory(handle, -1, context.allocator)
 	if read_error != nil {
+		when ODIN_OS == .Windows {
+			if error := windows_directory_error(path, true); error != .None {
+				return 0, error
+			}
+		}
+		if general, ok := read_error.(os.General_Error); ok && general == .Invalid_Dir {
+			return 0, .Not_Directory
+		}
 		return 0, map_os_error(read_error)
 	}
 	defer {

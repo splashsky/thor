@@ -118,6 +118,30 @@ list_missing_directory_reports_not_found :: proc(t: ^testing.T) {
 	testing.expect_value(t, count, 0)
 }
 
+when ODIN_OS == .Windows {
+	@(test)
+	list_directory_distinguishes_invalid_and_non_directory_paths :: proc(t: ^testing.T) {
+		dir :: "file_scratch_path_errors"
+		if !setup_scratch(t, dir) {return}
+		defer teardown_scratch(dir)
+		path: [256]u8
+		file := scratch_child(path[:], dir, "data.txt")
+		if os.write_entire_file(file, "data") != nil {testing.expect(t, false); return}
+		entries: [1]Directory_Entry
+		pool: [256]u8
+		_, missing := list_directory("file_scratch_path_errors/missing", entries[:], pool[:])
+		_, parent := list_directory("file_scratch_path_errors/missing/child", entries[:], pool[:])
+		_, non_directory := list_directory(file, entries[:], pool[:])
+		_, child := list_directory("file_scratch_path_errors/data.txt/child", entries[:], pool[:])
+		_, device := list_directory("file_scratch_path_errors/NUL", entries[:], pool[:])
+		testing.expect_value(t, missing, File_Error.Not_Found)
+		testing.expect_value(t, parent, File_Error.Invalid_Path)
+		testing.expect_value(t, non_directory, File_Error.Not_Directory)
+		testing.expect_value(t, child, File_Error.Invalid_Path)
+		testing.expect_value(t, device, File_Error.Invalid_Path)
+	}
+}
+
 @(test)
 list_small_buffers_stop_with_too_many :: proc(t: ^testing.T) {
 	dir :: "file_scratch_list_small"

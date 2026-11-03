@@ -19,8 +19,15 @@ and name pool), `read_file` (exact bytes into a caller buffer), and
 caller buffer). `hash_bytes` is a deterministic FNV-1a 64 change-detection
 hash, never a security or identity claim. Failures report `File_Error` and
 fail closed: `Not_Found` for missing paths, `Too_Large`/`Too_Many` when
-caller buffers fill, `Invalid_Path` for empty paths, and `IO` for every
-other operating-system failure. End of file during reads is clean
+caller buffers fill, and `IO` for unclassified operating-system and allocation
+failures. Empty paths return `Invalid_Path`. Windows directory lookup resolves
+the path using the native full-path operation and classifies attribute errors:
+file-not-found as `Not_Found`, access-denied as `Not_Directory`, and other
+attribute failures as `Invalid_Path`; a non-directory is `Not_Directory`.
+When an otherwise classified directory cannot be opened or read, a failed native
+enumeration returns `Directory_Unreadable`; other failures remain `IO`.
+Other hosts report `Not_Directory` when directory reading identifies a
+non-directory. End of file during reads is clean
 termination, never an error. Symbolic links are never followed. The adapter
 allocates internally for directory reads and path resolution and releases
 everything before returning; names and paths borrow caller pools only for

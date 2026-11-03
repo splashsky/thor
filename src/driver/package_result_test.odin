@@ -183,6 +183,41 @@ graph_test_fs :: proc() -> platform.File_System {
 	return {graph_test_list, graph_test_read, graph_test_canonical, platform.hash_bytes}
 }
 
+@(private="package")
+graph_import_error_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
+	switch path {
+	case "/project/missing": return 0, .Not_Found
+	case "/project/invalid": return 0, .Invalid_Path
+	case "/project/file": return 0, .Not_Directory
+	case "/project/unreadable": return 0, .Directory_Unreadable
+	case: return 0, .IO
+	}
+}
+
+@(test)
+package_import_maps_classified_directory_failures :: proc(t: ^testing.T) {
+	fs := graph_test_fs()
+	fs.list_directory = graph_import_error_list
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	index := graph_package(&graph, "/project")
+	input := Import_Context{graph = &graph, package_index = index}
+	for item in ([?]struct {path, message: string}{
+		{"missing", "Syntax Error: Path does not exist: missing"},
+		{"invalid", "Syntax Error: Invalid path: invalid"},
+		{"file", "Syntax Error: Expected a directory for a package, got a file: file"},
+		{"unreadable", "Syntax Error: Unknown error whilst reading path unreadable"},
+	}) {
+		finding, found, _, failed := graph_import_resolution(&input, item.path, source.Span{start = 7, end = 12}, source.Span{start = 14, end = 20})
+		testing.expect(t, found && !failed)
+		testing.expect_value(t, finding.message, item.message)
+		testing.expect_value(t, finding.primary.start, u64(7))
+		testing.expect_value(t, finding.primary.end, u64(7))
+	}
+	_, found, _, failed := graph_import_resolution(&input, "io", source.Span{}, source.Span{})
+	testing.expect(t, !found && failed)
+}
+
 @(test)
 package_composition_uses_injected_target_and_owns_results :: proc(t: ^testing.T) {
 	fs := graph_test_fs()

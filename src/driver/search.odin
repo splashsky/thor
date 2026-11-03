@@ -167,6 +167,7 @@ search_resolve_one :: proc(state: ^Search_State, root: string, collections: []Se
 		state.summary.unresolved += 1
 		return
 	}
+	rest = search_nul_prefix(rest)
 	identity, cleaned := search_join_clean(state.pool[state.pool_used:], base, rest)
 	if !cleaned {
 		slot.kind = .Invalid
@@ -185,6 +186,14 @@ search_resolve_one :: proc(state: ^Search_State, root: string, collections: []Se
 	}
 	state.resolution_count += 1
 	state.summary.resolved += 1
+}
+
+@(private="package", require_results)
+search_nul_prefix :: proc(text: string) -> string {
+	for byte, i in text {
+		if byte == 0 {return text[:i]}
+	}
+	return text
 }
 
 @(private="package")

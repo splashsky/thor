@@ -54881,6 +54881,159 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '!' is only allowed on boolean expressions"
+    },
+    {
+      "id": "m3_import_path_missing_leaf",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_missing_leaf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: missing"
+    },
+    {
+      "id": "m3_import_path_missing_parent",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_missing_parent",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path: missing/child"
+    },
+    {
+      "id": "m3_import_path_file",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a directory for a package, got a file: data.txt"
+    },
+    {
+      "id": "m3_import_path_file_child",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_file_child",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path: data.txt/child"
+    },
+    {
+      "id": "m3_import_path_nul_device",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_nul_device",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path: NUL"
+    },
+    {
+      "id": "m3_import_path_con_device",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_con_device",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: CON"
+    },
+    {
+      "id": "m3_import_path_invalid_character",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_invalid_character",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: 'bad?name'"
+    },
+    {
+      "id": "m3_import_path_control",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_control",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path: a\b"
+    },
+    {
+      "id": "m3_import_path_unc",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_unc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: '//server/share'"
+    },
+    {
+      "id": "m3_import_path_trailing_dot",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_trailing_dot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a directory for a package, got a file: data.txt."
+    },
+    {
+      "id": "m3_import_path_trailing_space",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_trailing_space",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a directory for a package, got a file: data.txt"
+    },
+    {
+      "id": "m3_import_path_internal_space",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_internal_space",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path: mixed /child"
+    },
+    {
+      "id": "m3_import_path_case",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_case",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: MIXED/missing"
+    },
+    {
+      "id": "m3_import_path_overlong",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_overlong",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid path:"
+    },
+    {
+      "id": "m3_import_path_embedded_nul",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_embedded_nul",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: missing"
+    },
+    {
+      "id": "m3_import_path_nul_before_parent",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_nul_before_parent",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: missing"
+    },
+    {
+      "id": "m3_import_path_nul_before_invalid",
+      "category": "package_loading",
+      "path": "cases/m3_import_path_nul_before_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: 'missing'"
     }
   ]
 }

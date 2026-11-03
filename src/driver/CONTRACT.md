@@ -66,6 +66,12 @@ collection. Invalid resolutions borrow the offending full path or collection
 rest in `Search_Resolution.invalid_path` for the caller's diagnostic. The
 reference's prohibited ASCII punctuation, backslashes, and non-space ASCII
 whitespace are rejected before directory lookup.
+Directory lookup maps `Not_Found`, `Invalid_Path`, `Not_Directory`, and
+`Directory_Unreadable` to the corresponding reference source diagnostics at
+the import keyword. Unclassified platform failures remain tool failures, apart
+from the existing readable-file probe. Decoded paths are validated in full;
+filesystem resolution and diagnostic interpolation use their prefix before the
+first NUL, matching the reference's native path and message handling.
 
 `compose_source` checks one named source text using the same front and semantic
 composition with explicit target words. A nonempty suffix applies the existing
