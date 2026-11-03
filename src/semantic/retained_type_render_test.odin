@@ -32,14 +32,41 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	_, _ = artifact_symbol(artifact, "Index", scope, .Type_Name, named, false, {})
 	array, _ := retained_enumerated_array(artifact, integer, named, context.allocator)
 	sparse, _ := retained_enumerated_array(artifact, integer, named, context.allocator, true)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	argument, _ := artifact_slice(artifact, integer)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, false, "items", argument, {}), Error.None)
+	variadic, _ := retained_proc_type(artifact, params, results, "", 0)
+	c_params, _ := artifact_scope(artifact, 0, .Block)
+	c_results, _ := artifact_scope(artifact, 0, .Block)
+	any_type, _ := retained_typed_basic(artifact, .Any)
+	c_argument, _ := artifact_slice(artifact, any_type)
+	testing.expect_value(t, retained_proc_add(artifact, c_params, c_results, false, "items", c_argument, {}), Error.None)
+	c_variadic, _ := retained_proc_type(artifact, c_params, c_results, "c", 0, true)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
 		{integer, "int"}, {rune_type, "rune"}, {byte, "u8"},
 		{dynamic_array, "[dynamic]int"}, {fixed, "[dynamic; 4]int"},
 		{vector, "#simd[4]f32"}, {matrix_type, "#row_major matrix[2, 3]f32"},
 		{array, "[Index]int"}, {sparse, "#sparse[Index]int"},
+		{variadic, "proc(..int)"}, {c_variadic, "proc \"cdecl\" (#c_vararg ..any)"},
 	}) {
 		spelling, ok := render_member_type(artifact, example.id, description, scratch)
 		testing.expect(t, ok)
 		testing.expect_value(t, spelling, example.spelling)
+	}
+	packed_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", packed_members, .Variable, integer, false, {})
+	packed, _ := retained_struct_type(artifact, packed_members, true)
+	tagged_members, _ := artifact_scope(artifact, 0, .Block)
+	tagged_field, _ := artifact_symbol(artifact, "x", tagged_members, .Variable, integer, false, {})
+	testing.expect_value(t, retained_field_tag_set(artifact, tagged_field, "tag"), Error.None)
+	tagged, _ := retained_struct_type(artifact, tagged_members)
+	union_members, _ := artifact_scope(artifact, 0, .Block)
+	testing.expect_value(t, retained_union_add(artifact, union_members, integer, {}), Error.None)
+	testing.expect_value(t, retained_union_add(artifact, union_members, rune_type, {}), Error.None)
+	no_nil, _ := retained_union_type(artifact, union_members, .No_Nil)
+	for id in ([?]Type_ID{packed, tagged, no_nil}) {
+		_, ok := render_member_type(artifact, id, description, scratch)
+		testing.expect(t, !ok)
 	}
 }

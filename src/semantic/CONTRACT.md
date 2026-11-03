@@ -2106,11 +2106,11 @@ bullets are omitted and display falls back to every member rather
 than failing the diagnostic. `render_member_type` renders one member type
 in reference spelling for membership diagnostics (legacy and retained basic
 types, fixed, dynamic, fixed-capacity dynamic, enumerated and SIMD arrays,
-slices, pointers, multi-pointers, matrices, maps, brace-list unions,
-and nominal types by definition name with aliases resolved,
+slices, pointers, multi-pointers, matrices, maps, ordinary brace-list unions,
+retained variadic procedure signatures, and nominal types by definition name with aliases resolved,
 falling back to the first type-name when every candidate is an
-alias; anything else
-fails closed) on caller scratch. `render_deref_type` renders one
+alias; decorated anonymous records and unions and anything else not rendered
+exactly fail closed) on caller scratch. `render_deref_type` renders one
 dereference-operand type for the `Cannot dereference` diagnostic:
 unions keep their nominal name instead of expanding, procedures
 render their signature, bit sets render as `bit_set[Elem]`, and

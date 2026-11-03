@@ -1907,6 +1907,8 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	if depth > 32 || info.kind != .Struct {
 		return "", false
 	}
+	if info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union ||
+	   info.retained_struct_align != 0 || info.retained_soa) {return "", false}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
@@ -1916,9 +1918,14 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 		return "", false
 	}
 	total := len("struct {") + len("}")
-	for symbol in data.symbols {
+	for symbol, symbol_index in data.symbols {
 		if symbol.scope != info.members || symbol.kind != .Variable {
 			continue
+		}
+		if info.retained_struct {
+			id := Symbol_ID(symbol_index + 1)
+			if retained_field_using_target(data, info.members, id) != 0 ||
+			   retained_field_tag_text(data, id) != "" {return "", false}
 		}
 		name := member_name(data, symbol)
 		if len(name) == 0 {
@@ -2195,9 +2202,26 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: tar
 	}
 	param_names: [32]string
 	for i in 0..<param_count {
-		name, name_ok := proc_source_param(artifact, params[i], description, scratch, depth + 1)
+		parameter := params[i]
+		variadic := info.retained_proc && info.retained_proc_variadic && i == int(info.retained_proc_variadic_index)
+		if variadic {
+			parameter_info, parameter_error := type_info(artifact, parameter)
+			if parameter_error != .None || parameter_info.kind != .Slice {return "", false}
+			parameter = parameter_info.elem_a
+		}
+		name, name_ok := proc_source_param(artifact, parameter, description, scratch, depth + 1)
 		if !name_ok {
 			return "", false
+		}
+		if variadic {
+			prefix := ".."
+			if info.retained_proc_c_vararg {prefix = "#c_vararg .."}
+			if len(name) > max(int) - len(prefix) {return "", false}
+			text := make([]u8, len(prefix) + len(name), scratch)
+			if text == nil {return "", false}
+			at := copy(text, prefix)
+			at += copy(text[at:], name)
+			name = string(text[:at])
 		}
 		param_names[i] = name
 	}
@@ -2753,6 +2777,7 @@ render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allo
 // unrenderable variants fail closed.
 @(private="package", require_results)
 render_member_union :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if info.retained_union && info.retained_union_nil != .Tagged {return "", false}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
