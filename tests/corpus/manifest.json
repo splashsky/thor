@@ -16,7 +16,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Non-boolean condition in 'if' statement",
-      "diagnostic_position": {"offset": 54, "line": 4, "column": 5},
+      "diagnostic_position": {"offset": 51, "line": 4, "column": 5},
       "diagnostic_severity": "error"
     },
     {
@@ -27,7 +27,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Expression is not used: '(1)'",
-      "diagnostic_position": {"offset": 76, "line": 5, "column": 3},
+      "diagnostic_position": {"offset": 72, "line": 5, "column": 3},
       "diagnostic_severity": "error"
     },
     {
@@ -38,7 +38,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "'_' cannot be used as a value",
-      "diagnostic_position": {"offset": 54, "line": 4, "column": 2},
+      "diagnostic_position": {"offset": 51, "line": 4, "column": 2},
       "diagnostic_severity": "error"
     },
     {
@@ -49,7 +49,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "'u8' is not an expression but a type and cannot be used as a statement",
-      "diagnostic_position": {"offset": 59, "line": 4, "column": 2},
+      "diagnostic_position": {"offset": 56, "line": 4, "column": 2},
       "diagnostic_severity": "error"
     },
     {
@@ -68,7 +68,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Expression is not used: '(1)'",
-      "diagnostic_position": {"offset": 55, "line": 4, "column": 2},
+      "diagnostic_position": {"offset": 52, "line": 4, "column": 2},
       "diagnostic_severity": "error"
     },
     {
@@ -79,7 +79,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "'int' is not an expression but a type and cannot be used as a statement",
-      "diagnostic_position": {"offset": 53, "line": 4, "column": 2},
+      "diagnostic_position": {"offset": 50, "line": 4, "column": 2},
       "diagnostic_severity": "error"
     },
     {

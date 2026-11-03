@@ -247,31 +247,39 @@ Dispatch-inventory observations on Windows, reference
 | Kind | runtime before → after | fmt before → after |
 |---|---:|---:|
 | Block | 1405 → 0 | 8082 → 0 |
-| Local declaration | 992 → 1263 | 4816 → 6321 |
-| Expression | 968 → 1162 | 2910 → 3649 |
-| Assignment | 843 → 1075 | 4900 → 6412 |
+| Local declaration | 992 → 1309 | 4816 → 6612 |
+| Expression | 968 → 1165 | 2910 → 3662 |
+| Assignment | 843 → 1099 | 4900 → 6545 |
 | Empty | 796 → 0 | 4526 → 0 |
-| Return | 716 → 1092 | 5124 → 7779 |
-| If | 544 → 726 | 3333 → 4322 |
-| For | 58 → 65 | 374 → 428 |
-| Range-for | 38 → 43 | 334 → 411 |
-| Switch | 33 → 42 | 297 → 397 |
-| Type switch | 11 → 11 | 80 → 82 |
-| Branch | 15 → 22 | 256 → 401 |
-| Defer | 0 → 0 | 116 → 134 |
-| When | 158 → 229 | 289 → 443 |
+| Return | 716 → 1136 | 5124 → 7960 |
+| If | 544 → 11 | 3333 → 176 |
+| For | 58 → 65 | 374 → 440 |
+| Range-for | 38 → 43 | 334 → 431 |
+| Switch | 33 → 42 | 297 → 402 |
+| Type switch | 11 → 14 | 80 → 87 |
+| Branch | 15 → 22 | 256 → 410 |
+| Defer | 0 → 0 | 116 → 135 |
+| When | 158 → 229 | 289 → 447 |
 | Using | 0 → 0 | 0 → 0 |
 | Label declaration | 6 → 6 | 41 → 41 |
 | Labeled | 6 → 6 | 41 → 42 |
-| Checking directive | 7 → 10 | 44 → 51 |
-| Control directive | 9 → 12 | 58 → 69 |
+| Checking directive | 7 → 10 | 44 → 53 |
+| Control directive | 9 → 12 | 58 → 79 |
 | Unroll-for | 0 → 0 | 12 → 21 |
 | Call policy | 0 → 0 | 0 → 0 |
 
 These are dispatch events, not distinct syntax-node counts or a completeness
-metric. After this change a block's first uncovered child is counted both during
-block dispatch and when that child is independently inventoried, so the drop
-in block counts does not mean all blocks check successfully. The fmt probe
+metric. After these changes an uncovered child or condition can be counted both
+during enclosing statement dispatch and when independently inventoried, so drops
+in block and if counts do not mean those constructs check successfully. The fmt probe
 required disabling the test tracking allocator after its first run returned
 `Allocation_Failed`; the complete runs and the runtime runs are retained under
 `build\m3stmt\`.
+
+Body-level `when` needs declaration precollection before normal statement
+checking. The reference reports `Non-boolean condition in 'when' statement`
+for `when 1 {}`; a mutable local declared before `when x {}` is not visible
+to that condition and produces `Undeclared name: x`. The direct
+statement-checking path alone has different condition wording, so these phases
+must not be conflated. The measured source and JSON streams are retained as
+`build\m3stmt\when-nonboolean.*` and `build\m3stmt\when-var.*`.
