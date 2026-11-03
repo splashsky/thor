@@ -3,6 +3,19 @@ package thor
 import "core:testing"
 
 @(test)
+parse_newline_caret_stays_at_visible_line_end :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package main\r\nf :: proc() { for x in ..<4 {}   \r\n}\r\n", context.allocator)
+	defer check_free(&bundle)
+	output, ok := render_findings(&bundle, context.allocator)
+	defer if output != nil {delete(output, context.allocator)}
+	testing.expect(t, ok)
+	expected := "input.odin(2:24) Syntax Error: Expected an operand \n\tf :: proc() { for x in ..<4 {} \n\t                       ^ \n" +
+	            "input.odin(2:35) Syntax Error: Expected '{', got 'newline' \n\tf :: proc() { for x in ..<4 {} \n\t                              ^ \n" +
+	            "input.odin(4:0) Syntax Error: Expected '}', got 'EOF' \n\t( empty line ) \n"
+	testing.expect_value(t, string(output), expected)
+}
+
+@(test)
 thread_count_flags_follow_reference_integer_validation :: proc(t: ^testing.T) {
 	Example :: struct {value: string, valid, positive: bool}
 	examples := [?]Example{

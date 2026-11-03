@@ -256,3 +256,12 @@ header and warning cases are in
 `artifacts/corpus/20261103T020950Z-0f58969c/report.json`. Repository checks
 passed (`build/m2c-4/check-switch-final.log`). Parser non-test lines fell from
 10,051 to 8,786 across the switchover (6,445 at `6190a0c5`).
+
+On the existing `2026110301` parse-only seed, newline caret presentation fixed
+49 mismatches with no new mismatches. The combined probe matched 1,196/1,366
+cases (`build/m2c-3/parse-diff-summary.json`). Focused corpus comparisons passed
+8/8 (`artifacts/corpus/20261103T021459Z-aaaab33c/report.json`), as did
+repository checks (`build/m2c-4/check-newline.log`).
+The final full comparison passed 3,182/4,383 with zero regressions and 256
+improvements against the same baseline
+(`artifacts/corpus/20261103T021505Z-4b0c55bf/report.json`).

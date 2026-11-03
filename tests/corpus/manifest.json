@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "recursive_newline_after_text",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_after_text",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
+    },
+    {
+      "id": "recursive_newline_caret",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_caret",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "recursive_continuation_collision",
       "category": "package_loading",
       "path": "cases/recursive_continuation_collision",

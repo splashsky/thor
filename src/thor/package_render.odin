@@ -32,9 +32,6 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		if finding.message.code == "PAR090" || finding.message.code == "PAR091" {
 			view, view_error := source.view(finding.snapshot)
 			position, position_error := source.locate(finding.snapshot, finding.message.primary.start)
-			if finding.message.code == "PAR148" && finding.message.primary.start > 0 {
-				position, position_error = source.locate(finding.snapshot, finding.message.primary.start - 1)
-			}
 			if view_error != .None || position_error != .None {buffer.failed = true; break}
 			for i in 0..<len(view.name) {json_write(&buffer, "/" if view.name[i] == '\\' else view.name[i:i + 1])}
 			json_write(&buffer, "(")
@@ -73,6 +70,9 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		}
 		view, view_error := source.view(finding.snapshot)
 		position, position_error := source.locate(finding.snapshot, finding.message.primary.start)
+		if finding.message.code == "PAR148" && finding.message.primary.start > 0 {
+			position, position_error = source.locate(finding.snapshot, finding.message.primary.start - 1)
+		}
 		line, line_error := source.line_span(finding.snapshot, position.line)
 		if view_error != .None || position_error != .None || line_error != .None {
 			buffer.failed = true
@@ -105,6 +105,7 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		column := int(position.column) - 1 - leading
 		runes := 0
 		for _ in text {runes += 1}
+		column = min(column, runes)
 		start_rune, end_rune := 0, runes
 		if runes > 64 {
 			end_rune = min(runes, max(column, 0) + 55)
