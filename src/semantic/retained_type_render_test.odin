@@ -76,8 +76,17 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_union_add(artifact, union_members, integer, {}), Error.None)
 	testing.expect_value(t, retained_union_add(artifact, union_members, rune_type, {}), Error.None)
 	no_nil, _ := retained_union_type(artifact, union_members, .No_Nil)
-	for id in ([?]Type_ID{packed, tagged, no_nil}) {
-		_, ok := render_member_type(artifact, id, description, scratch)
-		testing.expect(t, !ok)
+	many_members, _ := artifact_scope(artifact, 0, .Block)
+	for _ in 0..<17 {
+		_, _ = artifact_symbol(artifact, "_", many_members, .Variable, integer, false, {})
+	}
+	many, _ := retained_struct_type(artifact, many_members)
+	for example in ([?]struct {id: Type_ID, spelling: string}{
+		{packed, "struct #packed {x: int}"}, {tagged, "struct {x: int}"},
+		{no_nil, "union #no_nil {int, rune}"}, {many, "struct {17 fields...}"},
+	}) {
+		spelling, ok := render_member_type(artifact, example.id, description, scratch)
+		testing.expect(t, ok)
+		testing.expect_value(t, spelling, example.spelling)
 	}
 }

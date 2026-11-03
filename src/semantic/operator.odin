@@ -1907,8 +1907,7 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	if depth > 32 || info.kind != .Struct {
 		return "", false
 	}
-	if info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union ||
-	   info.retained_struct_align != 0 || info.retained_soa) {return "", false}
+	if info.retained_struct && info.retained_soa {return "", false}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
@@ -1917,15 +1916,43 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	if fields == nil {
 		return "", false
 	}
+	packed := info.retained_struct && info.retained_struct_packed
+	raw_union := info.retained_struct && info.retained_struct_raw_union
+	align_digits: [24]u8
+	align_text := ""
+	if info.retained_struct && info.retained_struct_align != 0 {
+		align_text = render_u64(info.retained_struct_align, align_digits[:])
+		if align_text == "" {return "", false}
+	}
 	total := len("struct {") + len("}")
-	for symbol, symbol_index in data.symbols {
+	if packed {total += len(" #packed")}
+	if raw_union {total += len(" #raw_union")}
+	if align_text != "" {total += len(" #align ") + len(align_text)}
+	field_count := 0
+	for symbol in data.symbols {
+		if symbol.scope == info.members && symbol.kind == .Variable {field_count += 1}
+	}
+	if field_count > 16 {
+		count_digits: [24]u8
+		count_text := render_u64(u64(field_count), count_digits[:])
+		if count_text == "" {return "", false}
+		out := make([]u8, total + len(count_text) + len(" fields..."), scratch)
+		if out == nil {return "", false}
+		at := copy(out, "struct")
+		if packed {at += copy(out[at:], " #packed")}
+		if raw_union {at += copy(out[at:], " #raw_union")}
+		if align_text != "" {
+			at += copy(out[at:], " #align ")
+			at += copy(out[at:], align_text)
+		}
+		at += copy(out[at:], " {")
+		at += copy(out[at:], count_text)
+		at += copy(out[at:], " fields...}")
+		return string(out[:at]), true
+	}
+	for symbol in data.symbols {
 		if symbol.scope != info.members || symbol.kind != .Variable {
 			continue
-		}
-		if info.retained_struct {
-			id := Symbol_ID(symbol_index + 1)
-			if retained_field_using_target(data, info.members, id) != 0 ||
-			   retained_field_tag_text(data, id) != "" {return "", false}
 		}
 		name := member_name(data, symbol)
 		if len(name) == 0 {
@@ -1952,7 +1979,14 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	if out == nil {
 		return "", false
 	}
-	at := copy(out, "struct {")
+	at := copy(out, "struct")
+	if packed {at += copy(out[at:], " #packed")}
+	if raw_union {at += copy(out[at:], " #raw_union")}
+	if align_text != "" {
+		at += copy(out[at:], " #align ")
+		at += copy(out[at:], align_text)
+	}
+	at += copy(out[at:], " {")
 	for field, i in fields {
 		if i > 0 {
 			at += copy(out[at:], ", ")
@@ -2805,7 +2839,6 @@ render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allo
 // unrenderable variants fail closed.
 @(private="package", require_results)
 render_member_union :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
-	if info.retained_union && info.retained_union_nil != .Tagged {return "", false}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
@@ -2826,7 +2859,12 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 		variants[count] = spelling
 		count += 1
 	}
-	need := len("union {") + len("}")
+	policy := ""
+	if info.retained_union {
+		if info.retained_union_nil == .No_Nil {policy = " #no_nil"}
+		if info.retained_union_nil == .Shared_Nil {policy = " #shared_nil"}
+	}
+	need := len("union {") + len("}") + len(policy)
 	for i in 0..<count {
 		need += len(variants[i]) + 2
 	}
@@ -2834,7 +2872,9 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 	if out == nil {
 		return "", false
 	}
-	at := copy(out, "union {")
+	at := copy(out, "union")
+	at += copy(out[at:], policy)
+	at += copy(out[at:], " {")
 	for i in 0..<count {
 		if i > 0 {
 			at += copy(out[at:], ", ")

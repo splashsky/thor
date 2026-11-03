@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_tagged_record_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_tagged_record_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'item' of type 'struct #packed {x: int}'"
+    },
+    {
       "id": "m3_soa_pointer_type_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_soa_pointer_type_diagnostic",
