@@ -18,7 +18,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		return true
 	case .Distinct:
 		return info.elem_a != 0 && retained_type_proven(data, info.elem_a, path, next)
-	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array, .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array, .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
 		return retained_type_proven(data, info.elem_a, path, next)
 	case .Map, .Enumerated_Array:
 		return retained_type_proven(data, info.elem_a, path, next) &&
@@ -49,10 +49,11 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		}
 		return true
 	case .Struct, .Union:
-		if info.kind == .Struct && (!info.retained_struct || info.retained_soa) ||
+		if info.kind == .Struct && !info.retained_struct ||
 		   info.kind == .Union && !info.retained_union || info.members == 0 ||
 		   u64(info.members) > u64(len(data.scopes)) {return false}
 		if _, found := find_policy(data, canonical); found {return false}
+		if info.retained_soa && !retained_type_proven(data, info.elem_a, path, next) {return false}
 		for symbol in data.symbols {
 			if symbol.scope != info.members {continue}
 			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}

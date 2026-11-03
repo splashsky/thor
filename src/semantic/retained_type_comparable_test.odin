@@ -30,6 +30,10 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 	fields_bits := [?]Retained_Bit_Field{{name = "value", type = byte_type, bits = 1}}
 	field_type, _ := retained_bit_field_type(artifact, byte_type, fields_bits[:], target.windows_amd64())
 	plain, _ := retained_compare_test_struct(artifact, floating, false, false)
+	record_int, _ := retained_compare_test_struct(artifact, integer, false, false)
+	soa, _ := retained_soa_type(artifact, record_int, 4, false, context.allocator)
+	soa_pointer, _ := retained_soa_pointer(artifact, soa)
+	raw_soa, _ := retained_compare_test_struct(artifact, soa, true, false)
 	raw_int, _ := retained_compare_test_struct(artifact, integer, true, false)
 	raw_float, _ := retained_compare_test_struct(artifact, floating, true, false)
 	raw_simple, _ := retained_compare_test_struct(artifact, floating, true, true)
@@ -43,6 +47,7 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 		{integer, true}, {floating, true}, {string_type, true}, {any, false},
 		{pointer, true}, {slice, false}, {floats, true}, {plain, true},
 		{flags, true}, {field_type, true},
+		{soa, false}, {soa_pointer, true}, {raw_soa, true},
 		{raw_int, true}, {raw_float, false}, {raw_simple, true}, {raw_string, false},
 		{struct_slice, false}, {mixed_union, false},
 	}) {

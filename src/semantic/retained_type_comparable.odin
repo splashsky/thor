@@ -24,7 +24,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		kind := info.basic.typed
 		return kind >= .Bool && kind <= .Uintptr || kind == .Rawptr || kind == .Typeid ||
 		       kind >= .I16le && kind <= .U128be, .None
-	case .Boolean, .Integer, .Raw_Pointer, .Typeid, .Pointer, .Multi_Pointer, .Proc, .Bit_Set:
+	case .Boolean, .Integer, .Raw_Pointer, .Typeid, .Pointer, .Multi_Pointer, .SOA_Pointer, .Proc, .Bit_Set:
 		return true, .None
 	case .Float, .String, .CString:
 		return !simple, .None
@@ -39,6 +39,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		if !simple {return true, .None}
 		return retained_type_comparable_proven(artifact, info.elem_a, true, depth + 1)
 	case .Struct:
+		if info.retained_soa && !simple {return false, .None}
 		if info.retained_struct_simple && (simple || info.retained_struct_raw_union) {return true, .None}
 		require_simple := simple || info.retained_struct_raw_union
 		for symbol in data.symbols {

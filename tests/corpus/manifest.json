@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_type_comparable_soa",
+      "category": "type_rejection",
+      "path": "cases/m3_type_comparable_soa",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "is not simply comparable"
+    },
+    {
       "id": "m3_type_comparable",
       "category": "type_acceptance",
       "path": "cases/m3_type_comparable",

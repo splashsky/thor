@@ -65,6 +65,13 @@ retained_type_assignability_for_typed_values :: proc(t: ^testing.T) {
 	bit_fields := [?]Retained_Bit_Field{{name = "value", type = byte_type, bits = 1}}
 	field_type, _ := retained_bit_field_type(artifact, byte_type, bit_fields[:], target.windows_amd64())
 	same_bit_field, _ := retained_bit_field_type(artifact, byte_type, bit_fields[:], target.windows_amd64())
+	record_fields, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "value", record_fields, .Variable, integer, false, {})
+	record, _ := retained_struct_type(artifact, record_fields)
+	soa, _ := retained_soa_type(artifact, record, 4, false, context.allocator)
+	same_soa, _ := retained_soa_type(artifact, record, 4, false, context.allocator)
+	soa_pointer, _ := retained_soa_pointer(artifact, soa)
+	same_soa_pointer, _ := retained_soa_pointer(artifact, same_soa)
 	for example in ([?]struct {source, destination: Type_ID, allowed: bool}{
 		{named, alias, true}, {named, other_named, false}, {named, integer, false},
 		{pointer, multi, true}, {multi, pointer, true},
@@ -74,6 +81,7 @@ retained_type_assignability_for_typed_values :: proc(t: ^testing.T) {
 		{procedure, different_result, false}, {procedure, different_param, false},
 		{ordinary_slice_proc, variadic_proc, false}, {other_named_proc, proc_union, true},
 		{bits, same_bits, true}, {field_type, same_bit_field, true},
+		{soa, same_soa, true}, {soa_pointer, same_soa_pointer, true},
 		{named, union_type, true}, {string_type, union_type, true}, {other_named, union_type, false},
 		{floating, complex, true},
 	}) {
