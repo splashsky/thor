@@ -164,6 +164,23 @@ borrows the artifact and name for the call, allocates and retains nothing,
 rejects invalid or non-package scopes, and is deterministic. Cancellation is
 between calls.
 
+`collect_file_declarations` records direct, un-attributed file value names in
+the package scope without resolving their types or values. Initializer syntax
+sets provisional constant versus variable kind; resolution may subsequently
+assign a more specific kind. The result records each symbol, source file ID,
+declaration node ID, and zero-based name/value ordinal in the caller's output
+slice. Node IDs are meaningful only with that file's tree. File tags, the
+package clause, and empty items have no bindings; other direct file items are
+counted as uncovered, with the first kind and node/span returned. This count
+describes collection only, not type, expression, body, or package checking.
+The caller supplies a clean whole-file tree constructed from the same snapshot,
+the owning package scope, and its child file scope. The artifact owns copied
+names; the call borrows the snapshot, tree, and output for the call and retains
+no pointers into them. It allocates only through the artifact allocator and
+returns the recorded prefix on capacity, validation, or allocation failure;
+the caller must discard or account for that prefix before retrying.
+Cancellation is between calls. Traversal and records are deterministic in tree order.
+
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
