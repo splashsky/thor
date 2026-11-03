@@ -33,7 +33,7 @@ descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 	#partial switch kind {
 	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer, .Dollar, .Increment, .Decrement,
 	     .Kw_Proc, .Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
-	     .Kw_Map, .Kw_Matrix, .Kw_Distinct, .Kw_Cast, .Kw_Transmute, .Hash:
+	     .Kw_Map, .Kw_Matrix, .Kw_Distinct, .Kw_Cast, .Kw_Transmute, .Kw_Asm, .Hash:
 		return true
 	}
 	return false

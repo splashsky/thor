@@ -694,6 +694,52 @@ descent_reports_required_expression_and_aggregate_opening :: proc(t: ^testing.T)
 			defer syntax.destroy_tree(&tree)
 			testing.expect_value(t, tree_error, syntax.Error.None)
 		}
+
+		@(test)
+		descent_accepts_assembly_specs_instructions_and_groups :: proc(t: ^testing.T) {
+			fixture: Outline_Fixture
+			defer source.destroy_snapshot(&fixture.snapshot)
+			text := "package p\nf :: asm(a: int) -> (y: int) [a = %rax, #clobber %rbx, #volatile] {\n mov %rax, [a + %rcx*2]:int\n .done:\n ret\n}\ng :: asm { f where true }\n"
+			if !make_outline(t, text, &fixture) {return}
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [256]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			root := descent_file(&state)
+			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+			testing.expect_value(t, state.message_count, 0)
+			output: [256]syntax.Node
+			stack: [256]Descent_Write_Frame
+			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+			if !testing.expect(t, ok) {return}
+			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+			defer syntax.destroy_tree(&tree)
+			testing.expect_value(t, tree_error, syntax.Error.None)
+		}
+
+		@(test)
+		descent_reports_invalid_assembly_syntax :: proc(t: ^testing.T) {
+			fixture: Outline_Fixture
+			defer source.destroy_snapshot(&fixture.snapshot)
+			text := "package p\nf :: asm() [a] {}\ng :: asm() [#bad] {}\nh :: asm() { @ }\ni :: asm() { mov = }\nj :: asm {}\nk :: asm(x := 3) {}\n"
+			if !make_outline(t, text, &fixture) {return}
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [256]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			expected := [?]string{
+				"Syntax Error: An asm specification must specify at least either a type or a value if the value is not tied",
+				"Syntax Error: Expected #clobber, #preserve, #volatile, #align_stack, or #pure, got 'bad'",
+				"Syntax Error: Expected an asm instruction, got '@'",
+				"Syntax Error: Invalid asm operand, found '='",
+				"Syntax Error: Expected a least 1 argument in an asm group",
+				"Syntax Error: Default parameters are only allowed for procedures",
+			}
+			if testing.expect_value(t, state.message_count, len(expected)) {
+				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
+			}
+		}
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }

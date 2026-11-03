@@ -423,6 +423,7 @@ descent_operand :: proc(state: ^Descent) -> int {
 		return descent_postfix(state, leaf)
 	}
 	if kind == .Kw_Proc {return descent_postfix(state, descent_procedure(state))}
+	if kind == .Kw_Asm {return descent_postfix(state, descent_asm(state))}
 	if kind == .Kw_Cast || kind == .Kw_Transmute {return descent_cast(state)}
 	if kind == .Dollar {return descent_postfix(state, descent_polymorphic(state))}
 	if kind == .Hash {return descent_postfix(state, descent_directive_expression(state))}

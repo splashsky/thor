@@ -241,7 +241,7 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
-descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
+descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true) -> int {
 	start := state.position
 	descent_expect(state, .Open_Paren, "(")
 	level := state.expression_level
@@ -301,6 +301,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 			descent_advance(state)
 			value = descent_expression(state, 1)
 			state.expression_level = level + 1
+			if !allow_default {descent_error(state, state.position, "Syntax Error: Default parameters are only allowed for procedures")}
 		}
 		children := [?]int{prefixes, names, colon, type_node, equals, value}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
@@ -309,9 +310,40 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 		if state.position == field_start {descent_advance(state)}
 	}
 	state.expression_level = level
-	descent_expect_after(state, .Close_Paren, ")", "parameter list")
+	descent_expect_after(state, .Close_Paren, ")", subject)
 	node_kind := syntax.Kind.Result_List if result_list else syntax.Kind.Parameter_List
 	return descent_list(state, node_kind, start, state.position, first)
+}
+
+@(private="package", require_results)
+descent_group :: proc(state: ^Descent, start, operator: int, kind: syntax.Kind) -> int {
+	descent_advance(state)
+	level := state.expression_level
+	state.expression_level = 0
+	first, last, count := operator, operator, 0
+	for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+		entry_start := state.position
+		entry := descent_expression(state, 1)
+		if state.tokens[state.position].kind == .Kw_Where {
+			where_operator := descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			condition := descent_expression(state, 1)
+			children := [?]int{entry, where_operator, condition}
+			entry = descent_node(state, .Binary_Expression, entry_start, state.position, children[:])
+		}
+		descent_append(state, &first, &last, entry)
+		count += 1
+		if !descent_list_separator(state) {break}
+		if state.position == entry_start {descent_advance(state)}
+	}
+	state.expression_level = level
+	descent_expect(state, .Close_Brace, "}")
+	if count == 0 {
+		message := "Syntax Error: Expected a least 1 argument in a procedure group"
+		if kind == .Asm_Group {message = "Syntax Error: Expected a least 1 argument in an asm group"}
+		descent_error(state, start, message)
+	}
+	return descent_list(state, kind, start, state.position, first)
 }
 
 @(private="package", require_results)
@@ -321,22 +353,7 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
 	if state.tokens[state.position].kind == .Open_Brace {
-		descent_advance(state)
-		level := state.expression_level
-		state.expression_level = 0
-		first, last, count := operator, operator, 0
-		for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
-			entry_start := state.position
-			entry := descent_expression(state, 1)
-			descent_append(state, &first, &last, entry)
-			count += 1
-			if !descent_list_separator(state) {break}
-			if state.position == entry_start {descent_advance(state)}
-		}
-		state.expression_level = level
-		descent_expect(state, .Close_Brace, "}")
-		if count == 0 {descent_error(state, start, "Syntax Error: Expected a least 1 argument in a procedure group")}
-		return descent_list(state, .Procedure_Group, start, state.position, first)
+		return descent_group(state, start, operator, .Procedure_Group)
 	}
 	convention := 0
 	if is_import_string(state.tokens[state.position].kind) {
