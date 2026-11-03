@@ -56,7 +56,6 @@ Unit_Result :: struct {
 	literals_decoded: int,
 	literal_errors: int,
 	literal_findings: int,
-	diagnostics: int,
 	has_errors: bool,
 	capacity_exceeded: bool,
 	api_ok: bool,
@@ -68,9 +67,7 @@ Unit_State :: struct {
 	snapshot: source.Snapshot,
 	tokens: []parser.Input_Token,
 	raw: []lexer.Token,
-	messages: []diagnostic.Message,
 	lexical: []diagnostic.Message,
-	message_count: int,
 	digit_pool: []u8,
 	digit_used: int,
 	text_pool: []u8,
@@ -83,14 +80,6 @@ unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message, pu
 	state.result.has_errors = true
 	state.result.literal_errors += 1
 	if !publish || finding.code != "LIT001" && finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
-	if state.message_count >= len(state.messages) {
-		state.stop = true
-		state.result.capacity_exceeded = true
-		return
-	}
-	state.messages[state.message_count] = finding
-	state.message_count += 1
-	state.result.diagnostics += 1
 	state.result.literal_findings += 1
 }
 
@@ -159,23 +148,11 @@ unit_literals :: proc(state: ^Unit_State, nodes: []syntax.Node) {
 	}
 }
 
-@(private="package")
-unit_sort_messages :: proc(messages: []diagnostic.Message) {
-	for i in 1..<len(messages) {
-		for j := i; j > 0; j -= 1 {
-			left := diagnostic.Entry{message = messages[j - 1]}
-			right := diagnostic.Entry{message = messages[j]}
-			if diagnostic.compare(left, right) <= 0 {break}
-			messages[j - 1], messages[j] = messages[j], messages[j - 1]
-		}
-	}
-}
-
 @(private="package", require_results)
-unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, messages: []diagnostic.Message, digit_pool, text_pool: []u8, parsed: Parsed_Unit, lexical: []diagnostic.Message = nil) -> Unit_Result {
+unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, digit_pool, text_pool: []u8, parsed: Parsed_Unit, lexical: []diagnostic.Message = nil) -> Unit_Result {
 	if parsed != nil && !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
 	state := Unit_State{
-		snapshot = snapshot, tokens = tokens, raw = raw, messages = messages,
+		snapshot = snapshot, tokens = tokens, raw = raw,
 		digit_pool = digit_pool, text_pool = text_pool, lexical = lexical,
 	}
 	unit_literals(&state, nodes)
@@ -185,7 +162,6 @@ unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: 
 			state.result.regions_opaque += 1
 		}
 	}
-	unit_sort_messages(messages[:state.message_count])
 	state.result.api_ok = true
 	state.result.complete = !state.stop && state.result.regions_opaque == 0
 	if parsed != nil {(^Parsed_Unit_Data)(parsed).ready = state.result.complete && !state.result.has_errors}

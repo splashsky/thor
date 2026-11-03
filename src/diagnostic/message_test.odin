@@ -5,6 +5,19 @@ import "core:mem"
 import "core:testing"
 
 @(test)
+budget_counts_errors_before_stopping_and_retains_warnings :: proc(t: ^testing.T) {
+	budget := Budget{limit = 2}
+	testing.expect(t, budget_accept(&budget, .Warning))
+	testing.expect(t, budget_accept(&budget, .Error))
+	testing.expect(t, budget_accept(&budget, .Error))
+	testing.expect(t, budget_accept(&budget, .Warning))
+	testing.expect(t, !budget_accept(&budget, .Error))
+	testing.expect(t, !budget_accept(&budget, .Warning))
+	testing.expect_value(t, budget.errors, 2)
+	testing.expect(t, budget.stopped)
+}
+
+@(test)
 render_locations_labels_notes_and_help :: proc(t: ^testing.T) {
 	snapshot, error := source.create_snapshot(2, "input", "a\r\nλ\t🙂\nz", context.allocator)
 	if !testing.expect_value(t, error, source.Error.None) {

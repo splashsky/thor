@@ -38,6 +38,7 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 			if has_path {
 				path = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 				descent_advance(state)
+				descent_literal_finding(state, path_position)
 			} else {
 				descent_expect(state, .String, "string")
 			}

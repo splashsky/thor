@@ -1,6 +1,213 @@
 {
   "cases": [
     {
+      "id": "m2_budget_excluded",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_excluded",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier', got 'defer'"
+    },
+    {
+      "id": "m2_budget_excluded_lookahead",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_excluded_lookahead",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Unknown escape sequence"
+    },
+    {
+      "id": "m2_budget_tag",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Unknown tag 'foo'"
+    },
+    {
+      "id": "m2_budget_tag_lookahead",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_tag_lookahead",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:3"],
+      "diagnostic_contains": "Syntax Error: Unknown tag 'foo'"
+    },
+    {
+      "id": "m2_budget_import_invalid",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_import_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Expected ';', got string"
+    },
+    {
+      "id": "m2_budget_import_missing",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_import_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Path does not exist: not_a_real_package"
+    },
+    {
+      "id": "m2_budget_import_unknown",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_import_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Unknown library collection: 'not_a_collection'"
+    },
+    {
+      "id": "m2_budget_reserved",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_reserved",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Use of reserved package name 'builtin'"
+    },
+    {
+      "id": "m2_budget_reserved_lex",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_reserved_lex",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Use of reserved package name 'builtin'"
+    },
+    {
+      "id": "m2_budget_header",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_header",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Unknown escape sequence"
+    },
+    {
+      "id": "m2_budget_header_two",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_header",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Expected ';', got string"
+    },
+    {
+      "id": "m2_budget_deferred",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_deferred",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''"
+    },
+    {
+      "id": "m2_budget_merged",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_merged",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Unknown escape sequence"
+    },
+    {
+      "id": "m2_budget_hex",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:0x10"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier', got 'defer'"
+    },
+    {
+      "id": "m2_budget_exponent",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-max-error-count:1e1"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier', got 'defer'"
+    },
+    {
+      "id": "m2_budget_default",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier', got 'defer'"
+    },
+    {
+      "id": "m2_budget_mixed",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Syntax Error: Unknown escape sequence"
+    },
+    {
+      "id": "m2_budget_multi",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier', got 'defer'"
+    },
+    {
+      "id": "m2_budget_warnings",
+      "category": "syntax_rejection",
+      "path": "cases/m2_budget_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "--max-error-count:2"],
+      "diagnostic_contains": "Syntax Warning: #align requires parentheses around the expression"
+    },
+    {
+      "id": "m2_budget_zero",
+      "category": "flag_rejection",
+      "path": "cases/m2_budget_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-max-error-count:0"],
+      "diagnostic_contains": "-max-error-count must be greater than 0"
+    },
+    {
+      "id": "m2_budget_malformed",
+      "category": "flag_rejection",
+      "path": "cases/m2_budget_malformed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-max-error-count:abc"],
+      "diagnostic_contains": "max-error-count expected an integer, got abc"
+    },
+    {
+      "id": "m2_budget_missing",
+      "category": "flag_rejection",
+      "path": "cases/m2_budget_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-max-error-count"],
+      "diagnostic_contains": "Flag missing for 'max-error-count'"
+    },
+    {
+      "id": "m2_budget_duplicate",
+      "category": "flag_rejection",
+      "path": "cases/m2_budget_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-max-error-count:1", "-max-error-count:2"],
+      "diagnostic_contains": "Previous flag set: 'max-error-count'"
+    },
+    {
       "id": "m2_bit_pattern_length",
       "category": "literal_rejection",
       "path": "cases/m2_bit_pattern_length",

@@ -44,7 +44,7 @@ check_source_with_description :: proc(t: ^testing.T, c: ^check_case, text: strin
 	parsed, ok := create_parsed_unit(context.allocator)
 	if !testing.expect(t, ok) {return {}, false}
 	defer destroy_parsed_unit(&parsed)
-	unit := unit_file(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], c.probe[:], c.digits[:], c.strings[:], parsed)
+	unit := unit_file(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], c.digits[:], c.strings[:], parsed)
 	if !testing.expect(t, unit.api_ok && unit.complete && !unit.has_errors) {return {}, false}
 	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, description, context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:], parsed)
 	return result, true

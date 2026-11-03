@@ -20,6 +20,11 @@ not depend on hash iteration order, thread scheduling, locale, or wall time.
 Sort diagnostics by the selected reference's observable order for their phase;
 package parse diagnostics follow its sequential position order across files and
 packages. See `docs/compatibility.md` for scheduling-dependent reference output.
+The parse error budget is applied before sorting and same-position merging:
+tokenizer, literal, parser, and injected file-policy findings are counted in
+emission order across sequentially parsed files. Warnings do not consume the
+limit, and the first additional error stops further publication. Rendered JSON
+counts retained records after merging, including warnings.
 Retain relevant secondary locations. An internal failure is
 reported separately from a source error and returns a failing process status.
 Do not catch internal failures and label the source invalid.

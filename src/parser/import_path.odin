@@ -87,18 +87,27 @@ descent_import_path :: proc(state: ^Descent, start, end, path_position: int, has
 			path = descent_spelling(state, path_position)
 		}
 	}
-	_, invalid, path_error := normalize_import_path(path)
-	if path_error == .None {return}
+	normalized, invalid, path_error := normalize_import_path(path)
+	if path_error == .None {
+		if !deferred && state.import_finding != nil {
+			finding, found, failed := state.import_finding(state.import_context, normalized, state.tokens[start].span, state.tokens[path_position].span)
+			if failed {state.allocation_failed = true; return}
+			if found {
+				parts := [?]string{finding.message}
+				descent_message(state, finding.primary, parts[:])
+				if state.last_published {state.messages[state.message_count - 1].code = finding.code}
+			}
+		}
+		return
+	}
 	span := state.tokens[start].span
 	if end > start {span.end = state.tokens[end - 1].span.end}
 	if !has_path {span.end = state.tokens[path_position].span.end}
-	before := state.message_count
 	if path_error == .Missing_Collection {
 		parts := [?]string{"Syntax Error: Expected a collection name"}
-		descent_message(state, span, parts[:])
+		descent_message(state, span, parts[:], deferred = deferred)
 	} else {
 		parts := [?]string{"Syntax Error: Invalid import path: '", invalid, "'"}
-		descent_message(state, span, parts[:])
+		descent_message(state, span, parts[:], deferred = deferred)
 	}
-	if deferred && state.message_count > before {state.messages[state.message_count - 1].code = "PAR149"}
 }

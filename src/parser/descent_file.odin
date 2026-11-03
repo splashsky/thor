@@ -14,7 +14,7 @@ descent_spelling :: proc(state: ^Descent, index: int) -> string {
 }
 
 @(private="package")
-descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, after: string) {
+descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, after: string, code := "PAR147") {
 	if state.halted || state.capacity_exceeded {return}
 	token := state.tokens[state.position]
 	if token.kind != expected {
@@ -27,7 +27,7 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 		}
 		parts := [?]string{"Syntax Error: Expected '", spelling, "' after ", after, ", got '", descent_token_text(state, state.position), "'"}
 		descent_message(state, point, parts[:])
-		if newline && !state.capacity_exceeded {state.messages[state.message_count - 1].code = "PAR148"}
+		if state.last_published {state.messages[state.message_count - 1].code = "PAR148" if newline else code}
 		if token.synthetic {descent_advance(state)}
 	}
 	descent_advance(state)
@@ -81,11 +81,10 @@ descent_import :: proc(state: ^Descent, in_procedure: bool) -> int {
 	if has_path {
 		path = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 		descent_advance(state)
+		origin := int(state.tokens[path_start].origin)
+		if origin < len(state.raw) && state.raw[origin].malformed {descent_literal_finding(state, path_start)}
 	} else {
 		descent_expect_after(state, .String, "string", "import")
-	}
-	if !in_procedure {
-		descent_import_path(state, start, path_start + int(has_path), path_start, has_path, state.when_depth > 0)
 	}
 	if in_procedure {
 		descent_error(state, name_position, "Syntax Error: Cannot use 'import' within a procedure. This must be done at the file scope")
@@ -98,6 +97,9 @@ descent_import :: proc(state: ^Descent, in_procedure: bool) -> int {
 	children := [?]int{name, region}
 	node := descent_node(state, .Import_Declaration, start, state.position, children[:])
 	descent_separator(state)
+	if !in_procedure && !state.halted {
+		descent_import_path(state, start, path_start + int(has_path), path_start, has_path, state.when_depth > 0)
+	}
 	return node
 }
 
@@ -263,7 +265,7 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		return descent_switch(state, file_scope, in_procedure)
 	case .File_Tag:
 		descent_error(state, start, "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line.")
-		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR141"}
+		if state.last_published {state.messages[state.message_count - 1].code = "PAR141"}
 		state.halted = true
 		return descent_node(state, .Invalid, start, state.position)
 	case .Kw_Else:
@@ -400,9 +402,8 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 @(private="package", require_results)
 descent_file :: proc(state: ^Descent) -> int {
 	first, last := 0, 0
-	header_start := state.message_count
 	invalid := -1
-	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded {
+	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded && !state.halted {
 		if state.tokens[state.position].kind == .File_Tag {
 			tag := descent_node(state, .File_Tag, state.position, state.position + 1)
 			descent_append(state, &first, &last, tag)
@@ -412,6 +413,7 @@ descent_file :: proc(state: ^Descent) -> int {
 		descent_advance(state)
 	}
 	if state.tokens[state.position].kind == .EOF {
+		header_start := state.message_count
 		if invalid >= 0 {
 			descent_error(state, invalid, "Syntax Error: Expected a package declaration at the beginning of the file")
 		} else if first != 0 {
@@ -422,22 +424,45 @@ descent_file :: proc(state: ^Descent) -> int {
 	}
 	if invalid >= 0 {
 		descent_error(state, invalid, "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration")
-		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR002"}
+		if state.last_published {state.messages[state.message_count - 1].code = "PAR002"}
 		return descent_list(state, .File, 0, len(state.tokens), first)
 	}
 	start := state.position
 	descent_advance(state)
 	name := 0
+	name_position := state.position
 	if state.tokens[state.position].kind == .Identifier {
 		if descent_spelling(state, state.position) == "_" {
 			descent_error(state, state.position, "Syntax Error: Invalid package name '_'")
-			if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR003"}
+			if state.last_published {state.messages[state.message_count - 1].code = "PAR003"}
 		}
 		name = descent_node(state, .Name, state.position, state.position + 1)
 	}
-	before_header_error := state.message_count
-	descent_expect_after(state, .Identifier, "identifier", "package")
-	if state.message_count > before_header_error {state.messages[state.message_count - 1].code = "PAR003"}
+	descent_expect_after(state, .Identifier, "identifier", "package", "PAR003")
+	if !state.halted && name != 0 && state.reserved_name != nil {
+		origin := int(state.tokens[name_position].origin)
+		if state.reserved_name(state.snapshot, state.raw[origin], state.allow_runtime) {
+			parts := [?]string{"Syntax Error: Use of reserved package name '", descent_spelling(state, name_position), "'"}
+			span := state.tokens[name_position].span
+			span.end = span.start
+			descent_message(state, span, parts[:])
+			if state.last_published {state.messages[state.message_count - 1].code = "PKGREF"}
+		}
+	}
+	if !state.halted && state.tag_findings != nil {
+		findings, selected, ok := state.tag_findings(state.tag_context, state.snapshot, state.raw, state.tokens, start)
+		if !ok {
+			state.allocation_failed = true
+		} else {
+			for finding in findings {
+				parts := [?]string{finding.message}
+				descent_message(state, finding.primary, parts[:])
+				if state.last_published {state.messages[state.message_count - 1].code = finding.code}
+				if state.halted || state.capacity_exceeded {break}
+			}
+			if !selected {state.halted = true}
+		}
+	}
 	children := [?]int{name}
 	clause := descent_node(state, .Package_Clause, start, state.position, children[:])
 	descent_append(state, &first, &last, clause)

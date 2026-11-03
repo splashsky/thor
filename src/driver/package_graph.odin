@@ -65,6 +65,7 @@ Package_Graph :: struct {
 	notes: [1]string,
 	tool_failure: bool,
 	tool_message: string,
+	budget: ^diagnostic.Budget,
 }
 
 @(private="package", require_results)
@@ -175,7 +176,8 @@ graph_directory_error :: proc(graph: ^Package_Graph, path: string) -> platform.F
 }
 
 @(private="package")
-graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, snapshot: source.Snapshot, parse_phase := true) {
+graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, snapshot: source.Snapshot, parse_phase := true, counted := false) {
+	if !counted && !diagnostic.budget_accept(graph.budget, message.severity) {return}
 	if graph.finding_count == max(int) || !grow_buffer(&graph.findings, graph.finding_count + 1, graph.allocator) {
 		graph.tool_failure = true
 		return
@@ -339,65 +341,116 @@ graph_import_finding :: proc(graph: ^Package_Graph, file_index, import_index: in
 }
 
 @(private="package")
-graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int) {
+Import_Context :: struct {
+	graph: ^Package_Graph,
+	package_index: int,
+	entries: []Import_Entry,
+	count: int,
+}
+
+@(private="package")
+Import_Entry :: struct {
+	start: u64,
+	target: string,
+	reported: bool,
+}
+
+@(private="package", require_results)
+graph_import_resolution :: proc(input: ^Import_Context, path: string, start, path_span: source.Span) -> (diagnostic.Message, bool, string, bool) {
+	graph := input.graph
+	if path == "base:builtin" || path == "base:intrinsics" {return {}, false, "", false}
+	imp := [1]Package_Import{Package_Import{path = path, path_span = path_span}}
+	resolutions: [1]Search_Resolution
+	messages: [1]diagnostic.Message
+	base_size := len(graph.packages[input.package_index].path)
+	for collection in graph.collections[:graph.collection_count] {base_size = max(base_size, len(collection.dir))}
+	if len(path) >= max(int) - base_size {return {}, false, "", true}
+	pool := make([]u8, base_size + len(path) + 1, graph.allocator)
+	if pool == nil {return {}, false, "", true}
+	defer delete(pool, graph.allocator)
+	result := resolve_imports(imp[:], 1, graph.packages[input.package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool)
+	if result.capacity_exceeded {return {}, false, "", true}
+	span := start
+	text := ""
+	target := ""
+	switch resolutions[0].kind {
+	case .Missing_Collection:
+		span.end = path_span.end
+		text = "Syntax Error: Expected a collection name"
+	case .Unknown_Collection:
+		colon := 0
+		for colon < len(path) && path[colon] != ':' {colon += 1}
+		span.end = path_span.end
+		text = graph_text(graph, []string{"Syntax Error: Unknown library collection: '", path[:colon], "'"})
+	case .Invalid:
+		span.end = path_span.end
+		text = graph_text(graph, []string{"Syntax Error: Invalid import path: '", resolutions[0].invalid_path, "'"})
+	case .Relative, .Collection:
+		error := graph_directory_error(graph, resolutions[0].identity)
+		if error == .Not_Found {
+			span.end = span.start
+			text = graph_text(graph, []string{"Syntax Error: Path does not exist: ", path})
+		} else if error != .None {
+			probe: [1]u8
+			_, read_error := graph.fs.read_file(resolutions[0].identity, probe[:])
+			if read_error == .None || read_error == .Too_Large {
+				span.end = span.start
+				text = graph_text(graph, []string{"Syntax Error: Expected a directory for a package, got a file: ", path})
+			} else {
+				return {}, false, "", true
+			}
+		} else {
+			target = graph_text(graph, []string{resolutions[0].identity})
+		}
+	}
+	if graph.tool_failure {return {}, false, "", true}
+	if text == "" {return {}, false, target, false}
+	return diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, true, "", false
+}
+
+@(private="package", require_results)
+graph_inline_import :: proc(ctx: rawptr, path: string, start, path_span: source.Span) -> (diagnostic.Message, bool, bool) {
+	input := (^Import_Context)(ctx)
+	finding, found, target, failed := graph_import_resolution(input, path, start, path_span)
+	if failed {return {}, false, true}
+	if input.count == max(int) || !grow_buffer(&input.entries, input.count + 1, input.graph.allocator) {return {}, false, true}
+	input.entries[input.count] = Import_Entry{start.start, target, found}
+	input.count += 1
+	return finding, found, false
+}
+
+@(private="package")
+graph_resolve_file :: proc(graph: ^Package_Graph, file_index: int, input: ^Import_Context) {
 	unit := &graph.files[file_index].unit
-	pool: []u8
-	defer if pool != nil {delete(pool, graph.allocator)}
 	for imp, import_index in unit.imports {
 		if graph.tool_failure {return}
 		if unit.has_parse_stop && imp.path_span.start >= unit.parse_stop {continue}
-		if imp.path == "base:builtin" || imp.path == "base:intrinsics" {continue}
-		input := [1]Package_Import{imp}
-		resolutions: [1]Search_Resolution
-		messages: [1]diagnostic.Message
-		base_size := len(graph.packages[package_index].path)
-		for collection in graph.collections[:graph.collection_count] {base_size = max(base_size, len(collection.dir))}
-		if len(imp.path) >= max(int) - base_size || !grow_buffer(&pool, base_size + len(imp.path) + 1, graph.allocator) {
-			graph.tool_failure = true
-			return
+		start := unit.import_starts[import_index]
+		lo, hi := 0, input.count
+		for lo < hi {
+			mid := lo + (hi - lo) / 2
+			if input.entries[mid].start < start.start {lo = mid + 1} else {hi = mid}
 		}
-		result := resolve_imports(input[:], 1, graph.packages[package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool)
-		if result.capacity_exceeded {graph.tool_failure = true; return}
-		resolution := resolutions[0]
-		switch resolution.kind {
-		case .Missing_Collection:
-			span := unit.import_starts[import_index]
-			span.end = imp.path_span.end
-			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = "Syntax Error: Expected a collection name"}, unit.snapshot)
-		case .Unknown_Collection:
-			colon := 0
-			for colon < len(imp.path) && imp.path[colon] != ':' {colon += 1}
-			span := unit.import_starts[import_index]
-			span.end = imp.path_span.end
-			text := graph_text(graph, []string{"Syntax Error: Unknown library collection: '", imp.path[:colon], "'"})
-			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, unit.snapshot)
-		case .Invalid:
-			span := unit.import_starts[import_index]
-			span.end = imp.path_span.end
-			text := graph_text(graph, []string{"Syntax Error: Invalid import path: '", resolution.invalid_path, "'"})
-			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, unit.snapshot)
-		case .Relative, .Collection:
-			error := graph_directory_error(graph, resolution.identity)
-			if error == .Not_Found {
-				graph_import_finding(graph, file_index, import_index, "Syntax Error: Path does not exist: ", "", false)
+		target_path := ""
+		if lo < input.count && input.entries[lo].start == start.start {
+			entry := input.entries[lo]
+			if entry.reported {continue}
+			target_path = entry.target
+		} else {
+			finding, found, resolved, failed := graph_import_resolution(input, imp.path, start, imp.path_span)
+			if failed {graph.tool_failure = true; return}
+			if found {
+				graph_add_finding(graph, finding, unit.snapshot)
 				continue
 			}
-			if error != .None {
-				probe: [1]u8
-				_, read_error := graph.fs.read_file(resolution.identity, probe[:])
-				if read_error == .None || read_error == .Too_Large {
-					graph_import_finding(graph, file_index, import_index, "Syntax Error: Expected a directory for a package, got a file: ", "", false)
-				} else {
-					graph.tool_failure = true
-				}
-				continue
-			}
-			target := graph_package(graph, resolution.identity)
-			if target < 0 {return}
-			if graph.link_count == max(int) || !grow_buffer(&graph.links, graph.link_count + 1, graph.allocator) {graph.tool_failure = true; return}
-			graph.links[graph.link_count] = Graph_Link{target, file_index, import_index}
-			graph.link_count += 1
+			target_path = resolved
 		}
+		if target_path == "" {continue}
+		target := graph_package(graph, target_path)
+		if target < 0 {return}
+		if graph.link_count == max(int) || !grow_buffer(&graph.links, graph.link_count + 1, graph.allocator) {graph.tool_failure = true; return}
+		graph.links[graph.link_count] = Graph_Link{target, file_index, import_index}
+		graph.link_count += 1
 	}
 }
 
@@ -499,16 +552,14 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 				graph.file_count += 1
 				item := &graph.files[file_index]
 				item.package_index = index
-				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = index == 0 && graph.root_files == 0)
+				import_context := Import_Context{graph = graph, package_index = index}
+				defer if import_context.entries != nil {delete(import_context.entries, graph.allocator)}
+				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context)
 				unit := &item.unit
 				if unit.tool_failure != "" {graph.tool_failure = true; break}
-				if unit.package_name == "builtin" || unit.package_name == "intrinsics" || unit.package_name == "runtime" && index != graph.runtime_index {
-					text := graph_text(graph, []string{"Syntax Error: Use of reserved package name '", unit.package_name, "'"})
-					graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = unit.package_name_span, message = text}, unit.snapshot)
-				}
 				if unit.excluded {
 					for message in unit.messages[:unit.finding_count] {
-						graph_add_finding(graph, message, unit.snapshot)
+						graph_add_finding(graph, message, unit.snapshot, counted = true)
 					}
 					continue
 				}
@@ -525,10 +576,12 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 					}
 				}
 				for message in unit.messages[:unit.finding_count] {
-					graph_add_finding(graph, message, unit.snapshot)
+					graph_add_finding(graph, message, unit.snapshot, counted = true)
 				}
-				graph_resolve_file(graph, index, file_index)
+				if graph.budget != nil && graph.budget.stopped {break}
+				graph_resolve_file(graph, file_index, &import_context)
 			}
+			if graph.budget != nil && graph.budget.stopped {break}
 			index += 1
 		}
 	}
@@ -539,6 +592,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 	if names != nil {delete(names, graph.allocator)}
 	if scratch != nil {delete(scratch, graph.allocator)}
 	if graph.tool_failure {return}
+	if graph.budget != nil && graph.budget.stopped {return}
 	for link in graph.links[:graph.link_count] {
 		pkg := graph.packages[link.package_index]
 		if pkg.root {continue}

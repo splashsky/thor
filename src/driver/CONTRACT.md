@@ -45,6 +45,14 @@ allocator; source file IDs are limited to nonzero 32-bit values. Retained string
 and notes have stable storage for the result lifetime. Per-package discovery
 grows its caller-owned buffers on demand. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.
+The optional positive error limit defaults to 36 findings. A shared budget counts
+parse findings in emission order across sequentially loaded files, before position
+sorting and same-position merging; warnings do not consume the limit. The first
+subsequent error stops publication. The parser receives token-indexed lexer
+findings and injected literal, package-name, tag, and import-resolution policies
+so their findings enter that same stream. Storage capacity is independent of the
+limit. JSON reports the number of retained, merged output records, including
+warnings.
 
 `validate_collections` applies the same root and collection-flag validation
 without reading source files. It borrows the injected filesystem, environment,
@@ -78,7 +86,11 @@ Formatted lexical diagnostic text is allocated by the driver and remains owned
 and immutable for the lifetime of the result.
 
 `compose_source_file` reads a named source through the injected `File_System`
-and then calls `compose_source`. It grows a caller-allocator byte buffer on
+and composes it using the same positive error limit as `compose_source`.
+When a build root is supplied, the injected environment and collection flags
+also configure import resolution relative to the file's directory; an empty
+build root leaves filesystem import resolution disabled. It grows a
+caller-allocator byte buffer on
 `Too_Large` and releases it after the result has copied the source. It borrows
 the capability and path only for the call. A missing read callback, invalid
 returned byte count, platform failure, or representable-size exhaustion returns
@@ -87,8 +99,8 @@ an empty result. Composition failures remain in the returned `Source_Result`,
 which the caller destroys normally. Cancellation is between calls; identical
 filesystem responses and inputs produce identical results.
 
-Expression composition retains lexer/normalizer findings, whole-file syntax
-findings, and literal value findings as separate obligations.
+Expression composition retains lexer/normalizer, whole-file syntax, and
+literal-value findings as one emission-ordered parse obligation.
 An expression leaf's normalized token refers to its authentic raw token through
 `origin`; literal decoding uses that raw token while the snapshot is alive.
 Decoded bytes/digits belong to distinct caller buffers, retained with source spans

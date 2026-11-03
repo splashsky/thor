@@ -124,7 +124,7 @@ package_composition_accepts_large_source :: proc(t: ^testing.T) {
 
 @(test)
 package_composition_discovers_many_files_and_findings :: proc(t: ^testing.T) {
-	result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, "/many", ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)
+	result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, "/many", ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator, 5000)
 	defer destroy_package_result(&result)
 	testing.expect(t, !result.tool_failure && result.has_errors)
 	testing.expect_value(t, result.root_files, 4100)

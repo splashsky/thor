@@ -15,7 +15,8 @@ is provided by `diagnostic`.
 - Inject the `platform` filesystem and environment into the driver package
   composition entry, together with the configured suffix, library root,
   host-default target and collection flags. File input is acquired by the
-  driver's source composition entry through the injected filesystem. The command
+  driver's source composition entry through the injected filesystem, with the
+  environment, library root and collection flags injected for import resolution. The command
   retains each owned result only through rendering and then destroys it.
   The `version` command touches neither capability.
 - Resolve the tool host's operating-system and architecture
@@ -52,6 +53,13 @@ is provided by `diagnostic`.
   numeric arithmetic wraps to 64 bits, and decimal exponents above 512 are
   invalid. Zero and signed-negative results emit the reference warning and continue. Missing,
   malformed, or repeated flags emit the reference flag error and fail.
+- `-max-error-count:<n>` (also `--max-error-count:<n>`) selects a positive
+  error limit, default 36. It accepts the same reference integer spellings and
+  64-bit arithmetic as `-thread-count`. Missing, malformed, repeated, and
+  nonpositive values emit the corresponding reference flag error and fail.
+  Findings are counted in emission order before sorting and merging; warnings
+  do not consume the limit. Text and JSON use the same retained records, and
+  JSON `error_count` counts those records after merging.
 - `-collection:name=path` configures a named collection relative to the
   process working directory, with reference flag validation in both directory
   and file modes.

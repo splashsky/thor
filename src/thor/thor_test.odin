@@ -31,7 +31,7 @@ thread_count_flags_follow_reference_integer_validation :: proc(t: ^testing.T) {
 		{"-0x1", false, false}, {"0x_", false, false}, {"1e-1", false, false},
 	}
 	for example in examples {
-		valid, positive := thread_integer(example.value)
+		valid, positive, _ := thread_integer(example.value)
 		testing.expect(t, valid == example.valid && (!valid || positive == example.positive), example.value)
 	}
 	parsed, error := parse_arguments([]string{"thor", "check", "input", "--thread-count:0"})

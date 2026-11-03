@@ -348,13 +348,12 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 			} else if tag_seen[index] {
 				parts := [?]string{"Syntax Error: Duplicate ", category, " tag '#", spelling, "'"}
 				descent_message(state, {point.file, point.start, point.start}, parts[:])
-				if !state.capacity_exceeded {tag_finding = state.message_count - 1}
+				if state.last_published {tag_finding = state.message_count - 1}
 			} else if spelling == "field_align" {
 				parts := [?]string{"Syntax Warning: #field_align has been deprecated in favour of #min_field_align"}
-				descent_message(state, {point.file, point.start, point.start}, parts[:])
-				if !state.capacity_exceeded {
+				descent_message(state, {point.file, point.start, point.start}, parts[:], .Warning)
+				if state.last_published {
 					tag_finding = state.message_count - 1
-					state.messages[tag_finding].severity = .Warning
 					state.messages[tag_finding].code = "PAR091"
 				}
 			}
@@ -370,10 +369,9 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 				if tag_finding < 0 {
 					point := state.tokens[state.nodes[name - 1].start].span
 					parts := [?]string{"Syntax Warning: #", spelling, " requires parentheses around the expression"}
-					descent_message(state, {point.file, point.start, point.start}, parts[:])
-					if !state.capacity_exceeded {
+					descent_message(state, {point.file, point.start, point.start}, parts[:], .Warning)
+					if state.last_published {
 						tag_finding = state.message_count - 1
-						state.messages[tag_finding].severity = .Warning
 						state.messages[tag_finding].code = "PAR090"
 					}
 				}

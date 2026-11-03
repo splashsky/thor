@@ -86,6 +86,9 @@ Arguments :: struct {
 	thread_seen: bool,
 	thread_warning: bool,
 	thread_value: string,
+	max_errors: int,
+	max_error_seen: bool,
+	max_error_value: string,
 	flags: []string,
 	collection_value: string,
 }
@@ -100,6 +103,10 @@ Argument_Error :: enum {
 	Thread_Missing,
 	Thread_Integer,
 	Thread_Duplicate,
+	Max_Error_Missing,
+	Max_Error_Integer,
+	Max_Error_Duplicate,
+	Max_Error_Nonpositive,
 	Collection_Missing,
 	Collection_Syntax,
 	Collection_Identifier,
@@ -107,12 +114,12 @@ Argument_Error :: enum {
 }
 
 @(private="package", require_results)
-thread_integer :: proc(value: string) -> (valid, positive: bool) {
-	if value == "" {return false, false}
+thread_integer :: proc(value: string) -> (valid, positive: bool, number_value: int) {
+	if value == "" {return false, false, 0}
 	i := 0
 	negative := value[0] == '-'
 	if negative {i += 1}
-	if i >= len(value) {return false, false}
+	if i >= len(value) {return false, false, 0}
 	base := 10
 	if i + 1 < len(value) && value[i] == '0' {
 		switch value[i + 1] {
@@ -123,7 +130,7 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 		case 'x': base = 16
 		}
 		if value[i + 1] == 'b' || value[i + 1] == 'o' || value[i + 1] == 'd' || value[i + 1] == 'z' || value[i + 1] == 'x' {
-			if negative {return false, false}
+			if negative {return false, false, 0}
 			i += 2
 		}
 	}
@@ -139,7 +146,7 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 			continue
 		}
 		if base == 10 && !exponent && (c == 'e' || c == 'E') {
-			if digits == 0 {return false, false}
+			if digits == 0 {return false, false, 0}
 			exponent = true
 			i += 1
 			if i < len(value) && value[i] == '+' {i += 1}
@@ -153,7 +160,7 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 		} else if c >= 'A' && c <= 'F' {
 			digit = int(c - 'A') + 10
 		}
-		if digit < 0 || digit >= base || exponent && digit >= 10 {return false, false}
+		if digit < 0 || digit >= base || exponent && digit >= 10 {return false, false, 0}
 		if exponent {
 			exponent_digits += 1
 			exponent_value = exponent_value * 10 + u64(digit)
@@ -163,10 +170,10 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 		}
 		i += 1
 	}
-	if digits == 0 || exponent && (exponent_digits == 0 || exponent_value > 512) {return false, false}
+	if digits == 0 || exponent && (exponent_digits == 0 || exponent_value > 512) {return false, false, 0}
 	for _ in 0..<int(exponent_value) {number *= 10}
 	if negative {number = 0 - number}
-	return true, number != 0 && number <= u64(max(i64))
+	return true, number != 0 && number <= u64(max(i64)), int(number)
 }
 
 // Parses process arguments including the program name. `thor check
@@ -192,8 +199,25 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	if len(args) < 3 {
 		return {}, .Missing_Path
 	}
-	parsed = Arguments{command = "check", path = args[2], flags = args[3:]}
+	parsed = Arguments{command = "check", path = args[2], flags = args[3:], max_errors = 36}
 	for flag in args[3:] {
+		max_prefix := ""
+		if len(flag) >= len("-max-error-count:") && flag[:len("-max-error-count:")] == "-max-error-count:" {
+			max_prefix = "-max-error-count:"
+		} else if len(flag) >= len("--max-error-count:") && flag[:len("--max-error-count:")] == "--max-error-count:" {
+			max_prefix = "--max-error-count:"
+		}
+		if max_prefix != "" || flag == "-max-error-count" || flag == "--max-error-count" {
+			if parsed.max_error_seen {return parsed, .Max_Error_Duplicate}
+			parsed.max_error_seen = true
+			if max_prefix == "" || len(flag) == len(max_prefix) {return parsed, .Max_Error_Missing}
+			parsed.max_error_value = flag[len(max_prefix):]
+			valid, positive, number := thread_integer(parsed.max_error_value)
+			if !valid {return parsed, .Max_Error_Integer}
+			if !positive {return parsed, .Max_Error_Nonpositive}
+			parsed.max_errors = number
+			continue
+		}
 		prefix := ""
 		if len(flag) >= len("-thread-count:") && flag[:len("-thread-count:")] == "-thread-count:" {
 			prefix = "-thread-count:"
@@ -205,7 +229,7 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 			parsed.thread_seen = true
 			if prefix == "" || len(flag) == len(prefix) {return parsed, .Thread_Missing}
 			parsed.thread_value = flag[len(prefix):]
-			valid, positive := thread_integer(parsed.thread_value)
+			valid, positive, _ := thread_integer(parsed.thread_value)
 			if !valid {return parsed, .Thread_Integer}
 			parsed.thread_warning = !positive
 			continue

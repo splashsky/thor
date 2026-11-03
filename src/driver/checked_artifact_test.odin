@@ -62,7 +62,7 @@ checked_artifact_handoff_preserves_ownership_and_failure_gates :: proc(t: ^testi
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		parsed, parsed_ok := create_parsed_unit(context.allocator)
 		if !testing.expect(t, parsed_ok) {parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue}
-		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.probe[:], current.digits[:], current.strings[:], parsed)
+		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.digits[:], current.strings[:], parsed)
 		if !testing.expect(t, discharged.api_ok && discharged.complete && !discharged.has_errors) {
 			destroy_parsed_unit(&parsed); parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue
 		}

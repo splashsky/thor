@@ -47,7 +47,25 @@ scratch through the supplied allocator, and releases it before returning.
 The decoder receives the snapshot, the original raw text token and a temporary
 byte buffer. It returns the decoded byte count and true when valid, including
 counts larger than the buffer; false denotes an invalid literal. It must not
-retain its arguments. The driver separately owns literal diagnostics.
+retain its arguments. Optional injected callbacks provide literal findings,
+reserved-name policy, import resolution findings, and build-tag findings and
+selection. Callback inputs and contexts are borrowed only during the call;
+returned findings and their backing text remain valid until the parser consumes
+them. The parser copies import and tag message text to the caller's text buffer.
+Callbacks must be safe to repeat after a failed capacity attempt. The parser
+does not itself perform I/O; the driver's import callback may use its injected
+platform capability. Target and package policy remain with the driver.
+
+The optional lexical finding array is indexed by the authenticated raw token
+records. The parser emits those findings as it reaches each raw token, literal
+findings when decoding the literal, and grammar and injected policy findings at
+their reference emission points. Conditional and foreign import-path findings
+are deferred until file declaration setup succeeds. An optional exclusively
+borrowed `diagnostic.Budget` counts this stream before output ordering; nil
+means unlimited. On any API or capacity failure the budget is restored to its
+entry value so the caller can retry. Successful publication stops at the first
+error beyond the limit. A build-tag callback can exclude the file after its
+header, suppressing body traversal while retaining already emitted findings.
 `File_Result` counts nodes and findings and records whether any finding is an
 error. Successful nodes cover the file in depth-first order. Findings borrow
 message and suggestion bytes from the caller's text buffer and note slices from
@@ -62,8 +80,8 @@ Continuation findings use `PAR001` at the byte after the backslash, including
 EOF. `PAR148` identifies a synthetic-newline finding whose displayed position
 is the preceding byte. Consumers preserve these positions when ordering and
 presenting findings.
-Input and output storage must remain immutable and alive during the call;
-cancellation is between calls. No I/O or target policy occurs here.
+Input and output storage must remain alive during the call and input storage
+must remain immutable; cancellation is between calls.
 
 The output includes a file root covering all tokens, including EOF, and retains
 declarations, statements, expressions, types, attributes, and all written

@@ -6,7 +6,9 @@
   whitespace/newlines, comments, file tags, a leading byte-order mark, invalid
   input, and EOF. Its enumerators describe syntax, not resolved meaning.
 - `Token` carries a kind, half-open source byte span, and `malformed` flag for a
-  lexeme that produced one or more lexical errors. No token owns source text.
+  lexeme that produced one or more lexical errors. Its diagnostic start and count
+  index the corresponding caller-owned diagnostic array in detection order.
+  No token owns source text or diagnostic storage.
 - `Token_Index`/`Token_Range` address one caller-owned token array. Index zero is
   valid; a half-open range end may equal the returned token count.
 - `Result` returns required/written token and diagnostic counts, dynamic diagnostic

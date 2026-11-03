@@ -23,7 +23,6 @@ Check_Bundle :: struct {
 	imports:       []Package_Import,
 	import_starts: []source.Span,
 	import_pool:   []u8,
-	tag_pool:      []u8,
 	package_name:  string,
 	package_span:  source.Span,
 	package_name_span: source.Span,
@@ -70,7 +69,6 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.imports != nil {delete(bundle.imports, bundle.allocator)}
 	if bundle.import_starts != nil {delete(bundle.import_starts, bundle.allocator)}
 	if bundle.import_pool != nil {delete(bundle.import_pool, bundle.allocator)}
-	if bundle.tag_pool != nil {delete(bundle.tag_pool, bundle.allocator)}
 	bundle^ = {}
 }
 
@@ -84,8 +82,32 @@ decode_parser_text :: proc(snapshot: source.Snapshot, token: lexer.Token, output
 	return decoded.byte_count, true
 }
 
+@(private="package")
+parser_literal_finding :: proc(snapshot: source.Snapshot, token: lexer.Token, lexical: []diagnostic.Message) -> (diagnostic.Message, bool) {
+	#partial switch token.kind {
+	case .Integer, .Float:
+		result, error := literal.measure_number(snapshot, token)
+		if error == .None && result.has_errors {return result.diagnostic, true}
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
+		result, error := literal.measure_text(snapshot, token)
+		if error == .None && result.has_errors {
+			for finding in lexical {
+				if finding.code == "LEX009" && finding.primary.start == token.span.start {return {}, false}
+			}
+			return result.diagnostic, true
+		}
+	}
+	return {}, false
+}
+
+@(private="package")
+parser_reserved_name :: proc(snapshot: source.Snapshot, token: lexer.Token, allow_runtime: bool) -> bool {
+	name, error := lexer.spelling(snapshot, token)
+	return error == .None && (name == "builtin" || name == "intrinsics" || name == "runtime" && !allow_runtime)
+}
+
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false) -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil) -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
 	snapshot, snapshot_error := source.create_snapshot(file_id, name, text, allocator)
 	if snapshot_error != .None {
@@ -182,8 +204,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	if bundle.parse_text == nil || bundle.parse_notes == nil {bundle.tool_failure = "allocate"; return bundle}
 	outlined: parser.File_Result
 	file_error: parser.Expression_Error
+	tag_context := Tag_Context{allocator = allocator, config = config, selection = {selected = true}}
+	defer free_tag_context(&tag_context)
 	for {
-		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator)
+		import_finding: parser.Import_Finding
+		if import_context != nil {
+			import_context.count = 0
+			import_finding = graph_inline_import
+		}
+		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator, messages[:lexical.diagnostic_count], parser_literal_finding, budget, parser_reserved_name, allow_runtime, import_finding, rawptr(import_context), inspect_tags, rawptr(&tag_context))
 		if file_error != .Insufficient_Buffers {break}
 		grown := false
 		switch outlined.exhausted {
@@ -204,7 +233,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		}
 	}
 	if file_error != .None {bundle.tool_failure = "parse"; return bundle}
+	copy(messages[:outlined.diagnostic_count], messages[outline_start:outline_start + outlined.diagnostic_count])
+	base, outline_start = 0, 0
 	discharge_base := base + outlined.diagnostic_count
+	if budget != nil && budget.stopped {
+		if !sort_source_findings(messages[:discharge_base], text, allocator) {bundle.tool_failure = "allocate"; return bundle}
+		bundle.finding_count = discharge_base
+		bundle.has_errors, bundle.parse_phase, bundle.complete = true, true, true
+		return bundle
+	}
 	extra := 16
 	for node in nodes[:outlined.node_count] {
 		#partial switch node.kind {
@@ -247,7 +284,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	}
 	if inspect_package {
 		file := Package_File{name, snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors}
-		added, inspected := inspect_file(&bundle, file, config, messages[discharge_base:])
+		added, inspected := inspect_file(&bundle, file, tag_context.selection, messages[discharge_base:])
 		if !inspected {
 			bundle.tool_failure = "package"
 			return bundle
@@ -255,19 +292,8 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		base += added
 		discharge_base += added
 		if bundle.excluded {
-			header_token := 0
-			for input[header_token].kind == .File_Tag {header_token += 1}
-			if input[header_token].kind == .Kw_Package {header_token += 1}
-			header_end := input[header_token].span.end
-			write := 0
-			for message, i in messages[:discharge_base] {
-				if i < outline_start && message.primary.start <= header_end || i >= outline_start && i < outline_start + outlined.diagnostic_count && (message.code == "PAR002" || message.code == "PAR003") || i >= outline_start + outlined.diagnostic_count {
-					messages[write] = message
-					write += 1
-				}
-			}
-			bundle.finding_count = write
-			bundle.has_errors = write > 0
+			bundle.finding_count = discharge_base
+			bundle.has_errors = discharge_base > 0
 			bundle.complete = true
 			return bundle
 		}
@@ -304,13 +330,13 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
 	parse_errors := outlined.has_errors || lexical.has_errors || normalized.has_errors
 	literal_owner := parsed if !parse_errors else nil
-	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, literal_owner, messages[:lexical.diagnostic_count])
+	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], digits, literals, literal_owner, messages[:discharge_base])
 	result.has_errors = result.has_errors || parse_errors
-	if !result.api_ok || result.capacity_exceeded || result.diagnostics > len(messages) - discharge_base {
+	if !result.api_ok || result.capacity_exceeded {
 		bundle.tool_failure = "parse"
 		return bundle
 	}
-	check_tail := discharge_base + result.diagnostics
+	check_tail := discharge_base
 	if inspect_package {
 		if bundle.has_parse_stop {
 			write := 0
@@ -358,7 +384,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	for message in messages[:base] {
 		if message.severity == .Error {bundle.has_errors = true}
 	}
-	for i in discharge_base + result.diagnostics..<check_tail {
+	for i in discharge_base..<check_tail {
 		if messages[i].severity == .Error {bundle.has_errors = true; break}
 	}
 	bundle.complete = result.complete && checking_complete

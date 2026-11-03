@@ -8,9 +8,17 @@ import "../source"
 import "../syntax"
 
 Text_Decoder :: proc(source.Snapshot, lexer.Token, []u8) -> (int, bool)
+Literal_Finding :: proc(source.Snapshot, lexer.Token, []diagnostic.Message) -> (diagnostic.Message, bool)
+Reserved_Name :: proc(source.Snapshot, lexer.Token, bool) -> bool
+Import_Finding :: proc(rawptr, string, source.Span, source.Span) -> (diagnostic.Message, bool, bool)
+Tag_Findings :: proc(rawptr, source.Snapshot, []lexer.Token, []Input_Token, int) -> ([]diagnostic.Message, bool, bool)
 
 @(require_results)
-parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, notes: []string, text: []u8, decode: Text_Decoder, allocator: mem.Allocator) -> (File_Result, Expression_Error) {
+parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, notes: []string, text: []u8, decode: Text_Decoder, allocator: mem.Allocator, lexical: []diagnostic.Message = nil, literal_finding: Literal_Finding = nil, budget: ^diagnostic.Budget = nil, reserved_name: Reserved_Name = nil, allow_runtime := false, import_finding: Import_Finding = nil, import_context: rawptr = nil, tag_findings: Tag_Findings = nil, tag_context: rawptr = nil) -> (File_Result, Expression_Error) {
+	initial_budget: diagnostic.Budget
+	if budget != nil {initial_budget = budget^}
+	success := false
+	defer if !success && budget != nil {budget^ = initial_budget}
 	validation := syntax.validate_tokens(snapshot, tokens)
 	if validation == .Invalid_Source {return {}, .Invalid_Source}
 	if validation != .None {return {}, .Invalid_Stream}
@@ -21,50 +29,39 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 		original := raw[int(token.origin)]
 		if !token.synthetic && (token.kind != original.kind || token.span != original.span) {return {}, .Invalid_Stream}
 	}
+	if literal_finding != nil {
+		next_finding := 0
+		for token in raw {
+			if token.diagnostic_start != next_finding || token.diagnostic_count < 0 ||
+			   token.diagnostic_count > len(lexical) - next_finding {return {}, .Invalid_Stream}
+			next_finding += token.diagnostic_count
+		}
+		if next_finding != len(lexical) {return {}, .Invalid_Stream}
+	}
 	if allocator.procedure == nil {return {}, .Invalid_Allocator}
-	if len(tokens) > max(int) / size_of(Descent_Node) || u64(len(tokens)) > u64(max(u32)) {return {}, .Too_Large}
+	if len(tokens) > max(int) / size_of(Descent_Node) || len(tokens) > max(int) / size_of(diagnostic.Message) ||
+	   u64(len(tokens)) > u64(max(u32)) {return {}, .Too_Large}
 	count := max(64, len(tokens))
 	nodes, node_error := make([]Descent_Node, count, allocator)
 	if node_error != nil || len(nodes) != count {return {}, .Allocation_Failed}
-	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, notes = notes, text = text, decode_text = decode, allocator = allocator}
+	deferred, deferred_error := make([]diagnostic.Message, len(tokens), allocator)
+	if deferred_error != nil || len(deferred) != len(tokens) {delete(nodes, allocator); return {}, .Allocation_Failed}
+	defer delete(deferred, allocator)
+	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, notes = notes, text = text, decode_text = decode, allocator = allocator, lexical = lexical, literal_finding = literal_finding, continuation = -1, budget = budget, deferred = deferred, reserved_name = reserved_name, allow_runtime = allow_runtime, import_finding = import_finding, import_context = import_context, tag_findings = tag_findings, tag_context = tag_context}
 	defer delete(state.nodes, allocator)
-	continuations := -1
-	for token, i in raw {
-		if token.kind == .Backslash {
-			if continuations < 0 {continuations = i}
-			continue
-		}
-		if token.kind == .Whitespace || token.kind == .Byte_Order_Mark || token.kind == .Newline {continue}
-		if continuations >= 0 {
-			position, _ := source.locate(snapshot, token.span.start)
-			for j in continuations..<i {
-				if raw[j].kind != .Backslash {continue}
-				previous, _ := source.locate(snapshot, raw[j].span.start)
-				if previous.line == position.line {
-					point := source.Span{raw[j].span.file, raw[j].span.end, raw[j].span.end}
-					parts := [?]string{"Syntax Error: Expected a newline after \\"}
-					descent_message(&state, point, parts[:])
-					if !state.capacity_exceeded {state.messages[state.message_count - 1].code = "PAR001"}
-				}
-			}
-			continuations = -1
+	descent_read_raw(&state, int(tokens[0].origin))
+	root := descent_file(&state)
+	if !state.halted {
+		for finding in state.deferred[:state.deferred_count] {
+			descent_publish(&state, finding)
+			if state.halted || state.capacity_exceeded {break}
 		}
 	}
-	root := descent_file(&state)
 	if state.allocation_failed {return {}, .Allocation_Failed}
 	if state.too_large {return {}, .Too_Large}
 	if state.capacity_exceeded {
 		if state.exhausted == .None {return {}, .Invalid_Source}
 		return {exhausted = state.exhausted}, .Insufficient_Buffers
-	}
-	if state.halted {
-		write := 0
-		for message in messages[:state.message_count] {
-			if message.code == "PAR149" {continue}
-			messages[write] = message
-			write += 1
-		}
-		state.message_count = write
 	}
 	if tokens[state.position].kind == .Kw_Package {
 		header_error := false
@@ -81,22 +78,33 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 			state.message_count = write
 		}
 	}
-	continuations = 0
+	continuations := 0
 	for message in messages[:state.message_count] {
-		if message.code != "PAR001" {break}
-		continuations += 1
+		if message.code == "PAR001" {continuations += 1}
 	}
-	write := continuations
-	for message in messages[continuations:state.message_count] {
-		low, high := 0, continuations
-		for low < high {
-			mid := low + (high - low) / 2
-			if messages[mid].primary.start < message.primary.start {low = mid + 1} else {high = mid}
+	points: []u64
+	if continuations > 0 {
+		points, _ = make([]u64, continuations, allocator)
+		if len(points) != continuations {return {}, .Allocation_Failed}
+		defer delete(points, allocator)
+		at := 0
+		for message in messages[:state.message_count] {
+			if message.code == "PAR001" {points[at] = message.primary.start; at += 1}
 		}
-		if low < continuations && messages[low].primary.start == message.primary.start &&
-		   message.primary.start < u64(len(view.text)) && message.code != "PAR148" {
-			continue
+	}
+	write := 0
+	for message in messages[:state.message_count] {
+		suppress := false
+		if continuations > 0 && len(message.code) >= 3 && message.code[:3] == "PAR" &&
+		   message.code != "PAR001" && message.code != "PAR148" && message.primary.start < u64(len(view.text)) {
+			low, high := 0, continuations
+			for low < high {
+				mid := low + (high - low) / 2
+				if points[mid] < message.primary.start {low = mid + 1} else {high = mid}
+			}
+			suppress = low < continuations && points[low] == message.primary.start
 		}
+		if suppress {continue}
 		messages[write] = message
 		write += 1
 	}
@@ -111,6 +119,7 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	for message in messages[:state.message_count] {
 		if message.severity == .Error {has_errors = true; break}
 	}
+	success = true
 	return {node_count = written, diagnostic_count = state.message_count, has_errors = has_errors, complete = true}, .None
 }
 

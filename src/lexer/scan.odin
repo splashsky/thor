@@ -386,6 +386,8 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 			kind = kind,
 			span = source.Span{state.file, u64(start), u64(state.position)},
 			malformed = state.result.diagnostic_count != before,
+			diagnostic_start = before,
+			diagnostic_count = state.result.diagnostic_count - before,
 		}
 	}
 	state.result.token_count += 1

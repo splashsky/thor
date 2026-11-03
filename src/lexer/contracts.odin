@@ -15,6 +15,7 @@ Token :: struct {
 	kind: Kind,
 	span: source.Span,
 	malformed: bool,
+	diagnostic_start, diagnostic_count: int,
 }
 
 Result :: struct {

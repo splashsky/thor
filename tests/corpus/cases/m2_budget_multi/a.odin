@@ -1,0 +1,26 @@
+package main
+a00 :: .defer
+a01 :: .defer
+a02 :: .defer
+a03 :: .defer
+a04 :: .defer
+a05 :: .defer
+a06 :: .defer
+a07 :: .defer
+a08 :: .defer
+a09 :: .defer
+a10 :: .defer
+a11 :: .defer
+a12 :: .defer
+a13 :: .defer
+a14 :: .defer
+a15 :: .defer
+a16 :: .defer
+a17 :: .defer
+a18 :: .defer
+a19 :: .defer
+a20 :: .defer
+a21 :: .defer
+a22 :: .defer
+a23 :: .defer
+a24 :: .defer

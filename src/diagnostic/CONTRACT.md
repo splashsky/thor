@@ -8,6 +8,9 @@ invalid messages, invalid source references, insufficient output capacity, and
 integer size overflow from success (`None`).
 `Reference_Record` pairs a message with its borrowed source snapshot and the
 reference EOF display convention.
+`Budget` tracks an emission-order error limit, the number of accepted errors,
+and whether the first error beyond that limit has stopped publication. Its
+limit is a positive `int`, measured in findings before sorting or merging.
 
 The producer owns every string and slice through sink consumption; consumers
 borrow them read-only and copy before retention. Codes are stable condition
@@ -27,6 +30,7 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 | --- | --- |
 | `validate` | Checks severity, code, nonempty main/note messages, and structural span rules without resolving snapshots; label text may be empty |
 | `compare` | Returns -1/0/1 by file input order, start byte, severity (error/warning/info), code, then emission sequence |
+| `budget_accept` | Accepts a finding severity in emission order, updating a borrowed budget; nil means unlimited |
 | `measure_text` | Validates message and resolves all source locations, returning exact UTF-8 output byte count or zero and an error |
 | `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
 | `reference_offset` | Returns the reference tokenizer's effective byte offset for a finding in the supplied source text |
@@ -37,6 +41,13 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 driver assigns unique emission sequences within each batch. Source-less findings
 sort before source findings. No pointer addresses or hash iteration affect order.
 The comparator does not mutate or sort the caller's collection.
+With a non-nil budget, errors increment `errors` until `limit` is reached.
+Warnings and information do not consume the limit and remain accepted until
+the next error sets `stopped`; afterward all severities are rejected. The caller
+supplies valid severities and a valid initial budget, owns its exclusive mutable
+access, and may copy it to roll back a failed producer call. The operation
+allocates nothing, performs no I/O, and is deterministic; cancellation is
+between calls.
 
 The text format is `name(line:column): severity [code]: message` followed by a
 newline. Driver findings omit the location. Labels follow on indented lines with

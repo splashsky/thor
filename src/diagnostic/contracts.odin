@@ -8,6 +8,26 @@ Severity :: enum {
 	Info,
 }
 
+Budget :: struct {
+	limit: int,
+	errors: int,
+	stopped: bool,
+}
+
+@(require_results)
+budget_accept :: proc(budget: ^Budget, severity: Severity) -> bool {
+	if budget == nil {return true}
+	if budget.stopped {return false}
+	if severity == .Error {
+		if budget.errors >= budget.limit {
+			budget.stopped = true
+			return false
+		}
+		budget.errors += 1
+	}
+	return true
+}
+
 Label :: struct {
 	span: source.Span,
 	message: string,

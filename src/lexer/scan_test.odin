@@ -194,6 +194,23 @@ bit_pattern_diagnostic_counts_digits_and_points_after_token :: proc(t: ^testing.
 }
 
 @(test)
+lexical_findings_are_indexed_by_their_token :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "\"\\z\" \"\\q\"", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens: [4]Token
+	messages: [2]diagnostic.Message
+	result, scan_error := scan(snapshot, tokens[:], messages[:])
+	if !testing.expect_value(t, scan_error, Error.None) || !testing.expect_value(t, result.diagnostic_count, 2) {return}
+	testing.expect_value(t, tokens[0].diagnostic_start, 0)
+	testing.expect_value(t, tokens[0].diagnostic_count, 1)
+	testing.expect_value(t, tokens[1].diagnostic_start, 1)
+	testing.expect_value(t, tokens[1].diagnostic_count, 0)
+	testing.expect_value(t, tokens[2].diagnostic_start, 1)
+	testing.expect_value(t, tokens[2].diagnostic_count, 1)
+}
+
+@(test)
 encoding_errors_are_detected_inside_comments_and_strings :: proc(t: ^testing.T) {
 	expected := [?]Kind{.Line_Comment, .Newline, .String, .Invalid, .Invalid, .EOF}
 	codes := [?]string{"LEX001", "LEX002", "LEX003", "LEX011"}

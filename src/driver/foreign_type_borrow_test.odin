@@ -120,13 +120,13 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		parsed, parsed_ok := create_parsed_unit(context.allocator)
 		if !testing.expect(t, parsed_ok) {parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue}
-		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.probe[:], current.digits[:], current.strings[:], parsed)
+		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.digits[:], current.strings[:], parsed)
 		if !testing.expect(t, discharged.api_ok && discharged.complete && !discharged.has_errors) {
 			destroy_parsed_unit(&parsed); parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue
 		}
 		baseline := check_unit(snapshot, tokens, raw, current.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, old.nodes[:], old.digits[:], old.strings[:], old.messages[:], old.labels[:], old.notes[:], old.pool[:])
 		result := check_unit(snapshot, tokens, raw, current.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, current.nodes[:], current.digits[:], current.strings[:], current.messages[:], current.labels[:], current.notes[:], current.pool[:], parsed)
-		if discharged.diagnostics == 0 {testing.expect(t, baseline.declarations >= 2, text)}
+		testing.expect(t, baseline.declarations >= 2, text)
 		testing.expect_value(t, result.error, baseline.error)
 		testing.expect_value(t, result.declarations, baseline.declarations)
 		testing.expect_value(t, result.checked, baseline.checked)
@@ -149,7 +149,7 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 			file_owner, file_ok := create_parsed_unit(context.allocator)
 			if testing.expect(t, file_ok) {
 				file_case: check_case
-				unit := unit_file(snapshot, tokens, raw, file_nodes[:file.node_count], current.probe[:], file_case.digits[:], file_case.strings[:], file_owner)
+				unit := unit_file(snapshot, tokens, raw, file_nodes[:file.node_count], file_case.digits[:], file_case.strings[:], file_owner)
 				if testing.expect(t, unit.api_ok && unit.complete && !unit.has_errors, text) {
 					checked := check_unit(snapshot, tokens, raw, file_nodes[:file.node_count], file, workspace, default_check_description(), context.allocator, file_case.nodes[:], file_case.digits[:], file_case.strings[:], file_case.messages[:], file_case.labels[:], file_case.notes[:], file_case.pool[:], file_owner)
 					testing.expect(t, checked.error == baseline.error, text)

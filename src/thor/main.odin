@@ -38,6 +38,20 @@ run :: proc(args: []string) -> int {
 		case .Thread_Duplicate:
 			os.write_string(os.stderr, "Previous flag set: 'thread-count'\n")
 			return EXIT_FAILURE
+		case .Max_Error_Missing:
+			os.write_string(os.stderr, "Flag missing for 'max-error-count'\n")
+			return EXIT_FAILURE
+		case .Max_Error_Integer:
+			os.write_string(os.stderr, "max-error-count expected an integer, got ")
+			os.write_string(os.stderr, parsed.max_error_value)
+			os.write_string(os.stderr, "\n")
+			return EXIT_FAILURE
+		case .Max_Error_Duplicate:
+			os.write_string(os.stderr, "Previous flag set: 'max-error-count'\n")
+			return EXIT_FAILURE
+		case .Max_Error_Nonpositive:
+			os.write_string(os.stderr, "-max-error-count must be greater than 0")
+			return EXIT_FAILURE
 		case .Collection_Missing:
 			os.write_string(os.stderr, "Flag missing for 'collection'\n")
 			return EXIT_FAILURE
@@ -84,7 +98,7 @@ run :: proc(args: []string) -> int {
 		return EXIT_FAILURE
 	}
 	host_os, host_arch := host_build_words()
-	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch})
+	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch}, error_limit = parsed.max_errors, environment = platform.default_environment(), build_root = LIBRARY_ROOT, flags = parsed.flags)
 	defer driver.destroy_source_result(&bundle)
 	if read_error != .None {
 		message := "thor: out of memory reading input\n" if read_error == .Out_Of_Memory else "thor: cannot read input\n"
@@ -118,7 +132,7 @@ run :: proc(args: []string) -> int {
 @(private="package", require_results)
 run_directory :: proc(parsed: Arguments, fs: platform.File_System, environment: platform.Environment) -> int {
 	host_os, host_arch := host_build_words()
-	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator)
+	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator, parsed.max_errors)
 	defer driver.destroy_package_result(&result)
 	if result.tool_failure {
 		os.write_string(os.stderr, result.tool_message if result.tool_message != "" else "thor: check pipeline failed\n")

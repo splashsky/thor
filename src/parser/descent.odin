@@ -25,6 +25,18 @@ Descent :: struct {
 	tokens: []Input_Token,
 	raw: []lexer.Token,
 	decode_text: proc(source.Snapshot, lexer.Token, []u8) -> (int, bool),
+	literal_finding: Literal_Finding,
+	reserved_name: Reserved_Name,
+	allow_runtime: bool,
+	import_finding: Import_Finding,
+	import_context: rawptr,
+	tag_findings: Tag_Findings,
+	tag_context: rawptr,
+	lexical: []diagnostic.Message,
+	raw_cursor, continuation: int,
+	budget: ^diagnostic.Budget,
+	deferred: []diagnostic.Message,
+	deferred_count: int,
 	position, previous: int,
 	messages: []diagnostic.Message,
 	message_count: int,
@@ -37,8 +49,67 @@ Descent :: struct {
 	node_count, expression_level, when_depth: int,
 	fix_position, fix_count: int,
 	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
+	last_published: bool,
 	allocation_failed, too_large: bool,
 	exhausted: File_Buffer,
+}
+
+@(private="package")
+descent_publish :: proc(state: ^Descent, message: diagnostic.Message) {
+	state.last_published = false
+	if state.capacity_exceeded {return}
+	if state.message_count >= len(state.messages) {
+		state.capacity_exceeded = true
+		state.exhausted = .Messages
+		return
+	}
+	if !diagnostic.budget_accept(state.budget, message.severity) {
+		state.halted = true
+		return
+	}
+	state.messages[state.message_count] = message
+	state.message_count += 1
+	state.last_published = true
+}
+
+@(private="package")
+descent_read_raw :: proc(state: ^Descent, end: int) {
+	for state.raw_cursor <= end && state.raw_cursor < len(state.raw) && !state.capacity_exceeded && !state.halted {
+		i := state.raw_cursor
+		token := state.raw[i]
+		if token.kind == .Backslash {
+			if state.continuation < 0 {state.continuation = i}
+		} else if token.kind != .Whitespace && token.kind != .Byte_Order_Mark && token.kind != .Newline && state.continuation >= 0 {
+			position, _ := source.locate(state.snapshot, token.span.start)
+			for j in state.continuation..<i {
+				if state.raw[j].kind != .Backslash {continue}
+				previous, _ := source.locate(state.snapshot, state.raw[j].span.start)
+				if previous.line == position.line {
+					point := source.Span{token.span.file, state.raw[j].span.end, state.raw[j].span.end}
+					parts := [?]string{"Syntax Error: Expected a newline after \\"}
+					descent_message(state, point, parts[:])
+					if state.last_published {state.messages[state.message_count - 1].code = "PAR001"}
+				}
+			}
+			state.continuation = -1
+		}
+		if token.diagnostic_start >= 0 && token.diagnostic_count >= 0 &&
+		   token.diagnostic_start <= len(state.lexical) && token.diagnostic_count <= len(state.lexical) - token.diagnostic_start {
+			for finding in state.lexical[token.diagnostic_start:token.diagnostic_start + token.diagnostic_count] {
+				descent_publish(state, finding)
+			}
+		}
+		state.raw_cursor += 1
+	}
+}
+
+@(private="package")
+descent_literal_finding :: proc(state: ^Descent, position: int) {
+	if state.literal_finding == nil || position < 0 || position >= len(state.tokens) {return}
+	origin := int(state.tokens[position].origin)
+	if origin < 0 || origin >= len(state.raw) {return}
+	finding, found := state.literal_finding(state.snapshot, state.raw[origin], state.lexical)
+	if found {descent_publish(state, finding)}
 }
 
 @(private="package", require_results)
@@ -60,9 +131,10 @@ descent_token_text :: proc(state: ^Descent, index: int) -> string {
 }
 
 @(private="package")
-descent_message :: proc(state: ^Descent, point: source.Span, parts: []string) {
+descent_message :: proc(state: ^Descent, point: source.Span, parts: []string, severity := diagnostic.Severity.Error, deferred := false) {
+	state.last_published = false
 	if state.capacity_exceeded {return}
-	if state.message_count >= len(state.messages) {
+	if !deferred && state.message_count >= len(state.messages) {
 		state.capacity_exceeded = true
 		state.exhausted = .Messages
 		return
@@ -78,18 +150,24 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string) {
 	}
 	start := state.text_count
 	for part in parts {state.text_count += copy(state.text[state.text_count:], part)}
-	state.messages[state.message_count] = diagnostic.Message{
-		code = "PAR147",
-		severity = .Error,
+	message := diagnostic.Message{
+		code = "PAR149" if deferred else "PAR147",
+		severity = severity,
 		primary = point,
 		message = string(state.text[start:state.text_count]),
 	}
-	state.message_count += 1
+	if deferred && state.deferred != nil {
+		if state.deferred_count >= len(state.deferred) {state.too_large = true; return}
+		state.deferred[state.deferred_count] = message
+		state.deferred_count += 1
+	} else {
+		descent_publish(state, message)
+	}
 }
 
 @(private="package")
 descent_note :: proc(state: ^Descent, parts: []string) {
-	if state.capacity_exceeded {return}
+	if state.capacity_exceeded || !state.last_published {return}
 	if state.note_count >= len(state.notes) {
 		state.capacity_exceeded = true
 		state.exhausted = .Notes
@@ -115,9 +193,11 @@ descent_note :: proc(state: ^Descent, parts: []string) {
 descent_advance :: proc(state: ^Descent) {
 	state.previous = state.position
 	if state.tokens[state.position].kind != .EOF {state.position += 1}
+	if len(state.raw) > 0 {descent_read_raw(state, int(state.tokens[state.position].origin))}
 	for state.expression_level > 0 && state.tokens[state.position].synthetic {
 		state.previous = state.position
 		state.position += 1
+		if len(state.raw) > 0 {descent_read_raw(state, int(state.tokens[state.position].origin))}
 	}
 }
 
@@ -573,6 +653,7 @@ descent_operand :: proc(state: ^Descent, lhs := false) -> int {
 	}
 	if expression_literal(kind) || kind == .Identifier || kind == .Kw_Context || kind == .Kw_Typeid {
 		descent_advance(state)
+		if expression_literal(kind) {descent_literal_finding(state, start)}
 		node_kind := syntax.Kind.Literal_Expression if expression_literal(kind) else syntax.Kind.Identifier_Expression
 		leaf := descent_node(state, node_kind, start, start + 1)
 		return descent_postfix(state, leaf, lhs)

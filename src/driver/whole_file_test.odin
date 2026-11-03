@@ -6,6 +6,36 @@ import "core:mem"
 import "core:testing"
 
 @(test)
+whole_file_budget_uses_emission_order :: proc(t: ^testing.T) {
+	budget := diagnostic.Budget{limit = 2}
+	text := "package main\na :: .defer\nx :: \"\\z\"\nb :: .defer\n"
+	bundle := check_text("input", text, context.allocator, Build_Config{"windows", "amd64"}, budget = &budget)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect(t, budget.stopped && budget.errors == 2)
+	if testing.expect_value(t, bundle.finding_count, 2) {
+		testing.expect_value(t, bundle.messages[0].code, "PAR147")
+		testing.expect_value(t, bundle.messages[1].code, "LEX007")
+	}
+}
+
+@(test)
+whole_file_budget_is_restored_on_buffer_retry :: proc(t: ^testing.T) {
+	header, line := "package main\n", "bad :: .defer\n"
+	text := make([]u8, len(header) + 100 * len(line), context.allocator)
+	defer delete(text, context.allocator)
+	copy(text, header)
+	for i in 0..<100 {copy(text[len(header) + i * len(line):], line)}
+	budget := diagnostic.Budget{limit = 80}
+	bundle := check_text("input", string(text), context.allocator, Build_Config{"windows", "amd64"}, budget = &budget)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 80)
+	testing.expect_value(t, budget.errors, 80)
+	testing.expect(t, budget.stopped)
+}
+
+@(test)
 whole_file_reports_many_findings_without_buffer_failure :: proc(t: ^testing.T) {
 	header := "package main\n"
 	line := "bad :: )\n"
@@ -46,9 +76,8 @@ whole_file_validation_without_retaining_a_unit :: proc(t: ^testing.T) {
 	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
 	if !testing.expect(t, len(nodes) > 0) {return}
-	messages: [16]diagnostic.Message
 	digits, literals: [128]u8
-	result := unit_file(bundle.snapshot, bundle.front_input[:bundle.front_input_count], bundle.front_raw[:bundle.front_raw_count], nodes, messages[:], digits[:], literals[:], nil)
+	result := unit_file(bundle.snapshot, bundle.front_input[:bundle.front_input_count], bundle.front_raw[:bundle.front_raw_count], nodes, digits[:], literals[:], nil)
 	testing.expect(t, result.api_ok && result.complete && !result.has_errors)
 	testing.expect_value(t, result.literals_decoded, 1)
 }
@@ -65,9 +94,8 @@ whole_file_literal_capacity_and_owner_identity :: proc(t: ^testing.T) {
 	defer delete(copied, context.allocator)
 	copy(copied, tokens)
 	testing.expect(t, !parsed_unit_matches(bundle.front_parsed, bundle.snapshot, copied))
-	messages: [8]diagnostic.Message
 	text: [16]u8
-	short := unit_file(bundle.snapshot, tokens, bundle.front_raw[:bundle.front_raw_count], nodes, messages[:], nil, text[:], nil)
+	short := unit_file(bundle.snapshot, tokens, bundle.front_raw[:bundle.front_raw_count], nodes, nil, text[:], nil)
 	testing.expect(t, short.capacity_exceeded && !short.complete)
 	owner, ok := create_parsed_unit(mem.Allocator{})
 	testing.expect(t, !ok && owner == nil)
