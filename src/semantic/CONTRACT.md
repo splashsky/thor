@@ -890,9 +890,13 @@ diagnostic, because the reference can also report a builtin-domain diagnostic.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file
-context, with their cached exact values. A resolved type name produces a type
-operand using `retained_resolve_type`. Every successful identifier has use-site
-provenance; unknown or unsupported entities fail closed. The blank identifier as a value records the SEM025
+context, with their cached exact values. Registered lexical variables and
+parameters use `retained_lexical_operand`, preserving its addressing mode and
+shadowing rules; unregistered bindings remain uncovered. Usage tracking and
+parameter write/address diagnostics remain the caller's obligations. A
+resolved type name produces a type operand using `retained_resolve_type`.
+Every successful identifier has use-site provenance; unknown or unsupported
+entities fail closed. The blank identifier as a value records the SEM025
 finding and returns an invalid operand. Without a diagnostic sink, that
 finding instead fails closed as an uncovered construct. Parentheses preserve
 the child's operand and contextual input while changing provenance to their
@@ -902,6 +906,19 @@ exact values and artifact-owned untyped identities; contextual hints do not
 by themselves convert the literal. If creating its type fails, a decoded value
 may remain owned by the checker until destruction. Undefined literals report
 an uncovered construct through expression dispatch.
+
+The implicit `context` operand uses the caller's explicit availability and
+enclosing procedure signature; unknown availability fails closed. Outside a
+procedure it records the reference error and returns an invalid operand. In a
+procedure it resolves the runtime `Context` identity from the injected runtime
+scope and returns a context operand; unavailable context additionally records
+the reference error while retaining that operand for recovery. A missing
+runtime type or a required but absent diagnostic sink fails closed. The
+statement checker must establish availability before checking a `context`
+assignment's left side, including parenthesized forms. The
+package-private `retained_expr_context` borrows the validated input and node for
+the call, retains no input storage, and propagates runtime lookup and diagnostic
+recording failures.
 
 Package selectors with an identifier import base and `.` look up only direct
 members of the imported package. Exported, registered constants use declaration
@@ -920,11 +937,12 @@ It appends through the artifact's retention API and propagates allocation and
 other recording errors. A zero owner is a no-op. These records are partial
 evidence, not a complete reachability graph.
 
-Field selectors also support value and variable operands of retained struct
-types and pointers to them. They resolve non-private variable fields,
+Field selectors also support value, variable and context operands of retained
+struct types and pointers to them. They resolve non-private variable fields,
 including members promoted through `using` structs, pointers and arrays.
 Selecting through a pointer at any step or from a variable produces a
-variable; selecting from another value produces a value. The selected symbol
+variable; direct selection from a context preserves context addressing, and
+selecting from another value produces a value. The selected symbol
 and field type belong to the artifact, and provenance is the outer selector.
 The lookup path is allocated from input scratch and released before return;
 it is not retained in the operand.
@@ -953,15 +971,16 @@ without a result-type hint. A resolved builtin
 operand is routed by its stored ID to `check_retained_builtin` with the original
 call input; argument checking belongs to that builtin. An invalid callee fails
 closed because argument checking can add reference recovery diagnostics. A
-value or variable with a retained, non-variadic contextless or C procedure type
-can be called with the exact number of positional and named arguments and zero
-or one results. Named arguments follow positional arguments, name distinct
+value or variable with a retained, non-variadic contextless, C or Odin
+procedure type can be called with the exact number of positional and named
+arguments and zero or one results. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion.
 The result is a value of the sole result type, or no-value for a void procedure.
 Arity mismatches, invalid or spread arguments, unsupported conversions,
-polymorphism and multiple results fail closed. Odin-convention calls also fail
-closed until the caller's context availability is explicit. This expression
+polymorphism and multiple results fail closed. Odin-convention calls require
+proven available context and a resolved injected runtime `Context` type;
+unknown or unavailable context fails closed. This expression
 result alone does not establish call effects, dependencies or liveness roots.
 
 Index and slice dispatch checks constant strings with constant, representable

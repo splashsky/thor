@@ -60,6 +60,44 @@
       "diagnostic_contains": "Redeclaration of 'b' in this scope"
     },
     {
+      "id": "m3expr_context",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_context",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_context_missing",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_context_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'context' has not been defined within this scope",
+      "diagnostic_position": {"offset": 54, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_context_global",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_context_global",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'context' is only allowed within procedures",
+      "diagnostic_position": {"offset": 18, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_lexical_read",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_lexical_read",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_attributed_cycle",
       "category": "checker_constants",
       "path": "cases/m3decl_attributed_cycle",

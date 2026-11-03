@@ -36,6 +36,14 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if base.kind != .Identifier_Expression {
 		return retained_struct_selector(input, report, node, base_id, member_name)
 	}
+	if u64(base.tokens.end) == u64(base.tokens.start) + 1 {
+		base_token, base_token_error := syntax.token(input.tree, base.tokens.start)
+		if base_token_error != .None {return {}, .Invalid_Value}
+		if base_token.kind == .Kw_Context {
+			if base_token.span != base.span {return {}, .Invalid_Value}
+			return retained_struct_selector(input, report, node, base_id, member_name)
+		}
+	}
 	base_name := view.text[int(base.span.start):int(base.span.end)]
 	import_symbol, lookup_error := lookup_name(data.artifact, input.scope, base_name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}

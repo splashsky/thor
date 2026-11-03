@@ -13,7 +13,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if base.mode == .Type && base.type != 0 {
 		return retained_enum_selector(input, report, node, base.type, member_name)
 	}
-	if (base.mode != .Value && base.mode != .Variable) || base.type == 0 {
+	if (base.mode != .Value && base.mode != .Variable && base.mode != .Context) || base.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -48,5 +48,6 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if field_error != .None {return {}, field_error}
 	mode := Addressing_Mode.Value
 	if selected.indirect || base.mode == .Variable {mode = .Variable}
+	if !selected.indirect && base.mode == .Context {mode = .Context}
 	return {mode = mode, type = field.type, symbol = selected.field, provenance = {input.node, node.span}}, .None
 }

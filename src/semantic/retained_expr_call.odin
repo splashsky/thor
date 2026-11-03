@@ -62,7 +62,12 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if artifact_error != .None {return {}, artifact_error}
 	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)
 	if !convention_ok {return {}, .Invalid_Value}
-	if convention != "contextless" && convention != "cdecl" {
+	if convention == "" {
+		if input.context_availability != .Available {return retained_expr_uncovered(input, report)}
+		_, runtime_error := retained_runtime_type(input, .Context)
+		if runtime_error == .Unresolved {return retained_expr_uncovered(input, report)}
+		if runtime_error != .None {return {}, runtime_error}
+	} else if convention != "contextless" && convention != "cdecl" {
 		return retained_expr_uncovered(input, report)
 	}
 	parameter_count, result_count := 0, 0

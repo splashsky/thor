@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "../syntax"
 
 @(private="package")
 retained_reference_dependency :: proc(input: Retained_Check_Input, symbol: Symbol_ID, span: source.Span) -> Error {
@@ -19,6 +20,14 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
 		return {}, .Invalid_Value
+	}
+	if u64(node.tokens.end) == u64(node.tokens.start) + 1 {
+		token, token_error := syntax.token(input.tree, node.tokens.start)
+		if token_error != .None {return {}, .Invalid_Value}
+		if token.kind == .Kw_Context {
+			if token.span != node.span {return {}, .Invalid_Value}
+			return retained_expr_context(input, report, node)
+		}
 	}
 	name := view.text[int(node.span.start):int(node.span.end)]
 	if name == "_" {
@@ -41,6 +50,17 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if universe_error != .Unresolved {return {}, universe_error}
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
+	if kind == .Variable {
+		binding, binding_error := retained_lexical_operand(input.checker, input.scope, symbol)
+		if binding_error == .None {
+			if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+				return {}, dependency_error
+			}
+			binding.provenance = {input.node, node.span}
+			return binding, .None
+		}
+		if binding_error != .Unresolved {return {}, binding_error}
+	}
 	if kind == .Type_Name {
 		type, type_error := retained_resolve_type(input, report)
 		if type_error != .None {return {}, type_error}
