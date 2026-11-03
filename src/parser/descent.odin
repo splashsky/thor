@@ -551,7 +551,7 @@ descent_operand :: proc(state: ^Descent, lhs := false) -> int {
 		descent_expect(state, .Identifier, "identifier")
 		children := [?]int{operator, name}
 		selection := descent_node(state, .Implicit_Selector_Expression, start, state.position, children[:])
-		return descent_postfix(state, selection, lhs)
+		return selection
 	}
 	if state.allow_empty_operand {return 0}
 	token := state.tokens[start]

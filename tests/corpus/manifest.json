@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_implicit_selector_postfix",
+      "category": "package_loading",
+      "path": "cases/recursive_implicit_selector_postfix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected ';', got ."
+    },
+    {
       "id": "recursive_selector_ident_recovery",
       "category": "package_loading",
       "path": "cases/recursive_selector_ident_recovery",
