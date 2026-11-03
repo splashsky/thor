@@ -2080,7 +2080,8 @@ render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Alloc
 // and unreadable names fail closed to the caller's fallback.
 // Scratch owns the rendered text for the call.
 @(private="package", require_results)
-render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth := 0) -> (string, bool) {
+	if depth > 32 {return "", false}
 	info, info_error := type_info(artifact, id)
 	if info_error != .None || info.kind != .Bit_Set {
 		return "", false
@@ -2092,7 +2093,7 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 		if lower == "" || upper == "" {return "", false}
 		backing := ""
 		if info.elem_b != 0 {
-			backed, backed_ok := render_deref_type(artifact, info.elem_b, description, scratch)
+			backed, backed_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
 			if !backed_ok {return "", false}
 			backing = backed
 		}
@@ -2118,7 +2119,7 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 	element: string
 	element_ok: bool
 	if info.retained_bit_set {
-		element, element_ok = render_member_type(artifact, info.elem_a, description, scratch)
+		element, element_ok = render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
 	} else {
 		element, element_ok = render_member_nominal(artifact, info.elem_a, scratch)
 	}
@@ -2127,7 +2128,13 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 	}
 	backing := ""
 	if info.elem_b != 0 {
-		backed, backed_ok := render_deref_type(artifact, info.elem_b, description, scratch)
+		backed: string
+		backed_ok: bool
+		if info.retained_bit_set {
+			backed, backed_ok = render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
+		} else {
+			backed, backed_ok = render_deref_type(artifact, info.elem_b, description, scratch)
+		}
 		if !backed_ok {
 			return "", false
 		}
@@ -2823,7 +2830,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		copy(out[1:], name)
 		return string(out), true
 	case .Bit_Set:
-		return render_bit_set_source(artifact, canonical, description, scratch)
+		return render_bit_set_source(artifact, canonical, description, scratch, depth + 1)
 	case .Invalid, .Void, .Alias:
 		return "", false
 	}

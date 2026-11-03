@@ -81,6 +81,11 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 		testing.expect(t, ok)
 		testing.expect_value(t, spelling, example.spelling)
 	}
+	data := (^Artifact_Data)(artifact)
+	data.types[int(negative_set) - 1].elem_b = negative_set
+	_, recursive_ok := render_member_type(artifact, negative_set, description, scratch)
+	testing.expect(t, !recursive_ok)
+	data.types[int(negative_set) - 1].elem_b = 0
 	packed_members, _ := artifact_scope(artifact, 0, .Block)
 	_, _ = artifact_symbol(artifact, "x", packed_members, .Variable, integer, false, {})
 	packed, _ := retained_struct_type(artifact, packed_members, true)
