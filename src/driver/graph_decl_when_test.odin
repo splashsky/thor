@@ -7,7 +7,7 @@ import "core:testing"
 // Reference: m3decl_when_active.
 @(test)
 retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
-	text := "package p\nwhen FLAG {\n  a :: later\n  when CHECK { c :: 42 } else { c :: 3 }\n  later :: 4\n  CHECK :: true\n} else { a :: 2 }\nwhen false { b :: 1 } else when FLAG { b :: 5 } else { b :: 3 }\nwhen 1 { bad :: 7 }\nFLAG :: true\n"
+	text := "package p\nwhen FLAG {\n  a :: later\n  when CHECK { c :: 42 } else { c :: 3 }\n  @(marker) later :: 4\n  CHECK :: true\n} else { a :: 2 }\nwhen false { b :: 1 } else when FLAG { b :: 5 } else { b :: 3 }\nwhen 1 { bad :: 7 }\nFLAG :: true\n"
 	bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -42,6 +42,8 @@ retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 		number_reader = files[0].number_reader, text_reader = files[0].text_reader,
 	}
+	custom := [?]string{"marker"}
+	input.options.custom_attributes = custom[:]
 	declarations: [4]semantic.Collected_Declaration
 	report: semantic.Uncovered_Report
 	count, error := semantic.retained_collect_when(input, declarations[:], &report)

@@ -279,6 +279,16 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if destination != 0 {
 		converted, conversion_error := retained_convert_to_typed(declaration_input, operand, destination)
 		if conversion_error == .Overflow {
+			decl_node, decl_error := syntax.node(declaration_input.tree, entry.collected.declaration)
+			if decl_error != .None {return {}, .Invalid_Value}
+			if decl_node.parent != 0 {
+				parent_node, parent_error := syntax.node(declaration_input.tree, decl_node.parent)
+				if parent_error != .None {return {}, .Invalid_Value}
+				if parent_node.kind == .Attributed_Declaration {
+					declaration_input.node = decl_node.parent
+					return {}, retained_uncovered_node(declaration_input, report)
+				}
+			}
 			invalid, overflow_error := retained_decl_integer_overflow(declaration_input, operand, destination, report)
 			if overflow_error != .None {return {}, overflow_error}
 			data.declarations[index].operand = invalid

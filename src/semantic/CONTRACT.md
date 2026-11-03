@@ -219,6 +219,13 @@ no pointers into them. It allocates only through the artifact allocator and
 returns the recorded prefix on capacity, validation, or allocation failure;
 the caller must discard or account for that prefix before retrying.
 
+`collect_retained_file_declarations` has the same collection contract, but
+also collects underlying value declarations with non-private attribute groups.
+It does not check any attribute, infer its effects, or authorize success.
+The caller must check attributes and the underlying declaration before
+publishing any result. Attribute groups containing `private` other than the
+single-private form remain uncovered so collection does not guess visibility.
+
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
 established is a compile-time constant. It checks groups and entries in source
@@ -233,12 +240,13 @@ Input trees, options, report, diagnostic buffers and scratch are borrowed for
 the call; temporary name storage uses scratch, and the diagnostic sink owns
 copied finding text. The operation retains nothing, performs no I/O, is
 deterministic for identical input, and supports cancellation between calls.
-File collection still excludes attributed declarations other than its
-single-private form. When an attributed constant was registered by a caller,
+The retained collector may register additional attributed declarations without
+claiming their attributes are checked. When an attributed constant is registered,
 single-name resolution checks these attributes after its initializer; other
 multi-name forms remain uncovered. After recording attribute findings, cached
 resolution requires the same logical diagnostic collection, including those
-findings; a subsequent call without a sink is uncovered.
+findings; a subsequent call without a sink is uncovered. Attributed integer
+overflow is uncovered rather than omitting or misordering attribute findings.
 
 `retained_collect_when` checks one file-scope `when` node after the caller
 has collected and registered the unconditional declarations needed by its

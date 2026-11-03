@@ -115,11 +115,16 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 
 @(require_results)
 collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false)
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, false)
+}
+
+@(require_results)
+collect_retained_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, true)
 }
 
 @(private="package", require_results)
-collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when: bool) -> (result: Collection_Result, error: Error) {
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when, retain_attributes: bool) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -154,6 +159,15 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				node, node_error = syntax.node(tree, declaration)
 				if node_error != .None {return result, .Invalid_Value}
 				private = true
+			} else if retain_attributes {
+				declaration, matched, error = retained_nonprivate_attributed_declaration(tree, item, view.text)
+				if error != .None {return result, error}
+				if matched {
+					node, node_error = syntax.node(tree, declaration)
+					if node_error != .None {return result, .Invalid_Value}
+				} else {
+					declaration = item
+				}
 			} else {
 				declaration = item
 			}

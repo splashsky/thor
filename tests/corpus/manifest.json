@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3decl_attributed_overflow",
+      "category": "checker_constants",
+      "path": "cases/m3decl_attributed_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown attribute element name 'strange'",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_when_attributed_constant",
+      "category": "checker_constants",
+      "path": "cases/m3decl_when_attributed_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-custom-attribute:marker"]
+    },
+    {
       "id": "m3decl_default_rtti",
       "category": "checker_constants",
       "path": "cases/m3decl_default_rtti",

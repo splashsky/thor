@@ -21,6 +21,75 @@ retained_constant_attributes_match_reference :: proc(t: ^testing.T) {
 	for node, i in nodes {
 		if node.kind == .Attributed_Declaration {attribute = syntax.Node_ID(i + 1); break}
 	}
+
+	@(test)
+	retained_attributed_collection_rejects_mixed_private_visibility :: proc(t: ^testing.T) {
+		text := "package p\n@(private = \"file\", marker)\nvalue :: 1\n"
+		bundle := check_text("private.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [1]semantic.Collected_Declaration
+		result, error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		testing.expect_value(t, error, semantic.Error.None)
+		testing.expect_value(t, result.count, 0)
+		testing.expect_value(t, result.uncovered, 1)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Attributed_Declaration)
+		_, lookup_error := semantic.lookup_name(artifact, pkg, "value")
+		testing.expect_value(t, lookup_error, semantic.Error.Unresolved)
+	}
+
+	@(test)
+	retained_attributed_overflow_does_not_drop_attribute_findings :: proc(t: ^testing.T) {
+		text := "package p\n@(strange) value : u8 : 256\n"
+		bundle := check_text("overflow.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [1]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 1) {return}
+		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
+		files := [?]semantic.Retained_Declaration_File{
+			{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+			 number_reader = {user_data = &bundle, decode = graph_decode_number_literal}},
+		}
+		messages: [2]diagnostic.Message
+		notes: [2]string
+		message_text: [512]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = message_text[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = declarations[0].declaration,
+			snapshot = bundle.snapshot, description = default_check_description(),
+			declaration_files = files[:], diagnostics = &sink, scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		_, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, sink.message_count, 0)
+		testing.expect_value(t, report.node_total, u64(1))
+	}
 	if !testing.expect(t, attribute != 0) {return}
 	artifact, artifact_error := semantic.create_artifact(context.allocator)
 	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
@@ -67,13 +136,15 @@ retained_constant_attributes_match_reference :: proc(t: ^testing.T) {
 	if testing.expect_value(t, len(messages[0].notes), 1) {
 		testing.expect_value(t, messages[0].notes[0], "\tDid you forget to use the build flag '-ignore-unknown-attributes' or '-custom-attribute:strange'?")
 	}
-	list, _ := syntax.first_child(tree, attribute)
-	declaration, _ := syntax.next_sibling(tree, list)
-	name_id, _ := syntax.first_child(tree, declaration)
-	name, _ := syntax.node(tree, name_id)
-	symbol, symbol_error := semantic.artifact_symbol(artifact, "value", pkg, .Constant, 0, false, name.span)
-	if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
-	collected := semantic.Collected_Declaration{symbol, 1, declaration, 0}
+	collected_items: [2]semantic.Collected_Declaration
+	collection, collection_error := semantic.collect_retained_file_declarations(
+		artifact, pkg, file, bundle.snapshot, tree, collected_items[:],
+	)
+	if !testing.expect_value(t, collection_error, semantic.Error.None) ||
+	   !testing.expect_value(t, collection.count, 1) ||
+	   !testing.expect_value(t, collection.uncovered, 0) {return}
+	collected := collected_items[0]
+	symbol := collected.symbol
 	if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, collected), semantic.Error.None) {return}
 	files := [?]semantic.Retained_Declaration_File{
 		{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
