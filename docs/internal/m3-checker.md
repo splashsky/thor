@@ -108,3 +108,12 @@ diagnostic timing. The development entry is non-default and must report an
 uncovered construct as a tool failure, with a count and source location; it
 must never authorize successful compilation. Production retains the existing
 checker until the replacement and its consumers are verified together.
+
+The collection coverage probe is an opt-in mode of a driver test; its
+default mode checks a synthetic graph. Set
+`THOR_M3_ROOT`, `THOR_M3_INPUT`, `THOR_M3_SUFFIX`, `THOR_M3_OS`, and
+`THOR_M3_ARCH` in the environment and
+run the selected `driver.graph_declaration_coverage` test with
+`-define:THOR_M3_COVERAGE=true`. It retains the whole selected graph, reports
+collection diagnostics and the first uncovered item per file, and fails
+loudly: it is not a complete checker and cannot authorize compilation.

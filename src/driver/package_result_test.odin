@@ -86,7 +86,7 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 	case "/multi/a.odin":
 		text = "package main\na :: 1\n"
 	case "/multi/b.odin":
-		text = "package main\nb :: 2\n"
+		text = "package main\na :: 2\n"
 	case "/broken/main.odin":
 		text = "package main\nimport \"./missing\"\nmain :: proc() {}\n"
 	case "/explicit/main.odin":
