@@ -983,6 +983,11 @@ remain explicit before default reachability/DCE and direct machine emission.
 
 ## Shared signature names
 
+Whole-file parsing checks prefixes on unnamed initial entries at the end of
+their shared list, using its total entry count. If a colon instead makes those
+entries names, non-name expressions are diagnosed at their expression spans
+and only the first entry's prefixes govern the declaration.
+
 The first named declaration in a parameter/result or record-parameter list can
 retain prefixes before later shared names. Leading prefixes remain declaration
 children; a later prefixed binding is a `Prefixed_Name` within `Name_List`, with

@@ -503,8 +503,8 @@ passes 3387/4636, with 34 improvements and no regressions or timeouts against
 | `record_empty_parameters` | A | Empty record parameter names; fixed. |
 | `record_mixed_parameters` | A | Mixed polymorphic and ordinary record parameter names; fixed. |
 | `record_unnamed_parameters` | A | Unnamed record parameter list; fixed. |
-| `shared_name_unnamed_then_named` | A | Shared parameter expression-to-name conversion missing. |
-| `shared_name_unnamed_using` | A | Shared parameter prefixes and name-count validation differ. |
+| `shared_name_unnamed_then_named` | A, fixed | Non-name expression in an initial shared parameter group now receives the reference name-conversion diagnostic. |
+| `shared_name_unnamed_using` | A, fixed | Prefix validation now uses the total count of initial unnamed parameter entries. |
 | `multiple_region_warnings` | A | Warnings are withheld when checker completion fails. |
 | `tag_warning_alias` | A | Warning is withheld when checker completion fails. |
 | `tag_warning_align` | A | Warning is withheld when checker completion fails. |

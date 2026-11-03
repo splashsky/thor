@@ -339,7 +339,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 	state.expression_level += 1
 	first, last := 0, 0
 	named_fields, seen_ellipsis := false, false
-	total_names := 0
+	total_names, unnamed_fields := 0, 0
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
@@ -397,11 +397,25 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			names = descent_list(state, .Name_List, name_start, state.position, name_first)
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
 			mode := "signature" if !result_list && !record else "other"
-			descent_validate_prefixes(state, prefixes, name_count, mode)
+			if !subsequent && unnamed_fields > 0 {
+				for previous := first; previous != 0; previous = state.nodes[previous - 1].next {
+					child := state.nodes[previous - 1].first
+					if child != 0 && state.nodes[child - 1].kind == .Parameter_Prefix_List {child = state.nodes[child - 1].next}
+					if child != 0 && state.nodes[child - 1].kind != .Identifier_Expression &&
+					   state.nodes[child - 1].kind != .Invalid {
+						span := descent_expression_span(state, child)
+						descent_message(state, span, []string{"Syntax Error: Expected an identifier"})
+					}
+				}
+				name_count += unnamed_fields
+				leading := state.nodes[first - 1].first
+				if leading != 0 && state.nodes[leading - 1].kind == .Parameter_Prefix_List {
+					descent_validate_prefixes(state, leading, name_count, mode)
+				}
+			} else {
+				descent_validate_prefixes(state, prefixes, name_count, mode)
+			}
 			descent_expect_after(state, .Colon, ":", "field list")
-		} else {
-			mode := "signature" if !result_list && !record else "other"
-			descent_validate_prefixes(state, prefixes, 0, mode)
 		}
 		type_node, equals, value, tag := 0, 0, 0, 0
 		if names == 0 || state.tokens[state.position].kind != .Assign {
@@ -454,9 +468,19 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		children := [?]int{prefixes, names, colon, type_node, equals, value, tag}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
 		descent_append(state, &first, &last, field)
+		if !named_fields {unnamed_fields += 1}
 		total_names += name_count
 		if !descent_list_separator(state) {break}
 		if state.position == field_start {descent_advance(state)}
+	}
+	if !named_fields {
+		mode := "signature" if !result_list && !record else "other"
+		for field := first; field != 0; field = state.nodes[field - 1].next {
+			prefixes := state.nodes[field - 1].first
+			if prefixes != 0 && state.nodes[prefixes - 1].kind == .Parameter_Prefix_List {
+				descent_validate_prefixes(state, prefixes, unnamed_fields, mode)
+			}
+		}
 	}
 	state.expression_level = level
 	if record && total_names == 0 {
