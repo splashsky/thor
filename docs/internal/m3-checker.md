@@ -91,6 +91,10 @@ than wrapping an already completed anonymous result.
 Plain anonymous unions compare their ordered variant types; named wrappers
 remain nominal. Layout uses the target's variant alignment and tag policy,
 including the tagless single-pointer representation.
+Retained ordinary procedure signatures compare their selected convention and
+ordered parameter and result types, independent of names and without a fixed
+signature length. Resolution enters the signature scope incrementally so
+earlier parameter names shadow enclosing type names in later annotations.
 
 An operand distinguishes invalid, type, builtin, constant, value, variable,
 procedure group, and other reference addressing modes as required by checking.
@@ -163,7 +167,8 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, dynamic array, map, plain named-field struct, untagged union, anonymous enum,
+slice, dynamic array, map, plain named-field struct, untagged union,
+ordinary procedure signature, anonymous enum,
 enum-element bit set, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for
 the count before resolving the element and reuse checker-owned exact values.

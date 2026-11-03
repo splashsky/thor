@@ -1,0 +1,103 @@
+package semantic
+
+import "../source"
+
+@(private="package", require_results)
+retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span) -> Error {
+	data, error := artifact_writable(artifact)
+	if error != .None {return error}
+	if params == 0 || results == 0 || params == results ||
+	   u64(params) > u64(len(data.scopes)) || u64(results) > u64(len(data.scopes)) ||
+	   data.scopes[int(params) - 1].kind != .Block || data.scopes[int(results) - 1].kind != .Block {
+		return .Invalid_Scope
+	}
+	if value_type == 0 || u64(value_type) > u64(len(data.types)) {return .Invalid_Type}
+	for info in data.types {
+		if info.members == params || info.members == results || info.params == params ||
+		   info.params == results || info.results == params || info.results == results {
+			return .Invalid_Scope
+		}
+	}
+	if len(name) != 0 && !is_blank(name) {
+		for symbol in data.symbols {
+			if (symbol.scope == params || symbol.scope == results) && member_name(data, symbol) == name {
+				return .Invalid_Value
+			}
+		}
+	}
+	scope := results if result else params
+	name_copy: []u8
+	if len(name) > 0 {
+		name_copy = make([]u8, len(name), data.allocator)
+		if name_copy == nil {return .Allocation_Failed}
+		copy(name_copy, name)
+	}
+	defer if name_copy != nil {delete(name_copy, data.allocator)}
+	_, symbol_error := artifact_symbol(artifact, string(name_copy), scope, .Variable, value_type, false, span)
+	return symbol_error
+}
+
+@(private="package", require_results)
+retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, convention: string) -> (Type_ID, Error) {
+	data, error := artifact_writable(artifact)
+	if error != .None {return 0, error}
+	if params == 0 || results == 0 || params == results ||
+	   u64(params) > u64(len(data.scopes)) || u64(results) > u64(len(data.scopes)) ||
+	   data.scopes[int(params) - 1].kind != .Block || data.scopes[int(results) - 1].kind != .Block {
+		return 0, .Invalid_Scope
+	}
+	normalized := ""
+	switch convention {
+	case "", "odin":
+	case "contextless": normalized = "contextless"
+	case "c", "cdecl": normalized = "cdecl"
+	case: return 0, .Invalid_Value
+	}
+	for info in data.types {
+		if info.members == params || info.members == results || info.params == params ||
+		   info.params == results || info.results == params || info.results == results {
+			return 0, .Invalid_Scope
+		}
+	}
+	for symbol in data.symbols {
+		if symbol.scope != params && symbol.scope != results {continue}
+		if symbol.kind != .Variable || symbol.type == 0 || u64(symbol.type) > u64(len(data.types)) {
+			return 0, .Invalid_Scope
+		}
+	}
+	id, proc_error := artifact_proc(artifact, params, results, normalized)
+	if proc_error != .None {return 0, proc_error}
+	data.types[int(id) - 1].retained_proc = true
+	return id, .None
+}
+
+@(private="package", require_results)
+retained_proc_scope_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Scope_ID, shape: bool) -> bool {
+	ai, bi := 0, 0
+	for {
+		for ai < len(data.symbols) && data.symbols[ai].scope != a {ai += 1}
+		for bi < len(data.symbols) && data.symbols[bi].scope != b {bi += 1}
+		if ai == len(data.symbols) || bi == len(data.symbols) {
+			return ai == len(data.symbols) && bi == len(data.symbols)
+		}
+		left, right := data.symbols[ai], data.symbols[bi]
+		if left.kind != right.kind {return false}
+		if shape {
+			if !shape_equal(data, left.type, right.type) {return false}
+		} else if !operands_equal(data, left.type, right.type) {
+			return false
+		}
+		ai += 1
+		bi += 1
+	}
+}
+
+@(private="package", require_results)
+retained_proc_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> bool {
+	if !a.retained_proc || !b.retained_proc {return false}
+	a_conv, a_ok := conv_canonical(data, a.conv_off, a.conv_len)
+	b_conv, b_ok := conv_canonical(data, b.conv_off, b.conv_len)
+	if !a_ok || !b_ok || a_conv != b_conv {return false}
+	return retained_proc_scope_equal(data, a.params, b.params, false) &&
+	       retained_proc_scope_equal(data, a.results, b.results, false)
+}

@@ -64,6 +64,23 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3_retained_proc_parameter_shadow",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_proc_parameter_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'a' used as a type when not a type"
+    },
+    {
+      "id": "m3_retained_proc_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_proc_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_union_identity",
       "category": "type_acceptance",
       "path": "cases/m3_retained_union_identity",

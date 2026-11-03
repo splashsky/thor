@@ -366,6 +366,28 @@ artifact, fail without recording the attempted item, are deterministic, and
 permit cancellation between calls. Tagged or polymorphic union syntax remains
 uncovered. Legacy publication rejects these retained unions.
 
+The retained procedure type constructors record ordered parameter and result
+symbols in distinct, exclusive block scopes. `retained_proc_add` copies each
+name, rejects duplicate nonblank names across both scopes, and records the
+provided type and span; unnamed and blank entries may repeat.
+`retained_proc_type` completes a non-variadic signature with no optional or
+diverging flags and an already selected default, Odin, contextless, C or cdecl
+convention. It normalizes the Odin default and the C/cdecl aliases. Identity
+compares calling convention and ordered parameter and result types, not names,
+without the legacy 32-entry limit; retained shape matching also has no such
+limit. Calls borrow inputs for the call, allocate from the artifact allocator,
+fail without recording the attempted item, are deterministic, and permit
+cancellation between calls. Legacy publication rejects retained procedures.
+
+The retained type resolver handles ordinary parameter and result declarations,
+including multiple names and shorthand single results. Earlier parameter names
+are in scope for subsequent parameter and result type expressions. The bare
+procedure spelling selects the ordinary Odin default; callers checking a
+foreign-block declaration with a different default must supply that context
+separately rather than use this resolution as its complete signature. Defaults,
+variadic and polymorphic parameters, procedure flags, and other convention
+spellings remain uncovered.
+
 The package-private retained enum constructors use an initially empty,
 exclusive block scope and an explicitly supplied target description.
 `retained_enum_type` accepts a typed integer base other than a 128-bit integer

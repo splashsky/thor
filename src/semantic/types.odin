@@ -307,7 +307,7 @@ types_equal :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (bool, 
 // and result types in order, ignoring parameter names, defaults,
 // and calling conventions, with any polymorphic variable equal
 // to any other. Aliases resolve through identity; non-procedure
-// and overfull shapes answer unequal, while zero inputs fail.
+// and overfull legacy shapes answer unequal, while zero inputs fail.
 @(require_results)
 proc_shape_match :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (params, results: bool, error: Error) {
 	a_id, a_error := type_identity(artifact, a)
@@ -329,6 +329,10 @@ proc_shape_match :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (p
 	b_info := data.types[int(b_id) - 1]
 	if a_info.kind != .Proc || b_info.kind != .Proc {
 		return false, false, .None
+	}
+	if a_info.retained_proc && b_info.retained_proc {
+		return retained_proc_scope_equal(data, a_info.params, b_info.params, true),
+		       retained_proc_scope_equal(data, a_info.results, b_info.results, true), .None
 	}
 	params = match_scope_shapes(data, a_info.params, b_info.params)
 	results = match_scope_shapes(data, a_info.results, b_info.results)
@@ -422,6 +426,10 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 	case .Map:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
+		if a_info.retained_proc && b_info.retained_proc {
+			return retained_proc_scope_equal(data, a_info.params, b_info.params, true) &&
+			       retained_proc_scope_equal(data, a_info.results, b_info.results, true)
+		}
 		return match_scope_shapes(data, a_info.params, b_info.params) && match_scope_shapes(data, a_info.results, b_info.results)
 	case .Struct:
 		return retained_struct_members_equal(data, a_id, b_id, a_info, b_info, true)
@@ -545,6 +553,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Union:
 		return retained_union_equal(data, a_id, b_id, a, b, false)
 	case .Proc:
+		if a.retained_proc || b.retained_proc {return retained_proc_equal(data, a, b)}
 		return proc_types_equal(data, a, b)
 	case .Enum:
 		return retained_enum_equal(data, a_id, b_id, a, b)
@@ -723,6 +732,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 		case .Proc:
+			if info.retained_proc {return .Invalid_Kind}
 			if info.params == 0 || u64(info.params) > u64(len(data.scopes)) {
 				return .Dangling_Reference
 			}

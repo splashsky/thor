@@ -1,0 +1,110 @@
+package semantic
+
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(test)
+retained_type_resolves_procedure_signature :: proc(t: ^testing.T) {
+	text := "proc \"c\"(a: int, b: ^int) -> u8"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}, origin = 0},
+		{kind = .String, span = {1, 5, 8}, origin = 1},
+		{kind = .Open_Paren, span = {1, 8, 9}, origin = 2},
+		{kind = .Identifier, span = {1, 9, 10}, origin = 3},
+		{kind = .Colon, span = {1, 10, 11}, origin = 4},
+		{kind = .Identifier, span = {1, 12, 15}, origin = 5},
+		{kind = .Comma, span = {1, 15, 16}, origin = 6},
+		{kind = .Identifier, span = {1, 17, 18}, origin = 7},
+		{kind = .Colon, span = {1, 18, 19}, origin = 8},
+		{kind = .Pointer, span = {1, 20, 21}, origin = 9},
+		{kind = .Identifier, span = {1, 21, 24}, origin = 10},
+		{kind = .Close_Paren, span = {1, 24, 25}, origin = 11},
+		{kind = .Arrow, span = {1, 26, 28}, origin = 12},
+		{kind = .Identifier, span = {1, 29, 31}, origin = 13},
+		{kind = .EOF, span = {1, 31, 31}, origin = 14},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 31}, tokens = {0, 15}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 31}, tokens = {0, 14}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Calling_Convention, parent = 2, span = {1, 5, 8}, tokens = {1, 2}},
+		{kind = .Parameter_List, parent = 2, span = {1, 8, 25}, tokens = {2, 12}},
+		{kind = .Parameter_Declaration, parent = 5, span = {1, 9, 15}, tokens = {3, 6}},
+		{kind = .Name_List, parent = 6, span = {1, 9, 10}, tokens = {3, 4}},
+		{kind = .Name, parent = 7, span = {1, 9, 10}, tokens = {3, 4}},
+		{kind = .Operator, parent = 6, span = {1, 10, 11}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 12, 15}, tokens = {5, 6}},
+		{kind = .Parameter_Declaration, parent = 5, span = {1, 17, 24}, tokens = {7, 11}},
+		{kind = .Name_List, parent = 11, span = {1, 17, 18}, tokens = {7, 8}},
+		{kind = .Name, parent = 12, span = {1, 17, 18}, tokens = {7, 8}},
+		{kind = .Operator, parent = 11, span = {1, 18, 19}, tokens = {8, 9}},
+		{kind = .Pointer_Type, parent = 11, span = {1, 20, 24}, tokens = {9, 11}},
+		{kind = .Operator, parent = 15, span = {1, 20, 21}, tokens = {9, 10}},
+		{kind = .Identifier_Expression, parent = 15, span = {1, 21, 24}, tokens = {10, 11}},
+		{kind = .Operator, parent = 2, span = {1, 26, 28}, tokens = {12, 13}},
+		{kind = .Result_List, parent = 2, span = {1, 29, 31}, tokens = {13, 14}},
+		{kind = .Identifier_Expression, parent = 19, span = {1, 29, 31}, tokens = {13, 14}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	result_type, _ := retained_typed_basic(artifact, .U8)
+	_, _ = artifact_symbol(artifact, "int", scope, .Type_Name, integer, false, {1, 12, 15})
+	_, _ = artifact_symbol(artifact, "u8", scope, .Type_Name, result_type, false, {1, 29, 31})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	resolved, resolve_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, resolve_error, Error.None) {return}
+	params, _ := artifact_scope(artifact, scope, .Block)
+	results, _ := artifact_scope(artifact, scope, .Block)
+	pointer, _ := artifact_pointer(artifact, integer)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, false, "", integer, {}), Error.None)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, false, "", pointer, {}), Error.None)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, true, "", result_type, {}), Error.None)
+	expected, expected_error := retained_proc_type(artifact, params, results, "cdecl")
+	if !testing.expect_value(t, expected_error, Error.None) {return}
+	equal, equal_error := types_equal(artifact, resolved, expected)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+	testing.expect_value(t, report.node_total, u64(0))
+
+	shadow_text := "proc \"c\"(a: int, b: ^a  ) -> u8"
+	shadow_snapshot, shadow_source_error := source.create_snapshot(1, "shadow.odin", shadow_text, context.allocator)
+	if !testing.expect_value(t, shadow_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&shadow_snapshot)
+	shadow_tokens := tokens
+	shadow_tokens[10].span.end = 22
+	shadow_nodes := nodes
+	shadow_nodes[10].span.end = 22
+	shadow_nodes[14].span.end = 22
+	shadow_nodes[16].span.end = 22
+	shadow_tree, shadow_tree_error := syntax.create_tree(shadow_snapshot, shadow_tokens[:], shadow_nodes[:], context.allocator)
+	if !testing.expect_value(t, shadow_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&shadow_tree)
+	shadow_scope, _ := artifact_scope(artifact, 0, .File)
+	_, _ = artifact_symbol(artifact, "int", shadow_scope, .Type_Name, integer, false, {1, 12, 15})
+	_, _ = artifact_symbol(artifact, "a", shadow_scope, .Type_Name, integer, false, {1, 21, 22})
+	_, _ = artifact_symbol(artifact, "u8", shadow_scope, .Type_Name, result_type, false, {1, 29, 31})
+	input.snapshot = shadow_snapshot
+	input.tree = shadow_tree
+	input.scope = shadow_scope
+	_, shadow_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, shadow_error, Error.Uncovered_Construct)
+	testing.expect_value(t, report.node_first[int(syntax.Kind.Identifier_Expression)], source.Span{1, 21, 22})
+}

@@ -10,11 +10,17 @@ Retained_Type_Frame :: struct {
 	value: syntax.Node_ID,
 	key: Type_ID,
 	members: Scope_ID,
+	results: Scope_ID,
+	result_list: syntax.Node_ID,
+	in_results: bool,
+	enclosing_scope: Scope_ID,
+	convention: string,
 	count: u64,
 }
 
 @(private="package", require_results)
-retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
+retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	input := original
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return 0, input_error}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -82,6 +88,27 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 					continue
 				}
 				result, error = retained_union_type(data.artifact, frame.members)
+			case .Procedure_Type:
+				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, report)
+				if part_error != .None {return 0, part_error}
+				next, next_error := syntax.next_sibling(input.tree, frame.value)
+				if next_error != .None {return 0, .Invalid_Value}
+				if next == 0 && !frame.in_results && frame.result_list != 0 {
+					next, next_error = syntax.first_child(input.tree, frame.result_list)
+					if next_error != .None {return 0, .Invalid_Value}
+					frame.in_results = true
+					input.scope = frame.results
+				}
+				if next != 0 {
+					type_node, type_error := retained_proc_part_type(input, next, frame.in_results, report)
+					if type_error != .None {return 0, type_error}
+					frame.value = next
+					current = type_node
+					result = 0
+					continue
+				}
+				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention)
+				input.scope = frame.enclosing_scope
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -293,6 +320,83 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Map_Type, node = current, value = value})
 			current = key
+		case .Procedure_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			part, part_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || part_error != .None || part == 0 {
+				return 0, .Invalid_Value
+			}
+			part_node, part_node_error := syntax.node(input.tree, part)
+			if part_node_error != .None {return 0, .Invalid_Value}
+			convention := ""
+			if part_node.kind == .Calling_Convention {
+				if part_node.span.end < part_node.span.start || part_node.span.end > u64(len(view.text)) {return 0, .Invalid_Value}
+				written := view.text[int(part_node.span.start):int(part_node.span.end)]
+				switch written {
+				case "\"odin\"": convention = "odin"
+				case "\"contextless\"": convention = "contextless"
+				case "\"c\"": convention = "c"
+				case "\"cdecl\"": convention = "cdecl"
+				case:
+					uncovered := input
+					uncovered.node = part
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+				part, part_error = syntax.next_sibling(input.tree, part)
+				if part_error != .None || part == 0 {return 0, .Invalid_Value}
+				part_node, part_node_error = syntax.node(input.tree, part)
+				if part_node_error != .None {return 0, .Invalid_Value}
+			}
+			if part_node.kind != .Parameter_List {return 0, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, part)
+			if after_error != .None {return 0, .Invalid_Value}
+			result_list := syntax.Node_ID(0)
+			if after != 0 {
+				arrow, arrow_error := syntax.node(input.tree, after)
+				if arrow_error != .None {return 0, .Invalid_Value}
+				if arrow.kind != .Operator {
+					uncovered := input
+					uncovered.node = after
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+				result_list, after_error = syntax.next_sibling(input.tree, after)
+				if after_error != .None || result_list == 0 {return 0, .Invalid_Value}
+				result_node, result_error := syntax.node(input.tree, result_list)
+				if result_error != .None || result_node.kind != .Result_List {return 0, .Invalid_Value}
+				after, after_error = syntax.next_sibling(input.tree, result_list)
+				if after_error != .None {return 0, .Invalid_Value}
+				if after != 0 {
+					uncovered := input
+					uncovered.node = after
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+			}
+			params, params_error := artifact_scope(data.artifact, input.scope, .Block)
+			if params_error != .None {return 0, params_error}
+			results, results_error := artifact_scope(data.artifact, params, .Block)
+			if results_error != .None {return 0, results_error}
+			first, first_error := syntax.first_child(input.tree, part)
+			if first_error != .None {return 0, .Invalid_Value}
+			in_results := false
+			if first == 0 && result_list != 0 {
+				first, first_error = syntax.first_child(input.tree, result_list)
+				if first_error != .None {return 0, .Invalid_Value}
+				in_results = true
+			}
+			if first == 0 {
+				result, params_error = retained_proc_type(data.artifact, params, results, convention)
+				if params_error != .None {return 0, params_error}
+				continue
+			}
+			type_node, type_error := retained_proc_part_type(input, first, in_results, report)
+			if type_error != .None {return 0, type_error}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention})
+			input.scope = results if in_results else params
+			current = type_node
 		case .Union_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
 			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
