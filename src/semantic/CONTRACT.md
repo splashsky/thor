@@ -305,11 +305,14 @@ scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
 scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
 The resolver checks in the declaring file's scope and with that file's readers,
-not the use site's. Untyped declarations with one initializer per name whose
-expression produces a constant resolve to its type and checker-owned exact
-value; repeated successful calls reuse the same result. Other declaration forms,
-missing file contexts and in-progress cycles return `Uncovered_Construct` and
-are not cached as successful. Unregistered symbols return `Unresolved`.
+not the use site's. Declarations with one initializer per name whose expression
+produces a constant resolve to a type and checker-owned exact value. An explicit
+type is resolved in the declaring scope and passed to the assignment checker;
+supported typed basic conversions retain the declared type and converted exact
+value. Repeated successful calls reuse the same result. Other declaration forms,
+conversion failures, missing file contexts and in-progress cycles return
+`Uncovered_Construct` and are not cached as successful. Unregistered symbols
+return `Unresolved`.
 Resource and malformed-input failures remain separate. Allocation follows the
 expression checker and artifact; errors may leave their valid prefixes intact.
 Resolution may append diagnostics, but an uncovered result never authorizes

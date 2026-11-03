@@ -66,7 +66,7 @@ retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Sco
 }
 
 @(private="package", require_results)
-retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration: Collected_Declaration, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
+retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration: Collected_Declaration, type_node: ^syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
@@ -77,7 +77,7 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 	names := 0
 	name_matched := false
 	value_region := syntax.Node_ID(0)
-	typed := false
+	type_region := syntax.Node_ID(0)
 	child, child_error := syntax.first_child(input.tree, declaration.declaration)
 	if child_error != .None {return 0, .Invalid_Value}
 	for child != 0 {
@@ -88,7 +88,8 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 			if names == declaration.value_index && part.span == symbol.span {name_matched = true}
 			names += 1
 		case .Type_Region:
-			typed = true
+			if type_region != 0 {return 0, .Invalid_Value}
+			type_region = child
 		case .Value_Region:
 			if value_region != 0 {return 0, .Invalid_Value}
 			value_region = child
@@ -99,7 +100,6 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 		if child_error != .None {return 0, .Invalid_Value}
 	}
 	if !name_matched || value_region == 0 {return 0, .Invalid_Value}
-	if typed {return 0, retained_uncovered_node(input, report)}
 	region, region_error := syntax.node(input.tree, value_region)
 	if region_error != .None || region.tokens.start == 0 {return 0, .Invalid_Value}
 	marker, marker_error := syntax.token(input.tree, syntax.Token_Index(int(region.tokens.start) - 1))
@@ -122,6 +122,7 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 		if expression_error != .None {return 0, .Invalid_Value}
 	}
 	if count != names || target == 0 {return 0, retained_uncovered_node(input, report)}
+	type_node^ = type_region
 	return target, .None
 }
 
@@ -163,29 +164,52 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	declaration_input.text_reader = file.text_reader
 	_, declaration_error := retained_check_node(declaration_input, report)
 	if declaration_error != .None {return {}, declaration_error}
-	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, report)
+	type_node := syntax.Node_ID(0)
+	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, value_error}
 	data.declarations[index].state = .Resolving
+	defer if data.declarations[index].state == .Resolving {
+		data.declarations[index].state = .Unresolved
+	}
+	destination := Type_ID(0)
+	if type_node != 0 {
+		declaration_input.node = type_node
+		type_error: Error
+		destination, type_error = retained_resolve_type(declaration_input, report)
+		if type_error != .None {return {}, type_error}
+		basic, basic_error := retained_underlying_basic(data.artifact, destination)
+		if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
+		if basic_error != .None {return {}, basic_error}
+		if basic.untyped != .Invalid || basic.typed == .Invalid {
+			return {}, retained_uncovered_node(declaration_input, report)
+		}
+		_, destination_error := retained_exact_destination(declaration_input.description, basic.typed)
+		if destination_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
+		if destination_error != .None {return {}, destination_error}
+		declaration_input.expected_type = destination
+	}
 	declaration_input.node = value_node
 	operand, expression_error := check_retained_expression(declaration_input, report)
-	if expression_error != .None {
-		data.declarations[index].state = .Unresolved
-		return {}, expression_error
-	}
+	if expression_error != .None {return {}, expression_error}
 	if operand.mode != .Constant {
-		data.declarations[index].state = .Unresolved
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
 	if operand.type == 0 || u64(operand.type) > u64(len(artifact.types)) ||
 	   operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
-		data.declarations[index].state = .Unresolved
 		return {}, .Invalid_Value
 	}
-	type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type)
-	if type_error != .None {
-		data.declarations[index].state = .Unresolved
-		return {}, type_error
+	if destination != 0 {
+		assigned, assignment_error := retained_check_assignment(declaration_input, operand, destination, "constant declaration", false, report)
+		if assignment_error != .None {return {}, assignment_error}
+		if assigned.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
+		equal, equal_error := types_equal(data.artifact, assigned.type, destination)
+		if equal_error != .None {return {}, equal_error}
+		if !equal {return {}, retained_uncovered_node(declaration_input, report)}
+		operand = assigned
+		operand.type = destination
 	}
+	type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type)
+	if type_error != .None {return {}, type_error}
 	operand.symbol = symbol
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Resolved

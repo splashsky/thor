@@ -218,5 +218,6 @@ name there does not establish a valid entry signature.
 retaining syntax storage. `retained_resolve_declaration` uses the caller's
 borrowed `Retained_Declaration_File` records to restore declaring-file context,
 then dispatches the initializer and caches successful constant operands.
-Typed declarations, nonconstant results, and cycles report uncovered until
-their conversion and diagnostic rules are checked.
+Supported typed basic constants use the assignment checker's exact conversion.
+Other typed forms, nonconstant results, conversion failures, and cycles report
+uncovered until their diagnostic rules are checked.

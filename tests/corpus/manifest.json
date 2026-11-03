@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_typed_constants",
+      "category": "checker_constants",
+      "path": "cases/m3decl_typed_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "unicode_separator_positions_json",
       "category": "syntax_error",
       "path": "cases/unicode_separator_positions",
