@@ -12,6 +12,8 @@ Retained_Check_Input :: struct {
 	node: syntax.Node_ID,
 	snapshot: source.Snapshot,
 	description: target.Description,
+	expected_type: Type_ID,
+	diagnostics: ^Retained_Diagnostic_Sink,
 	number_reader: Number_Literal_Reader,
 	text_reader: Text_Literal_Reader,
 	scratch: mem.Allocator,
@@ -39,6 +41,7 @@ retained_check_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) {return {}, .Invalid_Scope}
+	if input.expected_type != 0 && u64(input.expected_type) > u64(len(artifact.types)) {return {}, .Invalid_Type}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	view, source_error := source.view(input.snapshot)
 	root, root_error := syntax.node(input.tree, 1)

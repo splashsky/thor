@@ -246,8 +246,13 @@ source as needed to interpret the handles; the value owns no storage.
 
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
-allocator. The caller supplies the target selected for this compilation and
-validates it before layout-dependent use. `check_retained_expression` and
+allocator. `expected_type` is an artifact-scoped contextual type hint; zero
+means no hint. `diagnostics` optionally points to a caller-owned
+`Retained_Diagnostic_Sink`, whose message, label, note and text slices and
+counts the caller initializes and keeps live through use of the findings. A
+nil sink cannot record diagnostics; checking that needs a source diagnostic
+must fail closed rather than report success. The caller supplies the target
+selected for this compilation and validates it before layout-dependent use. `check_retained_expression` and
 `check_retained_statement` dispatch by node kind. `check_retained_builtin`
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
 builtin entity; the ID's meaning is stable across checker sessions, and spelling

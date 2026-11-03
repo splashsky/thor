@@ -1,0 +1,14 @@
+package semantic
+
+import "../diagnostic"
+
+Retained_Diagnostic_Sink :: struct {
+	messages: []diagnostic.Message,
+	labels: []diagnostic.Label,
+	notes: []string,
+	text: []u8,
+	message_count: int,
+	label_count: int,
+	note_count: int,
+	text_count: int,
+}

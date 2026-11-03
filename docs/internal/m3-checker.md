@@ -125,3 +125,13 @@ including inactive branches. The inventory is not a semantic traversal or
 proof that a construct must be checked. Builtin counts include only calls
 actually dispatched with a resolved builtin ID; an unresolved callee is not
 classified by spelling. Counts of zero therefore do not imply builtin coverage.
+
+The package-private `retained_resolve_type(input, report)` entry resolves a
+type-expression node using the input's file scope and returns a `Type_ID`.
+It currently resolves already-bound type names through pointer, multi-pointer,
+slice, type-region and parenthesized wrappers. Missing, unresolved, or non-type
+bindings and other syntax report the first uncovered node through the supplied
+report and return `Uncovered_Construct`. It constructs composites in the
+checker artifact and borrows the tree, snapshot, scope and scratch allocator
+for the call. Constructed types remain artifact-owned even if a later
+construction fails.

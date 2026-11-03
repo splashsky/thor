@@ -69,4 +69,9 @@ retained_dispatch_reports_uncovered_nodes_and_builtins :: proc(t: ^testing.T) {
 	_, invalid_source := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, invalid_source, semantic.Error.Invalid_Value)
 	testing.expect_value(t, report.node_total, u64(3))
+	input.snapshot = bundle.snapshot
+	input.expected_type = semantic.Type_ID(999)
+	_, invalid_hint := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, invalid_hint, semantic.Error.Invalid_Type)
+	testing.expect_value(t, report.node_total, u64(3))
 }
