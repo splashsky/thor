@@ -332,13 +332,14 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
-descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true, record := false) -> int {
+descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true, record := false, record_union := false) -> int {
 	start := state.position
 	descent_expect(state, .Open_Paren, "(")
 	level := state.expression_level
 	state.expression_level += 1
 	first, last := 0, 0
 	named_fields, seen_ellipsis := false, false
+	total_names := 0
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
@@ -453,10 +454,20 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		children := [?]int{prefixes, names, colon, type_node, equals, value, tag}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
 		descent_append(state, &first, &last, field)
+		total_names += name_count
 		if !descent_list_separator(state) {break}
 		if state.position == field_start {descent_advance(state)}
 	}
 	state.expression_level = level
+	if record && total_names == 0 {
+		span := state.tokens[start + 1].span
+		if last != 0 && state.nodes[last - 1].end > state.nodes[last - 1].start {
+			span.end = state.tokens[state.nodes[last - 1].end - 1].span.end
+		}
+		message := "Syntax Error: Expected at least 1 polymorphic parameter"
+		if record_union {message = "Syntax Error: Expected at least 1 polymorphic parametric"}
+		descent_message(state, span, []string{message})
+	}
 	descent_expect_after(state, .Close_Paren, ")", subject)
 	node_kind := syntax.Kind.Result_List if result_list else syntax.Kind.Parameter_List
 	return descent_list(state, node_kind, start, state.position, first)

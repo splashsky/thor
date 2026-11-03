@@ -307,7 +307,7 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 	if kind == .Kw_Bit_Field {node_kind = .Bit_Field_Type}
 	parameters, backing := 0, 0
 	if (kind == .Kw_Struct || kind == .Kw_Union) && state.tokens[state.position].kind == .Open_Paren {
-		parameters = descent_parameters(state, false, record = true)
+		parameters = descent_parameters(state, false, record = true, record_union = kind == .Kw_Union)
 	}
 	if (kind == .Kw_Enum || kind == .Kw_Bit_Field) && state.tokens[state.position].kind != .Open_Brace && !state.tokens[state.position].synthetic {
 		backing = descent_type(state)
@@ -415,6 +415,30 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 	}
 	descent_literal_newline(state)
 	fields := descent_aggregate_fields(state, node_kind)
+	if parameters != 0 {
+		name_style := 0
+		for field := state.nodes[parameters - 1].first; field != 0; field = state.nodes[field - 1].next {
+			for child := state.nodes[field - 1].first; child != 0; child = state.nodes[child - 1].next {
+				if state.nodes[child - 1].kind != .Name_List {continue}
+				for name := state.nodes[child - 1].first; name != 0; name = state.nodes[name - 1].next {
+					actual := name
+					if state.nodes[actual - 1].kind == .Prefixed_Name {
+						actual = state.nodes[actual - 1].first
+						for actual != 0 && state.nodes[actual - 1].next != 0 {actual = state.nodes[actual - 1].next}
+					}
+					if actual == 0 {continue}
+					current_style := 2 if state.nodes[actual - 1].kind == .Polymorphic_Name else 1
+					if name_style == 0 {name_style = current_style}
+					if name_style != current_style {
+						node := state.nodes[actual - 1]
+						span := state.tokens[node.start].span
+						if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+						descent_message(state, span, []string{"Syntax Error: Mixture of polymorphic $ names and normal identifiers are not allowed within record parameters"})
+					}
+				}
+			}
+		}
+	}
 	children := [?]int{operator, parameters, backing, tags, constraint, fields}
 	return descent_node(state, node_kind, start, state.position, children[:])
 }
