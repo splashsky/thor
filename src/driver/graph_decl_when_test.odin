@@ -1,0 +1,87 @@
+package driver
+
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+// Reference: m3decl_when_active.
+@(test)
+retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
+	text := "package p\nwhen FLAG {\n  a :: later\n  when CHECK { c :: 42 } else { c :: 3 }\n  later :: 4\n  CHECK :: true\n} else { a :: 2 }\nwhen false { b :: 1 } else when FLAG { b :: 5 } else { b :: 3 }\nwhen 1 { bad :: 7 }\nFLAG :: true\n"
+	bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	initial: [1]semantic.Collected_Declaration
+	collected, collect_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, initial[:])
+	if !testing.expect_value(t, collect_error, semantic.Error.None) ||
+	   !testing.expect_value(t, collected.count, 1) ||
+	   !testing.expect_value(t, collected.uncovered, 3) ||
+	   !testing.expect_value(t, collected.first_kind, syntax.Kind.When_Statement) {return}
+	if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, initial[0]), semantic.Error.None) {return}
+	files := [?]semantic.Retained_Declaration_File{
+		{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+		 number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		 text_reader = {user_data = &bundle, decode = graph_decode_text_literal}},
+	}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		number_reader = files[0].number_reader, text_reader = files[0].text_reader,
+	}
+	declarations: [4]semantic.Collected_Declaration
+	report: semantic.Uncovered_Report
+	count, error := semantic.retained_collect_when(input, declarations[:], &report)
+	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 4) {return}
+	testing.expect_value(t, report.node_total, u64(0))
+	second := collected.first.id
+	for {
+		error: syntax.Error
+		second, error = syntax.next_sibling(tree, second)
+		if !testing.expect_value(t, error, syntax.Error.None) || !testing.expect(t, second != 0) {return}
+		node, _ := syntax.node(tree, second)
+		if node.kind == .When_Statement {break}
+	}
+	input.node = second
+	variant: [1]semantic.Collected_Declaration
+	count, error = semantic.retained_collect_when(input, variant[:], &report)
+	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 1) {return}
+	invalid := second
+	for {
+		error: syntax.Error
+		invalid, error = syntax.next_sibling(tree, invalid)
+		if !testing.expect_value(t, error, syntax.Error.None) || !testing.expect(t, invalid != 0) {return}
+		node, _ := syntax.node(tree, invalid)
+		if node.kind == .When_Statement {break}
+	}
+	input.node = invalid
+	count, error = semantic.retained_collect_when(input, variant[:], &report)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, count, 0)
+	_, bad_error := semantic.lookup_name(artifact, file, "bad")
+	testing.expect_value(t, bad_error, semantic.Error.Unresolved)
+	for example in ([?]struct {name, expected: string}{{"a", "4"}, {"b", "5"}, {"c", "42"}}) {
+		symbol, lookup_error := semantic.lookup_name(artifact, file, example.name)
+		if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+		operand, resolution_error := semantic.retained_resolve_declaration(input, symbol, &report)
+		if !testing.expect_value(t, resolution_error, semantic.Error.None) ||
+		   !testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Constant) {return}
+		output: [32]u8
+		formatted, format_error := semantic.retained_exact_format(checker, operand.exact, 32, output[:], context.allocator)
+		testing.expect_value(t, format_error, semantic.Error.None)
+		testing.expect_value(t, formatted, example.expected)
+	}
+}

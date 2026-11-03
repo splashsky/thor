@@ -272,6 +272,14 @@ cycle path and invalid values, including cross-file paths and a typed
 self-cycle. Typed prefixes and multi-declaration typed cycles stay uncovered:
 reference assignment findings can alter the visible cycle messages.
 
+`retained_collect_when` selects file-scope constant-boolean branches after
+the caller collects unconditional declarations. Selected blocks collect
+immediate declarations before nested `when` conditions, so those conditions
+can refer to declarations later in the block. Else chains and inactive blocks
+follow the selected path only. Invalid or unsupported conditions and active
+items report uncovered; graph composition must order deferred file-level
+`when` nodes and cannot treat their earlier collection inventory as checked.
+
 The package-private `retained_decl_config` helper evaluates the default before
 applying boolean and nonnumeric string definitions. Numeric-looking definitions,
 bad arguments and nonconstant defaults remain uncovered. It records matched

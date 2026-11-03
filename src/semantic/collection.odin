@@ -115,6 +115,11 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 
 @(require_results)
 collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false)
+}
+
+@(private="package", require_results)
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when: bool) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -130,7 +135,10 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 	   root.span.file != view.file || root.span.start != 0 || root.span.end != u64(len(view.text)) {
 		return {}, .Invalid_Value
 	}
-	item, item_error := syntax.first_child(tree, 1)
+	parent, parent_error := syntax.node(tree, container)
+	if parent_error != .None || (container == 1 && parent.kind != .File) ||
+	   (container != 1 && parent.kind != .Block_Statement) {return {}, .Invalid_Value}
+	item, item_error := syntax.first_child(tree, container)
 	if item_error != .None {return {}, .Invalid_Value}
 	for item != 0 {
 		node, node_error := syntax.node(tree, item)
@@ -152,6 +160,15 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 		}
 		#partial switch node.kind {
 		case .File_Tag, .Package_Clause, .Empty_Statement:
+		case .When_Statement:
+			if !defer_when {
+				if result.uncovered == 0 {
+					result.first = {item, node.span}
+					result.first_kind = node.kind
+				}
+				result.uncovered += 1
+				result.uncovered_kinds[int(node.kind)] += 1
+			}
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
 			child, child_error := syntax.first_child(tree, declaration)

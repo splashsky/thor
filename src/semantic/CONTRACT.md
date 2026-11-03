@@ -218,6 +218,26 @@ names; the call borrows the snapshot, tree, and output for the call and retains
 no pointers into them. It allocates only through the artifact allocator and
 returns the recorded prefix on capacity, validation, or allocation failure;
 the caller must discard or account for that prefix before retrying.
+
+`retained_collect_when` checks one file-scope `when` node after the caller
+has collected and registered the unconditional declarations needed by its
+conditions, including those in other files. It evaluates conditions as
+constant booleans without a contextual type and collects only the selected
+block. Within each selected block it collects and registers immediate
+constants before evaluating nested `when` nodes, in source order; `else when`
+is checked only when reached. It returns the collected-declaration count and
+fills the supplied slice in that order. The caller must process top-level
+`when` nodes in reference order and invoke each only once. Unsupported
+conditions and active items report `Uncovered_Construct`, never an assumed
+branch; syntax, resource and scope failures remain separate. The result count
+and artifact may contain a valid collected prefix on failure; after an
+incomplete collection that prefix may not all be registered. The checker
+retains symbol and node handles, never borrowed trees, sources, options or
+output buffers. The scratch allocator owns the temporary traversal stack.
+The caller supplies the same live declaration-file contexts required for
+declaration resolution throughout the nested call. It performs no I/O,
+supports cancellation between calls, and is deterministic for the same
+ordered inputs and artifact state.
 Cancellation is between calls. Traversal and records are deterministic in tree order.
 
 `Retained_Checker` is an opaque owner for exact values and imported-package
