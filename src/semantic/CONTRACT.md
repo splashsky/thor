@@ -333,9 +333,16 @@ returns an invalid operand. Its failed state is cached
 without repeating the finding; calls without a diagnostic sink report
 `Uncovered_Construct`. The caller must preserve the same logical diagnostic
 collection, including recorded findings, throughout resolution on one checker.
-Other declaration forms, conversion failures, missing file contexts and
-in-progress cycles return `Uncovered_Construct` and are not cached as successful.
-Unregistered symbols return `Unresolved`.
+Cycles through identifier initializers, optionally parenthesized, record the
+cycle path and invalid-declaration findings and cache invalid results. The
+supported paths are untyped declarations, optionally ending in a typed
+self-cycle; typed prefixes, multi-declaration typed cycles and other expressions
+return `Uncovered_Construct`. The caller must initiate declaration resolution
+in reference order and publish findings in reference order. Insufficient
+diagnostic capacity rolls back the cycle's findings and failed states.
+Other declaration forms, conversion failures, and missing file contexts return
+`Uncovered_Construct` and are not cached as successful. Unregistered symbols
+return `Unresolved`.
 Resource and malformed-input failures remain separate. Allocation follows the
 expression checker and artifact; errors may leave their valid prefixes intact.
 Resolution may append diagnostics, but an uncovered result never authorizes

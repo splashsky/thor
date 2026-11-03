@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3decl_cycle_typed_prefix",
+      "category": "checker_constants",
+      "path": "cases/m3decl_cycle_typed_prefix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign 'independent' of type 'invalid type' to 'i8'",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_cycle_cross_file",
+      "category": "checker_constants",
+      "path": "cases/m3decl_cycle_cross_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `x`",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_cycle_transitive",
+      "category": "checker_constants",
+      "path": "cases/m3decl_cycle_transitive",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `a`",
+      "diagnostic_position": {"offset": 26, "line": 4, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_cycle_typed",
+      "category": "checker_constants",
+      "path": "cases/m3decl_cycle_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `a`",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_retained_struct_using",
       "category": "type_acceptance",
       "path": "cases/m3_retained_struct_using",

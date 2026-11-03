@@ -31,6 +31,7 @@ Retained_Checker_Data :: struct {
 	intrinsics_scope: Scope_ID,
 	intrinsics: [dynamic]Retained_Intrinsic_Binding,
 	declarations: [dynamic]Retained_Declaration,
+	active_declaration: int,
 }
 
 @(require_results)

@@ -266,8 +266,11 @@ Supported typed basic constants use the assignment checker's exact conversion.
 Basic integer overflow of an untyped integer or rune records an error for
 initializers covered by the retained expression-spelling routine. The failed
 result is cached separately from successful constants. Other typed forms,
-nonconstant results, conversion failures, and cycles report uncovered until
-their diagnostic rules are checked.
+nonconstant results, and conversion failures report uncovered until their
+diagnostic rules are checked. Identifier-only declaration cycles report their
+cycle path and invalid values, including cross-file paths and a typed
+self-cycle. Typed prefixes and multi-declaration typed cycles stay uncovered:
+reference assignment findings can alter the visible cycle messages.
 
 ## Statement checkpoint
 

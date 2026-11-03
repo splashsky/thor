@@ -26,6 +26,9 @@ Retained_Declaration :: struct {
 	file_scope: Scope_ID,
 	state: Retained_Declaration_State,
 	operand: Retained_Operand,
+	parent: int,
+	value_node: syntax.Node_ID,
+	typed: bool,
 }
 
 @(require_results)
@@ -146,7 +149,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	case .Failed:
 		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
-	case .Resolving: return {}, retained_uncovered_node(input, report)
+	case .Resolving: return retained_declaration_cycle(input, index, report)
 	case .Unresolved:
 	}
 	file_index := -1
@@ -171,9 +174,17 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	type_node := syntax.Node_ID(0)
 	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, value_error}
+	parent := data.active_declaration
+	data.declarations[index].parent = parent
+	data.declarations[index].value_node = value_node
+	data.declarations[index].typed = type_node != 0
 	data.declarations[index].state = .Resolving
-	defer if data.declarations[index].state == .Resolving {
-		data.declarations[index].state = .Unresolved
+	data.active_declaration = index + 1
+	defer {
+		data.active_declaration = parent
+		if data.declarations[index].state == .Resolving {
+			data.declarations[index].state = .Unresolved
+		}
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {
@@ -195,6 +206,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	declaration_input.node = value_node
 	operand, expression_error := check_retained_expression(declaration_input, report)
 	if expression_error != .None {return {}, expression_error}
+	if data.declarations[index].state == .Failed {
+		return data.declarations[index].operand, .None
+	}
 	if operand.mode != .Constant {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
