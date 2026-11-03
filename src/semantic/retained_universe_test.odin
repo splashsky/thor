@@ -47,46 +47,6 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 		testing.expect_value(t, exact.boolean, expected)
 	}
 
-	@(test)
-	retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
-		artifact, artifact_error := create_artifact(context.allocator)
-		if !testing.expect_value(t, artifact_error, Error.None) {return}
-		defer destroy_artifact(&artifact)
-		checker, checker_error := create_retained_checker(artifact, context.allocator)
-		if !testing.expect_value(t, checker_error, Error.None) {return}
-		defer destroy_retained_checker(&checker)
-		universe, _ := artifact_scope(artifact, 0, .Universe)
-		description := target.windows_amd64()
-		storage: [7]u8
-		copy(storage[:], description.operating_system)
-		description.operating_system = string(storage[:])
-		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {no_entry_point = true, no_rtti = true}), Error.None) {return}
-		storage[0] = 'X'
-		for entry in ([3]struct{name, value: string}{
-			{"ODIN_OS_STRING", "windows"}, {"ODIN_ARCH_STRING", "amd64"}, {"ODIN_ENDIAN_STRING", "little"},
-		}) {
-			symbol, lookup_error := lookup_name(artifact, universe, entry.name)
-			if !testing.expect_value(t, lookup_error, Error.None) {return}
-			operand, operand_error := retained_universe_operand(checker, symbol)
-			if !testing.expect_value(t, operand_error, Error.None) {return}
-			basic, basic_error := retained_basic_info(artifact, operand.type)
-			testing.expect_value(t, basic_error, Error.None)
-			testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.String)
-			value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
-			testing.expect_value(t, value.kind, Exact_Kind.String)
-			testing.expect_value(t, value.string_value, entry.value)
-		}
-		symbol, _ := lookup_name(artifact, universe, "ODIN_NO_ENTRY_POINT")
-		operand, _ := retained_universe_operand(checker, symbol)
-		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
-		testing.expect_value(t, value.kind, Exact_Kind.Bool)
-		testing.expect(t, value.boolean)
-		rtti_symbol, _ := lookup_name(artifact, universe, "ODIN_NO_RTTI")
-		rtti_operand, _ := retained_universe_operand(checker, rtti_symbol)
-		rtti := (^Retained_Checker_Data)(checker).values[int(rtti_operand.exact) - 1].value
-		testing.expect_value(t, rtti.kind, Exact_Kind.Bool)
-		testing.expect(t, rtti.boolean)
-	}
 	nil_symbol, nil_error := lookup_name(artifact, file, "nil")
 	testing.expect_value(t, nil_error, Error.None)
 	nil_value, nil_value_error := retained_universe_operand(checker, nil_symbol)
@@ -123,4 +83,45 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	testing.expect_value(t, non_universe_error, Error.Unresolved)
 	_, invalid_error := retained_universe_operand(checker, 0)
 	testing.expect_value(t, invalid_error, Error.Invalid_Symbol)
+}
+
+@(test)
+retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	storage: [7]u8
+	copy(storage[:], description.operating_system)
+	description.operating_system = string(storage[:])
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {no_entry_point = true, no_rtti = true}), Error.None) {return}
+	storage[0] = 'X'
+	for entry in ([3]struct{name, value: string}{
+		{"ODIN_OS_STRING", "windows"}, {"ODIN_ARCH_STRING", "amd64"}, {"ODIN_ENDIAN_STRING", "little"},
+	}) {
+		symbol, lookup_error := lookup_name(artifact, universe, entry.name)
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect_value(t, operand_error, Error.None) {return}
+		basic, basic_error := retained_basic_info(artifact, operand.type)
+		testing.expect_value(t, basic_error, Error.None)
+		testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.String)
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		testing.expect_value(t, value.kind, Exact_Kind.String)
+		testing.expect_value(t, value.string_value, entry.value)
+	}
+	symbol, _ := lookup_name(artifact, universe, "ODIN_NO_ENTRY_POINT")
+	operand, _ := retained_universe_operand(checker, symbol)
+	value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+	testing.expect_value(t, value.kind, Exact_Kind.Bool)
+	testing.expect(t, value.boolean)
+	rtti_symbol, _ := lookup_name(artifact, universe, "ODIN_NO_RTTI")
+	rtti_operand, _ := retained_universe_operand(checker, rtti_symbol)
+	rtti := (^Retained_Checker_Data)(checker).values[int(rtti_operand.exact) - 1].value
+	testing.expect_value(t, rtti.kind, Exact_Kind.Bool)
+	testing.expect(t, rtti.boolean)
 }
