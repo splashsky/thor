@@ -1,0 +1,45 @@
+package semantic
+
+import "../target"
+import "core:mem"
+import "core:testing"
+
+@(test)
+retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
+	storage: [4096]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, storage[:])
+	scratch := mem.arena_allocator(&arena)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	description := target.windows_amd64()
+	integer, _ := retained_typed_basic(artifact, .Int)
+	floating, _ := retained_typed_basic(artifact, .F32)
+	byte, _ := retained_typed_basic(artifact, .Byte)
+	rune_type, _ := retained_typed_basic(artifact, .Rune)
+	dynamic_array, _ := retained_dynamic_array(artifact, integer)
+	fixed, _ := retained_fixed_dynamic_array(artifact, integer, 4)
+	vector, _ := retained_simd_type(artifact, floating, 4)
+	matrix_type, _ := retained_matrix_type(artifact, floating, 2, 3, true)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	members, _ := artifact_scope(artifact, 0, .Block)
+	enum_type, _ := retained_enum_type(artifact, members, integer, description)
+	_, _ = retained_enum_add(artifact, enum_type, 0, "A", exact_test_int("0"), false, {}, description, context.allocator)
+	_, _ = retained_enum_add(artifact, enum_type, 0, "B", exact_test_int("1"), false, {}, description, context.allocator)
+	testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+	named, _ := artifact_distinct(artifact, enum_type)
+	_, _ = artifact_symbol(artifact, "Index", scope, .Type_Name, named, false, {})
+	array, _ := retained_enumerated_array(artifact, integer, named, context.allocator)
+	sparse, _ := retained_enumerated_array(artifact, integer, named, context.allocator, true)
+	for example in ([?]struct {id: Type_ID, spelling: string}{
+		{integer, "int"}, {rune_type, "rune"}, {byte, "u8"},
+		{dynamic_array, "[dynamic]int"}, {fixed, "[dynamic; 4]int"},
+		{vector, "#simd[4]f32"}, {matrix_type, "#row_major matrix[2, 3]f32"},
+		{array, "[Index]int"}, {sparse, "#sparse[Index]int"},
+	}) {
+		spelling, ok := render_member_type(artifact, example.id, description, scratch)
+		testing.expect(t, ok)
+		testing.expect_value(t, spelling, example.spelling)
+	}
+}

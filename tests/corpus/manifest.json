@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_fixed_dynamic_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_fixed_dynamic_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'data' of type '[dynamic; 4]int'"
+    },
+    {
       "id": "m3_nested_proc_convention",
       "category": "type_acceptance",
       "path": "cases/m3_nested_proc_convention",

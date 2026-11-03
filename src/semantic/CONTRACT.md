@@ -2104,8 +2104,9 @@ diagnostic instead of the cast note; untyped values keep the
 conversion shapes. Unevaluated arguments carry no type: their
 bullets are omitted and display falls back to every member rather
 than failing the diagnostic. `render_member_type` renders one member type
-in reference spelling for membership diagnostics (builtins,
-arrays, slices, pointers, multi-pointers, maps, brace-list unions,
+in reference spelling for membership diagnostics (legacy and retained basic
+types, fixed, dynamic, fixed-capacity dynamic, enumerated and SIMD arrays,
+slices, pointers, multi-pointers, matrices, maps, brace-list unions,
 and nominal types by definition name with aliases resolved,
 falling back to the first type-name when every candidate is an
 alias; anything else

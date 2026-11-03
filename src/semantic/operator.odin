@@ -2492,7 +2492,10 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "", false
 	}
 	switch info.kind {
-	case .Basic, .Dynamic_Array, .Fixed_Dynamic_Array, .Enumerated_Array, .SOA_Pointer, .Bit_Field, .SIMD, .Tuple:
+	case .Basic:
+		spelling := retained_basic_spelling(info.basic)
+		return spelling, spelling != ""
+	case .SOA_Pointer, .Bit_Field, .Tuple:
 		return "", false
 	case .Integer:
 		if info.bits == UINTPTR_BITS {
@@ -2535,7 +2538,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "cstring", true
 	case .Typeid:
 		return "typeid", true
-	case .Array:
+	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		digits: [24]u8
 		count_text := render_u64(info.count, digits[:])
 		if len(count_text) == 0 {
@@ -2545,13 +2548,40 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		if !element_ok {
 			return "", false
 		}
-		out := make([]u8, 2 + len(count_text) + len(element), scratch)
+		prefix := "["
+		if info.kind == .SIMD {prefix = "#simd["}
+		if info.kind == .Fixed_Dynamic_Array {prefix = "[dynamic; "}
+		if len(element) > max(int) - len(prefix) - len(count_text) - 1 {return "", false}
+		out := make([]u8, len(prefix) + 1 + len(count_text) + len(element), scratch)
 		if out == nil {
 			return "", false
 		}
-		at := copy(out, "[")
+		at := copy(out, prefix)
 		at += copy(out[at:], count_text)
 		at += copy(out[at:], "]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
+	case .Enumerated_Array:
+		index, index_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
+		if !index_ok {return "", false}
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {return "", false}
+		prefix := "["
+		if info.retained_enum_array_sparse {prefix = "#sparse["}
+		if len(element) > max(int) - len(prefix) - len(index) - 1 {return "", false}
+		out := make([]u8, len(prefix) + len(index) + 1 + len(element), scratch)
+		if out == nil {return "", false}
+		at := copy(out, prefix)
+		at += copy(out[at:], index)
+		at += copy(out[at:], "]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
+	case .Dynamic_Array:
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok || len(element) > max(int) - len("[dynamic]") {return "", false}
+		out := make([]u8, len("[dynamic]") + len(element), scratch)
+		if out == nil {return "", false}
+		at := copy(out, "[dynamic]")
 		at += copy(out[at:], element)
 		return string(out[:at]), true
 	case .Slice:
@@ -2623,11 +2653,14 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		if !element_ok {
 			return "", false
 		}
-		out := make([]u8, len("matrix[, ]") + len(row_text) + len(col_text) + len(element), scratch)
+		prefix := "matrix["
+		if info.matrix_row_major {prefix = "#row_major matrix["}
+		if len(element) > max(int) - len(prefix) - len(row_text) - len(col_text) - 3 {return "", false}
+		out := make([]u8, len(prefix) + 3 + len(row_text) + len(col_text) + len(element), scratch)
 		if out == nil {
 			return "", false
 		}
-		at := copy(out, "matrix[")
+		at := copy(out, prefix)
 		at += copy(out[at:], row_text)
 		at += copy(out[at:], ", ")
 		at += copy(out[at:], col_text)
