@@ -332,6 +332,47 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
+descent_prior_parameter_names :: proc(state: ^Descent, first: int, result_list: bool) -> (int, bool, bool) {
+	for field := first; field != 0; field = state.nodes[field - 1].next {
+		child := state.nodes[field - 1].first
+		if child != 0 && state.nodes[child - 1].kind == .Parameter_Prefix_List {child = state.nodes[child - 1].next}
+		if child == 0 {continue}
+		node := state.nodes[child - 1]
+		span := descent_expression_span(state, child)
+		if node.kind == .Identifier_Expression && state.tokens[node.start].kind == .Kw_Context {
+			descent_message(state, span, []string{"Syntax Error: Expected an identifier, 'context' which is a keyword"})
+			descent_note(state, []string{"\tSuggestion: Would 'ctx' suffice as an alternative name?"})
+		} else if node.kind == .Polymorphic_Type {
+			if result_list {
+				descent_message(state, span, []string{"Syntax Error: Expected a non-polymorphic identifier"})
+			} else if node.end > node.start + 2 {
+				descent_message(state, span, []string{"Syntax Error: Expected a polymorphic identifier without any specialization"})
+			}
+		} else if node.kind != .Identifier_Expression && node.kind != .Invalid {
+			descent_message(state, span, []string{"Syntax Error: Expected an identifier"})
+		}
+	}
+	style, mixed := 0, false
+	polymorphic := false
+	for field := first; field != 0; field = state.nodes[field - 1].next {
+		child := state.nodes[field - 1].first
+		if child != 0 && state.nodes[child - 1].kind == .Parameter_Prefix_List {child = state.nodes[child - 1].next}
+		if child == 0 {continue}
+		node := state.nodes[child - 1]
+		current := 1
+		if node.kind == .Polymorphic_Type && !result_list && node.end == node.start + 2 {
+			current, polymorphic = 2, true
+		}
+		if style != 0 && style != current && !mixed {
+			descent_message(state, descent_expression_span(state, child), []string{"Syntax Error: Mixture of polymorphic and non-polymorphic identifiers"})
+			mixed = true
+		}
+		if style == 0 {style = current}
+	}
+	return style, mixed, polymorphic
+}
+
+@(private="package", require_results)
 descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true, record := false, record_union := false) -> int {
 	start := state.position
 	descent_expect(state, .Open_Paren, "(")
@@ -345,18 +386,27 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		prefixes := descent_parameter_prefixes(state)
 		names, colon, name_count := 0, 0, 0
 		polymorphic_names := false
-		if !named_fields && prefixes == 0 && state.tokens[state.position].kind == .Colon {
+		if !named_fields && unnamed_fields == 0 && prefixes == 0 && state.tokens[state.position].kind == .Colon {
 			named_fields = true
 			descent_error(state, state.position, "Syntax Error: Empty field declaration")
 			names = descent_list(state, .Name_List, state.position, state.position, 0)
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_expect_after(state, .Colon, ":", "field list")
-		} else if named_fields || descent_parameter_names(state) {
+		} else if named_fields || descent_parameter_names(state) ||
+		          unnamed_fields > 0 && state.tokens[state.position].kind == .Colon {
 			subsequent := named_fields
 			named_fields = true
 			name_start := state.position
 			name_first, name_last, name_style := 0, 0, 0
-			for {
+			mixed := false
+			trailing := !subsequent && unnamed_fields > 0 && state.tokens[state.position].kind == .Colon
+			if trailing && state.tokens[state.previous].kind == .Comma {
+				descent_error(state, state.previous, "Syntax Error: Trailing comma before a colon is not allowed")
+			}
+			if !subsequent && unnamed_fields > 0 {
+				name_style, mixed, polymorphic_names = descent_prior_parameter_names(state, first, result_list)
+			}
+			for !trailing {
 				prefixed_start := state.position
 				name_prefix := 0
 				if !subsequent {name_prefix = descent_parameter_prefixes(state)}
@@ -372,12 +422,13 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 					}
 					descent_message(state, span, parts[:])
 				}
-				if name_style != 0 && name_style != current_style && name != 0 {
+				if name_style != 0 && name_style != current_style && name != 0 && !mixed {
 					name_node := state.nodes[name - 1]
 					span := state.tokens[name_node.start].span
 					if name_node.end > name_node.start {span.end = state.tokens[name_node.end - 1].span.end}
 					parts := [?]string{"Syntax Error: Mixture of polymorphic and non-polymorphic identifiers"}
 					descent_message(state, span, parts[:])
+					mixed = true
 				}
 				if name_style == 0 {name_style = current_style}
 				if name_prefix != 0 {
@@ -398,15 +449,6 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
 			mode := "signature" if !result_list && !record else "other"
 			if !subsequent && unnamed_fields > 0 {
-				for previous := first; previous != 0; previous = state.nodes[previous - 1].next {
-					child := state.nodes[previous - 1].first
-					if child != 0 && state.nodes[child - 1].kind == .Parameter_Prefix_List {child = state.nodes[child - 1].next}
-					if child != 0 && state.nodes[child - 1].kind != .Identifier_Expression &&
-					   state.nodes[child - 1].kind != .Invalid {
-						span := descent_expression_span(state, child)
-						descent_message(state, span, []string{"Syntax Error: Expected an identifier"})
-					}
-				}
 				name_count += unnamed_fields
 				leading := state.nodes[first - 1].first
 				if leading != 0 && state.nodes[leading - 1].kind == .Parameter_Prefix_List {

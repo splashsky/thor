@@ -12,6 +12,15 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_shared_complex_names",
+      "category": "shared_name_error",
+      "path": "cases/m3_shared_complex_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Trailing comma before a colon is not allowed"
+    },
+    {
       "id": "m3_lex_fatal_lookahead",
       "category": "lexical_error",
       "path": "cases/m3_lex_fatal_lookahead",
