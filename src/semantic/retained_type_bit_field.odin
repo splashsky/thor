@@ -57,9 +57,10 @@ retained_bit_field_endian :: proc "contextless" (kind: target.Basic_Kind, size: 
 }
 
 @(private="package", require_results)
-retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []Retained_Bit_Field, description: target.Description) -> (Type_ID, Error) {
+retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []Retained_Bit_Field, description: target.Description, tags: []string = nil) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
+	if len(tags) != 0 && len(tags) != len(fields) {return 0, .Invalid_Value}
 	if data.retained_layout_bound && data.retained_layout != description.layout {return 0, .Invalid_Kind}
 	base, base_error := retained_underlying_type(artifact, backing)
 	if base_error != .None {return 0, base_error}
@@ -104,7 +105,14 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 			return 0, .Invalid_Value
 		}
 	}
+	tag_count := 0
+	for tag in tags {
+		if u64(len(tag)) > u64(max(u32)) - name_bytes {return 0, .Too_Large}
+		name_bytes += u64(len(tag))
+		if len(tag) != 0 {tag_count += 1}
+	}
 	if len(fields) > max(int) - len(data.bit_fields) || len(fields) > max(int) - len(data.symbols) ||
+	   tag_count > max(int) - len(data.field_tags) ||
 	   u64(len(data.bit_fields)) + u64(len(fields)) > u64(max(u32)) ||
 	   u64(len(data.symbols)) + u64(len(fields)) > u64(max(u32)) ||
 	   u64(len(data.pool)) + name_bytes > u64(max(u32)) ||
@@ -113,6 +121,7 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 		return 0, .Too_Large
 	}
 	if reserve(&data.bit_fields, len(data.bit_fields) + len(fields)) != nil ||
+	   reserve(&data.field_tags, len(data.field_tags) + tag_count) != nil ||
 	   reserve(&data.symbols, len(data.symbols) + len(fields)) != nil ||
 	   reserve(&data.pool, len(data.pool) + int(name_bytes)) != nil ||
 	   reserve(&data.scopes, len(data.scopes) + 1) != nil ||
@@ -122,9 +131,13 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 	id, type_error := append_type(data, Type_Info{kind = .Bit_Field, elem_a = backing, members = members})
 	if type_error != .None {return 0, type_error}
 	offset := u64(0)
-	for field in fields {
+	for field, index in fields {
 		symbol, symbol_error := artifact_symbol(artifact, field.name, members, .Variable, field.type, false, field.span)
 		if symbol_error != .None {return 0, symbol_error}
+		if len(tags) != 0 {
+			tag_error := retained_field_tag_set(artifact, symbol, tags[index])
+			if tag_error != .None {return 0, tag_error}
+		}
 		append(&data.bit_fields, Retained_Bit_Field_Entry{owner = id, symbol = symbol, offset = offset, bits = u8(field.bits)})
 		offset += field.bits
 	}

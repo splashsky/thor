@@ -12,6 +12,13 @@ retained_bit_field_fields :: proc(input: Retained_Check_Input, fields: syntax.No
 	if scope_error != .None {return 0, scope_error}
 	items := make([dynamic]Retained_Bit_Field, 0, 0, input.scratch)
 	defer delete(items)
+	tags := make([dynamic]string, 0, 0, input.scratch)
+	buffers := make([dynamic][]u8, 0, 0, input.scratch)
+	defer {
+		for buffer in buffers {delete(buffer, input.scratch)}
+		delete(buffers)
+		delete(tags)
+	}
 	field, field_error := syntax.first_child(input.tree, fields)
 	if field_error != .None {return 0, .Invalid_Value}
 	for field != 0 {
@@ -49,7 +56,15 @@ retained_bit_field_fields :: proc(input: Retained_Check_Input, fields: syntax.No
 		width_node, width_node_error := syntax.node(input.tree, width)
 		after_width, after_width_error := syntax.next_sibling(input.tree, width)
 		if width_node_error != .None || after_width_error != .None {return 0, .Invalid_Value}
-		if width_node.kind != .Bit_Width || after_width != 0 {return 0, retained_uncovered_node(uncovered, report)}
+		if width_node.kind != .Bit_Width {return 0, retained_uncovered_node(uncovered, report)}
+		if after_width != 0 {
+			tag_node, tag_node_error := syntax.node(input.tree, after_width)
+			after_tag, after_tag_error := syntax.next_sibling(input.tree, after_width)
+			if tag_node_error != .None || after_tag_error != .None {return 0, .Invalid_Value}
+			if tag_node.kind != .Literal_Expression || after_tag != 0 {
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+		}
 		expression, expression_error := syntax.first_child(input.tree, width)
 		if expression_error != .None || expression == 0 {return 0, .Invalid_Value}
 		after_expression, after_expression_error := syntax.next_sibling(input.tree, expression)
@@ -89,14 +104,22 @@ retained_bit_field_fields :: proc(input: Retained_Check_Input, fields: syntax.No
 		bits, covered, bits_error := retained_array_count(field_input, operand)
 		if bits_error != .None {return 0, bits_error}
 		if !covered {return 0, retained_uncovered_node(field_input, report)}
-		if reserve(&items, len(items) + 1) != nil {return 0, .Allocation_Failed}
+		buffer, tag_length, tag_error := retained_field_tag_decode(input, after_width, report)
+		if tag_error != .None {return 0, tag_error}
+		if reserve(&items, len(items) + 1) != nil || reserve(&tags, len(tags) + 1) != nil ||
+		   reserve(&buffers, len(buffers) + 1) != nil {
+			delete(buffer, input.scratch)
+			return 0, .Allocation_Failed
+		}
 		append(&items, Retained_Bit_Field{spelling, field_type, bits, name_node.span})
+		append(&buffers, buffer)
+		append(&tags, string(buffer[:tag_length]))
 		_, symbol_error := artifact_symbol(checker.artifact, spelling, scope, .Variable, field_type, false, name_node.span)
 		if symbol_error != .None {return 0, symbol_error}
 		field, field_error = syntax.next_sibling(input.tree, field)
 		if field_error != .None {return 0, .Invalid_Value}
 	}
-	id, error := retained_bit_field_type(checker.artifact, backing, items[:], input.description)
+	id, error := retained_bit_field_type(checker.artifact, backing, items[:], input.description, tags[:])
 	if error == .Invalid_Kind || error == .Invalid_Type || error == .Invalid_Value || error == .Overflow {
 		return 0, retained_uncovered_node(input, report)
 	}
