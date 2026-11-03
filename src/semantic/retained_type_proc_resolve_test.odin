@@ -6,6 +6,81 @@ import "../target"
 import "core:testing"
 
 @(test)
+retained_type_resolves_named_multiple_results :: proc(t: ^testing.T) {
+	text := "proc() -> (first:u8, second:u32)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}, origin = 0},
+		{kind = .Open_Paren, span = {1, 4, 5}, origin = 1},
+		{kind = .Close_Paren, span = {1, 5, 6}, origin = 2},
+		{kind = .Arrow, span = {1, 7, 9}, origin = 3},
+		{kind = .Open_Paren, span = {1, 10, 11}, origin = 4},
+		{kind = .Identifier, span = {1, 11, 16}, origin = 5},
+		{kind = .Colon, span = {1, 16, 17}, origin = 6},
+		{kind = .Identifier, span = {1, 17, 19}, origin = 7},
+		{kind = .Comma, span = {1, 19, 20}, origin = 8},
+		{kind = .Identifier, span = {1, 21, 27}, origin = 9},
+		{kind = .Colon, span = {1, 27, 28}, origin = 10},
+		{kind = .Identifier, span = {1, 28, 31}, origin = 11},
+		{kind = .Close_Paren, span = {1, 31, 32}, origin = 12},
+		{kind = .EOF, span = {1, 32, 32}, origin = 13},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 32}, tokens = {0, 14}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 32}, tokens = {0, 13}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 6}, tokens = {1, 3}},
+		{kind = .Operator, parent = 2, span = {1, 7, 9}, tokens = {3, 4}},
+		{kind = .Result_List, parent = 2, span = {1, 10, 32}, tokens = {4, 13}},
+		{kind = .Parameter_Declaration, parent = 6, span = {1, 11, 19}, tokens = {5, 8}},
+		{kind = .Name_List, parent = 7, span = {1, 11, 16}, tokens = {5, 6}},
+		{kind = .Name, parent = 8, span = {1, 11, 16}, tokens = {5, 6}},
+		{kind = .Operator, parent = 7, span = {1, 16, 17}, tokens = {6, 7}},
+		{kind = .Identifier_Expression, parent = 7, span = {1, 17, 19}, tokens = {7, 8}},
+		{kind = .Parameter_Declaration, parent = 6, span = {1, 21, 31}, tokens = {9, 12}},
+		{kind = .Name_List, parent = 12, span = {1, 21, 27}, tokens = {9, 10}},
+		{kind = .Name, parent = 13, span = {1, 21, 27}, tokens = {9, 10}},
+		{kind = .Operator, parent = 12, span = {1, 27, 28}, tokens = {10, 11}},
+		{kind = .Identifier_Expression, parent = 12, span = {1, 28, 31}, tokens = {11, 12}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	u8_type, _ := retained_typed_basic(artifact, .U8)
+	u32_type, _ := retained_typed_basic(artifact, .U32)
+	_, _ = artifact_symbol(artifact, "u8", scope, .Type_Name, u8_type, false, {})
+	_, _ = artifact_symbol(artifact, "u32", scope, .Type_Name, u32_type, false, {})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	result, result_error := procedure_result_type(artifact, procedure)
+	if !testing.expect_value(t, result_error, Error.None) {return}
+	count, count_error := tuple_count(artifact, result)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, 2)
+	second, second_error := tuple_element(artifact, result, 1)
+	testing.expect_value(t, second_error, Error.None)
+	testing.expect_value(t, second, u32_type)
+	name: [6]u8
+	length, name_error := tuple_element_name(artifact, result, 1, name[:])
+	testing.expect_value(t, name_error, Error.None)
+	testing.expect_value(t, string(name[:length]), "second")
+}
+
+@(test)
 retained_type_resolves_procedure_signature :: proc(t: ^testing.T) {
 	text := "proc \"c\"(a: int, b: ^int) -> u8"
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
@@ -28,81 +103,6 @@ retained_type_resolves_procedure_signature :: proc(t: ^testing.T) {
 		{kind = .Identifier, span = {1, 29, 31}, origin = 13},
 		{kind = .EOF, span = {1, 31, 31}, origin = 14},
 	}
-
-	retained_type_resolves_named_multiple_results :: proc(t: ^testing.T) {
-		text := "proc() -> (first:u8, second:u32)"
-		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
-		if !testing.expect_value(t, source_error, source.Error.None) {return}
-		defer source.destroy_snapshot(&snapshot)
-		tokens := [?]syntax.Token{
-			{kind = .Kw_Proc, span = {1, 0, 4}, origin = 0},
-			{kind = .Open_Paren, span = {1, 4, 5}, origin = 1},
-			{kind = .Close_Paren, span = {1, 5, 6}, origin = 2},
-			{kind = .Arrow, span = {1, 7, 9}, origin = 3},
-			{kind = .Open_Paren, span = {1, 10, 11}, origin = 4},
-			{kind = .Identifier, span = {1, 11, 16}, origin = 5},
-			{kind = .Colon, span = {1, 16, 17}, origin = 6},
-			{kind = .Identifier, span = {1, 17, 19}, origin = 7},
-			{kind = .Comma, span = {1, 19, 20}, origin = 8},
-			{kind = .Identifier, span = {1, 21, 27}, origin = 9},
-			{kind = .Colon, span = {1, 27, 28}, origin = 10},
-			{kind = .Identifier, span = {1, 28, 31}, origin = 11},
-			{kind = .Close_Paren, span = {1, 31, 32}, origin = 12},
-			{kind = .EOF, span = {1, 32, 32}, origin = 13},
-		}
-		nodes := [?]syntax.Node{
-			{kind = .File, span = {1, 0, 32}, tokens = {0, 14}},
-			{kind = .Procedure_Type, parent = 1, span = {1, 0, 32}, tokens = {0, 13}},
-			{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
-			{kind = .Parameter_List, parent = 2, span = {1, 4, 6}, tokens = {1, 3}},
-			{kind = .Operator, parent = 2, span = {1, 7, 9}, tokens = {3, 4}},
-			{kind = .Result_List, parent = 2, span = {1, 10, 32}, tokens = {4, 13}},
-			{kind = .Parameter_Declaration, parent = 6, span = {1, 11, 19}, tokens = {5, 8}},
-			{kind = .Name_List, parent = 7, span = {1, 11, 16}, tokens = {5, 6}},
-			{kind = .Name, parent = 8, span = {1, 11, 16}, tokens = {5, 6}},
-			{kind = .Operator, parent = 7, span = {1, 16, 17}, tokens = {6, 7}},
-			{kind = .Identifier_Expression, parent = 7, span = {1, 17, 19}, tokens = {7, 8}},
-			{kind = .Parameter_Declaration, parent = 6, span = {1, 21, 31}, tokens = {9, 12}},
-			{kind = .Name_List, parent = 12, span = {1, 21, 27}, tokens = {9, 10}},
-			{kind = .Name, parent = 13, span = {1, 21, 27}, tokens = {9, 10}},
-			{kind = .Operator, parent = 12, span = {1, 27, 28}, tokens = {10, 11}},
-			{kind = .Identifier_Expression, parent = 12, span = {1, 28, 31}, tokens = {11, 12}},
-		}
-		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
-		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-		defer syntax.destroy_tree(&tree)
-		artifact, artifact_error := create_artifact(context.allocator)
-		if !testing.expect_value(t, artifact_error, Error.None) {return}
-		defer destroy_artifact(&artifact)
-		scope, _ := artifact_scope(artifact, 0, .File)
-		u8_type, _ := retained_typed_basic(artifact, .U8)
-		u32_type, _ := retained_typed_basic(artifact, .U32)
-		_, _ = artifact_symbol(artifact, "u8", scope, .Type_Name, u8_type, false, {})
-		_, _ = artifact_symbol(artifact, "u32", scope, .Type_Name, u32_type, false, {})
-		checker, checker_error := create_retained_checker(artifact, context.allocator)
-		if !testing.expect_value(t, checker_error, Error.None) {return}
-		defer destroy_retained_checker(&checker)
-		input := Retained_Check_Input{
-			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-			description = target.windows_amd64(), scratch = context.allocator,
-		}
-		report: Uncovered_Report
-		procedure, error := retained_resolve_type(input, &report)
-		if !testing.expect_value(t, error, Error.None) {return}
-		result, result_error := procedure_result_type(artifact, procedure)
-		if !testing.expect_value(t, result_error, Error.None) {return}
-		count, count_error := tuple_count(artifact, result)
-		testing.expect_value(t, count_error, Error.None)
-		testing.expect_value(t, count, 2)
-		second, second_error := tuple_element(artifact, result, 1)
-		testing.expect_value(t, second_error, Error.None)
-		testing.expect_value(t, second, u32_type)
-		name: [6]u8
-		length, name_error := tuple_element_name(artifact, result, 1, name[:])
-		testing.expect_value(t, name_error, Error.None)
-		testing.expect_value(t, string(name[:length]), "second")
-	}
-	retained_type_resolves_named_multiple_results(t)
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 31}, tokens = {0, 15}},
 		{kind = .Procedure_Type, parent = 1, span = {1, 0, 31}, tokens = {0, 14}},
