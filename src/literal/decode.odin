@@ -46,13 +46,13 @@ text_value_issue :: proc(token: lexer.Token) -> diagnostic.Message {
 }
 
 @(private="package", require_results)
-token_text :: proc(snapshot: source.Snapshot, token: lexer.Token) -> (string, Error) {
+token_text :: proc(snapshot: source.Snapshot, token: lexer.Token, allow_malformed := false) -> (string, Error) {
 	_, source_error := source.view(snapshot)
 	if source_error != .None {
 		return "", .Invalid_Source
 	}
 	text, spelling_error := lexer.spelling(snapshot, token)
-	if spelling_error != .None || token.malformed || len(text) == 0 {
+	if spelling_error != .None || token.malformed && !allow_malformed || len(text) == 0 {
 		return "", .Invalid_Token
 	}
 	return text, .None
@@ -235,7 +235,7 @@ multiline :: proc(writer: ^Bytes, snapshot: source.Snapshot, token: lexer.Token,
 
 @(private="package", require_results)
 text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8, publish: bool) -> (Text_Result, Error) {
-	text, error := token_text(snapshot, token)
+	text, error := token_text(snapshot, token, true)
 	if error != .None {
 		return {}, error
 	}
@@ -248,13 +248,19 @@ text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8
 	case .Multiline_Raw_String: quote, width = '`', 3
 	case: return {}, .Invalid_Token
 	}
-	if len(text) < 2 * width {
-		return {}, .Invalid_Token
-	}
+	closed := len(text) >= 2 * width
 	for i in 0..<width {
-		if text[i] != quote || text[len(text) - 1 - i] != quote {
-			return {}, .Invalid_Token
+		if !closed {break}
+		if text[i] != quote || text[len(text) - 1 - i] != quote {closed = false}
+	}
+	if !closed {
+		if !token.malformed {return {}, .Invalid_Token}
+		finding := text_value_issue(token)
+		if width == 3 {
+			finding.message = "Syntax Error: Invalid string literal"
+			if len(text) >= 6 {finding.message = "Syntax Error: Invalid multi-line string literal"}
 		}
+		return {has_errors = true, diagnostic = finding}, .None
 	}
 	inner := text[width:len(text) - width]
 	writer := Bytes{output = output, publish = publish}

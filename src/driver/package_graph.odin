@@ -188,7 +188,8 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 			graph.tool_failure = true
 			return
 		}
-		eof_point = finding.code != "PAR001" && finding.primary.start == u64(len(view.text)) && finding.primary.end == finding.primary.start
+		lexical_empty_line := finding.code == "LEX008" && len(view.text) > 0 && view.text[len(view.text) - 1] == '\n'
+		eof_point = finding.code != "PAR001" && !lexical_empty_line && finding.primary.start == u64(len(view.text)) && finding.primary.end == finding.primary.start
 	}
 	if finding.code == "PAR025" && finding.message == "Syntax Error: Expected a type" {
 		view, err := source.view(snapshot)

@@ -6,8 +6,49 @@ import "../literal"
 import "../parser"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 Unit_Entry :: enum {None, Expression, Type, Body, Foreign_Body}
+
+@(private="package", require_results)
+sort_source_findings :: proc(messages: []diagnostic.Message, allocator: mem.Allocator) -> bool {
+	sorted := true
+	for i in 1..<len(messages) {
+		if messages[i - 1].primary.start > messages[i].primary.start {sorted = false; break}
+	}
+	if sorted {return true}
+	scratch := make([]diagnostic.Message, len(messages), allocator)
+	if scratch == nil {return false}
+	defer delete(scratch, allocator)
+	from, to := messages, scratch
+	width := 1
+	for width < len(messages) {
+		start := 0
+		for start < len(messages) {
+			middle := start + min(width, len(messages) - start)
+			end := middle + min(width, len(messages) - middle)
+			left, right, out := start, middle, start
+			for left < middle && right < end {
+				if from[left].primary.start <= from[right].primary.start {
+					to[out] = from[left]
+					left += 1
+				} else {
+					to[out] = from[right]
+					right += 1
+				}
+				out += 1
+			}
+			for left < middle {to[out] = from[left]; left += 1; out += 1}
+			for right < end {to[out] = from[right]; right += 1; out += 1}
+			start = end
+		}
+		from, to = to, from
+		if width > len(messages) / 2 {break}
+		width *= 2
+	}
+	if &from[0] != &messages[0] {copy(messages, from)}
+	return true
+}
 
 Unit_Result :: struct {
 	regions_found: int,
@@ -28,6 +69,7 @@ Unit_State :: struct {
 	tokens: []parser.Input_Token,
 	raw: []lexer.Token,
 	messages: []diagnostic.Message,
+	lexical: []diagnostic.Message,
 	message_count: int,
 	digit_pool: []u8,
 	digit_used: int,
@@ -85,6 +127,9 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 			return
 		}
 		if decoded.has_errors {
+			for finding in state.lexical {
+				if finding.code == "LEX009" && finding.primary.start == token.span.start {return}
+			}
 			unit_literal_finding(state, decoded.diagnostic)
 			return
 		}
@@ -97,13 +142,14 @@ unit_literals :: proc(state: ^Unit_State, nodes: []syntax.Node) {
 	for node in nodes {
 		if state.stop {return}
 		if node.kind != .Literal_Expression {continue}
+		if int(node.tokens.start) >= len(state.tokens) {continue}
 		if node.parent != 0 && int(node.parent) <= len(nodes) {
 			parent := nodes[int(node.parent) - 1]
 			if parent.kind == .Value_Region && parent.parent != 0 && int(parent.parent) <= len(nodes) && nodes[int(parent.parent) - 1].kind == .Import_Declaration {
-				continue
+				origin := state.tokens[int(node.tokens.start)].origin
+				if int(origin) >= len(state.raw) || !state.raw[int(origin)].malformed {continue}
 			}
 		}
-		if int(node.tokens.start) >= len(state.tokens) {continue}
 		kind := state.tokens[int(node.tokens.start)].kind
 		#partial switch kind {
 		case .Integer, .Float, .Imaginary, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
@@ -126,11 +172,11 @@ unit_sort_messages :: proc(messages: []diagnostic.Message) {
 }
 
 @(private="package", require_results)
-unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, messages: []diagnostic.Message, digit_pool, text_pool: []u8, parsed: Parsed_Unit) -> Unit_Result {
+unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, messages: []diagnostic.Message, digit_pool, text_pool: []u8, parsed: Parsed_Unit, lexical: []diagnostic.Message = nil) -> Unit_Result {
 	if parsed != nil && !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
 	state := Unit_State{
 		snapshot = snapshot, tokens = tokens, raw = raw, messages = messages,
-		digit_pool = digit_pool, text_pool = text_pool,
+		digit_pool = digit_pool, text_pool = text_pool, lexical = lexical,
 	}
 	unit_literals(&state, nodes)
 	for node in nodes {

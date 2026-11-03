@@ -1,0 +1,196 @@
+package diagnostic
+
+import "../source"
+import "core:unicode/utf8"
+
+@(require_results)
+reference_offset :: proc(text: string, message: Message) -> u64 {
+	offset := message.primary.start
+	if (message.code == "LEX006" || message.code == "LEX007" || message.code == "LEX008") && offset < u64(len(text)) {
+		_, width := utf8.decode_rune(text[int(offset):])
+		offset += u64(width)
+	}
+	return offset
+}
+
+@(private="package")
+reference_name :: proc(writer: ^Writer, name: string) {
+	for i in 0..<len(name) {
+		write_text(writer, "/" if name[i] == '\\' else name[i:i + 1])
+	}
+}
+
+@(private="package")
+reference_grapheme_width :: proc(text: string) -> int {
+	r, _ := utf8.decode_rune(text)
+	return utf8.normalized_east_asian_width(r)
+}
+
+@(private="package")
+reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes: int, multiline: bool) {
+	count, total_width := 0, 0
+	it := utf8.decode_grapheme_iterator_make(text)
+	for cluster, _ in utf8.decode_grapheme_iterate(&it) {
+		count += 1
+		total_width += reference_grapheme_width(cluster)
+	}
+	target := count
+	target_width := 0
+	width := 0
+	index := 0
+	it = utf8.decode_grapheme_iterator_make(text)
+	for cluster, grapheme in utf8.decode_grapheme_iterate(&it) {
+		if grapheme.byte_index == byte_offset {
+			target, target_width = index, width
+			break
+		}
+		width += reference_grapheme_width(cluster)
+		index += 1
+	}
+	if target == count {target_width = total_width}
+
+	open_byte, close_byte := 0, len(text)
+	open_index := 0
+	right_width := 0
+	if total_width > 64 {
+		index, width = 0, 0
+		it = utf8.decode_grapheme_iterator_make(text)
+		for cluster, grapheme in utf8.decode_grapheme_iterate(&it) {
+			if index > 0 && index < target && target_width - width >= 8 {
+				open_byte, open_index = grapheme.byte_index, index
+			}
+			if index >= target {
+				right_width += reference_grapheme_width(cluster)
+				if right_width >= 56 {
+					close_byte = grapheme.byte_index
+					break
+				}
+			}
+			width += reference_grapheme_width(cluster)
+			index += 1
+		}
+		if right_width < 56 {
+			index, width = 0, 0
+			it = utf8.decode_grapheme_iterator_make(text)
+			for cluster, grapheme in utf8.decode_grapheme_iterate(&it) {
+				if index > 0 && index < open_index && target_width - width + right_width >= 64 {
+					open_byte = grapheme.byte_index
+				}
+				width += reference_grapheme_width(cluster)
+				index += 1
+			}
+		}
+	}
+	if open_byte > 0 {write_text(writer, "... ")}
+	write_text(writer, text[open_byte:close_byte])
+	if close_byte < len(text) || multiline {write_text(writer, " ...")}
+	write_text(writer, " \n\t")
+
+	padding, span_width := 0, 0
+	trailing := multiline
+	index = 0
+	it = utf8.decode_grapheme_iterator_make(text)
+	for cluster, grapheme in utf8.decode_grapheme_iterate(&it) {
+		if index < target && grapheme.byte_index >= open_byte {
+			padding += reference_grapheme_width(cluster)
+		} else if index >= target {
+			if multiline {
+				span_width += reference_grapheme_width(cluster)
+			} else if grapheme.byte_index < byte_offset + span_bytes {
+				if grapheme.byte_index >= close_byte {
+					trailing = true
+					break
+				}
+				span_width += reference_grapheme_width(cluster)
+			}
+		}
+		index += 1
+	}
+	if open_byte > 0 {padding += 4}
+	for _ in 0..<padding {write_text(writer, " ")}
+	write_text(writer, "^")
+	if span_width > 1 {
+		for _ in 0..<span_width - 2 {write_text(writer, "~")}
+		write_text(writer, "~ ..." if trailing else "^")
+	}
+	write_text(writer, " \n")
+}
+
+@(private="package")
+write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> Render_Error {
+	if !validate(message) {return .Invalid_Message}
+	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" {
+		snapshots := [1]source.Snapshot{snapshot}
+		return write_message(writer, message, snapshots[:])
+	}
+	if snapshot == nil {
+		write_text(writer, message.message)
+		write_text(writer, " \n")
+		return writer.error
+	}
+	view, view_error := source.view(snapshot)
+	position, position_error := source.locate(snapshot, message.primary.start)
+	end_position, end_error := source.locate(snapshot, message.primary.end)
+	if message.code == "PAR148" && message.primary.start > 0 {
+		position, position_error = source.locate(snapshot, message.primary.start - 1)
+		end_position, end_error = position, position_error
+	}
+	if view_error != .None || position_error != .None || end_error != .None || view.file != message.primary.file {
+		return .Invalid_Source
+	}
+	reference_name(writer, view.name)
+	write_text(writer, "(")
+	write_number(writer, position.line)
+	write_text(writer, ":")
+	write_number(writer, position.column - 1 if eof_point else position.column)
+	write_text(writer, ") ")
+	write_text(writer, message.message)
+	write_text(writer, " \n")
+	if message.code == "PAR090" || message.code == "PAR091" {
+		if message.code == "PAR090" && message.help != "" {
+			write_text(writer, message.help)
+			write_text(writer, " \n")
+		}
+		return writer.error
+	}
+	line, line_error := source.line_span(snapshot, position.line)
+	if line_error != .None {return .Invalid_Source}
+	text := view.text[line.start:line.end]
+	write_text(writer, "\t")
+	if len(text) == 0 && (eof_point || message.code == "LEX008") {
+		write_text(writer, "( empty line ) \n")
+	} else {
+		leading := 0
+		for leading < len(text) && (text[leading] == ' ' || text[leading] == '\t') {leading += 1}
+		end := len(text)
+		for end > leading && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r') {end -= 1}
+		text = text[leading:end]
+		offset := reference_offset(view.text, message)
+		if message.code == "PAR148" && message.primary.start > 0 {offset = message.primary.start - 1}
+		byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
+		reference_excerpt(writer, text, byte_offset, int(message.primary.end - message.primary.start), end_position.line > position.line)
+	}
+	for note in message.notes {
+		write_text(writer, note)
+		write_text(writer, " \n")
+	}
+	return writer.error
+}
+
+@(require_results)
+measure_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> (int, Render_Error) {
+	writer: Writer
+	error := write_reference_text(&writer, message, snapshot, eof_point, semantic_mode)
+	if error != .None {return 0, error}
+	return writer.count, .None
+}
+
+@(require_results)
+render_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool, output: []u8) -> (int, Render_Error) {
+	required, error := measure_reference_text(message, snapshot, eof_point, semantic_mode)
+	if error != .None {return 0, error}
+	if len(output) < required {return required, .Insufficient_Buffer}
+	writer := Writer{output = output}
+	error = write_reference_text(&writer, message, snapshot, eof_point, semantic_mode)
+	return writer.count, error
+}

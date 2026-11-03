@@ -12,6 +12,7 @@ State :: struct {
 	position: int,
 	tokens: []Token,
 	messages: []diagnostic.Message,
+	rendered: []u8,
 	result: Result,
 	error: Error,
 	publish: bool,
@@ -37,6 +38,36 @@ report :: proc(state: ^State, code, message, help: string, start, end: int) {
 	}
 	state.result.diagnostic_count += 1
 	state.result.has_errors = true
+}
+
+@(private="package")
+report_escape_character :: proc(state: ^State, character: rune, position: int) {
+	prefix, suffix := "Syntax Error: Illegal character ", " in escape sequence"
+	digits: [16]u8
+	at := len(digits)
+	value := u32(character)
+	for {
+		at -= 1
+		digits[at] = u8(value % 10) + '0'
+		value /= 10
+		if value == 0 {break}
+	}
+	size := len(prefix) + len(digits) - at + len(suffix)
+	if size > max(int) - state.result.diagnostic_text_bytes {
+		state.error = .Too_Large
+		return
+	}
+	start := state.result.diagnostic_text_bytes
+	state.result.diagnostic_text_bytes += size
+	message := ""
+	if state.publish {
+		end := start
+		end += copy(state.rendered[end:], prefix)
+		end += copy(state.rendered[end:], digits[at:])
+		end += copy(state.rendered[end:], suffix)
+		message = string(state.rendered[start:end])
+	}
+	report(state, "LEX006", message, "", position, position)
 }
 
 @(private="package", require_results)
@@ -165,10 +196,9 @@ number :: proc(state: ^State) -> Kind {
 
 @(private="package")
 escape :: proc(state: ^State) {
-	start := state.position
 	advance(state)
-	if state.position == len(state.text) || current(state) == '\n' {
-		report(state, "LEX006", "The escape sequence is incomplete.", "Complete the escape before the end of the line or literal.", start, state.position)
+	if state.position == len(state.text) {
+		report(state, "LEX006", "Syntax Error: Escape sequence was not terminated", "", state.position, state.position)
 		return
 	}
 	count, base := 0, 16
@@ -188,13 +218,16 @@ escape :: proc(state: ^State) {
 		count = 8
 		advance(state)
 	case:
-		advance(state)
-		report(state, "LEX007", "This escape sequence is not recognized.", "Use a character escape or a numeric escape with the required digits.", start, state.position)
+		report(state, "LEX007", "Syntax Error: Unknown escape sequence", "", state.position, state.position)
 		return
 	}
 	for _ in 0..<count {
-		if state.position == len(state.text) || digit(current(state)) >= base {
-			report(state, "LEX006", "The numeric escape does not contain the required digits.", "Use three octal digits, two hexadecimal digits, or the specified Unicode width.", start, state.position)
+		if state.position == len(state.text) {
+			report(state, "LEX006", "Syntax Error: Escape sequence was not terminated", "", state.position, state.position)
+			return
+		}
+		if digit(current(state)) >= base {
+			report_escape_character(state, current(state), state.position)
 			return
 		}
 		advance(state)
@@ -241,9 +274,12 @@ quoted :: proc(state: ^State) -> Kind {
 		}
 	}
 	if !closed {
-		report(state, "LEX008", "The literal has no closing delimiter.", "Close the literal with the same delimiter used to open it.", start, state.position)
+		message := "Syntax Error: String literal not terminated"
+		if quote == '\'' {message = "Syntax Error: Rune literal not terminated"}
+		if triple {message = "Syntax Error: Triple-quote multi-line string literal not terminated"}
+		report(state, "LEX008", message, "", state.position, state.position)
 	} else if quote == '\'' && characters != 1 && state.result.diagnostic_count == before {
-		report(state, "LEX009", "A rune literal must contain exactly one character or escape.", "Use a string for more than one character.", start, state.position)
+		report(state, "LEX009", "Syntax Error: Invalid rune literal", "", start, start)
 	}
 	return kind
 }
@@ -357,12 +393,12 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 }
 
 @(private="package", require_results)
-process :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, publish: bool) -> (Result, Error) {
+process :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, rendered: []u8, publish: bool) -> (Result, Error) {
 	view, error := source.view(snapshot)
 	if error != .None {
 		return {}, .Invalid_Source
 	}
-	state := State{file = view.file, text = view.text, tokens = tokens, messages = messages, publish = publish}
+	state := State{file = view.file, text = view.text, tokens = tokens, messages = messages, rendered = rendered, publish = publish}
 	for state.position < len(state.text) && state.error == .None {
 		start := state.position
 		before := state.result.diagnostic_count

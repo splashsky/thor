@@ -14,10 +14,11 @@ check_stream :: proc(t: ^testing.T, text: string, expected: []Kind, codes: []str
 	defer source.destroy_snapshot(&snapshot)
 	tokens: [512]Token
 	messages: [128]diagnostic.Message
+	rendered: [8192]u8
 	previous := context.allocator
 	context.allocator = mem.panic_allocator()
 	required, measurement_error := measure(snapshot)
-	result, scan_error := scan(snapshot, tokens[:], messages[:])
+	result, scan_error := scan(snapshot, tokens[:], messages[:], rendered[:])
 	context.allocator = previous
 	if !testing.expect_value(t, measurement_error, Error.None) || !testing.expect_value(t, scan_error, Error.None) {
 		return
@@ -203,7 +204,7 @@ insufficient_buffers_leave_both_output_arrays_unchanged :: proc(t: ^testing.T) {
 	messages := [?]diagnostic.Message{{code = "sentinel"}}
 	required, measurement_error := measure(snapshot)
 	testing.expect_value(t, measurement_error, Error.None)
-	testing.expect_value(t, required, Result{2, 1, true})
+	testing.expect_value(t, required, Result{token_count = 2, diagnostic_count = 1, has_errors = true})
 	_, first_error := scan(snapshot, tokens[:1], messages[:])
 	testing.expect_value(t, first_error, Error.Insufficient_Buffers)
 	_, second_error := scan(snapshot, tokens[:], nil)
@@ -216,6 +217,32 @@ insufficient_buffers_leave_both_output_arrays_unchanged :: proc(t: ^testing.T) {
 	testing.expect_value(t, tokens[0], sentinel)
 	_, invalid_token := spelling(snapshot, sentinel)
 	testing.expect_value(t, invalid_token, Error.Invalid_Token)
+}
+
+@(test)
+escape_diagnostic_text_is_measured_and_owned_by_the_caller :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "\"\\xλ\"", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	required, measured := measure(snapshot)
+	testing.expect_value(t, measured, Error.None)
+	expected := "Syntax Error: Illegal character 955 in escape sequence"
+	testing.expect_value(t, required.diagnostic_text_bytes, len(expected))
+	tokens := [2]Token{{kind = .Identifier}, {kind = .Identifier}}
+	messages := [1]diagnostic.Message{{code = "sentinel"}}
+	text: [128]u8
+	for &byte in text {byte = 0xa5}
+	_, short := scan(snapshot, tokens[:], messages[:], text[:required.diagnostic_text_bytes - 1])
+	testing.expect_value(t, short, Error.Insufficient_Buffers)
+	testing.expect_value(t, tokens[0].kind, Kind.Identifier)
+	testing.expect_value(t, messages[0].code, "sentinel")
+	testing.expect_value(t, text[0], u8(0xa5))
+	result, scanned := scan(snapshot, tokens[:], messages[:], text[:])
+	testing.expect_value(t, scanned, Error.None)
+	testing.expect_value(t, result, required)
+	testing.expect_value(t, messages[0].message, expected)
+	testing.expect_value(t, messages[0].primary, source.Span{1, 3, 3})
+	testing.expect_value(t, text[required.diagnostic_text_bytes], u8(0xa5))
 }
 
 @(test)
@@ -259,8 +286,9 @@ mixed_byte_streams_have_repeatable_counts_and_complete_partitions :: proc(t: ^te
 		}
 		tokens: [256]Token
 		messages: [256]diagnostic.Message
+		rendered: [8192]u8
 		required, measurement_error := measure(snapshot)
-		result, scan_error := scan(snapshot, tokens[:], messages[:])
+		result, scan_error := scan(snapshot, tokens[:], messages[:], rendered[:])
 		testing.expect_value(t, measurement_error, Error.None)
 		testing.expect_value(t, scan_error, Error.None)
 		testing.expect_value(t, result, required)

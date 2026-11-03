@@ -225,7 +225,7 @@ short_buffers_and_invalid_tokens_are_api_failures :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.byte_count, 6)
 	token.malformed = true
 	_, malformed := decode_text(snapshot, token, buffer[:])
-	testing.expect_value(t, malformed, Error.Invalid_Token)
+	testing.expect_value(t, malformed, Error.Insufficient_Buffer)
 	_, no_source := decode_text(nil, token, buffer[:])
 	testing.expect_value(t, no_source, Error.Invalid_Source)
 	testing.expect_value(t, buffer, ([2]u8{11, 22}))

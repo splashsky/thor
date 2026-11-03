@@ -259,20 +259,16 @@ exit_for :: proc(bundle: ^driver.Source_Result) -> int {
 	return EXIT_CLEAN
 }
 
-// Growing JSON sink. The caller owns `data[:length]` once writing
-// finishes; a latched `failed` discards the content.
 @(private="package")
-Json_Buffer :: struct {
+Output_Buffer :: struct {
 	data:      []u8,
 	length:    int,
 	allocator: mem.Allocator,
 	failed:    bool,
 }
 
-// Appends exact bytes, growing geometrically. Any allocation
-// failure latches `failed` and drops the write.
 @(private="package")
-json_write :: proc(buffer: ^Json_Buffer, text: string) {
+append_output :: proc(buffer: ^Output_Buffer, text: string) {
 	if buffer.failed || len(text) == 0 {
 		return
 	}
@@ -294,263 +290,36 @@ json_write :: proc(buffer: ^Json_Buffer, text: string) {
 	buffer.length += len(text)
 }
 
-// Appends one unsigned decimal.
-@(private="package")
-json_number :: proc(buffer: ^Json_Buffer, value: u64) {
-	digits: [20]u8
-	width := 1
-	scaled := value
-	for scaled >= 10 {
-		width += 1
-		scaled /= 10
-	}
-	rest := value
-	for i := width - 1; i >= 0; i -= 1 {
-		digits[i] = '0' + u8(rest % 10)
-		rest /= 10
-	}
-	json_write(buffer, string(digits[:width]))
-}
-
-// One lowercase hexadecimal digit.
-@(private="package", require_results)
-hex_digit :: proc "contextless" (nibble: u8) -> u8 {
-	if nibble < 10 {
-		return '0' + nibble
-	}
-	return 'a' + nibble - 10
-}
-
-// Writes one unsigned decimal into `out`, returning the bytes
-// used. The caller guarantees room for 20 digits.
-@(private="package", require_results)
-append_number :: proc(out: []u8, value: u64) -> int {
-	width := 1
-	scaled := value
-	for scaled >= 10 {
-		width += 1
-		scaled /= 10
-	}
-	rest := value
-	for i := width - 1; i >= 0; i -= 1 {
-		out[i] = '0' + u8(rest % 10)
-		rest /= 10
-	}
-	return width
-}
-
-// Appends one JSON string literal with delimiters. Double
-// quotes, backslashes, and C0 controls escape; every other
-// byte passes through, so UTF-8 survives verbatim. Paths map
-// `\` to `/` when `slashes` is set, matching the reference
-// file field.
-@(private="package")
-json_string :: proc(buffer: ^Json_Buffer, text: string, slashes: bool) {
-	json_write(buffer, "\"")
-	json_escape_text(buffer, text, slashes)
-	json_write(buffer, "\"")
-}
-
-// Appends string content with JSON escapes but no delimiters,
-// so assembled lines escape exactly once.
-@(private="package")
-json_escape_text :: proc(buffer: ^Json_Buffer, text: string, slashes: bool) {
-	for i := 0; i < len(text); i += 1 {
-		c := text[i]
-		if slashes && c == '\\' {
-			json_write(buffer, "/")
-			continue
-		}
-		switch c {
-		case '"':
-			json_write(buffer, "\\\"")
-		case '\\':
-			json_write(buffer, "\\\\")
-		case '\n':
-			json_write(buffer, "\\n")
-		case '\r':
-			json_write(buffer, "\\r")
-		case '\t':
-			json_write(buffer, "\\t")
-		case 0x08:
-			json_write(buffer, "\\b")
-		case 0x0c:
-			json_write(buffer, "\\f")
-		case 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f:
-			sequence := [6]u8{'\\', 'u', '0', '0', hex_digit(c >> 4), hex_digit(c & 15)}
-			json_write(buffer, string(sequence[:]))
-		case:
-			// Slicing one byte keeps this branch allocation-free;
-			// multi-byte UTF-8 passes through byte by byte.
-			json_write(buffer, text[i:i+1])
-		}
-	}
-}
-
-// Severity word for the `type` field.
-@(private="package", require_results)
-json_severity :: proc(severity: diagnostic.Severity) -> (string, bool) {
-	switch severity {
-	case .Error:
-		return "error", true
-	case .Warning:
-		return "warning", true
-	case .Info:
-		return "info", true
-	}
-	return "", false
-}
-
-@(private="package")
-json_primary_lines :: proc(buffer: ^Json_Buffer, text: string) -> bool {
-	start := 0
-	for i := 0; i <= len(text); i += 1 {
-		if i < len(text) && text[i] != '\n' {continue}
-		if i == start {return true}
-		end := i
-		for end > start && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r' || text[end - 1] == 0) {end -= 1}
-		if start > 0 {json_write(buffer, ",\n\t\t\t\t")}
-		json_string(buffer, text[start:end], false)
-		if i == len(text) {return false}
-		start = i + 1
-	}
-	return false
-}
-
-// Appends one finding in the reference shape: severity, byte
-// offset with located line and columns, then the primary
-// message, label locations, and verbatim notes. Bare labels
-// render as `\tat` locations; labels carrying text render the
-// text first (`\t<text> at <location>`).
-@(private="package")
-json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot, eof_point := false) {
-	word, word_ok := json_severity(message.severity)
-	if !word_ok {
-		buffer.failed = true
-		return
-	}
-	if snapshot == nil {
-		json_write(buffer, "\t\t{\n\t\t\t\"type\": ")
-		json_string(buffer, word, false)
-		json_write(buffer, ",\n\t\t\t\"pos\": null,\n\t\t\t\"msgs\": [\n\t\t\t\t")
-		json_string(buffer, message.message, false)
-		json_write(buffer, "\n\t\t\t]\n\t\t}")
-		return
-	}
-	view, view_error := source.view(snapshot)
-	if view_error != .None {
-		buffer.failed = true
-		return
-	}
-	start, start_error := source.locate(snapshot, message.primary.start)
-	end, end_error := source.locate(snapshot, message.primary.end)
-	if message.code == "PAR148" && message.primary.start > 0 {
-		start, start_error = source.locate(snapshot, message.primary.start - 1)
-		end, end_error = start, start_error
-	}
-	if start_error != .None || end_error != .None {
-		buffer.failed = true
-		return
-	}
-	if eof_point {
-		start.column -= 1
-		end.column -= 1
-	}
-	if message.primary.file != view.file {
-		buffer.failed = true
-		return
-	}
-	json_write(buffer, "\t\t{\n\t\t\t\"type\": ")
-	json_string(buffer, word, false)
-	json_write(buffer, ",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": ")
-	json_string(buffer, view.name, true)
-	json_write(buffer, ",\n\t\t\t\t\"offset\": ")
-	json_number(buffer, message.primary.start)
-	json_write(buffer, ",\n\t\t\t\t\"line\": ")
-	json_number(buffer, start.line)
-	json_write(buffer, ",\n\t\t\t\t\"column\": ")
-	json_number(buffer, start.column)
-	json_write(buffer, ",\n\t\t\t\t\"end_column\": ")
-	end_column := start.column
-	if end.line == start.line { end_column = start.column + message.primary.end - message.primary.start }
-	json_number(buffer, end_column)
-	json_write(buffer, "\n\t\t\t},\n\t\t\t\"msgs\": [\n")
-	json_write(buffer, "\t\t\t\t")
-	if json_primary_lines(buffer, message.message) {
-		json_write(buffer, "\n\t\t\t]\n\t\t}")
-		return
-	}
-	for label in message.labels {
-		if label.span.file != view.file {
-			buffer.failed = true
-			return
-		}
-		location, location_error := source.locate(snapshot, label.span.start)
-		if location_error != .None {
-			buffer.failed = true
-			return
-		}
-		// Assemble the location so quotes and backslashes
-		// escape exactly once below. Labels carrying text lead
-		// with it (`\t<text> at <location>`); bare labels keep
-		// the `\tat <location>` shape.
-		line := make([]u8, len(view.name)+64, buffer.allocator)
-		if line == nil {
-			buffer.failed = true
-			return
-		}
-		at := 0
-		copy(line[at:], view.name)
-		at += len(view.name)
-		line[at] = '('
-		at += 1
-		at += append_number(line[at:], location.line)
-		line[at] = ':'
-		at += 1
-		at += append_number(line[at:], location.column)
-		line[at] = ')'
-		at += 1
-		if len(label.message) > 0 {
-			json_write(buffer, ",\n\t\t\t\t\"\\t")
-			json_escape_text(buffer, label.message, false)
-			json_write(buffer, " at ")
-		} else {
-			json_write(buffer, ",\n\t\t\t\t\"\\tat ")
-		}
-		json_escape_text(buffer, string(line[:at]), true)
-		delete(line, buffer.allocator)
-		json_write(buffer, "\"")
-	}
-	for note in message.notes {
-		json_write(buffer, ",\n\t\t\t\t")
-		json_string(buffer, note, false)
-	}
-	suggestion_prefix := "\tSuggestion: #"
-	if len(message.help) >= len(suggestion_prefix) && message.help[:len(suggestion_prefix)] == suggestion_prefix {
-		json_write(buffer, ",\n\t\t\t\t")
-		json_string(buffer, message.help, false)
-	}
-	json_write(buffer, "\n\t\t\t]\n\t\t}")
-}
-
 // Adapts the owned single-source result to the common finding representation.
 // The returned array is caller-owned; its contents borrow the source result.
 @(private="package", require_results)
+source_redundant_terminator :: proc(text: string, previous, message: diagnostic.Message) -> bool {
+	return message.code == "LEX008" && (previous.code == "LEX006" || previous.code == "LEX007") &&
+	       previous.primary.file == message.primary.file && diagnostic.reference_offset(text, previous) == diagnostic.reference_offset(text, message)
+}
+
+@(private="package", require_results)
 source_findings :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator) -> ([]driver.Package_Finding, bool) {
 	if bundle.finding_count == 0 {return nil, true}
-	findings := make([]driver.Package_Finding, bundle.finding_count, allocator)
-	if findings == nil {return nil, false}
 	view, err := source.view(bundle.snapshot)
-	if err != .None {delete(findings, allocator); return nil, false}
+	if err != .None {return nil, false}
+	count := 0
+	previous: diagnostic.Message
 	for message in bundle.messages[:bundle.finding_count] {
-		if !diagnostic.validate(message) {
-			delete(findings, allocator)
-			return nil, false
-		}
+		if !diagnostic.validate(message) {return nil, false}
+		if count > 0 && source_redundant_terminator(view.text, previous, message) {continue}
+		count += 1
+		previous = message
 	}
-	for message, i in bundle.messages[:bundle.finding_count] {
-		eof := bundle.parse_phase && message.code != "PAR001" && message.primary.start == message.primary.end && message.primary.start == u64(len(view.text))
-		findings[i] = driver.Package_Finding{message, bundle.snapshot, eof}
+	findings := make([]driver.Package_Finding, count, allocator)
+	if findings == nil {return nil, false}
+	written := 0
+	for message in bundle.messages[:bundle.finding_count] {
+		if written > 0 && source_redundant_terminator(view.text, findings[written - 1].message, message) {continue}
+		lexical_empty_line := message.code == "LEX008" && len(view.text) > 0 && view.text[len(view.text) - 1] == '\n'
+		eof := bundle.parse_phase && message.code != "PAR001" && !lexical_empty_line && message.primary.start == message.primary.end && message.primary.start == u64(len(view.text))
+		findings[written] = driver.Package_Finding{message, bundle.snapshot, eof}
+		written += 1
 	}
 	return findings, true
 }

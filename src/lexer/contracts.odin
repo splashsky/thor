@@ -21,6 +21,7 @@ Result :: struct {
 	token_count: int,
 	diagnostic_count: int,
 	has_errors: bool,
+	diagnostic_text_bytes: int,
 }
 
 Error :: enum {
@@ -33,19 +34,19 @@ Error :: enum {
 
 @(require_results)
 measure :: proc(snapshot: source.Snapshot) -> (Result, Error) {
-	return process(snapshot, nil, nil, false)
+	return process(snapshot, nil, nil, nil, false)
 }
 
 @(require_results)
-scan :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message) -> (Result, Error) {
+scan :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, text: []u8 = nil) -> (Result, Error) {
 	required, error := measure(snapshot)
 	if error != .None {
 		return {}, error
 	}
-	if len(tokens) < required.token_count || len(messages) < required.diagnostic_count {
+	if len(tokens) < required.token_count || len(messages) < required.diagnostic_count || len(text) < required.diagnostic_text_bytes {
 		return required, .Insufficient_Buffers
 	}
-	return process(snapshot, tokens, messages, true)
+	return process(snapshot, tokens, messages, text, true)
 }
 
 @(require_results)

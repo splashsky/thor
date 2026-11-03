@@ -6,6 +6,8 @@
 session-scoped emission `sequence` for ordering. `Render_Error` distinguishes
 invalid messages, invalid source references, insufficient output capacity, and
 integer size overflow from success (`None`).
+`Reference_Record` pairs a message with its borrowed source snapshot and the
+reference EOF display convention.
 
 The producer owns every string and slice through sink consumption; consumers
 borrow them read-only and copy before retention. Codes are stable condition
@@ -27,6 +29,9 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 | `compare` | Returns -1/0/1 by file input order, start byte, severity (error/warning/info), code, then emission sequence |
 | `measure_text` | Validates message and resolves all source locations, returning exact UTF-8 output byte count or zero and an error |
 | `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
+| `reference_offset` | Returns the reference tokenizer's effective byte offset for a finding in the supplied source text |
+| `measure_reference_text`, `render_reference_text` | Measure or write one finding in reference text presentation, including excerpts and notes |
+| `measure_reference_json`, `render_reference_json` | Measure or write an ordered record batch in reference JSON presentation; an empty batch writes no bytes |
 
 `compare` requires validated entries. File IDs follow source input order; the
 driver assigns unique emission sequences within each batch. Source-less findings
@@ -42,6 +47,13 @@ resolve to the stated snapshot and scalar boundaries; missing or ambiguous file
 IDs fail. Newline, terminal control, directional formatting, and malformed UTF-8
 bytes in text are escaped as uppercase `\\xHH` bytes. Ordinary Unicode is retained.
 Rendering is plain text and does not emit color or access a stream.
+
+Reference text presentation crops long excerpts by terminal-cell widths and
+positions carets by grapheme boundaries. A grapheme's width is the normalized
+East Asian width of its first scalar, as measured in the selected reference.
+Reference JSON reports tokenizer byte offsets and source display columns
+independently. A reference record borrows its message and snapshot only during
+the call. Semantic text uses the standard message presentation above.
 
 Rendering and measurement perform no allocations, require no context, and have
 no I/O. The output buffer must not alias message strings, slices, or source

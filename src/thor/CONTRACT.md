@@ -1,10 +1,10 @@
 # thor command contract
 
 The `thor` component is the executable command surface. It owns
-argument parsing, finding rendering, and process exit
+argument parsing, presentation of rendered findings, and process exit
 codes. It performs no language analysis of its own: checking
 runs through the driver composition entry points, and rendering
-reuses `diagnostic` message data.
+is provided by `diagnostic`.
 
 ## Responsibilities
 

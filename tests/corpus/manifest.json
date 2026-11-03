@@ -1,12 +1,75 @@
 {
   "cases": [
     {
+      "id": "m2_unicode_escape_columns",
+      "category": "literal_rejection",
+      "path": "cases/m2_unicode_escape_columns",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Illegal character"
+    },
+    {
+      "id": "m2_unterminated_triple_short",
+      "category": "literal_rejection",
+      "path": "cases/m2_unterminated_triple_short",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid string literal"
+    },
+    {
       "id": "m2_nested_blocks",
       "category": "procedure_body",
       "path": "cases/m2_nested_blocks",
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "m2_bad_string_escapes",
+      "category": "literal_rejection",
+      "path": "cases/m2_bad_string_escapes",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid string literal"
+    },
+    {
+      "id": "m2_bad_runes",
+      "category": "literal_rejection",
+      "path": "cases/m2_bad_runes",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid rune literal"
+    },
+    {
+      "id": "m2_unterminated_string",
+      "category": "literal_rejection",
+      "path": "cases/m2_unterminated_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: String literal not terminated"
+    },
+    {
+      "id": "m2_unterminated_raw",
+      "category": "literal_rejection",
+      "path": "cases/m2_unterminated_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: String literal not terminated"
+    },
+    {
+      "id": "m2_bad_triple_escape",
+      "category": "literal_rejection",
+      "path": "cases/m2_bad_triple_escape",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid escape sequence in string literal"
     },
     {
       "id": "m2_import_path_characters",

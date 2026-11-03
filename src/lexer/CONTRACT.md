@@ -9,7 +9,8 @@
   lexeme that produced one or more lexical errors. No token owns source text.
 - `Token_Index`/`Token_Range` address one caller-owned token array. Index zero is
   valid; a half-open range end may equal the returned token count.
-- `Result` returns required/written token and diagnostic counts and `has_errors`.
+- `Result` returns required/written token and diagnostic counts, dynamic diagnostic
+  text bytes, and `has_errors`.
 - `Error` describes an API/capacity failure, independently of source errors.
 
 ## Operations and ownership
@@ -19,11 +20,13 @@
 | `classify_word` | Maps an exact word to its keyword kind or `Identifier`; case-sensitive, no identifier validation |
 | `is_trivia` | Identifies non-grammar raw tokens; file tags still require explicit driver policy processing |
 | `measure` | Scans an immutable source snapshot and returns exact output counts without publishing tokens or diagnostics |
-| `scan` | Validates/measure first, then writes to caller-owned token and diagnostic arrays; insufficient capacity returns required counts and leaves both arrays unchanged |
+| `scan` | Validates/measures first, then writes to caller-owned token, diagnostic and diagnostic-text buffers; insufficient capacity returns required counts and leaves all buffers unchanged |
 | `spelling` | Checks a token's file identity and byte bounds, returning its complete source spelling borrowed until snapshot destruction |
 
 The caller owns the buffers and publishes their returned prefixes as immutable
-lexical artifacts. The snapshot remains live throughout scanning and subsequent
+lexical artifacts. Dynamically formatted diagnostic strings borrow the returned
+text-buffer prefix until the caller releases it; other strings are static. The
+snapshot remains live throughout scanning and subsequent
 spelling/location queries. Inputs and output arrays must not alias. Success
 changes only the returned prefixes; API failures do not publish partial output.
 Zero-capacity arrays work when their required count is zero. Every source has one
@@ -58,8 +61,8 @@ inside comments and literals, is checked for invalid UTF-8, NUL, and misplaced B
 Lexical errors return `Error.None` with `Result.has_errors == true` and structured
 error messages. The driver must reject compilation success in that case. Invalid
 source handles, capacity failures, and overflow are API failures instead. Messages
-are deterministic in detection order, with static borrowed codes/prose/help and
-snapshot-scoped locations. The driver orders findings through `diagnostic.compare`
+are deterministic in detection order, with static borrowed codes/help, static or
+caller-buffer-backed prose and snapshot-scoped locations. The driver orders findings through `diagnostic.compare`
 before display. No terminal writes, callbacks, package lookup, or target policy.
 
 Scanning uses stack state, caller buffers, and read-only standard Unicode tables.

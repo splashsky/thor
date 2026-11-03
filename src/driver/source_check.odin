@@ -13,6 +13,7 @@ import "../syntax"
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
+	lexer_text:    []u8,
 	parse_notes:   []string,
 	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
@@ -59,6 +60,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.front_literals != nil {delete(bundle.front_literals, bundle.allocator)}
 	if bundle.snapshot != nil {source.destroy_snapshot(&bundle.snapshot)}
 	if bundle.messages != nil {delete(bundle.messages, bundle.allocator)}
+	if bundle.lexer_text != nil {delete(bundle.lexer_text, bundle.allocator)}
 	if bundle.parse_notes != nil {delete(bundle.parse_notes, bundle.allocator)}
 	if bundle.parse_text != nil {delete(bundle.parse_text, bundle.allocator)}
 	if bundle.outline_copy != nil {delete(bundle.outline_copy, bundle.allocator)}
@@ -125,7 +127,11 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred {delete(nodes, allocator)}
 	defer if !transferred {delete(digits, allocator)}
 	defer if !transferred {delete(literals, allocator)}
-	lexical, lexical_error := lexer.scan(snapshot, raw, messages)
+	if measured.diagnostic_text_bytes > 0 {
+		bundle.lexer_text = make([]u8, measured.diagnostic_text_bytes, allocator)
+		if bundle.lexer_text == nil {bundle.tool_failure = "allocate"; return bundle}
+	}
+	lexical, lexical_error := lexer.scan(snapshot, raw, messages, bundle.lexer_text)
 	if lexical_error != .None {
 		bundle.tool_failure = "lex"
 		return bundle
@@ -298,7 +304,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
 	parse_errors := outlined.has_errors || lexical.has_errors || normalized.has_errors
 	literal_owner := parsed if !parse_errors else nil
-	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, literal_owner)
+	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, literal_owner, messages[:lexical.diagnostic_count])
 	result.has_errors = result.has_errors || parse_errors
 	if !result.api_ok || result.capacity_exceeded || result.diagnostics > len(messages) - discharge_base {
 		bundle.tool_failure = "parse"
@@ -317,12 +323,10 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			check_tail = write
 		}
 	}
-	if result.literal_findings > 0 {
-		for i in 1..<check_tail {
-			for j := i; j > 0 && messages[j - 1].primary.start > messages[j].primary.start; j -= 1 {
-				messages[j - 1], messages[j] = messages[j], messages[j - 1]
-			}
-		}
+	if (result.literal_findings > 0 || lexical.diagnostic_count > 0) &&
+	   !sort_source_findings(messages[:check_tail], allocator) {
+		bundle.tool_failure = "allocate"
+		return bundle
 	}
 	if package_grammar_only {
 		reported_error := false

@@ -2,6 +2,7 @@ package driver
 
 import "core:mem"
 
+import "../diagnostic"
 import "../platform"
 import "../source"
 
@@ -32,13 +33,27 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 	av, av_error := source.view(left.snapshot)
 	bv, bv_error := source.view(right.snapshot)
 	if a_error != .None || b_error != .None || av_error != .None || bv_error != .None {return false, false}
-	if left.message.primary.start != right.message.primary.start {
-		return left.message.primary.start < right.message.primary.start, true
-	}
-	if left.snapshot == right.snapshot && left.eof_point != right.eof_point {return left.eof_point, true}
+	a_offset := diagnostic.reference_offset(av.text, left.message)
+	b_offset := diagnostic.reference_offset(bv.text, right.message)
+	if a_offset != b_offset {return a_offset < b_offset, true}
+	if left.eof_point {a.column -= 1}
+	if right.eof_point {b.column -= 1}
 	if a.line != b.line {return a.line < b.line, true}
 	if a.column != b.column {return a.column < b.column, true}
 	return av.name < bv.name, true
+}
+
+@(private="package", require_results)
+package_same_finding_position :: proc(left, right: Package_Finding) -> (bool, bool) {
+	if left.snapshot == nil || left.snapshot != right.snapshot {return false, true}
+	view, view_error := source.view(left.snapshot)
+	a, a_error := source.locate(left.snapshot, left.message.primary.start)
+	b, b_error := source.locate(right.snapshot, right.message.primary.start)
+	if view_error != .None || a_error != .None || b_error != .None {return false, false}
+	if left.eof_point {a.column -= 1}
+	if right.eof_point {b.column -= 1}
+	return diagnostic.reference_offset(view.text, left.message) == diagnostic.reference_offset(view.text, right.message) &&
+	       a.line == b.line && a.column == b.column, true
 }
 
 @(private="package", require_results)
@@ -54,7 +69,13 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 	write := 0
 	for i in 0..<graph.finding_count {
 		finding := graph.findings[i]
-		if write > 0 && finding.snapshot != nil && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start && graph.findings[write - 1].eof_point == finding.eof_point {
+		same := false
+		if write > 0 {
+			valid: bool
+			same, valid = package_same_finding_position(graph.findings[write - 1], finding)
+			if !valid {return false}
+		}
+		if same {
 			previous := &graph.findings[write - 1].message
 			if len(finding.message.notes) > 0 {
 				if len(finding.message.notes) > max(int) - len(previous.notes) {return false}
