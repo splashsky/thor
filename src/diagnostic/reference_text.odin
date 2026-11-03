@@ -132,8 +132,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	position, position_error := source.locate(snapshot, message.primary.start)
 	end_position, end_error := source.locate(snapshot, message.primary.end)
 	if message.code == "PAR148" && message.primary.start > 0 {
-		position, position_error = source.locate(snapshot, message.primary.start - 1)
-		end_position, end_error = position, position_error
+		position.column -= 1
 	}
 	if view_error != .None || position_error != .None || end_error != .None || view.file != message.primary.file {
 		return .Invalid_Source
@@ -166,7 +165,6 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		for end > leading && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r') {end -= 1}
 		text = text[leading:end]
 		offset := reference_offset(view.text, message)
-		if message.code == "PAR148" && message.primary.start > 0 {offset = message.primary.start - 1}
 		byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
 		reference_excerpt(writer, text, byte_offset, int(message.primary.end - message.primary.start), end_position.line > position.line)
 	}

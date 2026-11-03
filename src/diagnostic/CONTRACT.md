@@ -62,6 +62,9 @@ Rendering is plain text and does not emit color or access a stream.
 Reference text presentation crops long excerpts by terminal-cell widths and
 positions carets by grapheme boundaries. A grapheme's width is the normalized
 East Asian width of its first scalar, as measured in the selected reference.
+For `PAR148`, the displayed column is one less than the tokenizer position,
+while the excerpt caret remains anchored to the unchanged byte offset; the
+independent EOF display convention also applies.
 Reference JSON reports tokenizer byte offsets and source display columns
 independently, including the character following a malformed bit pattern.
 A reference record borrows its message and snapshot only during

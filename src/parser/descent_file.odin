@@ -19,16 +19,16 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 	token := state.tokens[state.position]
 	if token.kind != expected {
 		point := source.Span{token.span.file, token.span.start, token.span.start}
-		newline := false
-		if token.synthetic && point.start > 0 {
-			view, error := source.view(state.snapshot)
-			newline = error == .None && point.start < u64(len(view.text))
-			if !newline {point.start -= 1; point.end = point.start}
-		}
 		parts := [?]string{"Syntax Error: Expected '", spelling, "' after ", after, ", got '", descent_token_text(state, state.position), "'"}
 		descent_message(state, point, parts[:])
-		if state.last_published {state.messages[state.message_count - 1].code = "PAR148" if newline else code}
-		if token.synthetic {descent_advance(state)}
+		if state.last_published {state.messages[state.message_count - 1].code = "PAR148" if token.synthetic else code}
+		if token.synthetic {
+			descent_advance(state)
+			if state.tokens[state.position].kind == .EOF {
+				eof := state.tokens[state.position].span
+				descent_message(state, eof, []string{"Syntax Error: Token is EOF"})
+			}
+		}
 	}
 	descent_advance(state)
 }

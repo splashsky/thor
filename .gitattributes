@@ -6,3 +6,4 @@
 *.bin binary
 tests/corpus/cases/literal_raw_lines/* binary
 tests/corpus/cases/lex_crlf_string_reject/* binary
+tests/corpus/cases/recursive_newline_crlf/* binary

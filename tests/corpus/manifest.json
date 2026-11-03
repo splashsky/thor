@@ -1481,6 +1481,72 @@
       "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
     },
     {
+      "id": "recursive_newline_after_text_json",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_after_text",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'",
+      "diagnostic_position": {"offset": 46, "line": 2, "column": 33}
+    },
+    {
+      "id": "recursive_newline_at_eof",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_at_eof",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
+    },
+    {
+      "id": "recursive_newline_at_eof_json",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_at_eof",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'",
+      "diagnostic_position": {"offset": 46, "line": 2, "column": 32}
+    },
+    {
+      "id": "recursive_newline_final_lf",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_final_lf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
+    },
+    {
+      "id": "recursive_newline_after_comment",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_after_comment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
+    },
+    {
+      "id": "recursive_newline_crlf",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_crlf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'"
+    },
+    {
+      "id": "recursive_newline_crlf_json",
+      "category": "package_loading",
+      "path": "cases/recursive_newline_crlf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected '{' after union, got 'newline'",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 34}
+    },
+    {
       "id": "recursive_newline_caret",
       "category": "package_loading",
       "path": "cases/recursive_newline_caret",

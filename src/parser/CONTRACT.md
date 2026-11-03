@@ -77,9 +77,10 @@ stream, and source failures are distinct from source errors. On
 caller buffer (`Nodes`, `Messages`, `Notes`, or `Text`); counts and other result
 fields are not published. On success it is `None`.
 Continuation findings use `PAR001` at the byte after the backslash, including
-EOF. `PAR148` identifies a synthetic-newline finding whose displayed position
-is the preceding byte. Consumers preserve these positions when ordering and
-presenting findings.
+EOF. `PAR148` identifies a synthetic-newline finding whose byte offset stays
+at the newline or EOF while its displayed column is decremented; the EOF
+tokenizer convention applies independently. Consumers preserve these positions
+when ordering and presenting findings.
 Input and output storage must remain alive during the call and input storage
 must remain immutable; cancellation is between calls.
 

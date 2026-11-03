@@ -20,7 +20,7 @@ target-selected filenames beginning with `_` produce source-free findings before
 content findings, even when a file tag excludes them. Source findings at the same
 reference position retain their first message and merge distinct notes. Lexical
 positions use the tokenizer's effective byte offset and displayed line/column,
-including EOF conventions, before equal-position merging. A parser `PAR025` finding with message `Syntax Error: Expected
+including EOF and `PAR148` column conventions, before equal-position merging. A parser `PAR025` finding with message `Syntax Error: Expected
 a type`, or `PAR003` with an incomplete unexpected-token message, uses its token
 span to construct the reference spelling in the graph's owned string pool and
 publishes a zero-width location. Missing-package suggestions use the eventual
