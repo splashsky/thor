@@ -9,21 +9,30 @@ import "../target"
 RETAINED_CUSTOM_ALIGN_LIMIT :: u64(1 << 27)
 
 @(private="package", require_results)
-retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
-	if packed && alignment != 0 || alignment > RETAINED_CUSTOM_ALIGN_LIMIT ||
+retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}, all_or_none := false, simple := false) -> (Type_ID, Error) {
+	if packed && alignment != 0 || raw_union && all_or_none || alignment > RETAINED_CUSTOM_ALIGN_LIMIT ||
 	   alignment != 0 && alignment & (alignment - 1) != 0 {
 		return 0, .Invalid_Value
 	}
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return 0, data_error}
+	if members == 0 || u64(members) > u64(len(data.scopes)) {return 0, .Invalid_Scope}
 	if alignment != 0 && data.retained_layout_bound && data.retained_layout != description.layout {
 		return 0, .Invalid_Kind
+	}
+	if simple {
+		for symbol in data.symbols {
+			if symbol.scope != members {continue}
+			if symbol.kind != .Variable || !retained_nearly_simple_type(data, symbol.type, 0) {return 0, .Invalid_Kind}
+		}
 	}
 	id, error := artifact_struct(artifact, members)
 	if error != .None {return 0, error}
 	data.types[int(id) - 1].retained_struct = true
 	data.types[int(id) - 1].retained_struct_packed = packed
 	data.types[int(id) - 1].retained_struct_raw_union = raw_union
+	data.types[int(id) - 1].retained_struct_all_or_none = all_or_none
+	data.types[int(id) - 1].retained_struct_simple = simple
 	if alignment != 0 {
 		_, natural_alignment, extent_error := type_extent(artifact, id, description)
 		if extent_error != .None {return 0, extent_error}
@@ -35,7 +44,7 @@ retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := fa
 }
 
 @(private="package", require_results)
-retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID, members: Scope_ID, packed, raw_union: bool, alignment: u64, report: ^Uncovered_Report) -> (Type_ID, Error) {
+retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID, members: Scope_ID, packed, raw_union, all_or_none, simple: bool, alignment: u64, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
@@ -47,7 +56,7 @@ retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID
 		return 0, retained_uncovered_node(uncovered, report)
 	}
 	if names_error != .None {return 0, names_error}
-	id, error := retained_struct_type(data.artifact, members, packed, raw_union, alignment, input.description)
+	id, error := retained_struct_type(data.artifact, members, packed, raw_union, alignment, input.description, all_or_none, simple)
 	if error == .Invalid_Kind || error == .Invalid_Type || error == .Invalid_Value ||
 	   error == .Dangling_Reference || error == .Overflow {
 		uncovered := input
@@ -58,10 +67,50 @@ retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID
 }
 
 @(private="package", require_results)
+retained_nearly_simple_type :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, depth: int) -> bool {
+	if depth > 64 {return false}
+	canonical, valid := canonical_id(data, id)
+	if !valid {return false}
+	info := data.types[int(canonical) - 1]
+	#partial switch info.kind {
+	case .Basic:
+		if info.basic.untyped != .Invalid {return false}
+		kind := info.basic.typed
+		return kind >= .Bool && kind <= .Rawptr || kind == .Typeid || kind >= .I16le && kind <= .F64be
+	case .Boolean, .Integer, .Float, .Raw_Pointer, .Typeid, .Pointer, .Multi_Pointer, .SOA_Pointer, .Proc, .Bit_Set:
+		return true
+	case .Enum:
+		if !info.retained_enum || !info.enum_complete {return false}
+		return retained_nearly_simple_type(data, info.elem_a, depth + 1)
+	case .Distinct, .Bit_Field, .Array, .Enumerated_Array, .SIMD, .Matrix:
+		return retained_nearly_simple_type(data, info.elem_a, depth + 1)
+	case .Struct:
+		if !info.retained_struct {return false}
+		if info.retained_struct_simple {return true}
+		for symbol in data.symbols {
+			if symbol.scope != info.members {continue}
+			if symbol.kind != .Variable || !retained_nearly_simple_type(data, symbol.type, depth + 1) {return false}
+		}
+		return true
+	case .Union:
+		if !info.retained_union || count_variants(data, info.members) != 1 {return false}
+		for symbol in data.symbols {
+			if symbol.scope == info.members && symbol.kind == .Variable {
+				return retained_nearly_simple_type(data, symbol.type, depth + 1)
+			}
+		}
+		return false
+	case:
+		return false
+	}
+}
+
+@(private="package", require_results)
 retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info, shape: bool) -> bool {
 	if !a.retained_struct || !b.retained_struct ||
 	   a.retained_struct_packed != b.retained_struct_packed ||
 	   a.retained_struct_raw_union != b.retained_struct_raw_union ||
+	   a.retained_struct_all_or_none != b.retained_struct_all_or_none ||
 	   a.retained_soa != b.retained_soa {return false}
 	if a.retained_soa {
 		if a.retained_soa_slice != b.retained_soa_slice ||
@@ -125,38 +174,44 @@ retained_struct_raw_extent :: proc "contextless" (data: ^Artifact_Data, info: Ty
 }
 
 @(private="package", require_results)
-retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union: bool, alignment: u64, error: Error) {
+retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union, all_or_none, simple: bool, alignment: u64, error: Error) {
 	tag, tag_error := syntax.first_child(input.tree, tags)
-	if tag_error != .None {return false, false, 0, .Invalid_Value}
+	if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
 	for tag != 0 {
 		spelling, has_argument, name_error := retained_aggregate_tag_name(input, tag)
-		if name_error != .None {return false, false, 0, name_error}
+		if name_error != .None {return false, false, false, false, 0, name_error}
 		uncovered := input
 		uncovered.node = tag
 		switch spelling {
 		case "packed":
-			if packed || has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
+			if packed || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
 			packed = true
 		case "raw_union":
-			if raw_union || has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
+			if raw_union || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
 			raw_union = true
+		case "all_or_none":
+			if all_or_none || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
+			all_or_none = true
+		case "simple":
+			if simple || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
+			simple = true
 		case "align":
-			if alignment != 0 || !has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
+			if alignment != 0 || !has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
 			value, align_error := retained_aggregate_alignment(input, tag, report)
-			if align_error != .None {return false, false, 0, align_error}
+			if align_error != .None {return false, false, false, false, 0, align_error}
 			alignment = value
 		case:
-			return false, false, 0, retained_uncovered_node(uncovered, report)
+			return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
 		}
 		tag, tag_error = syntax.next_sibling(input.tree, tag)
-		if tag_error != .None {return false, false, 0, .Invalid_Value}
+		if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
 	}
-	if packed && alignment != 0 {
+	if packed && alignment != 0 || raw_union && all_or_none {
 		uncovered := input
 		uncovered.node = tags
-		return false, false, 0, retained_uncovered_node(uncovered, report)
+		return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
 	}
-	return packed, raw_union, alignment, .None
+	return packed, raw_union, all_or_none, simple, alignment, .None
 }
 
 @(private="package", require_results)

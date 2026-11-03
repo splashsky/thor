@@ -1918,6 +1918,8 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	}
 	packed := info.retained_struct && info.retained_struct_packed
 	raw_union := info.retained_struct && info.retained_struct_raw_union
+	all_or_none := info.retained_struct && info.retained_struct_all_or_none
+	simple := info.retained_struct && info.retained_struct_simple
 	align_digits: [24]u8
 	align_text := ""
 	if info.retained_struct && info.retained_struct_align != 0 {
@@ -1928,6 +1930,8 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 	if packed {total += len(" #packed")}
 	if raw_union {total += len(" #raw_union")}
 	if align_text != "" {total += len(" #align ") + len(align_text)}
+	if all_or_none {total += len(" #all_or_none")}
+	if simple {total += len(" #simple")}
 	field_count := 0
 	for symbol in data.symbols {
 		if symbol.scope == info.members && symbol.kind == .Variable {field_count += 1}
@@ -1945,6 +1949,8 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 			at += copy(out[at:], " #align ")
 			at += copy(out[at:], align_text)
 		}
+		if all_or_none {at += copy(out[at:], " #all_or_none")}
+		if simple {at += copy(out[at:], " #simple")}
 		at += copy(out[at:], " {")
 		at += copy(out[at:], count_text)
 		at += copy(out[at:], " fields...}")
@@ -1986,6 +1992,8 @@ render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: t
 		at += copy(out[at:], " #align ")
 		at += copy(out[at:], align_text)
 	}
+	if all_or_none {at += copy(out[at:], " #all_or_none")}
+	if simple {at += copy(out[at:], " #simple")}
 	at += copy(out[at:], " {")
 	for field, i in fields {
 		if i > 0 {

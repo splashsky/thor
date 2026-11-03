@@ -89,6 +89,7 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	packed_members, _ := artifact_scope(artifact, 0, .Block)
 	_, _ = artifact_symbol(artifact, "x", packed_members, .Variable, integer, false, {})
 	packed, _ := retained_struct_type(artifact, packed_members, true)
+	flagged, _ := retained_struct_type(artifact, packed_members, packed = true, all_or_none = true, simple = true)
 	tagged_members, _ := artifact_scope(artifact, 0, .Block)
 	tagged_field, _ := artifact_symbol(artifact, "x", tagged_members, .Variable, integer, false, {})
 	testing.expect_value(t, retained_field_tag_set(artifact, tagged_field, "tag"), Error.None)
@@ -107,7 +108,8 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	}
 	many, _ := retained_struct_type(artifact, many_members)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
-		{packed, "struct #packed {x: int}"}, {tagged, "struct {x: int}"},
+		{packed, "struct #packed {x: int}"},
+		{flagged, "struct #packed #all_or_none #simple {x: int}"}, {tagged, "struct {x: int}"},
 		{no_nil, "union #no_nil {int, rune}"}, {aligned, "union #no_nil #align 16 {int, rune}"},
 		{many, "struct {17 fields...}"},
 	}) {

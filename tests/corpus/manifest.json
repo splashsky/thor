@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3_struct_type_flags",
+      "category": "type_acceptance",
+      "path": "cases/m3_struct_type_flags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_struct_simple_reject",
+      "category": "type_rejection",
+      "path": "cases/m3_struct_simple_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'struct #simple' requires all fields to be at least 'nearly simple compare', got string"
+    },
+    {
+      "id": "m3_struct_all_or_none_identity",
+      "category": "type_rejection",
+      "path": "cases/m3_struct_all_or_none_identity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'struct #all_or_none {x: int}' to 'struct {x: int}'"
+    },
+    {
       "id": "m3_any_int_invalid_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_any_int_invalid_diagnostic",

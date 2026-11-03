@@ -83,8 +83,9 @@ definitions are nominal; other forms are alias candidates.
 Retained structs model `#packed` and `#raw_union` independently, including
 their combined layout and field offsets. `#align` overrides aggregate alignment
 without changing field placement, and compares equal to a default-aligned
-struct when their effective alignment matches on the selected target. Struct
-and short-array `using` fields preserve the promotion path and identity flag;
+struct when their effective alignment matches on the selected target.
+`#all_or_none` participates in identity; `#simple` is validated but does not.
+Struct and short-array `using` fields preserve the promotion path and identity flag;
 `retained_lookup_field` returns the selected symbol, path, byte offset and
 pointer-crossing flag to selector and builtin checking. Decoded field tags are
 artifact-owned, participate in structural identity, and are copied into SOA
@@ -115,8 +116,9 @@ declarations construct enum members with the reserved nominal wrapper, rather
 than wrapping an already completed anonymous result.
 Anonymous unions compare their ordered variant types and nil policy; named
 wrappers remain nominal. Layout uses the target's variant alignment and tag
-policy, including the tagless single-pointer representation. `#no_nil` requires
-two or more variants; `#shared_nil` requires nilable variants.
+policy, including the tagless single-pointer representation. Explicit `#align`
+overrides the aggregate alignment and participates in effective identity.
+`#no_nil` requires two or more variants; `#shared_nil` requires nilable variants.
 Bit fields retain their integer or integer-array backing, ordered field types,
 names, widths and bit offsets; structural identity and extent follow those
 values. Construction binds the artifact to the supplied target layout and

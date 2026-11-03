@@ -542,12 +542,18 @@ permit cancellation between calls. Publication rejects retained basic types
 before an older consumer can interpret them.
 
 The retained type resolver constructs anonymous structs with ordered named
-fields and optional `#packed`, `#raw_union` and `#align` tags; packing and
-raw unions can be combined, but packing and explicit alignment cannot. An
+fields and optional `#packed`, `#raw_union`, `#align`, `#all_or_none`, and
+`#simple` tags; packing and raw unions can be combined, but packing and
+explicit alignment cannot, nor can raw unions and `#all_or_none`. A
+`#simple` struct is completed only when all fields are known to be nearly
+simply comparable; unknown and ineligible fields remain uncovered. Its
+metadata must be honored by comparison consumers, and `#all_or_none` by
+compound-initialization consumers. An
 explicit alignment must be a positive power of two no greater than 2^27,
 obtained from an integer constant. Larger alignments are uncovered.
 Separate retained structs compare structurally by
-their field names, types, `using` flags, packing and raw-union flags; explicit and natural
+their field names, types, `using` flags, packing, raw-union and `#all_or_none`
+flags; `#simple` does not change type identity. Explicit and natural
 alignment compare equal when their effective alignment is equal for the
 selected target. Named wrappers retain nominal identity. Custom alignment
 overrides the aggregate alignment without changing field placement.

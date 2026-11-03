@@ -70,6 +70,8 @@ Type_Info :: struct {
 	retained_struct: bool,
 	retained_struct_packed: bool,
 	retained_struct_raw_union: bool,
+	retained_struct_all_or_none: bool,
+	retained_struct_simple: bool,
 	retained_struct_align: u64,
 	retained_struct_natural_align: u64,
 	retained_soa: bool,
