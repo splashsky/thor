@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_case_in_block",
+      "category": "package_loading",
+      "path": "cases/recursive_case_in_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected '}', got 'case'"
+    },
+    {
       "id": "recursive_empty_parameter_names",
       "category": "package_loading",
       "path": "cases/recursive_empty_parameter_names",

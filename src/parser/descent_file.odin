@@ -192,7 +192,7 @@ descent_block :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
 	descent_expect(state, .Open_Brace, "{")
 	first, last := 0, 0
-	for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+	for state.tokens[state.position].kind != .Kw_Case && state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		before := state.position
 		child := descent_statement(state, file_scope, in_procedure)
 		descent_append(state, &first, &last, child)
