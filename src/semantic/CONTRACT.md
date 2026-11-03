@@ -1003,6 +1003,11 @@ integer, boolean and floating types, including distinct wrappers. It defaults
 and checks untyped values, returns a value of that type, and uses the selected
 target's byte extent. One-byte basic types report an error at the argument;
 named one-byte types, other domains, and conversion diagnostics fail closed.
+The retained `simd_add` intrinsic checks its first operand before checking both
+operands with the first type as the second's hint. Matching SIMD values with
+integer or floating elements return a value of the first type. Represented
+non-vector operands report the reference diagnostic at the offending argument;
+unrepresented conversions, mismatches and element diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

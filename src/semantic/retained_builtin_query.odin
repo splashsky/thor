@@ -88,6 +88,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 4 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 4)}
 		return retained_builtin_quaternion(input, id, report, node, first)
 	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_simd_add(input, id, report, node, first)
+	}
 	if id == Builtin_ID(Builtin_Kind.Compress_Values) {
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_compress(input, id, report, node, first, count)

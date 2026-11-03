@@ -335,6 +335,9 @@ remain uncovered pending their owning seams.
 `byte_swap` covers basic scalar integer, boolean and floating operands,
 defaulted untyped values, and one-byte basic-type diagnostics. Vector, enum,
 bit-set and other diagnostics remain uncovered.
+`simd_add` covers matching represented numeric vectors and scalar-operand
+diagnostics; scalar broadcasts, mismatches and other diagnostics remain
+uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

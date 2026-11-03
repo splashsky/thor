@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_simd_add",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_simd_add",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_simd_add_scalar",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_simd_add_scalar",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'simd_add' expected a simd vector type"
+    },
+    {
       "id": "m3builtin_byte_swap",
       "category": "type_acceptance",
       "path": "cases/m3builtin_byte_swap",
