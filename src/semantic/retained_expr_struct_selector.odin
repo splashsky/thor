@@ -10,6 +10,9 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	base, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return {}, check_error}
 	if base.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if base.mode == .Type && base.type != 0 {
+		return retained_enum_selector(input, report, node, base.type, member_name)
+	}
 	if (base.mode != .Value && base.mode != .Variable) || base.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}
@@ -28,15 +31,22 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if info.kind != .Struct || !info.retained_struct || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}
-	symbol, lookup_error := lookup_name(data.artifact, info.members, member_name)
-	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
-	if lookup_error != .None {return {}, lookup_error}
-	field, field_error := symbol_info(data.artifact, symbol)
-	if field_error != .None {return {}, field_error}
-	if field.scope != info.members || field.kind != .Variable || field.type == 0 || field.private {
+	selected, lookup_error := retained_lookup_field(data.artifact, base.type, member_name, input.description, input.scratch)
+	if lookup_error == .Unresolved || lookup_error == .Invalid_Kind {
 		return retained_expr_uncovered(input, report)
 	}
+	if lookup_error != .None {return {}, lookup_error}
+	defer delete(selected.path, input.scratch)
+	for step in selected.path {
+		carrier, carrier_error := symbol_info(data.artifact, step.symbol)
+		if carrier_error != .None {return {}, carrier_error}
+		if carrier.kind != .Variable || carrier.type == 0 || carrier.private {
+			return retained_expr_uncovered(input, report)
+		}
+	}
+	field, field_error := symbol_info(data.artifact, selected.field)
+	if field_error != .None {return {}, field_error}
 	mode := Addressing_Mode.Value
-	if indirect || base.mode == .Variable {mode = .Variable}
-	return {mode = mode, type = field.type, symbol = symbol, provenance = {input.node, node.span}}, .None
+	if selected.indirect || base.mode == .Variable {mode = .Variable}
+	return {mode = mode, type = field.type, symbol = selected.field, provenance = {input.node, node.span}}, .None
 }

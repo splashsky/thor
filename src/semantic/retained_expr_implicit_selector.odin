@@ -20,6 +20,26 @@ retained_is_implicit_selector :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> 
 }
 
 @(private="package")
+retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, enum_type: Type_ID, spelling: string) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_underlying_type(data.artifact, enum_type)
+	if type_error != .None {return {}, type_error}
+	info, info_error := type_info(data.artifact, type)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {
+		return retained_expr_uncovered(input, report)
+	}
+	symbol, member_error := retained_enum_member(data.artifact, enum_type, spelling)
+	if member_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if member_error != .None {return {}, member_error}
+	value_type, value_type_error := symbol_type(data.artifact, symbol)
+	if value_type_error != .None {return {}, value_type_error}
+	exact, exact_error := retained_enum_member_exact(input.checker, enum_type, symbol)
+	if exact_error != .None {return {}, exact_error}
+	return {mode = .Constant, type = value_type, symbol = symbol, exact = exact, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -57,20 +77,5 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		if record_error != .None {return {}, record_error}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	data := (^Retained_Checker_Data)(input.checker)
-	type, type_error := retained_underlying_type(data.artifact, input.expected_type)
-	if type_error != .None {return {}, type_error}
-	info, info_error := type_info(data.artifact, type)
-	if info_error != .None {return {}, info_error}
-	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {
-		return retained_expr_uncovered(input, report)
-	}
-	symbol, member_error := retained_enum_member(data.artifact, input.expected_type, spelling)
-	if member_error == .Unresolved {return retained_expr_uncovered(input, report)}
-	if member_error != .None {return {}, member_error}
-	value_type, value_type_error := symbol_type(data.artifact, symbol)
-	if value_type_error != .None {return {}, value_type_error}
-	exact, exact_error := retained_enum_member_exact(input.checker, input.expected_type, symbol)
-	if exact_error != .None {return {}, exact_error}
-	return {mode = .Constant, type = value_type, symbol = symbol, exact = exact, provenance = {input.node, node.span}}, .None
+	return retained_enum_selector(input, report, node, input.expected_type, spelling)
 }

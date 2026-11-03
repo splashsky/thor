@@ -388,6 +388,22 @@
       "diagnostic_contains": "A bit_field's specified bit size must be a constant"
     },
     {
+      "id": "m3expr_enum_selectors",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_enum_selectors",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_promoted_selectors",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_promoted_selectors",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3builtin_invalid_operand",
       "category": "type_rejection",
       "path": "cases/m3builtin_invalid_operand",

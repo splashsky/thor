@@ -910,22 +910,31 @@ retain their builtin ID. Successful operands use the whole selector as
 provenance. Missing or private members return an uncovered event rather than an
 incomplete source finding.
 
-Direct field selectors also support value and variable operands of retained
-simple struct types and pointers to those structs. They only consider direct,
-non-private variable members. Selecting through a pointer or a variable
-produces a variable; selecting from another value produces a value. The
-selected symbol and field type belong to the artifact, and provenance is the
-outer selector. Constants, promoted fields and other selector forms are
-uncovered.
-An implicit selector with a complete retained enum hint resolves a direct
-enumerator and returns its artifact-owned type and checker-owned exact value.
-Without a hint it records the reference diagnostic at the written name, or
-fails closed if the sink is absent. Missing members, union hints and other
-implicit-selector type rules remain uncovered. Binary expressions with a
-direct or parenthesized implicit-selector operand and unhinted runtime
-conditionals with such a branch fail closed because opposite-operand type
-inference is not established. A unary operator whose child is invalid fails
-closed because the reference can add an enclosing recovery diagnostic.
+Field selectors also support value and variable operands of retained struct
+types and pointers to them. They resolve non-private variable fields,
+including members promoted through `using` structs, pointers and arrays.
+Selecting through a pointer at any step or from a variable produces a
+variable; selecting from another value produces a value. The selected symbol
+and field type belong to the artifact, and provenance is the outer selector.
+The lookup path is allocated from input scratch and released before return;
+it is not retained in the operand.
+Private paths and other struct selector forms are uncovered.
+An explicit selector on a complete retained enum type, or an implicit selector
+with such a type as its hint, resolves a direct enumerator and returns its
+artifact-owned type and checker-owned exact value.
+The package-private `retained_enum_selector` borrows the input, node and member
+spelling for the call. The node must describe `input.node`; the enum type is an
+artifact-scoped handle. It uses that outer node for provenance and resolves the
+type through named wrappers. Missing members, incomplete or unsupported types
+report uncovered; handle and allocation failures propagate.
+An implicit selector without a hint records the reference diagnostic at the
+written name, or fails closed if the sink is absent. Missing members, union
+hints and other implicit-selector type rules remain uncovered. Binary
+expressions with a direct or parenthesized implicit-selector operand and
+unhinted runtime conditionals with such a branch fail closed because
+opposite-operand type inference is not established. A unary operator whose
+child is invalid fails closed because the reference can add an enclosing
+recovery diagnostic.
 
 Call dispatch checks the callee without a result-type hint. A resolved builtin
 operand is routed by its stored ID to `check_retained_builtin` with the original
