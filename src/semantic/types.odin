@@ -441,7 +441,7 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 	case .Bit_Field:
 		return retained_bit_field_equal(data, a_id, b_id, a_info, b_info, true)
 	case .Tuple:
-		return retained_tuple_equal(data, a_info, b_info, true)
+		return retained_tuple_equal(data, a_id, b_id, true)
 	case .Bit_Set:
 		return a_info.retained_bit_set && b_info.retained_bit_set && equal_infos(data, a_id, b_id, a_info, b_info)
 	case .Alias, .Distinct, .Poly:
@@ -566,7 +566,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Bit_Field:
 		return retained_bit_field_equal(data, a_id, b_id, a, b, false)
 	case .Tuple:
-		return retained_tuple_equal(data, a, b, false)
+		return retained_tuple_equal(data, a_id, b_id, false)
 	case .Bit_Set:
 		if a.elem_a != 0 || b.elem_a != 0 {
 			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count

@@ -9,6 +9,11 @@ Constant_ID :: distinct u32
 Checked_ID :: distinct u32
 Obligation_ID :: distinct u32
 
+Tuple_Element :: struct {
+	type: Type_ID,
+	name: string,
+}
+
 Expression :: struct {
 	type: Type_ID,
 	span: source.Span,

@@ -65,10 +65,48 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 			return 0, .Invalid_Scope
 		}
 	}
+	result_type, result_error := retained_proc_results_type(data, results)
+	if result_error != .None {return 0, result_error}
 	id, proc_error := artifact_proc(artifact, params, results, normalized)
 	if proc_error != .None {return 0, proc_error}
 	data.types[int(id) - 1].retained_proc = true
+	data.types[int(id) - 1].elem_a = result_type
 	return id, .None
+}
+
+@(private="package", require_results)
+retained_proc_results_type :: proc(data: ^Artifact_Data, results: Scope_ID) -> (Type_ID, Error) {
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope == results {count += 1}
+	}
+	if count == 0 {return 0, .None}
+	if count == 1 {
+		for symbol in data.symbols {
+			if symbol.scope == results {return symbol.type, .None}
+		}
+	}
+	elements, allocation_error := make([]Tuple_Element, count, data.allocator)
+	if allocation_error != nil {return 0, .Allocation_Failed}
+	defer delete(elements, data.allocator)
+	index := 0
+	for symbol in data.symbols {
+		if symbol.scope != results {continue}
+		elements[index] = {symbol.type, member_name(data, symbol)}
+		index += 1
+	}
+	return artifact_tuple(Artifact(data), elements)
+}
+
+@(require_results)
+procedure_result_type :: proc(artifact: Artifact, type: Type_ID) -> (Type_ID, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return 0, error}
+	base, base_error := retained_underlying_type(artifact, type)
+	if base_error != .None {return 0, base_error}
+	info := data.types[int(base) - 1]
+	if info.kind != .Proc || !info.retained_proc {return 0, .Invalid_Kind}
+	return info.elem_a, .None
 }
 
 @(private="package", require_results)

@@ -1,6 +1,6 @@
 package main
 
-pair :: proc() -> (u8, u32) { return 1, 2 }
+pair :: proc() -> (first: u8, second: u32) { return 1, 2 }
 consume :: proc(a: u8, b: u32) {}
 
 main :: proc() {

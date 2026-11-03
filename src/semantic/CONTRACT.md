@@ -746,17 +746,27 @@ mutation or destruction; a fork owns an independent copy. The package-private
 setter copies bytes from storage independent of the artifact, requires a valid
 variable symbol and an unpublished artifact, and rejects a second nonempty tag.
 
-`retained_tuple_type(artifact, elements)` constructs an unpacked result-value
-tuple from zero or more valid type handles. It copies the ordered handles; the
-input slice must not borrow the artifact. `retained_tuple_count` and
-`retained_tuple_element` query a direct tuple handle and return values, not
-borrowed storage; an index is zero-based and must be less than the count.
-Identity compares element types in order, not names. Extent uses the supplied
-target layout and ordinary unpacked alignment. Forks own independent storage.
-These tuples represent variable results, not packed or constant-parameter
-tuples; consumers handle any language rule that unwraps a single result.
-Legacy publication rejects them. Calls are deterministic and cancellation is
-between calls; construction reports invalid handles and allocation failures.
+`artifact_tuple(artifact, elements)` constructs an unpacked result-value tuple
+from zero or more `Tuple_Element` values, each containing a valid artifact
+`type` and an optional `name` (empty means unnamed). The call borrows the
+input slice and names only until it returns, and copies their ordered values
+into the writable artifact. `tuple_count(artifact, type)` returns the element
+count; `tuple_element(artifact, type, index)` returns the element's type handle.
+`tuple_element_name(artifact, type, index, output)` copies its name bytes to
+caller-owned output and returns the byte count; if the buffer is too small it
+returns the required count and `Too_Small` without writing. Queries require a
+direct tuple handle and a zero-based index below the count. No query exposes
+mutable storage. Identity compares element types in order, not names. Extent
+uses the supplied target layout and ordinary unpacked alignment.
+
+`procedure_result_type(artifact, type)` accepts a retained procedure type or
+a transparent/named wrapper and returns zero for no results, the result type
+itself for one result, or an artifact-owned tuple for multiple results. Tuple
+element names preserve named results, with blank names treated as unnamed.
+Forks own independent tuple storage. These tuples represent variable results,
+not packed or constant-parameter tuples. Legacy publication rejects retained
+tuples and procedures. Calls are deterministic and cancellation is between
+calls; construction reports invalid handles and allocation failures.
 
 The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`

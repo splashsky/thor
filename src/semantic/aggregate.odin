@@ -1686,7 +1686,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 	case .Bit_Set:
 		return bit_set_extent(data, info, description, depth)
 	case .Tuple:
-		return retained_tuple_extent(data, info, description, depth)
+		return retained_tuple_extent(data, id, description, depth)
 	case .Struct:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
