@@ -487,6 +487,11 @@ retain their builtin ID. Successful operands use the whole selector as
 provenance. Missing or private members and other selector forms return an
 uncovered event rather than an incomplete source finding.
 
+Call dispatch checks the callee without a result-type hint. A resolved builtin
+operand is routed by its stored ID to `check_retained_builtin` with the original
+call input; argument checking belongs to that builtin. An invalid callee is
+propagated, while other call categories currently fail closed.
+
 For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.
 Results keep the outer node as provenance; nonconstant results have value mode

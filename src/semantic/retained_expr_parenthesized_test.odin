@@ -41,6 +41,6 @@ retained_parenthesized_expression_propagates_uncovered_child :: proc(t: ^testing
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
 	testing.expect_value(t, report.node_total, u64(1))
-	testing.expect_value(t, report.node_counts[int(syntax.Kind.Call_Expression)], u64(1))
-	testing.expect_value(t, report.node_first[int(syntax.Kind.Call_Expression)].start, u64(1))
+	testing.expect_value(t, report.node_counts[int(syntax.Kind.Identifier_Expression)], u64(1))
+	testing.expect_value(t, report.node_first[int(syntax.Kind.Identifier_Expression)].start, u64(1))
 }
