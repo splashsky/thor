@@ -29,7 +29,6 @@ retained_type_resolves_procedure_signature :: proc(t: ^testing.T) {
 		{kind = .EOF, span = {1, 31, 31}, origin = 14},
 	}
 
-	@(test)
 	retained_type_resolves_named_multiple_results :: proc(t: ^testing.T) {
 		text := "proc() -> (first:u8, second:u32)"
 		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
@@ -103,6 +102,7 @@ retained_type_resolves_procedure_signature :: proc(t: ^testing.T) {
 		testing.expect_value(t, name_error, Error.None)
 		testing.expect_value(t, string(name[:length]), "second")
 	}
+	retained_type_resolves_named_multiple_results(t)
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 31}, tokens = {0, 15}},
 		{kind = .Procedure_Type, parent = 1, span = {1, 0, 31}, tokens = {0, 14}},
