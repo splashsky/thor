@@ -388,6 +388,9 @@ diagnostics; scalar broadcasts, mismatches and other diagnostics remain
 uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
+`mem_copy` and `mem_copy_non_overlapping` cover represented pointers and
+integer byte counts, including basic-domain and negative-count diagnostics;
+tuple operands and unrepresented conversions fail closed.
 `overflow_add`, `overflow_sub` and `overflow_mul` produce typed result/boolean
 tuples for matching native-endian integers and report represented basic-domain
 and mismatch errors; other conversions and tuple inputs remain uncovered.

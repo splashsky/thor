@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_memory_copy",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_memory_copy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_copy_pointer",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_copy_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a pointer value for 'mem_copy_non_overlapping'"
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_copy_count",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_copy_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an integer value for the number of bytes for 'mem_copy'"
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_copy_negative",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_copy_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a non-negative integer value for the number of bytes for 'mem_copy_non_overlapping'"
+    },
+    {
       "id": "m3builtin_intrinsic_unaligned",
       "category": "type_acceptance",
       "path": "cases/m3builtin_intrinsic_unaligned",

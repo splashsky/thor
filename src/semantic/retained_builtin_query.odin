@@ -56,6 +56,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	first, first_error := syntax.first_child(input.tree, list_id)
 	if first_error != .None {return {}, .Invalid_Value}
 	positional_only := retained_builtin_is_type_query(id) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
@@ -104,6 +106,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_add(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) {
+		if count != 3 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 3)}
+		return retained_builtin_memory_copy(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) {

@@ -7,13 +7,16 @@ import "../target"
 import "core:testing"
 
 @(private="package")
-retained_builtin_simd_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, count: int) -> bool {
+retained_builtin_simd_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, count: int, distinct_names := false) -> bool {
 	if !retained_builtin_test_make(t, f, "L(x)", .Identifier) {return false}
 	syntax.destroy_tree(&f.tree)
 	source.destroy_snapshot(&f.snapshot)
 	text: [1024]u8
 	at := copy(text[:], "L(x")
-	for _ in 0..<count {at += copy(text[at:], ",y")}
+	for i in 0..<count {
+		at += copy(text[at:], ",y")
+		if distinct_names {text[at - 1] = u8('y') + u8(i)}
+	}
 	at += copy(text[at:], ")")
 	snapshot, snapshot_error := source.create_snapshot(1, "input", string(text[:at]), context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return false}

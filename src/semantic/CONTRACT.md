@@ -1181,6 +1181,11 @@ ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and
 returns no value. Non-pointers report at the first operand; tuple operands and
 unrepresented assignment diagnostics fail closed.
+The retained `mem_copy` and `mem_copy_non_overlapping` intrinsics check the
+destination twice, then the source and byte count. Ordinary, multi- and raw
+pointers and integer byte counts produce no value. Represented non-pointer,
+non-integer and negative-count diagnostics are reported at the operand;
+unrepresented conversions, large constant counts and tuple operands fail closed.
 The retained `overflow_add`, `overflow_sub` and `overflow_mul` intrinsics
 check the first operand before checking both operands in order, and convert
 untyped values toward a typed counterpart. Matching native-endian integer
