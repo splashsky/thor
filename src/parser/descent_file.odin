@@ -198,7 +198,7 @@ descent_count_text :: proc "contextless" (value: int, storage: ^[24]u8) -> strin
 }
 
 @(private="package", require_results)
-descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
+descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declaration: ^bool = nil) -> int {
 	start := state.position
 	left, left_count := descent_expression_list(state, true, lhs = true)
 	if left == 0 {return 0}
@@ -251,6 +251,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		} else if type_node == 0 {
 			descent_error(state, state.position, "Syntax Error: Missing variable type or initialization")
 		}
+		if bad_declaration != nil && type_node == 0 && value_count == 0 {bad_declaration^ = true}
 		if file_scope && !state.foreign_scope {
 			first_child := first
 			last_child := first
