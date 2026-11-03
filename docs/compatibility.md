@@ -22,6 +22,14 @@ A reference crash or assertion is not an oracle or a valid corpus rejection;
 fuzz evidence records it separately, and the candidate must exit normally with
 diagnostics rather than crash.
 
+To read the reference's algorithms, use a local, Git-ignored clone at
+`upstream/odin`, checked out at the commit named in the reference's version
+output (`git clone --filter=blob:none https://github.com/odin-lang/Odin.git
+upstream/odin`, then `git -C upstream/odin checkout --detach <commit>`). Verify
+that `git -C upstream/odin rev-parse HEAD` matches that commit before you rely on
+it. The clone explains behavior only; reference runs remain the oracle, and no
+upstream code, comments, or fixtures may be copied into this repository.
+
 ## Corpus protocol
 
 `tests/corpus/manifest.json` contains explicit IDs, categories, package paths,
