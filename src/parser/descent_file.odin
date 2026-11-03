@@ -435,14 +435,12 @@ descent_file :: proc(state: ^Descent) -> int {
 	clause := descent_node(state, .Package_Clause, start, state.position, children[:])
 	descent_append(state, &first, &last, clause)
 	descent_separator(state)
-	if state.message_count == header_start {
-		for state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
-			before := state.position
-			child := descent_statement(state, true, false)
-			descent_append(state, &first, &last, child)
-			if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
-				descent_advance(state)
-			}
+	for state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+		before := state.position
+		child := descent_statement(state, true, false)
+		descent_append(state, &first, &last, child)
+		if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
+			descent_advance(state)
 		}
 	}
 	if !state.halted {

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "recursive_invalid_package_recovery",
+      "category": "package_loading",
+      "path": "cases/recursive_invalid_package_recovery",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected 'identifier' after package, got '@'"
+    },
+    {
+      "id": "recursive_blank_package_recovery",
+      "category": "package_loading",
+      "path": "cases/recursive_blank_package_recovery",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid package name '_'"
+    },
+    {
       "id": "recursive_matrix_missing_row",
       "category": "package_loading",
       "path": "cases/recursive_matrix_missing_row",
