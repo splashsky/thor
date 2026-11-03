@@ -460,12 +460,20 @@ The full comparison in `artifacts/corpus/20261103T171331Z-d0b1b5b1/report.json`
 passes 3387/4636, with 34 improvements and no regressions or timeouts against
 `20261103T164846Z-c90f9fbc` (3353/4636).
 
+The follow-up selected comparison in
+`artifacts/corpus/20261103T174833Z-77a20292/report.json` passes 47/55,
+including all 11 assigned parse cases and two added lexer regressions. Of the
+original 53, 45 pass; the remaining eight comprise two exact-number cases, four
+checker-dependent warning cases, and the two class B checker cases. Additional
+shared-name and newline-span fixtures each pass independently. The reference
+run `artifacts/corpus/20261103T175459Z-1cf3ddce/report.json` passes 4651/4651.
+
 | Case | Class | Root cause and disposition |
 | --- | --- | --- |
 | `attribute_assignment` | A | Attribute target assignment span and wording; fixed. |
 | `attribute_control` | A | Attribute target control-statement span; fixed. |
-| `comp_attr_dir_decl_reject` | A | Attribute target directive-expression span differs. |
-| `comp_dir_attr_decl_reject` | A | Directive-expression statement span differs. |
+| `comp_attr_dir_decl_reject` | A, fixed | Attribute target uses the recovered directive-expression span. |
+| `comp_dir_attr_decl_reject` | A, fixed | Expression statement uses the recovered directive-expression span. |
 | `file_attribute_conditional` | A | Attribute target conditional span; fixed. |
 | `foreign_body_attr_when` | A | Attribute target conditional span; fixed. |
 | `conditional_lexical_error` | A, fixed | Invalid tokens now report fatal parse and tokenizer findings with reference recovery. |
@@ -478,7 +486,7 @@ passes 3387/4636, with 34 improvements and no regressions or timeouts against
 | `m3exact_exponent_limit` | A | Exact integer conversion permits a reference-rejected exponent. |
 | `m3exact_fraction_exponent_limit` | A | Exact rational conversion permits a reference-rejected exponent. |
 | `foreign_import_nonstr` | A | Invalid unnamed foreign import path diagnostic; fixed. |
-| `import_missing_path` | A | Invalid import path span and invalid-token recovery differ. |
+| `import_missing_path` | A, fixed | Missing path preserves the newline token span and invalid-token finding. |
 | `import_using` | A | Unnamed using-import diagnostic position; fixed. |
 | `m3_import_using` | A | Unnamed using-import diagnostic position; fixed. |
 | `label_using` | A | Illegal using-declaration diagnostic after a bad declaration; fixed. |
@@ -512,7 +520,7 @@ passes 3387/4636, with 34 improvements and no regressions or timeouts against
 | `proc_tag_missing` | A | Unknown procedure-tag diagnostic after a missing name; fixed. |
 | `tag_missing_name` | A | Empty aggregate field recovery after a missing tag name; fixed. |
 | `type_implicit_selector` | A | Declaration type is optional, leaving an implicit selector for statement recovery; fixed. |
-| `switch_type_initializer` | A | Type-switch header recovery fails before the reference parse diagnostics. |
+| `switch_type_initializer` | A, fixed | Post-initializer switch selectors stop before membership for type-switch recovery. |
 | `switch_type_binding_count` | B | Checker emits the right binding-count finding without the reference's `Syntax Error:` prefix. |
 | `body_warning_undeclared_reject` | B | Exact parse warning is retained but withheld when checker completion fails; reference then emits an undeclared-name error. |
 
