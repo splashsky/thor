@@ -520,6 +520,31 @@ descent_reports_policy_and_type_name_findings :: proc(t: ^testing.T) {
 				view, _ := source.view(fixture.snapshot)
 				testing.expect_value(t, view.text[int(messages[0].primary.start):int(messages[0].primary.end)], example.span)
 			}
+
+			@(test)
+			descent_checks_when_declarations_and_attribute_attachments :: proc(t: ^testing.T) {
+				Example :: struct {text, message, span: string}
+				for example in ([?]Example{
+					{"package p\nwhen true { x }\n", "Syntax Error: Only declarations are allowed at file scope, got expression statement", ""},
+					{"package p\n@cold when true {}\n", "Syntax Error: Expected a value or foreign declaration after an attribute, got when statement", ""},
+					{"package p\nf :: proc() { @(cold); }\n", "Syntax Error: Expected a value or foreign declaration after an attribute, got empty statement", ";"},
+				}) {
+					fixture: Outline_Fixture
+					if make_outline(t, example.text, &fixture) {
+						messages: [8]diagnostic.Message
+						message_text: [2048]u8
+						nodes: [128]Descent_Node
+						state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+						_ = descent_file(&state)
+						if testing.expect_value(t, state.message_count, 1) {
+							testing.expect_value(t, messages[0].message, example.message)
+							view, _ := source.view(fixture.snapshot)
+							testing.expect_value(t, view.text[int(messages[0].primary.start):int(messages[0].primary.end)], example.span)
+						}
+					}
+					source.destroy_snapshot(&fixture.snapshot)
+				}
+			}
 		}
 		source.destroy_snapshot(&fixture.snapshot)
 	}

@@ -277,6 +277,19 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 	return descent_node(state, .Invalid, start, state.position)
 }
 
+@(private="package")
+descent_file_declaration_check :: proc(state: ^Descent, child: int) {
+	if child == 0 {return}
+	node := state.nodes[child - 1]
+	if node.kind == .Expression_Statement {
+		descent_error(state, node.start, "Syntax Error: Only declarations are allowed at file scope, got expression statement")
+	} else if node.kind == .When_Statement || node.kind == .Block_Statement || node.kind == .Do_Body {
+		for nested := node.first; nested != 0; nested = state.nodes[nested - 1].next {
+			descent_file_declaration_check(state, nested)
+		}
+	}
+}
+
 @(private="package", require_results)
 descent_file :: proc(state: ^Descent) -> int {
 	first, last := 0, 0
@@ -325,10 +338,7 @@ descent_file :: proc(state: ^Descent) -> int {
 		}
 	}
 	for child := first; child != 0; child = state.nodes[child - 1].next {
-		node := state.nodes[child - 1]
-		if node.kind == .Expression_Statement {
-			descent_error(state, node.start, "Syntax Error: Only declarations are allowed at file scope, got expression statement")
-		}
+		descent_file_declaration_check(state, child)
 	}
 	return descent_list(state, .File, 0, len(state.tokens), first)
 }

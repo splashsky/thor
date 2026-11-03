@@ -297,6 +297,39 @@ descent_attributes :: proc(state: ^Descent, file_scope, in_procedure: bool) -> i
 	}
 	list := descent_list(state, .Attribute_List, start, list_end, first)
 	declaration := descent_statement(state, file_scope, in_procedure)
+	target := declaration
+	for target != 0 && (state.nodes[target - 1].kind == .Checking_Statement || state.nodes[target - 1].kind == .Control_Directive_Statement) {
+		child := state.nodes[target - 1].first
+		for child != 0 && state.nodes[child - 1].next != 0 {child = state.nodes[child - 1].next}
+		target = child
+	}
+	if target != 0 && state.nodes[target - 1].kind == .Region {target = state.nodes[target - 1].first}
+	kind := syntax.Kind.Invalid
+	if target != 0 {kind = state.nodes[target - 1].kind}
+	valid := kind == .Value_Declaration || kind == .Local_Declaration || kind == .Foreign_Value_Declaration ||
+	         kind == .Foreign_Block_Declaration || kind == .Foreign_Import_Declaration || kind == .Import_Declaration ||
+	         kind == .Attributed_Declaration
+	if !valid && target != 0 {
+		node := state.nodes[target - 1]
+		label := "bad statement"
+		#partial switch kind {
+		case .Empty_Statement: label = "empty statement"
+		case .Expression_Statement: label = "expression statement"
+		case .When_Statement: label = "when statement"
+		case .If_Statement: label = "if statement"
+		case .For_Statement, .Range_For_Statement: label = "for statement"
+		case .Switch_Statement, .Type_Switch_Statement: label = "switch statement"
+		case .Block_Statement: label = "block statement"
+		case .Return_Statement: label = "return statement"
+		case .Assignment_Statement: label = "assignment statement"
+		}
+		span := state.tokens[node.start].span
+		if kind == .When_Statement || kind == .If_Statement || kind == .For_Statement || kind == .Range_For_Statement ||
+		   kind == .Switch_Statement || kind == .Type_Switch_Statement {span.end = span.start}
+		if (kind == .Expression_Statement || kind == .Block_Statement) && node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		parts := [?]string{"Syntax Error: Expected a value or foreign declaration after an attribute, got ", label}
+		descent_message(state, span, parts[:])
+	}
 	children := [?]int{list, declaration}
 	return descent_node(state, .Attributed_Declaration, start, state.position, children[:])
 }
