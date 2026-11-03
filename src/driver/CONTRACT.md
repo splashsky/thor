@@ -40,7 +40,7 @@ Cancellation is between calls. Allocation, capacity, and platform failures
 fail closed rather than becoming source findings. The graph admits at most
 4096 packages, 8192 files, 16384 import links, 256 collections, 2048 findings,
 8192 retained merged-note slots,
-1 MiB per file, and an 8 MiB string pool. Per-package discovery admits 4096
+and an 8 MiB string pool. Per-package discovery admits 4096
 source files, 16 MiB of file contents, and 8192 directory entries. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.
 

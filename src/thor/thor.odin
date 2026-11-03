@@ -14,7 +14,6 @@ EXIT_USAGE   :: 2
 
 // Largest accepted source file in bytes. Larger files fail as
 // tool errors, never as language findings.
-MAX_FILE_BYTES :: 1 << 20
 
 SOURCE_SUFFIX :: #config(THOR_SOURCE_SUFFIX, "")
 LIBRARY_ROOT :: #config(THOR_LIBRARY_ROOT, "")

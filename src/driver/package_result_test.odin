@@ -12,6 +12,8 @@ graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool:
 		names = []string{"runtime.odin"}
 	case "/project":
 		names = []string{"bad_linux.odin", "main.odin"}
+	case "/large":
+		names = []string{"main.odin"}
 	case "/broken":
 		names = []string{"main.odin"}
 	case "/empty/base/runtime":
@@ -37,6 +39,16 @@ graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool:
 
 @(private="package")
 graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
+	if path == "/large/main.odin" {
+		prefix := "package main\n//"
+		suffix := "\nmain :: proc() {}\n"
+		size := len(prefix) + (1 << 20) + len(suffix)
+		if len(out) < size {return 0, .Too_Large}
+		copy(out, prefix)
+		for i in len(prefix)..<len(prefix) + (1 << 20) {out[i] = 'x'}
+		copy(out[len(prefix) + (1 << 20):], suffix)
+		return size, .None
+	}
 	text := ""
 	switch path {
 	case "/libs/base/runtime/runtime.odin":
@@ -75,6 +87,14 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 	if len(text) > len(out) {return 0, .Too_Large}
 	copy(out, text)
 	return len(text), .None
+}
+
+@(test)
+package_composition_accepts_large_source :: proc(t: ^testing.T) {
+	result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, "/large", ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)
+	defer destroy_package_result(&result)
+	testing.expect(t, !result.tool_failure && result.complete && !result.has_errors)
+	testing.expect_value(t, result.root_files, 1)
 }
 
 @(private="package")

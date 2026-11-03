@@ -10,9 +10,6 @@ import "../source"
 import "../syntax"
 
 @(private="package")
-MAX_FILE_BYTES :: 1 << 20
-
-@(private="package")
 MAX_FINDINGS :: 2048
 
 @(private="package")
@@ -101,8 +98,13 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	bundle.messages = messages
-	token_cap := len(text) + 1
-	literal_cap := token_cap
+	measured, measure_error := lexer.measure(snapshot)
+	if measure_error != .None || measured.token_count >= max(int) {
+		bundle.tool_failure = "lex"
+		return bundle
+	}
+	token_cap := measured.token_count + 1
+	literal_cap := len(text) + 1
 	if literal_cap < 8192 {literal_cap = 8192}
 	raw := make([]lexer.Token, token_cap, allocator)
 	input := make([]parser.Input_Token, token_cap, allocator)
@@ -159,11 +161,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "normalize"
 		return bundle
 	}
-	workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, allocator)
-	if workspace_error != .None {
-		bundle.tool_failure = "workspace"
-		return bundle
-	}
+	workspace: parser.Expression_Workspace
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	outline_start := base
 	bundle.parse_text = make([]u8, max(len(text)*8, 262144), allocator)
@@ -286,6 +284,12 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	}
 	checking_complete := true
 	if !inspect_package && !result.has_errors && result.complete {
+		workspace_error: parser.Expression_Error
+		workspace, workspace_error = parser.create_expression_workspace(normalized.token_count, allocator)
+		if workspace_error != .None {
+			bundle.tool_failure = "workspace"
+			return bundle
+		}
 		check_tail, checking_complete = check_semantics(&bundle, config, input[:normalized.token_count], raw[:lexical.token_count], outlined, workspace, nodes, digits, literals, parsed, check_tail, package_suffix != "")
 		if bundle.tool_failure != "" {return bundle}
 	}
@@ -304,7 +308,6 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.front_nodes = nodes
 		bundle.front_digits = digits
 		bundle.front_literals = literals
-		bundle.front_workspace = workspace
 		bundle.front_parsed = parsed
 		bundle.front_outline = outlined
 		bundle.front_raw_count = lexical.token_count
@@ -349,7 +352,7 @@ check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []pa
 
 @(private="package")
 check_retained :: proc(bundle: ^Check_Bundle, suffix: string, config: Build_Config) {
-	if bundle.front_parsed == nil || bundle.front_workspace == nil || !bundle.complete || bundle.has_errors {
+	if bundle.front_parsed == nil || !bundle.complete || bundle.has_errors {
 		bundle.tool_failure = "package"
 		return
 	}
@@ -365,6 +368,12 @@ check_retained :: proc(bundle: ^Check_Bundle, suffix: string, config: Build_Conf
 		bundle.tool_failure = "package"
 		return
 	}
+	workspace, workspace_error := parser.create_expression_workspace(bundle.front_input_count, bundle.allocator)
+	if workspace_error != .None {
+		bundle.tool_failure = "workspace"
+		return
+	}
+	bundle.front_workspace = workspace
 	tail, complete := check_semantics(bundle, config, input, raw, bundle.front_outline, bundle.front_workspace, bundle.front_nodes, bundle.front_digits, bundle.front_literals, bundle.front_parsed, bundle.finding_count, true)
 	if bundle.tool_failure != "" {return}
 	for message in bundle.messages[bundle.finding_count:tail] {

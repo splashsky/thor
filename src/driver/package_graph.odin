@@ -404,7 +404,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 			}
 			for i := found.files - 1; i >= 0; i -= 1 {
 				file := files[i]
-				if len(file.bytes) > MAX_FILE_BYTES || graph.file_count >= len(graph.files) {
+				if graph.file_count >= len(graph.files) {
 					graph.tool_failure = true
 					break
 				}
