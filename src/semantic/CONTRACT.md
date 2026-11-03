@@ -333,6 +333,14 @@ and zero-divisor errors are copied to the diagnostic sink; rules that cannot
 be determined or represented return an uncovered construct. Operand storage
 is borrowed during checking; successful exact results remain checker-owned.
 
+Conditional dispatch checks the condition before its branches. A `when`
+requires a constant boolean and checks only its selected branch, preserving
+that branch's operand with outer-node provenance. An `if` or question-form
+conditional checks both branches and produces a value operand; supported
+basic contextual hints convert both representable constant branches, while
+an `any` hint preserves their inferred type. Condition findings go to the
+diagnostic sink. Cases requiring other type or conversion rules are uncovered.
+
 The package-private `retained_literal_exact` decodes one literal node using
 the injected readers and exact-value engine. It returns a checker-owned exact
 ID and does not assign a type or emit a finding. The caller supplies a matching

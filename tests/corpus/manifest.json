@@ -260,6 +260,66 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3expr_if_type_hint",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_if_type_hint",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_question_condition",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_question_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in ternary if expression",
+      "diagnostic_position": {"offset": 28, "line": 2, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_when_lazy",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_when_lazy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_when_nonconstant",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_when_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant boolean condition in ternary when expression",
+      "diagnostic_position": {"offset": 43, "line": 3, "column": 13},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_if_condition",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_if_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in ternary if expression",
+      "diagnostic_position": {"offset": 34, "line": 3, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_if_checks_branches",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_if_checks_branches",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 50, "line": 3, "column": 27},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_shift_negative",
       "category": "checker_expressions",
       "path": "cases/m3expr_shift_negative",
