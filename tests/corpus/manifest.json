@@ -1,6 +1,154 @@
 {
   "cases": [
     {
+      "id": "m3_import_selector",
+      "category": "checker_imports",
+      "path": "cases/m3_import_selector",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_import_alias",
+      "category": "checker_imports",
+      "path": "cases/m3_import_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_import_private_package",
+      "category": "checker_imports",
+      "path": "cases/m3_import_private_package",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'secret' is not exported by 'child'",
+      "diagnostic_position": {"offset": 35, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_import_private_file",
+      "category": "checker_imports",
+      "path": "cases/m3_import_private_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'secret' is not declared by 'child'",
+      "diagnostic_position": {"offset": 35, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_import_missing_member",
+      "category": "checker_imports",
+      "path": "cases/m3_import_missing_member",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'absent' is not declared by 'child'"
+    },
+    {
+      "id": "m3_import_unused_vet",
+      "category": "checker_imports",
+      "path": "cases/m3_import_unused_vet",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'child' declared but not used"
+    },
+    {
+      "id": "m3_import_scope_other_file",
+      "category": "checker_imports",
+      "path": "cases/m3_import_scope_other_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: child"
+    },
+    {
+      "id": "m3_import_duplicate_same_file",
+      "category": "checker_imports",
+      "path": "cases/m3_import_duplicate_same_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'child'"
+    },
+    {
+      "id": "m3_import_same_alias_different_files",
+      "category": "checker_imports",
+      "path": "cases/m3_import_same_alias_different_files",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_import_alias_collision",
+      "category": "checker_imports",
+      "path": "cases/m3_import_alias_collision",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'local'"
+    },
+    {
+      "id": "m3_import_name_conflict",
+      "category": "checker_imports",
+      "path": "cases/m3_import_name_conflict",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_import_using",
+      "category": "checker_imports",
+      "path": "cases/m3_import_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: 'using import' is not allowed"
+    },
+    {
+      "id": "m3_import_cycle",
+      "category": "checker_imports",
+      "path": "cases/m3_import_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Cyclic importation",
+      "diagnostic_position": {"offset": 10, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_import_error_in_child",
+      "category": "checker_imports",
+      "path": "cases/m3_import_error_in_child",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_child",
+      "diagnostic_position": {"offset": 46, "line": 3, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_import_error_transitive",
+      "category": "checker_imports",
+      "path": "cases/m3_import_error_transitive",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_leaf"
+    },
+    {
+      "id": "m3_import_error_both",
+      "category": "checker_imports",
+      "path": "cases/m3_import_error_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_child"
+    },
+    {
       "id": "m3_files_forward_const",
       "category": "checker_files",
       "path": "cases/m3_files_forward_const",
