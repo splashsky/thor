@@ -366,20 +366,27 @@ descent_file :: proc(state: ^Descent) -> int {
 		} else if first != 0 {
 			descent_error(state, state.position, "Syntax Error: Expected a package declaration at the beginning of the file")
 		}
+		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR002"}
 		return descent_list(state, .File, 0, len(state.tokens), first)
 	}
 	if invalid >= 0 {
 		descent_error(state, invalid, "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration")
+		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR002"}
 		return descent_list(state, .File, 0, len(state.tokens), first)
 	}
 	start := state.position
 	descent_advance(state)
 	name := 0
 	if state.tokens[state.position].kind == .Identifier {
-		if descent_spelling(state, state.position) == "_" {descent_error(state, state.position, "Syntax Error: Invalid package name '_'")}
+		if descent_spelling(state, state.position) == "_" {
+			descent_error(state, state.position, "Syntax Error: Invalid package name '_'")
+			if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR003"}
+		}
 		name = descent_node(state, .Name, state.position, state.position + 1)
 	}
+	before_header_error := state.message_count
 	descent_expect_after(state, .Identifier, "identifier", "package")
+	if state.message_count > before_header_error {state.messages[state.message_count - 1].code = "PAR003"}
 	children := [?]int{name}
 	clause := descent_node(state, .Package_Clause, start, state.position, children[:])
 	descent_append(state, &first, &last, clause)

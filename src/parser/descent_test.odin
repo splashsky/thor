@@ -278,6 +278,31 @@ descent_header_stops_before_file_statements :: proc(t: ^testing.T) {
 }
 
 @(test)
+descent_file_preserves_header_and_parameter_failures :: proc(t: ^testing.T) {
+	Example :: struct {text, code, message: string}
+	examples := [?]Example{
+		{"x :: 1\n", "PAR002", "Syntax Error: Expected a package declaration at the beginning of the file"},
+		{"package : main\n", "PAR003", "Syntax Error: Expected 'identifier' after package, got ':'"},
+		{"package p\nx :: proc( {\n", "PAR147", "Syntax Error: Expected a type, got '{'"},
+		{"package p\nforeign {when false {#unroll for i in 0..<3 {_=i}}}\n", "PAR147", "Syntax Error: You cannot use a block statement in the file scope"},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if !make_outline(t, example.text, &fixture) {continue}
+		messages: [8]diagnostic.Message
+		text: [1024]u8
+		nodes: [128]Descent_Node
+		state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+		_ = descent_file(&state)
+		if testing.expect(t, state.message_count > 0) {
+			testing.expect_value(t, messages[0].code, example.code)
+			testing.expect_value(t, messages[0].message, example.message)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 descent_file_retains_procedure_and_types :: proc(t: ^testing.T) {
 	fixture: Outline_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)

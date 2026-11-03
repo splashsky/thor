@@ -29,9 +29,14 @@ descent_condition :: proc(state: ^Descent, expression: int, file_scope: bool) ->
 }
 
 @(private="package", require_results)
-descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, anchor: int, body_context: string) -> int {
+descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, anchor: int, body_context: string, when_body := false) -> int {
 	descent_literal_newline(state)
 	if state.tokens[state.position].kind != .Kw_Do {
+		if !in_procedure && !when_body {
+			descent_error(state, state.position, "Syntax Error: You cannot use a block statement in the file scope")
+			state.halted = true
+			return descent_node(state, .Invalid, state.position, state.position)
+		}
 		return descent_block(state, file_scope, in_procedure)
 	}
 	start := state.position
@@ -122,7 +127,7 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 	state.expression_level = level
 	condition := descent_condition(state, expression, file_scope)
 	body_context := "the if statement" if kind == .Kw_If else "then when statement"
-	body := descent_control_body(state, file_scope, in_procedure, condition_start, body_context)
+	body := descent_control_body(state, file_scope, in_procedure, condition_start, body_context, kind == .Kw_When)
 	descent_literal_newline(state)
 	alternative_operator, alternative := 0, 0
 	if state.tokens[state.position].kind == .Kw_Else {
@@ -132,7 +137,7 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 		if state.tokens[state.position].kind == kind {
 			alternative = descent_conditional(state, file_scope, in_procedure)
 		} else if state.tokens[state.position].kind == .Open_Brace || state.tokens[state.position].kind == .Kw_Do {
-			alternative = descent_control_body(state, file_scope, in_procedure, else_start, "'else'")
+			alternative = descent_control_body(state, file_scope, in_procedure, else_start, "'else'", kind == .Kw_When)
 		} else {
 			if kind == .Kw_If {
 				descent_error(state, state.position, "Syntax Error: Expected if statement block statement")
