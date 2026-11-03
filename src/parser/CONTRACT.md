@@ -406,15 +406,17 @@ zero to two plain binding names, 'in', an iteration input, and a braced/'do' bod
 body in source order. Zero bindings are written syntax; no discard name is invented.
 It is distinct from ordinary iteration, not a parsed request to expand code.
 
-Explicit parentheses require at least one argument. Commas separate arguments;
+Explicit parentheses require at least one argument. The argument list increases
+expression nesting, allowing synthetic newlines inside it. Commas separate arguments;
 one trailing comma and a final synthetic newline before ')' are permitted. Ordinary
 value expressions and `Named_Argument` roles retain order. Named keys require plain
 identifiers; their applicability, count, constness, and values remain semantic.
 Arguments do not inherit iteration range permission. `PAR128` covers list/closer/
 empty/separator constraints; `PAR129` identifies invalid named keys. `PAR130`
 identifies a missing 'for', `PAR131` invalid/count/trailing bindings, and `PAR132`
-missing 'in' or input. Recovery can omit children with findings and retains all
-written names even when their count is invalid.
+missing 'in' or input. Identifier-list recovery expects and consumes a token for
+each binding, including after a trailing comma. Recovery can omit children with
+findings and retains all written names even when their count is invalid.
 
 Iteration input has local range/header/membership context: ranges are permitted,
 top-level 'in' stops the input, and grouping/calls/subscripts establish their own

@@ -176,7 +176,7 @@ descent_unroll :: proc(state: ^Descent, start, hash, name: int, file_scope, in_p
 	if state.tokens[state.position].kind == .Open_Paren {
 		argument_start := state.position
 		level := state.expression_level
-		state.expression_level = 0
+		state.expression_level += 1
 		descent_advance(state)
 		first, last := 0, 0
 		if state.tokens[state.position].kind == .Close_Paren {descent_error(state, state.position, "Syntax Error: #unroll expected at least 1 argument, got 0")}
@@ -202,7 +202,7 @@ descent_unroll :: proc(state: ^Descent, start, hash, name: int, file_scope, in_p
 			if state.position == entry_start {descent_advance(state)}
 		}
 		state.expression_level = level
-		descent_expect_after(state, .Close_Paren, ")", "#unroll")
+		descent_expect(state, .Close_Paren, ")")
 		arguments = descent_list(state, .Argument_List, argument_start, state.position, first)
 	}
 	for_start := state.position
@@ -213,11 +213,13 @@ descent_unroll :: proc(state: ^Descent, start, hash, name: int, file_scope, in_p
 	first, last, count := 0, 0, 0
 	if state.tokens[state.position].kind != .Kw_In {
 		for !state.halted && !state.capacity_exceeded {
-			if state.tokens[state.position].kind != .Identifier {break}
-			binding := descent_node(state, .Name, state.position, state.position + 1)
+			binding := 0
+			if state.tokens[state.position].kind != .EOF {
+				binding = descent_node(state, .Name, state.position, state.position + 1)
+			}
 			descent_append(state, &first, &last, binding)
 			count += 1
-			descent_advance(state)
+			descent_expect(state, .Identifier, "identifier")
 			if state.tokens[state.position].kind != .Comma {break}
 			descent_advance(state)
 		}
@@ -228,10 +230,12 @@ descent_unroll :: proc(state: ^Descent, start, hash, name: int, file_scope, in_p
 	in_operator := 0
 	if state.tokens[state.position].kind == .Kw_In {in_operator = descent_node(state, .Operator, state.position, state.position + 1)}
 	descent_expect(state, .Kw_In, "in")
-	level, allow_range := state.expression_level, state.allow_range
+	level, allow_range, stop_in := state.expression_level, state.allow_range, state.stop_in
 	state.expression_level, state.allow_range = -1, true
+	state.stop_in = true
 	value := descent_expression(state, 1)
 	state.expression_level, state.allow_range = level, allow_range
+	state.stop_in = stop_in
 	body := descent_control_body(state, file_scope, in_procedure, for_start, "the for statement")
 	children := [?]int{hash, name, arguments, for_operator, names, in_operator, value, body}
 	return descent_node(state, .Unroll_For_Statement, start, state.position, children[:])
