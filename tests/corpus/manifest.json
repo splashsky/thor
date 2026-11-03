@@ -193,6 +193,17 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Invalid type of a key for a map"
+     },
+     {
+      "id": "m3expr_blank_value",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_blank_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 28, "line": 2, "column": 19},
+      "diagnostic_severity": "error"
     },
     {
       "id": "m3_recursive_named_type",

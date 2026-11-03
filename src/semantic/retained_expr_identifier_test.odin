@@ -1,0 +1,88 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "core:testing"
+
+// Reference: m3expr_blank_value.
+@(test)
+retained_blank_value_matches_reference :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "_", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [2]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}},
+		{kind = .EOF, span = {1, 1, 1}, origin = 1},
+	}
+	nodes := [2]syntax.Node{
+		{kind = .File, span = {1, 0, 1}, tokens = {0, 2}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 0, 1}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, scope_error := artifact_scope(artifact, 0, .Package)
+	if !testing.expect_value(t, scope_error, Error.None) {return}
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	messages: [1]diagnostic.Message
+	text: [64]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, diagnostics = &sink, scratch = context.allocator}
+	report: Uncovered_Report
+	operand, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "'_' cannot be used as a value")
+		testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 1})
+	}
+	input.diagnostics = nil
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+}
+
+@(test)
+retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "(T)", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [4]syntax.Token{
+		{kind = .Open_Paren, span = {1, 0, 1}},
+		{kind = .Identifier, span = {1, 1, 2}, origin = 1},
+		{kind = .Close_Paren, span = {1, 2, 3}, origin = 2},
+		{kind = .EOF, span = {1, 3, 3}, origin = 3},
+	}
+	nodes := [3]syntax.Node{
+		{kind = .File, span = {1, 0, 3}, tokens = {0, 4}},
+		{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 32)
+	symbol, _ := artifact_symbol(artifact, "T", scope, .Type_Name, integer, false, {1, 1, 2})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, scratch = context.allocator}
+	report: Uncovered_Report
+	operand, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
+	testing.expect_value(t, operand.type, integer)
+	testing.expect_value(t, operand.symbol, symbol)
+	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 3}})
+	testing.expect_value(t, report.node_total, u64(0))
+}

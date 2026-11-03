@@ -1,3 +1,33 @@
 package semantic
+
+import "../diagnostic"
+import "../source"
+
 @(private="package")
-retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	name := view.text[int(node.span.start):int(node.span.end)]
+	if name == "_" {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		message := diagnostic.Message{"SEM025", .Error, node.span, "'_' cannot be used as a value", nil, nil, ""}
+		if record_error := retained_record_diagnostic(input.diagnostics, message); record_error != .None {
+			return {}, record_error
+		}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
+	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if lookup_error != .None {return {}, lookup_error}
+	kind, kind_error := symbol_kind(data.artifact, symbol)
+	if kind_error != .None {return {}, kind_error}
+	if kind != .Type_Name {return retained_expr_uncovered(input, report)}
+	type, type_error := retained_resolve_type(input, report)
+	if type_error != .None {return {}, type_error}
+	return Retained_Operand{mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
+}
