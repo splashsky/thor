@@ -1343,7 +1343,7 @@ retains no storage, and is deterministic; cancellation is between calls.
 
 The package-private `retained_type_comparable(artifact, type)` answers the
 reference type-comparability predicate for proven typed basics, pointers,
-procedures, arrays, matrices, retained records and unions. Raw unions require
+procedures, arrays, matrices, bit sets, bit fields, retained records and unions. Raw unions require
 simple-comparable fields unless validated `#simple` metadata supplies that
 property. Slices, dynamic arrays, maps, fixed-capacity dynamic arrays, tuples,
 and `any` are not generally comparable. Operand-specific rules, including

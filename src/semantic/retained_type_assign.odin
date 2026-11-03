@@ -25,6 +25,29 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		       retained_type_proven(data, info.elem_b, path, next)
 	case .Enum:
 		return info.retained_enum && info.enum_complete && retained_type_proven(data, info.elem_a, path, next)
+	case .Bit_Set:
+		if !info.retained_bit_set || !retained_type_proven(data, info.elem_a, path, next) {return false}
+		return info.elem_b == 0 || retained_type_proven(data, info.elem_b, path, next)
+	case .Bit_Field:
+		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) ||
+		   !retained_type_proven(data, info.elem_a, path, next) {return false}
+		for symbol, index in data.symbols {
+			if symbol.scope != info.members {continue}
+			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
+			found := false
+			for field in data.bit_fields {
+				if field.owner != canonical || field.symbol != Symbol_ID(index + 1) {continue}
+				if found || field.bits == 0 {return false}
+				found = true
+			}
+			if !found {return false}
+		}
+		for field in data.bit_fields {
+			if field.owner != canonical {continue}
+			if field.symbol == 0 || u64(field.symbol) > u64(len(data.symbols)) ||
+			   data.symbols[int(field.symbol) - 1].scope != info.members {return false}
+		}
+		return true
 	case .Struct, .Union:
 		if info.kind == .Struct && (!info.retained_struct || info.retained_soa) ||
 		   info.kind == .Union && !info.retained_union || info.members == 0 ||

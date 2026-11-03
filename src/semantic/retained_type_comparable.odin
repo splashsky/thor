@@ -24,7 +24,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		kind := info.basic.typed
 		return kind >= .Bool && kind <= .Uintptr || kind == .Rawptr || kind == .Typeid ||
 		       kind >= .I16le && kind <= .U128be, .None
-	case .Boolean, .Integer, .Raw_Pointer, .Typeid, .Pointer, .Multi_Pointer, .Proc:
+	case .Boolean, .Integer, .Raw_Pointer, .Typeid, .Pointer, .Multi_Pointer, .Proc, .Bit_Set:
 		return true, .None
 	case .Float, .String, .CString:
 		return !simple, .None
@@ -32,6 +32,9 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		return false, .None
 	case .Enum, .Array, .Enumerated_Array, .Matrix:
 		return retained_type_comparable_proven(artifact, info.elem_a, simple, depth + 1)
+	case .Bit_Field:
+		if simple {return true, .None}
+		return retained_type_comparable_proven(artifact, info.elem_a, false, depth + 1)
 	case .SIMD:
 		if !simple {return true, .None}
 		return retained_type_comparable_proven(artifact, info.elem_a, true, depth + 1)

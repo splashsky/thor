@@ -1,5 +1,6 @@
 package semantic
 
+import "../target"
 import "core:testing"
 
 @(private="package", require_results)
@@ -19,11 +20,15 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	integer, _ := retained_typed_basic(artifact, .Int)
 	floating, _ := retained_typed_basic(artifact, .F32)
+	byte_type, _ := retained_typed_basic(artifact, .U8)
 	string_type, _ := retained_typed_basic(artifact, .String)
 	any, _ := retained_typed_basic(artifact, .Any)
 	pointer, _ := artifact_pointer(artifact, integer)
 	slice, _ := artifact_slice(artifact, integer)
 	floats, _ := artifact_array(artifact, floating, 3)
+	flags, _ := retained_range_bit_set(artifact, integer, 0, 0, 3, target.windows_amd64())
+	fields_bits := [?]Retained_Bit_Field{{name = "value", type = byte_type, bits = 1}}
+	field_type, _ := retained_bit_field_type(artifact, byte_type, fields_bits[:], target.windows_amd64())
 	plain, _ := retained_compare_test_struct(artifact, floating, false, false)
 	raw_int, _ := retained_compare_test_struct(artifact, integer, true, false)
 	raw_float, _ := retained_compare_test_struct(artifact, floating, true, false)
@@ -37,6 +42,7 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 	for example in ([?]struct {type: Type_ID, comparable: bool}{
 		{integer, true}, {floating, true}, {string_type, true}, {any, false},
 		{pointer, true}, {slice, false}, {floats, true}, {plain, true},
+		{flags, true}, {field_type, true},
 		{raw_int, true}, {raw_float, false}, {raw_simple, true}, {raw_string, false},
 		{struct_slice, false}, {mixed_union, false},
 	}) {

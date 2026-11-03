@@ -27,6 +27,7 @@ retained_type_assignability_for_typed_values :: proc(t: ^testing.T) {
 	integer, _ := retained_typed_basic(artifact, .Int)
 	string_type, _ := retained_typed_basic(artifact, .String)
 	raw, _ := retained_typed_basic(artifact, .Rawptr)
+	byte_type, _ := retained_typed_basic(artifact, .U8)
 	floating, _ := retained_typed_basic(artifact, .F32)
 	complex, _ := retained_typed_basic(artifact, .Complex64)
 	named, _ := artifact_distinct(artifact, integer)
@@ -59,6 +60,11 @@ retained_type_assignability_for_typed_values :: proc(t: ^testing.T) {
 	_ = retained_union_add(artifact, proc_members, named_proc, {})
 	_ = retained_union_add(artifact, proc_members, string_type, {})
 	proc_union, _ := retained_union_type(artifact, proc_members)
+	bits, _ := retained_range_bit_set(artifact, integer, 0, 0, 3, target.windows_amd64())
+	same_bits, _ := retained_range_bit_set(artifact, integer, 0, 0, 3, target.windows_amd64())
+	bit_fields := [?]Retained_Bit_Field{{name = "value", type = byte_type, bits = 1}}
+	field_type, _ := retained_bit_field_type(artifact, byte_type, bit_fields[:], target.windows_amd64())
+	same_bit_field, _ := retained_bit_field_type(artifact, byte_type, bit_fields[:], target.windows_amd64())
 	for example in ([?]struct {source, destination: Type_ID, allowed: bool}{
 		{named, alias, true}, {named, other_named, false}, {named, integer, false},
 		{pointer, multi, true}, {multi, pointer, true},
@@ -67,6 +73,7 @@ retained_type_assignability_for_typed_values :: proc(t: ^testing.T) {
 		{named_proc, other_named_proc, true}, {procedure, foreign_proc, false},
 		{procedure, different_result, false}, {procedure, different_param, false},
 		{ordinary_slice_proc, variadic_proc, false}, {other_named_proc, proc_union, true},
+		{bits, same_bits, true}, {field_type, same_bit_field, true},
 		{named, union_type, true}, {string_type, union_type, true}, {other_named, union_type, false},
 		{floating, complex, true},
 	}) {
