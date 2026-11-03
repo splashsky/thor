@@ -243,6 +243,7 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 @(private="package", require_results)
 descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true) -> int {
 	start := state.position
+	had_open := state.tokens[state.position].kind == .Open_Paren
 	descent_expect(state, .Open_Paren, "(")
 	level := state.expression_level
 	state.expression_level += 1
@@ -291,7 +292,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			descent_expect_after(state, .Colon, ":", "field list")
 		}
 		type_node, equals, value := 0, 0, 0
-		if names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}
+		if had_open && names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}
 		if state.tokens[state.position].kind != .Assign {
 			type_node = descent_parameter_type(state)
 		}

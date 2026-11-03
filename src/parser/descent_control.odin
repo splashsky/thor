@@ -81,7 +81,7 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 	descent_advance(state)
 	if kind == .Kw_If && !in_procedure {
 		descent_error(state, start, "Syntax Error: You cannot use an if statement in the file scope")
-		descent_next_statement(state)
+		state.halted = true
 		return descent_node(state, .Invalid, start, state.position)
 	}
 	level := state.expression_level
@@ -145,7 +145,7 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	descent_advance(state)
 	if !in_procedure {
 		descent_error(state, start, "Syntax Error: You cannot use a for statement in the file scope")
-		descent_next_statement(state)
+		state.halted = true
 		return descent_node(state, .Invalid, start, state.position)
 	}
 	level := state.expression_level
@@ -230,7 +230,7 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	descent_advance(state)
 	if !in_procedure {
 		descent_error(state, start, "Syntax Error: You cannot use a switch statement in the file scope")
-		descent_next_statement(state)
+		state.halted = true
 		return descent_node(state, .Invalid, start, state.position)
 	}
 	level := state.expression_level

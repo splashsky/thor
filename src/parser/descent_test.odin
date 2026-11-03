@@ -740,6 +740,53 @@ descent_reports_required_expression_and_aggregate_opening :: proc(t: ^testing.T)
 				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
 			}
 		}
+
+		@(test)
+		descent_stops_at_nonadvancing_file_scope_statements :: proc(t: ^testing.T) {
+			Example :: struct {text, message: string}
+			for example in ([?]Example{
+				{"package p\nx\nif true {}\n?\n", "Syntax Error: You cannot use an if statement in the file scope"},
+				{"package p\nx\nfor {}\n?\n", "Syntax Error: You cannot use a for statement in the file scope"},
+				{"package p\nx\nswitch {}\n?\n", "Syntax Error: You cannot use a switch statement in the file scope"},
+				{"package p\nx\ndefer f()\n?\n", "Syntax Error: You cannot use a defer statement in the file scope"},
+				{"package p\nx\n{}\n?\n", "Syntax Error: You cannot use a block statement in the file scope"},
+			}) {
+				fixture: Outline_Fixture
+				if make_outline(t, example.text, &fixture) {
+					messages: [8]diagnostic.Message
+					message_text: [2048]u8
+					nodes: [128]Descent_Node
+					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+					_ = descent_file(&state)
+					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+					testing.expect(t, state.halted)
+				}
+				source.destroy_snapshot(&fixture.snapshot)
+			}
+		}
+
+		@(test)
+		descent_recovers_declaration_terminators :: proc(t: ^testing.T) {
+			fixture: Outline_Fixture
+			defer source.destroy_snapshot(&fixture.snapshot)
+			text := "package p\nf :: proc() x: int) -> int { return 1 }\n"
+			if !make_outline(t, text, &fixture) {return}
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			expected := [?]string{
+				"Syntax Error: Expected ';', got identifier",
+				"Syntax Error: Expected ';', got return",
+				"Syntax Error: You cannot use a return statement in the file scope",
+				"Syntax Error: Expected a statement, got '}'",
+				"Syntax Error: Only declarations are allowed at file scope, got expression statement",
+			}
+			if testing.expect_value(t, state.message_count, len(expected)) {
+				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
+			}
+		}
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }

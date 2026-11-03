@@ -151,13 +151,17 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 				region := descent_node(state, .Value_Region, value_start, state.position, value_children[:])
 				descent_append(state, &first_child, &last_child, region)
 			}
-			return descent_list(state, .Value_Declaration, start, state.position, first_child)
+			declaration := descent_list(state, .Value_Declaration, start, state.position, first_child)
+			if state.expression_level >= 0 && (type_node != 0 || values != 0) {descent_separator(state)}
+			return declaration
 		}
 		state.nodes[left - 1].kind = .Name_List
 		type_child := type_node
 		children := [?]int{left, colon, type_child, initializer, values}
 		node_kind := syntax.Kind.Foreign_Value_Declaration if state.foreign_scope else syntax.Kind.Local_Declaration
-		return descent_node(state, node_kind, start, state.position, children[:])
+		declaration := descent_node(state, node_kind, start, state.position, children[:])
+		if state.expression_level >= 0 && (type_node != 0 || values != 0) {descent_separator(state)}
+		return declaration
 	}
 	if descent_assignment(kind) {
 		if file_scope {
@@ -217,6 +221,8 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		descent_advance(state)
 		if !in_procedure {
 			descent_error(state, start, "Syntax Error: You cannot use a defer statement in the file scope")
+			state.halted = true
+			return descent_node(state, .Invalid, start, state.position)
 		}
 		child := descent_statement(state, file_scope, in_procedure)
 		if child != 0 && state.nodes[child - 1].kind == .Return_Statement {
@@ -229,7 +235,11 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		children := [?]int{operator, child}
 		return descent_node(state, .Defer_Statement, start, state.position, children[:])
 	case .Open_Brace:
-		if !in_procedure {descent_error(state, start, "Syntax Error: You cannot use a block statement in the file scope")}
+		if !in_procedure {
+			descent_error(state, start, "Syntax Error: You cannot use a block statement in the file scope")
+			state.halted = true
+			return descent_node(state, .Invalid, start, state.position)
+		}
 		return descent_block(state, file_scope, in_procedure)
 	case .Semicolon:
 		descent_advance(state)
@@ -355,8 +365,10 @@ descent_file :: proc(state: ^Descent) -> int {
 			}
 		}
 	}
-	for child := first; child != 0; child = state.nodes[child - 1].next {
-		descent_file_declaration_check(state, child)
+	if !state.halted {
+		for child := first; child != 0; child = state.nodes[child - 1].next {
+			descent_file_declaration_check(state, child)
+		}
 	}
 	return descent_list(state, .File, 0, len(state.tokens), first)
 }

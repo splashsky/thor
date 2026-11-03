@@ -113,7 +113,6 @@ descent_using :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		state.nodes[operator - 1].next = first
 		state.nodes[value - 1].first = operator
 		state.nodes[value - 1].start = start
-		descent_separator(state)
 		return value
 	}
 	list := 0
