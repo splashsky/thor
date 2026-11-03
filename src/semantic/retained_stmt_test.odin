@@ -36,7 +36,7 @@ retained_block_checks_nested_scopes_and_empty_statements :: proc(t: ^testing.T) 
 	checker, checker_error := create_retained_checker(artifact, context.allocator)
 	if !testing.expect_value(t, checker_error, Error.None) {return}
 	defer destroy_retained_checker(&checker)
-	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, scratch = context.allocator}
+	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, description = target.windows_amd64(), scratch = context.allocator}
 	report: Uncovered_Report
 	testing.expect_value(t, check_retained_statement(input, &report), Error.None)
 	testing.expect_value(t, report.node_total, u64(0))
@@ -77,7 +77,7 @@ retained_block_reports_uncovered_children :: proc(t: ^testing.T) {
 	checker, checker_error := create_retained_checker(artifact, context.allocator)
 	if !testing.expect_value(t, checker_error, Error.None) {return}
 	defer destroy_retained_checker(&checker)
-	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, scratch = context.allocator}
+	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, description = target.windows_amd64(), scratch = context.allocator}
 	report: Uncovered_Report
 	testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.Return_Statement)], u64(1))
@@ -123,7 +123,7 @@ retained_expression_statement_reports_unused_value :: proc(t: ^testing.T) {
 	digits := [1]u8{1}
 	number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
 	input := Retained_Check_Input{
-		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, description = target.windows_amd64(),
 		diagnostics = &sink, number_reader = {user_data = &number, decode = retained_literal_test_operand_number},
 		scratch = context.allocator,
 	}
@@ -170,7 +170,7 @@ retained_expression_statement_reports_type_identity :: proc(t: ^testing.T) {
 	text: [256]u8
 	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
 	input := Retained_Check_Input{
-		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, description = target.windows_amd64(),
 		diagnostics = &sink, scratch = context.allocator,
 	}
 	report: Uncovered_Report
@@ -210,7 +210,7 @@ retained_expression_statement_preserves_child_error :: proc(t: ^testing.T) {
 	text: [256]u8
 	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
 	input := Retained_Check_Input{
-		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, description = target.windows_amd64(),
 		diagnostics = &sink, scratch = context.allocator,
 	}
 	report: Uncovered_Report

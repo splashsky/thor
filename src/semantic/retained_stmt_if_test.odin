@@ -120,7 +120,8 @@ retained_if_reports_nonboolean_condition :: proc(t: ^testing.T) {
 	digits := [1]u8{1}
 	number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
 	input := Retained_Check_Input{
-		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot, diagnostics = &sink,
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), diagnostics = &sink,
 		number_reader = {user_data = &number, decode = retained_literal_test_operand_number}, scratch = context.allocator,
 	}
 	report: Uncovered_Report
