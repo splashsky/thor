@@ -423,7 +423,7 @@ descent_subscript :: proc(state: ^Descent, base: int) -> int {
 	kind := state.tokens[state.position].kind
 	if kind == .Close_Bracket {
 		descent_error(state, state.position, "Syntax Error: Expected an operand, got ]")
-	} else if kind != .Colon && kind != .Comma && kind != .Range && kind != .Range_Half && kind != .Range_Full && kind != .EOF {
+	} else if kind != .Colon && kind != .Range && kind != .Range_Half && kind != .Range_Full && kind != .EOF {
 		lower = descent_expression(state, 1)
 	}
 	kind = state.tokens[state.position].kind
@@ -441,6 +441,9 @@ descent_subscript :: proc(state: ^Descent, base: int) -> int {
 	}
 	state.expression_level -= 1
 	descent_expect(state, .Close_Bracket, "]")
+	if node_kind == .Matrix_Index_Expression && (lower == 0 || upper == 0) {
+		descent_error(state, subscript_start, "Syntax Error: Matrix index expressions require both row and column indices")
+	}
 	sub_children := [?]int{lower, operator, upper}
 	sub := descent_node(state, .Subscript, subscript_start, state.position, sub_children[:])
 	children := [?]int{base, sub}

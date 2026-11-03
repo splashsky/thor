@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "recursive_matrix_missing_row",
+      "category": "package_loading",
+      "path": "cases/recursive_matrix_missing_row",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "recursive_matrix_missing_column",
+      "category": "package_loading",
+      "path": "cases/recursive_matrix_missing_column",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Matrix index expressions require both row and column indices"
+    },
+    {
       "id": "recursive_variadic_type_recovery",
       "category": "package_loading",
       "path": "cases/recursive_variadic_type_recovery",
