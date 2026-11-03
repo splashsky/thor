@@ -507,13 +507,11 @@ descent_procedure :: proc(state: ^Descent) -> int {
 			descent_advance(state)
 			children := [?]int{marker}
 			results = descent_node(state, .Result_List, result_start, state.position, children[:])
-		} else if descent_starts_expression(state.tokens[state.position].kind) {
+		} else {
 			result_start := state.position
 			result := descent_type(state)
 			children := [?]int{result}
 			results = descent_node(state, .Result_List, result_start, state.position, children[:])
-		} else if state.tokens[state.position].kind != .Undefined {
-			descent_error(state, state.position, "Syntax Error: Expected a type")
 		}
 	}
 	descent_literal_newline(state)
