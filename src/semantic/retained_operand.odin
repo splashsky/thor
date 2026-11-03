@@ -295,7 +295,7 @@ retained_nilable :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
 		}
 	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Map, .Proc, .Enum, .Bit_Set, .Raw_Pointer, .Any, .CString, .Typeid:
 		return true, .None
-	case .Boolean, .Integer, .Float, .String, .Array, .Matrix:
+	case .Boolean, .Integer, .Float, .String, .Array, .Fixed_Dynamic_Array, .Matrix:
 		return false, .None
 	case .Struct:
 		if info.retained_soa {return info.retained_soa_slice || info.retained_soa_dynamic, .None}

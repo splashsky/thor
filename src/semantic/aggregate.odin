@@ -1639,6 +1639,22 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 			return 0, 0, .Overflow
 		}
 		return info.count * elem_size, elem_align, .None
+	case .Fixed_Dynamic_Array:
+		if depth >= MAX_LAYOUT_DEPTH {return 0, 0, .Invalid_Type}
+		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, description, depth + 1)
+		if elem_error != .None {return 0, 0, elem_error}
+		integer_size := u64(description.layout.int_size)
+		if integer_size == 0 {return 0, 0, .Invalid_Kind}
+		if info.count != 0 && elem_size > max(u64) / info.count {return 0, 0, .Overflow}
+		size, align_error := align_up(info.count * elem_size, integer_size)
+		if align_error != .None {return 0, 0, align_error}
+		add_error: Error
+		size, add_error = add_checked(size, integer_size)
+		if add_error != .None {return 0, 0, add_error}
+		alignment := max(elem_align, integer_size)
+		size, align_error = align_up(size, alignment)
+		if align_error != .None {return 0, 0, align_error}
+		return size, alignment, .None
 	case .SIMD:
 		if depth >= MAX_LAYOUT_DEPTH {return 0, 0, .Invalid_Type}
 		elem_size, _, elem_error := extent_rec(data, info.elem_a, description, depth + 1)
@@ -1791,7 +1807,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, description: target.Des
 	// Matrices are composites, never primitives.
 	case .Matrix:
 		return 0, 0, .Invalid_Kind
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .SOA_Pointer, .Array, .SIMD, .Tuple, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array, .SOA_Pointer, .Array, .SIMD, .Tuple, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	extent := target.basic_layout(description, basic)

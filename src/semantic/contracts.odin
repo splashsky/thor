@@ -122,6 +122,7 @@ Type_Kind :: enum {
 	Poly,
 	Basic,
 	Dynamic_Array,
+	Fixed_Dynamic_Array,
 	Bit_Field,
 	SIMD,
 	Tuple,

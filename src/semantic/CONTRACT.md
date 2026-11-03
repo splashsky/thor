@@ -736,6 +736,17 @@ Legacy publication rejects retained dynamic arrays. Composite layout uses
 the supplied target's integer and pointer sizes for slices, dynamic arrays,
 and maps; scalar and procedure extents use the target's basic layout table.
 
+`retained_fixed_dynamic_array` constructs `Type_Kind.Fixed_Dynamic_Array` from
+an existing element type and capacity in 0..max(i64). It borrows the artifact
+exclusively, uses its allocator, and records no type on failure. Identity
+compares both element and capacity and differs from ordinary fixed and dynamic
+arrays. Extent places a target machine integer length after the inline elements,
+with target alignment and overflow checks; the type is not nilable. The retained
+type resolver accepts constant, nonnegative capacities in `[dynamic; N]T`.
+Polymorphic capacities and other value operations remain uncovered. Legacy
+publication and consumers reject this type. Calls are deterministic and
+cancellation is between calls.
+
 `retained_matrix_type` constructs a matrix with typed integer, float, or
 complex elements, including named types over those basics. Row and column
 counts must both be positive and their product at most 64. Identity includes

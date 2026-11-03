@@ -66,6 +66,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
 			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
+			case .Fixed_Dynamic_Array_Type: result, error = retained_fixed_dynamic_array(data.artifact, result, frame.count)
 			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
 			case .Matrix_Type:
 				result, error = retained_matrix_type(data.artifact, result, frame.count, frame.columns, false)
@@ -357,6 +358,47 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Matrix_Type, node = current, count = rows, columns = columns})
+			current = element
+		case .Fixed_Dynamic_Array_Type:
+			parameters, parameters_error := syntax.first_child(input.tree, current)
+			if parameters_error != .None || parameters == 0 {return 0, .Invalid_Value}
+			parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+			element, element_error := syntax.next_sibling(input.tree, parameters)
+			if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+			   element_error != .None || element == 0 {return 0, .Invalid_Value}
+			after_element, after_element_error := syntax.next_sibling(input.tree, element)
+			marker, marker_error := syntax.first_child(input.tree, parameters)
+			if after_element_error != .None || after_element != 0 || marker_error != .None || marker == 0 {
+				return 0, .Invalid_Value
+			}
+			marker_node, marker_node_error := syntax.node(input.tree, marker)
+			separator, separator_error := syntax.next_sibling(input.tree, marker)
+			if marker_node_error != .None || marker_node.kind != .Operator || separator_error != .None || separator == 0 {
+				return 0, .Invalid_Value
+			}
+			separator_node, separator_node_error := syntax.node(input.tree, separator)
+			count_node, count_node_error := syntax.next_sibling(input.tree, separator)
+			if separator_node_error != .None || separator_node.kind != .Operator || count_node_error != .None {
+				return 0, .Invalid_Value
+			}
+			if count_node == 0 {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			after_count, after_count_error := syntax.next_sibling(input.tree, count_node)
+			if after_count_error != .None || after_count != 0 {return 0, .Invalid_Value}
+			count_input := input
+			count_input.node = count_node
+			count_input.expected_type = 0
+			operand, operand_error := check_retained_expression(count_input, report)
+			if operand_error != .None {return 0, operand_error}
+			count, covered, value_error := retained_array_count(input, operand)
+			if value_error != .None {return 0, value_error}
+			if !covered {return 0, retained_uncovered_node(count_input, report)}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Fixed_Dynamic_Array_Type, count = count})
 			current = element
 		case .Array_Type:
 			parameters, parameters_error := syntax.first_child(input.tree, current)
