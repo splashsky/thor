@@ -1,8 +1,8 @@
 # thor command contract
 
 The `thor` component is the executable command surface. It owns
-argument parsing, presentation of rendered findings, and process exit
-codes. It performs no language analysis of its own: checking
+argument parsing, presentation of rendered findings, and selection of process
+exit codes. It performs no language analysis of its own: checking
 runs through the driver composition entry points, and rendering
 is provided by `diagnostic`.
 
@@ -12,6 +12,8 @@ is provided by `diagnostic`.
   or bare `version`), plus flags for `check`. Anything else is
   a usage error. Windows arguments are decoded from the UTF-16 command line
   before parsing, and are released before process exit.
+- Inject the platform console for ordered, byte-exact stdout and stderr writes
+  and process exit; the command does not directly perform operating-system I/O.
 - Inject the `platform` filesystem and environment into the driver package
   composition entry, together with the configured suffix, library root,
   host-default target and collection flags. File input is acquired by the

@@ -22,7 +22,7 @@
   },
   "external_imports": {
     "driver": ["core:mem"],
-    "thor": ["core:mem", "core:os"],
+    "thor": ["core:mem"],
     "source": ["core:mem", "core:unicode/utf8"],
     "diagnostic": ["core:unicode/utf8"],
     "lexer": ["core:unicode", "core:unicode/utf8"],

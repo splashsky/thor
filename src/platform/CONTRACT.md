@@ -2,6 +2,16 @@
 
 `Process_Result` owns captured process status and output byte streams.
 
+`Console` injects synchronous `write` and `exit` operations with provider-owned
+callback data. Each write borrows its bytes only for the call, preserves their
+order and stream, performs no newline conversion or allocation, and does not
+buffer them. The default provider performs one `core:os` write per call and
+discards the returned count and error, matching the command's previous behavior.
+Its `exit` delegates the integer status to the process runtime and does not
+return. Calls are sequenced by the consumer; no cross-thread ordering is promised.
+Cancellation is between calls. External stream failures and process exit make no
+determinism guarantee.
+
 `File_System` exposes source discovery and loading behind an injectable
 value: `list_directory` (one level, names sorted by bytes, caller entries
 and name pool), `read_file` (exact bytes into a caller buffer), and
