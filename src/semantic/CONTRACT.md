@@ -1341,6 +1341,17 @@ and runtime conversion ownership remain with the caller. Handles belong to the
 borrowed artifact, which is not changed. The operation allocates nothing,
 retains no storage, and is deterministic; cancellation is between calls.
 
+The package-private `retained_type_comparable(artifact, type)` answers the
+reference type-comparability predicate for proven typed basics, pointers,
+procedures, arrays, matrices, retained records and unions. Raw unions require
+simple-comparable fields unless validated `#simple` metadata supplies that
+property. Slices, dynamic arrays, maps, fixed-capacity dynamic arrays, tuples,
+and `any` are not generally comparable. Operand-specific rules, including
+nil comparisons, remain with the caller. Incomplete, polymorphic, unsupported,
+or otherwise unproven types return `Uncovered_Construct`. It borrows without
+mutating or retaining the artifact, allocates nothing, and is deterministic;
+cancellation is between calls.
+
 `retained_check_assignment(input, operand, destination, context_name,
 allow_array_programming, report)` applies defaulting, supported conversions,
 and assignability to a value operand; destination zero requests defaulting

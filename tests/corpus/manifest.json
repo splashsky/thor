@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_type_comparable",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_comparable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_comparable_raw_float",
+      "category": "type_rejection",
+      "path": "cases/m3_type_comparable_raw_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "is not simply comparable"
+    },
+    {
       "id": "m3_type_assignable",
       "category": "type_acceptance",
       "path": "cases/m3_type_assignable",
