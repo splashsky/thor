@@ -9,9 +9,8 @@ import "core:mem"
 // offsets, so stored names survive pool growth; materialized name views
 // borrow the pool and stay valid until the next append or destroy. No
 // parser scratch or mutable syntax storage is retained. References must
-// already exist when recorded — a scope parent, symbol scope, symbol type,
-// constant type, or expression type is always an earlier entry — so cycles
-// are impossible by construction. Enum values, bit-set ranges, and
+// already exist when recorded, apart from the base of a reserved named type.
+// Publication validates named inline-type cycles. Enum values, bit-set ranges, and
 // aggregate policies live in their own ordered tables keyed by owner;
 // publishing re-checks their references, kinds, and one-row-per-owner
 // shape. Allocation failure fails one append
@@ -88,6 +87,7 @@ Artifact_Data :: struct {
 	scopes:    [dynamic]Scope,
 	symbols:   [dynamic]Symbol,
 	types:     [dynamic]Type_Info,
+	named_types: [dynamic]Type_ID,
 	constants:   [dynamic]Constant,
 	array_constants: [dynamic]Array_Constant_Record,
 	array_elements: [dynamic]Array_Constant_Element,
@@ -125,6 +125,7 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	scopes, scopes_error := make([dynamic]Scope, 0, 8, allocator)
 	symbols, symbols_error := make([dynamic]Symbol, 0, 8, allocator)
 	types, types_error := make([dynamic]Type_Info, 0, 8, allocator)
+	named_types, named_types_error := make([dynamic]Type_ID, 0, 8, allocator)
 	constants, constants_error := make([dynamic]Constant, 0, 8, allocator)
 	checked, checked_error := make([dynamic]Checked, 0, 8, allocator)
 	obligations, obligations_error := make([dynamic]Obligation, 0, 8, allocator)
@@ -138,6 +139,7 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.scopes = scopes
 	data.symbols = symbols
 	data.types = types
+	data.named_types = named_types
 	data.constants = constants
 	data.checked = checked
 	data.obligations = obligations
@@ -148,7 +150,7 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.defaults = defaults
 	data.group_members = group_members
 	data.pool = pool
-	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
+	if scopes_error != nil || symbols_error != nil || types_error != nil || named_types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
 		return nil, .Allocation_Failed
 	}
 	array_constants, array_constants_error := make([dynamic]Array_Constant_Record, 0, 4, allocator)
@@ -173,6 +175,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.scopes)
 	delete(data.symbols)
 	delete(data.types)
+	delete(data.named_types)
 	delete(data.constants)
 	delete(data.array_constants)
 	delete(data.array_elements)
@@ -193,8 +196,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	artifact^ = nil
 }
 
-// Seals the artifact after re-checking every invariant: ID ranges, kind
-// validity, reference ordering, and name-pool bounds. Idempotent: a sealed
+// Seals the artifact after re-checking its invariants. Idempotent: a sealed
 // artifact publishes again cleanly.
 @(require_results)
 publish_artifact :: proc(artifact: Artifact) -> Error {
@@ -206,6 +208,9 @@ publish_artifact :: proc(artifact: Artifact) -> Error {
 		return .None
 	}
 	if error := validate_artifact(data); error != .None {
+		return error
+	}
+	if error := validate_named_inline_cycles(data); error != .None {
 		return error
 	}
 	if error := validate_constant_returns(data); error != .None {
@@ -821,6 +826,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	if u64(len(data.scopes)) > u64(max(u32)) ||
 	   u64(len(data.symbols)) > u64(max(u32)) ||
 	   u64(len(data.types)) > u64(max(u32)) ||
+	   u64(len(data.named_types)) > u64(max(u32)) ||
 	   u64(len(data.constants)) > u64(max(u32)) ||
 	   u64(len(data.checked)) > u64(max(u32)) ||
 	   u64(len(data.enum_values)) > u64(max(u32)) ||

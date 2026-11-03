@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3_recursive_named_type",
+      "category": "type_acceptance",
+      "path": "cases/m3_recursive_named_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_declaration_type_cycle",
+      "category": "type_rejection",
+      "path": "cases/m3_declaration_type_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Illegal declaration cycle"
+    },
+    {
+      "id": "m3_inline_named_cycle",
+      "category": "type_rejection",
+      "path": "cases/m3_inline_named_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "cycle"
+    },
+    {
       "id": "m3_group_cross_file",
       "category": "checker_groups",
       "path": "cases/m3_group_cross_file",

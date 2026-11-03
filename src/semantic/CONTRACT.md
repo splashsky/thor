@@ -37,10 +37,26 @@ allocator-owned scope, symbol, type, constant, and checked-expression
 tables with artifact-scoped IDs where zero is invalid. Names copy into an
 artifact text pool and are referenced by offset; no parser scratch or
 mutable syntax storage is retained. References must already exist when
-recorded, so cycles are impossible by construction. Allocation failure
+recorded, except that a reserved named type can be completed with a later
+base. Allocation failure
 fails one append closed and leaves the recorded prefix valid. Publishing
 seals the artifact after re-checking ID ranges, kind validity, reference
-ordering, and pool bounds; only published artifacts enter lowering.
+ordering, named-type inline cycles, and pool bounds; only published artifacts enter lowering.
+
+`artifact_reserve_named` reserves a fresh nominal identity before its base is
+known. `artifact_complete_named` assigns an existing nonzero base exactly once;
+an invalid handle, repeated completion, or direct named/alias cycle fails
+without changing it. Both calls borrow the writable artifact, return
+artifact-scoped IDs/errors, and never retain input storage. Reservation may
+allocate from the artifact allocator and failure preserves its recorded prefix.
+Before completion, only construction and identity comparison may use the
+reserved type; consumers must not inspect its unresolved base. Publication
+rejects incomplete bases and inline cycles through named, alias, array, matrix,
+struct, and union components, while pointer and other indirect components do
+not form inline edges. Cycle validation may allocate scratch through the
+artifact allocator; failure leaves the artifact writable. Publication is not
+a source diagnostic or a substitute for declaration-cycle checking. Calls are
+deterministic and cancellation is between calls. Forking preserves reservations.
 
 `artifact_record_constant_return` records an artifact-scoped procedure, its
 single integer result type, integer constant, and ordered nonempty-file source
@@ -131,8 +147,8 @@ is between calls.
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
-and distinct bindings never do. Operands must already exist, so type-ID
-cycles are impossible by construction. Pointer-sized integers resolve
+and distinct bindings never do. Ordinary operands must already exist;
+reserved named types can refer forward as described above. Pointer-sized integers resolve
 against an explicit target description, never the host; the nominal
 `uintptr` spelling stores the reserved `UINTPTR_BITS` width so
 structural identity keeps it distinct from `uint`, with widths,

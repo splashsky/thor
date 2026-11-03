@@ -8,10 +8,9 @@ import "../target"
 // aliases to a canonical ID (an alias prints and behaves as its
 // underlying type, as the reference shows), while types_equal compares
 // canonical structure, so two separately built `^int` values are equal but
-// two `distinct int` bindings never are. Operands must already exist when
-// recorded, so type-ID cycles are impossible by construction and nominal
-// recursion lives one level up through type-name symbols, which checking
-// resolves. Pointer-sized integers store bits 0 with their signedness;
+// two `distinct int` bindings never are. Reserved named types permit
+// references through indirection before their bases are complete.
+// Pointer-sized integers store bits 0 with their signedness;
 // the nominal `uintptr` spelling stores the reserved `UINTPTR_BITS`
 // width instead so structural identity keeps it distinct from `uint`.
 // integer_width resolves both against an explicit target description
@@ -609,8 +608,18 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if info.bits != 16 && info.bits != 32 && info.bits != 64 {
 				return .Invalid_Kind
 			}
-		case .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice:
+		case .Alias, .Pointer, .Multi_Pointer, .Slice:
 			if info.elem_a == 0 || u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
+				return .Dangling_Reference
+			}
+			if info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Distinct:
+			if info.elem_a == 0 || u64(info.elem_a) > u64(len(data.types)) {
+				return .Dangling_Reference
+			}
+			if u64(info.elem_a) >= id && !is_reserved_named(data, Type_ID(id)) {
 				return .Dangling_Reference
 			}
 			if info.elem_b != 0 || info.bits != 0 || info.count != 0 {

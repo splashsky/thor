@@ -13,6 +13,102 @@ type_integer :: proc(t: ^testing.T, artifact: Artifact) -> Type_ID {
 }
 
 @(test)
+named_types_support_recursive_indirection :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	name, reserve_error := artifact_reserve_named(artifact)
+	testing.expect_value(t, reserve_error, Error.None)
+	other, _ := artifact_reserve_named(artifact)
+	pointer, pointer_error := artifact_pointer(artifact, name)
+	testing.expect_value(t, pointer_error, Error.None)
+	_, field_error := artifact_symbol(artifact, "next", fields, .Variable, pointer, false, {})
+	testing.expect_value(t, field_error, Error.None)
+	record, _ := artifact_struct(artifact, fields)
+	testing.expect_value(t, artifact_complete_named(artifact, name, record), Error.None)
+	testing.expect_value(t, artifact_complete_named(artifact, other, record), Error.None)
+	equal, equal_error := types_equal(artifact, name, other)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	equal, equal_error = types_equal(artifact, name, name)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+named_type_completion_rejects_direct_cycles_and_incomplete_publication :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	first, _ := artifact_reserve_named(artifact)
+	second, _ := artifact_reserve_named(artifact)
+	testing.expect_value(t, publish_artifact(artifact), Error.Dangling_Reference)
+	testing.expect_value(t, artifact_complete_named(artifact, first, first), Error.Invalid_Value)
+	testing.expect_value(t, artifact_complete_named(artifact, first, second), Error.None)
+	testing.expect_value(t, artifact_complete_named(artifact, second, first), Error.Invalid_Value)
+	integer := type_integer(t, artifact)
+	testing.expect_value(t, artifact_complete_named(artifact, second, integer), Error.None)
+	testing.expect_value(t, artifact_complete_named(artifact, first, integer), Error.Invalid_Value)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+named_inline_cycles_cannot_be_published :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	name, _ := artifact_reserve_named(artifact)
+	array, _ := artifact_array(artifact, name, 1)
+	_, _ = artifact_symbol(artifact, "next", fields, .Variable, array, false, {})
+	record, _ := artifact_struct(artifact, fields)
+	testing.expect_value(t, artifact_complete_named(artifact, name, record), Error.None)
+	testing.expect_value(t, publish_artifact(artifact), Error.Invalid_Value)
+}
+
+@(test)
+named_cycles_detect_fields_added_after_the_base :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	record, _ := artifact_struct(artifact, fields)
+	name, _ := artifact_reserve_named(artifact)
+	testing.expect_value(t, artifact_complete_named(artifact, name, record), Error.None)
+	_, _ = artifact_symbol(artifact, "next", fields, .Variable, name, false, {})
+	testing.expect_value(t, publish_artifact(artifact), Error.Invalid_Value)
+}
+
+@(test)
+named_cycle_validation_ignores_nonfield_members :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	name, _ := artifact_reserve_named(artifact)
+	record, _ := artifact_struct(artifact, fields)
+	_, _ = artifact_symbol(artifact, "T", fields, .Type_Name, name, false, {})
+	testing.expect_value(t, artifact_complete_named(artifact, name, record), Error.None)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fork_preserves_named_reservations :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	name, _ := artifact_reserve_named(artifact)
+	copy, fork_error := fork_artifact(artifact, context.allocator)
+	testing.expect_value(t, fork_error, Error.None)
+	if copy == nil {return}
+	defer destroy_artifact(&copy)
+	integer := type_integer(t, copy)
+	testing.expect_value(t, artifact_complete_named(copy, name, integer), Error.None)
+	testing.expect_value(t, publish_artifact(copy), Error.None)
+	testing.expect_value(t, publish_artifact(artifact), Error.Dangling_Reference)
+}
+
+@(test)
 integer_widths_resolve_against_target :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

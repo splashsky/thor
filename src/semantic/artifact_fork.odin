@@ -33,6 +33,7 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
+	   !fork_table(&copy.named_types, source.named_types[:]) ||
 	   !fork_table(&copy.constants, source.constants[:]) ||
 	   !fork_table(&copy.array_constants, source.array_constants[:]) ||
 	   !fork_table(&copy.array_elements, source.array_elements[:]) ||
