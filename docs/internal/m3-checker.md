@@ -28,3 +28,7 @@ separate scalar and aggregate float-rounding paths, and reports truncation,
 overflow, invalid values, and invalid descriptions. Byte order does not change
 the mathematical value. The caller retains the original value and output while
 using the converted result.
+`exact_format` writes diagnostic spellings into caller output, including quoted
+strings and complex components. The caller supplies the string display limit;
+the reference minimum is 36 bytes. Opaque compound and procedure spellings are
+rendered by the syntax-owning caller.

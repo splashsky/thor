@@ -663,6 +663,60 @@
       "flags": []
     },
     {
+      "id": "m3exact_format_float",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "truncated to 'int', got 0.10000000000000000"
+    },
+    {
+      "id": "m3exact_format_infinity",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_infinity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "got 9223372036854775808.9223372036854775808"
+    },
+    {
+      "id": "m3exact_format_string",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "\"a\\x0a\\u000a\\x00\\u0000\\u03bb\\xff\\\"\""
+    },
+    {
+      "id": "m3exact_format_string_long",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_string_long",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "\"abcdef\"..38 chars..\"IJKLMN\""
+    },
+    {
+      "id": "m3exact_format_complex",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_complex",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert numeric value '0.50000000000000000+10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000i'"
+    },
+    {
+      "id": "m3exact_format_quaternion",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_format_quaternion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "j+0k' from '1e100j'"
+    },
+    {
       "id": "m3exact_text",
       "category": "constant_evaluation",
       "path": "cases/m3exact_text",
