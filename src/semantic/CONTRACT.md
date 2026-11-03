@@ -312,6 +312,16 @@ finding instead fails closed as an uncovered construct. Parentheses preserve
 the child's operand and contextual input while changing provenance to their
 own node; errors and uncovered child events propagate unchanged.
 
+The package-private `retained_literal_exact` decodes one literal node using
+the injected readers and exact-value engine. It returns a checker-owned exact
+ID and does not assign a type or emit a finding. The caller supplies a matching
+tree and snapshot, authentic literal readers, and scratch allocator. The call
+borrows those inputs only for its duration; temporary decoding and output
+buffers use scratch, and the result copies its value through the checker
+allocator. Invalid inputs and reader, arithmetic, allocation, or size failures
+return an error without adding a value. Buffer growth is deterministic,
+performs no I/O, and permits cancellation between calls.
+
 `Uncovered_Report` belongs to the caller. For each uncovered syntax dispatch,
 it records a count and the first span by kind, plus a total. For each uncovered
 builtin dispatch it records the ID, count and first span in caller-provided

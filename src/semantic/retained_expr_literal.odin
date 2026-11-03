@@ -1,3 +1,69 @@
 package semantic
+
+import "../source"
+import "../syntax"
+
 @(private="package")
 retained_expr_literal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+
+@(private="package", require_results)
+retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Exact_ID, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return 0, error}
+	if node.kind != .Literal_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+		return 0, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, node.tokens.start)
+	view, view_error := source.view(input.snapshot)
+	if token_error != .None || view_error != .None || token.span != node.span ||
+	   token.span.end < token.span.start || token.span.end > u64(len(view.text)) {
+		return 0, .Invalid_Value
+	}
+	digits := make([]u8, max(1, len(view.text)), input.scratch)
+	if digits == nil {return 0, .Allocation_Failed}
+	defer delete(digits, input.scratch)
+	data := (^Retained_Checker_Data)(input.checker)
+	#partial switch token.kind {
+	case .Integer, .Float, .Imaginary:
+		if input.number_reader.decode == nil {return 0, .Invalid_Value}
+		number, numeric, decode_error := input.number_reader.decode(input.number_reader.user_data, token, digits)
+		if decode_error != .None {return 0, decode_error}
+		if !numeric {return 0, .Invalid_Value}
+		has_decimal_point := false
+		for byte in view.text[int(token.span.start):int(token.span.end)] {
+			if byte == '.' {has_decimal_point = true; break}
+		}
+		capacity := max(16, len(view.text))
+		for {
+			output := make([]u8, capacity, input.scratch)
+			if output == nil {return 0, .Allocation_Failed}
+			value, value_error := exact_number(number, has_decimal_point, output, input.scratch)
+			if value_error == .None {
+				id, store_error := retained_store_exact(data, 0, value)
+				delete(output, input.scratch)
+				return id, store_error
+			}
+			delete(output, input.scratch)
+			if value_error != .Too_Small {return 0, value_error}
+			if capacity > max(int) / 2 {return 0, .Too_Large}
+			capacity *= 2
+		}
+	case .Rune, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+		if input.text_reader.decode == nil {return 0, .Invalid_Value}
+		decoded, is_text, decode_error := input.text_reader.decode(input.text_reader.user_data, token, digits)
+		if decode_error != .None {return 0, decode_error}
+		if !is_text || decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(digits) {
+			return 0, .Invalid_Value
+		}
+		value := exact_string(string(digits[:decoded.byte_count]))
+		if token.kind == .Rune {
+			output: [16]u8
+			value, error = exact_rune(decoded.rune_value, output[:])
+			if error != .None {return 0, error}
+			return retained_store_exact(data, 0, value)
+		}
+		return retained_store_exact(data, 0, value)
+	case:
+		return 0, .Invalid_Value
+	}
+}
