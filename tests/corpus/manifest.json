@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_retained_struct_alignment",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_struct_alignment",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_struct_alignment_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_struct_alignment_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be a power of 2, got 3"
+    },
+    {
       "id": "m3_retained_struct_layout_tags",
       "category": "type_acceptance",
       "path": "cases/m3_retained_struct_layout_tags",

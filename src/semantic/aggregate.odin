@@ -1405,8 +1405,11 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 	if member.scope != info.members {
 		return 0, .Invalid_Symbol
 	}
+	if data.retained_layout_bound && data.retained_layout != description.layout {
+		return 0, .Invalid_Kind
+	}
 	policy, attached := find_policy(data, struct_type)
-	if attached && info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union) {
+	if attached && info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union || info.retained_struct_align != 0) {
 		return 0, .Invalid_Kind
 	}
 	if info.kind == .Union {
@@ -1605,6 +1608,9 @@ union_tag :: proc "contextless" (artifact: Artifact, union_type: Type_ID, descri
 
 @(private="package", require_results)
 extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description: target.Description, depth: int) -> (u64, u64, Error) {
+	if data.retained_layout_bound && data.retained_layout != description.layout {
+		return 0, 0, .Invalid_Kind
+	}
 	if id == 0 || u64(id) > u64(len(data.types)) {
 		return 0, 0, .Invalid_Type
 	}
@@ -1673,10 +1679,11 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 			}
 			policy := Aggregate_Policy{}
 			if info.retained_struct_packed {policy.layout = .Packed}
+			policy.align = info.retained_struct_align
 			return struct_extent(data, info, policy, description, depth + 1)
 		}
 		policy, _ := find_policy(data, id)
-		if info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union) {
+		if info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union || info.retained_struct_align != 0) {
 			return 0, 0, .Invalid_Kind
 		}
 		if policy.layout == .Raw_Union {

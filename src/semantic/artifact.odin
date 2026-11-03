@@ -1,6 +1,7 @@
 package semantic
 
 import "../source"
+import "../target"
 import "core:mem"
 
 // One checked package owns one artifact: allocator-owned tables with
@@ -69,6 +70,8 @@ Type_Info :: struct {
 	retained_struct: bool,
 	retained_struct_packed: bool,
 	retained_struct_raw_union: bool,
+	retained_struct_align: u64,
+	retained_struct_natural_align: u64,
 	retained_union: bool,
 	retained_union_nil: Nil_Policy,
 	retained_proc: bool,
@@ -101,6 +104,8 @@ Checked :: struct {
 @(private="package")
 Artifact_Data :: struct {
 	allocator: mem.Allocator,
+	retained_layout: target.Layout,
+	retained_layout_bound: bool,
 	scopes:    [dynamic]Scope,
 	symbols:   [dynamic]Symbol,
 	types:     [dynamic]Type_Info,

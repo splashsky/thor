@@ -5,14 +5,45 @@ import "../syntax"
 import "../target"
 
 @(private="package", require_results)
-retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false) -> (Type_ID, Error) {
+retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
+	if packed && alignment != 0 || alignment > u64(max(i64)) ||
+	   alignment != 0 && alignment & (alignment - 1) != 0 {
+		return 0, .Invalid_Value
+	}
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {return 0, data_error}
+	if alignment != 0 && data.retained_layout_bound && data.retained_layout != description.layout {
+		return 0, .Invalid_Kind
+	}
 	id, error := artifact_struct(artifact, members)
 	if error != .None {return 0, error}
-	data := (^Artifact_Data)(artifact)
 	data.types[int(id) - 1].retained_struct = true
 	data.types[int(id) - 1].retained_struct_packed = packed
 	data.types[int(id) - 1].retained_struct_raw_union = raw_union
+	if alignment != 0 {
+		_, natural_alignment, extent_error := type_extent(artifact, id, description)
+		if extent_error != .None {return 0, extent_error}
+		data.retained_layout, data.retained_layout_bound = description.layout, true
+		data.types[int(id) - 1].retained_struct_align = alignment
+		data.types[int(id) - 1].retained_struct_natural_align = natural_alignment
+	}
 	return id, .None
+}
+
+@(private="package", require_results)
+retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID, members: Scope_ID, packed, raw_union: bool, alignment: u64, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	if artifact.retained_layout_bound && artifact.retained_layout != input.description.layout {return 0, .Invalid_Kind}
+	id, error := retained_struct_type(data.artifact, members, packed, raw_union, alignment, input.description)
+	if error == .Invalid_Kind || error == .Invalid_Type || error == .Invalid_Value ||
+	   error == .Dangling_Reference || error == .Overflow {
+		uncovered := input
+		uncovered.node = node
+		return 0, retained_uncovered_node(uncovered, report)
+	}
+	return id, error
 }
 
 @(private="package", require_results)
@@ -20,6 +51,13 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 	if !a.retained_struct || !b.retained_struct ||
 	   a.retained_struct_packed != b.retained_struct_packed ||
 	   a.retained_struct_raw_union != b.retained_struct_raw_union {return false}
+	if a.retained_struct_align != b.retained_struct_align {
+		a_alignment := a.retained_struct_align
+		b_alignment := b.retained_struct_align
+		if a_alignment == 0 {a_alignment = b.retained_struct_natural_align}
+		if b_alignment == 0 {b_alignment = a.retained_struct_natural_align}
+		if a_alignment != b_alignment {return false}
+	}
 	_, a_policy := find_policy(data, a_id)
 	_, b_policy := find_policy(data, b_id)
 	if a_policy || b_policy {return false}
@@ -55,35 +93,87 @@ retained_struct_raw_extent :: proc "contextless" (data: ^Artifact_Data, info: Ty
 		if field_size > size {size = field_size}
 		if !info.retained_struct_packed && field_align > alignment {alignment = field_align}
 	}
+	if info.retained_struct_align != 0 {alignment = info.retained_struct_align}
 	rounded, error := align_up(size, alignment)
 	if error != .None {return 0, 0, error}
 	return rounded, alignment, .None
 }
 
 @(private="package", require_results)
-retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union: bool, error: Error) {
+retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union: bool, alignment: u64, error: Error) {
 	tag, tag_error := syntax.first_child(input.tree, tags)
-	if tag_error != .None {return false, false, .Invalid_Value}
+	if tag_error != .None {return false, false, 0, .Invalid_Value}
 	for tag != 0 {
 		spelling, has_argument, name_error := retained_aggregate_tag_name(input, tag)
-		if name_error != .None {return false, false, name_error}
+		if name_error != .None {return false, false, 0, name_error}
 		uncovered := input
 		uncovered.node = tag
-		if has_argument {return false, false, retained_uncovered_node(uncovered, report)}
 		switch spelling {
 		case "packed":
-			if packed {return false, false, retained_uncovered_node(uncovered, report)}
+			if packed || has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
 			packed = true
 		case "raw_union":
-			if raw_union {return false, false, retained_uncovered_node(uncovered, report)}
+			if raw_union || has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
 			raw_union = true
+		case "align":
+			if alignment != 0 || !has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
+			hash, hash_error := syntax.first_child(input.tree, tag)
+			name, name_error := syntax.next_sibling(input.tree, hash)
+			argument, argument_error := syntax.next_sibling(input.tree, name)
+			if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {
+				return false, false, 0, .Invalid_Value
+			}
+			extra, extra_error := syntax.next_sibling(input.tree, argument)
+			if extra_error != .None || extra != 0 {return false, false, 0, .Invalid_Value}
+			argument_input := input
+			argument_input.node = argument
+			argument_input.expected_type = 0
+			operand, operand_error := check_retained_expression(argument_input, report)
+			if operand_error != .None {return false, false, 0, operand_error}
+			value, covered, value_error := retained_struct_alignment(input, operand)
+			if value_error != .None {return false, false, 0, value_error}
+			if !covered {return false, false, 0, retained_uncovered_node(argument_input, report)}
+			alignment = value
 		case:
-			return false, false, retained_uncovered_node(uncovered, report)
+			return false, false, 0, retained_uncovered_node(uncovered, report)
 		}
 		tag, tag_error = syntax.next_sibling(input.tree, tag)
-		if tag_error != .None {return false, false, .Invalid_Value}
+		if tag_error != .None {return false, false, 0, .Invalid_Value}
 	}
-	return packed, raw_union, .None
+	if packed && alignment != 0 {
+		uncovered := input
+		uncovered.node = tags
+		return false, false, 0, retained_uncovered_node(uncovered, report)
+	}
+	return packed, raw_union, alignment, .None
+}
+
+@(private="package", require_results)
+retained_struct_alignment :: proc(input: Retained_Check_Input, operand: Retained_Operand) -> (u64, bool, Error) {
+	if input.checker == nil {return 0, false, .Invalid_Value}
+	if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 {return 0, false, .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	if u64(operand.exact) > u64(len(data.values)) {return 0, false, .Invalid_Constant}
+	if data.values[int(operand.exact) - 1].value.kind != .Integer {return 0, false, .None}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return 0, false, artifact_error}
+	current := operand.type
+	for _ in 0..=len(artifact.types) {
+		id, identity_error := type_identity(data.artifact, current)
+		if identity_error != .None {return 0, false, identity_error}
+		info := artifact.types[int(id) - 1]
+		if info.kind == .Distinct {
+			if info.elem_a == 0 {return 0, false, .None}
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Enum {return 0, false, .None}
+		break
+	}
+	value, covered, error := retained_array_count(input, operand)
+	if error != .None || !covered {return 0, covered, error}
+	if value == 0 || value & (value - 1) != 0 {return 0, false, .None}
+	return value, true, .None
 }
 
 @(private="package", require_results)

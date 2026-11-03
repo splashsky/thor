@@ -1,5 +1,6 @@
 package semantic
 
+import "../literal"
 import "../source"
 import "../syntax"
 import "../target"
@@ -108,4 +109,172 @@ retained_type_resolves_packed_raw_struct :: proc(t: ^testing.T) {
 	testing.expect(t, location.found && !location.embedded)
 	testing.expect_value(t, location.offset, u64(0))
 	testing.expect_value(t, report.node_total, u64(0))
+}
+
+@(test)
+retained_struct_custom_alignment_controls_identity_and_layout :: proc(t: ^testing.T) {
+	for target_alignment in ([?]u16{2, 4}) {
+		description := target.windows_amd64()
+		description.layout.basic.integer_32.align = target_alignment
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		members, _ := artifact_scope(artifact, 0, .Block)
+		u32_type, _ := retained_typed_basic(artifact, .U32)
+		u8_type, _ := retained_typed_basic(artifact, .U8)
+		_, _ = artifact_symbol(artifact, "a", members, .Variable, u32_type, false, {})
+		field, _ := artifact_symbol(artifact, "b", members, .Variable, u8_type, false, {})
+		plain, _ := retained_struct_type(artifact, members)
+		natural, natural_error := retained_struct_type(artifact, members, alignment = u64(target_alignment), description = description)
+		if !testing.expect_value(t, natural_error, Error.None) {return}
+		aligned_one, one_error := retained_struct_type(artifact, members, alignment = 1, description = description)
+		if !testing.expect_value(t, one_error, Error.None) {return}
+		aligned_eight, eight_error := retained_struct_type(artifact, members, alignment = 8, description = description)
+		if !testing.expect_value(t, eight_error, Error.None) {return}
+		raw, raw_error := retained_struct_type(artifact, members, raw_union = true, alignment = 2, description = description)
+		if !testing.expect_value(t, raw_error, Error.None) {return}
+		equal, equal_error := types_equal(artifact, plain, natural)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+		equal, equal_error = types_equal(artifact, plain, aligned_one)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, !equal)
+		size, alignment, extent_error := type_extent(artifact, aligned_one, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(5))
+		testing.expect_value(t, alignment, u64(1))
+		size, alignment, extent_error = type_extent(artifact, aligned_eight, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(8))
+		testing.expect_value(t, alignment, u64(8))
+		array, _ := artifact_array(artifact, aligned_eight, 2)
+		size, alignment, extent_error = type_extent(artifact, array, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(16))
+		testing.expect_value(t, alignment, u64(8))
+		offset, offset_error := field_offset(artifact, aligned_one, field, description)
+		testing.expect_value(t, offset_error, Error.None)
+		testing.expect_value(t, offset, u64(4))
+		size, alignment, extent_error = type_extent(artifact, raw, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(4))
+		testing.expect_value(t, alignment, u64(2))
+		alternate := description
+		alternate.layout.basic.integer_32.align = 1
+		_, _, extent_error = type_extent(artifact, aligned_one, alternate)
+		testing.expect_value(t, extent_error, Error.Invalid_Kind)
+		_, offset_error = field_offset(artifact, aligned_one, field, alternate)
+		testing.expect_value(t, offset_error, Error.Invalid_Kind)
+		_, mixed_error := retained_struct_type(artifact, members, alignment = 4, description = alternate)
+		testing.expect_value(t, mixed_error, Error.Invalid_Kind)
+		_, packed_error := retained_struct_type(artifact, members, packed = true, alignment = 4, description = description)
+		testing.expect_value(t, packed_error, Error.Invalid_Value)
+		_, invalid_error := retained_struct_type(artifact, members, alignment = 3, description = description)
+		testing.expect_value(t, invalid_error, Error.Invalid_Value)
+	}
+}
+
+@(test)
+retained_struct_alignment_requires_integer_power_of_two :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	integer, _ := retained_untyped_basic(artifact, .Integer)
+	typed_integer, _ := retained_typed_basic(artifact, .U32)
+	typed_float, _ := retained_typed_basic(artifact, .F32)
+	enum_base, _ := artifact_integer(artifact, false, 32)
+	enum_scope, _ := artifact_scope(artifact, 0, .Block)
+	enum_type, _ := artifact_enum(artifact, enum_scope, enum_base)
+	named_enum, _ := artifact_distinct(artifact, enum_type)
+	input := Retained_Check_Input{checker = checker, description = target.windows_amd64(), scratch = context.allocator}
+	for item in ([?]struct {value: Exact_Value, type: Type_ID, covered: bool, alignment: u64}{
+		{exact_test_int("1"), integer, true, 1},
+		{exact_test_int("16"), typed_integer, true, 16},
+		{exact_test_int("0"), integer, false, 0},
+		{exact_test_int("-2"), integer, false, 0},
+		{exact_test_int("3"), integer, false, 0},
+		{exact_test_int("9223372036854775808"), integer, false, 0},
+		{exact_test_int("4"), typed_float, false, 0},
+		{exact_test_int("4"), enum_type, false, 0},
+		{exact_test_int("4"), named_enum, false, 0},
+		{{kind = .Rational, components = {{kind = .Rational, text = "4/1"}, {}, {}, {}}}, integer, false, 0},
+	}) {
+		exact, store_error := retained_store_exact(data, 0, item.value)
+		if !testing.expect_value(t, store_error, Error.None) {return}
+		value, covered, error := retained_struct_alignment(input, {mode = .Constant, type = item.type, exact = exact})
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, covered, item.covered)
+		if covered {testing.expect_value(t, value, item.alignment)}
+	}
+
+	@(test)
+	retained_type_resolves_custom_struct_alignment :: proc(t: ^testing.T) {
+		text := "struct #align(4) {a:u32}"
+		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [?]syntax.Token{
+			{kind = .Kw_Struct, span = {1, 0, 6}, origin = 0},
+			{kind = .Hash, span = {1, 7, 8}, origin = 1},
+			{kind = .Identifier, span = {1, 8, 13}, origin = 2},
+			{kind = .Open_Paren, span = {1, 13, 14}, origin = 3},
+			{kind = .Integer, span = {1, 14, 15}, origin = 4},
+			{kind = .Close_Paren, span = {1, 15, 16}, origin = 5},
+			{kind = .Open_Brace, span = {1, 17, 18}, origin = 6},
+			{kind = .Identifier, span = {1, 18, 19}, origin = 7},
+			{kind = .Colon, span = {1, 19, 20}, origin = 8},
+			{kind = .Identifier, span = {1, 20, 23}, origin = 9},
+			{kind = .Close_Brace, span = {1, 23, 24}, origin = 10},
+			{kind = .EOF, span = {1, 24, 24}, origin = 11},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 24}, tokens = {0, 12}},
+			{kind = .Struct_Type, parent = 1, span = {1, 0, 24}, tokens = {0, 11}},
+			{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+			{kind = .Aggregate_Tag_List, parent = 2, span = {1, 7, 16}, tokens = {1, 6}},
+			{kind = .Aggregate_Tag, parent = 4, span = {1, 7, 16}, tokens = {1, 6}},
+			{kind = .Operator, parent = 5, span = {1, 7, 8}, tokens = {1, 2}},
+			{kind = .Name, parent = 5, span = {1, 8, 13}, tokens = {2, 3}},
+			{kind = .Parenthesized_Expression, parent = 5, span = {1, 13, 16}, tokens = {3, 6}},
+			{kind = .Literal_Expression, parent = 8, span = {1, 14, 15}, tokens = {4, 5}},
+			{kind = .Field_List, parent = 2, span = {1, 17, 24}, tokens = {6, 11}},
+			{kind = .Field_Declaration, parent = 10, span = {1, 18, 23}, tokens = {7, 10}},
+			{kind = .Name_List, parent = 11, span = {1, 18, 19}, tokens = {7, 8}},
+			{kind = .Name, parent = 12, span = {1, 18, 19}, tokens = {7, 8}},
+			{kind = .Operator, parent = 11, span = {1, 19, 20}, tokens = {8, 9}},
+			{kind = .Identifier_Expression, parent = 11, span = {1, 20, 23}, tokens = {9, 10}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		scope, _ := artifact_scope(artifact, 0, .File)
+		u32_type, _ := retained_typed_basic(artifact, .U32)
+		_, _ = artifact_symbol(artifact, "u32", scope, .Type_Name, u32_type, false, {})
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		digits := [?]u8{4}
+		number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
+		description := target.windows_amd64()
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator,
+			number_reader = {user_data = &number, decode = retained_literal_test_operand_number},
+		}
+		report: Uncovered_Report
+		resolved, resolve_error := retained_resolve_type(input, &report)
+		if !testing.expect_value(t, resolve_error, Error.None) {return}
+		size, alignment, extent_error := type_extent(artifact, resolved, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(4))
+		testing.expect_value(t, alignment, u64(4))
+		testing.expect_value(t, report.node_total, u64(0))
+	}
 }

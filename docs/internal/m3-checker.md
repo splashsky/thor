@@ -64,7 +64,10 @@ until the handoff is changed with them.
 
 ## Types and operands
 
-Types have identities independent of allocation addresses and target layout.
+Types have identities independent of allocation addresses. Struct `#align`
+identity can depend on target layout, so the first explicitly aligned retained
+struct binds its artifact to the injected layout; incompatible subsequent
+layout inputs fail closed.
 Basic kinds retain their actual identities, including untyped kinds and endian
 variants. Named definitions have entity identity; aliases are transparent.
 Unnamed composite identity follows the reference's component, field, tag, and
@@ -75,8 +78,10 @@ Declaration RHS shape classification is separate from general type resolution:
 explicit `distinct` and direct struct, union, enum, procedure and bit-field
 definitions are nominal; other forms are alias candidates.
 Retained structs model `#packed` and `#raw_union` independently, including
-their combined layout and field offsets; other field and layout tags remain
-separate work.
+their combined layout and field offsets. `#align` overrides aggregate alignment
+without changing field placement, and compares equal to a default-aligned
+struct when their effective alignment matches on the selected target. Other
+field and layout tags remain separate work.
 Procedure identity includes its signature and relevant convention and flags.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
@@ -174,7 +179,7 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, dynamic array, map, named-field struct with packing/raw-union tags,
+slice, dynamic array, map, named-field struct with packing/raw-union/alignment tags,
 union nil policies,
 ordinary procedure signature, anonymous enum,
 enum-element bit set, type-region and

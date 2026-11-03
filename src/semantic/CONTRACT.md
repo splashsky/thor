@@ -373,11 +373,21 @@ permit cancellation between calls. Publication rejects retained basic types
 before an older consumer can interpret them.
 
 The retained type resolver constructs anonymous structs with ordered named
-fields and optional `#packed` and `#raw_union` tags, including their
-combination. Separate retained structs compare structurally by these flags and
-field names and types; named wrappers retain nominal identity. Target-explicit
-size, alignment and field-offset queries account for packing and overlapping
-raw-union fields. Other aggregate tags and tagged, prefixed, unnamed or
+fields and optional `#packed`, `#raw_union` and `#align` tags; packing and
+raw unions can be combined, but packing and explicit alignment cannot. An
+explicit alignment must be a positive, signed-64-bit power of two obtained
+from an integer constant. Separate retained structs compare structurally by
+their field names, types, packing and raw-union flags; explicit and natural
+alignment compare equal when their effective alignment is equal for the
+selected target. Named wrappers retain nominal identity. Custom alignment
+overrides the aggregate alignment without changing field placement.
+
+The first retained struct with explicit alignment binds its artifact's type
+identity to the supplied target layout, copied by value; subsequent explicit
+struct alignments, retained struct resolutions, and target-explicit extent and
+field-offset queries must use that same layout, or return `Invalid_Kind`. The constructor needs the fields'
+natural layout to be available, otherwise retained resolution reports the
+construct as uncovered. Other aggregate tags and tagged, prefixed, unnamed or
 duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
