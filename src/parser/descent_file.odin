@@ -321,6 +321,9 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 			}
 		}
 		start := state.tokens[node.start].span
+		if state.tokens[node.start].kind == .Hash && node.start + 1 < len(state.tokens) {
+			start = state.tokens[node.start + 1].span
+		}
 		end := start.start
 		if state.tokens[node.start].kind != .Hash && node.end > node.start {
 			end = state.tokens[node.end - 1].span.end

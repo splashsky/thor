@@ -862,3 +862,30 @@ descent_uses_injected_decoded_calling_conventions :: proc(t: ^testing.T) {
 		testing.expect_value(t, messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bad\"'")
 	}
 }
+
+@(test)
+descent_checks_call_policy_operands_and_expression_checks :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { #force_inline\n}\n", "Syntax Error: Expected an operand"},
+		{"package p\nf :: proc() { _ = #force_inline 1 }\n", "Syntax Error: force_inline must be followed by a procedure literal or call, got basic literal"},
+		{"package p\nf :: proc() { _ = #must_tail proc() {} }\n", "Syntax Error: '#must_call' can only be applied to a procedure call, not the procedure literal"},
+		{"package p\nf :: proc() { _ = #force_inline #force_no_inline f() }\n", "Syntax Error: Cannot apply both '#force_inline' and '#force_no_inline' to a procedure call"},
+		{"package p\nf :: proc() { _ = #bounds_check 1+2 }\n", "Syntax Error: #bounds_check may only be applied to the following statements: '{}', 'if', 'when', 'for', 'switch', 'return', 'defer', assignment, variable declaration"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := false
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}

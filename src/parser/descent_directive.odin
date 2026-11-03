@@ -123,16 +123,53 @@ descent_directive_expression :: proc(state: ^Descent) -> int {
 	} else if checking_kind(spelling) != .Unknown {
 		value = descent_expression(state, 1)
 		node_kind = .Checking_Expression
+		descent_check_policy(state, name, spelling, value)
 	} else if spelling == "partial" {
 		value = descent_expression(state, 1)
 		node_kind = .Partial_Expression
 		descent_check_type_directive(state, spelling, value)
 	} else if call_policy_kind(spelling) != .Unknown {
-		value = descent_expression(state, 8)
-		node_kind = .Call_Policy_Expression
+		return descent_call_policy(state, start, hash, name, spelling)
 	}
 	children := [?]int{hash, name, value}
 	return descent_node(state, node_kind, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_call_policy :: proc(state: ^Descent, start, hash, name: int, spelling: string) -> int {
+	value := descent_expression(state, 8)
+	target := value
+	conflicting := false
+	for target != 0 {
+		node := state.nodes[target - 1]
+		if node.kind == .Parenthesized_Expression || node.kind == .Or_Return_Expression || node.kind == .Or_Branch_Expression {
+			target = node.first
+		} else if node.kind == .Call_Policy_Expression {
+			directive := state.nodes[node.first - 1].next
+			inner := descent_spelling(state, state.nodes[directive - 1].start)
+			if spelling == "force_inline" && inner == "force_no_inline" ||
+			   spelling == "force_no_inline" && inner == "force_inline" {conflicting = true}
+			target = state.nodes[directive - 1].next
+		} else {break}
+	}
+	if target != 0 {
+		node := state.nodes[target - 1]
+		span := state.tokens[node.start].span
+		if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		if node.kind != .Call_Expression && node.kind != .Procedure_Expression {
+			parts := [?]string{"Syntax Error: ", spelling, " must be followed by a procedure literal or call, got ", descent_expression_name(state, target)}
+			descent_message(state, span, parts[:])
+		} else if conflicting {
+			noun := "procedure call" if node.kind == .Call_Expression else "procedure literal"
+			parts := [?]string{"Syntax Error: Cannot apply both '#force_inline' and '#force_no_inline' to a ", noun}
+			descent_message(state, span, parts[:])
+		} else if spelling == "must_tail" && node.kind == .Procedure_Expression {
+			parts := [?]string{"Syntax Error: '#must_call' can only be applied to a procedure call, not the procedure literal"}
+			descent_message(state, span, parts[:])
+		}
+	}
+	children := [?]int{hash, name, value}
+	return descent_node(state, .Call_Policy_Expression, start, state.position, children[:])
 }
 
 @(private="package", require_results)
@@ -297,12 +334,19 @@ descent_directive_statement :: proc(state: ^Descent, file_scope, in_procedure: b
 		descent_separator(state)
 		return statement
 	}
-	if checking_kind(spelling) != .Unknown || control_directive_kind(spelling) != .Unknown ||
-	   call_policy_kind(spelling) != .Unknown {
+	if call_policy_kind(spelling) != .Unknown {
+		value := descent_call_policy(state, start, hash, name, spelling)
+		children := [?]int{value}
+		list := descent_node(state, .Expression_List, start, state.position, children[:])
+		statement_children := [?]int{list}
+		statement := descent_node(state, .Expression_Statement, start, state.position, statement_children[:])
+		descent_separator(state)
+		return statement
+	}
+	if checking_kind(spelling) != .Unknown || control_directive_kind(spelling) != .Unknown {
 		value := descent_statement(state, file_scope, in_procedure)
 		node_kind := syntax.Kind.Checking_Statement
 		if control_directive_kind(spelling) != .Unknown {node_kind = .Control_Directive_Statement}
-		if call_policy_kind(spelling) != .Unknown {node_kind = .Call_Policy_Statement}
 		if checking_kind(spelling) != .Unknown {
 			descent_check_policy(state, name, spelling, value)
 		} else if control_directive_kind(spelling) != .Unknown {
