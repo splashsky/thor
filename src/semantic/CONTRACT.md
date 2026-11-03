@@ -375,11 +375,18 @@ conflicting or invalid records fail without a new binding. Allocation uses the
 checker allocator. The checker holds no tree or snapshot pointer in the record.
 `retained_register_lexical_declaration` instead requires a constant symbol in a
 procedure, block, or nested scope descending from that file scope. It records
-the lexical scope separately from the file scope, with the same ownership and
-failure behavior. Before checking a block's statements, its owner must register
-and resolve the block's constants before inserting its variables; constants and
-already declared variables in enclosing scopes retain their normal visibility.
-Mutable initialization and usage tracking belong to statement checking.
+the lexical scope separately from the file scope and accepts the owning retained
+procedure signature as an artifact-scoped `Type_ID`. A nonzero signature must
+be a retained procedure type; the caller must supply the actual innermost
+declaring procedure, not the use site's. Zero means the signature is unknown:
+resolution then reports uncovered, even if the use site has a signature. A
+matching unresolved registration may replace zero with the known signature;
+changing a known signature is invalid. The ownership and allocation behavior
+otherwise matches file registration. Before checking a block's statements, its
+owner must register and resolve the block's constants before inserting its
+variables; constants and already declared variables in enclosing scopes retain
+their normal visibility. Mutable initialization and usage tracking belong to
+statement checking.
 
 `retained_resolve_declaration` resolves a registered constant on demand. The
 input's `declaration_files` slice maps file IDs to live trees, snapshots, file
@@ -387,7 +394,8 @@ scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
 scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
 The resolver checks in the declaring file or lexical scope and with that file's
-readers, not the use site's. Declarations with one initializer per name whose expression
+readers, not the use site's. It restores the lexical declaration's procedure
+signature and clears it for file/package declarations. Declarations with one initializer per name whose expression
 produces a constant resolve to a type and checker-owned exact value. An explicit
 type is resolved in the declaring scope and passed to the assignment checker;
 supported typed basic conversions retain the declared type and converted exact

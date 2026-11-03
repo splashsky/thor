@@ -1,13 +1,12 @@
 package driver
 
-import "../diagnostic"
 import "../semantic"
 import "../syntax"
 import "core:testing"
 
 // Reference: m3decl_lexical_constants.
 @(test)
-retained_local_constants_resolve_in_declaring_scope :: proc(t: ^testing.T) {
+retained_local_constants_require_declaring_procedure_context :: proc(t: ^testing.T) {
 	text := "package p\nx :: 9\nmain :: proc() {\n x :: y\n y :: 42\n { x :: 11; y :: 77; _ = x; _ = y }\n typed: i8 : 1\n recursive :: recursive\n _ = x\n _ = typed\n}\n"
 	bundle := check_text("local.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -67,20 +66,8 @@ retained_local_constants_resolve_in_declaring_scope :: proc(t: ^testing.T) {
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 	}
 	report: semantic.Uncovered_Report
-	for example in ([?]struct {index: int, want: string}{{0, "42"}, {2, "11"}, {3, "77"}, {4, "1"}}) {
-		operand, resolution_error := semantic.retained_resolve_declaration(input, declarations[example.index].symbol, &report)
-		if !testing.expect_value(t, resolution_error, semantic.Error.None) ||
-		   !testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Constant) {return}
-		output: [32]u8
-		formatted, format_error := semantic.retained_exact_format(checker, operand.exact, 32, output[:], context.allocator)
-		testing.expect_value(t, format_error, semantic.Error.None)
-		testing.expect_value(t, formatted, example.want)
+	for declaration in declarations {
+		_, resolution_error := semantic.retained_resolve_declaration(input, declaration.symbol, &report)
+		testing.expect_value(t, resolution_error, semantic.Error.Uncovered_Construct)
 	}
-	messages: [4]diagnostic.Message
-	message_text: [128]u8
-	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = message_text[:]}
-	input.diagnostics = &sink
-	_, cycle_error := semantic.retained_resolve_declaration(input, declarations[5].symbol, &report)
-	testing.expect_value(t, cycle_error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, sink.message_count, 0)
 }

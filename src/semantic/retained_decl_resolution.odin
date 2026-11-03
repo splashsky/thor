@@ -25,6 +25,7 @@ Retained_Declaration :: struct {
 	collected: Collected_Declaration,
 	file_scope: Scope_ID,
 	declaring_scope: Scope_ID,
+	enclosing_procedure: Type_ID,
 	state: Retained_Declaration_State,
 	operand: Retained_Operand,
 	parent: int,
@@ -34,16 +35,16 @@ Retained_Declaration :: struct {
 
 @(require_results)
 retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
-	return retained_register_declaration_in_scope(checker, file_scope, declaration, false)
+	return retained_register_declaration_in_scope(checker, file_scope, declaration, false, 0)
 }
 
 @(require_results)
-retained_register_lexical_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
-	return retained_register_declaration_in_scope(checker, file_scope, declaration, true)
+retained_register_lexical_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, enclosing_procedure := Type_ID(0)) -> Error {
+	return retained_register_declaration_in_scope(checker, file_scope, declaration, true, enclosing_procedure)
 }
 
 @(private="package", require_results)
-retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, lexical: bool) -> Error {
+retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, lexical: bool, enclosing_procedure: Type_ID) -> Error {
 	if checker == nil {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -64,6 +65,11 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 	if symbol.kind != .Constant {return .Invalid_Kind}
 	declaring_scope := file_scope
 	if lexical {
+		if enclosing_procedure != 0 {
+			if u64(enclosing_procedure) > u64(len(artifact.types)) {return .Invalid_Type}
+			signature := artifact.types[int(enclosing_procedure) - 1]
+			if signature.kind != .Proc || !signature.retained_proc {return .Invalid_Type}
+		}
 		declaring_scope = symbol.scope
 		if declaring_scope == 0 || u64(declaring_scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
 		kind := artifact.scopes[int(declaring_scope) - 1].kind
@@ -80,16 +86,44 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 	   declaration.declaration == 0 || declaration.value_index < 0 {
 		return .Invalid_Value
 	}
-	for previous in data.declarations {
+	for &previous in data.declarations {
 		if previous.collected.symbol != declaration.symbol {continue}
 		if previous.file_scope == file_scope && previous.declaring_scope == declaring_scope &&
-		   previous.collected == declaration {return .None}
+		   previous.collected == declaration {
+			if previous.enclosing_procedure == enclosing_procedure {return .None}
+			if previous.enclosing_procedure == 0 && enclosing_procedure != 0 && previous.state == .Unresolved {
+				previous.enclosing_procedure = enclosing_procedure
+				return .None
+			}
+		}
 		return .Invalid_Value
 	}
 	if len(data.declarations) == max(int) {return .Too_Large}
 	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}
-	append(&data.declarations, Retained_Declaration{collected = declaration, file_scope = file_scope, declaring_scope = declaring_scope})
+	append(&data.declarations, Retained_Declaration{
+		collected = declaration, file_scope = file_scope, declaring_scope = declaring_scope,
+		enclosing_procedure = enclosing_procedure,
+	})
 	return .None
+}
+
+@(private="package", require_results)
+retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_Declaration, file: Retained_Declaration_File, report: ^Uncovered_Report) -> (Retained_Check_Input, Error) {
+	if file.scope != entry.file_scope {return {}, .Invalid_Scope}
+	if entry.declaring_scope != entry.file_scope && entry.enclosing_procedure == 0 {
+		return {}, retained_uncovered_node(input, report)
+	}
+	declaration_input := input
+	declaration_input.tree = file.tree
+	declaration_input.snapshot = file.snapshot
+	declaration_input.scope = entry.declaring_scope
+	declaration_input.enclosing_procedure = entry.enclosing_procedure
+	declaration_input.retention_owner = entry.collected.symbol
+	declaration_input.node = entry.collected.declaration
+	declaration_input.expected_type = 0
+	declaration_input.number_reader = file.number_reader
+	declaration_input.text_reader = file.text_reader
+	return declaration_input, .None
 }
 
 @(private="package", require_results)
@@ -190,16 +224,8 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	}
 	if file_index < 0 {return {}, retained_uncovered_node(input, report)}
 	file := input.declaration_files[file_index]
-	if file.scope != entry.file_scope {return {}, .Invalid_Scope}
-	declaration_input := input
-	declaration_input.tree = file.tree
-	declaration_input.snapshot = file.snapshot
-	declaration_input.scope = entry.declaring_scope
-	declaration_input.retention_owner = symbol
-	declaration_input.node = entry.collected.declaration
-	declaration_input.expected_type = 0
-	declaration_input.number_reader = file.number_reader
-	declaration_input.text_reader = file.text_reader
+	declaration_input, context_error := retained_declaration_input(input, entry, file, report)
+	if context_error != .None {return {}, context_error}
 	_, declaration_error := retained_check_node(declaration_input, report)
 	if declaration_error != .None {return {}, declaration_error}
 	type_node := syntax.Node_ID(0)

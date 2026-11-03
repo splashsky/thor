@@ -345,7 +345,9 @@ dependencies, and graph composition must supply roots and complete effects
 before any liveness or removal decision.
 
 Lexical constant registration keeps the declaring block scope and file context
-separately. Block composition must collect and resolve constants before
+separately, along with the declaring procedure signature when known. Resolution
+does not inherit a use-site procedure; missing lexical signatures remain
+uncovered. Block composition must collect and resolve constants before
 inserting that block's variables, as the reference does; local cycle reporting
 remains uncovered. Typed and untyped local constant initializers use the same
 exact conversion and expression seams as package constants.
