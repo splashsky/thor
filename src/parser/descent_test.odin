@@ -947,3 +947,29 @@ descent_checks_statement_operands_and_separators :: proc(t: ^testing.T) {
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
+
+@(test)
+descent_checks_field_list_modes_and_type_separators :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nT :: struct {x: int, string}\n", "Syntax Error: Expected ':' after field list, got '}'"},
+		{"package p\nT :: struct {using A, B}\n", "Syntax Error: Cannot apply 'using' to more than one of the same type"},
+		{"package p\nT :: bit_set[0..<8, u16]\n", "Syntax Error: Expected a semicolon, got a ,"},
+		{"package p\nT :: struct {A, B}\nf :: proc(int, string) {}\n", ""},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := state.message_count == 0 && example.message == ""
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}

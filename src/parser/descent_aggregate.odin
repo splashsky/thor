@@ -71,6 +71,8 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 	level := state.expression_level
 	state.expression_level = 0
 	first, last := 0, 0
+	named_fields, unnamed_using := false, false
+	unnamed_count := 0
 	for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		field := 0
@@ -94,7 +96,8 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 			}
 			if state.tokens[state.position].kind == .Hash {prefixes = descent_parameter_prefixes(state)}
 			names, colon := 0, 0
-			if descent_parameter_names(state) {
+			if named_fields || descent_parameter_names(state) {
+				named_fields = true
 				name_start := state.position
 				name_first, name_last, name_count := 0, 0, 0
 				for {
@@ -115,6 +118,8 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 				colon = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_expect_after(state, .Colon, ":", "field list")
 			} else {
+				unnamed_count += 1
+				if using_operator != 0 {unnamed_using = true}
 				descent_validate_prefixes(state, prefixes, 0, "struct")
 			}
 			type_node, bit_operator, width, equals, value, tag := 0, 0, 0, 0, 0, 0
@@ -146,6 +151,9 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 		descent_append(state, &first, &last, field)
 		if !descent_list_separator(state) {break}
 		if state.position == field_start {descent_advance(state)}
+	}
+	if unnamed_using && unnamed_count > 1 {
+		descent_error(state, state.position, "Syntax Error: Cannot apply 'using' to more than one of the same type")
 	}
 	state.expression_level = level
 	descent_expect(state, .Close_Brace, "}")

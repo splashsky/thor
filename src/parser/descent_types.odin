@@ -128,16 +128,30 @@ descent_type_constructor :: proc(state: ^Descent) -> int {
 		state.allow_range = range
 		descent_append(state, &first, &last, value)
 	}
-	if state.tokens[state.position].kind == .Semicolon || state.tokens[state.position].kind == .Comma {
+	if (kind == .Kw_Bit_Set || node_kind == .Dynamic_Array_Type) &&
+	   (state.tokens[state.position].kind == .Semicolon || state.tokens[state.position].kind == .Comma) {
 		separator_kind := state.tokens[state.position].kind
+		if separator_kind == .Comma || state.tokens[state.position].synthetic {
+			parts := [?]string{"Syntax Error: Expected a semicolon, got a ", descent_token_text(state, state.position)}
+			token := state.tokens[state.position]
+			descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		}
 		separator := descent_node(state, .Operator, state.position, state.position + 1)
 		descent_append(state, &first, &last, separator)
 		descent_advance(state)
-		if kind == .Open_Bracket && separator_kind == .Semicolon {node_kind = .Fixed_Dynamic_Array_Type}
+		if node_kind == .Dynamic_Array_Type {node_kind = .Fixed_Dynamic_Array_Type}
 		if state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
-			value := descent_expression(state, 1)
+			value := 0
+			if kind == .Kw_Bit_Set {value = descent_type(state)} else {value = descent_expression(state, 1)}
 			descent_append(state, &first, &last, value)
 		}
+	} else if kind == .Kw_Matrix {
+		separator := 0
+		if state.tokens[state.position].kind == .Comma {separator = descent_node(state, .Operator, state.position, state.position + 1)}
+		descent_expect(state, .Comma, ",")
+		descent_append(state, &first, &last, separator)
+		value := descent_expression(state, 1, true)
+		descent_append(state, &first, &last, value)
 	}
 	state.expression_level -= 1
 	descent_expect(state, .Close_Bracket, "]")
@@ -313,11 +327,13 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 	level := state.expression_level
 	state.expression_level += 1
 	first, last := 0, 0
+	named_fields := false
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
 		names, colon, name_count := 0, 0, 0
-		if descent_parameter_names(state) {
+		if named_fields || descent_parameter_names(state) {
+			named_fields = true
 			name_start := state.position
 			name_first, name_last, name_style := 0, 0, 0
 			for {
