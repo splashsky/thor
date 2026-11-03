@@ -34,6 +34,7 @@ Definition :: struct {
 Check_Options :: struct {
 	vet: Vet_Flags,
 	vet_packages: []string,
+	vet_packages_present: bool,
 	strict_style: bool,
 	warnings_as_errors: bool,
 	no_entry_point: bool,

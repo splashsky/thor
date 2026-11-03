@@ -29,6 +29,18 @@ checker_flags_never_authorize_an_unchecked_success :: proc(t: ^testing.T) {
 		{definitions = definitions[:]},
 		{custom_attributes_present = true},
 		{integer_division_by_zero = .Zero},
+		{strict_style = true},
+		{vet = {.Unused_Variables}},
+	}
+
+	@(test)
+	vet_group_selects_reference_bits :: proc(t: ^testing.T) {
+		parsed, error := parse_arguments([]string{"thor", "check", "input", "--vet", "-vet-style", "-vet-semicolon", "-vet-tabs"})
+		defer destroy_arguments(&parsed)
+		testing.expect_value(t, error, Argument_Error.None)
+		testing.expect(t, .Unused_Variables in parsed.options.vet && .Deprecated in parsed.options.vet)
+		testing.expect(t, .Style in parsed.options.vet && .Semicolon in parsed.options.vet && .Tabs in parsed.options.vet)
+		testing.expect(t, .Unused_Procedures not_in parsed.options.vet && .Using_Parameter not_in parsed.options.vet)
 	}
 	os, arch := host_build_words()
 	for option in options {

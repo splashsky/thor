@@ -14,9 +14,39 @@ descent_spelling :: proc(state: ^Descent, index: int) -> string {
 }
 
 @(private="package")
+descent_vet_tag :: proc(state: ^Descent, index: int) {
+	text := descent_spelling(state, index)
+	if text == "#+vet" {
+		state.options.vet_deprecated = true
+		return
+	}
+	if len(text) <= len("#+vet") || text[:len("#+vet")] != "#+vet" ||
+	   (text[len("#+vet")] != ' ' && text[len("#+vet")] != '\t') {return}
+	start := len("#+vet")
+	for start < len(text) && (text[start] == ' ' || text[start] == '\t') {start += 1}
+	if start == len(text) {state.options.vet_deprecated = true; return}
+	for start < len(text) {
+		for start < len(text) && (text[start] == ' ' || text[start] == '\t') {start += 1}
+		end := start
+		for end < len(text) && text[end] != ' ' && text[end] != '\t' {end += 1}
+		word := text[start:end]
+		enabled := true
+		if len(word) > 0 && word[0] == '!' {enabled = false; word = word[1:]}
+		switch word {
+		case "style": state.options.vet_style = enabled
+		case "semicolon": state.options.vet_semicolon = enabled
+		case "tabs": state.options.vet_tabs = enabled
+		case "deprecated": state.options.vet_deprecated = enabled
+		}
+		start = end
+	}
+}
+
+@(private="package")
 descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, after: string, code := "PAR147") {
 	if state.halted || state.capacity_exceeded {return}
 	token := state.tokens[state.position]
+	previous := state.tokens[state.previous]
 	if token.kind != expected {
 		point := source.Span{token.span.file, token.span.start, token.span.start}
 		parts := [?]string{"Syntax Error: Expected '", spelling, "' after ", after, ", got '", descent_token_text(state, state.position), "'"}
@@ -31,6 +61,15 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 		}
 	}
 	descent_advance(state)
+	if state.options.vet_style && previous.kind == .Comma {
+		before, before_error := source.locate(state.snapshot, previous.span.start)
+		current, current_error := source.locate(state.snapshot, token.span.start)
+		if before_error == .None && current_error == .None && before.line == current.line {
+			comma_point := source.Span{previous.span.file, previous.span.start, previous.span.start}
+			parts := [?]string{"Syntax Error: No need for a trailing comma followed by a ", spelling, " on the same line"}
+			descent_message(state, comma_point, parts[:])
+		}
+	}
 }
 
 @(private="package", require_results)
@@ -232,6 +271,7 @@ descent_block :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	first, last := 0, 0
 	for state.tokens[state.position].kind != .Kw_Case && state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		before := state.position
+		descent_enforce_tabs(state)
 		child := descent_statement(state, file_scope, in_procedure)
 		descent_append(state, &first, &last, child)
 		if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
@@ -405,6 +445,7 @@ descent_file :: proc(state: ^Descent) -> int {
 	invalid := -1
 	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded && !state.halted {
 		if state.tokens[state.position].kind == .File_Tag {
+			descent_vet_tag(state, state.position)
 			tag := descent_node(state, .File_Tag, state.position, state.position + 1)
 			descent_append(state, &first, &last, tag)
 		} else if invalid < 0 {

@@ -36,6 +36,7 @@ Descent :: struct {
 	raw_cursor, continuation: int,
 	budget: ^diagnostic.Budget,
 	warnings_as_errors: bool,
+	options: File_Options,
 	deferred: []diagnostic.Message,
 	deferred_count: int,
 	position, previous: int,
@@ -215,13 +216,16 @@ descent_advance :: proc(state: ^Descent) {
 }
 
 @(private="package")
-descent_literal_newline :: proc(state: ^Descent) {
+descent_literal_newline :: proc(state: ^Descent, ignore_style := false) {
 	if !state.tokens[state.position].synthetic {return}
 	next := state.tokens[state.position + 1]
 	if next.kind != .Open_Brace && next.kind != .Kw_Else && next.kind != .Kw_Where {return}
 	current_location, current_error := source.locate(state.snapshot, state.tokens[state.position].span.start)
 	next_location, next_error := source.locate(state.snapshot, next.span.start)
 	if current_error == .None && next_error == .None && next_location.line <= current_location.line + 1 {
+		if state.options.strict_style && !ignore_style && next.kind != .Kw_Where {
+			descent_error(state, state.position + 1, "Syntax Error: With '-strict-style' the attached brace style (1TBS) is enforced")
+		}
 		descent_advance(state)
 	}
 }
@@ -292,6 +296,17 @@ descent_separator :: proc(state: ^Descent) {
 	token := state.tokens[state.position]
 	if token.kind == .Semicolon {
 		descent_advance(state)
+		if !token.synthetic && (state.options.strict_style || state.options.vet_semicolon) {
+			before, before_error := source.locate(state.snapshot, token.span.start)
+			current := state.tokens[state.position]
+			after, after_error := source.locate(state.snapshot, current.span.start)
+			if before_error == .None && after_error == .None &&
+			   (after.line > before.line || after.line == before.line &&
+			    (current.kind == .Close_Brace || current.kind == .Close_Paren || current.kind == .EOF)) {
+				point := source.Span{token.span.file, token.span.start, token.span.start}
+				descent_message(state, point, []string{"Syntax Error: Found unneeded semicolon"})
+			}
+		}
 		return
 	}
 	if token.kind == .EOF {return}
@@ -443,7 +458,8 @@ descent_list_separator :: proc(state: ^Descent) -> bool {
 		return true
 	}
 	if token.kind != .Semicolon {return false}
-	if !token.synthetic || (state.tokens[state.position + 1].kind != .Close_Paren && state.tokens[state.position + 1].kind != .Close_Brace) {
+	if state.options.strict_style || state.options.vet_style || !token.synthetic ||
+	   (state.tokens[state.position + 1].kind != .Close_Paren && state.tokens[state.position + 1].kind != .Close_Brace) {
 		previous := state.tokens[state.previous]
 		point := source.Span{previous.span.file, previous.span.end, previous.span.end}
 		parts := [?]string{"Syntax Error: Expected a comma, got a ", descent_token_text(state, state.position)}
@@ -451,6 +467,26 @@ descent_list_separator :: proc(state: ^Descent) -> bool {
 	}
 	descent_advance(state)
 	return true
+}
+
+@(private="package")
+descent_enforce_tabs :: proc(state: ^Descent) {
+	if !state.options.vet_tabs {return}
+	current := state.tokens[state.position]
+	previous := state.tokens[state.previous]
+	before, before_error := source.locate(state.snapshot, previous.span.start)
+	after, after_error := source.locate(state.snapshot, current.span.start)
+	view, view_error := source.view(state.snapshot)
+	if before_error != .None || after_error != .None || view_error != .None || before.line >= after.line {return}
+	start := int(current.span.start)
+	for start > int(previous.span.start) && view.text[start - 1] != '\n' {start -= 1}
+	for c in view.text[start:int(current.span.start)] {
+		if c == '/' {break}
+		if c == ' ' {
+			descent_error(state, state.position, "Syntax Error: With '-vet-tabs', tabs must be used for indentation")
+			break
+		}
+	}
 }
 
 @(private="package", require_results)

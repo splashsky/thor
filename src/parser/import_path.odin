@@ -2,6 +2,8 @@ package parser
 
 import "core:mem"
 
+import "../diagnostic"
+
 Import_Path_Error :: enum {None, Invalid, Missing_Collection}
 
 @(private="package", require_results)
@@ -90,6 +92,23 @@ descent_import_path :: proc(state: ^Descent, start, end, path_position: int, has
 	normalized, invalid, path_error := normalize_import_path(path)
 	if path_error == .None {
 		if !deferred && state.import_finding != nil {
+			deprecated := false
+			if len(normalized) > len("core:") && normalized[:len("core:")] == "core:" {
+				relative := normalized[len("core:"):]
+				for prefix in ([?]string{"runtime", "intrinsics", "builtin"}) {
+					if len(relative) >= len(prefix) && relative[:len(prefix)] == prefix {deprecated = true; break}
+				}
+				if deprecated {
+					span := state.tokens[start].span
+					if state.options.vet_deprecated {span.end = state.tokens[path_position].span.end} else {span.end = span.start}
+					prefix := "Syntax Error: import \"core:" if state.options.vet_deprecated else "Syntax Warning: import \"core:"
+					parts := [?]string{prefix, relative, "\" has been deprecated in favour of \"base:", relative, "\""}
+					severity := diagnostic.Severity.Error if state.options.vet_deprecated else diagnostic.Severity.Warning
+					descent_message(state, span, parts[:], severity)
+					if state.last_published {state.messages[state.message_count - 1].code = "PKGDEPRECATED"}
+					if state.options.vet_deprecated {return}
+				}
+			}
 			finding, found, failed := state.import_finding(state.import_context, normalized, state.tokens[start].span, state.tokens[path_position].span)
 			if failed {state.allocation_failed = true; return}
 			if found {

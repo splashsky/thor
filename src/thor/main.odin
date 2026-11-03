@@ -118,7 +118,9 @@ run :: proc(args: []string, console: platform.Console) -> int {
 			write_error(console, "' already exists\n")
 			return EXIT_FAILURE
 		case .Attribute_Identifier:
-			write_error(console, "-custom-attribute '")
+			write_error(console, "-")
+			write_error(console, parsed.flag_error_name)
+			write_error(console, " '")
 			write_error(console, parsed.flag_error_value)
 			write_error(console, "' must be a valid identifier\n")
 			return EXIT_FAILURE
@@ -127,6 +129,9 @@ run :: proc(args: []string, console: platform.Console) -> int {
 			return EXIT_FAILURE
 		case .Allocation:
 			write_error(console, "Cannot allocate command-line options.\n")
+			return EXIT_FAILURE
+		case .Vet_Packages_Required:
+			write_error(console, "-vet-unused-procedures must be used with -vet-packages\n")
 			return EXIT_FAILURE
 		case:
 			write_error(console, USAGE)
@@ -139,6 +144,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 	}
 	parsed.options.definitions = parsed.definitions[:]
 	parsed.options.custom_attributes = parsed.custom_attributes[:]
+	parsed.options.vet_packages = parsed.vet_packages[:]
 	parsed.options.warnings_as_errors = parsed.warnings_as_errors
 	if parsed.thread_warning {
 		write_error(console, "thread-count expected a positive non-zero number, got ")

@@ -96,8 +96,27 @@ Arguments :: struct {
 	options: driver.Check_Options,
 	definitions: [dynamic]driver.Definition,
 	custom_attributes: [dynamic]string,
+	vet_packages: [dynamic]string,
+	vet_seen: bit_set[Vet_Argument],
 	flag_error_name: string,
 	flag_error_value: string,
+}
+
+@(private="package")
+Vet_Argument :: enum {
+	All,
+	Unused,
+	Unused_Variables,
+	Unused_Imports,
+	Unused_Procedures,
+	Shadowing,
+	Using_Statement,
+	Using_Parameter,
+	Style,
+	Semicolon,
+	Cast,
+	Tabs,
+	When_Shadowing,
 }
 
 // How command-line parsing failed.
@@ -130,6 +149,7 @@ Argument_Error :: enum {
 	Attribute_Identifier,
 	Division_Mode,
 	Allocation,
+	Vet_Packages_Required,
 }
 
 @(private="package", require_results)
@@ -155,6 +175,7 @@ flag_trim :: proc(value: string) -> string {
 destroy_arguments :: proc(parsed: ^Arguments) {
 	delete(parsed.definitions)
 	delete(parsed.custom_attributes)
+	delete(parsed.vet_packages)
 }
 
 @(private="package", require_results)
@@ -253,16 +274,58 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 			name := word[1:separator]
 			param := ""
 			if separator < len(word) {param = word[separator + 1:]}
-			if name == "no-entry-point" || name == "define" || name == "custom-attribute" || name == "integer-division-by-zero" {
+			vet_argument: Vet_Argument
+			vet_flag := true
+			switch name {
+			case "vet": vet_argument = .All
+			case "vet-unused": vet_argument = .Unused
+			case "vet-unused-variables": vet_argument = .Unused_Variables
+			case "vet-unused-imports": vet_argument = .Unused_Imports
+			case "vet-unused-procedures": vet_argument = .Unused_Procedures
+			case "vet-shadowing": vet_argument = .Shadowing
+			case "vet-using-stmt": vet_argument = .Using_Statement
+			case "vet-using-param": vet_argument = .Using_Parameter
+			case "vet-style": vet_argument = .Style
+			case "vet-semicolon": vet_argument = .Semicolon
+			case "vet-cast": vet_argument = .Cast
+			case "vet-tabs": vet_argument = .Tabs
+			case "vet-when-shadowing": vet_argument = .When_Shadowing
+			case: vet_flag = false
+			}
+			if vet_flag {
+				parsed.flag_error_name, parsed.flag_error_value = name, param
+				if vet_argument in parsed.vet_seen {return parsed, .Flag_Duplicate}
+				if param != "" {return parsed, .Flag_Parameter}
+				parsed.vet_seen += {vet_argument}
+				switch vet_argument {
+				case .All:
+					parsed.options.vet += {.Unused_Variables, .Unused_Imports, .Shadowing, .Using_Statement, .Deprecated, .Cast, .When_Shadowing}
+				case .Unused: parsed.options.vet += {.Unused_Variables, .Unused_Imports}
+				case .Unused_Variables: parsed.options.vet += {.Unused_Variables}
+				case .Unused_Imports: parsed.options.vet += {.Unused_Imports}
+				case .Unused_Procedures: parsed.options.vet += {.Unused_Procedures}
+				case .Shadowing: parsed.options.vet += {.Shadowing}
+				case .Using_Statement: parsed.options.vet += {.Using_Statement}
+				case .Using_Parameter: parsed.options.vet += {.Using_Parameter}
+				case .Style: parsed.options.vet += {.Style}
+				case .Semicolon: parsed.options.vet += {.Semicolon}
+				case .Cast: parsed.options.vet += {.Cast}
+				case .Tabs: parsed.options.vet += {.Tabs}
+				case .When_Shadowing: parsed.options.vet += {.When_Shadowing}
+				}
+				continue
+			}
+			if name == "no-entry-point" || name == "strict-style" || name == "define" || name == "custom-attribute" || name == "integer-division-by-zero" || name == "vet-packages" {
 				parsed.flag_error_name = name
 				parsed.flag_error_value = param
-				if name == "no-entry-point" {
-					if parsed.options.no_entry_point {return parsed, .Flag_Duplicate}
+				if name == "no-entry-point" || name == "strict-style" {
+					if name == "no-entry-point" && parsed.options.no_entry_point || name == "strict-style" && parsed.options.strict_style {return parsed, .Flag_Duplicate}
 					if param != "" {return parsed, .Flag_Parameter}
-					parsed.options.no_entry_point = true
+					if name == "no-entry-point" {parsed.options.no_entry_point = true} else {parsed.options.strict_style = true}
 					continue
 				}
 				if name == "integer-division-by-zero" && parsed.options.integer_division_by_zero != .Unspecified {return parsed, .Flag_Duplicate}
+				if name == "vet-packages" && parsed.options.vet_packages_present {return parsed, .Flag_Duplicate}
 				if param == "" {return parsed, .Flag_Missing}
 				value := param
 				if len(value) > 1 && value[0] == '"' && value[len(value) - 1] == '"' {value = value[1:len(value) - 1]}
@@ -278,8 +341,8 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 						if item.name == key {parsed.flag_error_value = key; return parsed, .Define_Duplicate}
 					}
 					if append(&parsed.definitions, driver.Definition{name = key, value = value[equal + 1:]}) != 1 {return parsed, .Allocation}
-				case "custom-attribute":
-					parsed.options.custom_attributes_present = true
+				case "custom-attribute", "vet-packages":
+					if name == "custom-attribute" {parsed.options.custom_attributes_present = true} else {parsed.options.vet_packages_present = true}
 					start := 0
 					for start < len(value) {
 						end := start
@@ -287,7 +350,11 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 						attribute := flag_trim(value[start:end])
 						if attribute != "" {
 							if !lexer.valid_flag_identifier(attribute) {parsed.flag_error_value = attribute; return parsed, .Attribute_Identifier}
-							if append(&parsed.custom_attributes, attribute) != 1 {return parsed, .Allocation}
+							if name == "custom-attribute" {
+								if append(&parsed.custom_attributes, attribute) != 1 {return parsed, .Allocation}
+							} else {
+								if append(&parsed.vet_packages, attribute) != 1 {return parsed, .Allocation}
+							}
 						}
 						start = end + 1
 					}
@@ -386,6 +453,7 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 			return parsed, .Extra_Arguments
 		}
 	}
+	if .Unused_Procedures in parsed.vet_seen && !parsed.options.vet_packages_present {return parsed, .Vet_Packages_Required}
 	return parsed, .None
 }
 

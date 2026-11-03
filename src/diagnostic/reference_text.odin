@@ -152,6 +152,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		}
 		return writer.error
 	}
+	if message.code == "PKGDEPRECATED" && message.severity == .Warning {return writer.error}
 	line, line_error := source.line_span(snapshot, position.line)
 	if line_error != .None {return .Invalid_Source}
 	text := view.text[line.start:line.end]

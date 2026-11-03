@@ -13,8 +13,16 @@ Reserved_Name :: proc(source.Snapshot, lexer.Token, bool) -> bool
 Import_Finding :: proc(rawptr, string, source.Span, source.Span) -> (diagnostic.Message, bool, bool)
 Tag_Findings :: proc(rawptr, source.Snapshot, []lexer.Token, []Input_Token, int) -> ([]diagnostic.Message, bool, bool)
 
+File_Options :: struct {
+	strict_style: bool,
+	vet_style: bool,
+	vet_semicolon: bool,
+	vet_tabs: bool,
+	vet_deprecated: bool,
+}
+
 @(require_results)
-parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, notes: []string, text: []u8, decode: Text_Decoder, allocator: mem.Allocator, lexical: []diagnostic.Message = nil, literal_finding: Literal_Finding = nil, budget: ^diagnostic.Budget = nil, reserved_name: Reserved_Name = nil, allow_runtime := false, import_finding: Import_Finding = nil, import_context: rawptr = nil, tag_findings: Tag_Findings = nil, tag_context: rawptr = nil, warnings_as_errors := false) -> (File_Result, Expression_Error) {
+parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, notes: []string, text: []u8, decode: Text_Decoder, allocator: mem.Allocator, lexical: []diagnostic.Message = nil, literal_finding: Literal_Finding = nil, budget: ^diagnostic.Budget = nil, reserved_name: Reserved_Name = nil, allow_runtime := false, import_finding: Import_Finding = nil, import_context: rawptr = nil, tag_findings: Tag_Findings = nil, tag_context: rawptr = nil, warnings_as_errors := false, options: File_Options = {}) -> (File_Result, Expression_Error) {
 	initial_budget: diagnostic.Budget
 	if budget != nil {initial_budget = budget^}
 	success := false
@@ -47,7 +55,7 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	deferred, deferred_error := make([]diagnostic.Message, len(tokens), allocator)
 	if deferred_error != nil || len(deferred) != len(tokens) {delete(nodes, allocator); return {}, .Allocation_Failed}
 	defer delete(deferred, allocator)
-	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, notes = notes, text = text, decode_text = decode, allocator = allocator, lexical = lexical, literal_finding = literal_finding, continuation = -1, budget = budget, deferred = deferred, reserved_name = reserved_name, allow_runtime = allow_runtime, import_finding = import_finding, import_context = import_context, tag_findings = tag_findings, tag_context = tag_context, warnings_as_errors = warnings_as_errors}
+	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, notes = notes, text = text, decode_text = decode, allocator = allocator, lexical = lexical, literal_finding = literal_finding, continuation = -1, budget = budget, deferred = deferred, reserved_name = reserved_name, allow_runtime = allow_runtime, import_finding = import_finding, import_context = import_context, tag_findings = tag_findings, tag_context = tag_context, warnings_as_errors = warnings_as_errors, options = options}
 	defer delete(state.nodes, allocator)
 	descent_read_raw(&state, int(tokens[0].origin))
 	root := descent_file(&state)

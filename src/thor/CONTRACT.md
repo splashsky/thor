@@ -72,6 +72,10 @@ is provided by `diagnostic`.
   mode is case-insensitive and must be `trap`, `zero`, `self`, or `all-bits`.
   The flag parser reports invalid names, missing values, and duplicates before
   loading sources.
+- `-strict-style` and `-vet` with its named variants select parser and checker
+  style policies. `-vet-packages` restricts vet checks to named packages;
+  `-vet-unused-procedures` requires it. Repeated individual flags and
+  nonempty parameters to boolean flags are rejected.
 - `-collection:name=path` configures a named collection relative to the
   process working directory, with reference flag validation in both directory
   and file modes.

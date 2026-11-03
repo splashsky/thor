@@ -67,6 +67,7 @@ Package_Graph :: struct {
 	tool_message: string,
 	budget: ^diagnostic.Budget,
 	warnings_as_errors: bool,
+	options: Check_Options,
 }
 
 @(private="package", require_results)
@@ -359,8 +360,19 @@ Import_Entry :: struct {
 @(private="package", require_results)
 graph_import_resolution :: proc(input: ^Import_Context, path: string, start, path_span: source.Span) -> (diagnostic.Message, bool, string, bool) {
 	graph := input.graph
-	if path == "base:builtin" || path == "base:intrinsics" {return {}, false, "", false}
-	imp := [1]Package_Import{Package_Import{path = path, path_span = path_span}}
+	lookup_path := path
+	if len(path) > len("core:") && path[:len("core:")] == "core:" {
+		relative := path[len("core:"):]
+		for prefix in ([?]string{"runtime", "intrinsics", "builtin"}) {
+			if len(relative) >= len(prefix) && relative[:len(prefix)] == prefix {
+				lookup_path = graph_text(graph, []string{"base:", relative})
+				if graph.tool_failure {return {}, false, "", true}
+				break
+			}
+		}
+	}
+	if lookup_path == "base:builtin" || lookup_path == "base:intrinsics" {return {}, false, "", false}
+	imp := [1]Package_Import{Package_Import{path = lookup_path, path_span = path_span}}
 	resolutions: [1]Search_Resolution
 	messages: [1]diagnostic.Message
 	base_size := len(graph.packages[input.package_index].path)
@@ -437,6 +449,14 @@ graph_resolve_file :: proc(graph: ^Package_Graph, file_index: int, input: ^Impor
 		if graph.tool_failure {return}
 		if unit.has_parse_stop && imp.path_span.start >= unit.parse_stop {continue}
 		start := unit.import_starts[import_index]
+		deprecated_error := false
+		for message in unit.messages[:unit.finding_count] {
+			if message.code == "PKGDEPRECATED" && message.primary.start == start.start && message.primary.end > message.primary.start {
+				deprecated_error = true
+				break
+			}
+		}
+		if deprecated_error {continue}
 		lo, hi := 0, input.count
 		for lo < hi {
 			mid := lo + (hi - lo) / 2
@@ -565,7 +585,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config, 
 				item.package_index = index
 				import_context := Import_Context{graph = graph, package_index = index}
 				defer if import_context.entries != nil {delete(import_context.entries, graph.allocator)}
-				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = retain_all || index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context, warnings_as_errors = graph.warnings_as_errors)
+				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = retain_all || index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context, warnings_as_errors = graph.warnings_as_errors, options = graph.options)
 				unit := &item.unit
 				if unit.tool_failure != "" {graph.tool_failure = true; break}
 				if unit.excluded {

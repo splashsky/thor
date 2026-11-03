@@ -84,6 +84,13 @@ fields are not published. On success it is `None`.
 The optional `warnings_as_errors` boolean defaults to false. When true, parser
 warnings are emitted with error severity and syntax-error wording before the
 budget is consulted; this value is copied for the call and retained nowhere.
+Optional `File_Options` select strict attached-brace and separator checks and
+the corresponding vet-style, vet-semicolon, vet-tabs, and deprecated-import
+checks. File-level vet tags select or clear the relevant checks. A deprecated
+core import is reported before invoking the import callback; a vet error stops
+resolution of that import. Other deprecated-import warnings can be promoted as
+above. Options are copied for this call,
+retain no inputs, and add no allocations or I/O.
 Continuation findings use `PAR001` at the byte after the backslash, including
 EOF. `PAR148` identifies a synthetic-newline finding whose byte offset stays
 at the newline or EOF while its displayed column is decremented; the EOF

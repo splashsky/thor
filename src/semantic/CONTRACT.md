@@ -6,7 +6,8 @@
 strict-style and warning-promotion booleans, entry-point policy, named
 definitions, custom attribute names, and integer-division-by-zero policy.
 `custom_attributes_present` records the flag even if its list contains no
-names. `Definition.value` is the nonempty raw flag value, interpreted by the checker;
+names; `vet_packages_present` similarly records package filtering. `Definition.value`
+is the nonempty raw flag value, interpreted by the checker;
 its name and value are case-sensitive. `Integer_Division_By_Zero.Unspecified`
 selects the reference default. Option slices and strings are caller-owned,
 immutable, and borrowed only for the checking call; no option allocates,

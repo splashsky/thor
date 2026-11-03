@@ -128,6 +128,7 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}
 	graph^ = graph_create(fs, allocator)
 	graph.warnings_as_errors = warnings_as_errors
+	graph.options = options
 	if error_limit <= 0 {return Package_Graph_Result{owner = Package_Owner(graph), tool_failure = true}}
 	budget := diagnostic.Budget{limit = error_limit}
 	graph.budget = &budget
@@ -183,6 +184,7 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 	result.tool_message = graph.tool_message
 	if !result.tool_failure && graph.findings != nil {result.findings = graph.findings[:graph.finding_count]}
 	graph.budget = nil
+	graph.options = {}
 	return result
 }
 

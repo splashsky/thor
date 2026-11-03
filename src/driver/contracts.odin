@@ -7,6 +7,8 @@ import "../semantic"
 Check_Options :: semantic.Check_Options
 Definition :: semantic.Definition
 Integer_Division_By_Zero :: semantic.Integer_Division_By_Zero
+Vet_Flag :: semantic.Vet_Flag
+Vet_Flags :: semantic.Vet_Flags
 
 Request :: struct {
 	metadata: identity.Metadata,
@@ -18,6 +20,6 @@ Request :: struct {
 
 @(private="package", require_results)
 checker_options_requested :: proc(options: Check_Options) -> bool {
-	return options.no_entry_point || len(options.definitions) > 0 || options.custom_attributes_present ||
-	       options.integer_division_by_zero != .Unspecified || options.vet != {}
+	return options.no_entry_point || options.strict_style || len(options.definitions) > 0 || options.custom_attributes_present ||
+	       options.integer_division_by_zero != .Unspecified || options.vet != {} || options.vet_packages_present
 }

@@ -212,13 +212,33 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	file_error: parser.Expression_Error
 	tag_context := Tag_Context{allocator = allocator, config = config, selection = {selected = true}}
 	defer free_tag_context(&tag_context)
+	vet_applies := len(options.vet_packages) == 0
+	if !vet_applies {
+		for i in 0..<normalized.token_count - 1 {
+			if input[i].kind != .Kw_Package {continue}
+			name := input[i + 1]
+			if name.kind == .Identifier {
+				for pkg in options.vet_packages {
+					if pkg == text[int(name.span.start):int(name.span.end)] {vet_applies = true; break}
+				}
+			}
+			break
+		}
+	}
+	file_options := parser.File_Options{
+		strict_style = options.strict_style,
+		vet_style = vet_applies && .Style in options.vet,
+		vet_semicolon = vet_applies && .Semicolon in options.vet,
+		vet_tabs = vet_applies && .Tabs in options.vet,
+		vet_deprecated = vet_applies && .Deprecated in options.vet,
+	}
 	for {
 		import_finding: parser.Import_Finding
 		if import_context != nil {
 			import_context.count = 0
 			import_finding = graph_inline_import
 		}
-		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator, messages[:lexical.diagnostic_count], parser_literal_finding, budget, parser_reserved_name, allow_runtime, import_finding, rawptr(import_context), inspect_tags, rawptr(&tag_context), warnings_as_errors)
+		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator, messages[:lexical.diagnostic_count], parser_literal_finding, budget, parser_reserved_name, allow_runtime, import_finding, rawptr(import_context), inspect_tags, rawptr(&tag_context), warnings_as_errors, file_options)
 		if file_error != .Insufficient_Buffers {break}
 		grown := false
 		switch outlined.exhausted {

@@ -130,7 +130,13 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 	if kind == .Kw_When {state.when_depth += 1}
 	defer if kind == .Kw_When {state.when_depth -= 1}
 	body := descent_control_body(state, file_scope, in_procedure, condition_start, body_context, kind == .Kw_When)
-	descent_literal_newline(state)
+	ignore_style := false
+	if body != 0 && state.nodes[body - 1].end > state.nodes[body - 1].start {
+		first, first_error := source.locate(state.snapshot, state.tokens[start].span.start)
+		last, last_error := source.locate(state.snapshot, state.tokens[state.nodes[body - 1].end - 1].span.start)
+		ignore_style = first_error == .None && last_error == .None && first.line == last.line
+	}
+	descent_literal_newline(state, ignore_style)
 	alternative_operator, alternative := 0, 0
 	if state.tokens[state.position].kind == .Kw_Else {
 		else_start := state.position
@@ -312,6 +318,7 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		stmt_first, stmt_last := 0, 0
 		for state.tokens[state.position].kind != .Kw_Case && state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 			before := state.position
+			descent_enforce_tabs(state)
 			statement := descent_statement(state, file_scope, in_procedure)
 			descent_append(state, &stmt_first, &stmt_last, statement)
 			if before == state.position && !descent_recovery_starter(state.tokens[state.position].kind) {descent_advance(state)}

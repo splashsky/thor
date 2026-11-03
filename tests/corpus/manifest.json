@@ -27,6 +27,177 @@
       "diagnostic_contains": "cycle"
     },
     {
+      "id": "cli_vet_trailing",
+      "category": "cli",
+      "path": "cases/cli_vet_trailing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-style", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: No need for a trailing comma"
+    },
+    {
+      "id": "cli_deprecated_vet",
+      "category": "cli",
+      "path": "cases/cli_deprecated_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has been deprecated in favour of"
+    },
+    {
+      "id": "cli_deprecated_warning",
+      "category": "cli",
+      "path": "cases/cli_deprecated_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "has been deprecated in favour of"
+    },
+    {
+      "id": "cli_deprecated_promoted",
+      "category": "cli",
+      "path": "cases/cli_deprecated_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-warnings-as-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: import \"core:runtime_missing\" has been deprecated"
+    },
+    {
+      "id": "cli_deprecated_filtered",
+      "category": "cli",
+      "path": "cases/cli_deprecated_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-vet-packages:other", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has been deprecated in favour of"
+    },
+    {
+      "id": "cli_deprecated_file_override",
+      "category": "cli",
+      "path": "cases/cli_deprecated_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has been deprecated in favour of"
+    },
+    {
+      "id": "cli_style_braces_text",
+      "category": "cli",
+      "path": "cases/cli_style_braces",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-strict-style", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: With '-strict-style' the attached brace style"
+    },
+    {
+      "id": "cli_style_package_flags",
+      "category": "cli",
+      "path": "cases/cli_style_braces",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: With '-strict-style' the attached brace style"
+    },
+    {
+      "id": "cli_style_semicolon",
+      "category": "cli",
+      "path": "cases/cli_style_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["--strict-style", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Found unneeded semicolon"
+    },
+    {
+      "id": "cli_vet_semicolon",
+      "category": "cli",
+      "path": "cases/cli_style_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-semicolon", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Found unneeded semicolon"
+    },
+    {
+      "id": "cli_style_newline",
+      "category": "cli",
+      "path": "cases/cli_style_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-strict-style", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a comma, got a newline"
+    },
+    {
+      "id": "cli_vet_newline",
+      "category": "cli",
+      "path": "cases/cli_style_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-style", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a comma, got a newline"
+    },
+    {
+      "id": "cli_vet_tabs",
+      "category": "cli",
+      "path": "cases/cli_style_tabs",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["--vet-tabs", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: With '-vet-tabs', tabs must be used for indentation"
+    },
+    {
+      "id": "cli_vet_file_override",
+      "category": "cli",
+      "path": "cases/cli_style_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-semicolon", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "cli_vet_duplicate",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "--vet"],
+      "diagnostic_contains": "Previous flag set: 'vet'"
+    },
+    {
+      "id": "cli_vet_parameter",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["--vet-style:yes"],
+      "diagnostic_contains": "Flag 'vet-style' was not expecting a parameter 'yes'"
+    },
+    {
+      "id": "cli_strict_duplicate",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-strict-style", "--strict-style"],
+      "diagnostic_contains": "Previous flag set: 'strict-style'"
+    },
+    {
+      "id": "cli_vet_packages_required",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-unused-procedures"],
+      "diagnostic_contains": "-vet-unused-procedures must be used with -vet-packages"
+    },
+    {
+      "id": "cli_vet_packages_identifier",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-packages:1package"],
+      "diagnostic_contains": "-vet-packages '1package' must be a valid identifier"
+    },
+    {
       "id": "cli_checker_parse_error",
       "category": "cli",
       "path": "cases/cli_checker_options",
