@@ -261,6 +261,9 @@ remain uncovered.
 `min` and `max` select exact constants, including mixed typed constants and
 ties, and accept same-type typed numeric runtime values. Type-limit queries,
 runtime mixed-type conversion and runtime strings remain uncovered.
+`abs` covers represented basic integer and floating values and rejects basic
+nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
+handling remain uncovered.
 
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a

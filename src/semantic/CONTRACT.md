@@ -654,6 +654,11 @@ equality. Same-type typed numeric runtime arguments produce a runtime value.
 Supported invalid basic values and the single-value arity error record source
 diagnostics. Type arguments, heterogeneous runtime conversions, and other
 unrepresented domains fail closed.
+The retained `abs` handler preserves the type of represented basic integer and
+floating values and folds constants through the exact-value engine. Typed
+constant results are checked for representability; failures whose diagnostic
+is not available fail closed. Basic nonnumeric values report a diagnostic.
+Complex and quaternion arguments and unrepresented domains fail closed.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file
