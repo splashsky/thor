@@ -236,7 +236,13 @@ evaluating attribute values. Their collected record points to the underlying
 foreign import declaration and has ordinal zero. Every such import is still
 reported as uncovered: path resolution and attribute checking are separate
 obligations, and collection is not proof that the library is valid. Implicit
-library names and foreign blocks remain uncovered without a binding.
+library names remain uncovered without a binding. An unattributed foreign
+block with only direct variables and procedure literals collects their package
+bindings in source order; the block remains uncovered until its library,
+attributes, declarations, and effects are checked. Other block contents remain
+uncovered without bindings. The direct-block collector validates the complete
+block and capacity before adding any bindings; allocation failures can leave a
+collected prefix.
 
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already

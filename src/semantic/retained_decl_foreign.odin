@@ -89,3 +89,146 @@ retained_foreign_import :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: s
 	}
 	return declaration, name, exported, true, .None
 }
+
+@(private="package", require_results)
+retained_foreign_block :: proc(tree: syntax.Tree, item: syntax.Node_ID) -> (syntax.Node_ID, bool, Error) {
+	node, error := syntax.node(tree, item)
+	if error != .None {return 0, false, .Invalid_Value}
+	declaration := item
+	if node.kind == .Region {
+		declaration, error = syntax.first_child(tree, item)
+		if error != .None || declaration == 0 {return 0, false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(tree, declaration)
+		node, error = syntax.node(tree, declaration)
+		if error != .None || next_error != .None || next != 0 {return 0, false, .Invalid_Value}
+	}
+	if node.kind != .Foreign_Block_Declaration {return 0, false, .None}
+	operator, operator_error := syntax.first_child(tree, declaration)
+	if operator_error != .None || operator == 0 {return 0, false, .Invalid_Value}
+	part, part_error := syntax.next_sibling(tree, operator)
+	if part_error != .None || part == 0 {return 0, false, .Invalid_Value}
+	part_node, part_node_error := syntax.node(tree, part)
+	if part_node_error != .None {return 0, false, .Invalid_Value}
+	if part_node.kind == .Name {
+		part, part_error = syntax.next_sibling(tree, part)
+		if part_error != .None || part == 0 {return 0, false, .Invalid_Value}
+		part_node, part_node_error = syntax.node(tree, part)
+		if part_node_error != .None {return 0, false, .Invalid_Value}
+	}
+	next, next_error := syntax.next_sibling(tree, part)
+	if next_error != .None || next != 0 || part_node.kind != .Foreign_Body_Region {
+		return 0, false, .Invalid_Value
+	}
+	block, block_error := syntax.first_child(tree, part)
+	if block_error != .None || block == 0 {return 0, false, .Invalid_Value}
+	next, next_error = syntax.next_sibling(tree, block)
+	block_node, block_node_error := syntax.node(tree, block)
+	if next_error != .None || next != 0 || block_node_error != .None ||
+	   block_node.kind != .Foreign_Declaration_Block {return 0, false, .Invalid_Value}
+	return block, true, .None
+}
+
+@(private="package", require_results)
+retained_foreign_value :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -> (syntax.Node_ID, Symbol_Kind, int, bool, Error) {
+	node, error := syntax.node(tree, declaration)
+	if error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	if node.kind != .Foreign_Value_Declaration {return 0, .Invalid, 0, false, .None}
+	names, names_error := syntax.first_child(tree, declaration)
+	if names_error != .None || names == 0 {return 0, .Invalid, 0, false, .Invalid_Value}
+	names_node, names_node_error := syntax.node(tree, names)
+	if names_node_error != .None || names_node.kind != .Name_List {return 0, .Invalid, 0, false, .Invalid_Value}
+	name, name_error := syntax.first_child(tree, names)
+	if name_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	count := 0
+	for name != 0 {
+		name_node, name_node_error := syntax.node(tree, name)
+		if name_node_error != .None || name_node.kind != .Name {return 0, .Invalid, 0, false, .Invalid_Value}
+		count += 1
+		name, name_error = syntax.next_sibling(tree, name)
+		if name_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	}
+	if count == 0 {return 0, .Invalid, 0, false, .Invalid_Value}
+	colon, colon_error := syntax.next_sibling(tree, names)
+	if colon_error != .None || colon == 0 {return 0, .Invalid, 0, false, .Invalid_Value}
+	colon_node, colon_node_error := syntax.node(tree, colon)
+	if colon_node_error != .None || colon_node.kind != .Operator || colon_node.tokens.end != colon_node.tokens.start + 1 {
+		return 0, .Invalid, 0, false, .Invalid_Value
+	}
+	colon_token, colon_token_error := syntax.token(tree, colon_node.tokens.start)
+	if colon_token_error != .None || colon_token.kind != .Colon {return 0, .Invalid, 0, false, .Invalid_Value}
+	part, part_error := syntax.next_sibling(tree, colon)
+	if part_error != .None || part == 0 {return 0, .Invalid, 0, false, .Invalid_Value}
+	part_node, part_node_error := syntax.node(tree, part)
+	if part_node_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	if part_node.kind != .Operator {
+		part, part_error = syntax.next_sibling(tree, part)
+		if part_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+		if part == 0 {return names, .Variable, count, true, .None}
+		part_node, part_node_error = syntax.node(tree, part)
+		if part_node_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	}
+	if part_node.kind != .Operator || part_node.tokens.end != part_node.tokens.start + 1 {
+		return 0, .Invalid, 0, false, .None
+	}
+	token, token_error := syntax.token(tree, part_node.tokens.start)
+	values, values_error := syntax.next_sibling(tree, part)
+	if token_error != .None || values_error != .None || values == 0 {return 0, .Invalid, 0, false, .Invalid_Value}
+	values_node, values_node_error := syntax.node(tree, values)
+	next, next_error := syntax.next_sibling(tree, values)
+	if values_node_error != .None || values_node.kind != .Expression_List || next_error != .None || next != 0 {
+		return 0, .Invalid, 0, false, .Invalid_Value
+	}
+	if token.kind == .Assign {return names, .Variable, count, true, .None}
+	if token.kind != .Colon {return 0, .Invalid, 0, false, .None}
+	value, value_error := syntax.first_child(tree, values)
+	if value_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	value_count := 0
+	for value != 0 {
+		procedure, procedure_error := retained_expression_is_procedure(tree, value)
+		if procedure_error != .None {return 0, .Invalid, 0, false, procedure_error}
+		if !procedure {return 0, .Invalid, 0, false, .None}
+		value_count += 1
+		value, value_error = syntax.next_sibling(tree, value)
+		if value_error != .None {return 0, .Invalid, 0, false, .Invalid_Value}
+	}
+	if value_count != count {return 0, .Invalid, 0, false, .None}
+	return names, .Procedure, count, true, .None
+}
+
+@(private="package", require_results)
+retained_collect_foreign_block :: proc(artifact: Artifact, scope: Scope_ID, tree: syntax.Tree, text: string, file: source.File_ID, block: syntax.Node_ID, output: []Collected_Declaration) -> (int, bool, Error) {
+	count := 0
+	for pass in 0..<2 {
+		item, item_error := syntax.first_child(tree, block)
+		if item_error != .None {return count, false, .Invalid_Value}
+		index := 0
+		for item != 0 {
+			names, kind, name_count, supported, error := retained_foreign_value(tree, item)
+			if error != .None {return count, false, error}
+			if !supported {return count, false, .None}
+			name, name_error := syntax.first_child(tree, names)
+			if name_error != .None {return count, false, .Invalid_Value}
+			for ordinal := 0; name != 0; ordinal += 1 {
+				part, part_error := syntax.node(tree, name)
+				if part_error != .None || part.span.file != file || part.span.end <= part.span.start ||
+				   part.span.end > u64(len(text)) {return count, false, .Invalid_Value}
+				if pass == 1 {
+					spelling := text[int(part.span.start):int(part.span.end)]
+					symbol, symbol_error := artifact_symbol(artifact, spelling, scope, kind, 0, false, part.span)
+					if symbol_error != .None {return count, false, symbol_error}
+					output[index] = {symbol, file, item, ordinal}
+					count += 1
+				}
+				if index == max(int) {return count, false, .Too_Large}
+				index += 1
+				name, name_error = syntax.next_sibling(tree, name)
+				if name_error != .None {return count, false, .Invalid_Value}
+			}
+			if name_count == 0 {return count, false, .Invalid_Value}
+			item, item_error = syntax.next_sibling(tree, item)
+			if item_error != .None {return count, false, .Invalid_Value}
+		}
+		if pass == 0 && index > len(output) {return 0, false, .Exhausted}
+	}
+	return count, true, .None
+}

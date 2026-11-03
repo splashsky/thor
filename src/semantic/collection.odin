@@ -149,6 +149,24 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 		node, node_error := syntax.node(tree, item)
 		if node_error != .None {return result, .Invalid_Value}
 		if retain_attributes {
+			block, is_block, block_error := retained_foreign_block(tree, item)
+			if block_error != .None {return result, block_error}
+			if is_block {
+				count, _, collect_error := retained_collect_foreign_block(
+					artifact, package_scope, tree, view.text, view.file, block, declarations[result.count:],
+				)
+				result.count += count
+				if collect_error != .None {return result, collect_error}
+				if result.uncovered == 0 {
+					result.first = {item, node.span}
+					result.first_kind = node.kind
+				}
+				result.uncovered += 1
+				result.uncovered_kinds[int(node.kind)] += 1
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return result, .Invalid_Value}
+				continue
+			}
 			foreign_decl, name_span, exported, matched, foreign_error := retained_foreign_import(tree, item, view.text)
 			if foreign_error != .None {return result, foreign_error}
 			if matched {

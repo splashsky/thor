@@ -138,6 +138,7 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 	if artifact_error != .None {return 0, artifact_error}
 	node, node_error := syntax.node(input.tree, declaration.declaration)
 	if node_error != .None {return 0, .Invalid_Value}
+	if node.kind == .Foreign_Value_Declaration {return 0, retained_uncovered_node(input, report)}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
 	scope_kind := artifact.scopes[int(symbol.scope) - 1].kind
 	if node.kind == .Local_Declaration {

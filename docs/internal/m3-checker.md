@@ -287,6 +287,9 @@ reduce its uncovered counts.
 Explicitly named foreign libraries are collected into their declaring file,
 or the package when an `export` attribute is present. Their paths and
 attributes remain uncovered and must not be treated as checked.
+Unattributed foreign blocks containing only direct variables and procedure
+literals collect package bindings, but still report the block uncovered until
+library resolution, attribute validation, and declaration checking are complete.
 Constant `tag` attributes accept covered constant string expressions and
 diagnose missing or non-string constant values; uncovered and nonconstant
 expressions remain uncovered.
