@@ -82,6 +82,9 @@ current :: proc(state: ^State) -> rune {
 	if state.position == len(state.text) {
 		return -1
 	}
+	if state.text[state.position] < 0x80 {
+		return rune(state.text[state.position])
+	}
 	r, _ := utf8.decode_rune(state.text[state.position:])
 	return r
 }
@@ -95,6 +98,10 @@ begins :: proc(state: ^State, text: string) -> bool {
 @(private="package")
 advance :: proc(state: ^State) {
 	if state.position == len(state.text) {
+		return
+	}
+	if state.text[state.position] > 0 && state.text[state.position] < 0x80 {
+		state.position += 1
 		return
 	}
 	r, width := utf8.decode_rune(state.text[state.position:])

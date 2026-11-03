@@ -357,3 +357,32 @@ compilation after `Too_Large`. A streaming or sizing capability would require a
 platform contract change. No compiler change was made for this trace.
 Per-file counts, stage durations, raw records, and the temporary-build
 reproducer are retained in `build/fe-deep/`.
+
+The read-path contract limitation above remains a measured follow-up; its
+0.073 s share does not justify changing the platform seam for this workload.
+Hot-loop counters across each scan of the same 232 files recorded 4,119,035
+`current` calls and 3,156,762 `advance` calls, of which only 283 and 276,
+respectively, encountered non-ASCII bytes. Each pass produced 774,991 tokens.
+Parsing produced 588,599 nodes with 186 buffer growths, rather than a separate
+allocation for each node. Counter evidence and its temporary-build reproducer
+are in `build/fe-hot/`.
+
+An ASCII lexer fast path preserves the existing NUL and non-ASCII decoding
+paths. Alternating three-run wall-clock medians, in seconds, were:
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Empty main | 0.155 | 0.153 |
+| Main importing `core:fmt` | 1.072 | 1.035 |
+| Malformed import of `core:strings` | 0.353 | 0.342 |
+| `examples/demo` | 1.204 | 1.186 |
+| `examples/all` | 9.937 | 8.337 |
+| `core/fmt` | 1.113 | 1.045 |
+
+Only the empty main completed successfully; the import and library checks
+ended in pipeline failures, and the malformed import produced its syntax
+error. Exit status and output matched for all paired runs. The reference is
+the same version and digest recorded above. Raw outputs, compiler digests,
+workload sources, and the reproducer are retained in
+`build/fe-hot/ascii-paired.json` and `build/fe-hot/paired.py`.
+These wall times remain sensitive to shared-host load.
