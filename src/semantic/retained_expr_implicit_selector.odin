@@ -46,6 +46,9 @@ retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if member_error != .None {return {}, member_error}
 	value_type, value_type_error := symbol_type(data.artifact, symbol)
 	if value_type_error != .None {return {}, value_type_error}
+	same_type, same_type_error := types_equal(data.artifact, value_type, enum_type)
+	if same_type_error != .None {return {}, same_type_error}
+	if !same_type {return retained_expr_uncovered(input, report)}
 	exact, exact_error := retained_enum_member_exact(input.checker, enum_type, symbol)
 	if exact_error != .None {return {}, exact_error}
 	if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {

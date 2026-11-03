@@ -120,6 +120,36 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, error, Error.None) {return}
 	_, error = check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
+	named_members, _ := artifact_scope(artifact, scope, .Block)
+	named_enum, named_enum_error := retained_enum_type(artifact, named_members, base, description)
+	if !testing.expect_value(t, named_enum_error, Error.None) {return}
+	named_value, named_value_error := artifact_distinct(artifact, named_enum)
+	if !testing.expect_value(t, named_value_error, Error.None) {return}
+	named_symbol, named_symbol_error := retained_enum_add(artifact, named_enum, named_value, "Missing", different, false, {}, description, context.allocator)
+	if !testing.expect_value(t, named_symbol_error, Error.None) ||
+	   !testing.expect_value(t, retained_enum_finish(artifact, named_enum), Error.None) {return}
+	named_union_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, named_union_members, named_value, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, named_union_members, other, {}), Error.None) {return}
+	input.expected_type, error = retained_union_type(artifact, named_union_members)
+	if !testing.expect_value(t, error, Error.None) {return}
+	value, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Constant)
+	testing.expect_value(t, value.type, named_value)
+	testing.expect_value(t, value.symbol, named_symbol)
+	unbound_named, unbound_error := artifact_distinct(artifact, enum_type)
+	if !testing.expect_value(t, unbound_error, Error.None) {return}
+	input.expected_type = unbound_named
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	unbound_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, unbound_members, unbound_named, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, unbound_members, other, {}), Error.None) {return}
+	input.expected_type, error = retained_union_type(artifact, unbound_members)
+	if !testing.expect_value(t, error, Error.None) {return}
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 	for example in ([?]struct {kind: target.Basic_Kind, message: string}{
 		{.Int, "Invalid type 'int' for implicit selector expression '.Missing'"},
 		{.Bool, "Invalid type 'bool' for implicit selector expression '.Missing'"},

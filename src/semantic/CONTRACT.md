@@ -1257,7 +1257,10 @@ An implicit selector without a hint records the reference diagnostic at the
 written name, or fails closed if the sink is absent. An implicit selector
 hinted by a non-distinct typed basic type records the reference
 invalid-type diagnostic at the written name, without accepting it as a value;
-a missing sink fails closed and recording failures propagate. A retained union
+a missing sink fails closed and recording failures propagate. A selected enum
+member whose recorded type is not identical to the expected enum type remains
+uncovered, including incomplete named-member bindings.
+A retained union
 hint selects a member when exactly one complete retained enum variant declares
 it, returning that enum's operand and recording its reference dependency.
 Nested unions, incomplete variants, ambiguous or missing members and legacy
