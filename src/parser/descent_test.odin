@@ -6,6 +6,39 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
+@(private="package")
+descent_test_decode :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8) -> (int, bool) {
+	_ = snapshot
+	_ = token
+	_ = output
+	return 0, false
+}
+
+@(test)
+recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "package p\nx :: proc( {\n", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	raw: [128]lexer.Token
+	input: [128]Input_Token
+	nodes: [256]syntax.Node
+	messages: [32]diagnostic.Message
+	text: [4096]u8
+	lexed, lex_error := lexer.scan(snapshot, raw[:], messages[:])
+	if !testing.expect_value(t, lex_error, lexer.Error.None) {return}
+	normalized, input_error := normalize_input(snapshot, raw[:lexed.token_count], input[:], messages[:])
+	if !testing.expect_value(t, input_error, Input_Error.None) {return}
+	result, parse_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], descent_test_decode, context.allocator)
+	if !testing.expect_value(t, parse_error, Expression_Error.None) {return}
+	testing.expect(t, result.has_errors && result.complete)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Expected a type, got '{'")
+	testing.expect_value(t, nodes[0].kind, syntax.Kind.File)
+	_, short_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:0], messages[:], text[:], descent_test_decode, context.allocator)
+	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
+	_, decoder_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], nil, context.allocator)
+	testing.expect_value(t, decoder_error, Expression_Error.Invalid_Stream)
+}
+
 @(test)
 descent_expect_reports_token_and_advances :: proc(t: ^testing.T) {
 	fixture: Outline_Fixture

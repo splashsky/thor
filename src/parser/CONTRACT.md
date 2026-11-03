@@ -42,6 +42,22 @@ allocation freedom, cross-component origins, and failure atomicity.
 
 ## Whole-file grammar
 
+`parse_recursive_file` borrows the snapshot, authentic complete raw and
+normalized token streams, nonaliasing output arrays, text buffer, decoder and
+allocator for the call. It validates source and streams, allocates bounded
+scratch through the supplied allocator, and releases it before returning.
+The decoder receives the snapshot, the original raw text token and a temporary
+byte buffer. It returns the decoded byte count and true when valid, including
+counts larger than the buffer; false denotes an invalid literal. It must not
+retain its arguments. The driver separately owns literal diagnostics.
+`File_Result` counts nodes and findings and records source errors. Successful
+nodes cover the file in depth-first order; diagnostics borrow message bytes
+from the caller's text buffer, which must outlive their consumption. On an API
+failure output buffers may have changed, but no output is published. Capacity,
+allocation, stream, and source failures are distinct from source errors.
+Input and output storage must remain immutable and alive during the call;
+cancellation is between calls. No I/O or target policy occurs here.
+
 `measure_file` and `parse_file` borrow an immutable snapshot, its complete
 normalized token stream, and an `Expression_Workspace` with capacity for every
 non-EOF token. They validate input as the regional grammar entries do, allocate
