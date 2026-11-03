@@ -1,6 +1,166 @@
 {
   "cases": [
     {
+      "id": "m3_files_forward_const",
+      "category": "checker_files",
+      "path": "cases/m3_files_forward_const",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_forward_proc",
+      "category": "checker_files",
+      "path": "cases/m3_files_forward_proc",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_forward_type",
+      "category": "checker_files",
+      "path": "cases/m3_files_forward_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_redecl_constant",
+      "category": "checker_files",
+      "path": "cases/m3_files_redecl_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'value'",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_files_redecl_proc",
+      "category": "checker_files",
+      "path": "cases/m3_files_redecl_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'action'"
+    },
+    {
+      "id": "m3_files_private_visible_same_file",
+      "category": "checker_files",
+      "path": "cases/m3_files_private_visible_same_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_private_hidden",
+      "category": "checker_files",
+      "path": "cases/m3_files_private_hidden",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: secret",
+      "diagnostic_position": {"offset": 20, "line": 2, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_files_private_distinct",
+      "category": "checker_files",
+      "path": "cases/m3_files_private_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_when_true",
+      "category": "checker_files",
+      "path": "cases/m3_files_when_true",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_when_false",
+      "category": "checker_files",
+      "path": "cases/m3_files_when_false",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3_files_when_duplicate",
+      "category": "checker_files",
+      "path": "cases/m3_files_when_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'value'"
+    },
+    {
+      "id": "m3_files_when_missing_condition",
+      "category": "checker_files",
+      "path": "cases/m3_files_when_missing_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3_order_multifile",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_multifile",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_a",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_order_multipackage",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_multipackage",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_other",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 29},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_order_warnings",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "old is deprecated: use replacement",
+      "diagnostic_position": {"offset": 80, "line": 3, "column": 19},
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "m3_order_budget",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_14",
+      "diagnostic_position": {"offset": 495, "line": 16, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_order_parse_before_check",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_parse_before_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 0},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m2_budget_excluded",
       "category": "syntax_rejection",
       "path": "cases/m2_budget_excluded",
