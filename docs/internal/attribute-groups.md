@@ -27,37 +27,13 @@ with explicit provenance.
 
 ## Constrained attribute groups
 
-File-outline groups with a top-level 'where' after a value keep their
-whole-group `Region` from structural outlining, since constraint commas cannot
-be classified without value grammar. That region is now discharged downstream
-by the `measure_attribute_group` and `parse_attribute_group` entry, which
-consumes the exact parenthesized range into a separate artifact: node one is
-the file wrapper, node two is `Attribute_Group` for the selection, and node
-three is its `Attribute_Argument_List` with `Attribute_Entry` children in
-source order. Entry values are ordinary precedence-one value expressions, so
-commas separate entries only after a complete value while 'where' clauses and
-nested delimiters stay inside their values; no boundary is guessed. Bare names
-are valid entries and empty groups publish an empty list. The outline
-`PAR106`/`PAR107` separator/name vocabulary and `PAR013` for missing values
-are reused, so the same construct reports the same codes at either stage.
-Opaque values keep whole-selection handoff with prior errors preserved, and
-nested procedure bodies remain counted independent regions.
-
-Seven parser tests cover entry layouts, where-constrained proc values with
-nested bodies, bare and empty groups, missing names, separator and closer
-violations, bare 'where' rejection, inherited errors, whole-selection handoff,
-atomic buffers, workspace reuse, deep inputs, and generated streams. A driver
-test composes an outline where-group region through the entry into a separate
-tree, verifying source/span/range association, entry order, nested body
-obligations, and caller-owned literal decoding through authentic raw origins.
-Two corpus additions record a multiline where-constrained group check and the
-bare-'where' rejection with its exact position.
+The whole-file parser retains attribute groups and their entries in the file
+tree. Entry values use expression grammar, including nested delimiters and
+constraint commas. Corpus cases cover constrained groups and bare-'where'
+rejection.
 
 Entry applicability, value validity, duplicate processing order, and generic
-declaration/instantiation timing stay deferred to semantic analysis. The
-existing iterative workspace, four explicit allocations, call-only borrows,
-atomic publication, and cancellation rules apply; no public allocator,
-dependency allowance, attribute policy, or target default was added.
+declaration/instantiation timing stay deferred to semantic analysis.
 
 ## Evidence
 

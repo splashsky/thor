@@ -9,7 +9,7 @@ explicit before any default liveness transformation or direct machine emission.
 
 ## Implemented boundary
 
-`measure_type` and `parse_type` reuse `Expression_Workspace`, `Expression_Error`,
+`parse_type` reuses `Expression_Workspace`, `Expression_Error`,
 and immutable preorder publication. `Type_Result` separates its node handle from
 source-error and remaining-region obligations. Source/range validation, explicit
 allocator lifecycle, output sizing/atomicity, and cancellation stay shared. No new

@@ -265,3 +265,21 @@ repository checks (`build/m2c-4/check-newline.log`).
 The final full comparison passed 3,182/4,383 with zero regressions and 256
 improvements against the same baseline
 (`artifacts/corpus/20261103T021505Z-4b0c55bf/report.json`).
+
+Further recovery fixes and unused regional-entry removal passed the repository
+checks. The reference corpus passed 4,392/4,392; the distinct-candidate comparison
+passed 3,196/4,392 with zero regressions and five prior syntax-error gains
+(`artifacts/corpus/20261103T023824Z-f840e6e3/report.json`).
+
+Fresh seed `2026110302` recorded 102 syntax-output mismatches and 173 candidate
+pipeline failures among 1,000 variations. Two reference-accepted inputs had no
+parse findings in the independent probe, but both production checks failed later.
+Classes and minimized examples are under `build/m2d-10/minimized/classes.json`.
+
+The package sweep had two exact results, one syntax mismatch, and 333 production
+pipeline failures (`build/m2d-10/sweep.json`). Instrumented audits established
+315 failures after clean parsing; 18 hit a file-size limit before completion.
+Three-run median failure timings for `examples/all`, `examples/demo`, and
+`core/fmt` were 4.156, 1.062, and 0.938 seconds respectively
+(`build/m2d-10/timings.json`); these are not successful compile timings.
+Parser non-test size is 8,506 lines, versus 6,445 at `6190a0c5`.

@@ -9,7 +9,7 @@ removal. Syntax does not decide execution order or omit unreachable statements.
 
 ## Implemented boundary
 
-`measure_body` and `parse_body` consume one exact braced statement-body selection
+`parse_body` consumes one exact braced statement-body selection
 from a full normalized stream. `Body_Result` separates its body handle, counts,
 source findings, and remaining grammar obligations. The same explicit reusable
 workspace serves expression, type, and body entry points. Publication remains
