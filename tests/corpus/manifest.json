@@ -1,6 +1,26 @@
 {
   "cases": [
     {
+      "id": "m2_invalid_numbers",
+      "category": "literal_rejection",
+      "path": "cases/m2_invalid_numbers",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Invalid integer literal"
+    },
+    {
+      "id": "m2_invalid_float",
+      "category": "literal_rejection",
+      "path": "cases/m2_invalid_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid float literal",
+      "diagnostic_position": {"offset": 22, "line": 2, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m2_file_input",
       "category": "package_loading",
       "path": "cases/m2_file_input",

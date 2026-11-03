@@ -122,9 +122,32 @@ invalid_numeric_values_have_diagnostics_without_partial_digits :: proc(t: ^testi
 		testing.expect_value(t, error, Error.None)
 		testing.expect(t, result.has_errors)
 		testing.expect_value(t, result.diagnostic.code, "LIT001")
+		testing.expect_value(t, result.diagnostic.message, "Syntax Error: Invalid integer literal")
+		testing.expect_value(t, result.diagnostic.primary.start, u64(0))
+		testing.expect_value(t, result.diagnostic.primary.end, u64(0))
 		testing.expect(t, diagnostic.validate(result.diagnostic))
 		testing.expect_value(t, len(result.number.digits), 0)
 		testing.expect_value(t, buffer, ([4]u8{11, 22, 33, 44}))
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
+@(test)
+invalid_float_values_use_float_wording_for_fraction_or_negative_exponent :: proc(t: ^testing.T) {
+	for text in ([?]string{"1.2e+", "1e-_"}) {
+		snapshot, creation_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {return}
+		tokens: [8]lexer.Token
+		messages: [8]diagnostic.Message
+		_, lexical_error := lexer.scan(snapshot, tokens[:], messages[:])
+		if testing.expect_value(t, lexical_error, lexer.Error.None) {
+			result, error := measure_number(snapshot, tokens[0])
+			testing.expect_value(t, error, Error.None)
+			testing.expect(t, result.has_errors)
+			testing.expect_value(t, result.diagnostic.message, "Syntax Error: Invalid float literal")
+			testing.expect_value(t, result.diagnostic.primary.start, u64(0))
+			testing.expect_value(t, result.diagnostic.primary.end, u64(0))
+		}
 		source.destroy_snapshot(&snapshot)
 	}
 }

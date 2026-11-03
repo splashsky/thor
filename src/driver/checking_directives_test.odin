@@ -82,7 +82,8 @@ checking_policy_grammar_cannot_discharge_literal_findings :: proc(t: ^testing.T)
 		decoded, literal_error := literal.measure_number(p.snapshot, p.raw[int(token.origin)])
 		testing.expect_value(t, literal_error, literal.Error.None)
 		testing.expect(t, decoded.has_errors)
-		testing.expect_value(t, decoded.diagnostic.primary, node.span)
+		testing.expect_value(t, decoded.diagnostic.primary.start, node.span.start)
+		testing.expect_value(t, decoded.diagnostic.primary.end, node.span.start)
 		count += 1
 	}
 	testing.expect_value(t, count, 1)

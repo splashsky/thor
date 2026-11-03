@@ -33,7 +33,10 @@ to the lexer and are API-invalid input here. Value errors return `Error.None`,
 report a point at the token start. Multiline delimiter and indentation failures
 report a point at the first non-whitespace byte on the offending line,
 distinguishing insufficient indentation from a differing spaces/tabs prefix.
-Numeric value errors report at the input token span. The driver must check both
+Integer and float value errors report a point at the input token start, with
+wording selected from the token kind and written decimal point or negative
+exponent. Imaginary magnitude failures retain the complete input token span.
+The driver must check both
 outcomes before using a value.
 
 ## Text and numeric rules

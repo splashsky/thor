@@ -1421,8 +1421,11 @@ legal, output policy belongs to later commands, and validation allocates
 nothing, so cleanup on every path is trivially deterministic.
 
 The driver walks retained literal leaves, decodes values using authentic raw
-origins and caller-owned scratch, and publishes text and multiline literal
-findings separately from file grammar findings. Unpublished value errors do not
+origins and caller-owned scratch, and publishes integer, float, text and
+multiline literal findings separately from file grammar findings. Invalid
+imaginary magnitudes retain their separate checking obligation without publishing
+an integer or float finding. When literal findings are present, source-phase
+findings are stably ordered by byte position before checking. Unpublished value errors do not
 authorize semantic success. Import path validation remains package policy.
 `Asm_Body_Region` and `Asm_Group` nodes remain counted checking obligations
 and prevent a complete unit. No assembler is invoked.

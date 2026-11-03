@@ -83,7 +83,8 @@ type_directive_constructor_grammar_does_not_discharge_bound_literal_diagnostics 
 		decoded, error := literal.measure_number(p.snapshot, p.raw[int(token.origin)])
 		testing.expect_value(t, error, literal.Error.None)
 		testing.expect(t, decoded.has_errors)
-		testing.expect_value(t, decoded.diagnostic.primary, node.span)
+		testing.expect_value(t, decoded.diagnostic.primary.start, node.span.start)
+		testing.expect_value(t, decoded.diagnostic.primary.end, node.span.start)
 		count += 1
 	}
 	testing.expect_value(t, count, 1)

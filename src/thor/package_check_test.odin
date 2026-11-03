@@ -75,14 +75,15 @@ package_grammar_errors_do_not_bypass_file_selection :: proc(t: ^testing.T) {
 }
 
 @(test)
-package_grammar_only_does_not_hide_unrendered_errors :: proc(t: ^testing.T) {
+package_grammar_only_publishes_numeric_errors :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"package main\nx :: 0b2\n",
 		"package main\nx :: 0b2\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n",
 	}) {
 		bundle := check_text("input.odin", text, context.allocator, ".odin")
-		testing.expect_value(t, bundle.tool_failure, "package")
+		testing.expect_value(t, bundle.tool_failure, "")
 		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		testing.expect_value(t, bundle.messages[0].message, "Syntax Error: Invalid integer literal")
 		check_free(&bundle)
 	}
 }

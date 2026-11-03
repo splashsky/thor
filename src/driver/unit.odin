@@ -37,10 +37,10 @@ Unit_State :: struct {
 }
 
 @(private="package")
-unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message) {
+unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message, publish := true) {
 	state.result.has_errors = true
 	state.result.literal_errors += 1
-	if finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
+	if !publish || finding.code != "LIT001" && finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
 	if state.message_count >= len(state.messages) {
 		state.stop = true
 		state.result.capacity_exceeded = true
@@ -68,7 +68,7 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 			return
 		}
 		if decoded.has_errors {
-			unit_literal_finding(state, decoded.diagnostic)
+			unit_literal_finding(state, decoded.diagnostic, kind != .Imaginary)
 			return
 		}
 		state.digit_used += decoded.byte_count

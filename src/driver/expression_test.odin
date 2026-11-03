@@ -117,7 +117,8 @@ literal_value_errors_prevent_success_after_expression_grammar_succeeds :: proc(t
 	testing.expect_value(t, error, literal.Error.None)
 	testing.expect(t, value.has_errors)
 	testing.expect_value(t, value.diagnostic.code, "LIT001")
-	testing.expect_value(t, value.diagnostic.primary, node.span)
+	testing.expect_value(t, value.diagnostic.primary.start, node.span.start)
+	testing.expect_value(t, value.diagnostic.primary.end, node.span.start)
 }
 
 @(test)

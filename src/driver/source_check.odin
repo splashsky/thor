@@ -310,6 +310,13 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			check_tail = write
 		}
 	}
+	if result.literal_findings > 0 {
+		for i in 1..<check_tail {
+			for j := i; j > 0 && messages[j - 1].primary.start > messages[j].primary.start; j -= 1 {
+				messages[j - 1], messages[j] = messages[j], messages[j - 1]
+			}
+		}
+	}
 	if package_grammar_only {
 		reported_error := false
 		for message in messages[:check_tail] {
