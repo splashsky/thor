@@ -1451,6 +1451,24 @@ and zero-divisor errors are copied to the diagnostic sink; rules that cannot
 be determined or represented return an uncovered construct. Operand storage
 is borrowed during checking; successful exact results remain checker-owned.
 
+The package-private `retained_compound_binary` borrows a real assignment-node
+input, a previously checked mutable local identifier and its real node ID, the
+real RHS node ID, and the caller-validated assignment operator token. The caller
+must validate that these nodes and token belong to that single-target assignment.
+It checks the RHS with the LHS type hint and returns the synthetic binary result
+and converted RHS separately; the result has no fabricated provenance and the
+RHS retains its real provenance. Constant conversions use checker-owned exact
+values. The result is operand-checking evidence, not a lowering node; a caller
+that lowers the assignment must separately retain the real operator and the
+effective integer zero-divisor policy. Currently only basic integers at most
+eight bytes and `+=`, `-=`, `*=`,
+`/=`, `%=`, and `%%=` are covered; unrepresentable or mismatched RHS values
+remain uncovered. Zero-divisor diagnostics use the real RHS span and require
+a sink and known file feature policy. Invalid child results propagate as invalid;
+other unsupported forms record an uncovered event. Scratch, syntax, and operands
+are borrowed for the call, allocation and sink failures propagate, and no I/O
+or cancellation occurs within the call.
+
 Conditional dispatch checks the condition before its branches. A `when`
 requires a constant boolean and checks only its selected branch, preserving
 that branch's operand with outer-node provenance. An `if` or question-form

@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3expr_compound_zero_feature",
+      "category": "checker_statements",
+      "path": "cases/m3expr_compound_zero_feature",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_compound_integer",
+      "category": "checker_statements",
+      "path": "cases/m3expr_compound_integer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_compound_zero",
+      "category": "checker_statements",
+      "path": "cases/m3expr_compound_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero",
+      "diagnostic_position": {"offset": 47, "line": 4, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_compound_zero_option",
+      "category": "checker_statements",
+      "path": "cases/m3expr_compound_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-integer-division-by-zero:zero"]
+    },
+    {
+      "id": "m3expr_compound_overflow",
+      "category": "checker_statements",
+      "path": "cases/m3expr_compound_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert numeric value '128' from '128' to 'i8' from 'untyped integer'"
+    },
+    {
       "id": "m3expr_struct_keyed",
       "category": "expressions",
       "path": "cases/m3expr_struct_keyed",
