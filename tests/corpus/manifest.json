@@ -480,6 +480,40 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_simd_div_integer",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_div_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "is not supported for integer elements"
+    },
+    {
+      "id": "m3builtin_simd_pairwise_odd",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_pairwise_odd",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "even lane count"
+    },
+    {
+      "id": "m3builtin_simd_numeric_binary",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_numeric_binary",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_simd_numeric_binary_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_numeric_binary_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_simd_reduce_numeric",
       "category": "call_checking",
       "path": "cases/m3builtin_simd_reduce_numeric",

@@ -95,6 +95,13 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		retained_builtin_is_atomic_arithmetic(id) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Sub) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Mul) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Div) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Min) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Max) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Add) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Sub) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Lt) ||
@@ -196,7 +203,14 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 4 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 4)}
 		return retained_builtin_quaternion(input, id, report, node, first)
 	}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) {
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Sub) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Mul) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Div) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Min) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Max) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Add) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Sub) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_add(input, id, report, node, first)
 	}

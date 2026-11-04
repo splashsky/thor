@@ -55,6 +55,7 @@ retained_builtin_simd_add :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	y_info, y_info_error := type_info(data.artifact, y_base)
 	if y_info_error != .None {return {}, y_info_error}
 	if x_info.kind != .SIMD || y_info.kind != .SIMD {
+		if id != Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) {return {}, retained_uncovered_builtin(input, id, report)}
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		span := x.provenance.span
 		if x_info.kind == .SIMD {span = y.provenance.span}
@@ -69,5 +70,12 @@ retained_builtin_simd_add :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
 	if class != .Integer && class != .Float {return {}, retained_uncovered_builtin(input, id, report)}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Div) && class == .Integer {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if (id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Add) ||
+	    id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Sub)) && x_info.count % 2 != 0 {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	return Retained_Operand{mode = .Value, type = x.type, provenance = {input.node, node.span}}, .None
 }

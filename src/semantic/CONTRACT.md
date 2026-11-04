@@ -2514,6 +2514,9 @@ operands with the first type as the second's hint. Matching SIMD values with
 integer or floating elements return a value of the first type. Represented
 non-vector operands report the reference diagnostic at the offending argument;
 unrepresented conversions, mismatches and element diagnostics fail closed.
+The same represented numeric rule covers `simd_sub`, `simd_mul`, `simd_min`,
+`simd_max`, floating `simd_div` and even-lane `simd_pairwise_add`/`sub`;
+integer division, odd pairwise lanes and their diagnostics fail closed.
 The retained `simd_lanes_eq` and `simd_lanes_ne` intrinsics check matching SIMD
 values with boolean, integer or floating elements. The `simd_lanes_lt`, `_le`,
 `_gt`, and `_ge` intrinsics require integer or floating elements. Each returns a SIMD value with the same lane count

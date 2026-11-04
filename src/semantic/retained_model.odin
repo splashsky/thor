@@ -156,6 +156,13 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Reduce_Mul_Ordered,
 	Intrinsic_SIMD_Reduce_Add_Pairs,
 	Intrinsic_SIMD_Reduce_Mul_Pairs,
+	Intrinsic_SIMD_Sub,
+	Intrinsic_SIMD_Mul,
+	Intrinsic_SIMD_Div,
+	Intrinsic_SIMD_Min,
+	Intrinsic_SIMD_Max,
+	Intrinsic_SIMD_Pairwise_Add,
+	Intrinsic_SIMD_Pairwise_Sub,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
