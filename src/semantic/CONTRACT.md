@@ -267,6 +267,39 @@ items. A file's collection additionally requires its file-local bindings.
 The absence of a name in a partial artifact is not an undeclared-name proof;
 universe and lexical bindings must also be complete for unqualified lookup.
 
+`retained_package_bindings_complete` re-examines the package enclosing
+`input.scope` and returns whether its currently recorded package/file source
+bindings are enumerated by the supplied syntax. The caller supplies the
+complete, selected graph-loader file list, with one file scope, clean immutable
+tree and matching live snapshot per selected file, and the same target,
+options and literal readers used for collection. Graph construction and import
+resolution must already have correctly bound every direct import, including
+its implicit name and target package; this call checks that a recorded import
+exists but does not authenticate that mapping. No relevant graph, source,
+scope or binding may change during the call or between the result and its
+immediate use. Recompute after any such mutation; the boolean is not a
+persistent proof handle.
+
+The check matches names, source spans, scopes and private visibility, including
+supported attributed values, explicitly named foreign imports and supported
+foreign block members. It visits only justified literal/scope-independent
+`when` branches. It rejects missing or extra package/file symbols, duplicate
+file contexts, `using` edges, conditional imports and unsupported binding
+forms. Its `false, None` means evidence is insufficient, not that a program is
+invalid; invalid handles, resource failures and other errors are returned
+separately. A `true` result is only source-binding enumeration, not unique-name
+validation, an import-target proof, declaration kind or validity, checked
+attributes, universe completeness, lexical-scope completeness or permission
+to diagnose an undeclared name. It does not authorize compilation.
+
+The call borrows inputs for its duration and performs no I/O. It uses scratch
+storage proportional to artifact symbols and selected nesting, and its
+scope-independent conditional evaluation can append checker-owned exact
+values and artifact-owned types; these remain owned by their original owners.
+It is deterministic for equal ordered inputs and artifact state. Cancellation
+is between calls. It scans artifact symbols while matching names, so callers
+must not assume per-identifier use is cheap without measurement.
+
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
 established is a compile-time constant. It checks groups and entries in source

@@ -352,6 +352,21 @@ is a subset, so it cannot produce that proof. There is currently no such
 capability or consumer: the scope-independent signature and body restrictions
 remain in force, and no census count authorizes compilation.
 
+`semantic.retained_package_bindings_complete` is a separate, narrower
+package/file source-binding enumeration check after collection, import binding
+and selected conditional collection. It requires the complete selected graph
+file list and correctly resolved imports as trusted driver inputs. It matches
+names, spans, visibility and scopes against those files, including supported
+attributed declarations and foreign bindings; literal/scope-independent
+conditions alone can select a branch. Unsupported items, conditional imports,
+using edges, missing bindings or additional bindings fail closed. Its result
+does not validate the universe, nested lexical scopes, duplicates, import
+targets, checked entity values or attributes, and therefore is not the full
+undeclared-name proof. It must be recomputed after any relevant mutation.
+The development census records it as `package_bindings_proven` only where all
+earlier stages reached the check; this observation does not authorize checking
+or compilation. See the semantic contract for ownership and side effects.
+
 The census does record a narrower, ephemeral proof of **source binding
 enumeration** for a plain package. Immediately after its own pending scan,
 with its freshly constructed artifact and no external mutator, it examines
