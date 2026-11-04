@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3generics_default_deduced",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_default_deduced",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_default_deduced_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_default_deduced_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_variadic_named",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_variadic_named",

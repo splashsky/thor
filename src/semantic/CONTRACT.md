@@ -5562,8 +5562,12 @@ complete package scope, overall diagnostic ordering, and all independent
 declaration obligations before treating a whole-program result as covered.
 When inference can establish a concrete signature despite positional arguments
 after named arguments, ordinary call checking reports the ordering error; other
-unsupported argument combinations, parameter forms, defaults, value parameters,
-and polymorphic group members remain uncovered. A final, non-C variadic
+unsupported argument combinations, parameter forms, value parameters, and
+polymorphic group members remain uncovered. Positional calls may omit a
+single-name default parameter whose type introduces no new polymorphic name;
+signature preparation checks that default after earlier arguments establish
+the necessary bindings. Other omitted generic defaults remain uncovered.
+A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.
 Deduction matches its element type and ordinary variadic call checking verifies

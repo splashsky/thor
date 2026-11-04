@@ -1861,6 +1861,14 @@ passed.
 
 ## Generics
 
+ A positional call may omit a single-name default parameter after other
+ arguments establish its type; signature preparation checks the default
+ against that substituted type. Invalid substitutions and defaults needed
+ to infer a new polymorphic name remain uncovered. Reference checking passes
+ `m3generics_default_deduced` and its wrapped form (2/2,
+ `artifacts\corpus\20261104T132244Z-72142940`); the distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T132522Z-a5f6d741`).
+
  A named variadic argument can also supply the proven slice for polymorphic
  deduction; the named and spread forms reuse the same instance key.
  `m3generics_variadic_named` and its wrapped form pass reference checking (2/2,

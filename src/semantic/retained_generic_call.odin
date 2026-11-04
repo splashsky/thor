@@ -197,13 +197,13 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		current, current_error = syntax.next_sibling(input.tree, current)
 		if current_error != .None {return {}, true, .Invalid_Value}
 	}
-	parameter_count := 0
+	parameter_count, omitted_defaults := 0, 0
 	part, part_error := syntax.first_child(definition.tree, parameters)
 	if part_error != .None {return {}, true, .Invalid_Value}
 	for part != 0 {
 		info, info_error := retained_proc_part_type(definition, part, false, report)
 		if info_error != .None {return {}, true, info_error}
-		if info.any_int || info.c_vararg || info.default_node != 0 || info.using_param {
+		if info.any_int || info.c_vararg || info.using_param {
 			return {}, true, .Uncovered_Construct
 		}
 		if info.variadic {
@@ -240,6 +240,11 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(definition, info.type_node)
 		if polymorphic_error != .None {return {}, true, polymorphic_error}
 		for _ in 0..<names {
+			if !named && argument == 0 && info.default_node != 0 && polymorphic == 0 && names == 1 {
+				parameter_count += 1
+				omitted_defaults += 1
+				continue
+			}
 			actual_argument := argument
 			if parameter_count >= positional_count {
 				if name == 0 {return {}, true, .Uncovered_Construct}
@@ -298,7 +303,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return {}, true, .Invalid_Value}
 	}
-	if (!named && argument != 0) || parameter_count != argument_count || count == 0 {return {}, true, .Uncovered_Construct}
+	if (!named && argument != 0) || parameter_count - omitted_defaults != argument_count || count == 0 {return {}, true, .Uncovered_Construct}
 	instance.bindings = bindings[:count]
 	values := make([]Retained_Polymorphic_Binding, count, input.scratch)
 	if values == nil {return {}, true, .Allocation_Failed}
