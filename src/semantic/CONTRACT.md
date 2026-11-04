@@ -2111,7 +2111,9 @@ The retained `#reverse` statement delegates represented fixed-array iteration
 to the range checker, preserving nested checking policies. A successfully
 checked interval header records the reference reverse-range error over the
 loop, then fails closed because its body remains to be checked. Invalid
-intervals keep their earlier diagnostic without a reverse-range finding. A `#partial`
+intervals keep their earlier diagnostic without a reverse-range finding.
+Checked map operands similarly report the reference unordered-map error before
+failing closed for body checking. A `#partial`
 switch with a checked explicit non-enum scalar tag records the reference error
 at that tag before its cases are checked. For an implicit boolean tag, the
 reference span begins at the switch body's opening brace and extends four

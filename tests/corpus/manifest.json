@@ -420,6 +420,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_reverse_map",
+      "category": "control_directive_error",
+      "path": "cases/m3directive_reverse_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#reverse for is not supported for map types",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 56, "line": 3, "column": 14}
+    },
+    {
+      "id": "m3directive_reverse_map_wrapped",
+      "category": "control_directive_error",
+      "path": "cases/m3directive_reverse_map_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#reverse for is not supported for map types",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 73, "line": 3, "column": 31}
+    },
+    {
       "id": "m3directive_reverse_range",
       "category": "control_directive_error",
       "path": "cases/m3directive_reverse_range",

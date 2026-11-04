@@ -106,6 +106,15 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if base_error != .None {return base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return info_error}
+	if reverse && info.kind == .Map {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return .Invalid_Value}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span,
+		                              message = "#reverse for is not supported for map types, as maps are unordered"}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
+		return retained_uncovered_node(input, report)
+	}
 	element := Type_ID(0)
 	if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 		if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}

@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`#reverse` on a checked map reports the unordered-map error and remains
+uncovered for body checking. The listed `control_directive_reverse_map` and
+two minimal cases passed 3/3 on the reference
+(`artifacts\corpus\20261104T105502Z-cad8d7ae`).
+
 `#reverse` on a checked interval reports the reference loop diagnostic after
 checking its bounds, then remains uncovered for body checking. The listed
 `control_directive_reverse_range` and two minimal cases passed 3/3 on the

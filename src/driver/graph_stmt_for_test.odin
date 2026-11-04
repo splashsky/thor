@@ -5,6 +5,56 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
+// Reference: control_directive_reverse_map and m3directive_reverse_map_wrapped.
+@(test)
+retained_reverse_rejects_checked_maps :: proc(t: ^testing.T) {
+	for text in ([?]string{
+		"package p\nf :: proc() {#reverse for key, value in values {_, _ = key, value}}\n",
+		"package p\nf :: proc() {#reverse #no_bounds_check for key, value in (values) {_, _ = key, value}}\n",
+	}) {
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		wrapper, loop := syntax.Node_ID(0), syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Control_Directive_Statement {wrapper = syntax.Node_ID(i + 1)}
+			if node.kind == .Range_For_Statement {loop = syntax.Node_ID(i + 1)}
+		}
+		if !testing.expect(t, wrapper != 0 && loop != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		integer, _ := semantic.artifact_integer(artifact, true, 64)
+		map_type, map_error := semantic.artifact_map(artifact, integer, integer)
+		if !testing.expect_value(t, map_error, semantic.Error.None) {return}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, map_type, false, {})
+		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
+		messages: [1]diagnostic.Message
+		buffer: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = wrapper, snapshot = bundle.snapshot,
+			description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].primary, nodes[int(loop) - 1].span)
+			testing.expect_value(t, messages[0].message, "#reverse for is not supported for map types, as maps are unordered")
+		}
+	}
+}
+
 // Reference: control_directive_reverse_range and m3directive_reverse_range_wrapped.
 @(test)
 retained_reverse_rejects_checked_ranges :: proc(t: ^testing.T) {
