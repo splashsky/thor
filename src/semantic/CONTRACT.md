@@ -281,7 +281,8 @@ resolved or file existence tested by semantic.
 
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
-imports and `when` statements are deferred rather than counted as uncovered.
+imports and namespace `when` statements, including those directly inside
+foreign blocks, are deferred rather than counted as uncovered.
 An attributed file import is also deferred but remains counted as uncovered
 for independent attribute validation; its attributes do not determine the
 import's file-local binding.
@@ -422,7 +423,7 @@ findings; a subsequent call without a sink is uncovered. Attributed integer
 overflow is uncovered rather than omitting or misordering attribute findings.
 Declaration cycles involving attributes are also uncovered for that reason.
 
-`retained_collect_when` checks one file-scope `when` node by checking its
+`retained_collect_when` checks one file-scope or foreign-block namespace `when` node by checking its
 condition as a constant boolean without a contextual type. Its condition
 evaluation enables `Retained_Check_Input.conditional_lookup_guard`; callers
 otherwise leave this implementation field false and `conditional_epoch` zero.
@@ -449,7 +450,11 @@ contexts, missing path/import evidence, unhandled namespace syntax, and
 potentially shadowing declarations fail closed. The guard overapproximates
 potential conditional declarations, including inactive branches, and does not
 solve interdependent conditions; a false result is not a language diagnostic.
-Only the selected block is collected. Within each selected block it collects and registers immediate
+Only the selected block is collected. For a foreign-block condition, selected
+members retain the enclosing block's visibility and the file's default
+visibility; member attributes, foreign libraries, types and bodies remain
+separate checking obligations. Nested conditions use the same selection rule.
+Within each selected block it collects and registers immediate
 constants and syntactic procedure declarations before evaluating nested `when`
 nodes, in source order; `else when` is checked only when reached. It returns
 the collected-declaration count and fills the supplied slice in that order.

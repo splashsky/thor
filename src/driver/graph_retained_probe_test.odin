@@ -638,6 +638,9 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	first, duplicate, name_error := graph_retained_names(artifact, name_messages, name_labels, name_text)
 	if name_error != .None {return result, name_error}
 	if duplicate {result.first, result.first_kind = first, .Name; return result, .Uncovered_Construct}
+	when_nodes := make([]syntax.Node_ID, node_count, allocator)
+	defer delete(when_nodes, allocator)
+	if len(when_nodes) != node_count {return result, .Allocation_Failed}
 	for file_index in order[:order_count] {
 		file := &graph.files[file_index]
 		owner := &retained[file_index]
@@ -650,42 +653,64 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 		}
-		item, item_error := syntax.first_child(owner.tree, 1)
-		if item_error != .None {return result, .Invalid_Value}
-		for item != 0 {
-			node, node_error := syntax.node(owner.tree, item)
-			if node_error != .None {return result, .Invalid_Value}
-			if node.kind == .When_Statement {
-				result.stage = .When
-				input.node = item
-				if coverage != nil {
-					entry := &coverage[file.package_index]
-					if entry.whens_attempted == max(u64) {return result, .Too_Large}
-					entry.whens_attempted += 1
+		nodes := (^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes
+		when_count := 0
+		for node, index in nodes {
+			if node.kind != .When_Statement || node.parent == 0 || int(node.parent) > len(nodes) {continue}
+			parent := nodes[int(node.parent) - 1]
+			deferred := parent.kind == .File
+			if parent.kind == .Foreign_Declaration_Block {
+				current := parent.parent
+				for current != 0 {
+					if int(current) > len(nodes) {return result, .Invalid_Value}
+					ancestor := nodes[int(current) - 1]
+					if ancestor.kind == .File {deferred = true; break}
+					#partial switch ancestor.kind {
+					case .Foreign_Body_Region, .Foreign_Block_Declaration, .Region, .Attributed_Declaration:
+						current = ancestor.parent
+					case:
+						current = 0
+					}
 				}
-				count, pending_count, when_error := semantic.retained_collect_when_pending(
-					input, owner.declarations[owner.count:], owner.pending_statements[owner.pending_count:], report,
-				)
-				owner.count += count
-				owner.pending_count += pending_count
-				result.declarations += count
-				result.whens += 1
-				if when_error != .None {result.first, result.first_kind = node.span, node.kind; return result, when_error}
-				if diagnostics.message_count != 0 {
-					result.first, result.first_kind = diagnostics.messages[0].primary, node.kind
-					return result, .Uncovered_Construct
-				}
-				if coverage != nil {
-					entry := &coverage[file.package_index]
-					if entry.whens_checked == max(u64) {return result, .Too_Large}
-					entry.whens_checked += 1
-				}
-				first, duplicate, name_error = graph_retained_names(artifact, name_messages, name_labels, name_text)
-				if name_error != .None {return result, name_error}
-				if duplicate {result.stage, result.first, result.first_kind = .Names, first, .Name; return result, .Uncovered_Construct}
 			}
-			item, item_error = syntax.next_sibling(owner.tree, item)
-			if item_error != .None {return result, .Invalid_Value}
+			if !deferred {continue}
+			at := when_count
+			for at > 0 && nodes[int(when_nodes[at - 1]) - 1].span.start > node.span.start {
+				when_nodes[at] = when_nodes[at - 1]
+				at -= 1
+			}
+			when_nodes[at] = syntax.Node_ID(index + 1)
+			when_count += 1
+		}
+		for item in when_nodes[:when_count] {
+			node := nodes[int(item) - 1]
+			result.stage = .When
+			input.node = item
+			if coverage != nil {
+				entry := &coverage[file.package_index]
+				if entry.whens_attempted == max(u64) {return result, .Too_Large}
+				entry.whens_attempted += 1
+			}
+			count, pending_count, when_error := semantic.retained_collect_when_pending(
+				input, owner.declarations[owner.count:], owner.pending_statements[owner.pending_count:], report,
+			)
+			owner.count += count
+			owner.pending_count += pending_count
+			result.declarations += count
+			result.whens += 1
+			if when_error != .None {result.first, result.first_kind = node.span, node.kind; return result, when_error}
+			if diagnostics.message_count != 0 {
+				result.first, result.first_kind = diagnostics.messages[0].primary, node.kind
+				return result, .Uncovered_Construct
+			}
+			if coverage != nil {
+				entry := &coverage[file.package_index]
+				if entry.whens_checked == max(u64) {return result, .Too_Large}
+				entry.whens_checked += 1
+			}
+			first, duplicate, name_error = graph_retained_names(artifact, name_messages, name_labels, name_text)
+			if name_error != .None {return result, name_error}
+			if duplicate {result.stage, result.first, result.first_kind = .Names, first, .Name; return result, .Uncovered_Construct}
 		}
 	}
 	if coverage != nil {
@@ -869,7 +894,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
-	   path != "/retained-conditional-shadow" && path != "/retained-using" {
+	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -895,6 +920,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwhen Unknown { Selected :: 2 } else { Ignored :: 3 }\n"
 	case "/retained-unknown/b.odin":
 		text = "package p\nlater :: 7\n"
+	case "/retained-foreign-when/a.odin":
+		text = "package p\nforeign { when true { selected: int } else { inactive: int } }\n"
+	case "/retained-foreign-when/b.odin":
+		text = "package p\n"
 	case "/retained-intrinsic/a.odin":
 		text = "package p\nimport i \"base:intrinsics\"\nX :: 1\n"
 	case "/retained-intrinsic/b.odin":
@@ -1056,7 +1085,7 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -1111,6 +1140,12 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.first_kind, syntax.Kind.When_Statement)
 			testing.expect_value(t, coverage[0].whens_attempted, u64(1))
 			testing.expect_value(t, coverage[0].whens_checked, u64(0))
+		case "/retained-foreign-when":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.whens, 1)
+			testing.expect_value(t, result.declarations, 1)
+			testing.expect_value(t, coverage[0].whens_attempted, u64(1))
+			testing.expect_value(t, coverage[0].whens_checked, u64(1))
 		case "/retained-intrinsic":
 			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect(t, coverage[0].package_bindings_proven)

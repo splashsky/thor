@@ -317,6 +317,9 @@ retained_collect_when_pending :: proc(input: Retained_Check_Input, declarations:
 retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report) -> (int, int, Error) {
 	_, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, error}
+	foreign_context, foreign_error := retained_foreign_when_context(input)
+	if foreign_error == .Uncovered_Construct {return 0, 0, retained_uncovered_node(input, report)}
+	if foreign_error != .None {return 0, 0, foreign_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return 0, 0, artifact_error}
@@ -358,8 +361,20 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 				if child_error != .None {return count, statement_count, .Invalid_Value}
 			}
 		}
-		collected, collect_error := collect_declaration_items(data.artifact, file.parent, input.scope, input.snapshot, input.tree,
-			declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false, defer_statements)
+		collected: Collection_Result
+		collect_error: Error
+		if foreign_context.active {
+			view, view_error := source.view(input.snapshot)
+			if view_error != .None {return count, statement_count, .Invalid_Value}
+			collected.count, _, collect_error = retained_collect_foreign_block(
+				data.artifact, file.parent, input.scope, input.tree, view.text, input.text_reader, view.file, selected,
+				foreign_context.private, foreign_context.file_private, foreign_context.default_private, foreign_context.default_file_private,
+				declarations[count:], &collected, true,
+			)
+		} else {
+			collected, collect_error = collect_declaration_items(data.artifact, file.parent, input.scope, input.snapshot, input.tree,
+				declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false, defer_statements)
+		}
 		start := count
 		count += collected.count
 		if collect_error != .None {return count, statement_count, collect_error}

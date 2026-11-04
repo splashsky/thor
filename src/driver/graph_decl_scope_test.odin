@@ -101,7 +101,7 @@ retained_package_bindings_reject_unresolved_using_and_when :: proc(t: ^testing.T
 		declarations: [16]semantic.Collected_Declaration
 		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
 		if testing.expect_value(t, collect_error, semantic.Error.None) {
-			if text == "package p\nusing x: int\n" || text == "package p\nforeign { when true { x: int } }\n" {
+			if text == "package p\nusing x: int\n" {
 				testing.expect(t, collected.binding_uncovered != 0)
 			}
 			if text == "package p\nx :: 1\n" {

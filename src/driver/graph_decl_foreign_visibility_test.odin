@@ -98,8 +98,8 @@ retained_foreign_collection_ignores_empty_members :: proc(t: ^testing.T) {
 	declarations: [3]semantic.Collected_Declaration
 	reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
 	result, error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], reader)
-	testing.expect(t, error == .None && result.count == 3 && result.binding_uncovered == 1)
-	testing.expect_value(t, result.uncovered, 3)
+	testing.expect(t, error == .None && result.count == 3 && result.binding_uncovered == 0)
+	testing.expect_value(t, result.uncovered, 2)
 	testing.expect_value(t, result.uncovered_kinds[int(syntax.Kind.Empty_Statement)], u64(0))
 	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, text_reader = reader}}
 	input := semantic.Retained_Check_Input{

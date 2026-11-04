@@ -611,6 +611,18 @@ past `ODIN_CODEPAGE_MAGIC` and next stops at the missing universe entity
 `ODIN_DEFAULT_TO_NIL_ALLOCATOR`; fmt and demo still stop at the foreign-block
 `when`. Streams are under `build\m3-decl-constant-*.stderr`.
 
+The pending collector defers namespace `when` items inside foreign blocks,
+and the same branch selector collects their active foreign members with the
+enclosing visibility. The graph probe schedules direct foreign-block conditions
+in source order alongside file-level conditions. Reference case
+`m3decl_foreign_when` and focused retained tests passed; the old-driver
+comparison failed in `artifacts\corpus\20261104T064118Z-bb26065c`.
+Runtime still stops at the missing allocator universe entity. Fmt and demo
+advance to imports, stopping at virtual `base:builtin` in `core/c/c.odin:4:8`
+after binding 190/236 and 215/274 direct imports respectively. Streams are
+under `build\m3-decl-foreign-when-*.stderr`. None of these observations
+authorize name diagnostics or discard deferred foreign checks.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

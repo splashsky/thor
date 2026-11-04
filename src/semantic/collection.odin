@@ -204,7 +204,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if supported {
 					count, _, collect_error := retained_collect_foreign_block(
 						artifact, package_scope, file_scope, tree, view.text, reader, view.file, block,
-						private, file_private, default_private, default_file_private, declarations[result.count:], &result,
+						private, file_private, default_private, default_file_private, declarations[result.count:], &result, defer_when,
 					)
 					result.count += count
 					if collect_error != .None {return result, collect_error}

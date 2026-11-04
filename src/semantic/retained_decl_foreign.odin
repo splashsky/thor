@@ -281,8 +281,67 @@ retained_foreign_value :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -
 	return names, .Procedure, count, true, .None
 }
 
+@(private="package")
+Retained_Foreign_When_Context :: struct {
+	active, private, file_private, default_private, default_file_private: bool,
+}
+
 @(private="package", require_results)
-retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, tree: syntax.Tree, text: string, reader: Text_Literal_Reader, file: source.File_ID, block: syntax.Node_ID, block_private, block_file_private, default_private, default_file_private: bool, output: []Collected_Declaration, report: ^Collection_Result) -> (int, bool, Error) {
+retained_foreign_when_context :: proc(input: Retained_Check_Input) -> (Retained_Foreign_When_Context, Error) {
+	namespace, namespace_error := retained_when_namespace_item(input.tree, input.node)
+	if namespace_error != .None {return {}, namespace_error}
+	if !namespace {return {}, .Uncovered_Construct}
+	current := input.node
+	for current != 0 {
+		node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return {}, .Invalid_Value}
+		if node.kind == .Foreign_Declaration_Block {
+			region, region_error := syntax.node(input.tree, node.parent)
+			if region_error != .None || region.kind != .Foreign_Body_Region {return {}, .Invalid_Value}
+			block, block_error := syntax.node(input.tree, region.parent)
+			if block_error != .None || block.kind != .Foreign_Block_Declaration {return {}, .Invalid_Value}
+			item := region.parent
+			parent := block.parent
+			if parent != 0 {
+				parent_node, parent_error := syntax.node(input.tree, parent)
+				if parent_error != .None {return {}, .Invalid_Value}
+				if parent_node.kind == .Region {
+					item, parent = parent, parent_node.parent
+				}
+			}
+			if parent != 0 {
+				parent_node, parent_error := syntax.node(input.tree, parent)
+				if parent_error != .None {return {}, .Invalid_Value}
+				if parent_node.kind == .Attributed_Declaration {item = parent}
+			}
+			view, view_error := source.view(input.snapshot)
+			if view_error != .None {return {}, .Invalid_Value}
+			result := Retained_Foreign_When_Context{active = true}
+			item_node, item_error := syntax.node(input.tree, item)
+			if item_error != .None {return {}, .Invalid_Value}
+			if item_node.kind == .Attributed_Declaration {
+				list, list_error := syntax.first_child(input.tree, item)
+				if list_error != .None || list == 0 {return {}, .Invalid_Value}
+				supported: bool
+				error: Error
+				result.private, result.file_private, supported, error = retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
+				if error != .None {return {}, error}
+				if !supported {return {}, .Uncovered_Construct}
+			}
+			supported: bool
+			error: Error
+			result.default_private, result.default_file_private, supported, error = retained_file_visibility(input.tree, view.text)
+			if error != .None {return {}, error}
+			if !supported {return {}, .Uncovered_Construct}
+			return result, .None
+		}
+		current = node.parent
+	}
+	return {}, .None
+}
+
+@(private="package", require_results)
+retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, tree: syntax.Tree, text: string, reader: Text_Literal_Reader, file: source.File_ID, block: syntax.Node_ID, block_private, block_file_private, default_private, default_file_private: bool, output: []Collected_Declaration, report: ^Collection_Result, defer_when := false) -> (int, bool, Error) {
 	count := 0
 	complete := true
 	for pass in 0..<2 {
@@ -295,6 +354,11 @@ retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_s
 			item_node, item_node_error := syntax.node(tree, item)
 			if item_node_error != .None {return count, false, .Invalid_Value}
 			if item_node.kind == .Empty_Statement {
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return count, false, .Invalid_Value}
+				continue
+			}
+			if item_node.kind == .When_Statement && defer_when {
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return count, false, .Invalid_Value}
 				continue

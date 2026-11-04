@@ -107,7 +107,9 @@ For census only, it can advance past pending collection when all uncovered
 items have complete *pending bindings*: foreign blocks and resolved
 foreign-library names still retain their uncovered library, attribute and checking
 obligations, and file expressions still require checking. Deferred imports
-and conditional branches remain separate stages. In census mode, attributed
+and conditional branches remain separate stages. The conditional stage visits
+file-level and direct foreign-block `when` items in source order; the semantic
+selector handles their selected nested conditions. In census mode, attributed
 file imports also bind after graph path resolution; their attributes remain
 unchecked. Unsupported binding-producing
 items still stop the probe. No such deferral is compilation evidence.
