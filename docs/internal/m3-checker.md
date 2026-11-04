@@ -1997,3 +1997,65 @@ publish. The program entry still cannot authorize a successful compilation:
 foreign declarations, full binding and universe provenance, body/flow,
 initialization and liveness proofs remain obligations even for an empty root
 package because its runtime graph must also be checked.
+
+On integration-l base `a19a6c86`, the complete retained-coverage manifest
+contained 5,212 cases: 0 covered-match, 0 covered-mismatch and 5,212 uncovered,
+including 15 tool failures (`build\m3compose-l-coverage\report.json`). The
+manifest includes ten composition fixtures beyond that base's 5,202-case
+production comparison. All graph findings were already fail-closed in this
+run; the earlier covered counts cannot be compared as proofs.
+
+A subsequent composite replaces exactly the initial `Graph_Diagnostic`,
+`Checking_Options`, and tool-failure records with disjoint retests from
+`build\m3compose-l-retest-a\report.json` and
+`build\m3compose-l-retest-b\report.json`. The full manifest SHA-256, reference
+binary digest and version output, target, and retest ID coverage were checked
+before replacement. The 693 retested cases used probe SHA-256
+`ce958d2c7fa259f0faedee8f98400cf7e5d52da5fa9fd078fb361452437b080e`;
+the original used
+`1e094e3049e707c594b6c0d6a4a4bf92166cb400286ff295ea1802d5b5c7bd9b`.
+This is not one full run of the newer probe. The composite and source paths
+are recorded in `build\m3compose-l-composite.json`. Its totals remain
+0 covered-match, 0 covered-mismatch and 5,212 uncovered; 11 of those are
+tool failures. Its leading non-tool-failure first stops are:
+
+| First stop | Instrumentation owner | Cases |
+|---|---|---:|
+| `Foreign_Block_Declaration` | decl | 4,523 |
+| `Source_Diagnostic:PAR147` | compose | 454 |
+| `Source_Diagnostic:PAR150` | compose | 49 |
+| `Checking_Options` | compose | 47 |
+| `Graph_Diagnostic` | compose | 47 |
+| `Source_Diagnostic:PAR090` | compose | 14 |
+| `Source_Diagnostic:LIT003` | compose | 13 |
+| `Source_Diagnostic:PAR002` | compose | 8 |
+| `Source_Diagnostic:PAR091` | compose | 7 |
+| `Source_Diagnostic:PAR149` | compose | 7 |
+| `Source_Diagnostic:PAR003` | compose | 5 |
+| `Source_Diagnostic:PAR001` | compose | 5 |
+| `Source_Diagnostic:LIT006` | compose | 4 |
+| `Source_Diagnostic:LEX007` | compose | 3 |
+| `Source_Diagnostic:LIT001` | compose | 3 |
+
+`Source_Diagnostic` identifies the first authenticated local parser, lexer or
+literal finding for attribution, not proof of reference-equivalent recovery
+or a checked rejection. Remaining graph findings include import, package and
+build-tag findings and warnings. Their reference emission ordering and
+completeness remain unproved. Remaining option stops include malformed or
+duplicate flags, target and feature overrides, and metadata-bearing policy
+flags. The selected-target effects of feature overrides are not established
+by the target package's global-name validator. These cases stay uncovered.
+
+All observed foreign-block stops point to `base\runtime\core.odin`, byte span
+19057..19223, an unnamed block containing `_startup_runtime` and
+`_cleanup_runtime`, each `proc "odin" () ---` with a `link_name` attribute.
+Binding enumeration does not prove block and member attributes, link names,
+calling convention, foreign signatures and declarations, or applicable
+library resolution. There is no public accessor proving those obligations.
+Likewise the scope check lacks independently attested complete universe names
+and values; the missing calling-convention binding and its observable enum
+member prevent a complete-value attestation. The program input can forward
+caller-supplied universe metadata without inventing build identity or time.
+The persistent failures comprise `m3exact_complex_arithmetic`,
+`m3exact_imaginary`, and nine assembly cases. They are tool failures, never
+valid source rejections.
