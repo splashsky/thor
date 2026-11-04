@@ -100,6 +100,12 @@ RETAINED_ERROR_POS_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Default", "Default"}, {"Unix", "Unix"},
 }
 
+@(private="package")
+RETAINED_OPTIMIZATION_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"None", "None"}, {"Minimal", "Minimal"}, {"Size", "Size"},
+	{"Speed", "Speed"}, {"Aggressive", "Aggressive"},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -133,7 +139,7 @@ retained_universe_integer :: proc(data: ^Retained_Checker_Data, name: string, va
 }
 
 @(private="package", require_results)
-retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field) -> (Type_ID, Symbol_ID, Error) {
+retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field, start: i64 = 0) -> (Type_ID, Symbol_ID, Error) {
 	members, scope_error := artifact_scope(data.artifact, 0, .Block)
 	if scope_error != .None {return 0, 0, scope_error}
 	base, base_error := retained_typed_basic(data.artifact, .Int)
@@ -146,7 +152,7 @@ retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: 
 	if type_error != .None {return 0, 0, type_error}
 	for field, i in fields {
 		digits: [32]u8
-		text := render_u64(u64(i), digits[:])
+		text := render_i64(i64(i) + start, digits[:])
 		if len(text) == 0 {return 0, 0, .Too_Large}
 		value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
 		_, add_error := retained_enum_add(data.artifact, enum_type, named, field.name, value, false, {}, description, data.allocator)
@@ -157,7 +163,7 @@ retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: 
 }
 
 @(private="package", require_results)
-retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, type_name, constant_name, selected: string, fields: []Retained_Target_Enum_Field) -> Error {
+retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, type_name, constant_name, selected: string, fields: []Retained_Target_Enum_Field, start: i64 = 0) -> Error {
 	if len(selected) == 0 {return .Invalid_Value}
 	selected_value := -1
 	for field, i in fields {
@@ -168,10 +174,10 @@ retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description:
 	if selected_value < 0 {return .Invalid_Value}
 	names, names_error := artifact_scope(data.artifact, 0, .Block)
 	if names_error != .None {return names_error}
-	named, _, enum_error := retained_universe_named_enum(data, description, names, type_name, fields)
+	named, _, enum_error := retained_universe_named_enum(data, description, names, type_name, fields, start)
 	if enum_error != .None {return enum_error}
 	digits: [32]u8
-	text := render_u64(u64(selected_value), digits[:])
+	text := render_i64(i64(selected_value) + start, digits[:])
 	if len(text) == 0 {return .Too_Large}
 	value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
 	return retained_universe_constant(data, constant_name, named, value)
@@ -200,6 +206,15 @@ Retained_Error_Pos_Style :: enum {
 	Unknown,
 	Default,
 	Unix,
+}
+
+Retained_Optimization_Mode :: enum {
+	Unknown,
+	None,
+	Minimal,
+	Size,
+	Speed,
+	Aggressive,
 }
 
 Retained_Universe_Flag :: enum {
@@ -272,6 +287,7 @@ Retained_Universe_Metadata :: struct {
 	build_mode: Retained_Build_Mode,
 	subtarget: Retained_Platform_Subtarget,
 	error_pos_style: Retained_Error_Pos_Style,
+	optimization: Retained_Optimization_Mode,
 	flags: []Retained_Universe_Flag_Value,
 	strings: []Retained_Universe_String_Value,
 	sanitizer_known: bool,
@@ -318,6 +334,16 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	case .Unknown:
 	case .Default: error_pos = "Default"
 	case .Unix: error_pos = "Unix"
+	case: return .Invalid_Value
+	}
+	optimization := ""
+	switch metadata.optimization {
+	case .Unknown:
+	case .None: optimization = "None"
+	case .Minimal: optimization = "Minimal"
+	case .Size: optimization = "Size"
+	case .Speed: optimization = "Speed"
+	case .Aggressive: optimization = "Aggressive"
 	case: return .Invalid_Value
 	}
 	for flag, i in metadata.flags {
@@ -426,6 +452,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if metadata.error_pos_style != .Unknown {
 		fields := RETAINED_ERROR_POS_FIELDS
 		error := retained_universe_target_enum(data, description, "Odin_Error_Pos_Style_Type", "ODIN_ERROR_POS_STYLE", error_pos, fields[:])
+		if error != .None {return error}
+	}
+	if metadata.optimization != .Unknown {
+		fields := RETAINED_OPTIMIZATION_FIELDS
+		error := retained_universe_target_enum(data, description, "Odin_Optimization_Mode", "ODIN_OPTIMIZATION_MODE", optimization, fields[:], -1)
 		if error != .None {return error}
 	}
 	if metadata.sanitizer_known {

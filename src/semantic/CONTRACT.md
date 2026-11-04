@@ -655,6 +655,12 @@ target. The metadata is copied for the call and no input pointer is retained.
 `.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
 Invalid enum values are rejected before initialization.
+`optimization: Retained_Optimization_Mode` supplies the exact selected
+optimization level for `ODIN_OPTIMIZATION_MODE`. `.Unknown` leaves it
+unbound; the other values install the named signed integer-backed
+`Odin_Optimization_Mode` enum, including `None=-1`, and selected member.
+Invalid enum values are rejected before mutation; the caller must supply the
+effective mode for the invocation rather than infer it from the host.
 `subtarget: Retained_Platform_Subtarget` and
 `error_pos_style: Retained_Error_Pos_Style` select the exact invocation's
 platform subtarget and diagnostic-position policy. `.Unknown` leaves the

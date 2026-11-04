@@ -294,7 +294,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	}
 	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {
 		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
-		subtarget = .Default, error_pos_style = .Default, flags = flags[:], sanitizer_known = true, minimum_os_known = true,
+		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal,
+		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
 	}); init_error != .None {
 		return result, init_error
 	}

@@ -99,7 +99,8 @@ between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
 package scopes. Its graph selection supports only non-bedrock, default
-allocator, executable build, default subtarget, minimum OS version and diagnostic style,
+allocator, executable build, default subtarget, minimum OS version,
+optimization mode and diagnostic style,
 unsanitized and default check-policy modes and selected target f16 capability
 and passes those explicit values to universe initialization; it
 does not infer them from the host. Its syntactic dispatch inventory includes inactive

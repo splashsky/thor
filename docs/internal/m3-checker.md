@@ -421,6 +421,45 @@ imports are 16/16, 236/236 and 274/274 respectively. The observed uncovered
 collection-event totals are 18, 127 and 134; these do not prove checking or
 scope completeness. Raw streams are in `build\m3-decl-policy-*.stderr`.
 
+The later selected-reference universe inputs cover build identity strings,
+the platform subtarget, error-position style, optimization mode,
+minimum-OS integer, compile timestamp and target f16 capability. Inputs that
+are not known remain unbound. The reference corpus assertions passed for the
+default values and the Unix error-position option. Direct reference object
+builds also checked every optimization mode, the Darwin minimum OS value,
+three nondefault platform subtargets, and the f16 values for Darwin/amd64 and
+JS/wasm32. Android subtarget selection could not be built without the Android
+NDK; its enum member ordinal was nevertheless checked by the reference
+assertions. Local raw identity output and object-build evidence are under
+`build\m3-decl-*`.
+
+The census after these inputs, rebased on `a19a6c86`, still stops at the same
+runtime `Binary_Expression`; the expression-side general membership change is
+not in that baseline. Runtime, fmt and demo respectively collected 742, 13222
+and 13948 declarations and bound all 16, 236 and 274 direct imports. Deferred
+collection obligations by package and syntax kind were:
+
+| Package | Region | Expression statement | Attributed declaration |
+|---|---:|---:|---:|
+| `base:runtime` | 6 | 5 | 5 |
+| `base:sanitizer` | 0 | 0 | 2 |
+| `core:os` | 0 | 3 | 1 |
+| `core:math` | 0 | 0 | 1 |
+| `core:math/big` (demo only) | 0 | 6 | 1 |
+| `core:unicode/utf8` | 0 | 0 | 1 |
+| `core:unicode/utf16` | 0 | 0 | 1 |
+| `core:sync` | 2 | 0 | 2 |
+| `core:sys/windows` | 36 | 2 | 60 |
+
+These are unchecked event counts, not proof that those constructs are valid.
+Full graph-specific streams are under `build\m3-decl-optimization-*.stderr`.
+The universe is still incomplete: Windows subsystem and default calling
+convention constants, the exhaustive basic/builtin inventory and a real graph
+producer of universe and import evidence remain necessary before the full
+package completeness proof can authorize an absence diagnostic. Foreign-block
+library, attribute, calling-convention and member checks also remain separate
+obligations; pending collection is not such a check.
+
 The census does record a narrower, ephemeral proof of **source binding
 enumeration** for a plain package. Immediately after its own pending scan,
 with its freshly constructed artifact and no external mutator, it examines

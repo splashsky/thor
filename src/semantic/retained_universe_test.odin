@@ -319,6 +319,40 @@ retained_universe_build_mode_uses_selected_output :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_universe_optimization and object builds for each mode.
+@(test)
+retained_universe_optimization_uses_selected_level :: proc(t: ^testing.T) {
+	for example in ([?]struct {mode: Retained_Optimization_Mode, member, number: string}{
+		{.Unknown, "", ""}, {.None, "None", "-1"}, {.Minimal, "Minimal", "0"},
+		{.Size, "Size", "1"}, {.Speed, "Speed", "2"}, {.Aggressive, "Aggressive", "3"},
+	}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {optimization = Retained_Optimization_Mode(255)}), Error.Invalid_Value)
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {optimization = example.mode}), Error.None) {return}
+		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_OPTIMIZATION_MODE")
+		if example.mode == .Unknown {
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+			continue
+		}
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect(t, operand_error == .None && operand.mode == .Constant) {return}
+		member, member_error := retained_enum_member(artifact, operand.type, example.member)
+		if !testing.expect_value(t, member_error, Error.None) {return}
+		member_exact, exact_error := retained_enum_member_exact(checker, operand.type, member)
+		if !testing.expect_value(t, exact_error, Error.None) {return}
+		data := (^Retained_Checker_Data)(checker)
+		testing.expect_value(t, data.values[int(operand.exact) - 1].value.components[0].text, example.number)
+		testing.expect_value(t, data.values[int(member_exact) - 1].value.components[0].text, example.number)
+	}
+}
+
 // Reference: m3decl_universe_selection_default and m3decl_universe_selection_unix.
 @(test)
 retained_universe_selected_subtarget_and_error_style :: proc(t: ^testing.T) {
