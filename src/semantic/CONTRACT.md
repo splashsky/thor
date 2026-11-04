@@ -2296,7 +2296,9 @@ or lowering; the later consumers must establish those facts independently.
 With a retention owner, the queried default type is recorded as a type-info
 dependency; `type_info_of` additionally records its result pointer type. A
 typeid value operand requires the resolved runtime `__type_info_of` procedure
-and records its runtime-support dependency. A missing helper fails closed.
+and records its runtime-support dependency. A previously collected helper can
+be resolved through the checked runtime scope and registered declaration.
+A missing or unproved helper fails closed.
 The existing no-RTTI diagnostic precedes runtime type and operand checking.
 Calls in the selected runtime package are checked when the current scope is
 within a procedure scope; other runtime-package contexts remain uncovered.
@@ -2543,7 +2545,8 @@ remove it, and graph composition must account for its effect.
 The retained `unreachable` builtin likewise accepts no arguments and returns
 no value. Graph composition must preserve its control-flow semantics.
 Runtime C-string `len` requires the appropriate runtime helper symbol with a
-resolved procedure type; if a retention owner is supplied, the checker records
+resolved procedure type, resolving registered declarations through the checked
+runtime scope as necessary; if a retention owner is supplied, the checker records
 its runtime-support edge. Missing, unresolved, or non-procedure helpers fail closed.
 The retained `type_info_of` and `typeid_of` handlers check arity before their
 disabled-RTTI diagnostic, and report it before checking the argument when the

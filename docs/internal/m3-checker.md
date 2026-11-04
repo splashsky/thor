@@ -1083,6 +1083,14 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime reflection of a dynamic `typeid` can now resolve a collected
+`__type_info_of` helper declaration through the checked runtime scope before
+recording its support edge. Bare and parenthesized cases, including specialized
+generic reflection, passed reference (`artifacts\corpus\20261104T124947Z-3334fd65`);
+focused retained tests and `python tools\check.py` passed. A freshly built
+distinct production candidate passed 0/2
+(`artifacts\corpus\20261104T125131Z-1971b821`).
+
 `min`, `max`, and `clamp` accept values of complete integer-backed enums:
 constant arguments select exact operands and same-type runtime values preserve
 the enum identity. Bare and parenthesized cases passed reference
