@@ -389,11 +389,14 @@ cancellation is between calls and results are deterministic for the same
 artifact state.
 
 `retained_initialize_universe` installs basic type entities, the untyped
-boolean constants and nil, target OS/architecture/endian string constants,
+boolean constants and nil, target OS/architecture/endian string constants and
+their distinct, named integer-backed enum constants and members,
 the entry-point and RTTI-policy booleans, and the unqualified builtin procedure entities
 into one empty universe scope of a writable checker artifact. The target must be
 a valid explicit description; `ODIN_NO_ENTRY_POINT` and `ODIN_NO_RTTI` come
-from the supplied options and default to false. Input strings and options are
+from the supplied options and default to false. The enum values use the supplied
+target, not the compiler host; their nominal type names are available for
+diagnostic rendering but are not unqualified universe bindings. Input strings and options are
 borrowed for the call, and exact strings
 are copied into checker-owned storage. Basic aliases such as
 `byte` retain the referenced type identity. `Builtin_Kind` supplies stable,

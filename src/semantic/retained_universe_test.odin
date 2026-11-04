@@ -125,3 +125,57 @@ retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
 	testing.expect_value(t, rtti.kind, Exact_Kind.Bool)
 	testing.expect(t, rtti.boolean)
 }
+
+// Reference: m3decl_target_enums.
+@(test)
+retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	types: [3]Type_ID
+	for example, i in ([?]struct {name, field, other_field, number, type_name: string}{
+		{"ODIN_OS", "Windows", "Linux", "1", "Odin_OS_Type"},
+		{"ODIN_ARCH", "amd64", "arm64", "1", "Odin_Arch_Type"},
+		{"ODIN_ENDIAN", "Little", "Big", "0", "Odin_Endian_Type"},
+	}) {
+		symbol, lookup_error := lookup_name(artifact, file, example.name)
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect_value(t, operand_error, Error.None) ||
+		   !testing.expect_value(t, operand.mode, Addressing_Mode.Constant) {return}
+		types[i] = operand.type
+		member, member_error := retained_enum_member(artifact, operand.type, example.field)
+		if !testing.expect_value(t, member_error, Error.None) {return}
+		member_exact, exact_error := retained_enum_member_exact(checker, operand.type, member)
+		if !testing.expect_value(t, exact_error, Error.None) {return}
+		data := (^Retained_Checker_Data)(checker)
+		value := data.values[int(operand.exact) - 1].value
+		member_value := data.values[int(member_exact) - 1].value
+		testing.expect_value(t, value.kind, Exact_Kind.Integer)
+		testing.expect_value(t, value.components[0].text, example.number)
+		testing.expect_value(t, member_value.components[0].text, example.number)
+		_, other_error := retained_enum_member(artifact, operand.type, example.other_field)
+		testing.expect_value(t, other_error, Error.None)
+		_, hidden_error := lookup_name(artifact, file, example.type_name)
+		testing.expect_value(t, hidden_error, Error.Unresolved)
+		rendered, render_ok := render_member_nominal(artifact, operand.type, context.allocator)
+		if testing.expect(t, render_ok) {
+			testing.expect_value(t, rendered, example.type_name)
+			delete(rendered)
+		}
+	}
+	for left in 0..<len(types) {
+		for right in left + 1..<len(types) {
+			equal, equal_error := types_equal(artifact, types[left], types[right])
+			testing.expect_value(t, equal_error, Error.None)
+			testing.expect(t, !equal)
+		}
+	}
+}

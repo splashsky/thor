@@ -367,7 +367,7 @@ are 0/0/0 for runtime, 0/0/2 for fmt, and 0/0/40 for demo. The deferred bodies
 are in `core:os` for fmt, and `core:os`, `core:thread`, and the demo package
 for demo.
 Per-package counts, first locations and raw output are retained under the local
-`build\m3-decl-body-safe-census-*` artifacts.
+`build\m3-decl-target-enum-census-*` artifacts.
 Checking signatures that use names requires a stage-owned completeness or
 exclusion proof for conditional, foreign, import, using, generated, universe,
 and lexical bindings, with explicit invalidation. Existing lookups only prove
@@ -415,8 +415,9 @@ lowering consumer before the checker handoff changes.
 call `retained_universe_operand` after `lookup_name`, assigning provenance at
 the use site. `Builtin_Kind` maps these procedure entities to stable IDs;
 `expand_values` and `expand_to_tuple` identify the same builtin.
-Target OS, architecture and byte-order strings come from the validated
-description; the no-entry-point boolean comes from checker options.
+Target OS, architecture and byte-order strings and named enum constants come
+from the validated description; the no-entry-point boolean comes from checker
+options. The enum type names are not unqualified universe bindings.
 Other build metadata constants require their own explicit inputs.
 `retained_initialize_intrinsics` installs selected intrinsic-package builtin
 entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
@@ -583,6 +584,15 @@ diagnostic rules are checked. Identifier-only declaration cycles report their
 cycle path and invalid values, including cross-file paths and a typed
 self-cycle. Typed prefixes and multi-declaration typed cycles stay uncovered:
 reference assignment findings can alter the visible cycle messages.
+
+Recursive type legality also depends on expression checking while the named
+type is still in progress, not just the final type graph. With the pinned
+reference, `A :: ^A`, `A :: ^^A`, `A :: []^A` and `A :: [^]^A` report
+`Invalid type usage 'A'`; `A :: []A`, `A :: [^]A`, `A :: ^[]A`,
+`A :: ^[^]A`, `A :: struct {next: ^A}` and `A :: union {^A}` are accepted.
+The probe inputs, raw streams, exit statuses, version and binary digest are
+retained under local `build\m3-decl-type-cycle-probe`. General type-valued
+declaration resolution remains uncovered rather than guessing this rule.
 
 `retained_collect_when` selects file-scope constant-boolean branches after
 the caller collects unconditional declarations. Selected blocks collect

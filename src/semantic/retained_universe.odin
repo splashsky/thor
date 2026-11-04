@@ -54,6 +54,30 @@ RETAINED_UNIVERSE_BUILTINS :: [?]Retained_Universe_Builtin{
 	{"unreachable", .Unreachable}, {"raw_data", .Raw_Data},
 }
 
+@(private="package")
+Retained_Target_Enum_Field :: struct {
+	name, target_name: string,
+}
+
+// Field order is the language enum value, not a host platform identifier.
+@(private="package")
+RETAINED_TARGET_OS_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Unknown", ""}, {"Windows", "windows"}, {"Darwin", "darwin"}, {"Linux", "linux"},
+	{"FreeBSD", "freebsd"}, {"OpenBSD", "openbsd"}, {"NetBSD", "netbsd"},
+	{"WASI", "wasi"}, {"JS", "js"}, {"Orca", "orca"}, {"Freestanding", "freestanding"},
+}
+
+@(private="package")
+RETAINED_TARGET_ARCH_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Unknown", ""}, {"amd64", "amd64"}, {"i386", "i386"}, {"arm32", "arm32"},
+	{"arm64", "arm64"}, {"wasm32", "wasm32"}, {"wasm64p32", "wasm64p32"}, {"riscv64", "riscv64"},
+}
+
+@(private="package")
+RETAINED_TARGET_ENDIAN_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Little", "little"}, {"Big", "big"},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -74,6 +98,44 @@ retained_universe_constant :: proc(data: ^Retained_Checker_Data, name: string, t
 	if exact_error != .None {return exact_error}
 	data.universe[len(data.universe) - 1].operand.exact = exact
 	return .None
+}
+
+@(private="package", require_results)
+retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, type_name, constant_name, selected: string, fields: []Retained_Target_Enum_Field) -> Error {
+	if len(selected) == 0 {return .Invalid_Value}
+	members, scope_error := artifact_scope(data.artifact, 0, .Block)
+	if scope_error != .None {return scope_error}
+	base, base_error := retained_typed_basic(data.artifact, .Int)
+	if base_error != .None {return base_error}
+	enum_type, enum_error := retained_enum_type(data.artifact, members, base, description)
+	if enum_error != .None {return enum_error}
+	named, named_error := artifact_distinct(data.artifact, enum_type)
+	if named_error != .None {return named_error}
+	// The named type is rendered in diagnostics but is not a universe binding.
+	names, names_error := artifact_scope(data.artifact, 0, .Block)
+	if names_error != .None {return names_error}
+	_, type_error := artifact_symbol(data.artifact, type_name, names, .Type_Name, named, false, {})
+	if type_error != .None {return type_error}
+	selected_value := -1
+	for field, i in fields {
+		digits: [32]u8
+		text := render_u64(u64(i), digits[:])
+		if len(text) == 0 {return .Too_Large}
+		value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
+		_, add_error := retained_enum_add(data.artifact, enum_type, named, field.name, value, false, {}, description, data.allocator)
+		if add_error != .None {return add_error}
+		if field.target_name == selected {
+			if selected_value >= 0 {return .Invalid_Value}
+			selected_value = i
+		}
+	}
+	if selected_value < 0 {return .Invalid_Value}
+	if finish_error := retained_enum_finish(data.artifact, enum_type); finish_error != .None {return finish_error}
+	digits: [32]u8
+	text := render_u64(u64(selected_value), digits[:])
+	if len(text) == 0 {return .Too_Large}
+	value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
+	return retained_universe_constant(data, constant_name, named, value)
 }
 
 @(require_results)
@@ -118,6 +180,13 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	endian := "little" if description.byte_order == .Little else "big"
 	endian_error := retained_universe_constant(data, "ODIN_ENDIAN_STRING", string_type, exact_string(endian))
 	if endian_error != .None {return endian_error}
+	os_fields, arch_fields, endian_fields := RETAINED_TARGET_OS_FIELDS, RETAINED_TARGET_ARCH_FIELDS, RETAINED_TARGET_ENDIAN_FIELDS
+	target_error := retained_universe_target_enum(data, description, "Odin_OS_Type", "ODIN_OS", description.operating_system, os_fields[:])
+	if target_error != .None {return target_error}
+	target_error = retained_universe_target_enum(data, description, "Odin_Arch_Type", "ODIN_ARCH", description.architecture, arch_fields[:])
+	if target_error != .None {return target_error}
+	target_error = retained_universe_target_enum(data, description, "Odin_Endian_Type", "ODIN_ENDIAN", endian, endian_fields[:])
+	if target_error != .None {return target_error}
 	nil_type, nil_error := retained_untyped_basic(data.artifact, .Nil)
 	if nil_error != .None {return nil_error}
 	_, add_error := retained_universe_add(data, "nil", .Nil, {mode = .Value, type = nil_type})
