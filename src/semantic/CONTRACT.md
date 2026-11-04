@@ -549,6 +549,12 @@ source as needed to interpret the handles; the value owns no storage.
 it is neither a complete declaration nor a checked instance. Consumers must
 not count it as a checked declaration, use it as an ordinary value or type, or
 enter lowering on its evidence. Other modes have zero generic record owner.
+`diverges` is true only on an unchanged, successfully checked call operand
+or transparently parenthesized call operand guaranteed not to return normally.
+Consumers must check the expression's error result, diagnostic state, `No_Value` mode and matching
+provenance, and must not fabricate or alter the operand. False does not prove
+that a call returns. This flag is control-flow evidence only: it does not
+record evaluation, runtime effects, a checked body, lowering or liveness.
 
 `retained_optional_split(checker: Retained_Checker, tree: syntax.Tree, child:
 Retained_Operand) -> (success, failure: Type_ID, error: Error)` returns
@@ -1917,8 +1923,16 @@ Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
 Variadic signatures fail closed before fixed-arity argument matching; their
 slice-shaped last parameter does not authorize an unspread slice argument.
-Diverging signatures also fail closed before argument matching until the call
-site can retain their control-flow effect.
+Diverging signatures with no result symbols use the same fixed-arity argument
+checks; invalid or stale result scopes remain uncovered.
+On successful checking of a resolved callee with no new error diagnostics, a
+diverging signature returns `No_Value` with
+`Retained_Operand.diverges = true`. The same flag is set for a successful
+zero-argument `unreachable` or `intrinsics.trap` builtin call. Unrepresented
+panic entities are not inferred by spelling. Parentheses preserve the flag;
+value-requiring conditional and automatic-cast expressions reject no-value
+children rather than claim divergence. This evidence does not authorize
+removal of a trap or other runtime effect.
 Optional-result signatures fail closed before argument matching until call
 checking can retain and promote their optional operand semantics.
 One positional argument may supply all parameters as a multiple-result tuple;

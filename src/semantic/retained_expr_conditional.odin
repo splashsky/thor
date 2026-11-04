@@ -109,6 +109,7 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		branch.node = chosen
 		operand, branch_error := check_retained_expression(branch, report)
 		if branch_error != .None {return {}, branch_error}
+		if operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
 		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
 		if tuple_error != .None {return {}, tuple_error}
 		if is_tuple {return retained_expr_uncovered(input, report)}

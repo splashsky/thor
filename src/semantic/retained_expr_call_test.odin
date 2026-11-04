@@ -3,10 +3,12 @@ package semantic
 import "../syntax"
 import "../source"
 import "../target"
+import "../diagnostic"
 import "core:testing"
 
+// Reference: m3expr_diverging_calls.
 @(test)
-retained_diverging_call_fails_closed :: proc(t: ^testing.T) {
+retained_diverging_call_records_checked_termination :: proc(t: ^testing.T) {
 	for diverging in ([?]bool{false, true}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -25,14 +27,116 @@ retained_diverging_call_fails_closed :: proc(t: ^testing.T) {
 		testing.expect_value(t, add_error, Error.None)
 		report: Uncovered_Report
 		result, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+		testing.expect_value(t, result.diverges, diverging)
 		if diverging {
-			testing.expect_value(t, error, Error.Uncovered_Construct)
-		} else {
-			testing.expect_value(t, error, Error.None)
-			testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+			integer, _ := retained_typed_basic(f.artifact, .Int)
+			_, add_result_error := artifact_symbol(f.artifact, "unexpected", results, .Variable, integer, false, {})
+			testing.expect_value(t, add_result_error, Error.None)
+			_, stale_error := check_retained_expression(retained_builtin_test_input(&f), &report)
+			testing.expect_value(t, stale_error, Error.Uncovered_Construct)
 		}
 		retained_builtin_test_destroy(&f)
 	}
+}
+
+// Reference: m3expr_diverging_calls.
+@(test)
+retained_builtin_call_records_checked_termination :: proc(t: ^testing.T) {
+	for kind in ([?]Builtin_Kind{.Unreachable, .Intrinsic_Trap}) {
+		for with_argument in ([?]bool{false, true}) {
+			f: Retained_Builtin_Test
+			text := "u(x)" if with_argument else "u()"
+			if !retained_builtin_test_make(t, &f, text, .Identifier) {
+				retained_builtin_test_destroy(&f)
+				return
+			}
+			universe, _ := artifact_scope(f.artifact, 0, .Universe)
+			f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+			testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+			data := (^Retained_Checker_Data)(f.checker)
+			_, binding_error := retained_universe_add(data, "u", .Builtin, {mode = .Builtin, builtin = Builtin_ID(kind)})
+			testing.expect_value(t, binding_error, Error.None)
+			messages: [1]diagnostic.Message
+			text_buffer: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text_buffer[:]}
+			input := retained_builtin_test_input(&f)
+			input.diagnostics = &sink
+			report: Uncovered_Report
+			result, error := check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.diverges, !with_argument)
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid if with_argument else Addressing_Mode.No_Value)
+			testing.expect_value(t, sink.message_count, 1 if with_argument else 0)
+			retained_builtin_test_destroy(&f)
+		}
+	}
+}
+
+@(test)
+retained_wrapped_call_preserves_checked_termination :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	if !retained_builtin_test_make(t, &f, "u()", .Identifier) {
+		retained_builtin_test_destroy(&f)
+		return
+	}
+	defer retained_builtin_test_destroy(&f)
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+	_, binding_error := retained_universe_add((^Retained_Checker_Data)(f.checker), "u", .Builtin, {
+		mode = .Builtin, builtin = Builtin_ID(Builtin_Kind.Unreachable),
+	})
+	testing.expect_value(t, binding_error, Error.None)
+	snapshot, source_error := source.create_snapshot(2, "input", "(u())", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Open_Paren, span = {2, 0, 1}}, {kind = .Identifier, span = {2, 1, 2}},
+		{kind = .Open_Paren, span = {2, 2, 3}}, {kind = .Close_Paren, span = {2, 3, 4}},
+		{kind = .Close_Paren, span = {2, 4, 5}}, {kind = .EOF, span = {2, 5, 5}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {2, 0, 5}, tokens = {0, 6}},
+		{kind = .Parenthesized_Expression, parent = 1, span = {2, 0, 5}, tokens = {0, 5}},
+		{kind = .Call_Expression, parent = 2, span = {2, 1, 4}, tokens = {1, 4}},
+		{kind = .Identifier_Expression, parent = 3, span = {2, 1, 2}, tokens = {1, 2}},
+		{kind = .Argument_List, parent = 3, span = {2, 2, 4}, tokens = {2, 4}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	input := retained_builtin_test_input(&f)
+	input.tree, input.snapshot = tree, snapshot
+	report: Uncovered_Report
+	result, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+	testing.expect_value(t, result.diverges, true)
+	callee_snapshot, callee_source_error := source.create_snapshot(3, "input", "(u)()", context.allocator)
+	if !testing.expect_value(t, callee_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&callee_snapshot)
+	callee_tokens := [?]syntax.Token{
+		{kind = .Open_Paren, span = {3, 0, 1}}, {kind = .Identifier, span = {3, 1, 2}},
+		{kind = .Close_Paren, span = {3, 2, 3}}, {kind = .Open_Paren, span = {3, 3, 4}},
+		{kind = .Close_Paren, span = {3, 4, 5}}, {kind = .EOF, span = {3, 5, 5}},
+	}
+	callee_nodes := [?]syntax.Node{
+		{kind = .File, span = {3, 0, 5}, tokens = {0, 6}},
+		{kind = .Call_Expression, parent = 1, span = {3, 0, 5}, tokens = {0, 5}},
+		{kind = .Parenthesized_Expression, parent = 2, span = {3, 0, 3}, tokens = {0, 3}},
+		{kind = .Identifier_Expression, parent = 3, span = {3, 1, 2}, tokens = {1, 2}},
+		{kind = .Argument_List, parent = 2, span = {3, 3, 5}, tokens = {3, 5}},
+	}
+	callee_tree, callee_tree_error := syntax.create_tree(callee_snapshot, callee_tokens[:], callee_nodes[:], context.allocator)
+	if !testing.expect_value(t, callee_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&callee_tree)
+	input.tree, input.snapshot = callee_tree, callee_snapshot
+	result, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+	testing.expect_value(t, result.diverges, true)
 }
 
 @(test)

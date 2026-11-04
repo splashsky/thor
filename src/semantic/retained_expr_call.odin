@@ -4,9 +4,23 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int) -> bool {
+	if input.diagnostics == nil {return true}
+	for finding in input.diagnostics.messages[start:input.diagnostics.message_count] {
+		if finding.severity == .Error {return false}
+	}
+	return true
+}
+
+@(private="package")
 retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
+	diagnostic_start := 0
+	if input.diagnostics != nil {
+		diagnostic_start = input.diagnostics.message_count
+		if diagnostic_start < 0 || diagnostic_start > len(input.diagnostics.messages) {return {}, .Invalid_Value}
+	}
 	callee_id, callee_error := syntax.first_child(input.tree, input.node)
 	if callee_error != .None || callee_id == 0 {return {}, .Invalid_Value}
 	args_id, args_error := syntax.next_sibling(input.tree, callee_id)
@@ -63,7 +77,14 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if callee_error := retained_check_builtin_callee(input, report, callee, args_id); callee_error != .None {
 			return {}, callee_error
 		}
-		return retained_check_builtin_after_callee(input, callee.builtin, report)
+		result, builtin_error := retained_check_builtin_after_callee(input, callee.builtin, report)
+		if builtin_error != .None {return {}, builtin_error}
+		if result.mode == .No_Value &&
+		   (callee.builtin == Builtin_ID(Builtin_Kind.Unreachable) || callee.builtin == Builtin_ID(Builtin_Kind.Intrinsic_Trap)) &&
+		   retained_call_diagnostics_clean(input, diagnostic_start) {
+			result.diverges = true
+		}
+		return result, .None
 	}
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
 		return retained_expr_uncovered(input, report)
@@ -73,12 +94,16 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic ||
-	   info.retained_proc_diverging || info.retained_proc_optional {
+	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic || info.retained_proc_optional {
 		return retained_expr_uncovered(input, report)
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
+	if info.retained_proc_diverging {
+		for symbol in artifact.symbols {
+			if symbol.scope == info.results {return retained_expr_uncovered(input, report)}
+		}
+	}
 	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)
 	if !convention_ok {return {}, .Invalid_Value}
 	if convention == "" {
@@ -114,7 +139,13 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			return retained_empty_call_missing(input, report, info.params, node)
 		}
 		if count == 1 && parameter_count > 1 {
-			return retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)
+			result, tuple_error := retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)
+			if tuple_error != .None {return {}, tuple_error}
+			if info.retained_proc_diverging && result.mode == .No_Value &&
+			   retained_call_diagnostics_clean(input, diagnostic_start) {
+				result.diverges = true
+			}
+			return result, .None
 		}
 		return retained_expr_uncovered(input, report)
 	}
@@ -209,7 +240,11 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	result_type, result_error := procedure_result_type(checker.artifact, callee.type)
 	if result_error != .None {return {}, result_error}
 	if result_type == 0 {
-		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+		return {
+			mode = .No_Value, provenance = {input.node, node.span},
+			diverges = info.retained_proc_diverging && retained_call_diagnostics_clean(input, diagnostic_start),
+		}, .None
 	}
+	if info.retained_proc_diverging {return retained_expr_uncovered(input, report)}
 	return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }

@@ -13,7 +13,7 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		{true, false, false, true, false, false},
 		{false, true, false, false, false, false},
 		{true, true, true, false, false, false},
-		{true, false, false, false, true, false},
+		{true, false, false, true, true, false},
 		{true, true, false, false, false, true},
 	}) {
 		f: Retained_Builtin_Test
@@ -89,6 +89,7 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		if example.covered {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, value.mode, Addressing_Mode.Value if example.result else Addressing_Mode.No_Value)
+			testing.expect_value(t, value.diverges, example.diverging)
 			if example.result {testing.expect_value(t, value.type, integer)}
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)

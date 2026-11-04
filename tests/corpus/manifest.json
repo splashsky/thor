@@ -60174,6 +60174,14 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_diverging_calls",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_diverging_calls",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_slice_bounds",
       "category": "expression_rejection",
       "path": "cases/m3expr_slice_bounds",
