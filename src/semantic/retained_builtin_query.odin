@@ -69,6 +69,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul)
@@ -124,9 +125,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_add(input, id, report, node, first)
 	}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) {
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
-		return retained_builtin_simd_lanes_ne(input, id, report, node, first)
+		return retained_builtin_simd_binary(input, id, report, node, first, id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne))
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}

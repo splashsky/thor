@@ -1363,6 +1363,9 @@ element widths and unrepresented diagnostics fail closed.
 The retained `simd_reduce_or` intrinsic returns the original element type,
 including distinct identity, for represented SIMD boolean and integer values.
 Other element types, argument forms and unrepresented diagnostics fail closed.
+The retained `simd_bit_xor` intrinsic returns the original SIMD type for
+matching boolean or integer vector operands. Other operands, scalar
+broadcasts and unrepresented diagnostics fail closed.
 The retained `unaligned_load` and `unaligned_store` intrinsics require an
 ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and

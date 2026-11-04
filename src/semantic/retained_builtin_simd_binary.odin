@@ -4,7 +4,7 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_simd_lanes_ne :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+retained_builtin_simd_binary :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, mask: bool) -> (Retained_Operand, Error) {
 	second, second_error := syntax.next_sibling(input.tree, first)
 	if second_error != .None || second == 0 {return {}, .Invalid_Value}
 	nested := input
@@ -41,8 +41,11 @@ retained_builtin_simd_lanes_ne :: proc(input: Retained_Check_Input, id: Builtin_
 	class, class_error := retained_value_class(data.artifact, vector.elem_a)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
-	if class != .Bool && class != .Integer && class != .Float {
+	if class != .Bool && class != .Integer && (!mask || class != .Float) {
 		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if !mask {
+		return Retained_Operand{mode = .Value, type = x.type, provenance = {input.node, node.span}}, .None
 	}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	size, _, size_error := type_extent(data.artifact, vector.elem_a, input.description)
