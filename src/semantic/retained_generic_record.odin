@@ -186,12 +186,23 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	if !created {
 		state, state_error := retained_generic_instance_state(data.artifact, instance)
 		if state_error != .None {return {}, true, state_error}
-		if state == .Resolving {return {}, true, retained_uncovered_node(input, report)}
+		if state == .Resolving {
+			call_node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return {}, true, .Invalid_Value}
+			if dependency_error := retained_reference_dependency(input, record.owner, callee_node.span); dependency_error != .None {
+				return {}, true, dependency_error
+			}
+			return {mode = .Type, type = instance, provenance = {input.node, call_node.span}}, true, .None
+		}
 		if state == .Incomplete {
 			if resume_error := retained_generic_instance_resume(data.artifact, instance); resume_error != .None {
 				return {}, true, resume_error
 			}
 		} else {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, true, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, instance, &path, 0) {return {}, true, retained_uncovered_node(input, report)}
 			call_node, node_error := syntax.node(input.tree, input.node)
 			if node_error != .None {return {}, true, .Invalid_Value}
 			if dependency_error := retained_reference_dependency(input, record.owner, callee_node.span); dependency_error != .None {

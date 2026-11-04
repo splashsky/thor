@@ -810,6 +810,30 @@
       "diagnostic_contains": "'typeid_of' has been disallowed"
     },
     {
+      "id": "m3generics_union_recursive",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_union_recursive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3generics_record_mutual_recursive",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_mutual_recursive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3generics_record_recursive",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_recursive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3generics_record_where_false",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_record_where_false",

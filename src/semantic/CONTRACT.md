@@ -4508,7 +4508,12 @@ integer constants for integer parameters.
 Other shapes, recursive or incomplete type arguments, and argument mismatches
 remain uncovered. The operation checks and constructs the fields for each new
 instance, returns the artifact-owned nominal type on success, and reuses an
-equal completed key. In-progress instances never count as completed calls.
+equal completed key only when its referenced retained types are proven complete.
+During reentrant field resolution an in-progress key supplies its reserved
+nominal handle for enclosing type construction; it does not prove a completed
+call or valid layout. Indirect recursive layouts can complete, while unresolved
+value cycles remain uncovered. A dependent completed during an unsuccessful
+outer attempt cannot be reused until its referenced types are proven.
 It borrows the syntax trees and snapshots for the call, stores no source
 references in the artifact, and otherwise follows the allocation and failure
 rules of the instance identity seam. It does not prove a procedure body,

@@ -1291,8 +1291,14 @@ callee parentheses. Type arguments and parenthesized definitions use the
 ordinary type and declaration-shape resolvers. Each new instance checks its field
 types in a scope binding typed scalar arguments or their completed aliases or
 distinct types. Unsupported headers, fields, argument forms and in-progress
-recursive calls remain uncovered. Integer constant parameters are checked and
-converted to their declared type before keying the instance; their checker-owned
+recursive value layouts remain uncovered. A resolving key may supply its
+reserved handle during field construction, allowing self and mutual pointer
+recursion (`m3generics_record_recursive`,
+`m3generics_record_mutual_recursive`, and `m3generics_union_recursive`).
+Completed keys are reused only after
+their referenced retained types are proven; this prevents a dependent completed
+inside a later-failed outer attempt from escaping as valid. Integer constant
+parameters are checked and converted to their declared type before keying the instance; their checker-owned
 synthetic bindings can be used in field types such as `[N]T`. Equal converted
 values reuse the instance independently of argument spelling. A new record
 instance checks each `where` expression in source order after binding and before
