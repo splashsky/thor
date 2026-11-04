@@ -202,7 +202,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	for part != 0 {
 		info, info_error := retained_proc_part_type(definition, part, false, report)
 		if info_error != .None {return {}, true, info_error}
-		if info.any_int || info.c_vararg || info.using_param {
+		if info.c_vararg || info.using_param {
 			return {}, true, .Uncovered_Construct
 		}
 		if info.variadic {
@@ -240,6 +240,11 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		}
 		polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(definition, info.type_node)
 		if polymorphic_error != .None {return {}, true, polymorphic_error}
+		if info.any_int {
+			valid, valid_error := retained_generic_concrete_any_int(definition, info.type_node, bindings[:count])
+			if valid_error != .None {return {}, true, valid_error}
+			if !valid {return {}, true, .Uncovered_Construct}
+		}
 		for _ in 0..<names {
 			value_parameter := false
 			value_name := ""

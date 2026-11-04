@@ -2040,6 +2040,14 @@ passed.
 
 ## Generics
 
+Generic call preparation accepts independently resolved integer `#any_int`
+parameters and delegates conversion to ordinary calls. It does not treat a
+polymorphic type name as a concrete declaration-scope type. Instance bodies
+remain fail-closed if universe lookup is unverified. Reference case
+`m3generics_any_int_concrete` passed
+(`artifacts\corpus\20261104T134346Z-068b3bff`); the distinct production
+candidate failed (`artifacts\corpus\20261104T134756Z-cb67239c`).
+
 `where` conditions can read typed integer value arguments; false-condition
 definitions include the reference's type and exact constant spelling. The
 reference passed `m3generics_value_where` and `m3generics_value_where_false`

@@ -5582,6 +5582,11 @@ false-condition definitions. Positional or named calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;
 signature preparation checks that default after earlier arguments establish
 the necessary bindings. Other omitted generic defaults remain uncovered.
+An independently resolved integer parameter marked `#any_int` can accompany
+a generic parameter; the ordinary call checker applies its conversion rule.
+A type name bound by the same polymorphic signature is not independently
+resolved. Instance body checking still fails closed when declaration-scope
+lookup cannot be authenticated.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.
