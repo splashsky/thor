@@ -10,11 +10,21 @@ Retained_Generic_Instance_State :: enum {
 }
 
 @(private="package")
+Retained_Generic_Instance_Kind :: enum {
+	Record,
+	Procedure,
+}
+
+@(private="package")
+Retained_Generic_Procedure_Instance_ID :: distinct u32
+
+@(private="package")
 Retained_Generic_Instance :: struct {
 	owner: Symbol_ID,
 	type: Type_ID,
 	first, count: u32,
 	state: Retained_Generic_Instance_State,
+	kind: Retained_Generic_Instance_Kind,
 }
 
 @(private="package")
@@ -54,6 +64,22 @@ retained_generic_exact :: proc(data: ^Artifact_Data, argument: Retained_Generic_
 
 @(private="package", require_results)
 retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symbol_ID, arguments: []Retained_Operand, scratch: mem.Allocator) -> (instance: Type_ID, created: bool, error: Error) {
+	index: int
+	index, created, error = retained_generic_key_reserve(checker, owner, arguments, scratch, .Record)
+	if error != .None {return 0, false, error}
+	data := (^Artifact_Data)((^Retained_Checker_Data)(checker).artifact)
+	return data.generic_instances[index].type, created, .None
+}
+
+@(private="package", require_results)
+retained_generic_procedure_reserve :: proc(checker: Retained_Checker, owner: Symbol_ID, arguments: []Retained_Operand, scratch: mem.Allocator) -> (Retained_Generic_Procedure_Instance_ID, bool, Error) {
+	index, created, error := retained_generic_key_reserve(checker, owner, arguments, scratch, .Procedure)
+	if error != .None {return 0, false, error}
+	return Retained_Generic_Procedure_Instance_ID(index + 1), created, .None
+}
+
+@(private="package", require_results)
+retained_generic_key_reserve :: proc(checker: Retained_Checker, owner: Symbol_ID, arguments: []Retained_Operand, scratch: mem.Allocator, kind: Retained_Generic_Instance_Kind) -> (index: int, created: bool, error: Error) {
 	if checker == nil {return 0, false, .Invalid_Value}
 	if scratch.procedure == nil {return 0, false, .Invalid_Allocator}
 	checker_data := (^Retained_Checker_Data)(checker)
@@ -61,7 +87,11 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 	if artifact_error != .None {return 0, false, artifact_error}
 	if owner == 0 || u64(owner) > u64(len(data.symbols)) {return 0, false, .Invalid_Symbol}
 	owner_kind := data.symbols[int(owner) - 1].kind
-	if owner_kind != .Constant && owner_kind != .Type_Name {return 0, false, .Invalid_Kind}
+	if kind == .Record {
+		if owner_kind != .Constant && owner_kind != .Type_Name {return 0, false, .Invalid_Kind}
+	} else if kind == .Procedure {
+		if owner_kind != .Procedure {return 0, false, .Invalid_Kind}
+	} else {return 0, false, .Invalid_Kind}
 	text_size := 0
 	for argument in arguments {
 		if argument.type == 0 || u64(argument.type) > u64(len(data.types)) {return 0, false, .Invalid_Type}
@@ -88,8 +118,8 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 			text_size += len(part.text)
 		}
 	}
-	for record in data.generic_instances {
-		if record.owner != owner || u64(record.count) != u64(len(arguments)) {continue}
+	for record, record_index in data.generic_instances {
+		if record.kind != kind || record.owner != owner || u64(record.count) != u64(len(arguments)) {continue}
 		if u64(record.first) + u64(record.count) > u64(len(data.generic_arguments)) {
 			return 0, false, .Dangling_Reference
 		}
@@ -97,7 +127,13 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 		for argument, i in arguments {
 			stored := data.generic_arguments[int(record.first) + i]
 			if stored.mode != argument.mode {matches = false; break}
-			same_type, type_error := types_equal(checker_data.artifact, stored.type, argument.type)
+			same_type: bool
+			type_error: Error
+			if kind == .Procedure {
+				same_type, type_error = retained_generic_unique_type_equal(checker_data.artifact, stored.type, argument.type)
+			} else {
+				same_type, type_error = types_equal(checker_data.artifact, stored.type, argument.type)
+			}
 			if type_error != .None {return 0, false, type_error}
 			if !same_type {matches = false; break}
 			if argument.mode == .Constant {
@@ -110,13 +146,13 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 				if !same_value {matches = false; break}
 			}
 		}
-		if matches {return record.type, false, .None}
+		if matches {return record_index, false, .None}
 	}
 	if len(arguments) > max(int) - len(data.generic_arguments) ||
 	   text_size > max(int) - len(data.pool) ||
 	   u64(len(data.generic_arguments)) + u64(len(arguments)) > u64(max(u32)) ||
 	   u64(len(data.pool)) + u64(text_size) > u64(max(u32)) ||
-	   len(data.generic_instances) == max(int) {
+	   len(data.generic_instances) == max(int) || u64(len(data.generic_instances)) >= u64(max(u32)) {
 		return 0, false, .Too_Large
 	}
 	if data.generic_instances == nil {
@@ -134,8 +170,11 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 	   reserve(&data.pool, len(data.pool) + text_size) != nil {
 		return 0, false, .Allocation_Failed
 	}
-	instance, error = artifact_reserve_named(checker_data.artifact)
-	if error != .None {return 0, false, error}
+	instance := Type_ID(0)
+	if kind == .Record {
+		instance, error = artifact_reserve_named(checker_data.artifact)
+		if error != .None {return 0, false, error}
+	}
 	first := u32(len(data.generic_arguments))
 	for argument in arguments {
 		stored := Retained_Generic_Argument{mode = argument.mode, type = argument.type}
@@ -155,9 +194,9 @@ retained_generic_instance_reserve :: proc(checker: Retained_Checker, owner: Symb
 		append(&data.generic_arguments, stored)
 	}
 	append(&data.generic_instances, Retained_Generic_Instance{
-		owner = owner, type = instance, first = first, count = u32(len(arguments)), state = .Resolving,
+		owner = owner, type = instance, first = first, count = u32(len(arguments)), state = .Resolving, kind = kind,
 	})
-	return instance, true, .None
+	return len(data.generic_instances) - 1, true, .None
 }
 
 @(private="package", require_results)
@@ -166,7 +205,7 @@ retained_generic_instance_state :: proc(artifact: Artifact, instance: Type_ID) -
 	if error != .None {return {}, error}
 	if instance == 0 || u64(instance) > u64(len(data.types)) {return {}, .Invalid_Type}
 	for record in data.generic_instances {
-		if record.type == instance {return record.state, .None}
+		if record.kind == .Record && record.type == instance {return record.state, .None}
 	}
 	return {}, .Unresolved
 }
@@ -177,7 +216,7 @@ retained_generic_instance_transition :: proc(artifact: Artifact, instance: Type_
 	if error != .None {return error}
 	if instance == 0 || u64(instance) > u64(len(data.types)) {return .Invalid_Type}
 	for &record in data.generic_instances {
-		if record.type != instance {continue}
+		if record.kind != .Record || record.type != instance {continue}
 		if record.state != from || data.types[int(instance) - 1].elem_a != 0 {return .Invalid_Value}
 		record.state = to
 		return .None
@@ -203,7 +242,7 @@ retained_generic_instance_complete :: proc(artifact: Artifact, instance, base: T
 	   base == 0 || u64(base) > u64(len(data.types)) {return .Invalid_Type}
 	if data.types[int(base) - 1].kind != .Struct && data.types[int(base) - 1].kind != .Union {return .Invalid_Kind}
 	for &record in data.generic_instances {
-		if record.type != instance {continue}
+		if record.kind != .Record || record.type != instance {continue}
 		if record.state != .Resolving {return .Invalid_Value}
 		if complete_error := artifact_complete_named(artifact, instance, base); complete_error != .None {
 			return complete_error
@@ -215,6 +254,55 @@ retained_generic_instance_complete :: proc(artifact: Artifact, instance, base: T
 }
 
 @(private="package", require_results)
+retained_generic_procedure_state :: proc(artifact: Artifact, instance: Retained_Generic_Procedure_Instance_ID) -> (Retained_Generic_Instance_State, Type_ID, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return {}, 0, error}
+	if instance == 0 || u64(instance) > u64(len(data.generic_instances)) {return {}, 0, .Invalid_Value}
+	record := data.generic_instances[int(instance) - 1]
+	if record.kind != .Procedure {return {}, 0, .Invalid_Kind}
+	return record.state, record.type, .None
+}
+
+@(private="package", require_results)
+retained_generic_procedure_transition :: proc(artifact: Artifact, instance: Retained_Generic_Procedure_Instance_ID, from, to: Retained_Generic_Instance_State) -> Error {
+	data, error := artifact_writable(artifact)
+	if error != .None {return error}
+	if instance == 0 || u64(instance) > u64(len(data.generic_instances)) {return .Invalid_Value}
+	record := &data.generic_instances[int(instance) - 1]
+	if record.kind != .Procedure {return .Invalid_Kind}
+	if record.state != from || record.type != 0 {return .Invalid_Value}
+	record.state = to
+	return .None
+}
+
+@(private="package", require_results)
+retained_generic_procedure_suspend :: proc(artifact: Artifact, instance: Retained_Generic_Procedure_Instance_ID) -> Error {
+	return retained_generic_procedure_transition(artifact, instance, .Resolving, .Incomplete)
+}
+
+@(private="package", require_results)
+retained_generic_procedure_resume :: proc(artifact: Artifact, instance: Retained_Generic_Procedure_Instance_ID) -> Error {
+	return retained_generic_procedure_transition(artifact, instance, .Incomplete, .Resolving)
+}
+
+@(private="package", require_results)
+retained_generic_procedure_complete :: proc(artifact: Artifact, instance: Retained_Generic_Procedure_Instance_ID, signature: Type_ID) -> Error {
+	data, error := artifact_writable(artifact)
+	if error != .None {return error}
+	if instance == 0 || u64(instance) > u64(len(data.generic_instances)) {return .Invalid_Value}
+	if signature == 0 || u64(signature) > u64(len(data.types)) {return .Invalid_Type}
+	if data.types[int(signature) - 1].kind != .Proc || !data.types[int(signature) - 1].retained_proc {
+		return .Invalid_Kind
+	}
+	record := &data.generic_instances[int(instance) - 1]
+	if record.kind != .Procedure {return .Invalid_Kind}
+	if record.state != .Resolving || record.type != 0 {return .Invalid_Value}
+	record.type = signature
+	record.state = .Complete
+	return .None
+}
+
+@(private="package", require_results)
 retained_generic_validate_instances :: proc(data: ^Artifact_Data) -> Error {
 	for record in data.generic_instances {
 		if record.owner == 0 || u64(record.owner) > u64(len(data.symbols)) ||
@@ -222,8 +310,16 @@ retained_generic_validate_instances :: proc(data: ^Artifact_Data) -> Error {
 		   u64(record.first) + u64(record.count) > u64(len(data.generic_arguments)) {
 			return .Dangling_Reference
 		}
-		if !is_reserved_named(data, record.type) || record.state != .Complete ||
-		   data.types[int(record.type) - 1].elem_a == 0 {return .Invalid_Value}
+		if record.state != .Complete {return .Invalid_Value}
+		switch record.kind {
+		case .Record:
+			if !is_reserved_named(data, record.type) ||
+			   data.types[int(record.type) - 1].elem_a == 0 {return .Invalid_Value}
+		case .Procedure:
+			if data.symbols[int(record.owner) - 1].kind != .Procedure ||
+			   data.types[int(record.type) - 1].kind != .Proc ||
+			   !data.types[int(record.type) - 1].retained_proc {return .Invalid_Value}
+		}
 		for argument in data.generic_arguments[int(record.first):int(record.first) + int(record.count)] {
 			if argument.type == 0 || u64(argument.type) > u64(len(data.types)) {return .Dangling_Reference}
 			if argument.mode == .Constant {

@@ -1255,13 +1255,31 @@ fields. Constant true conditions permit the instance; false, nonconstant, or
 unsupported conditions remain uncovered until their complete reference
 diagnostics can be produced.
 
+Procedure-instance keys now share the artifact-owned argument storage but use
+separate instance IDs, not nominal type IDs. Completion stores a retained
+signature only after the caller has checked the instance. Argument types are
+compared with nested procedure tuple names, as demonstrated by the distinct
+`apply` specializations in `m3generics_procedure_value_identity`; unsupported
+type-name comparisons fail closed. The caller must also prove the finalized
+signature's tuple-name and procedure-property identity before reuse;
+key equality alone is not proof of body validity or emitted address identity.
+
 The pinned reference distinguishes `T: typeid` from `T: (typeid)` in a record
 parameter list: the former accepts `Box(i32)` as a type parameter, while the
 latter treats the parameter as a constant and rejects that argument with
-`Expected a constant value for this polymorphic type argument`. Conversely,
+`Expected a constant value for this polymorphic type argument`; the regression is
+`m3generics_parenthesized_typeid`. This reference-proven exception applies to
+record parameter classification only. Conversely,
 `(Box)((i32))` and `Box(i32)` are equivalent calls. The current parameter
 classification preserves that reference distinction; it does not treat the
 uncovered constant-parameter case as a checked rejection.
+
+In `m3generics_procedure_value_identity`, the pinned reference assigns a nil
+procedure value when `identity` is parenthesized before assignment to
+`proc(int) -> int`. Direct assignments produce a callable value and compare
+equal. The fixture checks the nil value without calling it.
+It does not justify syntax-based coverage gates or equating specialization keys
+with emitted procedure addresses.
 
 The current artifact publication gate rejects retained-only type kinds and
 retained-marked aggregates. A key table containing such an instance therefore

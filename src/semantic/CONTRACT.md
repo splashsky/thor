@@ -4290,6 +4290,32 @@ the previously recorded prefix valid. No I/O occurs, cancellation is between
 calls, and results are deterministic for the same ordered inputs and artifact
 state.
 
+The package-private `retained_generic_procedure_reserve(checker, owner,
+arguments, scratch)` uses the same copied argument-key rules for a collected
+procedure owner but returns an artifact-scoped
+`Retained_Generic_Procedure_Instance_ID`, not a nominal type. The key must
+include every resolved type and converted constant that can affect the
+specialization. Type comparison also includes procedure parameter and result
+tuple names recursively; when this cannot be proven it returns
+`Uncovered_Construct` instead of reusing an instance. The caller must
+additionally establish that the substituted signature and the reference's
+tuple-name and procedure-property identity agree before reusing a checked body
+or generated procedure. `retained_generic_unique_type_equal(artifact, left,
+right)` supplies that name-aware proof for supported retained types, returning
+`Uncovered_Construct` when it cannot. Procedure
+value conversion and emitted addresses are not determined by this key.
+`retained_generic_procedure_state` returns the state and, only after completion,
+the retained procedure signature. `retained_generic_procedure_suspend` and
+`retained_generic_procedure_resume` implement the same retry transitions as
+record instances. `retained_generic_procedure_complete` stores a retained
+procedure signature once; its caller must already have checked the instance's
+constraints, body, and diagnostics. Reserving or storing a signature is not
+itself evidence that those obligations were checked. Procedure keys and their
+states are copied by artifact forks and outlive checker storage; operations use
+the allocation, borrowing, error, exclusivity, and cancellation rules above.
+Publication continues to reject retained-only signatures through the existing
+type-validation gate.
+
 The package-private `retained_generic_record_call(input, report, callee,
 callee_id, args_id)` consumes a semantically resolved `Generic_Record` callee.
 The operand is produced by declaration resolution only after checking a

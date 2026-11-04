@@ -194,6 +194,15 @@
       "diagnostic_contains": "'typeid_of' has been disallowed"
     },
     {
+      "id": "m3generics_procedure_value_identity",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_procedure_value_identity",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3generics_record_where",
       "category": "polymorphic_records",
       "path": "cases/m3generics_record_where",
