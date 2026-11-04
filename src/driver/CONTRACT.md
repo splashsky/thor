@@ -172,6 +172,8 @@ group and individual vet flags, warning promotion, recognized positive
 decimal, hexadecimal and decimal-exponent error limits, no-RTTI, and recognized
 integer-division modes to graph loading and semantic checking. It prefixes
 authenticated thread-count warnings to any completed source diagnostic stream.
+The selected Windows amd64 target does not accept a standalone no-RTTI flag;
+the harness leaves that selection uncovered rather than forwarding it.
 The harness validates the selected error-position environment before flag
 overrides and forwards the default or Unix style to universe metadata. It
 does not publish completed non-JSON diagnostics under Unix style until their

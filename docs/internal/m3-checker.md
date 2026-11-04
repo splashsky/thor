@@ -2485,3 +2485,12 @@ whole-program coverage. The normalized argument and legal declaration cases,
 plus three existing assembly cases, pass reference checking (5/5,
 `artifacts\corpus\20261104T112727Z-97b1dd46`). The distinct production
 comparison remains 0/5 (`artifacts\corpus\20261104T112725Z-b7d2939e`).
+
+On the selected Windows amd64 target, standalone `-no-rtti` is rejected by
+reference target initialization before source parsing. The harness therefore
+leaves this configuration uncovered instead of treating its source findings
+as authoritative. The regression passes the reference (1/1,
+`artifacts\corpus\20261104T113013Z-37e757f6`); the distinct production
+comparison is 0/1 (`artifacts\corpus\20261104T113012Z-fddec7ac`). The
+development sample in `build\m3compose-checkpoint-sample` confirms the
+rejection remains a `Checking_Options` stop, not a covered source error.

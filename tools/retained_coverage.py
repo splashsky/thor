@@ -192,6 +192,9 @@ def checking_options(flags: list[str], target_os: str | None = None,
             vet.add("unused-procedures")
         else:
             unsupported.append(unused_procedures_flag)
+    if "-no-rtti" in enabled and target_os == "windows" and target_arch == "amd64":
+        enabled.remove("-no-rtti")
+        unsupported.append("-no-rtti")
     bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
     bits += "1" if "-no-rtti" in enabled else "0"

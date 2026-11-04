@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3compose_no_rtti_windows_reject",
+      "category": "command_line",
+      "path": "cases/m3compose_parse_suppresses_held",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-json-errors"],
+      "diagnostic_contains": "-no-rtti is only allowed on freestanding targets or '-bedrock'"
+    },
+    {
       "id": "m3compose_asm_group_declaration",
       "category": "asm_boundary",
       "path": "cases/m3compose_asm_group_declaration",

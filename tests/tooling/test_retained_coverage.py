@@ -92,6 +92,8 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
         self.assertEqual((bits[17:22], unsupported), ("10100", []))
+        bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti"], "windows", "amd64")
+        self.assertEqual((bits[17], unsupported), ("0", ["-no-rtti"]))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"])
         self.assertEqual(unsupported, ["-integer-division-by-zero:zero"])
