@@ -1,6 +1,44 @@
 {
   "cases": [
     {
+      "id": "m3directive_hash",
+      "category": "basic_directives",
+      "path": "cases/m3directive_hash",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_hash_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_hash_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_hash_error",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_hash_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#hash' expects 2 argument, got 0",
+      "diagnostic_position": {"offset": 38, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_hash_error_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_hash_error_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#hash' expects 2 argument, got 0",
+      "diagnostic_position": {"offset": 39, "line": 3, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_universe_optimization",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_optimization",

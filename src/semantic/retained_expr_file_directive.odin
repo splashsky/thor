@@ -74,12 +74,20 @@ retained_file_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if name == "load" {
 		return retained_file_load(input, report, node, arguments, operand)
 	}
-	if name == "load_hash" {
+	if name == "load_hash" || name == "hash" {
 		second, second_error := syntax.next_sibling(input.tree, first)
 		if second_error != .None || second == 0 {return {}, .Invalid_Value}
-		_, second_valid, check_error := retained_file_string_argument(input, report, second, name, operand.type)
+		algorithm, second_valid, check_error := retained_file_string_argument(input, report, second, name, operand.type)
 		if check_error != .None {return {}, check_error}
 		if !second_valid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+		if name == "hash" {
+			data := (^Retained_Checker_Data)(input.checker)
+			bytes := data.values[int(operand.exact)-1].value.string_value
+			kind := data.values[int(algorithm.exact)-1].value.string_value
+			value, known := retained_hash_bytes(bytes, kind)
+			if !known {return retained_expr_uncovered(input, report)}
+			return retained_builtin_integer(input, node, value)
+		}
 	}
 	return retained_expr_uncovered(input, report)
 }

@@ -98,8 +98,8 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		}
 		directive := view.text[int(name.span.start):int(name.span.end)]
 		if directive == "config" || directive == "defined" || directive == "assert" ||
-		   directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" {
-			minimum := u64(2) if directive == "config" || directive == "load_hash" else u64(1)
+		   directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" || directive == "hash" {
+			minimum := u64(2) if directive == "config" || directive == "load_hash" || directive == "hash" else u64(1)
 			maximum := u64(2) if directive == "assert" || directive == "load" else minimum
 			handled, operand, arity_error := retained_directive_arity(input, report, node, args_id, directive, minimum, maximum)
 			if handled || arity_error != .None {return operand, arity_error}
@@ -113,7 +113,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if directive == "assert" {
 			return retained_expr_assert(input, args_id, report)
 		}
-		if directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" {
+		if directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" || directive == "hash" {
 			return retained_file_directive(input, report, node, args_id, directive)
 		}
 		return retained_expr_uncovered(input, report)

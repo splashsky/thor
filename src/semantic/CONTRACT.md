@@ -2136,7 +2136,7 @@ Call dispatch routes a direct `#config` directive by its parsed name to
 `#defined`, and `#assert`, it diagnoses incorrect argument counts at the call.
 For `#assert`, the first argument is checked before the arity diagnostic when
 present; uncovered checking or unproven error recovery fails closed. A missing
-sink fails closed. `#load`, `#load_hash`, `#load_directory` and `#exists`
+sink fails closed. `#load`, `#load_hash`, `#load_directory`, `#exists` and `#hash`
 diagnose wrong argument counts without checking operands. Their finding points
 at the first argument, or at the closing parenthesis when there is no argument;
 `#exists` always points at the closing parenthesis. Other semantics of these
@@ -2154,6 +2154,12 @@ nonconstant value or non-string constant is diagnosed at the argument when the
 reference type spelling is known. The latter `#load_hash` diagnostic uses the
 path operand's type spelling, as observed from the selected reference.
 Other operand kinds and unsupported exact string representations fail closed.
+`#hash` performs the same ordered constant-string checks as `#load_hash`.
+For `adler32`, `crc32`, `fnv32`, `fnv32a`, `fnv64` and `fnv64a`, it returns
+the reference-compatible unsigned hash as an untyped exact integer. Other
+algorithm names remain uncovered. Hashing uses the exact input bytes, borrows
+the checker-owned operands for the call, allocates only its result, and is
+cancellable between calls.
 With a known file-reader result, `#exists` returns an untyped constant boolean:
 true for `Found`, false for `Not_Found` or `Permission`. Invalid or unsupported
 path-resolution evidence remains uncovered.

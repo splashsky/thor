@@ -38,12 +38,12 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if minimum == 1 {
 			at += copy(buffer[at:], "1 argument, got ")
 		} else {
-			at += copy(buffer[at:], "2 argument, got " if name == "load_hash" else "2 arguments, got ")
+			at += copy(buffer[at:], "2 argument, got " if name == "load_hash" || name == "hash" else "2 arguments, got ")
 		}
 	}
 	at += copy(buffer[at:], number)
 	primary := node.span
-	if name == "load" || name == "load_hash" || name == "load_directory" || name == "exists" {
+	if name == "load" || name == "load_hash" || name == "load_directory" || name == "exists" || name == "hash" {
 		if first != 0 && name != "exists" {
 			argument, argument_error := syntax.node(input.tree, first)
 			if argument_error != .None {return false, {}, .Invalid_Value}
