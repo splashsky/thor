@@ -1190,8 +1190,11 @@ prepared signature; it does not by itself authorize nonempty signature handles
 or prove unrepresented parameter `using` edges.
 The terminating-statement analysis covers final
 returns, blocks, both arms of conditionals, unconditional loops without
-unproven exits, and default switches with terminating cases. Calls and unresolved
-exits fail closed. A proven fallthrough reports the missing-return finding.
+unproven exits, and default switches with terminating cases. Successfully checked
+diverging no-value calls contribute termination evidence and report the
+unreachable-statement finding if executable statements follow. A defer never
+inherits its child's divergence. Calls without proof and unresolved exits fail
+closed. A proven fallthrough reports the missing-return finding.
 The current root procedure handle accepts only empty result lists, so the body
 entry cannot yet apply that analysis to a result-bearing procedure.
 Scalar-boolean `or_return` statements check a boolean or `any` final procedure

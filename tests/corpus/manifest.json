@@ -1,6 +1,44 @@
 {
   "cases": [
     {
+      "id": "m3stmt_diverging_return",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_diverging_return",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_diverging_unreachable",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_diverging_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Statements after a diverging procedure call are never executed",
+      "diagnostic_position": {"offset": 104, "line": 6, "column": 2}
+    },
+    {
+      "id": "m3stmt_debug_trap_fallthrough",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_debug_trap_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'first'",
+      "diagnostic_position": {"offset": 114, "line": 5, "column": 50}
+    },
+    {
+      "id": "m3stmt_deferred_divergence_fallthrough",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_deferred_divergence_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'first'",
+      "diagnostic_position": {"offset": 93, "line": 3, "column": 46}
+    },
+    {
       "id": "m3stmt_local_constant_scope",
       "category": "checker_statements",
       "path": "cases/m3stmt_local_constant_scope",

@@ -107,6 +107,18 @@ retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^
 		before := 0
 		if input.diagnostics != nil {before = input.diagnostics.message_count}
 		if error := check_retained_statement(nested, report); error != .None {return error}
+		if node.kind == .Expression_Statement && remaining > 0 && input.control_flow != nil {
+			flow := (^Retained_Control_Flow_Data)(input.control_flow)
+			for statement in flow.statements {
+				if statement.node != current || !statement.terminates {continue}
+				if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+				if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM010", severity = .Error, primary = node.span,
+					message = "Statements after a diverging procedure call are never executed",
+				}); error != .None {return error}
+				break
+			}
+		}
 		if node.kind == .Branch_Statement && remaining > 0 &&
 		   (input.diagnostics == nil || input.diagnostics.message_count == before) {
 			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}

@@ -4247,8 +4247,14 @@ loop or switch makes that construct fall through, while exits targeting an
 inner construct do not. A break rejected across a defer also affects the
 nearest enclosing loop or switch for reference missing-return diagnostics;
 this is not evidence that the branch has a valid control-flow target.
-Expression statements without divergence evidence fall through. Calls
-and exits whose termination is not proven fail closed. A proven
+An expression statement records termination when its unchanged, successfully
+checked `No_Value` operand carries divergence evidence, no diagnostic was
+added during its checking, and both the call-scoped flow collector and
+diagnostic sink are present. It reports the reference's unreachable-statement
+diagnostic at that statement if executable statements follow; compile-time
+constant declarations are not executable statements. A `defer` statement
+does not inherit its child's termination. Calls and exits whose termination
+is not proven fail closed. A proven
 fallthrough reports the reference's missing-return finding at the closing
 brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
 prevents the body entry from applying this result-bearing check. This is
