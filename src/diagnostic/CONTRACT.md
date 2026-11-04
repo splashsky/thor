@@ -94,6 +94,10 @@ the call. Semantic text uses the standard message presentation above except
 arity, and procedure-group membership findings use
 reference text presentation. `SEM_SINGLE_ENUM_SWITCH` renders its location and
 message only, without an excerpt or severity prefix, in either semantic mode.
+`SEM_GENERIC_MISMATCH` uses reference presentation in either semantic mode;
+its optional help is a reference caret annotation, displayed after the caret
+in reference text and omitted from reference JSON. Generic text renders it as
+help. The producer owns it under the same rules as other help text.
 A single-space `SEM060` note represents the
 reference's blank separator: reference text renders a blank line and reference
 JSON renders an empty string.

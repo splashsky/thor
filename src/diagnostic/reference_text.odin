@@ -59,7 +59,7 @@ reference_grapheme_width :: proc(text: string) -> int {
 }
 
 @(private="package")
-reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes: int, multiline: bool) {
+reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes: int, multiline: bool, caret_label: string) {
 	count, total_width := 0, 0
 	it := utf8.decode_grapheme_iterator_make(text)
 	for cluster, _ in utf8.decode_grapheme_iterate(&it) {
@@ -145,6 +145,10 @@ reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes
 		for _ in 0..<span_width - 2 {write_text(writer, "~")}
 		write_text(writer, "~ ..." if trailing else "^")
 	}
+	if caret_label != "" {
+		write_text(writer, " ")
+		write_text(writer, caret_label)
+	}
 	write_text(writer, " \n")
 }
 
@@ -154,6 +158,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" &&
 	   message.code != "SEM060" && message.code != "SEM061" &&
 	   message.code != "SEM062" && message.code != "SEM063" &&
+	   message.code != "SEM_GENERIC_MISMATCH" &&
 	   message.code != "SEM_SINGLE_ENUM_SWITCH" {
 		if unix_positions {return .Invalid_Message}
 		snapshots := [1]source.Snapshot{snapshot}
@@ -178,7 +183,8 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	write_number(writer, position.column - 1 if eof_point else position.column)
 	write_text(writer, ": " if unix_positions else ") ")
 	if message.code == "SEM060" || message.code == "SEM061" ||
-	   message.code == "SEM062" || message.code == "SEM063" {
+	   message.code == "SEM062" || message.code == "SEM063" ||
+	   message.code == "SEM_GENERIC_MISMATCH" {
 		switch message.severity {
 		case .Error: write_text(writer, "Error: ")
 		case .Warning: write_text(writer, "Warning: ")
@@ -220,7 +226,8 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
 		span_bytes := int(message.primary.end - message.primary.start)
 		if message.code == "PAR150" {span_bytes = 0}
-		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line)
+		caret_label := message.help if message.code == "SEM_GENERIC_MISMATCH" else ""
+		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line, caret_label)
 	}
 	for note in message.notes {
 		if message.code == "SEM060" && note == " " {
