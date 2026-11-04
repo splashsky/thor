@@ -829,17 +829,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if after != 0 {
 				arrow, arrow_error := syntax.node(input.tree, after)
 				if arrow_error != .None {return 0, .Invalid_Value}
-				if arrow.kind != .Operator {
-					uncovered := input
-					uncovered.node = after
-					return 0, retained_uncovered_node(uncovered, report)
+				if arrow.kind == .Operator {
+					result_list, after_error = syntax.next_sibling(input.tree, after)
+					if after_error != .None || result_list == 0 {return 0, .Invalid_Value}
+					result_node, result_error := syntax.node(input.tree, result_list)
+					if result_error != .None || result_node.kind != .Result_List {return 0, .Invalid_Value}
+					after, after_error = syntax.next_sibling(input.tree, result_list)
+					if after_error != .None {return 0, .Invalid_Value}
 				}
-				result_list, after_error = syntax.next_sibling(input.tree, after)
-				if after_error != .None || result_list == 0 {return 0, .Invalid_Value}
-				result_node, result_error := syntax.node(input.tree, result_list)
-				if result_error != .None || result_node.kind != .Result_List {return 0, .Invalid_Value}
-				after, after_error = syntax.next_sibling(input.tree, result_list)
-				if after_error != .None {return 0, .Invalid_Value}
 				if after != 0 {
 					tag_error: Error
 					optional, tag_error = retained_proc_optional_tag(input, after, report)
@@ -850,14 +847,6 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						uncovered := input
 						uncovered.node = next
 						return 0, retained_uncovered_node(uncovered, report)
-					}
-					if optional == .Allocator_Error {
-						allocator_error_type, tag_error = retained_runtime_type(input, .Allocator_Error)
-						if tag_error != .None {
-							uncovered := input
-							uncovered.node = after
-							return 0, retained_uncovered_node(uncovered, report)
-						}
 					}
 				}
 			}
@@ -880,6 +869,18 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 			}
+			invalid_optional, optional_error := retained_proc_optional_count(input, current, part, result_list, optional, report)
+			if optional_error != .None {return 0, optional_error}
+			if invalid_optional {optional = .None}
+			if optional == .Allocator_Error {
+				allocator_error: Error
+				allocator_error_type, allocator_error = retained_runtime_type(input, .Allocator_Error)
+				if allocator_error != .None {
+					uncovered := input
+					uncovered.node = after
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+			}
 			params, params_error := artifact_scope(data.artifact, input.scope, .Block)
 			if params_error != .None {return 0, params_error}
 			results, results_error := artifact_scope(data.artifact, params, .Block)
@@ -894,6 +895,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if first == 0 {
 				result, params_error = retained_proc_type(data.artifact, params, results, convention, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type)
+				if params_error == .None && invalid_optional {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_proc_invalid = true}
 				if optional != .None &&
 				   (params_error == .Invalid_Value || params_error == .Invalid_Type ||
 				    params_error == .Invalid_Kind || params_error == .Uncovered_Construct ||
@@ -907,13 +909,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			signature_part, type_error := retained_proc_part_type(input, first, in_results, report)
 			if type_error != .None {return 0, type_error}
-			invalid_names := false
+			invalid_names := invalid_optional
 			if in_results {
 				before := 0
 				if input.diagnostics != nil {before = input.diagnostics.message_count}
 				name_error := retained_proc_result_name_diagnostics(input, first, report)
 				if name_error != .None {return 0, name_error}
-				invalid_names = input.diagnostics != nil && input.diagnostics.message_count != before
+				invalid_names = invalid_names || input.diagnostics != nil && input.diagnostics.message_count != before
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}

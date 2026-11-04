@@ -106,6 +106,73 @@ retained_proc_using_validate :: proc(input: Retained_Check_Input, procedure: syn
 }
 
 @(private="package", require_results)
+retained_proc_optional_count :: proc(input: Retained_Check_Input, procedure, params, results: syntax.Node_ID, optional: Retained_Proc_Optional, report: ^Uncovered_Report) -> (bool, Error) {
+	if optional == .None {return false, .None}
+	count := 0
+	if results != 0 {
+		part, part_error := syntax.first_child(input.tree, results)
+		if part_error != .None {return false, .Invalid_Value}
+		for part != 0 {
+			node, node_error := syntax.node(input.tree, part)
+			if node_error != .None {return false, .Invalid_Value}
+			names := syntax.Node_ID(0)
+			if node.kind == .Parameter_Declaration {
+				first, first_error := syntax.first_child(input.tree, part)
+				if first_error != .None || first == 0 {return false, .Invalid_Value}
+				first_node, first_node_error := syntax.node(input.tree, first)
+				if first_node_error != .None {return false, .Invalid_Value}
+				if first_node.kind == .Name_List {names = first}
+			}
+			if names == 0 {
+				if count == max(int) {return false, .Too_Large}
+				count += 1
+			} else {
+				name, name_error := syntax.first_child(input.tree, names)
+				if name_error != .None || name == 0 {return false, .Invalid_Value}
+				for name != 0 {
+					if count == max(int) {return false, .Too_Large}
+					count += 1
+					name, name_error = syntax.next_sibling(input.tree, name)
+					if name_error != .None {return false, .Invalid_Value}
+				}
+			}
+			part, part_error = syntax.next_sibling(input.tree, part)
+			if part_error != .None {return false, .Invalid_Value}
+		}
+	}
+	if count == 2 {return false, .None}
+	uncovered := input
+	uncovered.node = procedure
+	if input.diagnostics == nil {return false, retained_uncovered_node(uncovered, report)}
+	procedure_node, procedure_error := syntax.node(input.tree, procedure)
+	last_node, last_error := syntax.node(input.tree, results if results != 0 else params)
+	if procedure_error != .None || last_error != .None || procedure_node.span.file != last_node.span.file ||
+	   last_node.span.end < procedure_node.span.start {return false, .Invalid_Value}
+	digits: [20]u8
+	at := len(digits)
+	number := count
+	for {
+		at -= 1
+		digits[at] = u8('0') + u8(number % 10)
+		number /= 10
+		if number == 0 {break}
+	}
+	message: [160]u8
+	length := copy(message[:], "A procedure type with the #optional_ok tag requires 2 return values, got ")
+	if optional == .Allocator_Error {
+		length = copy(message[:], "A procedure type with the #optional_allocator_error tag requires 2 return values, got ")
+	}
+	length += copy(message[length:], digits[at:])
+	diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM082", severity = .Error,
+		primary = {procedure_node.span.file, procedure_node.span.start, last_node.span.end},
+		message = string(message[:length]),
+	})
+	if diagnostic_error != .None {return false, diagnostic_error}
+	return true, .None
+}
+
+@(private="package", require_results)
 retained_proc_optional_tag :: proc(input: Retained_Check_Input, list: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Proc_Optional, Error) {
 	uncovered := input
 	uncovered.node = list

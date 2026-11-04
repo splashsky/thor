@@ -3,7 +3,131 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:testing"
+
+@(test)
+retained_optional_procedure_reports_result_count :: proc(t: ^testing.T) {
+	for allocator_optional in ([?]bool{false, true}) {
+		retained_optional_procedure_reports_one_count(t, allocator_optional)
+	}
+}
+
+@(private="package")
+retained_optional_procedure_reports_one_count :: proc(t: ^testing.T, allocator_optional: bool) {
+	text := "proc() -> int #optional_ok"
+	if allocator_optional {text = "proc() -> int #optional_allocator_error"}
+	end := u64(len(text))
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Close_Paren, span = {1, 5, 6}}, {kind = .Arrow, span = {1, 7, 9}},
+		{kind = .Identifier, span = {1, 10, 13}}, {kind = .Hash, span = {1, 14, 15}},
+		{kind = .Identifier, span = {1, 15, end}}, {kind = .EOF, span = {1, end, end}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, end}, tokens = {0, 8}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, end}, tokens = {0, 7}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 6}, tokens = {1, 3}},
+		{kind = .Operator, parent = 2, span = {1, 7, 9}, tokens = {3, 4}},
+		{kind = .Result_List, parent = 2, span = {1, 10, 13}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 10, 13}, tokens = {4, 5}},
+		{kind = .Procedure_Tag_List, parent = 2, span = {1, 14, end}, tokens = {5, 7}},
+		{kind = .Procedure_Tag, parent = 8, span = {1, 14, end}, tokens = {5, 7}},
+		{kind = .Operator, parent = 9, span = {1, 14, 15}, tokens = {5, 6}},
+		{kind = .Name, parent = 9, span = {1, 15, end}, tokens = {6, 7}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	_, _ = artifact_symbol(artifact, "int", scope, .Type_Name, integer, false, {})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, no_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 13})
+		expected := "A procedure type with the #optional_ok tag requires 2 return values, got 1"
+		if allocator_optional {expected = "A procedure type with the #optional_allocator_error tag requires 2 return values, got 1"}
+		testing.expect_value(t, messages[0].message, expected)
+	}
+}
+
+@(test)
+retained_optional_diverging_procedure_reports_zero_results :: proc(t: ^testing.T) {
+	text := "proc() -> ! #optional_ok"
+	end := u64(len(text))
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Close_Paren, span = {1, 5, 6}}, {kind = .Arrow, span = {1, 7, 9}},
+		{kind = .Not, span = {1, 10, 11}}, {kind = .Hash, span = {1, 12, 13}},
+		{kind = .Identifier, span = {1, 13, end}}, {kind = .EOF, span = {1, end, end}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, end}, tokens = {0, 8}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, end}, tokens = {0, 7}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 6}, tokens = {1, 3}},
+		{kind = .Operator, parent = 2, span = {1, 7, 9}, tokens = {3, 4}},
+		{kind = .Result_List, parent = 2, span = {1, 10, 11}, tokens = {4, 5}},
+		{kind = .Operator, parent = 6, span = {1, 10, 11}, tokens = {4, 5}},
+		{kind = .Procedure_Tag_List, parent = 2, span = {1, 12, end}, tokens = {5, 7}},
+		{kind = .Procedure_Tag, parent = 8, span = {1, 12, end}, tokens = {5, 7}},
+		{kind = .Operator, parent = 9, span = {1, 12, 13}, tokens = {5, 6}},
+		{kind = .Name, parent = 9, span = {1, 13, end}, tokens = {6, 7}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, diagnostics = &sink,
+	}
+	report: Uncovered_Report
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 6})
+		testing.expect_value(t, messages[0].message, "A procedure type with the #optional_ok tag requires 2 return values, got 0")
+	}
+}
 
 @(test)
 retained_type_resolves_optional_procedures :: proc(t: ^testing.T) {

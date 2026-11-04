@@ -683,6 +683,33 @@
       "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
     },
     {
+      "id": "m3_proc_optional_count",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure type with the #optional_ok tag requires 2 return values, got 1"
+    },
+    {
+      "id": "m3_proc_optional_allocator_count",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_allocator_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure type with the #optional_allocator_error tag requires 2 return values, got 1"
+    },
+    {
+      "id": "m3_proc_optional_diverging_count",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_diverging_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure type with the #optional_ok tag requires 2 return values, got 0"
+    },
+    {
       "id": "m3_proc_blank_results",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_blank_results",

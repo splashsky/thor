@@ -1465,6 +1465,9 @@ An explicit variadic default is diagnosed at the element type before the
 default itself is checked. Checked recovery signatures remain unproven.
 Blank named results are diagnosed before resolving their type; recovered
 signatures are unproven, while blank input parameter names remain valid.
+Optional-result tags with a result count other than two report the reference
+count diagnostic before resolving the signature; recovered signatures are
+unproven. This count check does not require the runtime allocator-error type.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly
