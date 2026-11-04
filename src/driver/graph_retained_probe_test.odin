@@ -1576,7 +1576,7 @@ graph_retained_option_string :: proc(data: []u8, offset: ^int) -> (string, bool)
 }
 
 @(private="package", require_results)
-graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semantic.Definition, attributes: ^[dynamic]string) -> bool {
+graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semantic.Definition, attributes, vet_packages: ^[dynamic]string) -> bool {
 	offset := 0
 	for offset < len(data) {
 		kind := data[offset]
@@ -1593,6 +1593,8 @@ graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semanti
 			if append(definitions, semantic.Definition{name, value}) != 1 {return false}
 		case 'A':
 			if append(attributes, name) != 1 {return false}
+		case 'V':
+			if append(vet_packages, name) != 1 {return false}
 		case:
 			return false
 		}
@@ -1616,17 +1618,20 @@ graph_retained_read_options :: proc(files: platform.File_System, path: string, a
 
 @(test)
 graph_retained_string_options_preserve_values :: proc(t: ^testing.T) {
-	data := []u8{'D', 1, 0, 0, 0, 'X', 3, 0, 0, 0, 'a', '=', 'b', 'A', 1, 0, 0, 0, 'Y'}
+	data := []u8{'D', 1, 0, 0, 0, 'X', 3, 0, 0, 0, 'a', '=', 'b', 'A', 1, 0, 0, 0, 'Y', 'V', 1, 0, 0, 0, 'p'}
 	definitions: [dynamic]semantic.Definition
 	attributes: [dynamic]string
+	vet_packages: [dynamic]string
 	defer delete(definitions)
 	defer delete(attributes)
-	if !testing.expect(t, graph_retained_string_options(data, &definitions, &attributes)) {return}
+	defer delete(vet_packages)
+	if !testing.expect(t, graph_retained_string_options(data, &definitions, &attributes, &vet_packages)) {return}
 	testing.expect_value(t, definitions[0].name, "X")
 	testing.expect_value(t, definitions[0].value, "a=b")
 	testing.expect_value(t, attributes[0], "Y")
+	testing.expect_value(t, vet_packages[0], "p")
 	bad := []u8{'A', 2, 0, 0, 0, 'X'}
-	testing.expect(t, !graph_retained_string_options(bad, &definitions, &attributes))
+	testing.expect(t, !graph_retained_string_options(bad, &definitions, &attributes, &vet_packages))
 }
 
 @(test)
@@ -1674,10 +1679,12 @@ when #config(THOR_M3_COVERAGE, false) {
 		if !testing.expect(t, description_ok) {return}
 		definitions: [dynamic]semantic.Definition
 		attributes: [dynamic]string
+		vet_packages: [dynamic]string
 		string_data: []u8
 		defer {
 			delete(definitions)
 			delete(attributes)
+			delete(vet_packages)
 			if string_data != nil {delete(string_data)}
 		}
 		graph := graph_create(platform.default_file_system(), context.allocator)
@@ -1698,10 +1705,12 @@ when #config(THOR_M3_COVERAGE, false) {
 			string_data, string_count, read_ok = graph_retained_read_options(
 				platform.default_file_system(), string(string_storage[:string_size]), context.allocator,
 			)
-			if !testing.expect(t, read_ok && graph_retained_string_options(string_data[:string_count], &definitions, &attributes)) {return}
+			if !testing.expect(t, read_ok && graph_retained_string_options(string_data[:string_count], &definitions, &attributes, &vet_packages)) {return}
 			graph.options.definitions = definitions[:]
 			graph.options.custom_attributes = attributes[:]
 			graph.options.custom_attributes_present = len(attributes) > 0
+			graph.options.vet_packages = vet_packages[:]
+			graph.options.vet_packages_present = len(vet_packages) > 0
 		} else if !testing.expect(t, string_error == .Not_Found) {
 			return
 		}

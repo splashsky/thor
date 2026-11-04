@@ -65,6 +65,19 @@ class RetainedCoverageTests(unittest.TestCase):
             ["-define:X=one", "-define:X=two", "-define:1=bad", "-custom-attribute:1bad"])
         self.assertEqual(unsupported, ["-define:X=two", "-define:1=bad", "-custom-attribute:1bad"])
 
+    def test_vet_package_filter_is_transported_and_procedures_require_it(self):
+        flags = ["-vet-unused-procedures", '-vet-packages:"p, other"']
+        bits, _, data, unsupported = retained_coverage.checking_options(flags)
+        self.assertEqual(unsupported, [])
+        self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index("unused-procedures")], "1")
+        self.assertEqual(data, b"V\x01\x00\x00\x00pV\x05\x00\x00\x00other")
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-vet-packages:p", "-vet-packages:q"])
+        self.assertEqual(unsupported, ["-vet-packages:q"])
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-vet-unused-procedures", "-vet-packages:1bad"])
+        self.assertCountEqual(unsupported, ["-vet-unused-procedures", "-vet-packages:1bad"])
+
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])

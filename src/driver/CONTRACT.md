@@ -159,10 +159,11 @@ Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target
 requests remain uncovered. The harness also transports
-conservatively validated definition names and custom-attribute names with
+conservatively validated definition, custom-attribute and vet-package names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values
-are preserved verbatim after command-line outer-quote handling. The development
-probe borrows the decoded names and values from that file's owned buffer while
+are preserved verbatim after command-line outer-quote handling. The
+unused-procedures flag is carried only with a valid vet-package filter. The
+development probe borrows the decoded names and values from that file's owned buffer while
 loading and checking the graph, and releases it after use. Unsupported flag
 spellings and duplicate definitions remain uncovered; malformed or unreadable
 option files fail as tool errors.

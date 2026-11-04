@@ -65,6 +65,8 @@ def checking_options(flags: list[str], target_os: str | None = None,
     target_seen = False
     definitions = set()
     string_options = bytearray()
+    vet_packages_seen = False
+    unused_procedures_flag = None
     for flag in flags:
         word = flag[1:] if flag.startswith("--") else flag
         if word in seen:
@@ -82,6 +84,9 @@ def checking_options(flags: list[str], target_os: str | None = None,
             continue
         if word == "-no-rtti":
             enabled.add(word)
+            continue
+        if word == "-vet-unused-procedures":
+            unused_procedures_flag = flag
             continue
         if word in VET_GROUPS or word in VET_INDIVIDUAL:
             vet.update((VET_GROUPS | VET_INDIVIDUAL)[word])
@@ -110,6 +115,19 @@ def checking_options(flags: list[str], target_os: str | None = None,
                     data = name.encode("utf-8")
                     string_options += b"A" + struct.pack("<I", len(data)) + data
                 continue
+        if word.startswith("-vet-packages:") and not vet_packages_seen:
+            vet_packages_seen = True
+            value = word[len("-vet-packages:"):]
+            if len(value) > 1 and value[0] == '"' and value[-1] == '"':
+                value = value[1:-1]
+            names = [name.strip(" \t\r\n") for name in value.split(",")]
+            names = [name for name in names if name]
+            if names and all(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in names):
+                for name in names:
+                    data = name.encode("utf-8")
+                    string_options += b"V" + struct.pack("<I", len(data)) + data
+                continue
+            vet_packages_seen = False
         division_prefix = "-integer-division-by-zero:"
         if word.startswith(division_prefix) and division is None:
             mode = word[len(division_prefix):].lower()
@@ -131,6 +149,11 @@ def checking_options(flags: list[str], target_os: str | None = None,
                 limit_seen = True
                 continue
         unsupported.append(flag)
+    if unused_procedures_flag is not None:
+        if vet_packages_seen:
+            vet.add("unused-procedures")
+        else:
+            unsupported.append(unused_procedures_flag)
     bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
     bits += "1" if "-no-rtti" in enabled else "0"
