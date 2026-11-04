@@ -308,8 +308,10 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	if dependency_error := retained_reference_dependency(input, owner, node.span); dependency_error != .None {
 		return {}, true, dependency_error
 	}
+	caller, caller_error := syntax.node(input.tree, callee_id)
+	if caller_error != .None {return {}, true, .Invalid_Value}
 	instance.declaration, instance.owner, instance.signature = definition, owner, concrete
-	instance.where_clause, instance.caller_span = where_clause, node.span
+	instance.where_clause, instance.caller_span = where_clause, caller.span
 	return {mode = .Value, type = concrete, symbol = owner, provenance = {callee_id, node.span}}, true, .None
 }
 

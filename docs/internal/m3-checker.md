@@ -1866,7 +1866,8 @@ passed.
  `where` conditions, and check its body once per template and binding key
  (`m3generics_call_instance`, `m3generics_call_instance_diagnostic`, and
  `m3generics_call_where_false`). Type comparisons in constraints fold using
- proven type identity (`m3generics_type_equality`).
+ proven type identity (`m3generics_type_equality`). Wrapped constraint callers
+ retain the opening parenthesis as the reference caller location.
  Named arguments are matched to template parameters before inference, even
  when written out of order or following positional arguments
  (`m3generics_call_named`, `m3generics_call_mixed_named` and wrapped forms).

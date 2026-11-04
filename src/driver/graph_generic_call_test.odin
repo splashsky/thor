@@ -2,6 +2,7 @@ package driver
 
 import "../diagnostic"
 import "../semantic"
+import "../source"
 import "../syntax"
 import "core:testing"
 
@@ -12,7 +13,7 @@ retained_generic_call_checks_unique_instance_bodies :: proc(t: ^testing.T) {
 		{"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) {return (x)})\nmain :: proc() {_ = (f)((3)); _ = (f)((true)); _ = (f)((4))}\n", 3, false, "", "", {"int", "bool", "int"}},
 		{"package p\nf :: proc \"contextless\"(x: $T) -> T {b := x == x; return b}\nmain :: proc() {_ = f(true); _ = f(1); _ = f(2)}\n", 3, false, "Cannot assign value 'b' of type 'bool' to 'int' in return statement", "", {"bool", "int", "int"}},
 		{"package p\nf :: proc \"contextless\"(x: $T) -> T where T == int {return x}\nmain :: proc() {_ = f(1); _ = f(true)}\n", 2, true, "'where' clause evaluated to false:\n\tT == int", "input.odin(3:31) at caller location", {"int", "", ""}},
-		{"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) where (T == int) {return (x)})\nmain :: proc() {_ = (f)((1)); _ = (f)((true))}\n", 2, true, "'where' clause evaluated to false:\n\t(T == int)", "input.odin(3:36) at caller location", {"int", "", ""}},
+		{"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) where (T == int) {return (x)})\nmain :: proc() {_ = (f)((1)); _ = (f)((true))}\n", 2, true, "'where' clause evaluated to false:\n\t(T == int)", "input.odin(3:35) at caller location", {"int", "", ""}},
 		{"package p\nf :: proc \"contextless\"(x: $T, y: $U) -> T {return x}\nmain :: proc() {_ = f(y = true, x = 1)}\n", 1, false, "", "", {"int", "", ""}},
 		{"package p\nf :: (proc \"contextless\"(x: ($T), y: ($U)) -> (T) {return (x)})\nmain :: proc() {_ = (f)(y = (true), x = (1))}\n", 1, false, "", "", {"int", "", ""}},
 		{"package p\nf :: proc \"contextless\"(x: $T, y: $U) -> T {return x}\nmain :: proc() {_ = f(1, y = true)}\n", 1, false, "", "", {"int", "", ""}},
@@ -158,6 +159,13 @@ retained_generic_call_checks_unique_instance_bodies :: proc(t: ^testing.T) {
 			want := 1 if example.message != "" else 0
 			if testing.expect_value(t, sink.message_count, want) && example.message != "" {
 				testing.expect_value(t, messages[0].message, example.message)
+				if example.message == "Cannot assign value 'b' of type 'bool' to 'int' in return statement" {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 67, 68})
+				} else if example.message == "'where' clause evaluated to false:\n\tT == int" {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 52, 60})
+				} else if example.message == "'where' clause evaluated to false:\n\t(T == int)" {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 57, 67})
+				}
 				if example.caller != "" && testing.expect_value(t, len(messages[0].notes), 4) {
 					testing.expect_value(t, messages[0].notes[2], "\t\tT :: bool;")
 					testing.expect_value(t, messages[0].notes[3], example.caller)
