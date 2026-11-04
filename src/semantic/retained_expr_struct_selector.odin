@@ -212,6 +212,19 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_any_selector(input, report, node, base, indirect, member_name)
 	}
 	if info.kind == .Array {return retained_array_selector(input, report, node, base, array_identity, info, indirect, member_name)}
+	if info.kind == .Dynamic_Array && member_name == "allocator" {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		allocator_type, allocator_error := retained_runtime_type(input, .Allocator)
+		if allocator_error == .Unresolved {return retained_expr_uncovered(input, report)}
+		if allocator_error != .None {return {}, allocator_error}
+		if !retained_type_proven(artifact, allocator_type, &path, 0) {return retained_expr_uncovered(input, report)}
+		mode := base.mode
+		if indirect {mode = .Variable}
+		return {mode = mode, type = allocator_type, provenance = {input.node, node.span}}, .None
+	}
 	if ((info.kind != .Struct || !info.retained_struct) && info.kind != .Bit_Field) || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}

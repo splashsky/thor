@@ -2658,6 +2658,11 @@ the original array identity when lengths match. Context operands, invalid
 swizzles and missing components remain uncovered. Swizzle assignment and
 addressability require separate consumer checks and this result does not
 authorize lowering.
+Dynamic-array values expose an `allocator` component of the explicitly
+injected runtime `Allocator` type. Proven array and allocator types are
+required; aliases, distinct wrappers and one pointer layer follow the same
+addressing and provenance rules as array components. Missing runtime identity
+and other dynamic-array fields remain uncovered.
 Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are
