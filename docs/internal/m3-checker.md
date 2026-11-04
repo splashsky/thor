@@ -1007,6 +1007,11 @@ loop's own count at the 1024 boundary. Nested reference cases passed 4/4
 (`artifacts\corpus\20261104T092911Z-082083b6`); the old production candidate
 passed 0/4 (`artifacts\corpus\20261104T092911Z-4978125c`). Nested direct
 entry without the enclosing check remains uncovered.
+Fixed-array unrolls now check element/index bindings using the explicit factor
+or static array length for depth. Array reference cases passed 4/4
+(`artifacts\corpus\20261104T093156Z-6fe5fef9`); the old production candidate
+passed 0/4 (`artifacts\corpus\20261104T093159Z-01ee6180`). Full procedure
+checking of array parameters remains gated by signature coverage.
 
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively

@@ -1771,8 +1771,11 @@ authenticated nested unroll bodies; when the product reaches 1024, it records
 the reference depth diagnostic. Unrepresentable counts and nested direct-entry
 checks without their enclosing context fail closed. A valid integer range
 below that threshold introduces immutable value and index bindings in the loop
-scope and checks its body once; normal declaration, control-flow and diagnostic
-obligations still apply. Unsupported expression rendering and
+scope and checks its body once. Fixed-array values use their positive static
+length, or the explicit unroll amount when supplied, for the depth; array
+elements are the loop value type. Empty arrays without an amount and
+unrepresented iterables fail closed. Normal declaration, control-flow and
+diagnostic obligations still apply. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
 `checking_policy` supplies the currently scoped bounds and type-assertion

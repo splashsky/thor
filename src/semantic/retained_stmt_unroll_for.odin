@@ -11,7 +11,7 @@ retained_unroll_finding :: proc(input: Retained_Check_Input, report: ^Uncovered_
 }
 
 @(private="package")
-retained_unroll_range_depth :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, checked: Retained_Checked_Range) -> (int, Error) {
+retained_unroll_range_count :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, checked: Retained_Checked_Range) -> (i64, Error) {
 	if checked.lower.mode != .Constant || checked.upper.mode != .Constant {
 		return 0, retained_uncovered_node(input, report)
 	}
@@ -34,6 +34,12 @@ retained_unroll_range_depth :: proc(input: Retained_Check_Input, report: ^Uncove
 	}
 	depth, known := parse_decimal_i64(difference.components[0].text)
 	if !known || depth <= 0 {return 0, retained_uncovered_node(input, report)}
+	return depth, .None
+}
+
+@(private="package")
+retained_unroll_depth :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, depth: i64) -> (int, Error) {
+	if depth <= 0 {return 0, retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return 0, .Invalid_Value}
 	ancestor_unroll: syntax.Node_ID
@@ -119,7 +125,7 @@ retained_unroll_bindings :: proc(input: Retained_Check_Input, report: ^Uncovered
 }
 
 @(private="package")
-retained_unroll_range_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, bindings: Retained_Unroll_Bindings, expression: syntax.Node_ID, checked: Retained_Checked_Range, depth: int) -> Error {
+retained_unroll_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, bindings: Retained_Unroll_Bindings, expression: syntax.Node_ID, value_type: Type_ID, depth: int) -> Error {
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}
@@ -136,7 +142,7 @@ retained_unroll_range_body :: proc(input: Retained_Check_Input, report: ^Uncover
 	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	index, index_error := retained_typed_basic(data.artifact, .Int)
 	if index_error != .None {return index_error}
-	types := [2]Type_ID{checked.lower.type, index}
+	types := [2]Type_ID{value_type, index}
 	for i in 0..<bindings.count {
 		if bindings.names[i] == "_" {continue}
 		symbol, symbol_error := artifact_symbol(data.artifact, bindings.names[i], scope, .Variable, types[i], false, bindings.spans[i])
@@ -158,7 +164,7 @@ retained_unroll_range_body :: proc(input: Retained_Check_Input, report: ^Uncover
 }
 
 @(private="package")
-retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, amount: i64) -> Error {
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
 	bindings: syntax.Node_ID
@@ -174,18 +180,43 @@ retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovere
 				if expression_error != .None || expression == 0 {return .Invalid_Value}
 				unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
 				if unparen_error != .None {return unparen_error}
-				if expression_node.kind != .Range_Expression {return retained_uncovered_node(input, report)}
 				nested := input
 				nested.node, nested.expected_type = unwrapped, 0
-				checked, range_error := retained_check_range(nested, report, true, true)
-				if range_error != .None {return range_error}
+				value_type: Type_ID
+				count: i64
+				if expression_node.kind == .Range_Expression {
+					checked, range_error := retained_check_range(nested, report, true, true)
+					if range_error != .None {return range_error}
+					count, range_error = retained_unroll_range_count(input, report, checked)
+					if range_error != .None {return range_error}
+					value_type = checked.lower.type
+				} else {
+					operand, operand_error := check_retained_expression(nested, report)
+					if operand_error != .None {return operand_error}
+					if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
+						return retained_uncovered_node(input, report)
+					}
+					data := (^Retained_Checker_Data)(input.checker)
+					base, base_error := retained_underlying_type(data.artifact, operand.type)
+					if base_error != .None {return base_error}
+					info, info_error := type_info(data.artifact, base)
+					if info_error != .None {return info_error}
+					if info.kind != .Array || info.elem_a == 0 {return retained_uncovered_node(input, report)}
+					if amount > 0 {
+						count = amount
+					} else {
+						if info.count == 0 || info.count > u64(max(i64)) {return retained_uncovered_node(input, report)}
+						count = i64(info.count)
+					}
+					value_type = info.elem_a
+				}
 				names, names_error := retained_unroll_bindings(input, report, bindings)
 				if names_error != .None {return names_error}
-				depth, depth_error := retained_unroll_range_depth(input, report, checked)
+				depth, depth_error := retained_unroll_depth(input, report, count)
 				if depth_error != .None {
 					return depth_error
 				}
-				return retained_unroll_range_body(input, report, names, expression, checked, depth)
+				return retained_unroll_body(input, report, names, expression, value_type, depth)
 			}
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)
@@ -206,7 +237,7 @@ retained_stmt_unroll_for :: proc(input: Retained_Check_Input, report: ^Uncovered
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return .Invalid_Value}
 	}
-	if arguments == 0 {return retained_unroll_iteration(input, report)}
+	if arguments == 0 {return retained_unroll_iteration(input, report, 0)}
 	first, first_error := syntax.first_child(input.tree, arguments)
 	if first_error != .None || first == 0 {return .Invalid_Value}
 	second, second_error := syntax.next_sibling(input.tree, first)
@@ -280,7 +311,11 @@ retained_stmt_unroll_for :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if below_error != .None {return below_error}
 		above, above_error := exact_compare(.Greater, converted, limit, input.scratch)
 		if above_error != .None {return above_error}
-		if !below && !above {return retained_unroll_iteration(input, report)}
+		if !below && !above {
+			amount, amount_known := parse_decimal_i64(converted.components[0].text)
+			if !amount_known {return retained_uncovered_node(input, report)}
+			return retained_unroll_iteration(input, report, amount)
+		}
 		detail = converted.components[0].text
 		if below {
 			prefix = "Expected a constant integer >= 1 for #unroll, got "

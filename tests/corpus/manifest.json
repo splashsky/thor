@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_array_depth",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_array_depth",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (1024 levels >= 1024 maximum levels)"
+    },
+    {
+      "id": "m3directive_unroll_array_depth_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_array_depth_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (1024 levels >= 1024 maximum levels)"
+    },
+    {
+      "id": "m3directive_unroll_array",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_array_wrapped",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_array_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
       "id": "m3directive_unroll_nested",
       "category": "unroll_loops",
       "path": "cases/m3directive_unroll_nested",
