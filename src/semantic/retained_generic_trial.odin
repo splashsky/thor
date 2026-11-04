@@ -155,8 +155,8 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		if actual.untyped != .Invalid {
 			if value.mode != .Constant {return false, 0, .Uncovered_Construct}
 			_, conversion_error := retained_convert_to_typed(trial, value, parameter.type)
-			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
-			   conversion_error == .Overflow || conversion_error == .Truncates {
+			if conversion_error == .Overflow {return false, 0, .None}
+			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {
 				return false, 0, .Uncovered_Construct
 			}
 			if conversion_error != .None {return false, 0, conversion_error}

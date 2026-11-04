@@ -1870,6 +1870,8 @@ passed.
  spelling and the tied declarations (`m3generics_group_ambiguous_int`).
  A proven `#any_int` conversion has the reference's distance-ten score and
  remains below an exact typed match (`m3generics_group_any_int`).
+ An out-of-range constant rejects its candidate without suppressing a later
+ representable match (`m3generics_group_overflow_trial`).
  Array length variables are inferred from the source parameter syntax against
  the concrete argument type rather than encoded as nominal type-table counts.
  Both the count and element binding commit atomically
