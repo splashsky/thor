@@ -1377,8 +1377,10 @@ uncovered. Calls needing non-identical argument conversions remain uncovered
 until the lowering seam can retain those conversions. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
-constant. It records the typed constant and original spelling in the artifact,
-and a separate checker-owned proof tied to the exact symbol, type and constant.
+constant, or untyped `nil` assignable to a type supported by both retained
+and artifact nilability checks. It records the typed constant or nil marker and
+original spelling in the artifact, and a separate checker-owned proof tied to
+the exact symbol, type and constant or nil marker.
 The proof contains only artifact-scoped handles and lasts as long as the checker;
 neither the borrowed tree nor snapshot is retained. Nonconstant defaults and
 other default values remain uncovered. Non-final variadics, polymorphic parameters and other procedure flags remain
@@ -2385,13 +2387,13 @@ The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
 Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
-Ordinary variadic calls with proven signatures, proven constant defaults, and no
+Ordinary variadic calls with proven signatures, proven constant or nil defaults, and no
 parameter modifiers other than `#any_int` bind each required parameter once, and zero or
 more positional variadic elements using the element type as their expected type. A final spread
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
 the fixed and variadic parameters in order. Unbound fixed parameters use proven
-constant defaults. After the supplied arguments check without findings and bind
+constant or nil defaults. After the supplied arguments check without findings and bind
 distinct parameters, an available sink receives the
 reference error for the first missing fixed parameter at the call span; the
 result is invalid. Unknown and duplicate named bindings are checked and
@@ -2444,10 +2446,10 @@ bind distinct parameters with matching types, an available diagnostic sink recei
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
 when their element types match the corresponding positional parameters.
-Unbound parameters with a checker-proven constant default are satisfied by
+Unbound parameters with a checker-proven constant or nil default are satisfied by
 that default; the first remaining unbound parameter receives the missing
 diagnostic. Default proof must still match the symbol, type and artifact-owned
-constant. Tombstones, unchecked defaults, stale proof, and unsupported
+constant or nil marker. Tombstones, unchecked defaults, stale proof, and unsupported
 parameter modifiers fail closed. With no sink a missing diagnostic is uncovered.
 A fixed non-polymorphic procedure with no parameter defaults and too many
 positional arguments records the reference count error after all arguments

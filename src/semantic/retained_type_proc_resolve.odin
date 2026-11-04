@@ -174,12 +174,13 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
 	if part_error != .None {return part_error}
 	default_value := Retained_Operand{}
+	default_is_nil := false
 	if part_info.default_node != 0 {
 		default_input := input
 		default_input.node, default_input.expected_type = part_info.default_node, value_type
 		before := 0
 		if input.diagnostics != nil {before = input.diagnostics.message_count}
-		default_value, part_error = retained_checked_parameter_default(default_input, value_type, report)
+		default_value, default_is_nil, part_error = retained_checked_parameter_default(default_input, value_type, report)
 		if part_error != .None {return part_error}
 		if input.diagnostics != nil && input.diagnostics.message_count != before {
 			return retained_uncovered_node(default_input, report)
@@ -249,7 +250,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			symbol := Symbol_ID(len(artifact.symbols))
 			default_input := input
 			default_input.node = part_info.default_node
-			if default_error := retained_record_parameter_default(default_input, symbol, default_value, report); default_error != .None {
+			if default_error := retained_record_parameter_default(default_input, symbol, default_value, default_is_nil, report); default_error != .None {
 				return default_error
 			}
 		}
