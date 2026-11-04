@@ -286,20 +286,11 @@ actually dispatched with a resolved builtin ID; an unresolved callee is not
 classified by spelling. Counts of zero therefore do not imply builtin coverage.
 
 The separate opt-in `driver.graph_retained_development` test uses the same
-environment and define. It retains all selected files, collects unconditional
-bindings across the graph, registers declarations and imports, selects
-file-level `when` branches, and resolves declarations in source order. The
-runtime is not trusted or excluded. It reports its stopping stage, source
-location, partial findings and uncovered counts, and always fails as a tool
-probe rather than authorizing compilation. Outside census mode, attributed imports stop it;
-nested imports, unresolved
-collection items, duplicate-name diagnostic ordering, package variables, and
-procedure declaration/body checking currently stop it uncovered. Intrinsics
-imports use their explicit virtual package scope; other unlinked virtual
-imports also stop uncovered. A name conflict or the first semantic finding
-stops the probe because a complete graph diagnostic ordering and budget are
-not yet established. Direct syntax inventory remains a separate probe and is
-not evidence of semantic traversal.
+environment and define. With `THOR_M3_OUTPUT`, it calls the whole-program entry
+and writes the first uncovered event as a binary record; graph findings and
+tool failures have separate statuses. Without that variable, it also runs the
+older census described below. Neither mode authorizes compilation. See
+Composition for the whole-program entry and corpus measurement.
 
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind, first source location and
@@ -1449,3 +1440,25 @@ The corpus JSON reports and raw streams for these runs are under local
 and promotion probes with command, version and digest are under
 `build\m3compose-ordering`. These observations do not establish deterministic
 parallel scheduling or comprehensive semantic compatibility.
+
+`retained_check_program(input: Retained_Program_Input) -> (Retained_Program_Result, Error)`
+owns a fresh checker and artifact for the call. It collects selected files,
+binds available graph imports, registers and resolves entities, collects
+selected conditionals, prepares procedure signatures, checks available
+file-scope statements and queues procedure bodies, including library bodies.
+The sink tracks emission budgets separately from positional sorting and
+same-position merging. A first finding stops this development composition:
+dependency-SCC scheduling, complete binding and effect proofs, and whole-graph
+emission ordering are not yet established. Consequently it returns uncovered,
+not a source acceptance or rejection, even if available subchecks finish.
+Foreign-path facts must be supplied by a graph producer; this probe does not
+invent them.
+
+`tools\retained_coverage.py` runs the opt-in test executable for a case list or
+the entire manifest. It writes binary records, per-case JSONL, a summary and
+reference fingerprint under `build\`; unsupported checking options are
+uncovered and process/graph failures are separately counted as tool failures.
+Its checked-result comparison requires exact exit status and diagnostic streams
+apart from documented path normalization. The current program entry never emits
+a checked-result record, so covered-match and covered-mismatch counts remain
+zero and cannot establish compatibility.
