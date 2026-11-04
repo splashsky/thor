@@ -1,6 +1,42 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_private_package",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_private_package",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "4488276861041147968\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_private_package_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_private_package_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "4488276861041147968\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_private_file",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_private_file",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "9437325520569527809\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_private_file_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_private_file_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "9437325520569527809\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_sparse_span_proof_reject",
       "category": "type_rejection",
       "path": "cases/m3_sparse_span_proof_reject",

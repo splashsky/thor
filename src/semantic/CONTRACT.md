@@ -1191,11 +1191,17 @@ reflection lowering. Both operations are package-private and deterministic;
 cancellation is between calls. Name bindings allocate in the artifact pool and
 therefore invalidate previously borrowed pool views.
 `retained_typeid_bind_package_declaration` derives that provenance from the
-selected snapshot's package clause and a nonprivate package-scope symbol from
-the same file. It borrows the input tree and snapshot only for the call and
-returns false when those facts do not establish this naming form; lexical and
-private declarations need their own provenance. Named enum resolution binds
-that package provenance for both direct and transparently wrapped declarations.
+selected snapshot's package clause and a symbol from the same package/file
+scope and file. Private declarations also require `typeid_source_paths_proven`
+and an unambiguous corresponding `source_location_files` entry; the caller
+must attest that this entry is the exact reference compiler's original full
+source path, not a remapped diagnostic path. Its basename is retained as part
+of the private canonical name. Without this evidence it returns false. It
+borrows the input tree, snapshot and paths only for the call; lexical
+declarations need separate provenance. Named enum resolution binds
+that package provenance for both direct and transparently wrapped declarations
+when the evidence is present during resolution; a later lookup of an already
+resolved declaration does not retry the binding.
 Completed generic record instances also bind it from their checked, ordered
 parameter names and arguments when those arguments have proven canonical type
 names or exact integer values; incomplete type arguments do not acquire a name.

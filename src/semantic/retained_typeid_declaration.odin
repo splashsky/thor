@@ -26,8 +26,27 @@ retained_typeid_write_package_declaration :: proc(input: Retained_Check_Input, s
 	scope := data.scopes[int(input.scope) - 1]
 	declaration := data.symbols[int(symbol) - 1]
 	if scope.kind != .File || scope.parent == 0 || u64(scope.parent) > u64(len(data.scopes)) ||
-	   data.scopes[int(scope.parent) - 1].kind != .Package || declaration.scope != scope.parent ||
-	   declaration.private {return false, .None}
+	   data.scopes[int(scope.parent) - 1].kind != .Package ||
+	   declaration.scope != scope.parent && declaration.scope != input.scope {
+		return false, .None
+	}
+	private := declaration.private || declaration.scope == input.scope
+	filename := ""
+	if private {
+		if !input.typeid_source_paths_proven {return false, .None}
+		for file in input.source_location_files {
+			if file.file != declaration.span.file {continue}
+			if filename != "" || file.path == "" {return false, .Invalid_Value}
+			filename = file.path
+		}
+		if filename == "" {return false, .None}
+		start := 0
+		for char, index in filename {
+			if char == '/' || char == '\\' {start = index + 1}
+		}
+		filename = filename[start:]
+		if filename == "" {return false, .Invalid_Value}
+	}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return false, .Invalid_Value}
 	if declaration.span.file != view.file {return false, .Invalid_Value}
@@ -48,7 +67,15 @@ retained_typeid_write_package_declaration :: proc(input: Retained_Check_Input, s
 			entity_name := member_name(data, declaration)
 			if entity_name == "" || entity_name == "_" {return false, .Invalid_Value}
 			if error := retained_typeid_append(bytes, package_name); error != .None {return false, error}
+			if private && package_name == "llvm" {
+				if error := retained_typeid_append(bytes, "$"); error != .None {return false, error}
+			}
 			if error := retained_typeid_append(bytes, "::"); error != .None {return false, error}
+			if private {
+				if error := retained_typeid_append(bytes, "["); error != .None {return false, error}
+				if error := retained_typeid_append(bytes, filename); error != .None {return false, error}
+				if error := retained_typeid_append(bytes, "]::"); error != .None {return false, error}
+			}
 			if error := retained_typeid_append(bytes, entity_name); error != .None {return false, error}
 			return true, .None
 		}
