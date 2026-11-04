@@ -29,6 +29,19 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		{.Intrinsic_Type_Is_Comparable, "slice", false},
 		{.Intrinsic_Type_Is_Comparable, "record_integer", true},
 		{.Intrinsic_Type_Is_Comparable, "record_slice", false},
+		{.Intrinsic_Type_Is_Float, "float", true},
+		{.Intrinsic_Type_Is_Float, "signed_enum", false},
+		{.Intrinsic_Type_Is_Numeric, "signed_enum", true},
+		{.Intrinsic_Type_Is_Numeric, "complex_array", true},
+		{.Intrinsic_Type_Is_Numeric, "slice", false},
+		{.Intrinsic_Type_Is_Ordered, "signed_enum", true},
+		{.Intrinsic_Type_Is_Ordered, "rawptr", true},
+		{.Intrinsic_Type_Is_Ordered, "pointer", true},
+		{.Intrinsic_Type_Is_Ordered, "array", false},
+		{.Intrinsic_Type_Is_Ordered_Numeric, "signed_enum", true},
+		{.Intrinsic_Type_Is_Ordered_Numeric, "string", false},
+		{.Intrinsic_Type_Is_Enum, "signed_enum", true},
+		{.Intrinsic_Type_Is_Enum, "integer", false},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
@@ -44,6 +57,13 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		case "multi_pointer": type, _ = artifact_multi_pointer(f.artifact, integer)
 		case "rawptr": type, _ = retained_typed_basic(f.artifact, .Rawptr)
 		case "cstring": type, _ = retained_typed_basic(f.artifact, .CString)
+		case "string": type, _ = retained_typed_basic(f.artifact, .String)
+		case "float":
+			base, _ := retained_typed_basic(f.artifact, .F32)
+			type, _ = artifact_distinct(f.artifact, base)
+		case "complex_array":
+			base, _ := retained_typed_basic(f.artifact, .Complex64)
+			type, _ = artifact_array(f.artifact, base, 2)
 		case "record_integer", "record_slice":
 			members, _ := artifact_scope(f.artifact, 0, .Block)
 			field_type := integer

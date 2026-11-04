@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_numeric_type_queries",
+      "category": "type_directives",
+      "path": "cases/m3builtin_numeric_type_queries",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_numeric_type_queries_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_numeric_type_queries_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_type_is_comparable",
       "category": "type_directives",
       "path": "cases/m3builtin_type_is_comparable",

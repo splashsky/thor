@@ -118,6 +118,11 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Count_Leading_Ones,
 	Intrinsic_Reverse_Bits,
 	Intrinsic_Type_Is_Comparable,
+	Intrinsic_Type_Is_Float,
+	Intrinsic_Type_Is_Numeric,
+	Intrinsic_Type_Is_Ordered,
+	Intrinsic_Type_Is_Ordered_Numeric,
+	Intrinsic_Type_Is_Enum,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

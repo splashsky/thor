@@ -11,6 +11,11 @@ retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Integer) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Comparable) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Float) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Numeric) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Ordered) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Ordered_Numeric) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enum) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Proc)
 }
 
@@ -23,6 +28,11 @@ retained_builtin_type_query_name :: proc "contextless" (id: Builtin_ID) -> strin
 	case .Intrinsic_Type_Is_Unsigned: return "type_is_unsigned"
 	case .Intrinsic_Type_Is_Integer: return "type_is_integer"
 	case .Intrinsic_Type_Is_Comparable: return "type_is_comparable"
+	case .Intrinsic_Type_Is_Float: return "type_is_float"
+	case .Intrinsic_Type_Is_Numeric: return "type_is_numeric"
+	case .Intrinsic_Type_Is_Ordered: return "type_is_ordered"
+	case .Intrinsic_Type_Is_Ordered_Numeric: return "type_is_ordered_numeric"
+	case .Intrinsic_Type_Is_Enum: return "type_is_enum"
 	case .Intrinsic_Type_Is_Proc: return "type_is_proc"
 	case: return ""
 	}
@@ -110,6 +120,17 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		if comparable_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}
 		if comparable_error != .None {return {}, comparable_error}
 		value = comparable
+	case .Intrinsic_Type_Is_Enum:
+		if info.kind == .Enum && (!info.retained_enum || !info.enum_complete) {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		value = info.kind == .Enum
+	case .Intrinsic_Type_Is_Float, .Intrinsic_Type_Is_Numeric,
+	     .Intrinsic_Type_Is_Ordered, .Intrinsic_Type_Is_Ordered_Numeric:
+		value_error: Error
+		value, value_error = retained_builtin_numeric_type_query(data.artifact, operand.type, Builtin_Kind(id))
+		if value_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}
+		if value_error != .None {return {}, value_error}
 	case .Intrinsic_Type_Is_Internally_Pointer_Like:
 		value = info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Proc ||
 		        info.kind == .Raw_Pointer || info.kind == .CString
@@ -143,6 +164,56 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		}
 	}
 	return retained_builtin_boolean(input, node, value)
+}
+
+@(private="package")
+retained_builtin_numeric_type_query :: proc(artifact: Artifact, type: Type_ID, kind: Builtin_Kind) -> (bool, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return false, error}
+	current := type
+	for _ in 0..=len(data.types) {
+		base, base_error := retained_underlying_type(artifact, current)
+		if base_error != .None {return false, base_error}
+		info, info_error := type_info(artifact, base)
+		if info_error != .None {return false, info_error}
+		if info.kind == .Enum {
+			if !info.retained_enum || !info.enum_complete || info.elem_a == 0 {return false, .Uncovered_Construct}
+			if kind == .Intrinsic_Type_Is_Float {return false, .None}
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Array && kind == .Intrinsic_Type_Is_Numeric {
+			if info.elem_a == 0 || !retained_array_count_proven(info.count) {return false, .Uncovered_Construct}
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Integer || info.kind == .Float {
+			if kind == .Intrinsic_Type_Is_Float {return info.kind == .Float, .None}
+			return true, .None
+		}
+		if kind == .Intrinsic_Type_Is_Ordered &&
+		   (info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer ||
+		    info.kind == .String || info.kind == .CString) {
+			return true, .None
+		}
+		if info.kind != .Basic {return false, .None}
+		class, class_error := retained_value_class(artifact, base)
+		if class_error == .Invalid_Kind {return false, .None}
+		if class_error != .None {return false, class_error}
+		#partial switch kind {
+		case .Intrinsic_Type_Is_Float:
+			return class == .Float, .None
+		case .Intrinsic_Type_Is_Numeric:
+			return class == .Integer || class == .Float || class == .Complex || class == .Quaternion, .None
+		case .Intrinsic_Type_Is_Ordered:
+			return class == .Integer || class == .Float || class == .String || class == .Pointer, .None
+		case .Intrinsic_Type_Is_Ordered_Numeric:
+			return class == .Integer || class == .Float, .None
+		case:
+			return false, .Invalid_Value
+		}
+	}
+	return false, .Uncovered_Construct
 }
 
 @(private="package")

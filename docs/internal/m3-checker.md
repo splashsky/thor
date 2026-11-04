@@ -1083,6 +1083,15 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+`type_is_float`, `type_is_numeric`, `type_is_ordered`,
+`type_is_ordered_numeric`, and `type_is_enum` now classify represented types,
+including numeric arrays and complete enum bases. Both reference cases passed
+(`artifacts\corpus\20261104T125740Z-217bbea7`); focused tests passed.
+`python tools\check.py` passed on retry after its first driver test process
+crashed (`build\numeric-type-query-check.log`). The distinct candidate passed
+0/2 (`artifacts\corpus\20261104T125918Z-70d5b854`). The five appended IDs
+need intrinsics-scope bindings.
+
 `type_is_comparable` now uses the proven retained comparability rules.
 Reference passed both corpus forms (`artifacts\corpus\20261104T125346Z-ab71e691`);
 focused tests and `python tools\check.py` passed. A freshly built distinct

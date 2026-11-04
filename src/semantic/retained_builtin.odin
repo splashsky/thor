@@ -76,6 +76,11 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Leading_Ones), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Reverse_Bits), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Comparable), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Float), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Numeric), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Ordered), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Ordered_Numeric), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enum), retained_builtin_query},
 }
 
 @(require_results)
