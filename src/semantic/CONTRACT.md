@@ -1367,6 +1367,9 @@ rendered type and previous source location, skips the duplicate, and continues
 checking subsequent variants. Previous locations follow the reference's
 variant-index rule even when earlier duplicates were skipped. An absent sink,
 an unproven type or an unrenderable spelling remains uncovered.
+Bit-set intervals accept transparent parentheses around their range. A proven
+reversed integer interval reports both exact bounds at the original interval
+span and does not check the backing type; a missing sink leaves it uncovered.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent

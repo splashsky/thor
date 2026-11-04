@@ -65439,6 +65439,36 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_bit_set_reversed_bounds",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_reversed_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Lower interval bound larger than upper bound, 3 .. 1",
+      "diagnostic_position": {"offset": 26, "line": 2, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_bit_set_reversed_bounds_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_reversed_bounds_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Lower interval bound larger than upper bound, -1 .. -3",
+      "diagnostic_position": {"offset": 27, "line": 2, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_bit_set_empty_interval_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_bit_set_empty_interval_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",

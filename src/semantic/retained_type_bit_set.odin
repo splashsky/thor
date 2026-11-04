@@ -75,7 +75,7 @@ retained_range_bit_set :: proc(artifact: Artifact, element, backing: Type_ID, lo
 }
 
 @(private="package", require_results)
-retained_bit_set_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, i64, i64, Error) {
+retained_bit_set_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, original := syntax.Node_ID(0)) -> (Type_ID, i64, i64, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, 0, error}
 	if node.kind != .Range_Expression {return 0, 0, 0, .Invalid_Value}
@@ -139,7 +139,27 @@ retained_bit_set_range :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		if number_error != .None {return 0, 0, 0, number_error}
 		bounds[i] = i64(number)
 	}
-	if bounds[0] > bounds[1] || token.kind == .Range_Half && bounds[1] == min(i64) {
+	if bounds[0] > bounds[1] {
+		if input.diagnostics == nil {return 0, 0, 0, retained_uncovered_node(input, report)}
+		outer, outer_error := syntax.node(input.tree, input.node if original == 0 else original)
+		if outer_error != .None {return 0, 0, 0, .Invalid_Value}
+		lower_digits, upper_digits: [32]u8
+		lower := render_i64(bounds[0], lower_digits[:])
+		upper := render_i64(bounds[1], upper_digits[:])
+		prefix, separator := "Lower interval bound larger than upper bound, ", " .. "
+		message := make([]u8, len(prefix) + len(lower) + len(separator) + len(upper), input.scratch)
+		if message == nil {return 0, 0, 0, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, prefix)
+		at += copy(message[at:], lower)
+		at += copy(message[at:], separator)
+		at += copy(message[at:], upper)
+		diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM035", severity = .Error, primary = outer.span, message = string(message[:at]),
+		})
+		return 0, 0, 0, diagnostic_error
+	}
+	if token.kind == .Range_Half && bounds[1] == min(i64) {
 		return 0, 0, 0, retained_uncovered_node(input, report)
 	}
 	if token.kind == .Range_Half {bounds[1] -= 1}

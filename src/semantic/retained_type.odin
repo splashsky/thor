@@ -856,8 +856,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			element, element_error := syntax.first_child(input.tree, parameters)
 			if element_error != .None || element == 0 {return 0, .Invalid_Value}
-			element_node, element_node_error := syntax.node(input.tree, element)
-			if element_node_error != .None {return 0, .Invalid_Value}
+			inner_element, element_node, element_node_error := retained_builtin_unparen(input.tree, element)
+			if element_node_error != .None {return 0, element_node_error}
 			separator, separator_error := syntax.next_sibling(input.tree, element)
 			if separator_error != .None {return 0, .Invalid_Value}
 			backing := syntax.Node_ID(0)
@@ -872,9 +872,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if element_node.kind == .Range_Expression {
 				range_input := input
-				range_input.node = element
-				range_type, lower, upper, range_error := retained_bit_set_range(range_input, report)
+				range_input.node = inner_element
+				range_type, lower, upper, range_error := retained_bit_set_range(range_input, report, element)
 				if range_error != .None {return 0, range_error}
+				if range_type == 0 {
+					result, range_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Bit_Set, retained_bit_set = true})
+					if range_error != .None {return 0, range_error}
+					continue
+				}
 				if backing == 0 {
 					result, range_error = retained_range_bit_set(data.artifact, range_type, 0, lower, upper, input.description)
 					if range_error == .Invalid_Type || range_error == .Invalid_Kind || range_error == .Invalid_Value ||
