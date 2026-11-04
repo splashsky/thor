@@ -4266,10 +4266,16 @@ array element type and the index has the target `int` type. Vet/style
 options, file tags, initializers, addressed bindings, other iterable forms,
 and range-specific diagnostics remain uncovered.
 
-A headerless switch directly inside a block can check its sole default clause
-when vet/style options and file tags are absent. Its case body uses the general
-statement-sequence checker in its own scope. Selectors, initializers, multiple
-clauses, case values, directives and unsupported control flow remain uncovered.
+Value switches check an optional initializer in a new switch scope and check a
+present selector through the expression dispatcher; an omitted selector has
+boolean type. Supported selectors have boolean, integer, floating-point, or
+ordinary string type. Case values are checked and assigned to that type before
+case bodies are checked in their own lexical scopes. Exact constant values are
+compared after conversion so duplicate cases, duplicate defaults, incompatible
+case assignments and unsupported comparisons fail closed instead of silently
+accepting them. Vet/style options and file tags must be known, and unproven
+enum exhaustiveness, directives, type switches, and unsupported control flow
+remain uncovered. Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure

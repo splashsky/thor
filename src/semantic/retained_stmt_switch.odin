@@ -4,11 +4,6 @@ import "../syntax"
 
 @(private="package")
 retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
-	node, node_error := syntax.node(input.tree, input.node)
-	if node_error != .None {return .Invalid_Value}
-	parent, parent_error := syntax.node(input.tree, node.parent)
-	if parent_error != .None {return .Invalid_Value}
-	if parent.kind != .Block_Statement {return retained_uncovered_node(input, report)}
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}
@@ -19,58 +14,176 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	   u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {return .Invalid_Value}
 	op_token, token_error := syntax.token(input.tree, op_node.tokens.start)
 	if token_error != .None || op_token.kind != .Kw_Switch {return .Invalid_Value}
-	body, body_error := syntax.next_sibling(input.tree, operator)
-	if body_error != .None || body == 0 {return .Invalid_Value}
-	body_node, body_node_error := syntax.node(input.tree, body)
-	if body_node_error != .None {return .Invalid_Value}
-	if body_node.kind != .Switch_Body {return retained_uncovered_node(input, report)}
-	extra, extra_error := syntax.next_sibling(input.tree, body)
-	if extra_error != .None {return .Invalid_Value}
-	if extra != 0 {return retained_uncovered_node(input, report)}
-	clause, clause_error := syntax.first_child(input.tree, body)
-	if clause_error != .None {return .Invalid_Value}
-	if clause == 0 {return retained_uncovered_node(input, report)}
-	clause_node, clause_node_error := syntax.node(input.tree, clause)
-	if clause_node_error != .None || clause_node.kind != .Case_Clause {return .Invalid_Value}
-	extra, extra_error = syntax.next_sibling(input.tree, clause)
-	if extra_error != .None {return .Invalid_Value}
-	if extra != 0 {return retained_uncovered_node(input, report)}
-	case_op, case_error := syntax.first_child(input.tree, clause)
-	if case_error != .None || case_op == 0 {return .Invalid_Value}
-	case_node, case_node_error := syntax.node(input.tree, case_op)
-	if case_node_error != .None || case_node.kind != .Operator ||
-	   u64(case_node.tokens.end) != u64(case_node.tokens.start) + 1 {return .Invalid_Value}
-	case_token, case_token_error := syntax.token(input.tree, case_node.tokens.start)
-	if case_token_error != .None || case_token.kind != .Kw_Case {return .Invalid_Value}
-	colon, colon_error := syntax.next_sibling(input.tree, case_op)
-	if colon_error != .None || colon == 0 {return .Invalid_Value}
-	colon_node, colon_node_error := syntax.node(input.tree, colon)
-	if colon_node_error != .None {return .Invalid_Value}
-	if colon_node.kind != .Operator {return retained_uncovered_node(input, report)}
-	if u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return .Invalid_Value}
-	colon_token, colon_token_error := syntax.token(input.tree, colon_node.tokens.start)
-	if colon_token_error != .None || colon_token.kind != .Colon {return .Invalid_Value}
-	statements, statements_error := syntax.next_sibling(input.tree, colon)
-	if statements_error != .None {return .Invalid_Value}
-	if statements == 0 {return .None}
-	statements_node, statements_node_error := syntax.node(input.tree, statements)
-	if statements_node_error != .None || statements_node.kind != .Case_Body {return .Invalid_Value}
-	extra, extra_error = syntax.next_sibling(input.tree, statements)
-	if extra_error != .None || extra != 0 {return .Invalid_Value}
-	first, first_error := syntax.first_child(input.tree, statements)
-	if first_error != .None {return .Invalid_Value}
-	nonempty_count := 0
-	for current := first; current != 0; {
-		statement, statement_error := syntax.node(input.tree, current)
-		if statement_error != .None {return .Invalid_Value}
-		if statement.kind != .Empty_Statement {nonempty_count += 1}
-		current, statement_error = syntax.next_sibling(input.tree, current)
-		if statement_error != .None {return .Invalid_Value}
-	}
+	part, part_error := syntax.next_sibling(input.tree, operator)
+	if part_error != .None || part == 0 {return .Invalid_Value}
+	part_node, part_node_error := syntax.node(input.tree, part)
+	if part_node_error != .None {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
 	nested := input
-	nested.scope, nested.node, nested.expected_type = scope, statements, 0
-	return retained_check_statement_sequence(nested, report, first, nonempty_count)
+	nested.scope, nested.expected_type = scope, 0
+	if part_node.kind != .Switch_Value && part_node.kind != .Switch_Body {
+		nested.node = part
+		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
+		separator, separator_error := syntax.next_sibling(input.tree, part)
+		if separator_error != .None || separator == 0 {return .Invalid_Value}
+		separator_node, separator_node_error := syntax.node(input.tree, separator)
+		if separator_node_error != .None || separator_node.kind != .Operator ||
+		   u64(separator_node.tokens.end) != u64(separator_node.tokens.start) + 1 {return .Invalid_Value}
+		separator_token, separator_token_error := syntax.token(input.tree, separator_node.tokens.start)
+		if separator_token_error != .None || separator_token.kind != .Semicolon {return .Invalid_Value}
+		part, part_error = syntax.next_sibling(input.tree, separator)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
+	tag_type, type_error := retained_typed_basic(data.artifact, .Bool)
+	if type_error != .None {return type_error}
+	if part_node.kind == .Switch_Value {
+		tag, tag_error := syntax.first_child(input.tree, part)
+		if tag_error != .None || tag == 0 {return .Invalid_Value}
+		extra, extra_error := syntax.next_sibling(input.tree, tag)
+		if extra_error != .None || extra != 0 {return .Invalid_Value}
+		nested.node = tag
+		operand, operand_error := check_retained_expression(nested, report)
+		if operand_error != .None {return operand_error}
+		if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
+			return retained_uncovered_node(nested, report)
+		}
+		assignment := nested
+		assignment.diagnostics = nil
+		converted, conversion_error := retained_check_assignment(assignment, operand, 0, "switch expression", false, report)
+		if conversion_error != .None {return conversion_error}
+		tag_type = converted.type
+		class, class_error := retained_value_class(data.artifact, tag_type)
+		if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if class_error != .None {return class_error}
+		if class != .Bool && class != .Integer && class != .Float && class != .String {
+			return retained_uncovered_node(nested, report)
+		}
+		if class == .String {
+			basic, basic_error := retained_underlying_basic(data.artifact, tag_type)
+			if basic_error != .None {return basic_error}
+			if basic.typed != .String {return retained_uncovered_node(nested, report)}
+		}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
+	if part_node.kind != .Switch_Body {return .Invalid_Value}
+	extra, extra_error := syntax.next_sibling(input.tree, part)
+	if extra_error != .None || extra != 0 {return .Invalid_Value}
+	body := part
+	values := make([dynamic]Exact_ID, 0, 0, input.scratch)
+	defer delete(values)
+	have_default := false
+	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
+		if clause_error != .None {return .Invalid_Value}
+		cases, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
+		if roles_error != .None {return roles_error}
+		if cases == 0 {
+			if have_default {return retained_uncovered_node(input, report)}
+			have_default = true
+		} else {
+			first, first_error := syntax.first_child(input.tree, cases)
+			if first_error != .None || first == 0 {return .Invalid_Value}
+			for value, value_error := first, syntax.Error.None; value != 0; {
+				if value_error != .None {return .Invalid_Value}
+				nested.node, nested.expected_type = value, tag_type
+				operand, operand_error := check_retained_expression(nested, report)
+				if operand_error != .None {return operand_error}
+				if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
+					return retained_uncovered_node(nested, report)
+				}
+				assignment := nested
+				assignment.diagnostics = nil
+				converted, conversion_error := retained_check_assignment(assignment, operand, tag_type, "switch case", false, report)
+				if conversion_error != .None {return conversion_error}
+				if converted.mode == .Constant {
+					if converted.exact == 0 || u64(converted.exact) > u64(len(data.values)) {return .Invalid_Value}
+					for previous in values {
+						equal, equal_error := exact_compare(.Equal, data.values[int(previous) - 1].value,
+						                                    data.values[int(converted.exact) - 1].value, input.scratch)
+						if equal_error == .Invalid_Value || equal_error == .Invalid_Kind {
+							return retained_uncovered_node(nested, report)
+						}
+						if equal_error != .None {return equal_error}
+						if equal {return retained_uncovered_node(nested, report)}
+					}
+					if len(values) == max(int) {return .Too_Large}
+					if reserve(&values, len(values) + 1) != nil {return .Allocation_Failed}
+					append(&values, converted.exact)
+				}
+				value, value_error = syntax.next_sibling(input.tree, value)
+			}
+		}
+		clause, clause_error = syntax.next_sibling(input.tree, clause)
+	}
+	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
+		if clause_error != .None {return .Invalid_Value}
+		_, statements, roles_error := retained_stmt_switch_clause(input.tree, clause)
+		if roles_error != .None {return roles_error}
+		if statements != 0 {
+			case_scope, case_scope_error := artifact_scope(data.artifact, scope, .Block)
+			if case_scope_error != .None {return case_scope_error}
+			case_input := nested
+			case_input.scope, case_input.node, case_input.expected_type = case_scope, statements, 0
+			first, first_error := syntax.first_child(input.tree, statements)
+			if first_error != .None {return .Invalid_Value}
+			count := 0
+			for current := first; current != 0; {
+				statement, statement_error := syntax.node(input.tree, current)
+				if statement_error != .None {return .Invalid_Value}
+				if statement.kind != .Empty_Statement {count += 1}
+				current, statement_error = syntax.next_sibling(input.tree, current)
+				if statement_error != .None {return .Invalid_Value}
+			}
+			if check_error := retained_check_statement_sequence(case_input, report, first, count); check_error != .None {
+				return check_error
+			}
+		}
+		clause, clause_error = syntax.next_sibling(input.tree, clause)
+	}
+	return .None
+}
+
+@(private="package", require_results)
+retained_stmt_switch_clause :: proc(tree: syntax.Tree, clause: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node_ID, Error) {
+	node, node_error := syntax.node(tree, clause)
+	if node_error != .None || node.kind != .Case_Clause {return 0, 0, .Invalid_Value}
+	operator, operator_error := syntax.first_child(tree, clause)
+	if operator_error != .None || operator == 0 {return 0, 0, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(tree, operator)
+	if operator_node_error != .None || operator_node.kind != .Operator ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return 0, 0, .Invalid_Value}
+	operator_token, operator_token_error := syntax.token(tree, operator_node.tokens.start)
+	if operator_token_error != .None || operator_token.kind != .Kw_Case {return 0, 0, .Invalid_Value}
+	part, part_error := syntax.next_sibling(tree, operator)
+	if part_error != .None || part == 0 {return 0, 0, .Invalid_Value}
+	part_node, part_node_error := syntax.node(tree, part)
+	if part_node_error != .None {return 0, 0, .Invalid_Value}
+	values := syntax.Node_ID(0)
+	if part_node.kind == .Expression_List {
+		values = part
+		part, part_error = syntax.next_sibling(tree, part)
+		if part_error != .None || part == 0 {return 0, 0, .Invalid_Value}
+		part_node, part_node_error = syntax.node(tree, part)
+		if part_node_error != .None {return 0, 0, .Invalid_Value}
+	}
+	if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
+		return 0, 0, .Invalid_Value
+	}
+	colon, colon_error := syntax.token(tree, part_node.tokens.start)
+	if colon_error != .None || colon.kind != .Colon {return 0, 0, .Invalid_Value}
+	statements, statements_error := syntax.next_sibling(tree, part)
+	if statements_error != .None {return 0, 0, .Invalid_Value}
+	if statements != 0 {
+		statements_node, statements_node_error := syntax.node(tree, statements)
+		if statements_node_error != .None || statements_node.kind != .Case_Body {return 0, 0, .Invalid_Value}
+		extra, extra_error := syntax.next_sibling(tree, statements)
+		if extra_error != .None || extra != 0 {return 0, 0, .Invalid_Value}
+	}
+	return values, statements, .None
 }

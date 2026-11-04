@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3stmt_switch_selector_overflow",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_switch_selector_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert numeric value '9223372036854775808'",
+      "diagnostic_position": {"offset": 67, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_switch_duplicate_wrappers",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_switch_duplicate_wrappers",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate case '1'",
+      "diagnostic_position": {"offset": 93, "line": 6, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_switch_value_wrappers",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_switch_value_wrappers",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_general_loop_wrappers",
       "category": "checker_statements",
       "path": "cases/m3stmt_general_loop_wrappers",

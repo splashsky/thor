@@ -1139,10 +1139,12 @@ a lexical procedure scope, binds parameters and named results, and dispatches
 the body through the general statement checker. Incomplete package/file scopes
 make nonlocal lookups uncovered, including signature type lookups; lexical
 bindings can still resolve. No checked-body or lowering evidence is published.
-Result-bearing bodies use general terminating-statement evidence for final
+The terminating-statement analysis covers final
 returns, blocks, both arms of conditionals, unconditional loops without
 unproven exits, and default switches with terminating cases. Calls and unresolved
 exits fail closed. A proven fallthrough reports the missing-return finding.
+The current root procedure handle accepts only empty result lists, so the body
+entry cannot yet apply that analysis to a result-bearing procedure.
 Scalar-boolean `or_return` statements check a boolean or `any` final procedure
 result, including named multiple results and conversions between boolean types.
 In defers, those forms report the deferred-exit error; void procedures report
@@ -1173,13 +1175,14 @@ local operands. Literal zero divisors can report their checked diagnostics;
 successful constant conversions, shifts, and owned assignment evidence remain
 separate obligations.
 Conditionless loops and checked boolean conditions check their block bodies;
-init/post headers, branch statements, and lone-local control bodies still
-require additional checking.
+init/post headers, branch statements, and named locals in control scopes with
+unverified usage still require additional checking.
 Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
-A headerless switch with a sole default clause dispatches its case statements
-through the general checker.
-Selectors, other clauses and control flow remain open.
+Value switches check initializers, boolean/integer/float/string selectors,
+case expressions and case bodies through general checking. Duplicate constants,
+duplicate defaults, directives, enum exhaustiveness and control flow remain
+uncovered where their diagnostics or semantics are not proven.
 General tuple unpacking and further control-flow coverage remain separate
 obligations. Defer dispatch checks already-covered child statements and diagnoses
 direct local declarations. The deferred-declaration and return-in-defer findings use

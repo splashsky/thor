@@ -6,8 +6,9 @@ import "../syntax"
 import "core:testing"
 
 @(test)
-retained_headerless_default_switch_checks_restricted_body :: proc(t: ^testing.T) {
+retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, vet: bool, error: semantic.Error, message: string}{
+		{"package p\nmain :: proc() {switch {}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case:}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: ;}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: _ = 1; _ = 2}}\n", false, .None, ""},
@@ -19,9 +20,18 @@ retained_headerless_default_switch_checks_restricted_body :: proc(t: ^testing.T)
 		{"package p\nmain :: proc() {switch {case: missing()}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", true, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: _ = 1; case:}}\n", false, .Uncovered_Construct, ""},
-		{"package p\nmain :: proc() {switch {case true: _ = 1; case:}}\n", false, .Uncovered_Construct, ""},
-		{"package p\nmain :: proc() {switch 1 {case: _ = 1}}\n", false, .Uncovered_Construct, ""},
-		{"package p\nmain :: proc() {switch x := 1; {case: _ = x}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch {case true: _ = 1; case:}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {switch 1 {case: _ = 1}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {switch (1) {case: _ = 1}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {switch 9223372036854775808 {case:}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch (9223372036854775808) {case:}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch 1 {case 1, (2): _ = 1; case 3:; case:}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {switch (1) {case (1), 2: _ = 1; case (3):; case:}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {x := 1; switch x {case x:; case x:}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {x := 1; switch (x) {case (x):; case x:}}\n", false, .None, ""},
+		{"package p\nmain :: proc() {switch 1 {case 1:; case 1:}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch (1) {case 1:; case (1):}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch x := 1; {case: _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: x := 1; _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: break}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: return}}\n", false, .Uncovered_Construct, ""},
@@ -43,10 +53,12 @@ retained_headerless_default_switch_checks_restricted_body :: proc(t: ^testing.T)
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
 		defer semantic.destroy_artifact(&artifact)
-		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		scope, _ := semantic.artifact_scope(artifact, universe, .Procedure)
 		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
 		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
 		defer semantic.destroy_retained_checker(&checker)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
 		messages: [2]diagnostic.Message
 		buffer: [128]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
@@ -73,7 +85,7 @@ retained_headerless_default_switch_checks_restricted_body :: proc(t: ^testing.T)
 			for node, i in nodes {
 				if node.kind == .Switch_Statement {
 					input.node = syntax.Node_ID(i + 1)
-					testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+					testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.None)
 					break
 				}
 			}
