@@ -442,6 +442,28 @@ Calls are deterministic for the same valid inputs, borrow inputs only during
 the call, use the supplied scratch allocator for conditional evaluation, and
 do not perform I/O. Cancellation is between calls.
 
+`retained_check_foreign_block(input: Retained_Check_Input, pending:
+^Retained_Pending_Foreign, report: ^Uncovered_Report) -> (bool, Error)` checks
+one inventoried active namespace foreign block after successful collection
+and conditional selection. The caller supplies the same immutable provenance,
+scope and graph evidence as the inventory and ensures that all relevant
+non-foreign collection events have been discharged. The call authenticates the
+block record, requires each direct foreign-body conditional to have completed
+selection, and checks its block attributes. A block with no active members is
+valid without resolving its header library, even when the name is absent.
+Active members or unverified statements return `Uncovered_Construct`, not a
+valid block: no member's type, signature, library, link metadata, attributes
+or other obligations are discharged. Invalid attributes on a member-free
+block return false and their diagnostics; a missing sink or unsupported
+attribute remains uncovered. After a diagnostic result the caller retains
+the finding and continues independent checks where the reference does so,
+subject to the diagnostic limit. It must not treat a diagnostic as proof
+that unchecked member obligations or other blocks are complete. Success
+does not validate other blocks, foreign imports or the enclosing package.
+Inputs are borrowed for the call, diagnostics are copied, and allocation,
+failures, cancellation and determinism follow the attribute checker and
+inventory contracts.
+
 `retained_package_bindings_enumerated` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source
 bindings are enumerated by the supplied syntax. The caller supplies the
