@@ -385,6 +385,7 @@ retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
 	flags := [?]Retained_Universe_Flag_Value{
 		{.Debug, true}, {.Disable_Assert, false}, {.No_Bounds_Check, true}, {.No_Type_Assert, false},
 		{.No_CRT, true}, {.Use_Separate_Modules, false}, {.Test, true}, {.Foreign_Error_Procedures, false},
+		{.LLVM_F16_Supported, false},
 	}
 	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {flags = flags[:]}), Error.None) {return}
 	flags[0].value = false
@@ -393,6 +394,7 @@ retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
 		{"ODIN_NO_BOUNDS_CHECK", true}, {"ODIN_NO_TYPE_ASSERT", false},
 		{"ODIN_NO_CRT", true}, {"ODIN_USE_SEPARATE_MODULES", false},
 		{"ODIN_TEST", true}, {"ODIN_FOREIGN_ERROR_PROCEDURES", false},
+		{"__ODIN_LLVM_F16_SUPPORTED", false},
 	}) {
 		symbol, lookup_error := lookup_name(artifact, universe, example.name)
 		if !testing.expect_value(t, lookup_error, Error.None) {return}

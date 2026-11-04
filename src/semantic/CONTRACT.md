@@ -668,6 +668,8 @@ invalid or duplicate flags are rejected before mutation. Omitted flags remain
 unbound rather than being inferred. The supported `Retained_Universe_Flag`
 values cover debug, disabled asserts, bounds/type-assert checks, CRT use,
 separate modules, test command, foreign error procedures and valgrind support.
+The same input supplies the selected compiler/target's
+`__ODIN_LLVM_F16_SUPPORTED` capability, not a host-derived assumption.
 Values are copied into checker-owned exact constants; the slice is borrowed for
 the call only.
 The optional `strings: []Retained_Universe_String_Value` individually supplies

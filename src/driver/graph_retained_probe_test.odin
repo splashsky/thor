@@ -285,10 +285,12 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	defer semantic.destroy_retained_checker(&checker)
 	universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return result, universe_error}
+	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
+		!(description.operating_system == "darwin" && description.architecture == "amd64")
 	flags := [?]semantic.Retained_Universe_Flag_Value{
 		{.Debug, false}, {.Disable_Assert, false}, {.No_Bounds_Check, false}, {.No_Type_Assert, false},
 		{.No_CRT, false}, {.Use_Separate_Modules, true}, {.Test, false},
-		{.Foreign_Error_Procedures, false}, {.Valgrind_Support, false},
+		{.Foreign_Error_Procedures, false}, {.Valgrind_Support, false}, {.LLVM_F16_Supported, f16_supported},
 	}
 	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {
 		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,

@@ -213,6 +213,7 @@ Retained_Universe_Flag :: enum {
 	Test,
 	Foreign_Error_Procedures,
 	Valgrind_Support,
+	LLVM_F16_Supported,
 }
 
 Retained_Universe_Flag_Value :: struct {
@@ -247,6 +248,7 @@ RETAINED_UNIVERSE_FLAG_NAMES :: [Retained_Universe_Flag]string{
 	.Test = "ODIN_TEST",
 	.Foreign_Error_Procedures = "ODIN_FOREIGN_ERROR_PROCEDURES",
 	.Valgrind_Support = "ODIN_VALGRIND_SUPPORT",
+	.LLVM_F16_Supported = "__ODIN_LLVM_F16_SUPPORTED",
 }
 
 @(private="package")
