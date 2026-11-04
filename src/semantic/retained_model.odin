@@ -179,6 +179,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Compare_Exchange_Strong_Explicit,
 	Intrinsic_Atomic_Load_Explicit,
 	Intrinsic_Atomic_Store_Explicit,
+	Intrinsic_Constant_Log2,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
