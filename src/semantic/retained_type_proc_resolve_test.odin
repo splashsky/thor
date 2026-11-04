@@ -7,6 +7,65 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+retained_proc_rejects_contextual_c_vararg :: proc(t: ^testing.T) {
+	text := "proc(#c_vararg ..int)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Hash, span = {1, 5, 6}}, {kind = .Identifier, span = {1, 6, 14}},
+		{kind = .Range, span = {1, 15, 17}}, {kind = .Identifier, span = {1, 17, 20}},
+		{kind = .Close_Paren, span = {1, 20, 21}}, {kind = .EOF, span = {1, 21, 21}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 21}, tokens = {0, 8}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 21}, tokens = {0, 7}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 21}, tokens = {1, 7}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 20}, tokens = {2, 6}},
+		{kind = .Parameter_Prefix_List, parent = 5, span = {1, 5, 14}, tokens = {2, 4}},
+		{kind = .Parameter_Prefix, parent = 6, span = {1, 5, 14}, tokens = {2, 4}},
+		{kind = .Operator, parent = 7, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Name, parent = 7, span = {1, 6, 14}, tokens = {3, 4}},
+		{kind = .Variadic_Type, parent = 5, span = {1, 15, 20}, tokens = {4, 6}},
+		{kind = .Operator, parent = 10, span = {1, 15, 17}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 10, span = {1, 17, 20}, tokens = {5, 6}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	_, _ = artifact_symbol(artifact, "int", scope, .Type_Name, integer, false, {})
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 15, 15})
+		testing.expect_value(t, messages[0].message, "Calling convention does not support #c_vararg")
+	}
+}
+
+@(test)
 retained_proc_rejects_nonvariadic_c_vararg :: proc(t: ^testing.T) {
 	text := "proc(#c_vararg int)"
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)

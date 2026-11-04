@@ -169,6 +169,28 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 }
 
 @(private="package", require_results)
+retained_proc_c_vararg_convention_diagnostic :: proc(input: Retained_Check_Input, part: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = part
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	first, first_error := syntax.first_child(input.tree, part)
+	if first_error != .None || first == 0 {return .Invalid_Value}
+	first_node, node_error := syntax.node(input.tree, first)
+	if node_error != .None {return .Invalid_Value}
+	if first_node.kind == .Parameter_Prefix_List {
+		first, first_error = syntax.next_sibling(input.tree, first)
+		if first_error != .None || first == 0 {return .Invalid_Value}
+		first_node, node_error = syntax.node(input.tree, first)
+		if node_error != .None {return .Invalid_Value}
+	}
+	point := source.Span{first_node.span.file, first_node.span.start, first_node.span.start}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM078", severity = .Error, primary = point,
+		message = "Calling convention does not support #c_vararg",
+	})
+}
+
+@(private="package", require_results)
 retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report) -> Error {
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)

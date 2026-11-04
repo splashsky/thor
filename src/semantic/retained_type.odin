@@ -306,6 +306,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						if symbol.scope == frame.members {frame.variadic_index += 1}
 					}
 					frame.c_vararg = frame.part_c_vararg
+					if frame.c_vararg && (frame.convention == "" || frame.convention == "contextless") {
+						diagnostic_error := retained_proc_c_vararg_convention_diagnostic(input, frame.value, report)
+						if diagnostic_error != .None {return 0, diagnostic_error}
+						frame.c_vararg = false
+						frame.invalid_procedure = true
+					}
 					result, error = artifact_slice(data.artifact, result)
 					if error != .None {return 0, error}
 				}
