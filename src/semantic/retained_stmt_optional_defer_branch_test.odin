@@ -14,6 +14,8 @@ retained_optional_branch_defer_preserves_target_boundaries :: proc(t: ^testing.T
 		{false, false, false, true, false},
 		{true, false, false, false, true},
 		{true, true, false, false, false},
+		{false, true, true, false, true},
+		{true, true, true, false, true},
 		{false, true, true, true, true},
 	}) {
 		text := "b or_break"
@@ -28,12 +30,14 @@ retained_optional_branch_defer_preserves_target_boundaries :: proc(t: ^testing.T
 			{kind = .EOF, span = {1, end, end}, origin = 2},
 		}
 		if example.continuation {tokens[1].kind = .Kw_Or_Continue}
-		nodes: [12]syntax.Node
+		nodes: [16]syntax.Node
 		nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, 3}}
 		nodes[1] = {kind = .Procedure_Expression, parent = 1, span = {1, 0, end}, tokens = {0, 2}}
 		parent := syntax.Node_ID(2)
 		count := 2
+		expected_loop := syntax.Node_ID(0)
 		if example.outer_loop {
+			expected_loop = syntax.Node_ID(count + 1)
 			nodes[count] = {kind = .For_Statement, parent = parent, span = {1, 0, end}, tokens = {0, 2}}
 			count += 1
 			parent += 1
@@ -50,6 +54,7 @@ retained_optional_branch_defer_preserves_target_boundaries :: proc(t: ^testing.T
 			parent += 1
 		}
 		if example.inner_loop {
+			expected_loop = syntax.Node_ID(count + 1)
 			nodes[count] = {kind = .For_Statement, parent = parent, span = {1, 0, end}, tokens = {0, 2}}
 			count += 1
 			parent += 1
@@ -97,8 +102,9 @@ retained_optional_branch_defer_preserves_target_boundaries :: proc(t: ^testing.T
 		}
 		report: Uncovered_Report
 		testing.expect_value(t, check_retained_statement(input, &report), Error.None)
-		testing.expect_value(t, len(flow.break_targets), 1 if example.target && !example.continuation else 0)
-		if len(flow.break_targets) == 1 {testing.expect_value(t, flow.break_targets[0], syntax.Node_ID(3))}
+		termination_break := (example.outer_loop || example.inner_loop) && !example.continuation
+		testing.expect_value(t, len(flow.break_targets), 1 if termination_break else 0)
+		if len(flow.break_targets) == 1 {testing.expect_value(t, flow.break_targets[0], expected_loop)}
 		if !testing.expect_value(t, sink.message_count, 1 if example.target else 2) {return}
 		message := "'or_break' cannot be used within a 'defer'"
 		if example.continuation {message = "'or_continue' cannot be used within a 'defer'"}

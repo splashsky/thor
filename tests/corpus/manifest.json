@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_defer_break_return",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_defer_break_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'break' only allowed in non-inline loops or 'switch' statements",
+      "diagnostic_position": {"offset": 76, "line": 3, "column": 42},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_switch_break_return",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_switch_break_return",

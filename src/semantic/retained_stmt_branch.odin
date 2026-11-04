@@ -20,10 +20,10 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	resolution, resolution_error := retained_resolve_branch_target(input, true, token.kind == .Kw_Continue, true)
 	if resolution_error != .None {return resolution_error}
 	if !resolution.procedure_found || resolution.uncovered_context {return retained_uncovered_node(input, report)}
-	if resolution.target != 0 {
-		if token.kind == .Kw_Break {return retained_flow_break(input, resolution.target)}
-		return .None
+	if token.kind == .Kw_Break && resolution.termination_target != 0 {
+		if flow_error := retained_flow_break(input, resolution.termination_target); flow_error != .None {return flow_error}
 	}
+	if resolution.target != 0 {return .None}
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	message := "'break' only allowed in non-inline loops or 'switch' statements"
 	if token.kind == .Kw_Continue {message = "'continue' only allowed in non-inline loops"}

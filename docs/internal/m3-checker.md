@@ -1186,7 +1186,10 @@ duplicate defaults, directives and enum exhaustiveness remain uncovered where
 their diagnostics or semantics are not proven.
 Unlabeled break/continue resolve their nearest checked loop or switch target,
 respect defer boundaries, report invalid targets and unreachable statements,
-and record their targets as transient loop and switch termination evidence. Labeled
+and record their targets as transient loop and switch termination evidence.
+An invalid break across a defer also affects the reference's missing-return
+analysis for the nearest enclosing loop or switch, without becoming a valid
+control-flow target. Labeled
 branches and fallthrough remain uncovered.
 General tuple unpacking and further control-flow coverage remain separate
 obligations. Defer dispatch checks already-covered child statements and diagnoses

@@ -4095,7 +4095,10 @@ unconditional loops without unproven exits, and switches with a terminating
 default and terminating cases are recognized. Conditional loops fall through.
 Checked optional breaks record their resolved target; an exit targeting a
 loop or switch makes that construct fall through, while exits targeting an
-inner construct do not. Expression statements without divergence evidence fall through. Calls
+inner construct do not. A break rejected across a defer also affects the
+nearest enclosing loop or switch for reference missing-return diagnostics;
+this is not evidence that the branch has a valid control-flow target.
+Expression statements without divergence evidence fall through. Calls
 and exits whose termination is not proven fail closed. A proven
 fallthrough reports the reference's missing-return finding at the closing
 brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
@@ -4172,7 +4175,8 @@ boundary hides enclosing targets but retains targets nested inside the deferred
 statement. A missing target reports the reference finding at the keyword point
 when a sink is supplied. Labeled branches, unresolved inline loops and type
 switch targets, and fallthrough remain uncovered. A checked break records its
-resolved target in the call-scoped flow collector when active; it does not
+reference termination target in the call-scoped flow collector when active;
+this may differ from its valid branch target across a defer, and does not
 publish lowering evidence.
 
 Expression statements check simple identifier, literal, parenthesized and unary

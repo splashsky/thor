@@ -18,7 +18,7 @@ Retained_Control_Flow_Data :: struct {
 @(private="package")
 Retained_Branch_Resolution :: struct {
 	procedure_found, in_defer, uncovered_context: bool,
-	target: syntax.Node_ID,
+	target, termination_target: syntax.Node_ID,
 }
 
 @(private="package", require_results)
@@ -39,20 +39,20 @@ retained_resolve_branch_target :: proc(input: Retained_Check_Input, branch, cont
 		if ancestor.kind == .Procedure_Expression {result.procedure_found = true; break}
 		if branch {
 			if ancestor.kind == .Case_Body {case_body = true}
-			if result.target == 0 && !targets_closed &&
+			if result.termination_target == 0 &&
 			   (ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement) {
 				result.uncovered_context = true
 				return result, .None
 			}
-			if result.target == 0 && !targets_closed &&
-			   (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
+			if (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
 			   path_node.kind == .Block_Statement {
-				result.target = parent
+				if result.termination_target == 0 {result.termination_target = parent}
+				if result.target == 0 && !targets_closed {result.target = parent}
 			}
 			if ancestor.kind == .Switch_Statement {
-				if result.target == 0 && !targets_closed && path_node.kind == .Switch_Body &&
-				   case_body && !continuation {
-					result.target = parent
+				if path_node.kind == .Switch_Body && case_body && !continuation {
+					if result.termination_target == 0 {result.termination_target = parent}
+					if result.target == 0 && !targets_closed {result.target = parent}
 				}
 				case_body = false
 			}
