@@ -200,7 +200,7 @@ retained_body_optional_statement :: proc(input: Retained_Check_Input, report: ^U
 	if next_error != .None || next != 0 {return false, .Invalid_Value}
 	node, expression_node_error := syntax.node(input.tree, expression)
 	if expression_node_error != .None {return false, .Invalid_Value}
-	if node.kind != .Or_Return_Expression {return false, .None}
+	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression {return false, .None}
 	child, child_error := syntax.first_child(input.tree, expression)
 	if child_error != .None || child == 0 {return true, .Invalid_Value}
 	covered, covered_error := retained_body_scope_independent_expression(input.tree, child)

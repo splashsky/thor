@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_branch_no_loop",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_optional_branch_no_loop",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_break' only allowed in non-inline loops or 'switch' statements",
+      "diagnostic_position": {"offset": 67, "line": 4, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_optional_return_void",
       "category": "checker_statements",
       "path": "cases/m3stmt_optional_return_void",

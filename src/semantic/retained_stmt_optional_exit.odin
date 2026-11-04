@@ -7,7 +7,8 @@ import "../syntax"
 retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
-	if node.kind != .Or_Return_Expression || input.enclosing_procedure == 0 {
+	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression ||
+	   input.enclosing_procedure == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	found_procedure := false
@@ -16,6 +17,12 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 		if ancestor_error != .None {return {}, .Invalid_Value}
 		if ancestor.kind == .Defer_Statement {return retained_expr_uncovered(input, report)}
 		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
+		if node.kind == .Or_Branch_Expression &&
+		   (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement ||
+		    ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Switch_Statement ||
+		    ancestor.kind == .Type_Switch_Statement) {
+			return retained_expr_uncovered(input, report)
+		}
 		parent = ancestor.parent
 	}
 	if !found_procedure {return retained_expr_uncovered(input, report)}
@@ -25,12 +32,20 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)
 	next, next_error := syntax.next_sibling(input.tree, operator)
-	if operator_node_error != .None || next_error != .None || next != 0 ||
+	if operator_node_error != .None || next_error != .None ||
 	   operator_node.kind != .Operator || u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {
 		return {}, .Invalid_Value
 	}
+	if next != 0 {
+		if node.kind == .Or_Branch_Expression {return retained_expr_uncovered(input, report)}
+		return {}, .Invalid_Value
+	}
 	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
-	if token_error != .None || token.kind != .Kw_Or_Return || token.span != operator_node.span {
+	if token_error != .None || token.span != operator_node.span {
+		return {}, .Invalid_Value
+	}
+	if node.kind == .Or_Return_Expression && token.kind != .Kw_Or_Return ||
+	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
 	nested := input
@@ -45,9 +60,19 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
 	if success != 0 || class != .Bool {return retained_expr_uncovered(input, report)}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if node.kind == .Or_Branch_Expression {
+		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
+		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
+			message = message,
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
 	count, count_error := proc_result_count(data.artifact, input.enclosing_procedure)
 	if count_error != .None {return {}, count_error}
-	if count != 0 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if count != 0 {return retained_expr_uncovered(input, report)}
 	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM010", severity = .Error, primary = node.span,
 		message = "'or_return' requires the current procedure to have at least one return value",

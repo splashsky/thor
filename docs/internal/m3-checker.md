@@ -864,8 +864,9 @@ statements remain uncovered. The entry does not publish checked-body or
 lowering evidence.
 An `or_return` expression statement with a scope-independent literal/unary/
 binary operand can report the missing procedure result after checking that
-the optional split is a scalar boolean; other optional exit cases remain
-uncovered by this entry.
+the optional split is a scalar boolean. Unlabeled `or_break` and `or_continue`
+with the same operand can report a missing target outside loops and switches.
+Other optional exit cases remain uncovered by this entry.
 Deferred blocks containing one return and otherwise only empty statements
 report the return-in-defer error without checking its operands; other deferred
 blocks remain uncovered.

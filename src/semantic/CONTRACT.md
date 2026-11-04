@@ -3496,6 +3496,9 @@ scope is not proof that all declarations selected by package `when` statements
 have been collected. As a diagnostic-only exception, an `or_return` expression
 statement with a scope-independent literal/unary/binary operand can report the
 missing procedure result when its checked operand splits to a scalar boolean.
+The same operand restriction permits unlabeled `or_break` and `or_continue`
+to report a missing target when no enclosing loop or switch exists. Deferred
+and labeled optional exits and exits inside loops or switches remain uncovered.
 Name-dependent statements fail closed before lookup.
 A headerless switch with a sole default clause is checked when its case
 contains only empty statements or expression statements recording errors, or
