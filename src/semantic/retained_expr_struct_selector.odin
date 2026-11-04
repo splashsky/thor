@@ -68,7 +68,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_any_selector(input, report, node, base, indirect, member_name)
 	}
 	if info.kind == .Array {return retained_array_selector(input, report, node, base, info, indirect, member_name)}
-	if info.kind != .Struct || !info.retained_struct || info.members == 0 {
+	if ((info.kind != .Struct || !info.retained_struct) && info.kind != .Bit_Field) || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	selected, lookup_error := retained_lookup_field(data.artifact, base.type, member_name, input.description, input.scratch)

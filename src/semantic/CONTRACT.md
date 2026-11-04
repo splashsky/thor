@@ -1581,6 +1581,13 @@ and field type belong to the artifact, and provenance is the outer selector.
 The lookup path is allocated from input scratch and released before return;
 it is not retained in the operand.
 Private paths and other struct selector forms are uncovered.
+The same selection rules cover direct retained bit-field values and pointers.
+The returned symbol identifies the selected field, but `Variable` mode does
+not make a bit-field field addressable. Assignment consumers must separately
+use the field's bit width and the reference's representability rules, while
+address-of consumers must reject taking its address. Both direct and promoted
+bit-field selections require these checks; the selector result alone does not
+authorize assignment, address-taking or lowering.
 Single-component selectors `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` on
 fixed arrays of one through four elements resolve only when the component is
 within bounds and its element type is proven. Aliases and one pointer layer

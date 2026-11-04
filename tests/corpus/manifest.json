@@ -59748,6 +59748,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_bit_field_selector",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_bit_field_selector",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",
