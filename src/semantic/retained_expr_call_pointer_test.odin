@@ -5,12 +5,14 @@ import "../source"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_call_pointer_rawptr.
+// Reference: m3expr_call_pointer_rawptr and m3expr_call_pointer_multipointer.
 @(test)
 retained_call_accepts_pointers_to_rawptr :: proc(t: ^testing.T) {
-	for example in ([?]struct {named, variadic, c_vararg, multipointer, wrong: bool}{
+	for example in ([?]struct {named, variadic, c_vararg, multipointer, wrong, cross, reverse, wrapped, mismatch: bool}{
 		{}, {named = true}, {variadic = true}, {c_vararg = true, variadic = true},
 		{multipointer = true}, {wrong = true},
+		{cross = true}, {cross = true, reverse = true}, {cross = true, named = true, wrapped = true},
+		{cross = true, variadic = true}, {cross = true, mismatch = true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f(x)", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -47,7 +49,18 @@ retained_call_accepts_pointers_to_rawptr :: proc(t: ^testing.T) {
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		parameter_type := rawptr
-		if example.variadic {parameter_type, _ = artifact_slice(f.artifact, rawptr)}
+		if example.cross {
+			if example.reverse {
+				pointer, _ = artifact_multi_pointer(f.artifact, integer)
+				parameter_type, _ = artifact_pointer(f.artifact, integer)
+			} else {
+				element := integer
+				if example.mismatch {element, _ = retained_typed_basic(f.artifact, .Bool)}
+				parameter_type, _ = artifact_multi_pointer(f.artifact, element)
+			}
+			if example.wrapped {parameter_type, _ = artifact_distinct(f.artifact, parameter_type)}
+		}
+		if example.variadic {parameter_type, _ = artifact_slice(f.artifact, parameter_type)}
 		_ = retained_proc_add(f.artifact, params, results, false, "n", parameter_type, {})
 		procedure, _ := retained_proc_type(f.artifact, params, results, "cdecl" if example.c_vararg else "contextless", 0 if example.variadic else -1, example.c_vararg)
 		data := (^Retained_Checker_Data)(f.checker)
@@ -55,7 +68,7 @@ retained_call_accepts_pointers_to_rawptr :: proc(t: ^testing.T) {
 		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
 		report: Uncovered_Report
 		result, error := check_retained_expression(retained_builtin_test_input(&f), &report)
-		if example.wrong {
+		if example.wrong || example.mismatch {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 		} else {
 			testing.expect_value(t, error, Error.None)

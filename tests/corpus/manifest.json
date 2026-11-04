@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_call_pointer_multipointer",
+      "category": "call_checking",
+      "path": "cases/m3expr_call_pointer_multipointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_anyint_named_binding",
       "category": "call_checking",
       "path": "cases/m3expr_anyint_named_binding",

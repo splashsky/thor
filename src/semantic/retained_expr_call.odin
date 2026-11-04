@@ -80,6 +80,36 @@ retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retai
 }
 
 @(private="package")
+retained_fixed_call_argument_matches :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID, any_int: bool) -> (bool, Error) {
+	matched, error := retained_call_argument_matches(input, value, destination, any_int)
+	if error != .None || matched {return matched, error}
+	checker := (^Retained_Checker_Data)(input.checker)
+	source, source_error := retained_underlying_type(checker.artifact, value.type)
+	target, target_error := retained_underlying_type(checker.artifact, destination)
+	if source_error == .Invalid_Kind || source_error == .Unresolved ||
+	   target_error == .Invalid_Kind || target_error == .Unresolved {return false, .None}
+	if source_error != .None {return false, source_error}
+	if target_error != .None {return false, target_error}
+	source_info, source_info_error := type_info(checker.artifact, source)
+	target_info, target_info_error := type_info(checker.artifact, target)
+	if source_info_error != .None {return false, source_info_error}
+	if target_info_error != .None {return false, target_info_error}
+	if (source_info.kind == .Pointer || source_info.kind == .Multi_Pointer) &&
+	   (target_info.kind == .Pointer || target_info.kind == .Multi_Pointer) &&
+	   source_info.kind != target_info.kind {
+		artifact, artifact_error := artifact_data(checker.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, value.type, &path, 0) ||
+		   !retained_type_proven(artifact, destination, &path, 0) {return false, .None}
+		assignable, assign_error := retained_is_assignable_to(input, value, destination, false)
+		if assign_error == .Invalid_Kind {return false, .None}
+		return assignable, assign_error
+	}
+	return false, .None
+}
+
+@(private="package")
 retained_named_call_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (string, syntax.Node_ID, Error) {
 	name_id, name_error := syntax.first_child(input.tree, id)
 	if name_error != .None || name_id == 0 {return "", 0, .Invalid_Value}
@@ -421,7 +451,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			return retained_expr_uncovered(input, report)
 		}
 		if value_error != .None {return {}, value_error}
-		equal, equal_error := retained_call_argument_matches(input, value, item.type, item.any_int)
+		equal, equal_error := retained_fixed_call_argument_matches(input, value, item.type, item.any_int)
 		if equal_error != .None {return {}, equal_error}
 		if !equal {return retained_expr_uncovered(input, report)}
 	}
