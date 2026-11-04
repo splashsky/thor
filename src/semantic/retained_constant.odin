@@ -34,6 +34,7 @@ Retained_Checker_Data :: struct {
 	lexical_operands: [dynamic]Retained_Lexical_Operand,
 	procedure_bodies: [dynamic]Retained_Procedure_Body_Scope,
 	nested_procedures: [dynamic]Retained_Nested_Procedure,
+	generic_parameters: [dynamic]Symbol_ID,
 	active_declaration: int,
 	conditional_epoch: u64,
 	used_definitions: [dynamic]int,
@@ -123,6 +124,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.lexical_operands)
 	delete(data.procedure_bodies)
 	delete(data.nested_procedures)
+	delete(data.generic_parameters)
 	delete(data.used_definitions)
 	delete(data.resolved_entities)
 	free(data, data.allocator)

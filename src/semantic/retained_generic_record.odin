@@ -9,6 +9,7 @@ Retained_Generic_Record :: struct {
 	owner: Symbol_ID,
 	fields: syntax.Node_ID,
 	parameter: string,
+	parameter_span: source.Span,
 }
 
 @(private="package", require_results)
@@ -183,7 +184,7 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if fields_node.kind != .Field_List || after_fields != 0 {
 		return {}, true, retained_uncovered_node(declaration_input, report)
 	}
-	return {declaration_input, symbol, fields, parameter_text}, true, .None
+	return {declaration_input, symbol, fields, parameter_text, parameter_node.span}, true, .None
 }
 
 @(private="package", require_results)
@@ -198,22 +199,6 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	if after_argument != 0 {return {}, true, retained_uncovered_node(input, report)}
 	field, field_error := syntax.first_child(record.input.tree, record.fields)
 	if field_error != .None {return {}, true, .Invalid_Value}
-	definition_view, view_error := source.view(record.input.snapshot)
-	if view_error != .None {return {}, true, .Invalid_Value}
-	for current := field; current != 0; {
-		_, type_node, using_field, parts_error := retained_struct_field_parts(record.input, current, report)
-		if parts_error != .None {return {}, true, parts_error}
-		part, part_error := syntax.node(record.input.tree, type_node)
-		if part_error != .None || part.span.end < part.span.start || part.span.end > u64(len(definition_view.text)) {
-			return {}, true, .Invalid_Value
-		}
-		if using_field || part.kind != .Identifier_Expression ||
-		   definition_view.text[int(part.span.start):int(part.span.end)] != record.parameter {
-			return {}, true, retained_uncovered_node(record.input, report)
-		}
-		current, field_error = syntax.next_sibling(record.input.tree, current)
-		if field_error != .None {return {}, true, .Invalid_Value}
-	}
 	argument_input := input
 	argument_input.node, argument_input.expected_type = argument, 0
 	argument_type, type_error := retained_resolve_type(argument_input, report)
@@ -246,17 +231,31 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	}
 	completed := false
 	defer if !completed { _ = retained_generic_instance_suspend(data.artifact, instance) }
-	members, scope_error := artifact_scope(data.artifact, record.input.scope, .Block)
+	bindings, scope_error := artifact_scope(data.artifact, record.input.scope, .Block)
 	if scope_error != .None {return {}, true, scope_error}
+	if bind_error := retained_generic_bind_type(input.checker, bindings, record.parameter, argument_type, record.parameter_span); bind_error != .None {
+		return {}, true, bind_error
+	}
+	members, member_error := artifact_scope(data.artifact, bindings, .Block)
+	if member_error != .None {return {}, true, member_error}
+	field_input := record.input
+	field_input.scope = bindings
 	for current := field; current != 0; {
-		if add_error := retained_struct_add_field(record.input, current, members, argument_type, report); add_error != .None {
+		type_node, field_type_error := retained_struct_field_type(field_input, current, report)
+		if field_type_error != .None {return {}, true, field_type_error}
+		field_input.node = type_node
+		value_type, value_type_error := retained_resolve_type(field_input, report)
+		if value_type_error != .None {return {}, true, value_type_error}
+		if add_error := retained_struct_add_field(field_input, current, members, value_type, report); add_error != .None {
 			return {}, true, add_error
 		}
 		current, field_error = syntax.next_sibling(record.input.tree, current)
 		if field_error != .None {return {}, true, .Invalid_Value}
 	}
-	base, base_error := retained_struct_finish(record.input, record.input.node, members, false, false, false, false, 0, report)
+	base, base_error := retained_struct_finish(field_input, record.input.node, members, false, false, false, false, 0, report)
 	if base_error != .None {return {}, true, base_error}
+	_, _, extent_error := type_extent(data.artifact, base, input.description)
+	if extent_error != .None {return {}, true, retained_uncovered_node(record.input, report)}
 	if complete_error := retained_generic_instance_complete(data.artifact, instance, base); complete_error != .None {
 		return {}, true, complete_error
 	}

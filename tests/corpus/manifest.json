@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3generics_record_nested_fields",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_nested_fields",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_bedrock_default",
       "category": "checker_declarations",
       "path": "cases/m3decl_bedrock_default",

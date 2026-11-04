@@ -67,6 +67,10 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 		pkg, _ := artifact_scope(artifact, universe, .Package)
 		file, _ := artifact_scope(artifact, pkg, .File)
 		owner, _ := artifact_symbol(artifact, "Box", pkg, .Constant, 0, false, {1, 0, 3})
+		if !valid_field {
+			incomplete, _ := artifact_reserve_named(artifact)
+			_, _ = artifact_symbol(artifact, "X", pkg, .Type_Name, incomplete, false, {})
+		}
 		declaration := Collected_Declaration{owner, 1, 2, 0}
 		testing.expect_value(t, retained_register_declaration(checker, file, declaration), Error.None)
 		files := [?]Retained_Declaration_File{{file = 1, scope = file, snapshot = snapshot, tree = tree}}
@@ -119,7 +123,10 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 			}
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
-			testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
+			instances := (^Artifact_Data)(artifact).generic_instances
+			if testing.expect_value(t, len(instances), 1) {
+				testing.expect_value(t, instances[0].state, Retained_Generic_Instance_State.Incomplete)
+			}
 		}
 		destroy_retained_checker(&checker)
 		destroy_artifact(&artifact)

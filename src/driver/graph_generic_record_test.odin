@@ -44,3 +44,65 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	testing.expect_value(t, again_error, semantic.Error.None)
 	testing.expect_value(t, again.type, value.type)
 }
+
+// Reference: m3generics_record_nested_fields.
+@(test)
+retained_generic_record_resolves_field_types_and_dependencies :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\nBox :: struct(T: typeid) {value: ^T, extra: Named}\nx :: Box(i32)\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	call := syntax.Node_ID(0)
+	for node, i in nodes {
+		if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}
+	}
+	if !testing.expect(t, call != 0) {return}
+	artifact, _ := semantic.create_artifact(context.allocator)
+	defer semantic.destroy_artifact(&artifact)
+	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [2]semantic.Collected_Declaration
+	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
+	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+	named_type, _ := semantic.artifact_integer(artifact, false, 8)
+	named, _ := semantic.artifact_symbol(artifact, "Named", pkg, .Type_Name, named_type, false, {})
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		retention_owner = declarations[1].symbol,
+	}
+	report: semantic.Uncovered_Report
+	value, error := semantic.check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, semantic.Error.None) {return}
+	instance, _ := semantic.type_info(artifact, value.type)
+	base, _ := semantic.type_info(artifact, instance.elem_a)
+	value_field, field_error := semantic.lookup_name(artifact, base.members, "value")
+	testing.expect_value(t, field_error, semantic.Error.None)
+	field_type, _ := semantic.symbol_type(artifact, value_field)
+	pointer, _ := semantic.type_info(artifact, field_type)
+	testing.expect_value(t, pointer.kind, semantic.Type_Kind.Pointer)
+	int_symbol, _ := semantic.lookup_name(artifact, file, "i32")
+	integer, _ := semantic.symbol_type(artifact, int_symbol)
+	equal, equal_error := semantic.types_equal(artifact, pointer.elem_a, integer)
+	testing.expect_value(t, equal_error, semantic.Error.None)
+	testing.expect(t, equal)
+	count, count_error := semantic.retention_dependency_count(artifact)
+	testing.expect_value(t, count_error, semantic.Error.None)
+	if testing.expect_value(t, count, 2) {
+		field_dependency, _ := semantic.retention_dependency_at(artifact, 0)
+		call_dependency, _ := semantic.retention_dependency_at(artifact, 1)
+		testing.expect_value(t, field_dependency.owner, declarations[0].symbol)
+		testing.expect_value(t, field_dependency.symbol, named)
+		testing.expect_value(t, call_dependency.owner, declarations[1].symbol)
+		testing.expect_value(t, call_dependency.symbol, declarations[0].symbol)
+	}
+}

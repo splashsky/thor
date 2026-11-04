@@ -4105,8 +4105,9 @@ args_id)` recognizes a direct identifier naming a collected top-level struct
 declaration with one ordinary `typeid` parameter. It reports whether that
 declaration shape was recognized; unrecognized callees continue through the
 ordinary call checker. Recognized declarations must have no attributes,
-constraints, tags or defaults, and each covered field must be a named field of
-the parameter type. The declaration's own file and scope supply its header and
+constraints, tags or defaults. Field types are checked in an instance-local
+scope that binds the parameter to its supplied type. The declaration's own
+file and scope supply its header and
 fields; the call's scope supplies its one type argument. Covered arguments are
 typed scalar types and aliases or completed distinct types based on them.
 Other shapes, recursive or incomplete type arguments, and argument mismatches
@@ -4117,3 +4118,8 @@ It borrows the syntax trees and snapshots for the call, stores no source
 references in the artifact, and otherwise follows the allocation and failure
 rules of the instance identity seam. It does not resolve a general declaration
 operand, prove a procedure body or enable legacy artifact publication.
+The artifact owns synthetic parameter symbols; the checker owns the registry
+that identifies them. They are not source declaration dependencies. Real
+field-type references retain their source dependencies under the generic
+declaration owner. An instance whose field layout cannot be established remains
+incomplete and uncovered.
