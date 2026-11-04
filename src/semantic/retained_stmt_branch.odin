@@ -73,7 +73,12 @@ retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovere
 				switch_node, switch_error := syntax.node(input.tree, body.parent)
 				if switch_error != .None {return .Invalid_Value}
 				if switch_node.kind != .Switch_Statement {return retained_uncovered_node(input, report)}
-				if !illegal {return retained_uncovered_node(input, report)}
+				if !illegal {
+					if input.lexical_body == nil || input.control_flow == nil {
+						return retained_uncovered_node(input, report)
+					}
+					return .None
+				}
 				boundary = true
 			}
 		case .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .If_Statement,

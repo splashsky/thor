@@ -1746,7 +1746,8 @@ first default's location.
 Duplicate constant cases compare converted values and diagnose renderable
 simple repeated expressions against the first equal case.
 Void procedures diagnose provably illegal `fallthrough` placement without
-claiming result-bearing termination behavior.
+claiming result-bearing termination behavior; proven case-tail positions
+through plain blocks are accepted.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.
