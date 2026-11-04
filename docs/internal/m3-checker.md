@@ -1155,7 +1155,7 @@ constraints and completed base; the key table alone checks none of them.
 Unsupported exact kinds fail closed.
 
 Collected, unattributed struct or union declarations with ordinary or `$`
-`typeid` parameters produce a template operand after their supported header is
+type or integer constant parameters produce a template operand after their supported header is
 checked. This operand does not establish the declaration's field obligations;
 whole-graph checking must remain uncovered on it. Ordinary callee expression
 checking dispatches that operand to the generic call path, including transparent
@@ -1163,7 +1163,10 @@ callee parentheses. Type arguments and parenthesized definitions use the
 ordinary type and declaration-shape resolvers. Each new instance checks its field
 types in a scope binding typed scalar arguments or their completed aliases or
 distinct types. Unsupported headers, fields, argument forms and in-progress
-recursive calls remain uncovered.
+recursive calls remain uncovered. Integer constant parameters are checked and
+converted to their declared type before keying the instance; their checker-owned
+synthetic bindings can be used in field types such as `[N]T`. Equal converted
+values reuse the instance independently of argument spelling.
 
 The pinned reference distinguishes `T: typeid` from `T: (typeid)` in a record
 parameter list: the former accepts `Box(i32)` as a type parameter, while the

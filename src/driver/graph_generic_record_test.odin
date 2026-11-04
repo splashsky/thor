@@ -60,6 +60,77 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	testing.expect_value(t, alias_error, semantic.Error.Uncovered_Construct)
 }
 
+// Reference: m3generics_record_constant_parameter.
+@(test)
+retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
+	text := "package p\nBuffer :: struct(T: typeid, N: int) {data: [N]T}\nx :: Buffer(i32, 3)\ny :: (Buffer)(i32, (1 + 2))\nz :: Buffer(i32, 4)\nnegative :: Buffer(i32, -1)\nbad :: Buffer(i32, true)\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	calls: [5]syntax.Node_ID
+	count := 0
+	for node, i in nodes {
+		if node.kind == .Call_Expression && count < len(calls) {
+			calls[count] = syntax.Node_ID(i + 1)
+			count += 1
+		}
+	}
+	if !testing.expect_value(t, count, 5) {return}
+	artifact, _ := semantic.create_artifact(context.allocator)
+	defer semantic.destroy_artifact(&artifact)
+	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [6]semantic.Collected_Declaration
+	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 6) {return}
+	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, number_reader = reader,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		retention_owner = declarations[1].symbol,
+	}
+	report: semantic.Uncovered_Report
+	values: [3]semantic.Retained_Operand
+	for i in 0..<3 {
+		input.node = calls[i]
+		value, error := semantic.check_retained_expression(input, &report)
+		if !testing.expect_value(t, error, semantic.Error.None) {return}
+		values[i] = value
+	}
+	testing.expect(t, values[0].type != 0 && values[0].type == values[1].type)
+	testing.expect(t, values[0].type != values[2].type)
+	instance, _ := semantic.type_info(artifact, values[0].type)
+	base, _ := semantic.type_info(artifact, instance.elem_a)
+	field, field_error := semantic.lookup_name(artifact, base.members, "data")
+	if !testing.expect_value(t, field_error, semantic.Error.None) {return}
+	field_type, _ := semantic.symbol_type(artifact, field)
+	array, _ := semantic.type_info(artifact, field_type)
+	testing.expect_value(t, array.kind, semantic.Type_Kind.Array)
+	testing.expect_value(t, array.count, u64(3))
+	dependency_count, dependency_error := semantic.retention_dependency_count(artifact)
+	testing.expect_value(t, dependency_error, semantic.Error.None)
+	testing.expect(t, dependency_count > 0)
+	for i in 0..<dependency_count {
+		dependency, _ := semantic.retention_dependency_at(artifact, i)
+		testing.expect_value(t, dependency.symbol, declarations[0].symbol)
+	}
+	for i in 3..<5 {
+		input.node = calls[i]
+		_, unsupported := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, unsupported, semantic.Error.Uncovered_Construct)
+	}
+}
+
 // Reference: m3generics_record_nested_fields.
 @(test)
 retained_generic_record_resolves_field_types_and_dependencies :: proc(t: ^testing.T) {

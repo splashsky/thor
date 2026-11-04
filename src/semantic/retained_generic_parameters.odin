@@ -7,6 +7,7 @@ import "../syntax"
 Retained_Generic_Record_Parameter :: struct {
 	name: string,
 	span: source.Span,
+	type: Type_ID,
 }
 
 @(private="package", require_results)
@@ -45,22 +46,38 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 		type_node, type_node_error := syntax.node(input.tree, type_name)
 		after_type, after_type_error := syntax.next_sibling(input.tree, type_name)
 		if type_node_error != .None || after_type_error != .None {return nil, .Invalid_Value}
-		if type_node.kind != .Identifier_Expression || after_type != 0 ||
-		   type_node.span.end < type_node.span.start || type_node.span.end > u64(len(view.text)) {
-			return nil, retained_uncovered_node(input, report)
+		if after_type != 0 {return nil, retained_uncovered_node(input, report)}
+		type_parameter := false
+		if type_node.kind == .Identifier_Expression {
+			if type_node.span.end < type_node.span.start || type_node.span.end > u64(len(view.text)) {
+				return nil, .Invalid_Value
+			}
+			type_text := view.text[int(type_node.span.start):int(type_node.span.end)]
+			if type_text == "typeid" {
+				type_symbol, type_error := lookup_name(data.artifact, input.scope, type_text)
+				if type_error == .Unresolved {return nil, retained_uncovered_node(input, report)}
+				if type_error != .None {return nil, type_error}
+				type_operand, universe_error := retained_universe_operand(input.checker, type_symbol)
+				if universe_error == .Unresolved {return nil, retained_uncovered_node(input, report)}
+				if universe_error != .None {return nil, universe_error}
+				basic, basic_error := retained_basic_info(data.artifact, type_operand.type)
+				if basic_error == .Invalid_Kind {return nil, retained_uncovered_node(input, report)}
+				if basic_error != .None {return nil, basic_error}
+				type_parameter = type_operand.mode == .Type && basic.typed == .Typeid
+			}
 		}
-		type_text := view.text[int(type_node.span.start):int(type_node.span.end)]
-		if type_text != "typeid" {return nil, retained_uncovered_node(input, report)}
-		type_symbol, type_error := lookup_name(data.artifact, input.scope, type_text)
-		if type_error == .Unresolved {return nil, retained_uncovered_node(input, report)}
-		if type_error != .None {return nil, type_error}
-		type_operand, universe_error := retained_universe_operand(input.checker, type_symbol)
-		if universe_error == .Unresolved {return nil, retained_uncovered_node(input, report)}
-		if universe_error != .None {return nil, universe_error}
-		basic, basic_error := retained_basic_info(data.artifact, type_operand.type)
-		if basic_error == .Invalid_Kind {return nil, retained_uncovered_node(input, report)}
-		if basic_error != .None {return nil, basic_error}
-		if type_operand.mode != .Type || basic.typed != .Typeid {return nil, retained_uncovered_node(input, report)}
+		parameter_type := Type_ID(0)
+		if !type_parameter {
+			type_input := input
+			type_input.node = type_name
+			resolved_type, type_error := retained_resolve_type(type_input, report)
+			if type_error != .None {return nil, type_error}
+			parameter_type = resolved_type
+			class, class_error := retained_value_class(data.artifact, parameter_type)
+			if class_error == .Invalid_Kind {return nil, retained_uncovered_node(type_input, report)}
+			if class_error != .None {return nil, class_error}
+			if class != .Integer {return nil, retained_uncovered_node(type_input, report)}
+		}
 		name, name_error := syntax.first_child(input.tree, names)
 		if name_error != .None || name == 0 {return nil, .Invalid_Value}
 		for name != 0 {
@@ -95,7 +112,7 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			}
 			if len(items) == max(int) {return nil, .Too_Large}
 			if reserve(&items, len(items) + 1) != nil {return nil, .Allocation_Failed}
-			append(&items, Retained_Generic_Record_Parameter{text, name_node.span})
+			append(&items, Retained_Generic_Record_Parameter{text, name_node.span, parameter_type})
 			name, name_error = syntax.next_sibling(input.tree, name)
 			if name_error != .None {return nil, .Invalid_Value}
 		}

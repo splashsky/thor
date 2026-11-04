@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3generics_record_constant_parameter",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_constant_parameter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3generics_parenthesized_typeid",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_parenthesized_typeid",

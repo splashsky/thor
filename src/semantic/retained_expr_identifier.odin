@@ -46,6 +46,12 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if lookup_error != .None {return {}, lookup_error}
+	parameter, parameter_error := retained_generic_parameter_operand(data, symbol)
+	if parameter_error == .None {
+		parameter.provenance = {input.node, node.span}
+		return parameter, .None
+	}
+	if parameter_error != .Unresolved {return {}, parameter_error}
 	value, universe_error := retained_universe_operand(input.checker, symbol)
 	if universe_error == .None {
 		value.provenance = {input.node, node.span}

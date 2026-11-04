@@ -137,16 +137,37 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	args := make([]Retained_Operand, len(record.parameters), input.scratch)
 	if args == nil {return {}, true, .Allocation_Failed}
 	defer delete(args, input.scratch)
-	for _, i in record.parameters {
+	for parameter, i in record.parameters {
 		if argument == 0 {return {}, true, retained_uncovered_node(input, report)}
 		argument_input := input
-		argument_input.node, argument_input.expected_type = argument, 0
-		argument_type, type_error := retained_resolve_type(argument_input, report)
-		if type_error != .None {return {}, true, type_error}
-		covered, covered_error := retained_generic_record_scalar_argument(data.artifact, argument_type)
-		if covered_error != .None {return {}, true, covered_error}
-		if !covered {return {}, true, retained_uncovered_node(argument_input, report)}
-		args[i] = {mode = .Type, type = argument_type}
+		argument_input.node, argument_input.expected_type = argument, parameter.type
+		if parameter.type == 0 {
+			argument_type, type_error := retained_resolve_type(argument_input, report)
+			if type_error != .None {return {}, true, type_error}
+			covered, covered_error := retained_generic_record_scalar_argument(data.artifact, argument_type)
+			if covered_error != .None {return {}, true, covered_error}
+			if !covered {return {}, true, retained_uncovered_node(argument_input, report)}
+			args[i] = {mode = .Type, type = argument_type}
+		} else {
+			operand, operand_error := check_retained_expression(argument_input, report)
+			if operand_error != .None {return {}, true, operand_error}
+			if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 {
+				return {}, true, retained_uncovered_node(argument_input, report)
+			}
+			converted, convert_error := retained_convert_to_typed(argument_input, operand, parameter.type)
+			if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
+			   convert_error == .Overflow || convert_error == .Truncates {
+				return {}, true, retained_uncovered_node(argument_input, report)
+			}
+			if convert_error != .None {return {}, true, convert_error}
+			assignable, assignment_error := retained_is_assignable_to(argument_input, converted, parameter.type, false)
+			if assignment_error != .None {return {}, true, assignment_error}
+			same, same_error := types_equal(data.artifact, converted.type, parameter.type)
+			if same_error != .None {return {}, true, same_error}
+			if !assignable || !same {return {}, true, retained_uncovered_node(argument_input, report)}
+			converted.type = parameter.type
+			args[i] = converted
+		}
 		argument, argument_error = syntax.next_sibling(input.tree, argument)
 		if argument_error != .None {return {}, true, .Invalid_Value}
 	}
@@ -175,7 +196,7 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	bindings, scope_error := artifact_scope(data.artifact, record.input.scope, .Block)
 	if scope_error != .None {return {}, true, scope_error}
 	for parameter, i in record.parameters {
-		if bind_error := retained_generic_bind_type(input.checker, bindings, parameter.name, args[i].type, parameter.span); bind_error != .None {
+		if bind_error := retained_generic_bind(input.checker, bindings, parameter.name, args[i], parameter.span); bind_error != .None {
 			return {}, true, bind_error
 		}
 	}

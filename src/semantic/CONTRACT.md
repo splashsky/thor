@@ -4110,8 +4110,11 @@ The package-private `retained_generic_record_call(input, report, callee,
 callee_id, args_id)` consumes a semantically resolved `Generic_Record` callee.
 The operand is produced by declaration resolution only after checking a
 collected top-level struct or union template header with one or more consistently
-named ordinary or `$` `typeid` parameters; it does not establish that the full
-declaration has been checked. The call checks each concrete instance. Callee
+named ordinary or `$` parameters; it does not establish that the full
+declaration has been checked. Supported parameters are `typeid` or integer-typed constants;
+the argument must check as a constant assignable to its declared type and is
+converted before instance identity is chosen. Other constant parameter domains
+remain uncovered. The call checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,
@@ -4119,7 +4122,8 @@ constraints, tags or defaults. Field types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
 positional type arguments. Covered arguments are
-typed scalar types and aliases or completed distinct types based on them.
+typed scalar types and aliases or completed distinct types based on them, or
+integer constants for integer parameters.
 Other shapes, recursive or incomplete type arguments, and argument mismatches
 remain uncovered. The operation checks and constructs the fields for each new
 instance, returns the artifact-owned nominal type on success, and reuses an
@@ -4128,8 +4132,9 @@ It borrows the syntax trees and snapshots for the call, stores no source
 references in the artifact, and otherwise follows the allocation and failure
 rules of the instance identity seam. It does not prove a procedure body,
 check uninstantiated record fields, or enable legacy artifact publication.
-The artifact owns synthetic parameter symbols; the checker owns the registry
-that identifies them. They are not source declaration dependencies. Real
+The artifact owns synthetic parameter symbols; the checker owns their operand
+bindings and any referenced exact values until checker destruction. They are
+not source declaration dependencies. Real
 field-type references retain their source dependencies under the generic
 declaration owner. An instance whose field layout cannot be established remains
 incomplete and uncovered.

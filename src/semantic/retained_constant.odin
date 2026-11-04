@@ -34,7 +34,7 @@ Retained_Checker_Data :: struct {
 	lexical_operands: [dynamic]Retained_Lexical_Operand,
 	procedure_bodies: [dynamic]Retained_Procedure_Body_Scope,
 	nested_procedures: [dynamic]Retained_Nested_Procedure,
-	generic_parameters: [dynamic]Symbol_ID,
+	generic_parameters: [dynamic]Retained_Generic_Parameter_Binding,
 	active_declaration: int,
 	conditional_epoch: u64,
 	used_definitions: [dynamic]int,
