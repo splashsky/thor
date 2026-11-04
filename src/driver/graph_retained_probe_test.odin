@@ -41,6 +41,7 @@ Retained_Graph_File :: struct {
 Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	collection_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
 	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
@@ -123,8 +124,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
-		for count in stats.collection_kinds {
-			if count != 0 {return {}, .Invalid_Value}
+		for count, i in stats.collection_kinds {
+			if count != 0 || stats.collection_first[i].file != 0 {return {}, .Invalid_Value}
 		}
 	}
 	defer if error == .Uncovered_Construct {
@@ -286,6 +287,9 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			}
 			for count, i in collected.uncovered_kinds {
 				if count > max(u64) - entry.collection_kinds[i] {return result, .Too_Large}
+				if count != 0 && entry.collection_kinds[i] == 0 {
+					entry.collection_first[i] = collected.uncovered_first[i].span
+				}
 				entry.collection_kinds[i] += count
 			}
 		}
@@ -637,6 +641,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect(t, coverage[0].first_source_procedure.file != 0)
 			testing.expect(t, coverage[0].first_blocked_body.file != 0)
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
+			testing.expect_value(t, coverage[0].collection_first[int(syntax.Kind.Expression_Statement)], coverage[0].first_collection)
 			testing.expect(t, coverage[0].first_collection.file != 0)
 			testing.expect_value(t, coverage[0].first_collection_kind, syntax.Kind.Expression_Statement)
 			testing.expect_value(t, coverage[graph.runtime_index].blocked_bodies, u64(0))
@@ -759,7 +764,15 @@ when #config(THOR_M3_COVERAGE, false) {
 				if count != 0 {
 					owner := "declaration_collection"
 					if syntax.Kind(kind) == .Expression_Statement {owner = "decl_defer_expr_directive"}
-					testing.expectf(t, false, "retained package collection: %s kind=%v owner=%s count=%d", path, syntax.Kind(kind), owner, count)
+					span := stats.collection_first[kind]
+					index := int(span.file) - 1
+					if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+					snapshot := graph.files[index].unit.snapshot
+					view, view_error := source.view(snapshot)
+					position, position_error := source.locate(snapshot, span.start)
+					if !testing.expect(t, view_error == .None && position_error == .None) {return}
+					testing.expectf(t, false, "retained package collection: %s kind=%v owner=%s count=%d first=%s:%d:%d",
+						path, syntax.Kind(kind), owner, count, view.name, position.line, position.column)
 				}
 			}
 			if stats.first_collection.file != 0 {

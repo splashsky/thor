@@ -273,7 +273,8 @@ not yet established. Direct syntax inventory remains a separate probe and is
 not evidence of semantic traversal.
 
 Its per-package census reports uncovered events actually observed during pending
-declaration collection by syntax kind and declaration-collection ownership.
+declaration collection by syntax kind, first source location and
+declaration-collection ownership.
 It also counts collected, registered source-procedure symbols from
 unconditional value declarations, excluding foreign declarations. This
 establishes only their declaration ownership, not a checked signature or body.
@@ -321,17 +322,19 @@ the complete pending-collection census produced:
 These are partial probes: none reached declaration resolution or body
 checking. The runtime package contributed six uncovered `Region`, five
 `Expression_Statement`, and ten `Attributed_Declaration` collection events
-in each graph; its 471 syntactic procedure bodies are potential blockers, not
-observed failed body checks. The fmt and demo root packages contributed no
-pending-collection events and respectively have 112 and 97 syntactic procedure
-bodies. The fmt and demo graphs respectively contain three and four
-file-attributed imports, and no nested imports; the probe stops at the first
-file-attributed import without claiming its attributes were checked.
+in each graph; their first locations are `core.odin:729:1`, `core.odin:315:1`,
+and `core.odin:965:1` respectively. Its 471 syntactic procedure bodies are
+potential blockers, not observed failed body checks. The fmt and demo root
+packages contributed no pending-collection events and respectively have 112
+and 97 syntactic procedure bodies. The fmt and demo graphs respectively
+contain three and four file-attributed imports, and no nested imports; the probe
+stops at the first file-attributed import without claiming its attributes were
+checked.
 The collected source-procedure owner counts are 389 in runtime, 97 in fmt,
 and 38 in demo; bodies in inactive branches and nested literals do not gain
 owners merely from the syntactic inventory.
 Per-package counts for all loaded dependencies and raw output are retained
-under the local `build\m3-decl-owner-census-*` artifacts.
+under the local `build\m3-decl-kind-census-*` artifacts.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 

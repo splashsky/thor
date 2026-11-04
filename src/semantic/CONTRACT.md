@@ -212,6 +212,8 @@ package clause, and empty items have no bindings; other direct file items are
 counted as uncovered, with the first kind and node/span returned. This count
 describes collection only, not type, expression, body, or package checking.
 `uncovered_kinds` additionally counts those collection events by syntax kind.
+For each nonzero count, `uncovered_first` records the first item's node and
+span of that kind; its node ID is meaningful only with the supplied tree.
 The caller supplies a clean whole-file tree constructed from the same snapshot,
 the owning package scope, and its child file scope. The artifact owns copied
 names; the call borrows the snapshot, tree, and output for the call and retains

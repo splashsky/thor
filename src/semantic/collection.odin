@@ -17,6 +17,7 @@ Collection_Result :: struct {
 	first: syntax.Node_Ref,
 	first_kind: syntax.Kind,
 	uncovered_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	uncovered_first: [int(syntax.Kind.Invalid) + 1]syntax.Node_Ref,
 }
 
 Text_Literal_Reader :: struct {
@@ -128,6 +129,18 @@ collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_s
 	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, true, true, true)
 }
 
+@(private="package")
+record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Node_ID, node: syntax.Node) {
+	if result.uncovered == 0 {
+		result.first = {item, node.span}
+		result.first_kind = node.kind
+	}
+	index := int(node.kind)
+	if result.uncovered_kinds[index] == 0 {result.uncovered_first[index] = {item, node.span}}
+	result.uncovered += 1
+	result.uncovered_kinds[index] += 1
+}
+
 @(private="package", require_results)
 collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
@@ -162,12 +175,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				)
 				result.count += count
 				if collect_error != .None {return result, collect_error}
-				if result.uncovered == 0 {
-					result.first = {item, node.span}
-					result.first_kind = node.kind
-				}
-				result.uncovered += 1
-				result.uncovered_kinds[int(node.kind)] += 1
+				record_collection_uncovered(&result, item, node)
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}
 				continue
@@ -183,12 +191,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if symbol_error != .None {return result, symbol_error}
 				declarations[result.count] = {symbol, view.file, foreign_decl, 0}
 				result.count += 1
-				if result.uncovered == 0 {
-					result.first = {item, node.span}
-					result.first_kind = node.kind
-				}
-				result.uncovered += 1
-				result.uncovered_kinds[int(node.kind)] += 1
+				record_collection_uncovered(&result, item, node)
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}
 				continue
@@ -227,12 +230,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 		case .File_Tag, .Package_Clause, .Empty_Statement:
 		case .When_Statement:
 			if !defer_when {
-				if result.uncovered == 0 {
-					result.first = {item, node.span}
-					result.first_kind = node.kind
-				}
-				result.uncovered += 1
-				result.uncovered_kinds[int(node.kind)] += 1
+				record_collection_uncovered(&result, item, node)
 			}
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
@@ -287,12 +285,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if child_error != .None {return result, .Invalid_Value}
 			}
 		case:
-			if result.uncovered == 0 {
-				result.first = {item, node.span}
-				result.first_kind = node.kind
-			}
-			result.uncovered += 1
-			result.uncovered_kinds[int(node.kind)] += 1
+			record_collection_uncovered(&result, item, node)
 		}
 		item, item_error = syntax.next_sibling(tree, item)
 		if item_error != .None {return result, .Invalid_Value}
