@@ -114,6 +114,7 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"saturating_sub", .Intrinsic_Saturating_Sub},
 	{"type_polymorphic_record_parameter_count", .Intrinsic_Type_Polymorphic_Record_Parameter_Count},
 	{"type_polymorphic_record_parameter_value", .Intrinsic_Type_Polymorphic_Record_Parameter_Value},
+	{"constant_utf16_cstring", .Intrinsic_Constant_UTF16_CString},
 }
 
 @(private="package")

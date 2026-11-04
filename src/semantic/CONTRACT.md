@@ -2683,6 +2683,21 @@ effect only on a clean call.
 of a constant integer, including zero and arbitrary-precision inputs.
 `type_is_specialization_of` returns false for identical, fully proven types;
 non-identical patterns require the reference substitution relation and fail closed.
+`constant_utf16_cstring` accepts represented exact string operands and returns
+a runtime value of its cstring16 hint, when present, or a multipointer to u16.
+Its `utf16_cstring_source` is a checker-scoped exact handle to the original
+string bytes, retained only on the direct operand and transparent parentheses;
+zero means no such evidence. Unrepresented arguments and diagnostics fail closed.
+`retained_utf16_cstring_source(checker, operand, output) -> (count, Error)`
+copies those bytes, including embedded NULs, into caller-owned storage and
+returns the byte count; it does not append a terminator. The checker and operand
+must remain live and paired, and the operand must retain a nonzero source handle.
+An undersized output returns `Too_Small` without writing; invalid handles or
+non-string values return `Invalid_Constant`. The call borrows its inputs only
+for its duration, allocates nothing, is deterministic, and permits cancellation
+between calls. Lowering must encode the copied bytes as the reference's UTF-16
+code units and append a terminating zero; checking itself creates no backing
+storage or lowering proof.
 Fixed-point multiply/divide and saturating variants accept matching represented
 typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that

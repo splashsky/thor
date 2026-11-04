@@ -181,6 +181,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Store_Explicit,
 	Intrinsic_Constant_Log2,
 	Intrinsic_Type_Is_Specialization_Of,
+	Intrinsic_Constant_UTF16_CString,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -206,6 +207,7 @@ Retained_Operand :: struct {
 	symbol: Symbol_ID,
 	builtin: Builtin_ID,
 	intrinsic_effect: Retained_Intrinsic_Effect,
+	utf16_cstring_source: Exact_ID,
 	generic_record_owner: Symbol_ID,
 	diverges: bool,
 	call_falls_through: bool,
