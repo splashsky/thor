@@ -153,6 +153,53 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 		}
 		return string(out[:at]), .None
 	}
+	small: u64
+	small_valid := true
+	for digit in digits[first:last] {
+		if small > (max(u64) - u64(digit)) / 10 {
+			small_valid = false
+			break
+		}
+		small = small * 10 + u64(digit)
+	}
+	if small_valid {
+		twos, fives: u64
+		for twos < power && small % 2 == 0 {small /= 2; twos += 1}
+		for fives < power && small % 5 == 0 {small /= 5; fives += 1}
+		zeroes := power - max(twos, fives)
+		factor := u8(5)
+		difference := max(twos, fives) - min(twos, fives)
+		if fives > twos {
+			factor = 2
+		}
+		digits_reversed: [64]u8
+		digits_reversed[0] = 1
+		count := 1
+		for _ in 0..<int(difference) {
+			carry: u8
+			for i in 0..<count {
+				product := digits_reversed[i] * factor + carry
+				digits_reversed[i], carry = product % 10, product / 10
+			}
+			if carry != 0 {
+				digits_reversed[count] = carry
+				count += 1
+			}
+		}
+		numerator_buffer: [20]u8
+		numerator := render_u64(small, numerator_buffer[:])
+		at := 0
+		if negative {out[at], at = '-', at + 1}
+		for digit in numerator {out[at], at = u8(digit), at + 1}
+		out[at], at = '/', at + 1
+		for i := count - 1; i >= 0; i -= 1 {
+			out[at], at = '0' + digits_reversed[i], at + 1
+		}
+		for _ in 0..<int(zeroes) {
+			out[at], at = '0', at + 1
+		}
+		return string(out[:at]), .None
+	}
 	coefficient: big.Int
 	defer big.int_destroy(&coefficient)
 	for digit in digits {

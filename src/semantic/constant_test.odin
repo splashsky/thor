@@ -119,6 +119,24 @@ decimal_negative_power_cancels_trailing_zeroes_without_scratch :: proc(t: ^testi
 }
 
 @(test)
+decimal_negative_power_reduces_small_coefficients_without_scratch :: proc(t: ^testing.T) {
+	buffer: [96]u8
+	for item in ([?]struct {digits: []u8, fraction: u64, expected: string}{
+		{[]u8{2}, 1, "1/5"}, {[]u8{5}, 1, "1/2"},
+		{[]u8{8}, 1, "4/5"}, {[]u8{2, 5}, 3, "1/40"},
+		{[]u8{1, 8, 4, 4, 6, 7, 4, 4, 0, 7, 3, 7, 0, 9, 5, 5, 1, 6, 1, 5}, 1, "3689348814741910323/2"},
+	}) {
+		value, error := const_rational_from_parts(item.digits, item.fraction, false, nil, false, buffer[:], mem.nil_allocator())
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, item.expected)
+	}
+	copy(buffer[:3], []u8{2, 5, 0})
+	value, error := const_rational_from_parts(buffer[:3], 4, false, nil, true, buffer[:], mem.nil_allocator())
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "-1/40")
+}
+
+@(test)
 integer_division_truncates :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	buffer: const_buffer

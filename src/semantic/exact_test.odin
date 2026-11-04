@@ -106,6 +106,25 @@ exact_decimal_negative_limit_preserves_exactness :: proc(t: ^testing.T) {
 	for i in 3..<len(text) {testing.expect_value(t, text[i], u8('0'))}
 }
 
+// Reference: m3exact_negative_boundary.
+@(test)
+exact_decimal_negative_limit_reduces_even_coefficient :: proc(t: ^testing.T) {
+	buffer := make([]u8, 65550, context.allocator)
+	defer delete(buffer, context.allocator)
+	for item in ([?]struct {digits: []u8, prefix: string}{
+		{[]u8{2}, "1/5"}, {[]u8{5}, "1/2"}, {[]u8{1, 2}, "3/25"},
+	}) {
+		number := literal.Number{kind = .Decimal, base = 10, digits = item.digits, exponent_negative = true, exponent_digits = []u8{6, 5, 5, 3, 6}}
+		value, error := exact_number(number, false, buffer, mem.nil_allocator())
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.kind, Exact_Kind.Rational)
+		text := value.components[0].text
+		testing.expect_value(t, len(text), 65538)
+		testing.expect_value(t, text[:len(item.prefix)], item.prefix)
+		for i in len(item.prefix)..<len(text) {testing.expect_value(t, text[i], u8('0'))}
+	}
+}
+
 // Reference: m3exact_bit_patterns.
 @(test)
 exact_bit_pattern_float_widths :: proc(t: ^testing.T) {

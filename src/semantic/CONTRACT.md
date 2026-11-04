@@ -28,7 +28,8 @@ Digit input may overlap the output buffer.
 It returns invalid-value or insufficient-buffer errors for invalid input or
 insufficient capacity. Negative powers allocate from caller scratch only if the
 coefficient, after cancellation of decimal trailing zeroes, still shares a
-factor with ten; other powers write directly without scratch allocation. Results are
+factor with ten and exceeds 64 unsigned bits; other powers write directly
+without scratch allocation. Results are
 deterministic and cancellation is between calls.
 
 `check_if`, `check_for_cond`, and `check_when` accept boolean types through
