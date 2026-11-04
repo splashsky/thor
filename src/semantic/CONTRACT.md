@@ -1517,7 +1517,25 @@ Standalone `#assert`, `#defined`, `#config`, `#exists`, `#load`, `#load_hash`,
 `#load_directory`, `#load_or`, and unknown basic directives record their
 reference error at the hash token and return an invalid operand. They allocate message scratch
 only for the call; a missing sink fails closed and recording failures propagate.
-Location, caller and other context-dependent directives remain uncovered.
+`Retained_Check_Input.source_location_policy` explicitly supplies the selected
+reference's source-location mode; its zero `Unknown` value never assumes a
+default. `source_location_files` borrows a mapping from snapshot file IDs to the
+exact normal-mode UTF-8 path bytes observed by the selected reference, across
+all declaration files consulted by the call. The driver owns the mapping and
+must keep it stable during the call; paths are not canonicalized or otherwise
+normalized by the checker. A missing file mapping fails closed, and duplicate
+or empty mappings for the selected file are invalid. For `#file`, `Normal`
+returns those exact bytes, `Filename` returns their final slash-separated
+component, and `None` returns an empty string. For `#line`, `Normal` and
+`Filename` return the hash token's one-based source line and `None` returns
+zero. These are untyped checker-owned exact string or integer values. Invalid
+positions and allocation failures propagate; lines beyond signed 32-bit range
+fail closed. `Unknown` and `Obfuscated` fail closed. The pinned Windows
+reference's normal file paths use forward slashes; filename mode strips the
+directory, while none clears both fields. Corpus path normalization applies
+only to documented machine-specific diagnostic paths, never these values.
+`#directory`, `#procedure`, `#location`, caller and other context-dependent
+directives remain uncovered.
 
 Selectors on a known SIMD value or pointer with an identifier base record the
 reference's single- or multi-element extraction error at that base and return

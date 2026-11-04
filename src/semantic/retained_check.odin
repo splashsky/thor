@@ -5,6 +5,19 @@ import "../syntax"
 import "../target"
 import "core:mem"
 
+Retained_Source_Location_Policy :: enum {
+	Unknown,
+	Normal,
+	Filename,
+	None,
+	Obfuscated,
+}
+
+Retained_Source_Location_File :: struct {
+	file: source.File_ID,
+	path: string,
+}
+
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
 	tree: syntax.Tree,
@@ -28,6 +41,8 @@ Retained_Check_Input :: struct {
 	foreign_default_convention: string,
 	named_enum_owner: Type_ID,
 	named_enum_root: syntax.Node_ID,
+	source_location_policy: Retained_Source_Location_Policy,
+	source_location_files: []Retained_Source_Location_File,
 	default_target_features: bool,
 }
 
