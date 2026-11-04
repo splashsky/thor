@@ -26,6 +26,11 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index("shadowing")], "0")
         _, _, _, unsupported = retained_coverage.checking_options(["-target:linux_amd64"])
         self.assertEqual(unsupported, ["-target:linux_amd64"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-target:windows_amd64"], "windows", "amd64")
+        self.assertEqual(unsupported, [])
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-target:windows_amd64", "-target:linux_amd64"], "windows", "amd64")
+        self.assertEqual(unsupported, ["-target:linux_amd64"])
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-style", "--vet-style"])
         self.assertEqual(unsupported, ["--vet-style"])
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])

@@ -32,7 +32,8 @@ DIVISION_MODES = ("trap", "zero", "self", "all-bits")
 LOCATION_MODES = ("normal", "filename", "none")
 
 
-def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
+def checking_options(flags: list[str], target_os: str | None = None,
+                     target_arch: str | None = None) -> tuple[str, str, bytes, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
@@ -41,6 +42,7 @@ def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
     vet = set()
     division = None
     location = None
+    target_seen = False
     definitions = set()
     string_options = bytearray()
     for flag in flags:
@@ -49,6 +51,12 @@ def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
             unsupported.append(flag)
             continue
         seen.add(word)
+        if word.startswith("-target:") and not target_seen:
+            target_seen = True
+            if target_os and target_arch and word == f"-target:{target_os}_{target_arch}":
+                continue
+            unsupported.append(flag)
+            continue
         if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
             enabled.add(word)
             continue
@@ -170,7 +178,7 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
     record = {"id": case["id"]}
-    bits, limit, string_options, unsupported = checking_options(case["flags"])
+    bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch)
     if unsupported:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
                 "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}

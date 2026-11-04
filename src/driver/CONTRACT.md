@@ -158,7 +158,9 @@ semantic checking. It also passes explicit normal, filename, and none
 source-location modes to the program entry; it does not invent the exact
 reference path mapping needed for normal or filename file/directory values.
 Duplicate or unsupported checking flags are recorded as
-uncovered configuration rather than ignored. The harness also transports
+uncovered configuration rather than ignored. A single explicit target equal
+to the already selected target is preserved; other or duplicate target
+requests remain uncovered. The harness also transports
 conservatively validated definition names and custom-attribute names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values
 are preserved verbatim after command-line outer-quote handling. The development
