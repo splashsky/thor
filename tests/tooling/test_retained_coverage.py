@@ -347,6 +347,12 @@ class RetainedCoverageTests(unittest.TestCase):
         builtin = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 17, 1) + b"source.odin"
         result = retained_coverage.decode_result(builtin, ["File", "Region"])
         self.assertEqual((result["construct"], result["owner"]), ("Builtin#17", "builtins"))
+        call = struct.pack("<BBHQQIIB", 0, 5, 1, 4, 9, 2, 0, 0) + b"source.odin"
+        result = retained_coverage.decode_result(call, ["File", "Call_Expression"])
+        self.assertEqual(result["owner"], "decl_or_expr")
+        field = struct.pack("<BBHQQIIB", 0, 5, 1, 4, 9, 2, 0, 0) + b"source.odin"
+        result = retained_coverage.decode_result(field, ["File", "Field_Declaration"])
+        self.assertEqual(result["owner"], "core_or_decl")
         failure = struct.pack("<BBHQQIIB", 2, 0, 0, 0, 0, 0, 0, 0)
         result = retained_coverage.decode_result(failure, ["File", "Region"])
         self.assertEqual((result["status"], result["construct"], result["tool_failure"]),

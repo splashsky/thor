@@ -340,6 +340,23 @@ def syntax_kinds() -> list[str]:
     return names
 
 
+def uncovered_owner(stage: int, kind: str) -> str:
+    if stage == 0:
+        return "decl"
+    if stage in {3, 6}:
+        return "decl_or_expr"
+    if stage == 5:
+        if kind == "Field_Declaration":
+            return "core_or_decl"
+        if kind in {"Call_Expression", "Identifier_Expression", "Name",
+                    "Procedure_Expression", "Value_Declaration"}:
+            return "decl_or_expr"
+        return "unattributed_resolution"
+    if stage == 7:
+        return "stmt_or_expr"
+    return "compose"
+
+
 def decode_result(data: bytes, kinds: list[str]) -> dict:
     if len(data) < HEADER.size:
         raise ToolError("The retained probe returned a truncated record.")
@@ -371,7 +388,7 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
     if bool(file_id) != bool(path):
         raise ToolError("The retained probe returned inconsistent source identity.")
     construct = (f"Builtin#{builtin}" if is_builtin else kinds[kind]) if status == 0 else "Graph_Failure"
-    owner = "builtins" if is_builtin else "decl" if status == 0 and stage == 0 else "compose"
+    owner = "builtins" if is_builtin else uncovered_owner(stage, construct) if status == 0 else "compose"
     return {"status": "uncovered", "construct": construct, "stage": stage,
             "source": path or None, "file": file_id, "start": start, "end": end,
             "owner": owner, "tool_failure": status == 2}
