@@ -2133,9 +2133,10 @@ specialization shapes remain uncovered; this check does not diagnose generic
 argument mismatches.
 Syntax deduction matches type-valued generic-record arguments against the
 same record declaration's completed nominal instance, following distinct
-wrappers. Type arguments are deduced recursively; integer constant arguments
-retain their parameter type and exact value when deduced or compared. Other
-constant arguments remain uncovered. Failed matching does not publish bindings.
+wrappers. Type arguments are deduced recursively; integer, boolean, floating
+and string constant arguments retain their parameter type and exact value when
+deduced or compared. Other constant arguments remain uncovered. Failed
+matching does not publish bindings.
 For an instance, the caller must evaluate its `where` clause before entering
 the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.

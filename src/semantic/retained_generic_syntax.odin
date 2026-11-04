@@ -113,7 +113,9 @@ retained_generic_syntax_record_value :: proc(input: Retained_Check_Input, id: sy
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return false, artifact_error}
 	class, class_error := retained_value_class(data.artifact, stored.type)
-	if class_error != .None || class != .Integer {return false, .Uncovered_Construct}
+	if class_error != .None || class != .Integer && class != .Bool && class != .Float && class != .String {
+		return false, .Uncovered_Construct
+	}
 	exact, exact_error := retained_generic_exact(artifact, stored)
 	if exact_error != .None {return false, exact_error}
 	inner, node, shape_error := retained_builtin_unparen(input.tree, id)
@@ -147,7 +149,7 @@ retained_generic_syntax_record_value :: proc(input: Retained_Check_Input, id: sy
 			return exact_compare(.Equal, data.values[int(binding.value.exact) - 1].value, exact, input.scratch)
 		}
 	}
-	value, value_error := retained_generic_value_argument(input, inner, stored.type)
+	value, value_error := retained_generic_value_argument(input, inner, stored.type, true)
 	if value_error != .None {return false, value_error}
 	if value.exact == 0 || u64(value.exact) > u64(len(data.values)) {return false, .Invalid_Value}
 	return exact_compare(.Equal, data.values[int(value.exact) - 1].value, exact, input.scratch)
@@ -486,7 +488,9 @@ retained_deduce_polymorphic_syntax :: proc(input: Retained_Check_Input, pattern:
 			path: [65]Type_ID
 			if !retained_type_proven(artifact, binding.value.type, &path, 0) {return false, .Invalid_Type}
 			class, class_error := retained_value_class(data.artifact, binding.value.type)
-			if class_error != .None || class != .Integer {return false, .Invalid_Type}
+			if class_error != .None || class != .Integer && class != .Bool && class != .Float && class != .String {
+				return false, .Invalid_Type
+			}
 		} else {
 			path: [65]Type_ID
 			if binding.count != 0 || !retained_type_proven(artifact, binding.type, &path, 0) {return false, .Invalid_Type}

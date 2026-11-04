@@ -189,6 +189,35 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 					testing.expect_value(t, body_value.mode, Addressing_Mode.Constant)
 					testing.expect_value(t, body_value.exact, inferred[0].value.exact)
 				}
+				bool_type, _ := retained_typed_basic(artifact, .Bool)
+				float_type, _ := retained_typed_basic(artifact, .F32)
+				string_type, _ := retained_typed_basic(artifact, .String)
+				for item in ([?]struct {type: Type_ID, value: Exact_Value}{
+					{bool_type, exact_bool(true)},
+					{float_type, {kind = .Float, components = {{kind = .Float, float = 1.5}, {}, {}, {}}}},
+					{string_type, exact_string("ok")},
+				}) {
+					exact_id, _ := retained_store_exact(declaration_data, 0, item.value)
+					argument := Retained_Operand{mode = .Constant, type = item.type, exact = exact_id}
+					instance, _, instance_error := retained_generic_instance_reserve(checker, owner, []Retained_Operand{argument}, context.allocator)
+					testing.expect_value(t, instance_error, Error.None)
+					testing.expect_value(t, retained_generic_instance_complete(artifact, instance, info.elem_a), Error.None)
+					inferred = {}
+					inferred_count = 0
+					matched, deduction_error = retained_deduce_polymorphic_syntax(input, 28, instance, inferred[:], &inferred_count, &report)
+					testing.expect_value(t, deduction_error, Error.None)
+					testing.expect(t, matched)
+					if testing.expect_value(t, inferred_count, 1) {
+						testing.expect_value(t, inferred[0].kind, Retained_Polymorphic_Syntax_Kind.Value)
+						testing.expect_value(t, inferred[0].value.type, item.type)
+						same_value, same_error := exact_compare(.Equal, declaration_data.values[int(inferred[0].value.exact) - 1].value, item.value, context.allocator)
+						testing.expect_value(t, same_error, Error.None)
+						testing.expect(t, same_value)
+						matched, deduction_error = retained_deduce_polymorphic_syntax(input, 23, integer, inferred[:], &inferred_count, &report)
+						testing.expect_value(t, deduction_error, Error.None)
+						testing.expect(t, matched)
+					}
+				}
 				for example, index in ([3]struct {actual, element: Type_ID}{
 					{wrapped, integer}, {wrapped, other_element}, {other_record, integer},
 				}) {

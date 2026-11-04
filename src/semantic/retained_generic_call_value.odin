@@ -32,7 +32,7 @@ retained_generic_value_type :: proc(input: Retained_Check_Input, id: syntax.Node
 }
 
 @(private="package", require_results)
-retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID) -> (Retained_Operand, Error) {
+retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, allow_scalar := false) -> (Retained_Operand, Error) {
 	original := (^Retained_Checker_Data)(input.checker)
 	fork, fork_error := fork_artifact(original.artifact, input.scratch)
 	if fork_error != .None {return {}, fork_error}
@@ -58,7 +58,10 @@ retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.
 		return {}, .Uncovered_Construct
 	}
 	class, class_error := retained_value_class(original.artifact, destination)
-	if class_error != .None || class != .Integer {return {}, .Uncovered_Construct}
+	if class_error != .None ||
+	   class != .Integer && (!allow_scalar || class != .Bool && class != .Float && class != .String) {
+		return {}, .Uncovered_Construct
+	}
 	original_artifact, original_error := artifact_data(original.artifact)
 	if original_error != .None {return {}, original_error}
 	if value.type == 0 {return {}, .Uncovered_Construct}
@@ -75,6 +78,11 @@ retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.
 	if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
 	   convert_error == .Overflow || convert_error == .Truncates {return {}, .Uncovered_Construct}
 	if convert_error != .None {return {}, convert_error}
+	if class == .Float {
+		unchanged, unchanged_error := retained_generic_float_conversion_exact(input, value, converted)
+		if unchanged_error != .None {return {}, unchanged_error}
+		if !unchanged {return {}, .Uncovered_Construct}
+	}
 	equal, equal_error := types_equal(original.artifact, converted.type, destination)
 	if equal_error != .None {return {}, equal_error}
 	if !equal {return {}, .Uncovered_Construct}
