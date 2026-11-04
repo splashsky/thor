@@ -252,6 +252,10 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T) -> (T, T) {_ = x; return 1}\n", "Expected 2 return values, got 1 (untyped integer)", 1, .None},
 		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {return x}\n", "Expected 2 return values, got 1 (int)", 1, .None},
 		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {_ = x; return}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; w := x == x; return v, w}\n", "Cannot assign value 'v' of type 'bool' to 'int' in return statement", 2, .None},
+		{"package p\nf :: proc(x: $T) -> (T, T) {v := x == x; return x, v}\n", "Cannot assign value 'v' of type 'bool' to 'int' in return statement", 1, .None},
+		{"package p\nf :: proc(x: $T) -> (T, T) {_ = x; return}\n", "Expected 2 return values, got 0", 1, .None},
+		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; return v, x, x}\n", "Expected 2 return values, got 3", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, missing}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
@@ -485,6 +489,10 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		   example.text == "package p\nf :: proc(x: $T) -> (T, T) {_ = x; return 1}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {return x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {_ = x; return}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; w := x == x; return v, w}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (T, T) {v := x == x; return x, v}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (T, T) {_ = x; return}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; return v, x, x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {#reverse for value in \"a\" {_, _ = value, x}}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {#partial switch x {case: return x}}\n" ||
 		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b := pair(); _ = a; _ = b; _ = x}\n" ||
@@ -515,6 +523,21 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; w := x == x; return v, w}\n" {
+				testing.expect_value(t, messages[1].message, "Cannot assign value 'w' of type 'bool' to 'int' in return statement")
+				testing.expect_value(t, messages[0].primary.start, u64(77))
+				testing.expect_value(t, messages[0].primary.end, u64(78))
+				testing.expect_value(t, messages[1].primary.start, u64(80))
+				testing.expect_value(t, messages[1].primary.end, u64(81))
+			}
+			if example.text == "package p\nf :: proc(x: $T) -> (T, T) {_ = x; return}\n" {
+				testing.expect_value(t, messages[0].primary.start, u64(45))
+				testing.expect_value(t, messages[0].primary.end, u64(51))
+			}
+			if example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; return v, x, x}\n" {
+				testing.expect_value(t, messages[0].primary.start, u64(57))
+				testing.expect_value(t, messages[0].primary.end, u64(71))
+			}
 			if example.message == "Label 'outer' can only be used with 'or_break'" ||
 			   example.message == "A labelled 'or_break' cannot be used within a 'defer'" ||
 			   example.message == "A labelled 'or_continue' cannot be used within a 'defer'" {
@@ -559,7 +582,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			}
 			if example.message == "No return values expected" ||
 			   example.message == "Expected 1 return values, got 2" ||
-			   example.message == "Expected 2 return values, got 3" ||
+			   example.message == "Expected 2 return values, got 3" && example.text != "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; return v, x, x}\n" ||
 			   example.message == "Expected 3 return values, got 2" ||
 			   example.message == "Expected 2 return values, got 1 (untyped integer)" ||
 			   example.message == "Expected 2 return values, got 1 (int)" {

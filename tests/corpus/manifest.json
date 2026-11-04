@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_named_return_type_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_named_return_type_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'v' of type 'bool' to 'int' in return statement"
+    },
+    {
       "id": "m3stmt_pointer_type_switch_missing",
       "category": "checker_statements",
       "path": "cases/m3stmt_pointer_type_switch_missing",
