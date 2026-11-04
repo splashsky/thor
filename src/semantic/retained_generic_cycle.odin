@@ -5,6 +5,7 @@ import "../source"
 import "../syntax"
 import "core:mem"
 
+// A zero instance checks represented type obligations without searching for a self-cycle.
 @(private="package", require_results)
 retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact_Data, current, instance: Type_ID, path: ^[65]Type_ID, depth: int, layout := true) -> (bool, bool) {
 	if instance != 0 && current == instance {return layout, true}

@@ -880,6 +880,60 @@
       "diagnostic_contains": "Array count too large, 268435456"
     },
     {
+      "id": "m3generics_record_arity_empty",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too few polymorphic type arguments, expected 2, got 0"
+    },
+    {
+      "id": "m3generics_record_arity_empty_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_empty_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too few polymorphic type arguments, expected 2, got 0"
+    },
+    {
+      "id": "m3generics_record_arity_few",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too few polymorphic type arguments, expected 2, got 1"
+    },
+    {
+      "id": "m3generics_record_arity_few_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_few_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too few polymorphic type arguments, expected 2, got 1"
+    },
+    {
+      "id": "m3generics_record_arity_many",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too many polymorphic type arguments, expected 2, got 3"
+    },
+    {
+      "id": "m3generics_record_arity_many_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_arity_many_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Too many polymorphic type arguments, expected 2, got 3"
+    },
+    {
       "id": "m3generics_cycle_order",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_cycle_order",

@@ -155,6 +155,73 @@ retained_generic_record_reuses_procedure_argument_instance :: proc(t: ^testing.T
 	retained_generic_recursive_record_test(t, header + "a :: Node(proc(first: int))\nb :: (Node)((proc(second: int)))\n", len(header), false)
 }
 
+// Reference: m3generics_record_arity_few and m3generics_record_arity_many, including wrapped forms.
+@(test)
+retained_generic_record_reports_arity :: proc(t: ^testing.T) {
+	for text, index in ([?]string{
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: Box(int)\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: (Box)((int))\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: Box(int, true, int)\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: (Box)((int), (true), (int))\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: Box()\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: (Box)()\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: Box(nope)\n",
+		"package p\nBox :: struct(T: typeid, N: int) {value: T}\nx :: Box(T=int)\n",
+	}) {
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+		call := syntax.Node_ID(0)
+		for node, i in nodes {if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}}
+		artifact, _ := semantic.create_artifact(context.allocator)
+		checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [2]semantic.Collected_Declaration
+		collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if testing.expect_value(t, collection_error, semantic.Error.None) && testing.expect_value(t, collected.count, 2) {
+			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+			files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+			messages: [2]diagnostic.Message
+			storage: [1024]u8
+			sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator, declaration_files = files[:], diagnostics = &sink,
+			}
+			report: semantic.Uncovered_Report
+			value, error := semantic.check_retained_expression(input, &report)
+			if index >= 6 {
+				testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			} else if testing.expect_value(t, error, semantic.Error.None) &&
+			          testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid) &&
+			          testing.expect_value(t, sink.message_count, 1) {
+				expected := "Too few polymorphic type arguments, expected 2, got 1" if index < 2 else "Too many polymorphic type arguments, expected 2, got 3"
+				if index >= 4 {expected = "Too few polymorphic type arguments, expected 2, got 0"}
+				testing.expect_value(t, messages[0].code, "SEM062")
+				testing.expect_value(t, messages[0].message, expected)
+				call_node, _ := syntax.node(tree, call)
+				testing.expect_value(t, messages[0].primary, call_node.span)
+				if index == 0 {
+					output: [1024]u8
+					size, render_error := diagnostic.render_reference_text(messages[0], bundle.snapshot, false, true, output[:])
+					testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+					expected_text := "input.odin(3:6) Error: Too few polymorphic type arguments, expected 2, got 1 \n\tx :: Box(int) \n\t     ^~~~~~~^ \n"
+					testing.expect_value(t, string(output[:size]), expected_text)
+				}
+			}
+		}
+		semantic.destroy_retained_checker(&checker)
+		semantic.destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		check_free(&bundle)
+	}
+}
+
 // Reference: m3generics_union_recursive.
 @(test)
 retained_generic_union_reuses_recursive_pointer_instance :: proc(t: ^testing.T) {

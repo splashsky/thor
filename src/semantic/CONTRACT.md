@@ -4488,7 +4488,10 @@ named ordinary or `$` parameters; it does not establish that the full
 declaration has been checked. Supported parameters are `typeid` or integer-typed constants;
 the argument must check as a constant assignable to its declared type and is
 converted before instance identity is chosen. Other constant parameter domains
-remain uncovered. The call checks each concrete instance. Callee
+remain uncovered. If positional arity differs, `SEM062` reports the reference
+count diagnostic only when every supplied argument checks without a finding;
+other argument errors and unsupported named forms remain uncovered. The call
+checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,

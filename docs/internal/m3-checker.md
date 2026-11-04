@@ -1325,6 +1325,11 @@ may change a subsequent cycle's message when several cycles are checked
 together (`m3generics_cycle_order`);
 additional cycle findings in one sink therefore remain uncovered. Longer
 named-type paths and incomplete sibling obligations also remain uncovered.
+Record calls with a positional arity mismatch report the reference count
+diagnostic before parameter binding when each supplied argument checks cleanly
+(`m3generics_record_arity_few`, `m3generics_record_arity_many`, and wrapped
+forms). Arguments that produce diagnostics and named arguments remain
+uncovered; the reference can emit additional findings after the arity error.
 
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained

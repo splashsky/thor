@@ -113,6 +113,8 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	record, recognized, error := retained_generic_record_declaration(input, callee.generic_record_owner, report)
 	if error != .None || !recognized {return {}, recognized, error}
 	defer delete(record.parameters)
+	arity, handled, arity_error := retained_generic_record_arity(input, report, args_id, len(record.parameters))
+	if arity_error != .None || handled {return arity, true, arity_error}
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, true, .Invalid_Value}
 	field, field_error := syntax.first_child(record.input.tree, record.fields)
