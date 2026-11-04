@@ -129,7 +129,8 @@ retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
 // or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
 // m3expr_implicit_basic_types, m3expr_implicit_union, m3expr_nested_union_selector,
-// m3expr_implicit_nominal_types and m3expr_implicit_collection_types.
+// m3expr_implicit_nominal_types, m3expr_implicit_collection_types,
+// m3expr_implicit_union_no_match and m3expr_implicit_union_ambiguous.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
@@ -271,6 +272,29 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	   !testing.expect_value(t, retained_union_add(artifact, ambiguous_union_members, ambiguous, {}), Error.None) {return}
 	ambiguous_union, union_error := retained_union_type(artifact, ambiguous_union_members)
 	if !testing.expect_value(t, union_error, Error.None) {return}
+	for example in ([?]struct {union_type: Type_ID, type_name: string}{
+		{nested, "U"}, {ambiguous_union, "V"},
+	}) {
+		named_union, named_union_error := artifact_distinct(artifact, example.union_type)
+		if !testing.expect_value(t, named_union_error, Error.None) {return}
+		_, name_error := artifact_symbol(artifact, example.type_name, scope, .Type_Name, named_union, false, {})
+		if !testing.expect_value(t, name_error, Error.None) {return}
+		input.expected_type = named_union
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			expected := "Invalid type 'U' for implicit selector expression '.Missing'"
+			if example.type_name == "V" {expected = "Invalid type 'V' for implicit selector expression '.Missing'"}
+			testing.expect_value(t, messages[0].message, expected)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
+		}
+		sink.message_count, sink.text_count = 0, 0
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		input.diagnostics = &sink
+	}
 	for nested_variant in ([2]Type_ID{nested, ambiguous_union}) {
 		outer_members, _ := artifact_scope(artifact, scope, .Block)
 		if !testing.expect_value(t, retained_union_add(artifact, outer_members, nested_variant, {}), Error.None) ||

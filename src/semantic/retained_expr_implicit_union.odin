@@ -1,12 +1,25 @@
 package semantic
 
 import "../syntax"
+import "core:mem"
 
 @(private="package")
-retained_implicit_union_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, union_type: Type_ID, info: Type_Info, spelling: string) -> (Retained_Operand, Error) {
+retained_implicit_union_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node, name: syntax.Node, union_type: Type_ID, info: Type_Info, spelling: string) -> (Retained_Operand, Error) {
 	match, error := retained_implicit_union_match(input, report, union_type, info, spelling, 0)
 	if error != .None {return {}, error}
-	if match == 0 {return retained_expr_uncovered(input, report)}
+	if match == 0 {
+		checker := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(checker.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, input.expected_type, &path, 0) {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		type_name, rendered := render_member_nominal(checker.artifact, input.expected_type, mem.dynamic_arena_allocator(&arena))
+		if !rendered {return retained_expr_uncovered(input, report)}
+		return retained_invalid_implicit_selector(input, report, node, name, spelling, type_name)
+	}
 	return retained_enum_selector(input, report, node, match, spelling)
 }
 

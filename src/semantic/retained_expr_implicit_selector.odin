@@ -228,7 +228,7 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		}
 	}
 	if info.kind == .Union {
-		return retained_implicit_union_selector(input, report, node, base, info, spelling)
+		return retained_implicit_union_selector(input, report, node, name, base, info, spelling)
 	}
 	if info.kind == .Enum && info.retained_enum && info.enum_complete {
 		_, member_error := retained_enum_member(data.artifact, input.expected_type, spelling)

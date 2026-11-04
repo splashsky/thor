@@ -276,6 +276,24 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_implicit_union_no_match",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_union_no_match",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'U' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "m3expr_implicit_union_ambiguous",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_union_ambiguous",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'V' for implicit selector expression '.Missing'"
+    },
+    {
       "id": "m3expr_implicit_nominal_types",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_nominal_types",
