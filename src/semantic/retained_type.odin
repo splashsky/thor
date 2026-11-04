@@ -20,6 +20,7 @@ Retained_Type_Frame :: struct {
 	part_any_int: bool,
 	variadic_index: int,
 	c_vararg: bool,
+	diverging: bool,
 	nil_policy: Nil_Policy,
 	packed: bool,
 	raw_union: bool,
@@ -186,7 +187,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				variant_node, variant_node_error := syntax.node(input.tree, frame.value)
 				if variant_node_error != .None {return 0, .Invalid_Value}
 				variant_error := retained_union_add(data.artifact, frame.members, result, variant_node.span)
-				if variant_error == .Invalid_Value {
+				if variant_error == .Invalid_Value || variant_error == .Invalid_Type ||
+				   variant_error == .Dangling_Reference {
 					uncovered := input
 					uncovered.node = frame.value
 					return 0, retained_uncovered_node(uncovered, report)
@@ -245,7 +247,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg)
+				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging)
 				if error == .Invalid_Value {
 					uncovered := input
 					uncovered.node = frame.node
@@ -679,6 +681,25 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					return 0, retained_uncovered_node(uncovered, report)
 				}
 			}
+			diverging := false
+			if result_list != 0 {
+				marker, marker_error := syntax.first_child(input.tree, result_list)
+				if marker_error != .None {return 0, .Invalid_Value}
+				if marker != 0 {
+					marker_node, marker_node_error := syntax.node(input.tree, marker)
+					if marker_node_error != .None {return 0, .Invalid_Value}
+					if marker_node.kind == .Operator {
+						token, token_error := syntax.token(input.tree, marker_node.tokens.start)
+						after_marker, after_marker_error := syntax.next_sibling(input.tree, marker)
+						if token_error != .None || after_marker_error != .None {return 0, .Invalid_Value}
+						if token.kind == .Not && marker_node.tokens.end == marker_node.tokens.start + 1 &&
+						   after_marker == 0 {
+							diverging = true
+							result_list = 0
+						}
+					}
+				}
+			}
 			params, params_error := artifact_scope(data.artifact, input.scope, .Block)
 			if params_error != .None {return 0, params_error}
 			results, results_error := artifact_scope(data.artifact, params, .Block)
@@ -692,7 +713,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				in_results = true
 			}
 			if first == 0 {
-				result, params_error = retained_proc_type(data.artifact, params, results, convention)
+				result, params_error = retained_proc_type(data.artifact, params, results, convention, diverging = diverging)
 				if params_error != .None {return 0, params_error}
 				continue
 			}
@@ -700,7 +721,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging})
 			input.scope = results if in_results else params
 			current = signature_part.type_node
 		case .Union_Type:

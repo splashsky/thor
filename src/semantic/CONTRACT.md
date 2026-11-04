@@ -594,7 +594,8 @@ returns no owned path. Lookup is deterministic and cancellation is between
 calls. Callers must use completed structs with collision-free promotion scopes.
 
 The retained type resolver constructs anonymous unions from ordered variant
-types, rejecting duplicate identities as uncovered. Anonymous unions compare by
+types, rejecting duplicate identities and distinct procedures with identical
+underlying signatures as uncovered. Anonymous unions compare by
 ordered variant identity, nil policy, and effective alignment; named wrappers remain nominal. Their
 layout uses the supplied target's sizes and alignments, a tag sized and aligned
 for the variants, and the reference's tagless representation for a single
@@ -626,15 +627,16 @@ type and a diagnostic sink, the retained resolver records the reference error
 at each parameter name (or the unnamed type) and continues with an unmarked
 parameter for recovery. Without a sink or exact spelling it remains uncovered;
 exhausted sinks preserve the recorded diagnostic prefix.
-`retained_proc_type` completes a signature with no optional or diverging flags
-and an already selected convention. It normalizes the Odin default and the
+`retained_proc_type` completes a signature with an optional diverging flag and
+an already selected convention. A diverging signature cannot have result
+symbols. It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
 must validate target-specific conventions against the selected target first.
 It accepts a final
 variadic parameter represented as a slice; the optional zero-based variadic
 index is `-1` for non-variadic signatures. `#c_vararg` requires a variadic
 parameter and a non-Odin, non-contextless convention. Identity compares the
-variadic and C-vararg flags, calling convention and ordered parameter and result
+variadic, C-vararg and diverging flags, calling convention and ordered parameter and result
 types, not names,
 without the legacy 32-entry limit; retained shape matching also has no such
 limit. Calls borrow inputs for the call, allocate from the artifact allocator,
@@ -658,6 +660,13 @@ returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
 Call consumers must distinguish variadic and C-vararg signatures from fixed
 signatures; this query allocates and retains nothing.
+The resolver records `-> !` as a diverging signature with no result values.
+`retained_proc_diverges(artifact, type)` returns the recorded flag for a retained
+procedure or named/alias wrapper; invalid handles or non-retained procedures
+return an error. This query borrows without retaining or modifying the artifact,
+allocates nothing, and is deterministic, with cancellation between calls. It
+does not establish that an expression invokes the procedure: control-flow
+consumers must separately prove a call before treating it as terminating.
 
 `Retained_Check_Input.foreign_syntax` is supplied by the declaration owner for
 syntax parsed in a foreign block. Its omitted procedure conventions default to
@@ -759,7 +768,8 @@ root may complete the owner; traversing the enum from an enclosing type leaves
 it unbound. On successful resolution of that exact enum, the resolver
 atomically completes the named wrapper and retargets all enum-owned constants
 and member symbols, including blank values, to it; the returned type is the
-enum base and the caller must not complete the wrapper again. Nested or other
+anonymous enum type (the named wrapper's base) and the caller must not complete
+the wrapper again. Nested or other
 enum nodes do not consume the pair. Failure before completion leaves the owner
 unbound, including on retries; partially built anonymous types remain
 artifact-owned. No callback observes a completed wrapper during field checking.
@@ -1198,6 +1208,8 @@ Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
 Variadic signatures fail closed before fixed-arity argument matching; their
 slice-shaped last parameter does not authorize an unspread slice argument.
+Diverging signatures also fail closed before argument matching until the call
+site can retain their control-flow effect.
 One positional argument may supply all parameters as a multiple-result tuple;
 its elements must have identical parameter types in order.
 The result is no-value for a void procedure, or a value with the plain result
@@ -1353,6 +1365,23 @@ other non-value operands; exact conversion, array-programming policy, diagnostic
 and runtime conversion ownership remain with the caller. Handles belong to the
 borrowed artifact, which is not changed. The operation allocates nothing,
 retains no storage, and is deterministic; cancellation is between calls.
+
+The package-private `retained_type_assignment_relation(artifact, source,
+destination)` classifies the same typed-only domain without treating an
+assignment decision as a complete operand conversion. A successful result is
+`Not_Assignable`, `Identity`, `Procedure`, `Cross_Pointer`, `Pointer_To_Raw`,
+`Numeric`, or `Union`. An identity includes aliases and structurally identical
+anonymous types but not distinct nominal types. For a union injection, `variant`
+is the selected member's original artifact-owned type handle and
+`variant_conversion` gives the typed relation from source to that variant.
+Exact identity has priority; non-identity selection is covered for a
+single-member union and for a procedure when all other variants are proven
+ineligible. Nested union injection and other variant selection, including
+ambiguous matches, return `Uncovered_Construct`.
+Non-union results carry zero `variant` and `Not_Assignable`
+`variant_conversion`. Type validation, borrowing, allocations and cancellation
+follow `retained_type_assignable`. The caller owns operand-specific checks,
+exact values, diagnostics, target-dependent lowering and retention.
 
 The package-private `retained_type_comparable(artifact, type)` answers the
 reference type-comparability predicate for proven typed basics, pointers,

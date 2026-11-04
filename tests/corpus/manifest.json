@@ -1,6 +1,53 @@
 {
   "cases": [
     {
+      "id": "m3_type_union_duplicate_procedures",
+      "category": "type_rejection",
+      "path": "cases/m3_type_union_duplicate_procedures",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type 'Second'",
+      "diagnostic_position": {"offset": 113, "line": 5, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_proc_diverging",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_proc_diverging",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_proc_diverging_assignment",
+      "category": "type_rejection",
+      "path": "cases/m3_type_proc_diverging_assignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "One of the procedures is diverging while the other isn't",
+      "diagnostic_position": {"offset": 124, "line": 9, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_assignment_union_variant",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_assignment_union_variant",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_type_assignment_relation",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_assignment_relation",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_named_enum_member_type",
       "category": "type_acceptance",
       "path": "cases/m3_named_enum_member_type",

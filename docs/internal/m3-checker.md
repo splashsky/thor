@@ -91,6 +91,9 @@ pointer-crossing flag to selector and builtin checking. Decoded field tags are
 artifact-owned, participate in structural identity, and are copied into SOA
 generated fields. Other field and layout tags remain separate work.
 Procedure identity includes its signature and relevant convention and flags.
+The `-> !` result marks a diverging signature rather than an ordinary no-result
+procedure; it participates in identity and assignment. A type predicate exposes
+that property, but only the caller proving an invocation may infer control flow.
 Final variadic parameters retain their element as a slice plus explicit
 variadic and C-vararg flags; call checking consumes `procedure_variadic`.
 Foreign syntax provenance supplies the C default, while the foreign-block
@@ -115,7 +118,8 @@ type-expression resolver builds anonymous enums and their bit sets. A named
 declaration can pass its reserved wrapper and exact enum node; the resolver
 binds and retargets members only after all fields succeed, so a failed attempt
 leaves the wrapper reusable. Declaration-side wiring remains separate work.
-Anonymous unions compare their ordered variant types and nil policy; named
+Anonymous unions compare their ordered variant types and nil policy; distinct
+procedure variants with the same underlying signature are duplicates. Named
 wrappers remain nominal. Layout uses the target's variant alignment and tag
 policy, including the tagless single-pointer representation. Explicit `#align`
 overrides the aggregate alignment and participates in effective identity.

@@ -4,6 +4,20 @@ import "../source"
 import "../target"
 
 @(private="package", require_results)
+retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (bool, Error) {
+	equal, error := types_equal(artifact, a, b)
+	if error != .None || equal {return equal, error}
+	left, left_error := retained_underlying_type(artifact, a)
+	if left_error != .None {return false, left_error}
+	data := (^Artifact_Data)(artifact)
+	if data.types[int(left) - 1].kind != .Proc {return false, .None}
+	right, right_error := retained_underlying_type(artifact, b)
+	if right_error != .None {return false, right_error}
+	if data.types[int(right) - 1].kind != .Proc {return false, .None}
+	return types_equal(artifact, left, right)
+}
+
+@(private="package", require_results)
 retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_ID, span: source.Span) -> Error {
 	data, error := artifact_writable(artifact)
 	if error != .None {return error}
@@ -16,7 +30,7 @@ retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_
 	for symbol in data.symbols {
 		if symbol.scope != members {continue}
 		if symbol.kind != .Variable || member_name(data, symbol) != "" {return .Invalid_Scope}
-		equal, equal_error := types_equal(artifact, symbol.type, variant)
+		equal, equal_error := retained_union_variants_equal(artifact, symbol.type, variant)
 		if equal_error != .None {return equal_error}
 		if equal {return .Invalid_Value}
 	}
@@ -37,10 +51,16 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 		if info.members == members || info.params == members || info.results == members {return 0, .Invalid_Scope}
 	}
 	count := 0
-	for symbol in data.symbols {
+	for symbol, index in data.symbols {
 		if symbol.scope != members {continue}
 		if symbol.kind != .Variable || member_name(data, symbol) != "" {
 			return 0, .Invalid_Scope
+		}
+		for earlier in data.symbols[:index] {
+			if earlier.scope != members {continue}
+			equal, equal_error := retained_union_variants_equal(artifact, earlier.type, symbol.type)
+			if equal_error != .None {return 0, equal_error}
+			if equal {return 0, .Invalid_Value}
 		}
 		count += 1
 		if nil_policy == .Shared_Nil {

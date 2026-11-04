@@ -168,7 +168,7 @@ retained_type_proc_assignable :: proc(data: ^Artifact_Data, from, to: Type_Info)
 	to_convention, to_ok := conv_canonical(data, to.conv_off, to.conv_len)
 	if !from_ok || !to_ok {return false, .Uncovered_Construct}
 	if from_convention != to_convention || from.retained_proc_variadic != to.retained_proc_variadic ||
-	   from.retained_proc_c_vararg != to.retained_proc_c_vararg ||
+	   from.retained_proc_c_vararg != to.retained_proc_c_vararg || from.retained_proc_diverging != to.retained_proc_diverging ||
 	   !retained_proc_scope_equal(data, from.results, to.results, false) {return false, .None}
 	fi, ti := 0, 0
 	for {

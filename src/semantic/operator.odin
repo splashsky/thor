@@ -2335,7 +2335,9 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: tar
 	}
 	need += 1
 	tail := 0
-	if result_count == 1 {
+	if info.retained_proc && info.retained_proc_diverging {
+		tail = 5
+	} else if result_count == 1 {
 		tail = 4 + len(result_names[0])
 	} else if result_count > 1 {
 		tail = 5
@@ -2360,7 +2362,9 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: tar
 	}
 	out[at] = ')'
 	at += 1
-	if result_count == 1 {
+	if info.retained_proc && info.retained_proc_diverging {
+		at += copy(out[at:], " -> !")
+	} else if result_count == 1 {
 		copy(out[at:], " -> ")
 		at += 4
 		at += copy(out[at:], result_names[0])

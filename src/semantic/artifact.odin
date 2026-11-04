@@ -87,6 +87,7 @@ Type_Info :: struct {
 	retained_proc: bool,
 	retained_proc_variadic: bool,
 	retained_proc_c_vararg: bool,
+	retained_proc_diverging: bool,
 	retained_proc_variadic_index: u32,
 	retained_enum: bool,
 	retained_bit_set: bool,
