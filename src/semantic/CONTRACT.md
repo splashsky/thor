@@ -479,8 +479,11 @@ for the checker's lifetime. Other bindings and
 insufficient evidence are uncovered. It does not diagnose an absent name or prove
 a complete scope.
 Retained name resolution uses the package-private `retained_lookup_checked`
-entry. It applies the conditional guard and `unverified_package_scope`
-independently, so satisfying either condition does not waive the other.
+entry. A lexical binding proven by the call-scoped body proof is not subject
+to the separate package conditional guard; that guard applies when lookup
+reaches package, file or universe bindings. It applies the conditional guard
+and `unverified_package_scope` independently for those nonlocal lookups, so
+satisfying either condition does not waive the other.
 The source-binding enumeration available here is not a package/file/universe
 completeness proof and cannot authorize a lookup that the latter flag rejects.
 

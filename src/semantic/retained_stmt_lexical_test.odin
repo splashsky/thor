@@ -52,6 +52,14 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 	proven, proof_error = retained_body_lexical_bindings_proven(input)
 	testing.expect_value(t, proof_error, Error.None)
 	testing.expect(t, proven)
+	input.conditional_lookup_guard = true
+	input.unverified_package_scope = true
+	report: Uncovered_Report
+	local, lookup_error := retained_lookup_checked(input, "arg", &report)
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect(t, local != 0)
+	_, lookup_error = retained_lookup_checked(input, "int", &report)
+	testing.expect_value(t, lookup_error, Error.Uncovered_Construct)
 	other, _ := artifact_scope(artifact, procedure, .Block)
 	input.scope = other
 	proven, proof_error = retained_body_lexical_bindings_proven(input)

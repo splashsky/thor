@@ -99,7 +99,21 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 	}
 	symbol, error := lookup_name(data.artifact, input.scope, name)
 	if error != .None && error != .Unresolved {return 0, error}
-	if input.conditional_lookup_guard {
+	lexical := false
+	if error == .None && input.lexical_body != nil {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return 0, artifact_error}
+		if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
+		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+		owner := artifact.symbols[int(symbol) - 1].scope
+		for scope := input.scope; scope != 0; {
+			if u64(scope) > u64(len(artifact.scopes)) {return 0, .Invalid_Scope}
+			if scope == owner {lexical = true; break}
+			if scope == body.procedure_scope {break}
+			scope = artifact.scopes[int(scope) - 1].parent
+		}
+	}
+	if input.conditional_lookup_guard && !lexical {
 		if report == nil {return 0, .Invalid_Value}
 		if guard_error := retained_when_guard_lookup(input, name, symbol, report); guard_error != .None {
 			return 0, guard_error
