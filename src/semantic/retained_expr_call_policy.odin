@@ -78,6 +78,7 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 	builtin_start := input.diagnostics^
 	result, result_error := retained_check_builtin_after_callee(call_input, operand.builtin, report)
 	if result_error != .None {return {}, result_error}
+	result.optional_exit_statement = false
 	for message in input.diagnostics.messages[builtin_start.message_count:input.diagnostics.message_count] {
 		if message.primary.file == call_node.span.file && message.primary.start == call_node.span.start {
 			input.diagnostics^ = builtin_start

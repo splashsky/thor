@@ -120,4 +120,5 @@ Retained_Operand :: struct {
 	builtin: Builtin_ID,
 	generic_record_owner: Symbol_ID,
 	diverges: bool,
+	optional_exit_statement: bool,
 }

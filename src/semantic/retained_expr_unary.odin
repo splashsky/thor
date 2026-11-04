@@ -148,6 +148,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		nested.node = child
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return {}, check_error}
+		operand.optional_exit_statement = false
 		if operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
 		if operand.mode != .Invalid && input.expected_type != 0 {
 			operand, check_error = retained_cast_value(input, report, operand, input.expected_type, false)
@@ -196,6 +197,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	nested.node = child
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return {}, check_error}
+	operand.optional_exit_statement = false
 	if operand.mode == .Invalid {
 		return retained_expr_uncovered(input, report)
 	}

@@ -4,7 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_optional_exit_expression :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression ||
@@ -62,7 +62,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
 	if class != .Bool {return retained_expr_uncovered(input, report)}
-	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}
+	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
 		if resolution.termination_target != 0 && token.kind == .Kw_Or_Break {

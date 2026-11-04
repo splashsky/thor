@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_exit_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_optional_exit_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_optional_exit_wrapped_value_error",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_optional_exit_wrapped_value_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expression is not used: '+(pair() or_break)'",
+      "diagnostic_position": {"offset": 141, "line": 7, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_optional_exit_wrapped_defer",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_optional_exit_wrapped_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_break' cannot be used within a 'defer'",
+      "diagnostic_position": {"offset": 76, "line": 5, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_combined_scope_guards",
       "category": "checker_statements",
       "path": "cases/m3stmt_combined_scope_guards",

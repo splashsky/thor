@@ -601,6 +601,12 @@ Consumers must check the expression's error result, diagnostic state, `No_Value`
 provenance, and must not fabricate or alter the operand. False does not prove
 that a call returns. This flag is control-flow evidence only: it does not
 record evaluation, runtime effects, a checked body, lowering or liveness.
+`optional_exit_statement` is true only on an unchanged, checked optional-exit
+expression or a transparently parenthesized one; it proves that the successful
+value may be discarded in statement position and that the reference does not
+treat that statement as terminating. Consumers must check the error, operand
+mode and matching provenance and preserve diagnostics. False proves nothing.
+Other expression operations must not propagate this statement-only evidence.
 
 `retained_optional_split(checker: Retained_Checker, tree: syntax.Tree, child:
 Retained_Operand) -> (success, failure: Type_ID, error: Error)` returns
@@ -4186,7 +4192,10 @@ this may differ from its valid branch target across a defer, and does not
 publish lowering evidence.
 
 Expression statements check simple identifier, literal, parenthesized and unary
-spellings through the expression dispatcher. Optional branches with a boolean
+spellings through the expression dispatcher. Boolean-status optional exits,
+including transparently parenthesized ones, are checked through the same
+dispatcher and carry statement-discard evidence on their resulting operands.
+Optional branches with a boolean
 status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
