@@ -78,7 +78,13 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			class, class_error := retained_value_class(data.artifact, parameter_type)
 			if class_error == .Invalid_Kind {return nil, retained_uncovered_node(type_input, report)}
 			if class_error != .None {return nil, class_error}
-			if class != .Integer && class != .Bool && class != .Float {return nil, retained_uncovered_node(type_input, report)}
+			if class == .String {
+				basic, basic_error := retained_underlying_basic(data.artifact, parameter_type)
+				if basic_error != .None {return nil, basic_error}
+				if basic.typed != .String {return nil, retained_uncovered_node(type_input, report)}
+			} else if class != .Integer && class != .Bool && class != .Float {
+				return nil, retained_uncovered_node(type_input, report)
+			}
 		}
 		name, name_error := syntax.first_child(input.tree, names)
 		if name_error != .None || name == 0 {return nil, .Invalid_Value}

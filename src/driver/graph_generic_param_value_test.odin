@@ -38,9 +38,10 @@ retained_generic_aggregate_value_parameters_test :: proc(t: ^testing.T, text: st
 		testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[i]), semantic.Error.None)
 	}
 	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
-	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
+	text_reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader, text_reader = text_reader}}
 	input := semantic.Retained_Check_Input{
-		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, number_reader = reader,
+		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, number_reader = reader, text_reader = text_reader,
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 	}
 	report: semantic.Uncovered_Report
@@ -77,4 +78,11 @@ retained_generic_aggregate_boolean_parameters :: proc(t: ^testing.T) {
 retained_generic_aggregate_float_parameters :: proc(t: ^testing.T) {
 	text := "package p\nS :: struct(A: f32, T: typeid) {x: T}\nU :: union(A: f32, T: typeid) {T}\na :: S(1.0, int)\nb :: S(1, int)\nc :: S(1.5, int)\nd :: U(1.0, int)\ne :: U(1, int)\nf :: U(1.5, int)\ng :: S(16777217.0, int)\nh :: U(0.1, int)\n"
 	retained_generic_aggregate_value_parameters_test(t, text, true)
+}
+
+// Reference: m3_generic_string_parameters.
+@(test)
+retained_generic_aggregate_string_parameters :: proc(t: ^testing.T) {
+	text := "package p\nS :: struct(A: string, T: typeid) {x: T}\nU :: union(A: string, T: typeid) {T}\na :: S(\"a\", int)\nb :: S(`a`, int)\nc :: S(\"b\", int)\nd :: U(\"a\", int)\ne :: U(`a`, int)\nf :: U(\"b\", int)\n"
+	retained_generic_aggregate_value_parameters_test(t, text)
 }
