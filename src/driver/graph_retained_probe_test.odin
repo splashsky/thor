@@ -231,7 +231,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -352,6 +352,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		options = graph.options, universe_metadata = metadata, source_location_policy = location,
 		file_reader = {user_data = &reader, read = graph_file_read},
 		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
+		panic_policy = panic_policy,
 	})
 }
 
@@ -518,6 +519,36 @@ graph_retained_invalid_imaginary_magnitude_reaches_semantics :: proc(t: ^testing
 	testing.expect(t, result.stage != .Completeness)
 }
 
+// Reference: m3directive_panic_constant and m3directive_panic_ignored.
+@(test)
+graph_retained_forwards_panic_policy :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph.options.no_entry_point = true
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-panic", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	for policy in ([?]semantic.Retained_Panic_Policy{.Unknown, .Report, .Ignore}) {
+		messages: [8]diagnostic.Message
+		text: [1024]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		report: semantic.Uncovered_Report
+		coverage := make([]Retained_Graph_Package_Coverage, graph.package_count, context.allocator)
+		defer delete(coverage)
+		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage, panic_policy = policy)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := Retained_Graph_Stage.Completeness if policy == .Ignore else Retained_Graph_Stage.Directives
+		testing.expect_value(t, result.stage, expected)
+		testing.expect_value(t, sink.message_count, 1 if policy == .Report else 0)
+		if policy == .Report && sink.message_count == 1 {
+			testing.expect_value(t, messages[0].message, "Compile time panic: message")
+		}
+	}
+}
+
 @(private="package", require_results)
 graph_retained_census_metadata :: proc(description: target.Description, flags: ^[10]semantic.Retained_Universe_Flag_Value, policy := semantic.Retained_Universe_Metadata{}) -> semantic.Retained_Universe_Metadata {
 	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
@@ -557,7 +588,7 @@ graph_retained_census_preserves_error_position_style :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
+graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false, panic_policy := semantic.Retained_Panic_Policy.Unknown) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
 	   diagnostics == nil || diagnostics.message_count != 0 || diagnostics.label_count != 0 ||
@@ -810,6 +841,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						snapshot = file.unit.snapshot, description = description, options = graph.options,
 						scratch = allocator, diagnostics = &signature_sink, declaration_files = contexts[:context_count],
 						foreign_import_paths = foreign_paths[:foreign_path_count],
+						panic_policy = panic_policy,
 						retention_owner = declaration.symbol,
 						number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 						text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
@@ -990,6 +1022,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			description = description, options = graph.options, scratch = allocator,
 			diagnostics = diagnostics, declaration_files = contexts[:context_count],
 			foreign_import_paths = foreign_paths[:foreign_path_count],
+			panic_policy = panic_policy,
 			conditional_sources_complete = true,
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
@@ -1064,6 +1097,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				snapshot = file.unit.snapshot, description = description, options = graph.options,
 				scratch = allocator, declaration_files = contexts[:context_count],
 				foreign_import_paths = foreign_paths[:foreign_path_count],
+				panic_policy = panic_policy,
 				conditional_sources_complete = true,
 			}
 			proven, proof_error := semantic.retained_package_bindings_enumerated(input)
@@ -1095,6 +1129,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				snapshot = file.unit.snapshot, description = description, options = graph.options, scratch = allocator,
 				diagnostics = diagnostics, declaration_files = contexts[:context_count],
 				foreign_import_paths = foreign_paths[:foreign_path_count],
+				panic_policy = panic_policy,
 				number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 			}
@@ -1190,6 +1225,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 					snapshot = file.unit.snapshot, description = description, options = graph.options,
 					scratch = allocator, diagnostics = diagnostics, declaration_files = contexts[:context_count],
 					foreign_import_paths = foreign_paths[:foreign_path_count],
+					panic_policy = panic_policy,
 					number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 					text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 				}
@@ -1243,7 +1279,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
-	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" &&
+	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
 	   path != "/retained-imaginary" {
 		return graph_test_list(path, entries, pool)
 	}
@@ -1269,6 +1305,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-imaginary/a.odin":
 		text = "package p\nvalue :: 1e+i\n"
 	case "/retained-imaginary/b.odin":
+		text = "package p\n"
+	case "/retained-panic/a.odin":
+		text = "package p\n#panic(\"message\")\n"
+	case "/retained-panic/b.odin":
 		text = "package p\n"
 	case "/retained/a.odin":
 		text = "package p\nwhen 1 == 1 { Selected :: later } else { Ignored :: Missing }\n"
@@ -1973,7 +2013,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -1986,6 +2026,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		json_size, json_error := environment.read("THOR_M3_JSON_ERRORS", json_storage[:])
 		string_size, string_error := environment.read("THOR_M3_STRING_OPTIONS", string_storage[:])
 		style_size, style_error := environment.read("THOR_M3_ERROR_POS_STYLE", style_storage[:])
+		panic_size, panic_error := environment.read("THOR_M3_PANIC_POLICY", panic_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
@@ -2009,6 +2050,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		budget := diagnostic.Budget{limit = 36}
 		location := semantic.Retained_Source_Location_Policy.Unknown
 		metadata: semantic.Retained_Universe_Metadata
+		panic_policy := semantic.Retained_Panic_Policy.Unknown
 		policy_flags: [5]semantic.Retained_Universe_Flag_Value
 		if option_error == .None {
 			options, selected_location, selected_metadata, options_ok := graph_retained_options(string(option_storage[:option_size]), &policy_flags)
@@ -2025,6 +2067,15 @@ when #config(THOR_M3_COVERAGE, false) {
 			case: testing.expect(t, false); return
 			}
 		} else if !testing.expect(t, style_error == .Not_Found) {
+			return
+		}
+		if panic_error == .None {
+			switch string(panic_storage[:panic_size]) {
+			case "report": panic_policy = .Report
+			case "ignore": panic_policy = .Ignore
+			case: testing.expect(t, false); return
+			}
+		} else if !testing.expect(t, panic_error == .Not_Found) {
 			return
 		}
 		if string_error == .None {
@@ -2069,13 +2120,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1'))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata)
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
@@ -2107,7 +2158,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		report := semantic.Uncovered_Report{builtins = builtins}
 		census_flags: [10]semantic.Retained_Universe_Flag_Value
 		census_metadata := graph_retained_census_metadata(description, &census_flags, metadata)
-		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true)
+		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true, panic_policy = panic_policy)
 		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)

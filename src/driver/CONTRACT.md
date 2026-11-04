@@ -178,6 +178,8 @@ The harness validates the selected error-position environment before flag
 overrides and forwards the default or Unix style to universe metadata. It
 does not publish completed non-JSON diagnostics under Unix style until their
 text rendering is supported; such cases remain uncovered.
+The development harness explicitly forwards normal compile-time panic
+reporting, or ignored panics only when the corresponding flag is selected.
 Collection rejections are published only after argument parsing and a bounded
 filesystem proof; ambiguous paths and I/O failures remain uncovered. It also passes
 explicit normal, filename, and none

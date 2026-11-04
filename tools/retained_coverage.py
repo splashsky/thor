@@ -90,6 +90,9 @@ def checking_options(flags: list[str], target_os: str | None = None,
         if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
             enabled.add(word)
             continue
+        if word == "-internal-ignore-panic":
+            enabled.add(word)
+            continue
         if word.startswith("-error-pos-style:") and not error_pos_seen:
             error_pos_seen = True
             value = word[len("-error-pos-style:"):]
@@ -408,6 +411,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                    THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
                    THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
                    THOR_M3_ERROR_POS_STYLE=error_pos_style,
+                   THOR_M3_PANIC_POLICY="ignore" if any(
+                       flag in ("-internal-ignore-panic", "--internal-ignore-panic")
+                       for flag in case["flags"]) else "report",
                    THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
         if string_options:
             options_file = output / "records" / f"{case['id']}-options.bin"

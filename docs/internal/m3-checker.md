@@ -2494,3 +2494,13 @@ as authoritative. The regression passes the reference (1/1,
 comparison is 0/1 (`artifacts\corpus\20261104T113012Z-fddec7ac`). The
 development sample in `build\m3compose-checkpoint-sample` confirms the
 rejection remains a `Checking_Options` stop, not a covered source error.
+
+The development harness now forwards the authenticated compile-time panic
+policy to both the program adapter and the census. A normal selection reports
+a constant panic; `-internal-ignore-panic` suppresses the finding while the
+expression remains diverging. Unknown selection remains uncovered. The
+five-case reference run passes (5/5,
+`artifacts\corpus\20261104T114223Z-ef8b9d63`); the distinct production
+comparison is 0/5 (`artifacts\corpus\20261104T114223Z-07f7ab15`). All five
+development retests reach `Foreign_Block_Declaration`, with no tool failures
+(`build\m3compose-panic-coverage`); this is not semantic completion.

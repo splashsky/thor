@@ -83,6 +83,11 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(unsupported, ["--vet-style"])
         _, _, _, unsupported = retained_coverage.checking_options(["-thread-count:0"])
         self.assertEqual(unsupported, ["-thread-count:0"])
+        _, _, _, unsupported = retained_coverage.checking_options(["--internal-ignore-panic"])
+        self.assertEqual(unsupported, [])
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-internal-ignore-panic", "--internal-ignore-panic"])
+        self.assertEqual(unsupported, ["--internal-ignore-panic"])
         _, _, _, unsupported = retained_coverage.checking_options(["-thread-count:0"], thread_warning_proven=True)
         self.assertEqual(unsupported, [])
         _, _, _, unsupported = retained_coverage.checking_options(
