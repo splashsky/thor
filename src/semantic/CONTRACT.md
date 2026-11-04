@@ -663,6 +663,13 @@ values cover debug, disabled asserts, bounds/type-assert checks, CRT use,
 separate modules, test command, foreign error procedures and valgrind support.
 Values are copied into checker-owned exact constants; the slice is borrowed for
 the call only.
+The optional `strings: []Retained_Universe_String_Value` individually supplies
+the selected invocation's vendor, version, root, build project name,
+microarchitecture and version hash. Each has a distinct
+`Retained_Universe_String` name, may occur at most once and may contain an
+empty value; invalid or duplicate names are rejected before mutation. Omitted
+names remain unbound. Values are untyped strings copied into checker-owned
+storage; the input slice and its bytes are borrowed for the call only.
 When `sanitizer_known` is true, `sanitizer_mask` supplies the exact selected
 invocation's sanitizer bits: address 1, memory 2 and thread 4. Values outside
 0..7, or a nonzero mask without known evidence, are rejected before mutation.

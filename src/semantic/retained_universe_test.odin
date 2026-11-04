@@ -126,6 +126,45 @@ retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
 	testing.expect(t, rtti.boolean)
 }
 
+// Reference: m3decl_universe_identity and recorded reference identity output.
+@(test)
+retained_universe_identity_requires_injected_values :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	duplicate := [?]Retained_Universe_String_Value{{.Vendor, "a"}, {.Vendor, "b"}}
+	invalid := [?]Retained_Universe_String_Value{{.Invalid, ""}}
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {strings = duplicate[:]}), Error.Invalid_Value)
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {strings = invalid[:]}), Error.Invalid_Value)
+	storage := [?]u8{'a', 'b', 'c'}
+	strings := [?]Retained_Universe_String_Value{
+		{.Vendor, string(storage[:])}, {.Version, "selected-version"},
+		{.Root, "selected-root"}, {.Build_Project_Name, "project"}, {.Version_Hash, ""},
+	}
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {strings = strings[:]}), Error.None) {return}
+	storage[0] = 'x'
+	for example in ([?]struct {name, expected: string}{
+		{"ODIN_VENDOR", "abc"}, {"ODIN_VERSION", "selected-version"},
+		{"ODIN_ROOT", "selected-root"}, {"ODIN_BUILD_PROJECT_NAME", "project"},
+		{"ODIN_VERSION_HASH", ""},
+	}) {
+		symbol, lookup_error := lookup_name(artifact, universe, example.name)
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect_value(t, operand_error, Error.None) {return}
+		basic, basic_error := retained_basic_info(artifact, operand.type)
+		testing.expect(t, basic_error == .None && basic.untyped == .String && operand.mode == .Constant)
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		testing.expect(t, value.kind == .String && value.string_value == example.expected)
+	}
+	_, absent_error := lookup_name(artifact, universe, "ODIN_MICROARCH_STRING")
+	testing.expect_value(t, absent_error, Error.Unresolved)
+}
+
 // Reference: m3decl_bedrock_default and m3decl_bedrock_flag.
 @(test)
 retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {

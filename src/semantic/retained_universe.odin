@@ -184,6 +184,21 @@ Retained_Universe_Flag_Value :: struct {
 	value: bool,
 }
 
+Retained_Universe_String :: enum {
+	Invalid,
+	Vendor,
+	Version,
+	Root,
+	Build_Project_Name,
+	Microarchitecture,
+	Version_Hash,
+}
+
+Retained_Universe_String_Value :: struct {
+	name: Retained_Universe_String,
+	value: string,
+}
+
 @(private="package")
 RETAINED_UNIVERSE_FLAG_NAMES :: [Retained_Universe_Flag]string{
 	.Invalid = "",
@@ -198,6 +213,17 @@ RETAINED_UNIVERSE_FLAG_NAMES :: [Retained_Universe_Flag]string{
 	.Valgrind_Support = "ODIN_VALGRIND_SUPPORT",
 }
 
+@(private="package")
+RETAINED_UNIVERSE_STRING_NAMES :: [Retained_Universe_String]string{
+	.Invalid = "",
+	.Vendor = "ODIN_VENDOR",
+	.Version = "ODIN_VERSION",
+	.Root = "ODIN_ROOT",
+	.Build_Project_Name = "ODIN_BUILD_PROJECT_NAME",
+	.Microarchitecture = "ODIN_MICROARCH_STRING",
+	.Version_Hash = "ODIN_VERSION_HASH",
+}
+
 Retained_Universe_Metadata :: struct {
 	bedrock_known: bool,
 	bedrock: bool,
@@ -207,6 +233,7 @@ Retained_Universe_Metadata :: struct {
 	panic_allocator: bool,
 	build_mode: Retained_Build_Mode,
 	flags: []Retained_Universe_Flag_Value,
+	strings: []Retained_Universe_String_Value,
 	sanitizer_known: bool,
 	sanitizer_mask: u32,
 }
@@ -234,6 +261,12 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 		if flag.flag <= .Invalid || int(flag.flag) >= len(RETAINED_UNIVERSE_FLAG_NAMES) {return .Invalid_Value}
 		for earlier in metadata.flags[:i] {
 			if earlier.flag == flag.flag {return .Invalid_Value}
+		}
+	}
+	for value, i in metadata.strings {
+		if value.name <= .Invalid || int(value.name) >= len(RETAINED_UNIVERSE_STRING_NAMES) {return .Invalid_Value}
+		for earlier in metadata.strings[:i] {
+			if earlier.name == value.name {return .Invalid_Value}
 		}
 	}
 	if !target.valid_description(description) {return .Invalid_Value}
@@ -290,6 +323,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	string_type, string_error := retained_untyped_basic(data.artifact, .String)
 	if string_error != .None {return string_error}
+	string_names := RETAINED_UNIVERSE_STRING_NAMES
+	for value in metadata.strings {
+		error := retained_universe_constant(data, string_names[value.name], string_type, exact_string(value.value))
+		if error != .None {return error}
+	}
 	os_error := retained_universe_constant(data, "ODIN_OS_STRING", string_type, exact_string(description.operating_system))
 	if os_error != .None {return os_error}
 	arch_error := retained_universe_constant(data, "ODIN_ARCH_STRING", string_type, exact_string(description.architecture))
