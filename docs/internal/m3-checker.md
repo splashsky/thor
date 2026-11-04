@@ -1083,6 +1083,25 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+`type_is_comparable` now uses the proven retained comparability rules.
+Reference passed both corpus forms (`artifacts\corpus\20261104T125346Z-ab71e691`);
+focused tests and `python tools\check.py` passed. A freshly built distinct
+production candidate passed 0/2 (`artifacts\corpus\20261104T125523Z-f752eb64`).
+The appended ID needs its intrinsics-scope binding.
+
+An independent selected-graph selector census counted unresolved
+`intrinsics.name` selectors: runtime 473 across 44 names, fmt 775 across 158,
+and demo 851 across 160. It visits all selected syntax nodes before import
+binding, including inactive branches and non-call selectors; it therefore
+counts already-implemented handlers as well as missing ones, and is not a
+reachability or coverage measure. Names and counts are retained in
+`build\builtin-selector-census.json`; raw streams are
+`build\builtin-selector-{runtime,fmt,demo}.log`. Large existing handlers include
+`unaligned_store` 129/133/134 and `simd_add` 89/90/90. Currently unbound
+families include `type_is_comparable` 0/14/14, `type_is_float` 0/13/14,
+`type_is_numeric` 0/13/15, `simd_indices` 6/8/8, `simd_select` 6/7/7,
+`simd_reduce_min` 6/7/7, and `sqrt` 6/11/11.
+
 Runtime reflection of a dynamic `typeid` can now resolve a collected
 `__type_info_of` helper declaration through the checked runtime scope before
 recording its support edge. Bare and parenthesized cases, including specialized

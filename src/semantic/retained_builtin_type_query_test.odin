@@ -24,6 +24,11 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		{.Intrinsic_Type_Is_Internally_Pointer_Like, "rawptr", true},
 		{.Intrinsic_Type_Is_Internally_Pointer_Like, "cstring", true},
 		{.Intrinsic_Type_Is_Internally_Pointer_Like, "slice", false},
+		{.Intrinsic_Type_Is_Comparable, "integer", true},
+		{.Intrinsic_Type_Is_Comparable, "array", true},
+		{.Intrinsic_Type_Is_Comparable, "slice", false},
+		{.Intrinsic_Type_Is_Comparable, "record_integer", true},
+		{.Intrinsic_Type_Is_Comparable, "record_slice", false},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
@@ -39,6 +44,12 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		case "multi_pointer": type, _ = artifact_multi_pointer(f.artifact, integer)
 		case "rawptr": type, _ = retained_typed_basic(f.artifact, .Rawptr)
 		case "cstring": type, _ = retained_typed_basic(f.artifact, .CString)
+		case "record_integer", "record_slice":
+			members, _ := artifact_scope(f.artifact, 0, .Block)
+			field_type := integer
+			if example.domain == "record_slice" {field_type, _ = artifact_slice(f.artifact, integer)}
+			_, _ = artifact_symbol(f.artifact, "field", members, .Variable, field_type, false, {})
+			type, _ = retained_struct_type(f.artifact, members)
 		case "procedure":
 			params, _ := artifact_scope(f.artifact, 0, .Block)
 			results, _ := artifact_scope(f.artifact, 0, .Block)
@@ -68,6 +79,21 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		}
 		retained_builtin_test_destroy(&f)
 	}
+}
+
+@(test)
+retained_builtin_comparable_defers_unproved_struct :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_expand_test_make(t, &f) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	members, _ := artifact_scope(f.artifact, 0, .Block)
+	type, _ := artifact_struct(f.artifact, members)
+	_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = type})
+	entries: [1]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Comparable), &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 }
 
 // Reference: m3builtin_intrinsic_type_predicates and m3builtin_intrinsic_type_struct_non_struct.

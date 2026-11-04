@@ -2566,6 +2566,8 @@ The retained `type_is_array`, `type_is_integer`, `type_is_unsigned`,
 represented type operands and return an untyped boolean constant. They follow
 distinct wrappers; unsigned enum queries inspect the enum's base type. A
 represented non-type operand reports at the operand and recovers with false.
+`type_is_comparable` uses the proven type-comparability rules and fails closed
+for an incomplete or otherwise unproved operand type.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.

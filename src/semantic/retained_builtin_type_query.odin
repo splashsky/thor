@@ -10,6 +10,7 @@ retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Integer) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Comparable) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Proc)
 }
 
@@ -21,6 +22,7 @@ retained_builtin_type_query_name :: proc "contextless" (id: Builtin_ID) -> strin
 	case .Intrinsic_Type_Is_Internally_Pointer_Like: return "type_is_internally_pointer_like"
 	case .Intrinsic_Type_Is_Unsigned: return "type_is_unsigned"
 	case .Intrinsic_Type_Is_Integer: return "type_is_integer"
+	case .Intrinsic_Type_Is_Comparable: return "type_is_comparable"
 	case .Intrinsic_Type_Is_Proc: return "type_is_proc"
 	case: return ""
 	}
@@ -103,6 +105,11 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		value = info.kind == .Array
 	case .Intrinsic_Type_Is_Proc:
 		value = info.kind == .Proc
+	case .Intrinsic_Type_Is_Comparable:
+		comparable, comparable_error := retained_type_comparable(data.artifact, operand.type)
+		if comparable_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}
+		if comparable_error != .None {return {}, comparable_error}
+		value = comparable
 	case .Intrinsic_Type_Is_Internally_Pointer_Like:
 		value = info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Proc ||
 		        info.kind == .Raw_Pointer || info.kind == .CString

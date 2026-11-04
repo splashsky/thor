@@ -117,6 +117,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Count_Trailing_Ones,
 	Intrinsic_Count_Leading_Ones,
 	Intrinsic_Reverse_Bits,
+	Intrinsic_Type_Is_Comparable,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
