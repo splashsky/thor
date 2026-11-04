@@ -25,6 +25,7 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"simd_shl", .Intrinsic_SIMD_Shl},
 	{"simd_shr", .Intrinsic_SIMD_Shr},
 	{"has_target_feature", .Intrinsic_Has_Target_Feature},
+	{"is_package_imported", .Intrinsic_Is_Package_Imported},
 	{"overflow_add", .Intrinsic_Overflow_Add},
 	{"overflow_sub", .Intrinsic_Overflow_Sub},
 	{"overflow_mul", .Intrinsic_Overflow_Mul},

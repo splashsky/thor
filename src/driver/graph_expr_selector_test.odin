@@ -8,7 +8,7 @@ import "core:testing"
 // Reference: m3_import_alias and m3decl_intrinsics.
 @(test)
 retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
-	first := check_text("a.odin", "package p\nx :: local.value\ny :: intrinsics.mem_copy\nz :: local.len\nw :: local.secret\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	first := check_text("a.odin", "package p\nx :: local.value\ny :: intrinsics.mem_copy\nz :: local.len\nw :: local.secret\nq :: intrinsics.is_package_imported(\"p\")\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&first)
 	second := check_text("b.odin", "package child\nvalue :: 42\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
 	defer check_free(&second)
@@ -57,7 +57,7 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = trees[0], scope = file, snapshot = first.snapshot,
 		description = description, scratch = context.allocator, declaration_files = files[:],
-		retention_owner = owner,
+		retention_owner = owner, text_reader = {user_data = &first, decode = graph_decode_text_literal},
 	}
 	view, view_error := source.view(first.snapshot)
 	if !testing.expect_value(t, view_error, source.Error.None) {return}
@@ -88,6 +88,10 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, error, semantic.Error.None) {return}
 			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Builtin)
 			testing.expect_value(t, value.builtin, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Mem_Copy))
+		case "intrinsics.is_package_imported":
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Builtin)
+			testing.expect_value(t, value.builtin, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Is_Package_Imported))
 		case "local.len", "local.secret":
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, report.node_total, u64(1))
@@ -97,7 +101,24 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 		if error == .None {testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})}
 		found += 1
 	}
-	testing.expect_value(t, found, 4)
+	testing.expect_value(t, found, 5)
+	names := [?]string{"p", "runtime"}
+	for node, i in nodes {
+		if node.kind != .Call_Expression {continue}
+		input.node = syntax.Node_ID(i + 1)
+		uncovered: [1]semantic.Builtin_Uncovered
+		report := semantic.Uncovered_Report{builtins = uncovered[:]}
+		_, unknown_error := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, unknown_error, semantic.Error.Uncovered_Construct)
+		input.package_inventory = {selected_graph_complete = true, names = names[:]}
+		value, error := semantic.check_retained_expression(input, &report)
+		if !testing.expect_value(t, error, semantic.Error.None) {return}
+		testing.expect_value(t, value.mode, semantic.Addressing_Mode.Constant)
+		buffer: [32]u8
+		text, format_error := semantic.retained_exact_format(checker, value.exact, 36, buffer[:], context.allocator)
+		testing.expect_value(t, format_error, semantic.Error.None)
+		testing.expect_value(t, text, "true")
+	}
 	count, count_error := semantic.retention_dependency_count(artifact)
 	testing.expect_value(t, count_error, semantic.Error.None)
 	testing.expect_value(t, count, 1)
