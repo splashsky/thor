@@ -52,6 +52,11 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 		copy.proc_target_features = items
 		if allocation_error != nil || cap(items) < len(source.proc_target_features) {return nil, .Allocation_Failed}
 	}
+	if len(source.retained_procedures) > 0 {
+		items, allocation_error := make([dynamic]Retained_Procedure_Info, 0, len(source.retained_procedures), allocator)
+		copy.retained_procedures = items
+		if allocation_error != nil || cap(items) < len(source.retained_procedures) {return nil, .Allocation_Failed}
+	}
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
@@ -79,6 +84,7 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.retention_dependencies, source.retention_dependencies[:]) ||
 	   !fork_table(&copy.pointer_subtypes, source.pointer_subtypes[:]) ||
 	   !fork_table(&copy.proc_target_features, source.proc_target_features[:]) ||
+	   !fork_table(&copy.retained_procedures, source.retained_procedures[:]) ||
 	   !fork_table(&copy.pool, source.pool[:]) {
 		return nil, .Allocation_Failed
 	}

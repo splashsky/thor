@@ -3536,6 +3536,37 @@ named arguments, while preserving their source order.
 
 `artifact_proc_signature_text` records one caller-rendered, nonempty signature for an existing procedure type in a writable artifact. The artifact copies the supplied bytes; the caller retains ownership of its input and may release it immediately. A procedure may be recorded once. Invalid handles, non-procedure types, empty text, duplicates, capacity limits, and allocation failures return an error without adding a record. Publication validates the procedure and text bounds; forks own independent copies. The text does not affect type identity. When present, `render_group_signature` returns a copy using its scratch allocator; otherwise it renders the semantic signature as before.
 
+`Retained_Procedure_ID` is a nonzero artifact-scoped handle for one prepared
+source procedure literal. `retained_prepare_procedure_handle(input, report)`
+requires the real direct procedure expression and registered package/file
+owner used by `retained_prepare_procedure_signature`. It validates the
+registered declaration and the matching file, tree and snapshot, and
+independently prepares a scope-independent empty-parameter, no-result signature.
+It rejects an existing owner type that differs from that signature. Identical
+retries return the same handle and signature; distinct owners have distinct
+handles even when their signatures are identical. Other syntax, local literals,
+and unresolved associations remain uncovered. Preparation checks no body,
+attributes, effects, declaration completeness or lowering, and publishes no
+resolved declaration.
+
+`retained_procedure_info(artifact, procedure)` returns a copy of the owner,
+declaring file scope, file ID, declaration/expression/body node IDs and
+prepared signature. `retained_procedure_for_owner(artifact, owner)` returns
+the recorded handle or `Unresolved`. Queries revalidate the owner, its scope
+and any subsequently assigned type, and the empty signature shape; invalid
+handles or changed invariants return an error. No mutable storage or tree
+pointer is exposed. Source node IDs are meaningful only in the same file's
+original immutable graph tree: for an artifact's lifetime the caller must not
+reuse a file ID for different contents or substitute a different tree when
+interpreting these IDs. The artifact owns the record and signature, which
+survive checker destruction; a fork copies the records and preserves their
+numeric handles in independently owned storage. A failed preparation can leave
+unused types but never a partial record. It allocates with the checker, artifact
+and caller scratch allocators; queries allocate and retain nothing. Calls are
+deterministic for identical input and artifact state, perform no I/O, and allow
+cancellation between calls. Legacy publication still rejects retained
+procedure types. None of these operations authorizes compilation.
+
 ## Retained statement checking
 
 `retained_check_procedure_body(input, report)` checks a real direct package
@@ -3579,7 +3610,9 @@ return `Uncovered_Construct`. Context availability is not inferred.
 The call borrows the tree, snapshot, declaration files, report and diagnostic
 buffers for its duration. Signature types and procedure/body scopes belong to
 the checker artifact and can remain allocated after an error or uncovered
-result. No owner type, checked-body record, or lowering evidence is published.
+result. The procedure handle can remain recorded even when the body fails or
+is uncovered; it is signature and source association only. No owner type,
+checked-body record, or lowering evidence is published.
 Errors and uncovered results can leave partial diagnostics; retries may
 allocate new types and scopes and repeat diagnostics, so callers must manage
 diagnostic state. `None` means the covered body was semantically checked,

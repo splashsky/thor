@@ -59577,6 +59577,15 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_procedure_literal_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_procedure_literal_identity",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_nested_procedure_two_levels_capture",
       "category": "name_resolution",
       "path": "cases/m3_nested_procedure_two_levels_capture",

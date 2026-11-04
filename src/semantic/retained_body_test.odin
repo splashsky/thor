@@ -55,4 +55,14 @@ retained_body_accepts_matching_assigned_owner_signature :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, signature_error, Error.None) {return}
 	if !testing.expect_value(t, artifact_assign_symbol_type(artifact, owner, signature), Error.None) {return}
 	testing.expect_value(t, retained_check_procedure_body(input, &report), Error.None)
+	procedure, procedure_error := retained_procedure_for_owner(artifact, owner)
+	if !testing.expect_value(t, procedure_error, Error.None) {return}
+	info, info_error := retained_procedure_info(artifact, procedure)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.owner, owner)
+	testing.expect_value(t, info.expression, syntax.Node_ID(6))
+	testing.expect_value(t, info.body, syntax.Node_ID(11))
+	equal, equal_error := types_equal(artifact, info.signature, signature)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
 }

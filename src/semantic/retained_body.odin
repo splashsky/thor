@@ -4,19 +4,15 @@ import "../syntax"
 
 @(require_results)
 retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
-	signature, body, signature_error := retained_prepare_procedure_signature(input, report)
-	if signature_error != .None {return signature_error}
+	procedure, procedure_error := retained_prepare_procedure_handle(input, report)
+	if procedure_error != .None {return procedure_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	info, info_error := retained_procedure_info(data.artifact, procedure)
+	if info_error != .None {return info_error}
+	signature, body := info.signature, info.body
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	owner_type, owner_error := symbol_type(data.artifact, input.retention_owner)
-	if owner_error != .None {return owner_error}
-	if owner_type != 0 {
-		equal, equal_error := types_equal(data.artifact, owner_type, signature)
-		if equal_error != .None {return equal_error}
-		if !equal {return retained_uncovered_node(input, report)}
-	}
 	_, parameter_error := proc_param_types(data.artifact, signature, nil)
 	if parameter_error == .Too_Large {return retained_uncovered_node(input, report)}
 	if parameter_error != .None {return parameter_error}

@@ -104,6 +104,69 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 		retention_owner = owner, declaration_files = files[:], description = description, scratch = context.allocator,
 	}
 	report: Uncovered_Report
+	handle, handle_error := retained_prepare_procedure_handle(input, &report)
+	if !testing.expect_value(t, handle_error, Error.None) {return}
+	info, info_error := retained_procedure_info(artifact, handle)
+	if !testing.expect_value(t, info_error, Error.None) {return}
+	testing.expect_value(t, info.owner, owner)
+	testing.expect_value(t, info.declaring_scope, file)
+	testing.expect_value(t, info.file, source.File_ID(1))
+	testing.expect_value(t, info.declaration, syntax.Node_ID(2))
+	testing.expect_value(t, info.expression, syntax.Node_ID(6))
+	testing.expect_value(t, info.body, syntax.Node_ID(11))
+	again_handle, again_handle_error := retained_prepare_procedure_handle(input, &report)
+	testing.expect_value(t, again_handle_error, Error.None)
+	testing.expect_value(t, again_handle, handle)
+	by_owner, owner_lookup_error := retained_procedure_for_owner(artifact, owner)
+	testing.expect_value(t, owner_lookup_error, Error.None)
+	testing.expect_value(t, by_owner, handle)
+	forged_input := input
+	forged_input.node = 18
+	_, forged_handle_error := retained_prepare_procedure_handle(forged_input, &report)
+	testing.expect_value(t, forged_handle_error, Error.Uncovered_Construct)
+	forged_input = input
+	forged_input.tree = other_tree
+	_, forged_handle_error = retained_prepare_procedure_handle(forged_input, &report)
+	testing.expect_value(t, forged_handle_error, Error.Uncovered_Construct)
+	second_snapshot, second_source_error := source.create_snapshot(2, "second", text, context.allocator)
+	if !testing.expect_value(t, second_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&second_snapshot)
+	second_tokens, second_nodes := tokens, nodes
+	for &token in second_tokens {token.span.file = 2}
+	for &item in second_nodes {item.span.file = 2}
+	second_tree, second_tree_error := syntax.create_tree(second_snapshot, second_tokens[:], second_nodes[:], context.allocator)
+	if !testing.expect_value(t, second_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&second_tree)
+	second_file, _ := artifact_scope(artifact, pkg, .File)
+	second_owner, _ := artifact_symbol(artifact, "f", second_file, .Procedure, 0, false, {2, 0, 1})
+	testing.expect_value(t, retained_register_declaration(checker, second_file, {second_owner, 2, 2, 0}), Error.None)
+	second_files := [?]Retained_Declaration_File{
+		files[0], {file = 2, scope = second_file, snapshot = second_snapshot, tree = second_tree},
+	}
+	second_input := input
+	second_input.tree, second_input.snapshot, second_input.scope = second_tree, second_snapshot, second_file
+	second_input.retention_owner, second_input.declaration_files = second_owner, second_files[:]
+	second_handle, second_handle_error := retained_prepare_procedure_handle(second_input, &report)
+	testing.expect_value(t, second_handle_error, Error.None)
+	testing.expect(t, second_handle != handle && second_handle != 0)
+	second_info, second_info_error := retained_procedure_info(artifact, second_handle)
+	testing.expect_value(t, second_info_error, Error.None)
+	testing.expect_value(t, second_info.owner, second_owner)
+	equal_signatures, equal_signatures_error := types_equal(artifact, info.signature, second_info.signature)
+	testing.expect_value(t, equal_signatures_error, Error.None)
+	testing.expect(t, equal_signatures)
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	fork_info, fork_info_error := retained_procedure_info(fork, handle)
+	testing.expect_value(t, fork_info_error, Error.None)
+	testing.expect_value(t, fork_info, info)
+	incompatible, _ := retained_typed_basic(fork, .Int)
+	testing.expect_value(t, artifact_assign_symbol_type(fork, owner, incompatible), Error.None)
+	_, incompatible_error := retained_procedure_info(fork, handle)
+	testing.expect_value(t, incompatible_error, Error.Invalid_Value)
+	_, info_error = retained_procedure_info(artifact, handle)
+	testing.expect_value(t, info_error, Error.None)
 	other_signature, _, signature_error := retained_prepare_procedure_signature(input, &report)
 	if !testing.expect_value(t, signature_error, Error.None) {return}
 	procedure_scope, _ := artifact_scope(artifact, file, .Procedure)
@@ -281,4 +344,8 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	testing.expect(t, is_child)
 	retained_release_procedure_body_scope(checker, shadow_body)
 	testing.expect_value(t, len((^Retained_Checker_Data)(checker).procedure_bodies), 0)
+	destroy_retained_checker(&checker)
+	surviving, surviving_error := retained_procedure_info(artifact, handle)
+	testing.expect_value(t, surviving_error, Error.None)
+	testing.expect_value(t, surviving, info)
 }

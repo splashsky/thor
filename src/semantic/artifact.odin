@@ -149,6 +149,7 @@ Artifact_Data :: struct {
 	retention_dependencies: [dynamic]Retention_Dependency,
 	pointer_subtypes: [dynamic]Retained_Pointer_Subtype,
 	proc_target_features: [dynamic]Retained_Proc_Target_Features,
+	retained_procedures: [dynamic]Retained_Procedure_Info,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -253,6 +254,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.retention_dependencies)
 	delete(data.pointer_subtypes)
 	delete(data.proc_target_features)
+	delete(data.retained_procedures)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -282,6 +284,9 @@ publish_artifact :: proc(artifact: Artifact) -> Error {
 		return error
 	}
 	if error := validate_empty_procedures(data); error != .None {
+		return error
+	}
+	if error := validate_retained_procedures(data); error != .None {
 		return error
 	}
 	if error := validate_retention(data); error != .None {
