@@ -5275,7 +5275,7 @@ its value type second, including when only the key is named. A proven enum
 type operand binds the enum type and an `int` index. Iterator bindings
 for a proven bit-set value bind one element of its element type; multiple
 bindings and bit-set type operands fail closed. Iterator bindings are read-only
-and the body retains the existing
+and apply to block and single-statement `do` bodies. The body retains the existing
 unverified-local-usage restriction.
 
 Nested body evidence composes the inner capture-boundary scope with the live

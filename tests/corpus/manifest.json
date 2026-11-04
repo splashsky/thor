@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_do_body",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_do_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_for_bit_set",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_bit_set",

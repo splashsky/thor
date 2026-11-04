@@ -9,6 +9,7 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, error: semantic.Error}{
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits {_ = value == .A}}\n", .None},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {#reverse for value in (bits) {_ = value}}\n", .None},
+		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits do _ = value}\n", .None},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in (S{.A}) {_ = value}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[1..<4]\nf :: proc() {for value in bits {_ = value + 1}}\n", .None},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index}}\n", .Uncovered_Construct},

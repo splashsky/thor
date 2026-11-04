@@ -25,7 +25,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if body_error != .None || body == 0 {return .Invalid_Value}
 	body_node, body_node_error := syntax.node(input.tree, body)
 	if body_node_error != .None {return .Invalid_Value}
-	if body_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	if body_node.kind != .Block_Statement && body_node.kind != .Do_Body {return retained_uncovered_node(input, report)}
 	next, next_error := syntax.next_sibling(input.tree, body)
 	if next_error != .None || next != 0 {return .Invalid_Value}
 	bindings, bindings_error := syntax.first_child(input.tree, iteration)
@@ -175,5 +175,5 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	}
 	nested.node = body
 	nested.unverified_local_usage = true
-	return check_retained_statement(nested, report)
+	return retained_check_control_body(nested, report)
 }

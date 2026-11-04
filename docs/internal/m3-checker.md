@@ -2078,7 +2078,8 @@ Ordinary range-for additionally checks strings and string16, slices, dynamic
 arrays, fixed dynamic arrays and checked intervals, binding reference element
 and index types. Proven maps bind keys and values in that order, and proven
 enum types bind enum values and integer indices. Proven bit-set values bind
-one value of the element type.
+one value of the element type. Their block and single-statement bodies use
+the same scoped checking.
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants and enabled statement `using` have the restrictions above;

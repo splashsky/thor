@@ -9,6 +9,7 @@ retained_for_complete_enum_binds_values_and_indices :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, error: semantic.Error, legacy: bool}{
 		{"package p\nE :: enum {A, B}\nf :: proc() {for value, index in E {_ = value == .A; _ = index + 1}}\n", .None, false},
 		{"package p\nE :: enum {A, B}\nf :: proc() {for value, index in (E) {_, _ = value, index}}\n", .None, false},
+		{"package p\nE :: enum {A, B}\nf :: proc() {for value, index in E do _, _ = value, index}\n", .None, false},
 		{"package p\nE :: enum {A, B}\nf :: proc() {for value in Alias {_ = value == value}}\n", .None, false},
 		{"package p\nE :: enum {A, B}\nf :: proc() {for value in Distinct {_ = value == value}}\n", .None, false},
 		{"package p\nE :: enum {A, B}\nf :: proc() {for _, index in E {_ = index}}\n", .None, false},

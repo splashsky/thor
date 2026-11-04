@@ -9,6 +9,7 @@ retained_for_map_binds_immutable_keys_and_values :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, error: semantic.Error}{
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {_ = key + 1; if value {}}}\n", .None},
 		{"package p\nf :: proc(values: map[int]bool) {for key in (values) {_ = key + 1}}\n", .None},
+		{"package p\nf :: proc(values: map[int]bool) {for key, value in values do _, _ = key, value}\n", .None},
 		{"package p\nf :: proc(values: map[int]bool) {for _, value in values {if value {}}}\n", .None},
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {key = 1; _ = value}}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {_ = key; value = true}}\n", .Uncovered_Construct},
