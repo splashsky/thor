@@ -1496,6 +1496,8 @@ point spans, matching the reference's token-position diagnostics.
  Matrix patterns bind rows, columns and element type in one atomic unification;
  a reused dimension mismatch leaves earlier bindings unchanged
  (`m3generics_syntax_matrix_conflict`).
+ SIMD patterns similarly bind a concrete lane count and element, and never
+ mistake an ordinary fixed array for a vector (`m3generics_syntax_simd`).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained

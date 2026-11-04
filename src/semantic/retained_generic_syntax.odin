@@ -97,10 +97,12 @@ retained_generic_syntax_count :: proc(input: Retained_Check_Input, id: syntax.No
 }
 
 @(private="package", require_results)
-retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int) -> (bool, Error) {
+retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int, array_kind := Type_Kind.Array) -> (bool, Error) {
 	if depth >= 64 {return false, .Uncovered_Construct}
 	node, error := syntax.node(input.tree, id)
 	if error != .None {return false, .Invalid_Value}
+	if array_kind == .SIMD && node.kind != .Array_Type && node.kind != .Type_Directive &&
+	   node.kind != .Parenthesized_Expression && node.kind != .Type_Region {return false, .Uncovered_Construct}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return false, artifact_error}
@@ -110,7 +112,29 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		if child_error != .None || child == 0 {return false, .Invalid_Value}
 		after, after_error := syntax.next_sibling(input.tree, child)
 		if after_error != .None || after != 0 {return false, .Invalid_Value}
-		return retained_generic_syntax_match(input, child, argument, bindings, count, report, depth + 1)
+		return retained_generic_syntax_match(input, child, argument, bindings, count, report, depth + 1, array_kind)
+	case .Type_Directive:
+		hash, hash_error := syntax.first_child(input.tree, id)
+		if hash_error != .None || hash == 0 {return false, .Invalid_Value}
+		hash_node, hash_node_error := syntax.node(input.tree, hash)
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		if hash_node_error != .None || hash_node.kind != .Operator || name_error != .None || name == 0 ||
+		   u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, hash_node.tokens.start)
+		name_node, name_node_error := syntax.node(input.tree, name)
+		value, value_error := syntax.next_sibling(input.tree, name)
+		view, view_error := source.view(input.snapshot)
+		if token_error != .None || token.kind != .Hash || token.span != hash_node.span ||
+		   name_node_error != .None || name_node.kind != .Name || value_error != .None || value == 0 ||
+		   view_error != .None || name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
+		   name_node.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, value)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+		if spelling == "simd" {
+			return retained_generic_syntax_match(input, value, argument, bindings, count, report, depth + 1, .SIMD)
+		}
+		if array_kind == .SIMD {return false, .Uncovered_Construct}
 	case .Polymorphic_Type:
 		name, span, name_error := retained_generic_syntax_name(input, id)
 		if name_error != .None {return false, name_error}
@@ -145,7 +169,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != .Array {return false, .Uncovered_Construct}
+		if info.kind != array_kind {return false, .Uncovered_Construct}
 		matched, binding_error := retained_generic_syntax_count(input, dimension, info.count, bindings, count, report)
 		if binding_error != .None || !matched {return matched, binding_error}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)

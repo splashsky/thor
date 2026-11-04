@@ -5006,7 +5006,7 @@ binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error)` unifies an
 authenticated pattern from the input tree with one artifact-owned argument
 type. The caller must authenticate declaration scope and header, and separately
 check type obligations, argument conversion and diagnostics. The present
-covered patterns include type variables, fixed arrays and matrices whose
+covered patterns include type variables, fixed arrays, SIMD vectors and matrices whose
 dimensions are polymorphic, previously bound, or independently constant.
 Matrix matching deduces dimensions and element type; the caller checks the
 substituted matrix layout during argument conversion. Previously bound
