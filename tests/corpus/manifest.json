@@ -62645,6 +62645,15 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_or_else_nil_status",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_or_else_nil_status",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_or_else_call",
       "category": "checker_expressions",
       "path": "cases/m3expr_or_else_call",

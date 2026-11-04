@@ -2,6 +2,16 @@ package semantic
 
 import "../syntax"
 
+@(private="package")
+retained_optional_failure_valid :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
+	class, class_error := retained_value_class(artifact, type)
+	if class_error != .None && class_error != .Invalid_Kind {return false, class_error}
+	if class_error == .None && class == .Bool {return true, .None}
+	nilable, nil_error := retained_nilable(artifact, type)
+	if nil_error == .Invalid_Kind {return false, .None}
+	return nilable, nil_error
+}
+
 @(require_results)
 retained_optional_split :: proc(checker: Retained_Checker, tree: syntax.Tree, child: Retained_Operand) -> (success, failure: Type_ID, error: Error) {
 	if checker == nil {return 0, 0, .Invalid_Value}

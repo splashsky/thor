@@ -2435,7 +2435,7 @@ multiple result values, not a scalar; consumers must account for its arity.
 Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
 `or_else` supports checked optional operands with a success value and boolean
-failure status, including a two-result value or map index, using the success
+or nil-comparable failure status, including a two-result value or map index, using the success
 type as the fallback hint and producing a value of that type. Supported
 fallbacks have the same type after representable untyped conversion. Fallback
 expressions are checked normally, including calls; their execution is conditional

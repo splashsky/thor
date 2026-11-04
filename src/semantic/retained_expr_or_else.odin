@@ -32,10 +32,9 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if split_error != .None {return {}, split_error}
 	if result_type == 0 {return retained_expr_uncovered(input, report)}
-	status_class, status_class_error := retained_value_class(data.artifact, status_type)
-	if status_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
-	if status_class_error != .None {return {}, status_class_error}
-	if status_class != .Bool {return retained_expr_uncovered(input, report)}
+	valid_status, status_error := retained_optional_failure_valid(data.artifact, status_type)
+	if status_error != .None {return {}, status_error}
+	if !valid_status {return retained_expr_uncovered(input, report)}
 	right_input := input
 	right_input.node, right_input.expected_type = right, result_type
 	fallback, fallback_error := check_retained_expression(right_input, report)

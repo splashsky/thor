@@ -8,14 +8,16 @@ import "core:testing"
 // Reference: m3expr_or_else_pair and or_else_pair_implicit_enum_clean.
 @(test)
 retained_or_else_boolean_pair :: proc(t: ^testing.T) {
-	for example in ([?]struct {status_boolean, fallback_boolean, fallback_constant, fallback_call, fallback_enum, covered, wrapped: bool}{
-		{true, false, false, false, false, true, false},
-		{true, false, true, false, false, true, false},
-		{true, false, false, false, true, true, false},
-		{false, false, false, false, false, false, false},
-		{true, true, false, false, false, false, false},
-		{true, false, false, true, false, true, false},
-		{true, false, false, true, false, true, true},
+	for example in ([?]struct {status_boolean, fallback_boolean, fallback_constant, fallback_call, fallback_enum, covered, wrapped: bool, status_nilable: int}{
+		{true, false, false, false, false, true, false, 0},
+		{true, false, true, false, false, true, false, 0},
+		{true, false, false, false, true, true, false, 0},
+		{false, false, false, false, false, false, false, 0},
+		{true, true, false, false, false, false, false, 0},
+		{true, false, false, true, false, true, false, 0},
+		{true, false, false, true, false, true, true, 0},
+		{false, false, false, false, false, true, false, 1},
+		{false, false, false, true, false, true, true, 2},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -115,7 +117,16 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", result_type, {}), Error.None)
-		testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", boolean if example.status_boolean else integer, {}), Error.None)
+		status := boolean if example.status_boolean else integer
+		if example.status_nilable == 1 {status, _ = artifact_pointer(f.artifact, integer)}
+		if example.status_nilable == 2 {
+			members, _ := artifact_scope(f.artifact, f.scope, .Block)
+			enum_type, _ := retained_enum_type(f.artifact, members, integer, target.windows_amd64())
+			status, _ = artifact_distinct(f.artifact, enum_type)
+			_, _ = retained_enum_add(f.artifact, enum_type, status, "None", exact_test_int("0"), false, {}, target.windows_amd64(), context.allocator)
+			_ = retained_enum_finish(f.artifact, enum_type)
+		}
+		testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", status, {}), Error.None)
 		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
 		data := (^Retained_Checker_Data)(f.checker)
 		_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
