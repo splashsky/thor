@@ -207,27 +207,10 @@ retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.
 	}
 	if index < 0 || data.declarations[index].state != .Resolving ||
 	   data.declarations[index].named_type_owner == 0 {return .Invalid_Value}
-	sink := input.diagnostics
-	message_count, label_count, note_count, text_count := sink.message_count, sink.label_count, sink.note_count, sink.text_count
-	error_count, budget_stopped := sink.error_count, sink.budget_stopped
-	complete := false
-	defer if !complete {
-		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
-		sink.error_count, sink.budget_stopped = error_count, budget_stopped
-	}
-	first := syntax.Node{}
-	path := [?]int{index}
-	for id, i in nodes {
-		node, node_error := syntax.node(input.tree, id)
-		if node_error != .None {return .Invalid_Value}
-		if i == 0 {first = node}
-		error := retained_type_cycle_lines(input, path[:], node.span)
-		if error == .Diagnostic_Limit {complete = true}
-		if error != .None {return error}
-	}
+	first, first_error := syntax.node(input.tree, nodes[0])
+	if first_error != .None {return .Invalid_Value}
 	data.declarations[index].operand = {mode = .Invalid, provenance = {nodes[0], first.span}}
 	data.declarations[index].state = .Failed
-	complete = true
 	return .None
 }
 

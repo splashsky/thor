@@ -1427,6 +1427,9 @@ type-path entries per declaration, closing entry and invalid type use in
 reference emission order. Same-head overlapping paths are recorded separately;
 publication sorts and merges their findings. Intersecting paths with different
 heads and declarations with unproven independent obligations remain uncovered.
+An inline self-cycle uses an invalid recovery type immediately, so array
+variants containing it can still be compared and duplicate variants report the
+reference spelling and previous location after the corresponding cycle events.
 Cycle evidence is owned by the checker, retained across retries and
 released with it; a missing sink leaves the cycle uncovered, and exhausted sink
 storage restores the diagnostic prefix before retry. A diagnostic limit retains

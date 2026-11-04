@@ -2644,6 +2644,8 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "", false
 	}
 	switch info.kind {
+	case .Invalid:
+		return "invalid type", true
 	case .Basic:
 		spelling := retained_basic_spelling(info.basic)
 		return spelling, spelling != ""
@@ -2748,7 +2750,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return string(out), true
 	case .Bit_Set:
 		return render_bit_set_source(artifact, canonical, description, scratch, depth + 1)
-	case .Invalid, .Void, .Alias:
+	case .Void, .Alias:
 		return "", false
 	}
 	return "", false

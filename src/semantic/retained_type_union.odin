@@ -29,7 +29,23 @@ retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (boo
 }
 
 @(private="package", require_results)
-retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: Scope_ID, variant: Type_ID, report: ^Uncovered_Report) -> (bool, Error) {
+retained_union_recovery_variant :: proc "contextless" (data: ^Artifact_Data, variant, invalid: Type_ID) -> bool {
+	if invalid == 0 {return false}
+	current := variant
+	for _ in 0..=len(data.types) {
+		id, valid := canonical_id(data, current)
+		if !valid {return false}
+		if id == invalid {return true}
+		info := data.types[int(id) - 1]
+		if info.kind != .Array || !retained_array_count_proven(info.count) {return false}
+		if info.elem_a == 0 || u64(info.elem_a) >= u64(id) {return false}
+		current = info.elem_a
+	}
+	return false
+}
+
+@(private="package", require_results)
+retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: Scope_ID, variant: Type_ID, report: ^Uncovered_Report, invalid: Type_ID = 0) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return false, artifact_error}
@@ -41,7 +57,8 @@ retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: S
 		if equal_error != .None {return false, equal_error}
 		if equal {
 			path: [65]Type_ID
-			if !retained_type_proven(data, variant, &path, 0) || input.diagnostics == nil {
+			if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) &&
+			   !retained_union_recovery_variant(data, variant, invalid) {
 				return false, retained_uncovered_node(input, report)
 			}
 			current, node_error := syntax.node(input.tree, input.node)

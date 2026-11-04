@@ -66454,6 +66454,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_duplicate_cyclic_union",
+      "category": "type_rejection",
+      "path": "cases/m3_duplicate_cyclic_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type '[2]invalid type'",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_duplicate_cyclic_union_limit",
+      "category": "type_rejection",
+      "path": "cases/m3_duplicate_cyclic_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:10"],
+      "diagnostic_contains": "'A' is not a type",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_overlapping_type_cycles",
       "category": "type_rejection",
       "path": "cases/m3_overlapping_type_cycles",

@@ -93,8 +93,19 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 	defer delete(frames)
 	cycles := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
 	defer delete(cycles)
-	diagnostics_before := 0
-	if input.diagnostics != nil {diagnostics_before = input.diagnostics.message_count}
+	recovery_type := Type_ID(0)
+	diagnostic_snapshot := Retained_Diagnostic_Sink{}
+	if input.diagnostics != nil {
+		diagnostic_snapshot = input.diagnostics^
+	}
+	complete := false
+	defer if !complete && len(cycles) != 0 && input.diagnostics != nil && !input.diagnostics.budget_stopped {
+		input.diagnostics.message_count = diagnostic_snapshot.message_count
+		input.diagnostics.label_count = diagnostic_snapshot.label_count
+		input.diagnostics.note_count = diagnostic_snapshot.note_count
+		input.diagnostics.text_count = diagnostic_snapshot.text_count
+		input.diagnostics.error_count = diagnostic_snapshot.error_count
+	}
 	current := input.node
 	result := Type_ID(0)
 	for {
@@ -104,11 +115,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					if retained_type_cycle_includes(data, data.active_declaration - 1) {
 						return 0, retained_uncovered_node(input, report)
 					}
-					if input.diagnostics.message_count != diagnostics_before {
-						return 0, retained_uncovered_node(input, report)
-					}
-					return 0, retained_struct_self_cycle(original, cycles[:], report)
+					cycle_error := retained_struct_self_cycle(original, cycles[:], report)
+					if cycle_error != .None {return 0, cycle_error}
+					complete = true
+					return 0, .None
 				}
+				complete = true
 				return result, .None
 			}
 			frame := &frames[len(frames) - 1]
@@ -339,7 +351,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					variant_input := input
 					variant_input.node = frame.value
 					variant_error: Error
-					duplicate, variant_error = retained_union_duplicate_variant(variant_input, frame.members, result, report)
+					duplicate, variant_error = retained_union_duplicate_variant(variant_input, frame.members, result, report, recovery_type)
 					if variant_error != .None {return 0, variant_error}
 					if duplicate {
 						frame.invalid_aggregate = true
@@ -579,7 +591,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							if result == 0 && inline && supported_inline && len(frames) != 0 {
 								if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
 								if append(&cycles, current) != 1 {return 0, .Allocation_Failed}
-								result = entry.named_type_owner
+								path := [?]int{entry_index}
+								cycle_error := retained_type_cycle_lines(guard_input, path[:], node.span)
+								if cycle_error != .None {return 0, cycle_error}
+								if recovery_type == 0 {
+									recovery_type, cycle_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})
+									if cycle_error != .None {return 0, cycle_error}
+								}
+								result = recovery_type
 							}
 						} else if entry.state == .Resolving && entry.named_type_owner != 0 {
 							indirect, known, path_error := retained_type_path_reentry(data, entry_index, frames[:])
