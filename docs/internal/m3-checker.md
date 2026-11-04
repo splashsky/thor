@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`#reverse` applied to a checked enum type reports its reference diagnostic,
+then remains uncovered for subsequent checks. The listed
+`control_directive_reverse_enum` and two minimal cases passed 3/3 on the
+reference (`artifacts\corpus\20261104T105846Z-84f8640e`).
+
 `#reverse` on a checked map reports the unordered-map error and remains
 uncovered for body checking. The listed `control_directive_reverse_map` and
 two minimal cases passed 3/3 on the reference

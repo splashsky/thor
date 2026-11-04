@@ -2113,7 +2113,8 @@ checked interval header records the reference reverse-range error over the
 loop, then fails closed because its body remains to be checked. Invalid
 intervals keep their earlier diagnostic without a reverse-range finding.
 Checked map operands similarly report the reference unordered-map error before
-failing closed for body checking. A `#partial`
+failing closed for body checking; checked enum-type operands report the
+reference enum-iteration error and remain uncovered for subsequent checks. A `#partial`
 switch with a checked explicit non-enum scalar tag records the reference error
 at that tag before its cases are checked. For an implicit boolean tag, the
 reference span begins at the switch body's opening brace and extends four

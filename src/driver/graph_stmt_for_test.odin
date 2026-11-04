@@ -5,6 +5,63 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
+// Reference: control_directive_reverse_enum and m3directive_reverse_enum_wrapped.
+@(test)
+retained_reverse_rejects_enum_types :: proc(t: ^testing.T) {
+	for example in ([?]struct {text: string, is_enum: bool}{
+		{"package p\nf :: proc() {#reverse for value in E {_ = value}}\n", true},
+		{"package p\nf :: proc() {#reverse #no_bounds_check for value in (E) {_ = value}}\n", true},
+		{"package p\nf :: proc() {#reverse for value in E {_ = value}}\n", false},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		wrapper, loop := syntax.Node_ID(0), syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Control_Directive_Statement {wrapper = syntax.Node_ID(i + 1)}
+			if node.kind == .Range_For_Statement {loop = syntax.Node_ID(i + 1)}
+		}
+		if !testing.expect(t, wrapper != 0 && loop != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		members, _ := semantic.artifact_scope(artifact, scope, .Block)
+		integer, _ := semantic.artifact_integer(artifact, true, 64)
+		type := integer
+		if example.is_enum {
+			enum_error: semantic.Error
+			type, enum_error = semantic.artifact_enum(artifact, members, integer)
+			if !testing.expect_value(t, enum_error, semantic.Error.None) {return}
+		}
+		_, symbol_error := semantic.artifact_symbol(artifact, "E", scope, .Type_Name, type, false, {})
+		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		messages: [1]diagnostic.Message
+		buffer: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = wrapper, snapshot = bundle.snapshot,
+			description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		if example.is_enum && testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].primary, nodes[int(loop) - 1].span)
+			testing.expect_value(t, messages[0].message, "#reverse for is not supported for enum types")
+		} else if !example.is_enum {
+			testing.expect_value(t, sink.message_count, 0)
+		}
+	}
+}
+
 // Reference: control_directive_reverse_map and m3directive_reverse_map_wrapped.
 @(test)
 retained_reverse_rejects_checked_maps :: proc(t: ^testing.T) {

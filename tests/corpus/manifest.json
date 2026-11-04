@@ -420,6 +420,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_reverse_enum",
+      "category": "control_directive_error",
+      "path": "cases/m3directive_reverse_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#reverse for is not supported for enum types",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 54, "line": 4, "column": 14}
+    },
+    {
+      "id": "m3directive_reverse_enum_wrapped",
+      "category": "control_directive_error",
+      "path": "cases/m3directive_reverse_enum_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#reverse for is not supported for enum types",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 71, "line": 4, "column": 31}
+    },
+    {
       "id": "m3directive_reverse_map",
       "category": "control_directive_error",
       "path": "cases/m3directive_reverse_map",

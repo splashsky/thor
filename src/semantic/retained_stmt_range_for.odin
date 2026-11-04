@@ -99,22 +99,29 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	nested.node = expression
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
-	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
+	if (operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant && operand.mode != .Type) ||
+	   operand.type == 0 {
 		return retained_uncovered_node(nested, report)
 	}
 	base, base_error := retained_underlying_type(data.artifact, operand.type)
 	if base_error != .None {return base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return info_error}
-	if reverse && info.kind == .Map {
+	message := ""
+	if reverse && operand.mode == .Type && info.kind == .Enum {
+		message = "#reverse for is not supported for enum types"
+	} else if reverse && operand.mode != .Type && info.kind == .Map {
+		message = "#reverse for is not supported for map types, as maps are unordered"
+	}
+	if message != "" {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		node, node_error := syntax.node(input.tree, input.node)
 		if node_error != .None {return .Invalid_Value}
-		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span,
-		                              message = "#reverse for is not supported for map types, as maps are unordered"}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = message}
 		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
 		return retained_uncovered_node(input, report)
 	}
+	if operand.mode == .Type {return retained_uncovered_node(nested, report)}
 	element := Type_ID(0)
 	if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 		if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
