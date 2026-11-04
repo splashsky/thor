@@ -407,7 +407,7 @@ graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testin
 }
 
 @(private="package", require_results)
-graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
+graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
 	   diagnostics == nil || diagnostics.message_count != 0 || diagnostics.label_count != 0 ||
@@ -471,11 +471,13 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	}
 	subsystem := semantic.Retained_Windows_Subsystem.Unknown
 	if description.operating_system == "windows" {subsystem = .Console}
-	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {
+	metadata := semantic.Retained_Universe_Metadata{
 		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
 		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
 		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
-	}); init_error != .None {
+	}
+	if supplied_universe != nil {metadata = supplied_universe^}
+	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, metadata); init_error != .None {
 		return result, init_error
 	}
 	packages := make([]semantic.Scope_ID, graph.package_count, allocator)
@@ -1100,7 +1102,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
-	   path != "/retained-generic" {
+	   path != "/retained-generic" && path != "/retained-metadata" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1122,6 +1124,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwhen 1 == 1 { Selected :: later } else { Ignored :: Missing }\n"
 	case "/retained/b.odin":
 		text = "package p\nFLAG :: true\nlater :: 7\n"
+	case "/retained-metadata/a.odin":
+		text = "package p\nwhen ODIN_VENDOR == \"selected\" { A :: 1 } else { A :: Missing }\nwhen (ODIN_COMPILE_TIMESTAMP == 123) { B :: 2 } else { B :: Missing }\n"
+	case "/retained-metadata/b.odin":
+		text = "package p\n"
 	case "/retained-unknown/a.odin":
 		text = "package p\nwhen Unknown { Selected :: 2 } else { Ignored :: 3 }\n"
 	case "/retained-unknown/b.odin":
@@ -1501,6 +1507,42 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		}
 		delete(coverage)
 		graph_free(&graph)
+	}
+}
+
+// Reference: m3decl_universe_identity and m3decl_universe_integer_default.
+@(test)
+graph_retained_uses_injected_universe_metadata :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-metadata", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && graph.finding_count == 0) {return}
+	for known in ([?]bool{false, true}) {
+		messages: [8]diagnostic.Message
+		text: [4096]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		report: semantic.Uncovered_Report
+		strings := [?]semantic.Retained_Universe_String_Value{{.Vendor, "selected"}}
+		metadata := semantic.Retained_Universe_Metadata{}
+		if known {
+			metadata.strings = strings[:]
+			metadata.compile_timestamp_known = true
+			metadata.compile_timestamp = 123
+		}
+		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, nil, false, &metadata)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		if known {
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.whens, 2)
+			testing.expect_value(t, result.resolved, 2)
+		} else {
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.When)
+		}
 	}
 }
 

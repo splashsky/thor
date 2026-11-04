@@ -114,7 +114,10 @@ allocator, executable build, default subtarget and Windows subsystem, minimum OS
 optimization mode and diagnostic style,
 unsanitized and default check-policy modes and selected target f16 capability
 and passes those explicit values to universe initialization; it
-does not infer them from the host. Its syntactic dispatch inventory includes inactive
+does not infer them from the host. An optional caller-supplied universe
+metadata record replaces those defaults for a probe; its string slices and
+other inputs are borrowed only during initialization, which copies their
+values. Missing build identity and timestamp values remain unbound. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 For census only, it can advance past pending collection when all uncovered
