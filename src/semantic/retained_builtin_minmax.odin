@@ -182,8 +182,11 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 				if basic_error != .None {return {}, basic_error}
 				if basic.untyped == .Invalid {continue}
 				converted, convert_error := retained_convert_to_typed(input, operand, target_type)
+				if convert_error == .Truncates {
+					return retained_builtin_ordered_truncation(input, id, report, node, operand, target_type)
+				}
 				if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
-				   convert_error == .Overflow || convert_error == .Truncates {
+				   convert_error == .Overflow {
 					return {}, retained_uncovered_builtin(input, id, report)
 				}
 				if convert_error != .None {return {}, convert_error}
@@ -242,8 +245,11 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		if basic_error != .None {return {}, basic_error}
 		if basic.untyped == .Invalid {continue}
 		converted, convert_error := retained_convert_to_typed(input, operand, target_type)
+		if convert_error == .Truncates {
+			return retained_builtin_ordered_truncation(input, id, report, node, operand, target_type)
+		}
 		if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
-		   convert_error == .Overflow || convert_error == .Truncates {
+		   convert_error == .Overflow {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		if convert_error != .None {return {}, convert_error}

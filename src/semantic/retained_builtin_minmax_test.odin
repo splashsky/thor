@@ -360,6 +360,105 @@ retained_builtin_ordered_reports_converted_untyped_mismatch :: proc(t: ^testing.
 	}
 }
 
+// Reference: m3builtin_minmax_truncation and m3builtin_minmax_truncation_wrapped.
+@(test)
+retained_builtin_ordered_reports_rational_truncation :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, untyped_at: int, mismatch: bool}{
+		{.Min, 1, false}, {.Max, 0, false}, {.Clamp, 1, false}, {.Min, 1, true},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .I32)
+		other, _ := retained_typed_basic(f.artifact, .I64)
+		untyped, _ := retained_untyped_basic(f.artifact, .Float)
+		fraction, _ := retained_store_exact(data, 0, Exact_Value{
+			kind = .Rational, components = {{kind = .Rational, text = "6/5"}, {}, {}, {}},
+		})
+		for name, i in ([?]string{"x", "y", "z"}) {
+			kind, mode, type, exact := Symbol_Kind.Variable, Addressing_Mode.Variable, integer, Exact_ID(0)
+			if i == 2 && example.mismatch {type = other}
+			if i == example.untyped_at {kind, mode, type, exact = .Constant, .Constant, untyped, fraction}
+			_, error := retained_universe_add(data, name, kind, {mode = mode, type = type, exact = exact})
+			if !testing.expect_value(t, error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		messages: [2]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input := retained_builtin_test_input(&f)
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				name := "x" if example.untyped_at == 0 else "y"
+				want := "'x' truncated to 'i32', got 6.0/5" if name == "x" else "'y' truncated to 'i32', got 6.0/5"
+				testing.expect_value(t, messages[0].message, want)
+				start := u64(2 + 2 * example.untyped_at)
+				testing.expect_value(t, messages[0].primary, source.Span{1, start, start + 1})
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+@(test)
+retained_builtin_ordered_truncation_preserves_wrapper :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_minmax_test_make(t, &f) {return}
+	syntax.destroy_tree(&f.tree)
+	source.destroy_snapshot(&f.snapshot)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "L(x,(y),z)", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	f.snapshot = snapshot
+	tokens := [11]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = .Identifier, span = {1, 2, 3}, origin = 2}, {kind = .Comma, span = {1, 3, 4}, origin = 3},
+		{kind = .Open_Paren, span = {1, 4, 5}, origin = 4}, {kind = .Identifier, span = {1, 5, 6}, origin = 5},
+		{kind = .Close_Paren, span = {1, 6, 7}, origin = 6}, {kind = .Comma, span = {1, 7, 8}, origin = 7},
+		{kind = .Identifier, span = {1, 8, 9}, origin = 8}, {kind = .Close_Paren, span = {1, 9, 10}, origin = 9},
+		{kind = .EOF, span = {1, 10, 10}, origin = 10},
+	}
+	nodes := [8]syntax.Node{
+		{kind = .File, span = {1, 0, 10}, tokens = {0, 11}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 10}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 10}, tokens = {1, 10}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 2, 3}, tokens = {2, 3}},
+		{kind = .Parenthesized_Expression, parent = 4, span = {1, 4, 7}, tokens = {4, 7}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 5, 6}, tokens = {5, 6}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 8, 9}, tokens = {8, 9}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	f.tree = tree
+	data := (^Retained_Checker_Data)(f.checker)
+	integer, _ := retained_typed_basic(f.artifact, .I32)
+	untyped, _ := retained_untyped_basic(f.artifact, .Float)
+	fraction, _ := retained_store_exact(data, 0, Exact_Value{
+		kind = .Rational, components = {{kind = .Rational, text = "6/5"}, {}, {}, {}},
+	})
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+	_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = untyped, exact = fraction})
+	_, _ = retained_universe_add(data, "z", .Variable, {mode = .Variable, type = integer})
+	messages: [1]diagnostic.Message
+	text: [96]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input := retained_builtin_test_input(&f)
+	input.diagnostics = &sink
+	report: Uncovered_Report
+	result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Min), &report)
+	if testing.expect_value(t, error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "'(y)' truncated to 'i32', got 6.0/5")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 4, 7})
+		}
+	}
+}
+
 // Reference: m3builtin_clamp_typed_mismatch and m3builtin_clamp_typed_mismatch_wrapped.
 @(test)
 retained_builtin_clamp_reports_all_typed_mismatches :: proc(t: ^testing.T) {

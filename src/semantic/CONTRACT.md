@@ -2391,7 +2391,9 @@ Represented nonordered basic type operands report their domain error before arit
 Represented string type operands report arity first, then reject a single type.
 Mixed, represented basic typed domains report the first adjacent mismatch;
 untyped arguments sharing one domain are first converted to the first typed
-domain when those conversions are proven. Other mixed domains, conversion
+domain when those conversions are proven. Truncating a represented untyped
+rational into a basic integer reports the operand, destination and exact
+value when the expression can be rendered. Other mixed domains, conversion
 errors and unrepresented domains fail closed.
 The retained `clamp` handler requires three arguments and reports arity using
 the written callee. It checks ordered values in source order. Constant results

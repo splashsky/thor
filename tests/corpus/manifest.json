@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_minmax_truncation",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_truncation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'1.2' truncated to 'i32', got 6.0/5"
+    },
+    {
+      "id": "m3builtin_minmax_truncation_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_truncation_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'(1.2)' truncated to 'i32', got 6.0/5"
+    },
+    {
       "id": "m3builtin_type_elem",
       "category": "type_directives",
       "path": "cases/m3builtin_type_elem",
