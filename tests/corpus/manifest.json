@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_unroll_branch_boundary",
+      "category": "unroll_error",
+      "path": "cases/m3stmt_unroll_branch_boundary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
+      "id": "m3stmt_unroll_inner_branch",
+      "category": "unroll_loops",
+      "path": "cases/m3stmt_unroll_inner_branch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_range_sequence",
       "category": "checker_statements",
       "path": "cases/m3stmt_range_sequence",

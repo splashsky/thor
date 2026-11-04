@@ -4926,7 +4926,10 @@ in its own child scope and contributes its checked termination evidence.
 Unlabeled `break` resolves to the nearest enclosing ordinary loop or value
 switch case, and unlabeled `continue` to the nearest ordinary loop. A defer
 boundary hides enclosing targets but retains targets nested inside the deferred
-statement. A missing target reports the reference finding at the keyword point
+statement. An `#unroll` body also hides outer unlabeled targets and outer
+termination targets while retaining nested ordinary loop or switch targets;
+its header is outside that boundary. Labeled branches can still reach an
+associated enclosing target. A missing target reports the reference finding at the keyword point
 when a sink is supplied. Labeled branches, unresolved inline loops and type
 switch targets, and fallthrough remain uncovered. A checked break records its
 reference termination target in the call-scoped flow collector when active;

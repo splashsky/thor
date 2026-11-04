@@ -33,7 +33,7 @@ retained_resolve_branch_target :: proc(input: Retained_Check_Input, branch, cont
 	if node_error != .None {return {}, .Invalid_Value}
 	result: Retained_Branch_Resolution
 	path := input.node
-	case_body, targets_closed := false, false
+	case_body, targets_closed, termination_closed := false, false, false
 	for parent := node.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)
 		path_node, path_error := syntax.node(input.tree, path)
@@ -45,19 +45,22 @@ retained_resolve_branch_target :: proc(input: Retained_Check_Input, branch, cont
 		if ancestor.kind == .Procedure_Expression {result.procedure_found = true; break}
 		if branch {
 			if ancestor.kind == .Case_Body {case_body = true}
-			if result.termination_target == 0 &&
-			   (ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement) {
+			if ancestor.kind == .Unroll_For_Statement &&
+			   (path_node.kind == .Block_Statement || path_node.kind == .Do_Body) {
+				targets_closed, termination_closed = true, true
+			}
+			if result.termination_target == 0 && !termination_closed && ancestor.kind == .Type_Switch_Statement {
 				result.uncovered_context = true
 				return result, .None
 			}
 			if (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
 			   (path_node.kind == .Block_Statement || path_node.kind == .Do_Body) {
-				if result.termination_target == 0 {result.termination_target = parent}
+				if result.termination_target == 0 && !termination_closed {result.termination_target = parent}
 				if result.target == 0 && !targets_closed {result.target = parent}
 			}
 			if ancestor.kind == .Switch_Statement {
 				if path_node.kind == .Switch_Body && case_body && !continuation {
-					if result.termination_target == 0 {result.termination_target = parent}
+					if result.termination_target == 0 && !termination_closed {result.termination_target = parent}
 					if result.target == 0 && !targets_closed {result.target = parent}
 				}
 				case_body = false

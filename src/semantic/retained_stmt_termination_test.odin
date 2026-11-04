@@ -101,6 +101,45 @@ retained_flow_test_tree :: proc(spec: []Retained_Flow_Test_Node) -> (source.Snap
 }
 
 @(test)
+retained_unroll_branch_boundaries :: proc(t: ^testing.T) {
+	direct := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Procedure_Expression, 1}, {.For_Statement, 2}, {.Block_Statement, 3},
+		{.Unroll_For_Statement, 4}, {.Block_Statement, 5}, {.Branch_Statement, 6},
+	}
+	inner := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Procedure_Expression, 1}, {.For_Statement, 2}, {.Block_Statement, 3},
+		{.Unroll_For_Statement, 4}, {.Block_Statement, 5}, {.For_Statement, 6},
+		{.Block_Statement, 7}, {.Branch_Statement, 8},
+	}
+	header := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Procedure_Expression, 1}, {.For_Statement, 2}, {.Block_Statement, 3},
+		{.Unroll_For_Statement, 4}, {.Range_Expression, 5}, {.Branch_Statement, 6},
+	}
+	inner_switch := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Procedure_Expression, 1}, {.For_Statement, 2}, {.Block_Statement, 3},
+		{.Unroll_For_Statement, 4}, {.Block_Statement, 5}, {.Switch_Statement, 6},
+		{.Switch_Body, 7}, {.Case_Clause, 8}, {.Case_Body, 9}, {.Branch_Statement, 10},
+	}
+	for example in ([?]struct {spec: []Retained_Flow_Test_Node, target, continuation_target: syntax.Node_ID}{
+		{direct[:], 0, 0}, {inner[:], 7, 7}, {header[:], 3, 3}, {inner_switch[:], 7, 0},
+	}) {
+		snapshot, tree, valid := retained_flow_test_tree(example.spec)
+		if !testing.expect(t, valid) {return}
+		defer source.destroy_snapshot(&snapshot)
+		defer syntax.destroy_tree(&tree)
+		input := Retained_Check_Input{tree = tree, node = syntax.Node_ID(len(example.spec))}
+		for continuation in ([?]bool{false, true}) {
+			resolution, error := retained_resolve_branch_target(input, true, continuation, true)
+			testing.expect_value(t, error, Error.None)
+			testing.expect(t, resolution.procedure_found && !resolution.uncovered_context)
+			expected := example.continuation_target if continuation else example.target
+			testing.expect_value(t, resolution.target, expected)
+			testing.expect_value(t, resolution.termination_target, expected)
+		}
+	}
+}
+
+@(test)
 retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 	if_statement := [?]Retained_Flow_Test_Node{
 		{.File, 0}, {.Block_Statement, 1}, {.If_Statement, 2},
