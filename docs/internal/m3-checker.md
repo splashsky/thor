@@ -1436,6 +1436,12 @@ before instantiation, with the original name location retained
 including wrapped declarations). Unsupported independent parameter obligations
 remain uncovered rather than publishing an incomplete set of findings.
 
+Direct polymorphic type-variable deduction uses the reference default type for
+untyped arguments and retains the first inferred binding
+(`m3generics_deduce_default` and its wrapped form). A trial that allocates
+types runs in an artifact fork; its handles do not escape the trial. Deduction
+alone does not prove conversion, a substituted signature, or an instance body.
+
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;
 type aliases are transparent, distinct types and different definitions are

@@ -4715,6 +4715,21 @@ same inputs and checker state, and allow cancellation between calls.
 
 ## Retained generic instance identity
 
+`retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
+Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
+(bool, Error)` deduces one argument against an artifact-owned polymorphic type
+variable. Variables are unique `Poly` handles and `inferred` has one slot per
+variable, initially zero or a proven type. Untyped values use their default
+type; the first binding wins. The caller must separately prove operand and
+type obligations, check conversion against the substituted signature, and
+handle unsupported deduction and diagnostics. Nil, uninitialized and
+unrepresented types return `Uncovered_Construct` without changing the slots.
+The operation may append a default type to the writable artifact. Speculative
+trials must therefore use an isolated artifact fork and discard its IDs;
+rerun the winner on the owning artifact. Inputs and scratch are borrowed,
+returned IDs belong to the supplied artifact, and no I/O or cancellation
+occurs within a call.
+
 `retained_check_generic_header(input: Retained_Check_Input, owner: Symbol_ID,
 report: ^Uncovered_Report) -> (bool, Error)` optionally reports one proven
 polymorphic parameter redeclaration on the registered procedure in its

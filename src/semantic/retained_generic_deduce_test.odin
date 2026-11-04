@@ -1,0 +1,38 @@
+package semantic
+
+import "../target"
+import "core:testing"
+
+// Reference: m3generics_deduce_default and its wrapped form.
+@(test)
+retained_generic_deduction_defaults_and_preserves_first_binding :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	variable, _ := artifact_poly(artifact, "T")
+	other, _ := artifact_poly(artifact, "U")
+	integer, _ := retained_untyped_basic(artifact, .Integer)
+	float, _ := retained_untyped_basic(artifact, .Float)
+	nil_type, _ := retained_untyped_basic(artifact, .Nil)
+	variables := [?]Type_ID{variable, other}
+	inferred: [2]Type_ID
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	matched, infer_error := retained_deduce_polymorphic_argument(fork, variable, integer, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	basic, basic_error := retained_basic_info(fork, inferred[0])
+	testing.expect_value(t, basic_error, Error.None)
+	testing.expect_value(t, basic.typed, target.Basic_Kind.Int)
+	original_binding := inferred[0]
+	matched, infer_error = retained_deduce_polymorphic_argument(fork, variable, float, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	testing.expect_value(t, inferred[0], original_binding)
+	_, nil_error := retained_deduce_polymorphic_argument(fork, other, nil_type, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, nil_error, Error.Uncovered_Construct)
+	testing.expect_value(t, inferred[1], Type_ID(0))
+	_, parent_error := type_info(artifact, original_binding)
+	testing.expect_value(t, parent_error, Error.Invalid_Type)
+}

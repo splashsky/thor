@@ -1489,6 +1489,22 @@
       "diagnostic_contains": "Redeclaration of 'T' in this scope"
     },
     {
+      "id": "m3generics_deduce_default",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_deduce_default_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_default_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_header_duplicate_type_wrapped",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_header_duplicate_type_wrapped",
