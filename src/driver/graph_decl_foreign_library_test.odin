@@ -9,15 +9,16 @@ import "core:testing"
 retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		text, library, message: string,
-		valid: bool,
+		valid, file_library: bool,
 		error: semantic.Error,
 	}{
-		{"package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, .None},
-		{"package p\nforeign _ { x: int }\n", "", "", true, .None},
-		{"package p\nforeign { x: int }\n", "", "", true, .None},
-		{"package p\nlibrary: int\nforeign library { x: int }\n", "", "'library' cannot be used as a library name", false, .None},
-		{"package p\nforeign missing { x: int }\n", "", "Undeclared name: missing", false, .None},
-		{"package p\nlibrary :: 1\nforeign library { x: int }\n", "", "", false, .Uncovered_Construct},
+		{"package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, true, .None},
+		{"package p\n@(export) foreign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, false, .None},
+		{"package p\nforeign _ { x: int }\n", "", "", true, false, .None},
+		{"package p\nforeign { x: int }\n", "", "", true, false, .None},
+		{"package p\nlibrary: int\nforeign library { x: int }\n", "", "'library' cannot be used as a library name", false, false, .None},
+		{"package p\nforeign missing { x: int }\n", "", "Undeclared name: missing", false, false, .None},
+		{"package p\nlibrary :: 1\nforeign library { x: int }\n", "", "", false, false, .Uncovered_Construct},
 	}) {
 		bundle := check_text("foreign.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -78,9 +79,54 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 		}
 		if example.library != "" {
 			input.unverified_package_scope = true
+			unverified, unverified_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
+			if example.file_library {
+				testing.expect_value(t, unverified_error, semantic.Error.None)
+				testing.expect(t, unverified.valid && unverified.library == result.library)
+			} else {
+				testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
+			}
+		} else if example.message != "" {
+			sink.message_count = 0
+			input.unverified_package_scope = true
 			_, unverified_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
 			testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, sink.message_count, 0)
 		}
+	}
+
+	// Reference: m3decl_foreign_member_library.
+	@(test)
+	retained_program_advances_past_file_scoped_foreign_library :: proc(t: ^testing.T) {
+		text := "package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n"
+		bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                    inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		import_node := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Foreign_Import_Declaration {import_node = syntax.Node_ID(i + 1)}
+		}
+		if !testing.expect(t, import_node != 0) {return}
+		paths := [?]semantic.Retained_Foreign_Import_Path{{file = 1, declaration = import_node, path = "c"}}
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+			statement_capacity = len(nodes), number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, foreign_import_paths = paths[:], scratch = context.allocator,
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+		testing.expectf(t, result.first.start > 0 && result.first.end <= u64(len(text)) &&
+		                   text[int(result.first.start):int(result.first.end)] == "int",
+		                   "stopped at %v %v", result.first_kind, result.first)
 	}
 
 	@(test)

@@ -348,7 +348,10 @@ node and symbol must identify that exact collected member, in its declaring
 file's tree and scope. The caller establishes the member is active, including
 all enclosing selected `when` branches, and has checked collection, names and
 the complete file/package/universe lookup chain; it must set
-`unverified_package_scope` when that proof is unavailable. The matching live
+`unverified_package_scope` when that proof is unavailable. In that case a
+direct library binding in the declaring file scope still resolves: it precedes
+package and universe lookup, provided the caller has checked file-scope names.
+Missing, package-scope, and non-library bindings remain uncovered. The matching live
 declaration-file record, source, scope, target and graph remain unchanged
 through this call and immediate consumption of the result. Anonymous and blank
 blocks return a valid result with zero library. A named block returns the

@@ -125,7 +125,13 @@ retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbo
 	if spelling == "_" {return {valid = true}, .None}
 	blocked := input
 	blocked.node = header
-	if input.unverified_package_scope {return {}, retained_uncovered_node(blocked, report)}
+	if input.unverified_package_scope {
+		library := scope_member(artifact, input.scope, spelling, false)
+		if library != 0 && artifact.symbols[int(library) - 1].kind == .Library_Name {
+			return {library = library, valid = true}, .None
+		}
+		return {}, retained_uncovered_node(blocked, report)
+	}
 	library, lookup_error := retained_lookup_checked(input, spelling, report)
 	if lookup_error != .None && lookup_error != .Unresolved {return {}, lookup_error}
 	prefix, suffix := "Undeclared name: ", ""
