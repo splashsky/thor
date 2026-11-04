@@ -1376,8 +1376,9 @@ Proven non-enum bit-set element types are rejected at the element span before
 checking an explicit backing; incomplete element types remain uncovered.
 An enum bit set with explicit backing rejects an invalid backing first, or a
 negative enum minimum at the element span with the enum's rendered type.
-Unbacked ranges and enum sets with negative minima and more than 128 bits
-report the reference's required-bit count at the original element span.
+Unbacked ranges and enum sets with negative minima, more than 128 bits, and a
+required-bit count representable in signed 64 bits report that count at the
+original element span; larger unsupported counts remain uncovered.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent
@@ -2573,6 +2574,10 @@ resolution, resolved type entities retain their type, and intrinsic entities
 retain their builtin ID. Successful operands use the whole selector as
 provenance. Missing or private members return an uncovered event rather than an
 incomplete source finding.
+The retained type resolver accepts a selector at any nested type position by
+checking it through the expression dispatcher; only a type-valued result supplies
+the artifact-owned type handle. Other results remain uncovered. Selector lookup
+and dependency recording retain their ordinary expression semantics.
 
 When `retention_owner` is nonzero, successful resolved identifier and package
 member references, including nested type names, record a `.Reference` dependency

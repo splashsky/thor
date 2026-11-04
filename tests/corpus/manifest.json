@@ -65469,6 +65469,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_qualified_constructor_types",
+      "category": "type_acceptance",
+      "path": "cases/m3_qualified_constructor_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3_bit_set_negative_too_wide",
       "category": "type_rejection",
       "path": "cases/m3_bit_set_negative_too_wide",

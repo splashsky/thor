@@ -530,7 +530,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if span_error != .None {return 0, span_error}
 			if span != name_span {return 0, retained_uncovered_node(bound, report)}
 			result = operand.type
-		case .Call_Expression:
+		case .Call_Expression, .Selector_Expression:
 			expression_input := input
 			expression_input.node, expression_input.expected_type = current, 0
 			value, expression_error := check_retained_expression(expression_input, report)
