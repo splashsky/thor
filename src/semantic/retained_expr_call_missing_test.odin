@@ -24,6 +24,47 @@ retained_empty_calls_report_missing_parameter :: proc(t: ^testing.T) {
 			retained_builtin_test_destroy(&f)
 			return
 		}
+
+		// Reference: m3expr_call_partial.
+		@(test)
+		retained_partial_calls_report_first_missing_parameter :: proc(t: ^testing.T) {
+			for mismatch in ([2]bool{false, true}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_test_make(t, &f, "f(x)", .Identifier) {retained_builtin_test_destroy(&f); return}
+				universe, _ := artifact_scope(f.artifact, 0, .Universe)
+				f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+				params, _ := artifact_scope(f.artifact, f.scope, .Block)
+				results, _ := artifact_scope(f.artifact, f.scope, .Block)
+				testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+				integer, _ := retained_typed_basic(f.artifact, .Int)
+				boolean, _ := retained_typed_basic(f.artifact, .Bool)
+				testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "a", integer, {}), Error.None)
+				testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "b", integer, {}), Error.None)
+				procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+				data := (^Retained_Checker_Data)(f.checker)
+				_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
+				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = boolean if mismatch else integer})
+				messages: [1]diagnostic.Message
+				text: [192]u8
+				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+				input := retained_builtin_test_input(&f)
+				input.diagnostics = &sink
+				report: Uncovered_Report
+				value, error := check_retained_expression(input, &report)
+				if mismatch {
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+					testing.expect_value(t, sink.message_count, 0)
+				} else {
+					testing.expect_value(t, error, Error.None)
+					testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].primary, source.Span{1, 0, 4})
+						testing.expect_value(t, messages[0].message, "Parameter 'b' of type 'int' is missing in procedure call")
+					}
+				}
+				retained_builtin_test_destroy(&f)
+			}
+		}
 		if example.wrapped {
 			syntax.destroy_tree(&f.tree)
 			source.destroy_snapshot(&f.snapshot)

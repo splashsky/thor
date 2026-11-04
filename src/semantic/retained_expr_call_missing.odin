@@ -5,12 +5,12 @@ import "../syntax"
 import "core:mem"
 
 @(private="package")
-retained_empty_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, node: syntax.Node) -> (Retained_Operand, Error) {
+retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	first: Symbol_ID
+	found_missing := false
 	for parameter, index in artifact.symbols {
 		if parameter.scope != params && parameter.scope != results {continue}
 		if parameter.kind != .Variable || parameter.type == 0 || parameter.any_int ||
@@ -24,10 +24,10 @@ retained_empty_call_missing :: proc(input: Retained_Check_Input, report: ^Uncove
 		_, _, found, default_error := parameter_default_value(checker.artifact, id)
 		if default_error != .None {return {}, default_error}
 		if found {return retained_expr_uncovered(input, report)}
-		if first == 0 {first = id}
+		if id == missing {found_missing = true}
 	}
-	if first == 0 {return {}, .Invalid_Value}
-	parameter := artifact.symbols[int(first) - 1]
+	if !found_missing {return {}, .Invalid_Value}
+	parameter := artifact.symbols[int(missing) - 1]
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)

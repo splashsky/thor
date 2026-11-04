@@ -184,11 +184,16 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
 		}
 		if count == 0 && parameter_count > 0 {
-			return retained_empty_call_missing(input, report, info.params, info.results, node)
+			for parameter, index in artifact.symbols {
+				if parameter.scope == info.params {
+					return retained_call_missing(input, report, info.params, info.results, Symbol_ID(index + 1), node)
+				}
+			}
+			return {}, .Invalid_Value
 		}
-		if count == 1 && parameter_count > 1 {
-			result, tuple_error := retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)
-			if tuple_error != .None {return {}, tuple_error}
+		if count < parameter_count {
+			result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
+			if partial_error != .None {return {}, partial_error}
 			if info.retained_proc_diverging && result.mode == .No_Value &&
 			   retained_call_diagnostics_clean(input, diagnostic_start) {
 				result.diverges = true
