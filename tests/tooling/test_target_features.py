@@ -60,6 +60,19 @@ class TargetFeatureDiscoveryTests(unittest.TestCase):
         self.assertIn("// Reference version output: <reference> version sample", result)
         self.assertIn("// Reference binary SHA-256: " + "a" * 64, result)
 
+    def test_main_uses_configured_source_suffix(self):
+        config = {"source_suffix": ".fixture"}
+        with patch.object(generator, "load_config", return_value=config), \
+             patch.object(generator, "reference_executable", return_value=Path("reference")), \
+             patch.object(generator, "real_executable", side_effect=lambda path: path), \
+             patch.object(generator, "generate", return_value="generated"), \
+             patch.object(Path, "write_bytes", autospec=True) as write, \
+             patch.object(sys, "argv", ["generate_target_features.py"]), \
+             patch("builtins.print"):
+            self.assertEqual(generator.main(), 0)
+        expected = generator.ROOT / "src" / "target" / "feature_data.fixture"
+        write.assert_called_once_with(expected, b"generated")
+
 
 if __name__ == "__main__":
     unittest.main()

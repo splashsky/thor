@@ -39,7 +39,8 @@ case-sensitive and empty items are ignored. It returns the first invalid item
 as written, including its sign, or `true, ""` when all items are valid. The
 invalid string borrows the corresponding bytes of `features` and has the same
 lifetime. The generated data records its reference version, binary digest, and
-generation command.
+generation command. The generator uses the configured source suffix for its
+target data file.
 
 `target_feature_enabled(description, features)` tests every nonempty
 comma-separated item against the default microarchitecture's enabled features

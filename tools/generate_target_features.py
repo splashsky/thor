@@ -12,7 +12,7 @@ from common import ROOT, ToolError, capture, digest, load_config, real_executabl
 
 
 SOURCE = ROOT / "tests" / "corpus" / "cases" / "m3_target_feature_enabled"
-OUTPUT = ROOT / "src" / "target" / "feature_data.odin"
+OUTPUT_DIR = ROOT / "src" / "target"
 NAME = r"[A-Za-z0-9_.-]+"
 
 
@@ -117,8 +117,9 @@ def main() -> int:
     try:
         config = load_config()
         reference = real_executable(reference_executable(config, args.reference))
-        OUTPUT.write_bytes(generate(reference, config).encode("utf-8"))
-        print(f"Generated {OUTPUT.relative_to(ROOT)}")
+        output = OUTPUT_DIR / ("feature_data" + config["source_suffix"])
+        output.write_bytes(generate(reference, config).encode("utf-8"))
+        print(f"Generated {output.relative_to(ROOT)}")
         return 0
     except (ToolError, OSError, KeyError) as error:
         print(f"error: {error}", file=sys.stderr)
