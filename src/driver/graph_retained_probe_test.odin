@@ -360,6 +360,38 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 }
 
 @(private="package", require_results)
+graph_retained_graph_failure :: proc(graph: ^Package_Graph) -> (u8, semantic.Retained_Program_Result) {
+	if graph.tool_failure {return 2, {}}
+	if graph.finding_count != 0 {
+		return 1, {first = graph.findings[0].message.primary, first_kind = .Invalid}
+	}
+	return 0, {}
+}
+
+@(test)
+graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input.odin", "bad", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	message := diagnostic.Message{"PAR001", .Error, {1, 0, 1}, "Syntax Error", nil, nil, ""}
+	messages := [?]diagnostic.Message{message}
+	files := [?]Graph_File{{
+		unit = {snapshot = snapshot, messages = messages[:], finding_count = 1, parse_phase = true, complete = true},
+		package_index = 0,
+	}}
+	packages := [?]Graph_Package{{status = .Loaded}}
+	findings := [?]Package_Finding{{message, snapshot, false}}
+	budget := diagnostic.Budget{limit = 36}
+	graph := Package_Graph{
+		packages = packages[:], package_count = 1, files = files[:], file_count = 1,
+		findings = findings[:], finding_count = 1, root_files = 1, budget = &budget,
+	}
+	status, result := graph_retained_graph_failure(&graph)
+	testing.expect_value(t, status, u8(1))
+	testing.expect_value(t, result.first, message.primary)
+}
+
+@(private="package", require_results)
 graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
@@ -1673,13 +1705,9 @@ when #config(THOR_M3_COVERAGE, false) {
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}
 		if output_error == .None && output_size > 0 {
 			output := string(output_storage[:output_size])
-			if graph.tool_failure {
-				testing.expect(t, graph_retained_write_result(output, &graph, 2, {}))
-				return
-			}
-			if graph.finding_count != 0 {
-				first := graph.findings[0].message.primary
-				testing.expect(t, graph_retained_write_result(output, &graph, 1, {first = first, first_kind = .Invalid}))
+			status, failure := graph_retained_graph_failure(&graph)
+			if status != 0 {
+				testing.expect(t, graph_retained_write_result(output, &graph, status, failure))
 				return
 			}
 			result, error := graph_retained_program(&graph, description, context.allocator, location)
