@@ -136,7 +136,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, count, node)
 		}
 		if count == 0 && parameter_count > 0 {
-			return retained_empty_call_missing(input, report, info.params, node)
+			return retained_empty_call_missing(input, report, info.params, info.results, node)
 		}
 		if count == 1 && parameter_count > 1 {
 			result, tuple_error := retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)

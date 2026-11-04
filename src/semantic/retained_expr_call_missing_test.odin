@@ -2,30 +2,55 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "../syntax"
 import "../target"
 import "core:testing"
 
 // Reference: m3expr_call_missing.
 @(test)
 retained_empty_calls_report_missing_parameter :: proc(t: ^testing.T) {
-	for example in ([?]struct {name: string, sink, default, second: bool, message: string}{
-		{"value", true, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
-		{"", true, false, false, "Parameter '_' of type 'int' is missing in procedure call"},
-		{"value", true, false, true, "Parameter 'value' of type 'int' is missing in procedure call"},
-		{"value", false, false, false, ""},
-		{"value", true, true, false, ""},
+	for example in ([?]struct {name: string, kind: target.Basic_Kind, sink, default, second, wrapped, pointer: bool, message: string}{
+		{"value", .Int, true, false, false, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
+		{"", .Int, true, false, false, false, false, "Parameter '_' of type 'int' is missing in procedure call"},
+		{"value", .Int, true, false, true, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
+		{"value", .Bool, true, false, false, false, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
+		{"value", .Bool, true, false, false, true, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
+		{"value", .Int, true, false, false, false, true, "Parameter 'value' of type '^int' is missing in procedure call"},
+		{"value", .Int, false, false, false, false, false, ""},
+		{"value", .Int, true, true, false, false, false, ""},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
 			retained_builtin_test_destroy(&f)
 			return
 		}
+		if example.wrapped {
+			syntax.destroy_tree(&f.tree)
+			source.destroy_snapshot(&f.snapshot)
+			f.snapshot, _ = source.create_snapshot(1, "input", "(f)()", context.allocator)
+			tokens := [?]syntax.Token{
+				{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+				{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+				{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .EOF, span = {1, 5, 5}},
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
+				{kind = .Call_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},
+				{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+				{kind = .Identifier_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+				{kind = .Argument_List, parent = 2, span = {1, 3, 5}, tokens = {3, 5}},
+			}
+			tree, tree_error := syntax.create_tree(f.snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			f.tree = tree
+		}
 		universe, _ := artifact_scope(f.artifact, 0, .Universe)
 		f.scope, _ = artifact_scope(f.artifact, universe, .Package)
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
-		integer, _ := retained_typed_basic(f.artifact, .Int)
+		integer, _ := retained_typed_basic(f.artifact, example.kind)
+		if example.pointer {integer, _ = artifact_pointer(f.artifact, integer)}
 		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, example.name, integer, {}), Error.None)
 		if example.default {
 			data := (^Artifact_Data)(f.artifact)
@@ -50,7 +75,7 @@ retained_empty_calls_report_missing_parameter :: proc(t: ^testing.T) {
 			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
 			testing.expect_value(t, sink.message_count, 1)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
-			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 3})
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5} if example.wrapped else source.Span{1, 0, 3})
 			testing.expect_value(t, messages[0].message, example.message)
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)

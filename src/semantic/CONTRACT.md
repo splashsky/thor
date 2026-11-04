@@ -1957,9 +1957,11 @@ valid assertions remain uncovered because this seam does not represent
 type-information or runtime-helper retention.
 For a supported fixed procedure call with no arguments, at least one parameter,
 no parameter defaults or special parameter policies, and a first parameter of
-plain `int` type, an available diagnostic sink receives the reference missing
-parameter error at the call span; the resulting operand is invalid. With no
-sink this case remains uncovered. A fixed non-polymorphic procedure with a
+proven, renderable type, an available diagnostic sink receives the reference
+missing parameter error at the call span; the resulting operand is invalid.
+All parameter and result types must be proven, and defaults and unsupported
+parameter modifiers remain uncovered. With no sink this case remains uncovered.
+A fixed non-polymorphic procedure with a
 direct identifier callee, no parameter defaults, and too many positional
 literal arguments records the reference count error after all argument checks
 succeed. Its parameter and result types must be proven, and a missing sink,
