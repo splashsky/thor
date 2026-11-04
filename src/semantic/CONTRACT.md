@@ -2682,7 +2682,9 @@ effect only on a clean call.
 `constant_log2` computes the reference bit-count-minus-one of the magnitude
 of a constant integer, including zero and arbitrary-precision inputs.
 `type_is_specialization_of` returns false for identical, fully proven types;
-non-identical patterns require the reference substitution relation and fail closed.
+it returns true for a completed generic record instance and its own bare
+template. Other non-identical patterns require the reference substitution
+relation and fail closed.
 `constant_utf16_cstring` accepts represented exact string operands and returns
 a runtime value of its cstring16 hint, when present, or a multipointer to u16.
 Its `utf16_cstring_source` is a checker-scoped exact handle to the original
