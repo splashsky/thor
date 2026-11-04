@@ -9,6 +9,12 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 	#partial switch node.kind {
 	case .Return_Statement:
 		return true, .None
+	case .Do_Body:
+		statement, statement_error := retained_do_body_statement(input.tree, input.node)
+		if statement_error != .None {return false, statement_error}
+		nested := input
+		nested.node = statement
+		return retained_statement_terminates(nested, report)
 	case .Block_Statement, .Case_Body:
 		current, child_error := syntax.first_child(input.tree, input.node)
 		if child_error != .None {return false, .Invalid_Value}
@@ -53,7 +59,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 			part_node, node_error := syntax.node(input.tree, part)
 			if node_error != .None {return false, .Invalid_Value}
 			if part_node.kind == .Condition {return false, .None}
-			if part_node.kind == .Block_Statement {body_found = true; break}
+			if part_node.kind == .Block_Statement || part_node.kind == .Do_Body {body_found = true; break}
 			part, part_error = syntax.next_sibling(input.tree, part)
 			if part_error != .None {return false, .Invalid_Value}
 		}

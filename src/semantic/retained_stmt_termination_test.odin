@@ -24,6 +24,9 @@ retained_flow_test_tree :: proc(spec: []Retained_Flow_Test_Node) -> (source.Snap
 		if has_child {continue}
 		text[count] = 'x'
 		tokens[count] = {kind = .Identifier, span = {1, u64(count), u64(count + 1)}}
+		if item.kind == .Operator && item.parent != 0 && spec[int(item.parent) - 1].kind == .Do_Body {
+			tokens[count].kind = .Kw_Do
+		}
 		nodes[index].tokens = {syntax.Token_Index(count), syntax.Token_Index(count + 1)}
 		count += 1
 	}
@@ -56,6 +59,12 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5},
 		{.Block_Statement, 3}, {.Return_Statement, 7}, {.Operator, 8},
 		{.Operator, 3}, {.Block_Statement, 3}, {.Return_Statement, 11}, {.Operator, 12},
+	}
+	if_do := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.If_Statement, 2},
+		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5},
+		{.Do_Body, 3}, {.Operator, 7}, {.Return_Statement, 7}, {.Operator, 9},
+		{.Operator, 3}, {.Do_Body, 3}, {.Operator, 12}, {.Return_Statement, 12}, {.Operator, 14},
 	}
 
 	@(test)
@@ -111,6 +120,10 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
 		{.Operator, 3}, {.Block_Statement, 3},
 	}
+	do_loop := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
+		{.Operator, 3}, {.Do_Body, 3}, {.Operator, 5}, {.Branch_Statement, 5},
+	}
 	conditional_loop := [?]Retained_Flow_Test_Node{
 		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
 		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5}, {.Block_Statement, 3},
@@ -165,7 +178,10 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 	for example in ([?]struct {spec: []Retained_Flow_Test_Node, terminates: bool, break_target: syntax.Node_ID, error: Error}{
 		{if_statement[:], true, 0, .None},
 		{if_statement[:9], false, 0, .None},
+		{if_do[:], true, 0, .None},
 		{loop[:], true, 0, .None},
+		{do_loop[:], true, 0, .None},
+		{do_loop[:], false, 3, .None},
 		{conditional_loop[:], false, 0, .None},
 		{header_loop[:], true, 0, .None},
 		{header_loop[:], false, 3, .None},

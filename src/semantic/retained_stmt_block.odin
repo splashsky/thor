@@ -41,6 +41,38 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 }
 
 @(private="package", require_results)
+retained_do_body_statement :: proc(tree: syntax.Tree, body: syntax.Node_ID) -> (syntax.Node_ID, Error) {
+	operator, operator_error := syntax.first_child(tree, body)
+	if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+	node, node_error := syntax.node(tree, operator)
+	if node_error != .None || node.kind != .Operator || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+		return 0, .Invalid_Value
+	}
+	token, token_error := syntax.token(tree, node.tokens.start)
+	if token_error != .None || token.kind != .Kw_Do || token.span != node.span {return 0, .Invalid_Value}
+	statement, statement_error := syntax.next_sibling(tree, operator)
+	if statement_error != .None || statement == 0 {return 0, .Invalid_Value}
+	next, next_error := syntax.next_sibling(tree, statement)
+	if next_error != .None || next != 0 {return 0, .Invalid_Value}
+	return statement, .None
+}
+
+@(private="package", require_results)
+retained_check_control_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return .Invalid_Value}
+	if node.kind != .Do_Body {return check_retained_statement(input, report)}
+	statement, statement_error := retained_do_body_statement(input.tree, input.node)
+	if statement_error != .None {return statement_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	nested := input
+	nested.scope, nested.node = scope, statement
+	return check_retained_statement(nested, report)
+}
+
+@(private="package", require_results)
 retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, child: syntax.Node_ID, nonempty_count: int) -> Error {
 	nested := input
 	in_defer := false

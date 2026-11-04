@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3stmt_do_body_returns",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_do_body_returns",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_do_body_missing_return",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_do_body_missing_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'loop'",
+      "diagnostic_position": {"offset": 74, "line": 3, "column": 36},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_defer_break_return",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_defer_break_return",

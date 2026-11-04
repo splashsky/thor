@@ -4161,13 +4161,14 @@ the corresponding unreachable-statements error at the branch. An invalid
 branch reports its own target error instead.
 The body entry separately derives the termination evidence described above.
 
-An if without an initializer or `do` body opens a scope, checks its condition,
-then checks both its block body and any block or nested-if alternative in order.
+An if without an initializer opens a scope, checks its condition, then checks
+both its block or `do` body and any block, `do`, or nested-if alternative in order.
 A covered non-boolean value condition records an error at the expression; an
 invalid condition's existing finding is preserved while its branches are
 checked. Conditions, branches and type categories that need further checking
 report uncovered. Branch blocks allocate their own child scopes. The scope
-rules above continue to apply inside both branches.
+rules above continue to apply inside both branches. A `do` statement is checked
+in its own child scope and contributes its checked termination evidence.
 
 Unlabeled `break` resolves to the nearest enclosing ordinary loop or value
 switch case, and unlabeled `continue` to the nearest ordinary loop. A defer
@@ -4272,10 +4273,10 @@ declarations use the general expression checker; operand mode, type, and
 assignment checking determine whether the value is covered.
 
 For statements check the initializer, optional condition, post statement and
-block in a new loop scope and in reference diagnostic order, using the general
+block or `do` body in a new loop scope and in reference diagnostic order, using the general
 statement and expression dispatchers. A non-boolean condition records the
 reference diagnostic when a sink is present. Named initializer declarations
-remain uncovered until scope-exit usage is proven; `do` bodies remain uncovered.
+remain uncovered until scope-exit usage is proven.
 Range-for checks an expression yielding a fixed array and binds up to two
 non-addressable identifier or blank elements in the new loop scope, after
 checking the iterable and before checking the body. The element has the

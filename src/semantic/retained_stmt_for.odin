@@ -21,7 +21,8 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 	if scope_error != .None {return scope_error}
 	nested := input
 	nested.scope, nested.expected_type, nested.unverified_local_usage = scope, 0, true
-	if part_node.kind != .Condition && part_node.kind != .Block_Statement && part_node.kind != .Operator {
+	if part_node.kind != .Condition && part_node.kind != .Block_Statement &&
+	   part_node.kind != .Do_Body && part_node.kind != .Operator {
 		nested.node = part
 		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
 		part, part_error = syntax.next_sibling(input.tree, part)
@@ -90,9 +91,9 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 			if part_node_error != .None {return .Invalid_Value}
 		}
 	}
-	if part_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	if part_node.kind != .Block_Statement && part_node.kind != .Do_Body {return retained_uncovered_node(input, report)}
 	next, next_error := syntax.next_sibling(input.tree, part)
 	if next_error != .None || next != 0 {return retained_uncovered_node(input, report)}
 	nested.node = part
-	return check_retained_statement(nested, report)
+	return retained_check_control_body(nested, report)
 }

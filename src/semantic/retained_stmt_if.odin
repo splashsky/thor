@@ -25,7 +25,7 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 	if body_error != .None || body == 0 {return .Invalid_Value}
 	body_node, body_node_error := syntax.node(input.tree, body)
 	if body_node_error != .None {return .Invalid_Value}
-	if body_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	if body_node.kind != .Block_Statement && body_node.kind != .Do_Body {return retained_uncovered_node(input, report)}
 	otherwise, otherwise_error := syntax.next_sibling(input.tree, body)
 	if otherwise_error != .None {return .Invalid_Value}
 	alternative := syntax.Node_ID(0)
@@ -39,7 +39,8 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 		if otherwise_error != .None || alternative == 0 {return .Invalid_Value}
 		alternative_node, alternative_error := syntax.node(input.tree, alternative)
 		if alternative_error != .None {return .Invalid_Value}
-		if alternative_node.kind != .Block_Statement && alternative_node.kind != .If_Statement {
+		if alternative_node.kind != .Block_Statement && alternative_node.kind != .If_Statement &&
+		   alternative_node.kind != .Do_Body {
 			return retained_uncovered_node(input, report)
 		}
 		extra, extra_error = syntax.next_sibling(input.tree, alternative)
@@ -71,10 +72,10 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 	}
 	nested.node = body
 	nested.unverified_local_usage = true
-	if body_check_error := check_retained_statement(nested, report); body_check_error != .None {return body_check_error}
+	if body_check_error := retained_check_control_body(nested, report); body_check_error != .None {return body_check_error}
 	if alternative != 0 {
 		nested.node = alternative
-		if alternative_check_error := check_retained_statement(nested, report); alternative_check_error != .None {return alternative_check_error}
+		if alternative_check_error := retained_check_control_body(nested, report); alternative_check_error != .None {return alternative_check_error}
 	}
 	return .None
 }
