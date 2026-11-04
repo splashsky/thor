@@ -1342,7 +1342,11 @@ resolved type name produces a type operand using `retained_resolve_type`.
 Every successful identifier has use-site provenance; unknown or unsupported
 entities fail closed. The blank identifier as a value records the SEM025
 finding and returns an invalid operand. Without a diagnostic sink, that
-finding instead fails closed as an uncovered construct. Parentheses preserve
+finding instead fails closed as an uncovered construct. An identifier resolving
+to a registered import records the reference's bare-import-name error at that
+identifier and returns an invalid operand. An unregistered import or a missing
+sink fails closed; scratch allocation and diagnostic recording errors propagate.
+Parentheses preserve
 the child's operand and contextual input while changing provenance to their
 own node; errors and uncovered child events propagate unchanged. Numeric,
 text, and rune literal expressions produce constant operands with checker-owned

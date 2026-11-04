@@ -117,6 +117,72 @@ retained_identifier_resolves_universe_entities :: proc(t: ^testing.T) {
 			{kind = .Identifier, span = {1, 0, end}},
 			{kind = .EOF, span = {1, end, end}, origin = 1},
 		}
+
+		// Reference: m3expr_import_value.
+		@(test)
+		retained_identifier_rejects_bare_import :: proc(t: ^testing.T) {
+			snapshot, snapshot_error := source.create_snapshot(1, "input", "fmt", context.allocator)
+			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+			defer source.destroy_snapshot(&snapshot)
+			tokens := [2]syntax.Token{
+				{kind = .Identifier, span = {1, 0, 3}},
+				{kind = .EOF, span = {1, 3, 3}, origin = 1},
+			}
+			nodes := [2]syntax.Node{
+				{kind = .File, span = {1, 0, 3}, tokens = {0, 2}},
+				{kind = .Identifier_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 1}},
+			}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, Error.None) {return}
+			defer destroy_artifact(&artifact)
+			checker, checker_error := create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, Error.None) {return}
+			defer destroy_retained_checker(&checker)
+			pkg, _ := artifact_scope(artifact, 0, .Package)
+			file, _ := artifact_scope(artifact, pkg, .File)
+			target_scope, _ := artifact_scope(artifact, 0, .Package)
+			_, import_error := collect_retained_import(checker, file, target_scope, "fmt", {1, 0, 3})
+			if !testing.expect_value(t, import_error, Error.None) {return}
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+				diagnostics = &sink, scratch = context.allocator,
+			}
+			report: Uncovered_Report
+			value, error := check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			testing.expect_value(t, value.provenance, syntax.Node_Ref{2, {1, 0, 3}})
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Use of import name 'fmt' not in the form of 'x.y'")
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 3})
+			}
+			input.diagnostics = nil
+			_, error = check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			input.diagnostics = &sink
+			unregistered_scope, _ := artifact_scope(artifact, pkg, .File)
+			_, _ = artifact_symbol(artifact, "fmt", unregistered_scope, .Import_Name, 0, false, {1, 0, 3})
+			input.scope = unregistered_scope
+			_, error = check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			block, _ := artifact_scope(artifact, file, .Block)
+			integer, _ := artifact_integer(artifact, true, 32)
+			local, _ := artifact_symbol(artifact, "fmt", block, .Variable, integer, false, {1, 0, 3})
+			testing.expect_value(t, retained_register_lexical_operand(checker, local, .Variable), Error.None)
+			input.scope = block
+			value, error = check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+			testing.expect_value(t, value.symbol, local)
+			testing.expect_value(t, sink.message_count, 1)
+		}
 		nodes := [2]syntax.Node{
 			{kind = .File, span = {1, 0, end}, tokens = {0, 2}},
 			{kind = .Identifier_Expression, parent = 1, span = {1, 0, end}, tokens = {0, 1}},

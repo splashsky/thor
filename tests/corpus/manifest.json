@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_import_value",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_import_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Use of import name 'fmt' not in the form of 'x.y'",
+      "diagnostic_position": {"offset": 55, "line": 6, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_map_status_distinct",
       "category": "expression_rejection",
       "path": "cases/m3expr_map_status_distinct",

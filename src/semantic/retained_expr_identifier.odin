@@ -50,6 +50,26 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if universe_error != .Unresolved {return {}, universe_error}
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
+	if kind == .Import_Name {
+		_, target_error := retained_import_target(input.checker, symbol)
+		if target_error == .Unresolved {return retained_expr_uncovered(input, report)}
+		if target_error != .None {return {}, target_error}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		prefix := "Use of import name '"
+		suffix := "' not in the form of 'x.y'"
+		if len(name) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+		message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, prefix)
+		at += copy(message[at:], name)
+		at += copy(message[at:], suffix)
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(message[:at])}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {
+			return {}, record_error
+		}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if kind == .Variable {
 		binding, binding_error := retained_lexical_operand(input.checker, input.scope, symbol)
 		if binding_error == .None {
