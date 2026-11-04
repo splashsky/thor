@@ -4833,7 +4833,9 @@ procedure receive the reference duplicate-label diagnostic at the later name.
 Labeled branches resolve through the same checked lexical lookup and require an
 enclosing associated target. A resolved non-label or a continue to a non-loop
 label reports the reference diagnostic at the name; absent or unsupported
-targets fail closed. When a resolved target is inside a
+targets fail closed. Blank label declarations report at the declaration and
+introduce no binding; blank branch labels report the ordinary blank-value
+diagnostic without lookup. The attached statement remains checked. When a resolved target is inside a
 defer, the branch records the reference's labeled-defer diagnostic at the
 label. A labeled branch followed by a statement reports unreachable code
 before its target diagnostics, including inside deferred blocks. A labeled break records

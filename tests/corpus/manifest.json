@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_blank_labels",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_blank_labels",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A label's name cannot be a blank identifier"
+    },
+    {
+      "id": "m3stmt_blank_branch_label",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_blank_branch_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value"
+    },
+    {
       "id": "m3stmt_labeled_nonlabel",
       "category": "control_directive_error",
       "path": "cases/m3stmt_labeled_nonlabel",

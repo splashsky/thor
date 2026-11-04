@@ -45,7 +45,14 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 	   label_node.kind != .Name || label_node.span.end < label_node.span.start ||
 	   label_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	name := view.text[int(label_node.span.start):int(label_node.span.end)]
-	if name == "" || name == "_" {return retained_uncovered_node(input, report)}
+	if name == "" {return retained_uncovered_node(input, report)}
+	if name == "_" {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM025", severity = .Error, primary = label_node.span,
+			message = "'_' cannot be used as a value",
+		})
+	}
 	resolution, resolution_error := retained_resolve_branch_target(input, true, continuation, true)
 	if resolution_error != .None {return resolution_error}
 	if !resolution.procedure_found || resolution.uncovered_context {

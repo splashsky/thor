@@ -100,6 +100,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {outer: switch {case: continue outer}}\n", "Label 'outer' can only be used with 'break'", 1, .None},
 		{"package p\nmain :: proc() {outer: {continue outer; _ = 1}}\n", "Statements after this 'continue' are never executed", 2, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: {for {continue outer}}}}\n", "Label 'outer' can only be used with 'break'", 1, .None},
+		{"package p\nmain :: proc() {break _}\n", "'_' cannot be used as a value", 1, .None},
+		{"package p\nmain :: proc() {_: for {break _}}\n", "A label's name cannot be a blank identifier", 2, .None},
+		{"package p\nmain :: proc() {_: for {break}; _: for {break}}\n", "A label's name cannot be a blank identifier", 2, .None},
 		{"package p\nmain :: proc() {outer: for {defer break outer}}\n", "A labelled 'break' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {defer continue outer}}\n", "A labelled 'continue' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {defer {break outer; _ = 1}}}\n", "Statements after this 'break' are never executed", 2, .None},
@@ -217,7 +220,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			}
 			label_finding := -1
 			if example.message == "'x' is not a label" ||
-			   example.message == "Label 'outer' can only be used with 'break'" {
+			   example.message == "Label 'outer' can only be used with 'break'" ||
+			   example.message == "'_' cannot be used as a value" {
 				label_finding = 0
 			} else if example.text == "package p\nmain :: proc() {x := 1; break x; _ = x}\n" {
 				label_finding = 1
@@ -243,6 +247,24 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 				last := syntax.Node_ID(0)
 				for node, i in nodes {
 					if node.kind == .Label_Declaration {last = syntax.Node_ID(i + 1)}
+				}
+				if example.message == "A label's name cannot be a blank identifier" {
+					for node, i in nodes {
+						if node.kind != .Label_Declaration {continue}
+						name, name_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+						if testing.expect_value(t, name_error, syntax.Error.None) && name != 0 {
+							name_node, name_node_error := syntax.node(tree, name)
+							if testing.expect_value(t, name_node_error, syntax.Error.None) {
+								testing.expect_value(t, messages[0].primary, name_node.span)
+							}
+						}
+						break
+					}
+					if example.text == "package p\nmain :: proc() {_: for {break _}}\n" {
+						testing.expect_value(t, messages[1].message, "'_' cannot be used as a value")
+					} else {
+						testing.expect_value(t, messages[1].message, "A label's name cannot be a blank identifier")
+					}
 				}
 				name, name_error := syntax.first_child(tree, last)
 				if testing.expect_value(t, name_error, syntax.Error.None) && name != 0 {

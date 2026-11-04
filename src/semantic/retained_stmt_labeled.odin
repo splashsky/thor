@@ -34,7 +34,17 @@ retained_stmt_labeled :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	token, token_error := syntax.token(input.tree, colon_node.tokens.start)
 	if token_error != .None || token.kind != .Colon || token.span != colon_node.span {return .Invalid_Value}
 	text := view.text[int(name_node.span.start):int(name_node.span.end)]
-	if text == "" || text == "_" {return retained_uncovered_node(input, report)}
+	if text == "" {return retained_uncovered_node(input, report)}
+	if text == "_" {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = name_node.span,
+			message = "A label's name cannot be a blank identifier",
+		}); error != .None {return error}
+		nested := input
+		nested.node = target
+		return check_retained_statement(nested, report)
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	for prior in body.labels {
