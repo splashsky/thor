@@ -90,6 +90,12 @@ Struct and short-array `using` fields preserve the promotion path and identity f
 pointer-crossing flag to selector and builtin checking. Decoded field tags are
 artifact-owned, participate in structural identity, and are copied into SOA
 generated fields. Other field and layout tags remain separate work.
+Pointer-to-struct subtype selection can retain a target-specific byte adjustment
+and field-symbol path in the artifact for by-value `using` chains. It follows
+the reference's first depth-first match, fails closed for pointer carriers and
+cycles, and revalidates the path when read. Expression acceptance still needs
+to retain the selected conversion with the checked call or assignment;
+procedure-parameter compatibility has a separate zero-offset rule.
 Procedure identity includes its signature and relevant convention and flags.
 The `-> !` result marks a diverging signature rather than an ordinary no-result
 procedure; it participates in identity and assignment. A type predicate exposes

@@ -532,6 +532,15 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_type_using_subtype_pointer",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_using_subtype_pointer",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"arguments": [], "stdin": "", "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_type_proc_optional_identity",
       "category": "type_acceptance",
       "path": "cases/m3_type_proc_optional_identity",
