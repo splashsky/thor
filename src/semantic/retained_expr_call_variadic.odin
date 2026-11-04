@@ -23,7 +23,7 @@ retained_variadic_named_conflict :: proc(input: Retained_Check_Input, name: stri
 @(private="package")
 retained_variadic_call :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
-	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node,
+	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node, c_vararg: bool,
 ) -> (Retained_Operand, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
@@ -58,6 +58,7 @@ retained_variadic_call :: proc(
 		if next_error != .None {return {}, .Invalid_Value}
 		named := arg_node.kind == .Named_Argument
 		spread := arg_node.kind == .Spread_Argument
+		if c_vararg && (named || spread || at == last) {return retained_expr_uncovered(input, report)}
 		value_id, slot := current, at
 		name := ""
 		if named {
@@ -120,6 +121,7 @@ retained_variadic_call :: proc(
 			if count_error != .None {return {}, count_error}
 			if count < 1 {return retained_expr_uncovered(input, report)}
 			for i in 0..<count {
+				if c_vararg && at == last {return retained_expr_uncovered(input, report)}
 				expected = parameters[at].type
 				if at == last {expected = slice.elem_a}
 				element, element_error := tuple_element(checker.artifact, value.type, i)

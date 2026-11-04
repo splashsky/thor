@@ -2250,9 +2250,13 @@ with an invalid result; recording failures roll back all these findings.
 Named bindings may follow a spread. All values must match after representable
 untyped conversion; an integer argument of a different type to `#any_int`
 still fails closed pending a retained conversion. Child findings, mixed
-element/spread bindings, C varargs, missing sinks and other unsupported
+element/spread bindings, missing sinks and other unsupported
 conversions fail closed. An unspread slice is not a variadic
 element unless its type matches the declared element type.
+C-vararg calls use the same checked matching and missing-parameter diagnostics
+for positional fixed arguments when no variadic argument is supplied.
+After the positional-after-named ordering check, C-vararg named, spread and
+nonempty variadic bindings fail closed.
 Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.
 On successful checking of a resolved callee with no new error diagnostics, a

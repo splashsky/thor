@@ -9,12 +9,14 @@ import "core:testing"
 // Reference: m3expr_call_named_order.
 @(test)
 retained_call_reports_positional_argument_after_named :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, form: int, parameters: int, span: source.Span, variadic: bool}{
-		{"f(a=x,y)", 0, 2, {1, 6, 7}, false},
-		{"f(a=x,y)", 0, 1, {1, 6, 7}, false},
-		{"(f)(a=x,(y))", 1, 2, {1, 8, 11}, false},
-		{"f(a=x,..y)", 2, 2, {1, 8, 9}, false},
-		{"f(a=x,..y)", 2, 2, {1, 8, 9}, true},
+	for example in ([?]struct {text: string, form: int, parameters: int, span: source.Span, variadic, c_vararg: bool}{
+		{"f(a=x,y)", 0, 2, {1, 6, 7}, false, false},
+		{"f(a=x,y)", 0, 1, {1, 6, 7}, false, false},
+		{"(f)(a=x,(y))", 1, 2, {1, 8, 11}, false, false},
+		{"f(a=x,..y)", 2, 2, {1, 8, 9}, false, false},
+		{"f(a=x,..y)", 2, 2, {1, 8, 9}, true, false},
+		{"f(a=x,y)", 0, 2, {1, 6, 7}, true, true},
+		{"(f)(a=x,(y))", 1, 2, {1, 8, 11}, true, true},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -108,7 +110,8 @@ retained_call_reports_positional_argument_after_named :: proc(t: ^testing.T) {
 			if example.variadic {second, _ = artifact_slice(artifact, integer)}
 			testing.expect_value(t, retained_proc_add(artifact, params, results, false, "b", second, {}), Error.None)
 		}
-		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless", 1 if example.variadic else -1)
+		convention := "cdecl" if example.c_vararg else "contextless"
+		procedure, procedure_error := retained_proc_type(artifact, params, results, convention, 1 if example.variadic else -1, example.c_vararg)
 		if !testing.expect_value(t, procedure_error, Error.None) {return}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "f", .Variable, {mode = .Value, type = procedure})
 		if !testing.expect_value(t, add_error, Error.None) {return}

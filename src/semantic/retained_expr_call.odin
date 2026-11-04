@@ -153,7 +153,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc || info.retained_proc_c_vararg || info.retained_proc_optional {
+	if info.kind != .Proc || !info.retained_proc || info.retained_proc_optional {
 		return retained_expr_uncovered(input, report)
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)
@@ -223,7 +223,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if info.retained_proc_variadic {
-		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
+		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node, info.retained_proc_c_vararg)
 		if call_error != .None {return {}, call_error}
 		if info.retained_proc_diverging && result.mode == .No_Value &&
 		   retained_call_diagnostics_clean(input, diagnostic_start) {
