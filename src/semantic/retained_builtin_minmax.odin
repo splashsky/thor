@@ -129,6 +129,8 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		return result, .None
 	}
 	target_type: Type_ID
+	typed_mismatch := false
+	has_untyped := false
 	for operand in operands {
 		class, class_error := retained_value_class(data.artifact, operand.type)
 		if class_error != .None {return {}, class_error}
@@ -141,9 +143,39 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 			} else {
 				same, same_error := types_equal(data.artifact, target_type, operand.type)
 				if same_error != .None {return {}, same_error}
-				if !same {return {}, retained_uncovered_builtin(input, id, report)}
+				if !same {typed_mismatch = true}
 			}
+		} else {
+			has_untyped = true
 		}
+	}
+	if typed_mismatch {
+		if is_clamp || has_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		for i in 0..<count - 1 {
+			same, same_error := types_equal(data.artifact, operands[i].type, operands[i + 1].type)
+			if same_error != .None {return {}, same_error}
+			if same {continue}
+			left, left_error := retained_basic_info(data.artifact, operands[i].type)
+			right, right_error := retained_basic_info(data.artifact, operands[i + 1].type)
+			if left_error != .None || right_error != .None {return {}, retained_uncovered_builtin(input, id, report)}
+			left_name, right_name := retained_basic_spelling(left), retained_basic_spelling(right)
+			if left_name == "" || right_name == "" {return {}, retained_uncovered_builtin(input, id, report)}
+			buffer: [192]u8
+			at := copy(buffer[:], "Mismatched types to '")
+			at += copy(buffer[at:], name)
+			at += copy(buffer[at:], "', '")
+			if len(left_name) + len(right_name) + 7 > len(buffer) - at {return {}, retained_uncovered_builtin(input, id, report)}
+			at += copy(buffer[at:], left_name)
+			at += copy(buffer[at:], "' vs '")
+			at += copy(buffer[at:], right_name)
+			at += copy(buffer[at:], "'")
+			finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = operands[i].provenance.span, message = string(buffer[:at])}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
+		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if target_type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	for &operand in operands {

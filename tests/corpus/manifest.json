@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3builtin_min_typed_mismatch",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_min_typed_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Mismatched types to 'min', 'i32' vs 'i64'"
+    },
+    {
+      "id": "m3builtin_max_typed_mismatch_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_max_typed_mismatch_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Mismatched types to 'max', 'string' vs 'cstring'"
+    },
+    {
       "id": "m3builtin_min_string_type",
       "category": "type_rejection",
       "path": "cases/m3builtin_min_string_type",

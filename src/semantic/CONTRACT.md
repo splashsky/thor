@@ -2366,7 +2366,9 @@ floating, and complete nonempty enum types, using the injected target for
 machine-sized types. Extra arguments after those type operands report an error.
 Represented nonordered basic type operands report their domain error before arity.
 Represented string type operands report arity first, then reject a single type.
-Mixed typed domains, conversion errors and other unrepresented domains fail closed.
+Mixed, represented basic typed domains with no untyped arguments report the
+first adjacent mismatch. Other mixed domains, conversion errors and
+unrepresented domains fail closed.
 The retained `clamp` handler requires three arguments and reports arity using
 the written callee. It checks ordered values in source order. Constant results
 choose the lower bound when the value is below it, otherwise the upper bound

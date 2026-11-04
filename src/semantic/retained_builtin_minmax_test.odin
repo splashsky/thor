@@ -275,6 +275,42 @@ retained_builtin_minmax_string_type_checks_arity_first :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_min_typed_mismatch and m3builtin_max_typed_mismatch_wrapped.
+@(test)
+retained_builtin_minmax_reports_first_typed_mismatch :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, first, second: target.Basic_Kind, mismatch_at: int, message: string}{
+		{.Min, .I32, .I64, 0, "Mismatched types to 'min', 'i32' vs 'i64'"},
+		{.Max, .String, .CString, 1, "Mismatched types to 'max', 'string' vs 'cstring'"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		first, _ := retained_typed_basic(f.artifact, example.first)
+		second, _ := retained_typed_basic(f.artifact, example.second)
+		for name, i in ([?]string{"x", "y", "z"}) {
+			type := first
+			if i > example.mismatch_at {type = second}
+			_, add_error := retained_universe_add(data, name, .Variable, {mode = .Variable, type = type})
+			if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			start := u64(2 + 2 * example.mismatch_at)
+			testing.expect_value(t, messages[0].primary, source.Span{1, start, start + 1})
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

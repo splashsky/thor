@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime `min` and `max` with only represented basic typed arguments report the
+first adjacent mismatched pair at the left argument. The cases passed reference
+(`artifacts\corpus\20261104T123115Z-31439357`); focused retained tests and
+`python tools\check.py` passed. A freshly built distinct production candidate
+passed 0/2 (`artifacts\corpus\20261104T123200Z-e56fa1d6`). Mismatches involving
+untyped arguments remain uncovered until conversion diagnostics are proved.
+
 Single string type arguments to `min` and `max` report the reference invalid
 type diagnostic after checking type-form arity. Bare and parenthesized
 reference cases passed (`artifacts\corpus\20261104T122823Z-b5b10b4b`);
