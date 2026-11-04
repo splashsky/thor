@@ -1590,8 +1590,8 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, sink.message_count, 0)
 			testing.expect_value(t, report.node_total, u64(0))
 		case "/retained-census":
-			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
-			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.first_kind, syntax.Kind.File)
 			testing.expect_value(t, coverage[0].files, 2)
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(3))
 			testing.expect_value(t, coverage[0].syntax_kinds[int(syntax.Kind.Procedure_Expression)], u64(3))
@@ -1608,7 +1608,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, coverage[graph.runtime_index].blocked_bodies, u64(0))
 			testing.expect_value(t, coverage[graph.runtime_index].walk_rank, 1)
 			testing.expect_value(t, coverage[0].walk_rank, 2)
-			testing.expect_value(t, report.node_counts[int(syntax.Kind.Procedure_Expression)], u64(1))
+			testing.expect_value(t, report.node_counts[int(syntax.Kind.Procedure_Expression)], u64(0))
 			plain_sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
 			plain_report := semantic.Uncovered_Report{builtins = builtins[:]}
 			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
@@ -1616,7 +1616,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
 			testing.expect_value(t, plain.first_kind, syntax.Kind.Expression_Statement)
 		case "/retained-census-import":
-			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, coverage[0].attributed_imports, u64(1))
 			testing.expect(t, coverage[0].first_attributed_import.file != 0)
@@ -1681,10 +1681,10 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 				testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Value_Declaration)], u64(1))
 			}
 		case "/explicit":
-			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 1)
-			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
-			testing.expect(t, report.node_total != 0)
+			testing.expect_value(t, result.first_kind, syntax.Kind.File)
+			testing.expect_value(t, report.node_total, u64(0))
 		}
 		delete(coverage)
 		graph_free(&graph)

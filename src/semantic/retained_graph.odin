@@ -416,17 +416,19 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if header_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if header_error != .None {return {}, header_error}
 				if header_reported {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
-				_, expression, _, signature_error := retained_prepare_entity_procedure(check, declaration.symbol, &report)
+				operand, signature_error := retained_resolve_declaration(check, declaration.symbol, &report)
 				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if signature_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if signature_error != .None {return {}, signature_error}
 				if sink.message_count != 0 {
 					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
-				if expression.id == 0 || expression.span.file != node.span.file || body_count >= len(bodies) {
+				if operand.mode != .Value || operand.type == 0 || operand.symbol != declaration.symbol ||
+				   operand.provenance.id == 0 || operand.provenance.span.file != node.span.file ||
+				   body_count >= len(bodies) {
 					return {}, .Invalid_Value
 				}
-				bodies[body_count] = {index, declaration.symbol, expression.id}
+				bodies[body_count] = {index, declaration.symbol, operand.provenance.id}
 				body_count += 1
 			} else if kind == .Constant || kind == .Variable {
 				operand, resolve_error := retained_resolve_entity(check, declaration.symbol, &report)

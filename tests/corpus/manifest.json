@@ -64366,6 +64366,31 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_proc_deferred_body",
+      "category": "procedure_acceptance",
+      "path": "cases/m3_proc_deferred_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_proc_deferred_body_wrapped",
+      "category": "procedure_acceptance",
+      "path": "cases/m3_proc_deferred_body_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_proc_deferred_body_invalid",
+      "category": "procedure_rejection",
+      "path": "cases/m3_proc_deferred_body_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
       "id": "m3_recursive_struct_map",
       "category": "type_acceptance",
       "path": "cases/m3_recursive_struct_map",

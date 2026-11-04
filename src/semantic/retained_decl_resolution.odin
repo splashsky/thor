@@ -293,6 +293,29 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 			data.declarations[index].state = .Unresolved
 		}
 	}
+	if artifact.symbols[int(symbol) - 1].kind == .Procedure {
+		signature, expression, _, signature_error := retained_prepare_entity_procedure(declaration_input, symbol, report)
+		if signature_error != .None {return {}, signature_error}
+		if input.diagnostics != nil && input.diagnostics.message_count != diagnostics_before {
+			operand := Retained_Operand{mode = .Invalid, provenance = expression}
+			data.declarations[index].operand = operand
+			data.declarations[index].state = .Failed
+			return operand, .None
+		}
+		existing := artifact.symbols[int(symbol) - 1].type
+		if existing != 0 {
+			equal, equal_error := types_equal(data.artifact, existing, signature)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {return {}, retained_uncovered_node(declaration_input, report)}
+			signature = existing
+		} else if type_error := artifact_assign_symbol_type(data.artifact, symbol, signature); type_error != .None {
+			return {}, type_error
+		}
+		operand := Retained_Operand{mode = .Value, type = signature, symbol = symbol, provenance = expression}
+		data.declarations[index].operand = operand
+		data.declarations[index].state = .Resolved
+		return operand, .None
+	}
 	_, value_node_error := syntax.node(declaration_input.tree, value_node)
 	if value_node_error != .None {return {}, .Invalid_Value}
 	type_root, nominal_type, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)

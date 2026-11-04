@@ -1100,9 +1100,8 @@ symbol must belong to that file or its parent package. Identical registration
 is idempotent; conflicting or invalid records fail without a new binding.
 Allocation uses the checker allocator. The checker holds no tree or snapshot
 pointer in the record.
-Procedure declarations do not resolve successfully until their expression,
-signature, body, attributes, and effects can be checked; incomplete procedure
-resolution reports an uncovered construct rather than authorizing success.
+Procedure declarations resolve their checked signature separately from their
+body; this does not establish body, effects or complete declaration checking.
 `retained_register_entity_declaration(checker, file_scope, declaration) -> Error`
 accepts the same records and additionally accepts package/file variables. The
 caller must supply the actual collected declaration and its declaring file
@@ -1203,11 +1202,18 @@ these bindings with use-site provenance and record reference dependencies
 when an owner is supplied; scope shadowing and private-member checks still
 precede registration lookup.
 
-`retained_resolve_declaration` resolves a registered constant on demand. The
+`retained_resolve_declaration` resolves a registered constant or procedure on demand. The
 input's `declaration_files` slice maps file IDs to live trees, snapshots, file
 scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
 scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
+A direct package procedure with a proven signature returns a value operand
+associated with its procedure-expression node and stores the signature on its
+symbol. The caller must separately schedule and check that body, along with
+attributes, effects and all other declaration obligations. An emitted signature
+diagnostic records an invalid operand rather than a callable type. Repeated
+resolution uses the same artifact-owned signature. Existing assigned types must
+match the prepared signature. Unproven procedure forms fail closed.
 An untyped, unattributed direct package/file enum declaration resolves to a
 nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for
@@ -4388,7 +4394,8 @@ collection alone does not waive that independent lookup guard.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection and conditional checking;
 the call borrows them read-only and does not resolve paths.
-The call then resolves registered constants and variables on demand, prepares procedures,
+The call then resolves registered constants, variables and procedure signatures on demand,
+queues their authenticated procedure-expression nodes,
 checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
