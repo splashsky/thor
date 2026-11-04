@@ -3855,6 +3855,27 @@ Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
 
+`retained_check_program(input: Retained_Program_Input) ->
+(Retained_Program_Result, Error)` borrows a dependency-ordered selection of files
+and their immutable snapshots and trees for the duration of the call. Package
+indices are zero-based and less than `package_count`; each file supplies
+declaration capacity in records, literal readers, and the same authentic
+whole-file tree and source required by retained collection. The caller supplies
+the target, options, and a scratch allocator. The call owns and destroys its
+semantic artifact, checker, scopes, and temporary declaration buffers; it
+retains no input and performs no I/O. Cancellation is between calls. It
+propagates allocation and invalid-input failures rather than authorizing a
+source rejection.
+
+Collection defers import, conditional, and file-level expression checking.
+The first unsupported binding-affecting item in input file order is reported
+with stage `Collection`, syntax kind, and source byte span. A complete
+collection alone is not evidence that the program has been checked: in the
+absence of the remaining obligations, the result is `Uncovered_Construct`
+with stage `Completeness` and the first file's root span. Neither result
+authorizes success or source diagnostics. Allocation and collection order are
+deterministic for identical ordered inputs.
+
 `Raw_Pointer` is a plain artifact-scoped type identity. Construction and
 publication use the same ownership, allocation, invalid-ID, and lifetime
 rules as other plain types. Its size and alignment use the injected
