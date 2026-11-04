@@ -2665,9 +2665,10 @@ The artifact owns the component type handle; checking does not authorize lowerin
 An explicit selector on a complete retained enum type, or an implicit selector
 with such a type as its hint, resolves a direct enumerator and returns its
 artifact-owned type and checker-owned exact value.
-An absent member of a complete retained enum type reports the reference's
-type-selector error at a simply rendered identifier or parenthesized type
-base. Unrenderable bases or a missing diagnostic sink remain uncovered.
+An absent member of a complete retained enum type, or a selector on another
+proven type, reports the reference's type-selector error at a simply rendered
+identifier or parenthesized type base. Incomplete types, unrenderable bases or
+a missing diagnostic sink remain uncovered.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the

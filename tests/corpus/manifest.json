@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_type_missing_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_type_missing_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Type 'Record' has no field 'apple'"
+    },
+    {
       "id": "m3expr_enum_missing_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_enum_missing_selector",

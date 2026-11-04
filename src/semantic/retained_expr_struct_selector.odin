@@ -73,6 +73,12 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 			_, member_error := retained_enum_member(data.artifact, base.type, member_name)
 			if member_error == .Unresolved {return retained_missing_type_selector(input, report, node, base_id, member_name)}
 			if member_error != .None {return {}, member_error}
+		} else if info.kind != .Enum {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+			return retained_missing_type_selector(input, report, node, base_id, member_name)
 		}
 		return retained_enum_selector(input, report, node, base.type, member_name)
 	}

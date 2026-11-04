@@ -6,13 +6,13 @@ import "../target"
 import "../diagnostic"
 import "core:testing"
 
-// Reference: m3expr_enum_selectors and m3expr_enum_missing_selector.
+// Reference: m3expr_enum_selectors, m3expr_enum_missing_selector and m3expr_type_missing_selector.
 @(test)
 retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", "E.A E.missing T.x (E).missing", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "E.A E.missing T.x (E).missing S.x", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
-	tokens := [15]syntax.Token{
+	tokens := [18]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}, origin = 1},
 		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
 		{kind = .Identifier, span = {1, 4, 5}, origin = 3}, {kind = .Dot, span = {1, 5, 6}, origin = 4},
@@ -24,10 +24,13 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 		{kind = .Close_Paren, span = {1, 20, 21}, origin = 11},
 		{kind = .Dot, span = {1, 21, 22}, origin = 12},
 		{kind = .Identifier, span = {1, 22, 29}, origin = 13},
-		{kind = .EOF, span = {1, 29, 29}, origin = 14},
+		{kind = .Identifier, span = {1, 30, 31}, origin = 14},
+		{kind = .Dot, span = {1, 31, 32}, origin = 15},
+		{kind = .Identifier, span = {1, 32, 33}, origin = 16},
+		{kind = .EOF, span = {1, 33, 33}, origin = 17},
 	}
-	nodes := [18]syntax.Node{
-		{kind = .File, span = {1, 0, 29}, tokens = {0, 15}},
+	nodes := [22]syntax.Node{
+		{kind = .File, span = {1, 0, 33}, tokens = {0, 18}},
 		{kind = .Selector_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
 		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
 		{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
@@ -45,6 +48,10 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 		{kind = .Identifier_Expression, parent = 15, span = {1, 19, 20}, tokens = {10, 11}},
 		{kind = .Operator, parent = 14, span = {1, 21, 22}, tokens = {12, 13}},
 		{kind = .Name, parent = 14, span = {1, 22, 29}, tokens = {13, 14}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 30, 33}, tokens = {14, 17}},
+		{kind = .Identifier_Expression, parent = 19, span = {1, 30, 31}, tokens = {14, 15}},
+		{kind = .Operator, parent = 19, span = {1, 31, 32}, tokens = {15, 16}},
+		{kind = .Name, parent = 19, span = {1, 32, 33}, tokens = {16, 17}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -73,8 +80,13 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 	data := (^Retained_Checker_Data)(checker)
 	_, enum_binding_error := retained_universe_add(data, "E", .Type_Name, {mode = .Type, type = named})
 	_, basic_binding_error := retained_universe_add(data, "T", .Type_Name, {mode = .Type, type = integer})
+	struct_members, _ := artifact_scope(artifact, scope, .Block)
+	_, _ = artifact_symbol(artifact, "x", struct_members, .Variable, integer, false, {})
+	record, _ := retained_struct_type(artifact, struct_members)
+	_, struct_binding_error := retained_universe_add(data, "S", .Type_Name, {mode = .Type, type = record})
 	testing.expect_value(t, enum_binding_error, Error.None)
 	testing.expect_value(t, basic_binding_error, Error.None)
+	testing.expect_value(t, struct_binding_error, Error.None)
 	input := Retained_Check_Input{
 		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 		description = description, scratch = context.allocator,
@@ -115,5 +127,25 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 	if sink.message_count == 1 {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 18, 21})
 		testing.expect_value(t, messages[0].message, "Type '(E)' has no field 'missing'")
+	}
+	sink.message_count, sink.text_count = 0, 0
+	input.node = 10
+	non_enum, non_enum_error := check_retained_expression(input, &report)
+	testing.expect_value(t, non_enum_error, Error.None)
+	testing.expect_value(t, non_enum.mode, Addressing_Mode.Invalid)
+	testing.expect_value(t, sink.message_count, 1)
+	if sink.message_count == 1 {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 14, 15})
+		testing.expect_value(t, messages[0].message, "Type 'T' has no field 'x'")
+	}
+	sink.message_count, sink.text_count = 0, 0
+	input.node = 19
+	record_value, record_error := check_retained_expression(input, &report)
+	testing.expect_value(t, record_error, Error.None)
+	testing.expect_value(t, record_value.mode, Addressing_Mode.Invalid)
+	testing.expect_value(t, sink.message_count, 1)
+	if sink.message_count == 1 {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 30, 31})
+		testing.expect_value(t, messages[0].message, "Type 'S' has no field 'x'")
 	}
 }
