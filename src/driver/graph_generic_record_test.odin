@@ -543,6 +543,60 @@ retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
 			calls[count] = syntax.Node_ID(i + 1)
 			count += 1
 		}
+
+		// Reference: m3_generic_bool_parameters.
+		@(test)
+		retained_generic_aggregate_boolean_parameters :: proc(t: ^testing.T) {
+			text := "package p\nS :: struct(B: bool, T: typeid) {x: T}\nU :: union(B: bool, T: typeid) {T}\na :: S(true, int)\nb :: S(!false, int)\nc :: S(false, int)\nd :: U(true, int)\ne :: U(!false, int)\nf :: U(false, int)\n"
+			bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+			defer check_free(&bundle)
+			if !testing.expect(t, bundle.front_parsed != nil) {return}
+			nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+			tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			calls: [6]syntax.Node_ID
+			count := 0
+			for node, i in nodes {
+				if node.kind == .Call_Expression && count < len(calls) {
+					calls[count] = syntax.Node_ID(i + 1)
+					count += 1
+				}
+			}
+			if !testing.expect_value(t, count, 6) {return}
+			artifact, _ := semantic.create_artifact(context.allocator)
+			defer semantic.destroy_artifact(&artifact)
+			checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+			defer semantic.destroy_retained_checker(&checker)
+			universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+			testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+			pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+			file, _ := semantic.artifact_scope(artifact, pkg, .File)
+			declarations: [8]semantic.Collected_Declaration
+			collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+			if !testing.expect(t, collection_error == .None && collected.count == 8) {return}
+			for i in 0..<2 {
+				testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[i]), semantic.Error.None)
+			}
+			files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+			}
+			report: semantic.Uncovered_Report
+			values: [6]semantic.Retained_Operand
+			for call, i in calls {
+				input.node = call
+				value, error := semantic.check_retained_expression(input, &report)
+				if !testing.expectf(t, error == .None, "call %d: %v at %v", i, error, report.first_kind) {return}
+				testing.expect_value(t, value.mode, semantic.Addressing_Mode.Type)
+				values[i] = value
+			}
+			for offset in ([?]int{0, 3}) {
+				testing.expect(t, values[offset].type == values[offset + 1].type)
+				testing.expect(t, values[offset].type != values[offset + 2].type)
+			}
+		}
 	}
 	if !testing.expect_value(t, count, 6) {return}
 	artifact, _ := semantic.create_artifact(context.allocator)

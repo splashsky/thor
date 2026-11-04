@@ -78,7 +78,7 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			class, class_error := retained_value_class(data.artifact, parameter_type)
 			if class_error == .Invalid_Kind {return nil, retained_uncovered_node(type_input, report)}
 			if class_error != .None {return nil, class_error}
-			if class != .Integer {return nil, retained_uncovered_node(type_input, report)}
+			if class != .Integer && class != .Bool {return nil, retained_uncovered_node(type_input, report)}
 		}
 		name, name_error := syntax.first_child(input.tree, names)
 		if name_error != .None || name == 0 {return nil, .Invalid_Value}

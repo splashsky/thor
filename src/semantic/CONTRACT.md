@@ -5749,7 +5749,8 @@ callee_id, args_id)` consumes a semantically resolved `Generic_Record` callee.
 The operand is produced by declaration resolution only after checking a
 collected top-level struct or union template header with one or more consistently
 named ordinary or `$` parameters; it does not establish that the full
-declaration has been checked. Supported parameters are `typeid` or integer-typed constants;
+declaration has been checked. Supported parameters are `typeid`, integer-typed,
+or boolean-typed constants;
 the argument must check as a constant assignable to its declared type and is
 converted before instance identity is chosen. Other constant parameter domains
 remain uncovered. If positional arity differs, `SEM062` reports the reference
