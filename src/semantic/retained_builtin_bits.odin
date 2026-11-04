@@ -31,6 +31,20 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	data := (^Retained_Checker_Data)(input.checker)
 	info, info_error := type_info(data.artifact, operand.type)
 	if info_error != .None {return {}, info_error}
+	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	if base_error != .None {return {}, base_error}
+	base_info, base_info_error := type_info(data.artifact, base)
+	if base_info_error != .None {return {}, base_info_error}
+	if base_info.kind == .Enum || base_info.kind == .Bit_Set {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) ||
+		   operand.mode == .Constant && id != Builtin_ID(Builtin_Kind.Intrinsic_Reverse_Bits) {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		return Retained_Operand{mode = .Value, type = operand.type, provenance = {input.node, node.span}}, .None
+	}
 	if info.kind == .SIMD {
 		class, class_error := retained_value_class(data.artifact, info.elem_a)
 		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
