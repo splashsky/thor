@@ -733,6 +733,33 @@ limit. Calls borrow inputs for the call, allocate from the artifact allocator,
 fail without recording the attempted item, are deterministic, and permit
 cancellation between calls. Legacy publication rejects retained procedures.
 
+The package-private `retained_proc_set_target_features(artifact, procedure,
+required, enabled)` records the exact decoded comma-separated attribute text
+for one direct retained procedure type owned exclusively by its declaration;
+the caller must record it before that type is used for call or overload checks.
+At most one string may be nonempty; two empty strings record nothing if no
+value was recorded. Repeating the same value is idempotent and a conflicting
+second value fails. Inputs are
+borrowed for the call and copied into the writable artifact; allocation or size
+failure records no value. An invalid handle returns `Invalid_Type`; a wrapper,
+non-procedure, or legacy procedure returns `Invalid_Kind`; simultaneous
+nonempty strings or conflicting values return `Invalid_Value`. Published
+artifacts reject mutation. The setter is deterministic and permits
+cancellation between calls. Attribute validation, target selection, strict-mode
+rewriting, disabled entities, and diagnostics remain with the declaration
+checker. The feature strings do not alter procedure type identity, although
+they may affect call and overload checking.
+
+`retained_proc_target_features(artifact, procedure, required_out, enabled_out)`
+copies both strings into caller-owned byte buffers for a retained procedure or
+its transparent/named wrapper. It returns both required byte lengths and
+`Too_Small` without writing if either buffer is too short; absent metadata
+returns two zero lengths. Output buffers must not alias artifact storage. A
+fork owns independent copies; handles are scoped to their respective artifacts.
+Invalid handles and non-retained procedures return errors, as do corrupt stored
+references. The query allocates and retains nothing, is deterministic, and permits
+cancellation between calls. These calls do not authorize lowering.
+
 The retained type resolver handles ordinary parameter and result declarations,
 including multiple names and shorthand single results. Earlier parameter names
 are in scope for subsequent parameter and result type expressions. Explicit

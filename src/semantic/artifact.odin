@@ -148,6 +148,7 @@ Artifact_Data :: struct {
 	retention_roots: [dynamic]Retention_Root,
 	retention_dependencies: [dynamic]Retention_Dependency,
 	pointer_subtypes: [dynamic]Retained_Pointer_Subtype,
+	proc_target_features: [dynamic]Retained_Proc_Target_Features,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -251,6 +252,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.retention_roots)
 	delete(data.retention_dependencies)
 	delete(data.pointer_subtypes)
+	delete(data.proc_target_features)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
