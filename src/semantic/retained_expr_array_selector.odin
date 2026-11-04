@@ -11,7 +11,7 @@ retained_array_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	data, error := artifact_data(checker.artifact)
 	if error != .None {return {}, error}
 	path: [65]Type_ID
-	if !retained_type_proven(data, array.elem_a, &path, 0) {return retained_expr_uncovered(input, report)}
+	if !retained_type_proven(data, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
 	if len(member) == 1 {
 		if array.count > 4 {return retained_expr_uncovered(input, report)}
 		index, found := retained_array_member_index(member)
@@ -43,7 +43,12 @@ retained_array_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if hint_info.kind == .Array && hint_info.count == u64(len(member)) {
 			same, same_error := types_equal(checker.artifact, array.elem_a, hint_info.elem_a)
 			if same_error != .None {return {}, same_error}
-			if same {result_type = input.expected_type}
+			if same {
+				if !retained_type_proven(data, input.expected_type, &path, 0) {
+					return retained_expr_uncovered(input, report)
+				}
+				result_type = input.expected_type
+			}
 		}
 	}
 	if result_type == 0 {

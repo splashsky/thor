@@ -11,4 +11,6 @@ main :: proc() {
 	value.xy = {1, 2}
 	large: [5]int
 	_ = large.xy
+	larger: [32768]int
+	_ = larger.xy
 }

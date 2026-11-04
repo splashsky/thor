@@ -2650,14 +2650,15 @@ within bounds and its element type is proven. Aliases and one pointer layer
 are followed; a pointer yields variable addressing, while a direct array
 preserves value, variable or context addressing. The resulting operand has
 the element type, zero symbol (the component is synthetic), and whole-selector
-provenance. Two- through four-component swizzles of fixed arrays require all
+provenance. Array component and swizzle selection requires a proven base
+type. Two- through four-component swizzles of fixed arrays require all
 components to use the same coordinate or colour naming family and lie in
 bounds. They return swizzle-value or swizzle-variable mode, with an array of
-the selected length; a matching expected array type takes precedence, then
-the original array identity when lengths match. Context operands, invalid
-swizzles and missing components remain uncovered. Swizzle assignment and
-addressability require separate consumer checks and this result does not
-authorize lowering.
+the selected length; a matching expected array type takes precedence only
+when proven, then the original array identity when lengths match. Context
+operands, invalid swizzles and missing components remain uncovered. Swizzle
+assignment and addressability require separate consumer checks and this
+result does not authorize lowering.
 Dynamic-array and map values expose an `allocator` component of the explicitly
 injected runtime `Allocator` type. Proven array and allocator types are
 required; aliases, distinct wrappers and one pointer layer follow the same

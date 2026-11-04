@@ -22,6 +22,7 @@ retained_array_component_selectors :: proc(t: ^testing.T) {
 		{"v.yxx", 2, .Value, .Swizzle_Value, false, false, true},
 		{"v.rg", 2, .Value, .Swizzle_Variable, true, true, true},
 		{"v.xx", 5, .Variable, .Swizzle_Variable, false, false, true},
+		{"v.xy", 32768, .Variable, .Invalid, false, false, false},
 		{"v.xr", 4, .Variable, .Invalid, false, false, false},
 		{"v.xz", 2, .Variable, .Invalid, false, false, false},
 	}) {
@@ -101,6 +102,13 @@ retained_array_component_selectors :: proc(t: ^testing.T) {
 			hinted, hinted_error := check_retained_expression(input, &report)
 			testing.expect_value(t, hinted_error, Error.None)
 			testing.expect_value(t, hinted.type, hint)
+			for _ in 0..<65 {
+				hint, hint_error = artifact_distinct(artifact, hint)
+				if !testing.expect_value(t, hint_error, Error.None) {return}
+			}
+			input.expected_type = hint
+			_, unproven_error := check_retained_expression(input, &report)
+			testing.expect_value(t, unproven_error, Error.Uncovered_Construct)
 		}
 	}
 }
