@@ -80,6 +80,8 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	type_node := syntax.Node_ID(0)
 	value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, 0, value_error}
+	value, _, value_error = retained_builtin_unparen(input.tree, value)
+	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
 	return retained_prepare_procedure_literal_signature(input, report)
 }

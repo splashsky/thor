@@ -64,7 +64,7 @@ retained_prepare_registered_source_procedure :: proc(t: ^testing.T) {
 		}
 		report: semantic.Uncovered_Report
 		signature, body, error := semantic.retained_prepare_scope_independent_procedure(input, &report)
-		if name == "simple" {
+		if name == "simple" || name == "wrapped" {
 			if !testing.expect_value(t, error, semantic.Error.None) {return}
 			testing.expect(t, signature != 0 && body != 0)
 			body_node, body_error := syntax.node(tree, body)

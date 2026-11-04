@@ -188,6 +188,88 @@ retained_procedure_signature_prepares_empty_parameter_and_result_lists :: proc(t
 
 // Reference: m3expr_procedure_signature.
 @(test)
+retained_procedure_entity_prepares_wrapped_declaration :: proc(t: ^testing.T) {
+	text := "f::((proc(){}))"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
+		{kind = .Colon, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+		{kind = .Open_Paren, span = {1, 4, 5}}, {kind = .Kw_Proc, span = {1, 5, 9}},
+		{kind = .Open_Paren, span = {1, 9, 10}}, {kind = .Close_Paren, span = {1, 10, 11}},
+		{kind = .Open_Brace, span = {1, 11, 12}}, {kind = .Close_Brace, span = {1, 12, 13}},
+		{kind = .Close_Paren, span = {1, 13, 14}}, {kind = .Close_Paren, span = {1, 14, 15}},
+		{kind = .EOF, span = {1, 15, 15}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 15}, tokens = {0, 13}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 15}, tokens = {0, 12}},
+		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 3, 15}, tokens = {3, 12}},
+		{kind = .Expression_List, parent = 4, span = {1, 3, 15}, tokens = {3, 12}},
+		{kind = .Parenthesized_Expression, parent = 5, span = {1, 3, 15}, tokens = {3, 12}},
+		{kind = .Parenthesized_Expression, parent = 6, span = {1, 4, 14}, tokens = {4, 11}},
+		{kind = .Procedure_Expression, parent = 7, span = {1, 5, 13}, tokens = {5, 10}},
+		{kind = .Procedure_Type, parent = 8, span = {1, 5, 11}, tokens = {5, 8}},
+		{kind = .Operator, parent = 9, span = {1, 5, 9}, tokens = {5, 6}},
+		{kind = .Parameter_List, parent = 9, span = {1, 9, 11}, tokens = {6, 8}},
+		{kind = .Region, parent = 8, span = {1, 11, 13}, tokens = {8, 10}},
+		{kind = .Block_Statement, parent = 12, span = {1, 11, 13}, tokens = {8, 10}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	is_procedure, collect_error := retained_declaration_is_procedure(tree, 4, 0)
+	testing.expect_value(t, collect_error, Error.None)
+	testing.expect(t, is_procedure)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	owner, _ := artifact_symbol(artifact, "f", pkg, .Procedure, 0, false, {1, 0, 1})
+	if !testing.expect_value(t, retained_register_declaration(checker, file, {owner, 1, 2, 0}), Error.None) {return}
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, snapshot = snapshot, tree = tree}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+		retention_owner = owner, declaration_files = files[:], description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	signature, expression, body, error := retained_prepare_entity_procedure(input, owner, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, signature)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.kind, Type_Kind.Proc)
+	testing.expect_value(t, expression, syntax.Node_Ref{8, {1, 5, 13}})
+	testing.expect_value(t, body, syntax.Node_Ref{13, {1, 11, 13}})
+	independent, independent_body, independent_error := retained_prepare_scope_independent_procedure(input, &report)
+	testing.expect_value(t, independent_error, Error.None)
+	testing.expect_value(t, independent_body, syntax.Node_ID(13))
+	if independent_error == .None {
+		equal, equal_error := types_equal(artifact, signature, independent)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+	}
+	input.node = 8
+	handle, handle_error := retained_prepare_procedure_handle(input, &report)
+	if testing.expect_value(t, handle_error, Error.None) {
+		handle_info, handle_info_error := retained_procedure_info(artifact, handle)
+		testing.expect_value(t, handle_info_error, Error.None)
+		testing.expect_value(t, handle_info.expression, syntax.Node_ID(8))
+		testing.expect_value(t, handle_info.body, syntax.Node_ID(13))
+	}
+	input.node = 6
+	_, _, forged_error := retained_prepare_procedure_signature(input, &report)
+	testing.expect_value(t, forged_error, Error.Uncovered_Construct)
+}
+
+// Reference: m3expr_procedure_signature.
+@(test)
 retained_procedure_signature_prepares_wrapped_types :: proc(t: ^testing.T) {
 	text := "f::proc(a:(int))->(int){}"
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)

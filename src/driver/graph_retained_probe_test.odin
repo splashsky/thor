@@ -1247,7 +1247,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect_value(t, coverage[0].source_procedures, u64(3))
 			testing.expect_value(t, coverage[0].signatures_attempted, u64(3))
-			testing.expect_value(t, coverage[0].signatures_prepared, u64(1))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(2))
 			testing.expect_value(t, coverage[0].signature_kinds[int(syntax.Kind.Procedure_Type)], u64(1))
 		case "/retained-bodies":
 			testing.expect(t, coverage[0].plain_bindings_proven)

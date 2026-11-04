@@ -871,7 +871,7 @@ ownership, stable-context requirements, allocation, errors and cancellation
 described above apply equally here. Unregistered entities return `Unresolved`.
 
 `retained_prepare_entity_procedure(input, symbol, report) -> (Type_ID,
-syntax.Node_Ref, syntax.Node_Ref, Error)` locates the registered direct package
+syntax.Node_Ref, syntax.Node_Ref, Error)` locates the registered package
 procedure in its declaring file and invokes `retained_prepare_procedure_signature`
 with that file's scope, tree, snapshot and readers. On success it returns the
 prepared signature and the real procedure-expression and body references.
@@ -2071,7 +2071,8 @@ for one direct, unattributed collected package procedure. `input.node` is its
 real procedure-expression node, `retention_owner` is its registered procedure
 symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
-registered declaration's sole value is that expression. It accepts a direct
+registered declaration's sole value is that expression, allowing transparent
+parentheses around it. It accepts a direct
 block or a region containing one block, and a fixed, untagged, non-polymorphic
 signature with no defaults or explicit calling convention. Parameter and result
 types are checked by the retained type resolver. Unsupported associations,
@@ -2180,8 +2181,9 @@ performs no I/O and has no internal cancellation.
 
 `retained_prepare_scope_independent_procedure` takes the same inputs except
 that `input.node` is the registered declaration node. It validates the owner
-association and permits only direct procedure values with an empty parameter
-list and no results, so preparation cannot depend on unresolved type names.
+association and permits only procedure literals, including transparent
+parentheses, with an empty parameter list and no results, so preparation cannot
+depend on unresolved type names.
 Other syntax reports an uncovered event; all lifetime, allocation, failure,
 determinism and non-publication rules above apply. The returned pair does not
 prove that surrounding package scopes are complete or the declaration is

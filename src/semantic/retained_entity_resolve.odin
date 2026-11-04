@@ -90,6 +90,8 @@ retained_prepare_entity_procedure :: proc(input: Retained_Check_Input, symbol: S
 	expression, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, {}, {}, value_error}
 	if type_node != 0 {return 0, {}, {}, retained_uncovered_node(declaration_input, report)}
+	expression, _, value_error = retained_builtin_unparen(declaration_input.tree, expression)
+	if value_error != .None {return 0, {}, {}, value_error}
 	declaration_input.node = expression
 	signature, body, signature_error := retained_prepare_procedure_signature(declaration_input, report)
 	if signature_error != .None {return 0, {}, {}, signature_error}
