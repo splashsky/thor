@@ -106,6 +106,12 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Xor) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Min) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Bisect) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Bisect) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Ordered) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Ordered) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Pairs) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Pairs) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Sqrt) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Indices) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Select) ||
@@ -217,7 +223,13 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_And) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Xor) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Min) ||
-	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max) {
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Bisect) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Bisect) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Ordered) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Ordered) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Add_Pairs) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Mul_Pairs) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_simd_reduce(input, id, report, node, first)
 	}

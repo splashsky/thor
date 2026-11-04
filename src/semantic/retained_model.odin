@@ -150,6 +150,12 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Lanes_Le,
 	Intrinsic_SIMD_Lanes_Gt,
 	Intrinsic_SIMD_Lanes_Ge,
+	Intrinsic_SIMD_Reduce_Add_Bisect,
+	Intrinsic_SIMD_Reduce_Mul_Bisect,
+	Intrinsic_SIMD_Reduce_Add_Ordered,
+	Intrinsic_SIMD_Reduce_Mul_Ordered,
+	Intrinsic_SIMD_Reduce_Add_Pairs,
+	Intrinsic_SIMD_Reduce_Mul_Pairs,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

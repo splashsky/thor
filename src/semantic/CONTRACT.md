@@ -2609,8 +2609,9 @@ for an incomplete or otherwise unproved operand type.
 numeric arrays and complete enum bases follow their element or backing types.
 `type_is_enumerated_array` and `type_is_union` classify their represented
 type constructors through distinct wrappers.
-`simd_reduce_min` and `simd_reduce_max` return the represented SIMD vector's
-integer or floating element type as a runtime value; other cases fail closed.
+`simd_reduce_min`, `simd_reduce_max` and the add/mul bisect, ordered and
+pairs reductions return the represented SIMD vector's integer or floating
+element type as a runtime value; other cases fail closed.
 `simd_indices` returns a runtime value of its represented integer or floating
 SIMD type operand; other types and operand diagnostics fail closed.
 `simd_select` accepts a represented boolean or integer SIMD mask and two

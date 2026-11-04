@@ -3,10 +3,15 @@ package semantic
 import "../target"
 import "core:testing"
 
-// Reference: m3builtin_simd_reduce_minmax and m3builtin_simd_reduce_minmax_wrapped.
+// Reference: m3builtin_simd_reduce_minmax and m3builtin_simd_reduce_numeric.
 @(test)
 retained_builtin_simd_reduce_minmax_preserves_numeric_element :: proc(t: ^testing.T) {
-	for kind in ([?]Builtin_Kind{.Intrinsic_SIMD_Reduce_Min, .Intrinsic_SIMD_Reduce_Max}) {
+	for kind in ([?]Builtin_Kind{
+		.Intrinsic_SIMD_Reduce_Min, .Intrinsic_SIMD_Reduce_Max,
+		.Intrinsic_SIMD_Reduce_Add_Bisect, .Intrinsic_SIMD_Reduce_Mul_Bisect,
+		.Intrinsic_SIMD_Reduce_Add_Ordered, .Intrinsic_SIMD_Reduce_Mul_Ordered,
+		.Intrinsic_SIMD_Reduce_Add_Pairs, .Intrinsic_SIMD_Reduce_Mul_Pairs,
+	}) {
 		for example in ([?]struct {basic: target.Basic_Kind, named: bool, accepted: bool}{
 			{.I32, true, true}, {.F32, false, true}, {.Bool, false, false},
 		}) {

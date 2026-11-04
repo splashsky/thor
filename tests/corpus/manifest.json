@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_simd_reduce_numeric",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_reduce_numeric",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_simd_reduce_numeric_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_reduce_numeric_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_simd_lanes_order_bool",
       "category": "call_checking",
       "path": "cases/m3builtin_simd_lanes_order_bool",
