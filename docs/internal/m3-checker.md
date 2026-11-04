@@ -2040,6 +2040,12 @@ passed.
 
 ## Generics
 
+`where` conditions can read typed integer value arguments; false-condition
+definitions include the reference's type and exact constant spelling. The
+reference passed `m3generics_value_where` and `m3generics_value_where_false`
+(`artifacts\corpus\20261104T134129Z-26aafa03`); the distinct production
+candidate failed both (`artifacts\corpus\20261104T134129Z-5f3d5fc6`).
+
 Named generic calls can omit a single-name default that introduces no new
 polymorphic type, after supplied arguments determine its substituted signature.
 The `m3generics_named_default` reference case passed; evidence is under
@@ -2056,8 +2062,8 @@ failed both while it still uses the legacy checker. Raw evidence is under
 
  Direct calls can bind an integer `$N` value parameter from a proven constant,
  including `$N: $T` where the argument also determines `T`. Equal typed exact
- values reuse an instance and different values do not. Nonconstant arguments,
- mismatches and value-dependent `where` conditions remain uncovered. Reference
+ values reuse an instance and different values do not. Nonconstant arguments
+ and mismatches remain uncovered. Reference
  checking passes the identity and nonconstant cases (2/2,
  `artifacts\corpus\20261104T132956Z-96f30f90`); the distinct production
  comparison remains 0/2 (`artifacts\corpus\20261104T133209Z-174e65b5`).

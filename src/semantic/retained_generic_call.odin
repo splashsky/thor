@@ -385,9 +385,6 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 retained_generic_call_finish :: proc(input: Retained_Check_Input, instance: ^Retained_Generic_Call, report: ^Uncovered_Report) -> (bool, Error) {
 	definition := instance.declaration
 	if instance.where_clause != 0 {
-		for binding in instance.bindings {
-			if binding.kind == .Value {return false, .Uncovered_Construct}
-		}
 		valid, where_error := retained_check_polymorphic_where(definition, instance.where_clause, instance.bindings, input.snapshot, instance.caller_span, report)
 		if where_error != .None || !valid {return valid, where_error}
 	}

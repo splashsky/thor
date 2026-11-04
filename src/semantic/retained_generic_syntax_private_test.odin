@@ -501,4 +501,24 @@ retained_generic_private_where_evaluates_bindings :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.Exhausted)
 	testing.expect_value(t, short_sink.message_count, 0)
 	testing.expect_value(t, short_sink.text_count, 0)
+	exact_two, _ := retained_store_exact((^Retained_Checker_Data)(fixture.checker), 0, exact_test_int("2"))
+	exact_three, _ := retained_store_exact((^Retained_Checker_Data)(fixture.checker), 0, exact_test_int("3"))
+	bindings[0] = {name = "N", span = {1, 1, 2}, kind = .Value, value = {mode = .Constant, type = integer, exact = exact_two}}
+	sink = {messages = messages[:], notes = notes[:], text = storage[:]}
+	input.diagnostics = &sink
+	report = {}
+	valid, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, valid)
+	bindings[0].value.exact = exact_three
+	valid, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, !valid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].notes[2], "\t\tN : i32 : 3;")
+		testing.expect_value(t, messages[0].notes[3], "\t\tT :: i32;")
+	}
+	bindings[0].value.mode = .Value
+	_, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
+	testing.expect_value(t, error, Error.Invalid_Value)
 }

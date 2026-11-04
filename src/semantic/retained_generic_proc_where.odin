@@ -62,20 +62,35 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 		if entry == 0 {continue}
 		binding := bindings[entry - 1]
 		value := ""
+		separator := " :: "
+		extra := ""
 		digits: [32]u8
+		exact_buffer: [256]u8
 		if binding.kind == .Count {
 			value = render_u64(binding.count, digits[:])
+		} else if binding.kind == .Value {
+			rendered := false
+			value, rendered = render_deref_type(data.artifact, binding.value.type, input.description, scratch)
+			if !rendered {return retained_uncovered_node(input, report)}
+			formatted, format_error := retained_exact_format(input.checker, binding.value.exact, 32, exact_buffer[:], scratch)
+			if format_error == .Too_Small {return retained_uncovered_node(input, report)}
+			if format_error != .None {return format_error}
+			separator, extra = " : ", formatted
 		} else {
 			rendered := false
 			value, rendered = render_deref_type(data.artifact, binding.type, input.description, scratch)
 			if !rendered {return retained_uncovered_node(input, report)}
 		}
-		line := make([]u8, len(binding.name) + len(value) + 7, scratch)
+		extra_separator := ""
+		if binding.kind == .Value {extra_separator = " : "}
+		line := make([]u8, 3 + len(binding.name) + len(separator) + len(value) + len(extra_separator) + len(extra), scratch)
 		if line == nil {return .Allocation_Failed}
 		n := copy(line, "\t\t")
 		n += copy(line[n:], binding.name)
-		n += copy(line[n:], " :: ")
+		n += copy(line[n:], separator)
 		n += copy(line[n:], value)
+		n += copy(line[n:], extra_separator)
+		n += copy(line[n:], extra)
 		n += copy(line[n:], ";")
 		notes[count] = string(line[:n])
 		count += 1
@@ -146,6 +161,15 @@ retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: sy
 		} else if binding.kind == .Type {
 			path: [65]Type_ID
 			if binding.count != 0 || !retained_type_proven(artifact, binding.type, &path, 0) {return false, .Invalid_Type}
+		} else if binding.kind == .Value {
+			if binding.type != 0 || binding.count != 0 || binding.value.mode != .Constant ||
+			   binding.value.exact == 0 || u64(binding.value.exact) > u64(len(data.values)) {
+				return false, .Invalid_Value
+			}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, binding.value.type, &path, 0) {return false, .Invalid_Type}
+			class, class_error := retained_value_class(data.artifact, binding.value.type)
+			if class_error != .None || class != .Integer {return false, .Invalid_Type}
 		} else {
 			return false, .Invalid_Value
 		}
@@ -157,6 +181,8 @@ retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: sy
 		if binding.kind == .Count {
 			value, input_error = retained_builtin_integer(where_input, node, binding.count)
 			if input_error != .None {return false, input_error}
+		} else if binding.kind == .Value {
+			value = binding.value
 		}
 		if bind_error := retained_generic_bind(input.checker, scope, binding.name, value, binding.span); bind_error != .None {
 			return false, bind_error

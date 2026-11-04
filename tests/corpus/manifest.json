@@ -66341,6 +66341,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_value_where",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_value_where",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_value_where_false",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_where_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'where' clause evaluated to false"
+    },
+    {
       "id": "m3generics_named_default",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_named_default",
