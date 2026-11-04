@@ -607,6 +607,8 @@ uncovered.
 `simd_lanes_ne` covers matching boolean, integer and floating vectors, yielding
 unsigned masks sized from the injected target. Scalar broadcasts and
 unrepresented diagnostics remain uncovered.
+`simd_reduce_or` returns the element type of boolean and integer vectors,
+preserving distinct identity; other forms and diagnostics remain uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
 `has_target_feature` folds constant strings only when the caller explicitly

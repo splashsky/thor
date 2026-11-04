@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_simd_reduce_or",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_simd_reduce_or",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_simd_lanes_ne",
       "category": "type_acceptance",
       "path": "cases/m3builtin_simd_lanes_ne",

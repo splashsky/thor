@@ -1360,6 +1360,9 @@ integer or floating elements and returns a SIMD value with the same lane count
 and unsigned elements of the same target byte width. Constructed mask types
 belong to the semantic artifact. Scalar broadcasts, mismatches, unsupported
 element widths and unrepresented diagnostics fail closed.
+The retained `simd_reduce_or` intrinsic returns the original element type,
+including distinct identity, for represented SIMD boolean and integer values.
+Other element types, argument forms and unrepresented diagnostics fail closed.
 The retained `unaligned_load` and `unaligned_store` intrinsics require an
 ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and

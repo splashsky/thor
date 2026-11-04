@@ -1,0 +1,43 @@
+package semantic
+
+import "../target"
+import "core:testing"
+
+// Reference: m3builtin_simd_reduce_or.
+@(test)
+retained_builtin_simd_reduce_or_preserves_element_type :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: target.Basic_Kind, named: bool}{
+		{.I32, false}, {.Bool, false}, {.U16, true},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		element, _ := retained_typed_basic(f.artifact, example.kind)
+		if example.named {element, _ = artifact_distinct(f.artifact, element)}
+		vector, _ := retained_simd_type(f.artifact, element, 4)
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = vector})
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			testing.expect_value(t, result.type, element)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+@(test)
+retained_builtin_simd_reduce_or_defers_float :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_simd_test_make(t, &f, 0) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	element, _ := retained_typed_basic(f.artifact, .F32)
+	vector, _ := retained_simd_type(f.artifact, element, 4)
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = vector})
+	entries: [1]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or), &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+}
