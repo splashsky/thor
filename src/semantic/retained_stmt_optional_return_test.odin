@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -10,14 +11,18 @@ import "core:testing"
 retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		status, result: target.Basic_Kind,
-		untyped, multiple, named: bool,
+		untyped, multiple, named, deferred, void: bool,
 		error: Error,
+		message: string,
 	}{
-		{.Bool, .Bool, true, false, false, .None},
-		{.B32, .Bool, false, false, false, .None},
-		{.Bool, .B8, false, true, true, .None},
-		{.Bool, .Bool, false, true, false, .Uncovered_Construct},
-		{.Bool, .Int, false, false, false, .Uncovered_Construct},
+		{.Bool, .Bool, true, false, false, false, false, .None, ""},
+		{.B32, .Bool, false, false, false, false, false, .None, ""},
+		{.Bool, .B8, false, true, true, false, false, .None, ""},
+		{.Bool, .Bool, false, true, false, false, false, .Uncovered_Construct, ""},
+		{.Bool, .Int, false, false, false, false, false, .Uncovered_Construct, ""},
+		{.Bool, .Bool, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
+		{.Bool, .Bool, false, false, false, true, true, .None, "'or_return' requires the current procedure to have at least one return value"},
+		{.Bool, .Int, false, false, false, true, false, .Uncovered_Construct, ""},
 	}) {
 		text := "b or_return"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -28,16 +33,23 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 			{kind = .Kw_Or_Return, span = {1, 2, 11}, origin = 1},
 			{kind = .EOF, span = {1, 11, 11}, origin = 2},
 		}
-		nodes := [7]syntax.Node{
-			{kind = .File, span = {1, 0, 11}, tokens = {0, 3}},
-			{kind = .Procedure_Expression, parent = 1, span = {1, 0, 11}, tokens = {0, 2}},
-			{kind = .Expression_Statement, parent = 2, span = {1, 0, 11}, tokens = {0, 2}},
-			{kind = .Expression_List, parent = 3, span = {1, 0, 11}, tokens = {0, 2}},
-			{kind = .Or_Return_Expression, parent = 4, span = {1, 0, 11}, tokens = {0, 2}},
-			{kind = .Identifier_Expression, parent = 5, span = {1, 0, 1}, tokens = {0, 1}},
-			{kind = .Operator, parent = 5, span = {1, 2, 11}, tokens = {1, 2}},
+		nodes: [8]syntax.Node
+		nodes[0] = {kind = .File, span = {1, 0, 11}, tokens = {0, 3}}
+		nodes[1] = {kind = .Procedure_Expression, parent = 1, span = {1, 0, 11}, tokens = {0, 2}}
+		parent := syntax.Node_ID(2)
+		count := 2
+		if example.deferred {
+			nodes[count] = {kind = .Defer_Statement, parent = parent, span = {1, 0, 11}, tokens = {0, 2}}
+			count += 1
+			parent += 1
 		}
-		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		statement := syntax.Node_ID(count + 1)
+		nodes[count] = {kind = .Expression_Statement, parent = parent, span = {1, 0, 11}, tokens = {0, 2}}
+		nodes[count + 1] = {kind = .Expression_List, parent = statement, span = {1, 0, 11}, tokens = {0, 2}}
+		nodes[count + 2] = {kind = .Or_Return_Expression, parent = statement + 1, span = {1, 0, 11}, tokens = {0, 2}}
+		nodes[count + 3] = {kind = .Identifier_Expression, parent = statement + 2, span = {1, 0, 1}, tokens = {0, 1}}
+		nodes[count + 4] = {kind = .Operator, parent = statement + 2, span = {1, 2, 11}, tokens = {1, 2}}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:count + 5], context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 		defer syntax.destroy_tree(&tree)
 		artifact, artifact_error := create_artifact(context.allocator)
@@ -57,7 +69,9 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 			testing.expect_value(t, retained_proc_add(artifact, params, results, true, name, integer, {}), Error.None)
 		}
 		name := "success" if example.named else ""
-		testing.expect_value(t, retained_proc_add(artifact, params, results, true, name, result_type, {}), Error.None)
+		if !example.void {
+			testing.expect_value(t, retained_proc_add(artifact, params, results, true, name, result_type, {}), Error.None)
+		}
 		signature, signature_error := retained_proc_type(artifact, params, results, "")
 		if !testing.expect_value(t, signature_error, Error.None) ||
 		   !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
@@ -71,11 +85,22 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "b", kind, operand)
 		if !testing.expect_value(t, add_error, Error.None) {return}
+		messages: [2]diagnostic.Message
+		buffer: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
 		input := Retained_Check_Input{
-			checker = checker, tree = tree, scope = scope, node = 3, snapshot = snapshot,
-			enclosing_procedure = signature, scratch = context.allocator,
+			checker = checker, tree = tree, scope = scope, node = statement, snapshot = snapshot,
+			enclosing_procedure = signature, diagnostics = &sink, scratch = context.allocator,
 		}
 		report: Uncovered_Report
 		testing.expect_value(t, check_retained_statement(input, &report), example.error)
+		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})
+			input.diagnostics = nil
+			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
+		} else if example.message == "" {
+			testing.expect_value(t, sink.message_count, 0)
+		}
 	}
 }

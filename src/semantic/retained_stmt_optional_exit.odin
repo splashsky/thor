@@ -33,13 +33,16 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
-	found_procedure, target_found, case_body := false, false, false
+	found_procedure, target_found, case_body, in_defer := false, false, false, false
 	path := input.node
 	for parent := node.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)
 		path_node, path_error := syntax.node(input.tree, path)
 		if ancestor_error != .None || path_error != .None {return {}, .Invalid_Value}
-		if ancestor.kind == .Defer_Statement {return retained_expr_uncovered(input, report)}
+		if ancestor.kind == .Defer_Statement {
+			if node.kind == .Or_Branch_Expression {return retained_expr_uncovered(input, report)}
+			in_defer = true
+		}
 		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
 		if node.kind == .Or_Branch_Expression {
 			if ancestor.kind == .Case_Body {case_body = true}
@@ -104,6 +107,13 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 		if last_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 		if last_error != .None {return {}, last_error}
 		if last_class != .Bool {return retained_expr_uncovered(input, report)}
+		if in_defer {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = node.span,
+				message = "'or_return' cannot be used within a defer statement",
+			}); diagnostic_error != .None {return {}, diagnostic_error}
+		}
 		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
 	}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}

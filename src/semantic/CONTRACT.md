@@ -3759,7 +3759,8 @@ statement with a scope-independent literal/unary/binary operand can report the
 missing procedure result when its checked operand splits to a scalar boolean.
 The same operand restriction permits unlabeled `or_break` and `or_continue`
 to report a missing target when no matching enclosing loop or switch body
-exists. Successful control exits, deferred exits, labeled exits and type
+exists. The missing-result finding also takes precedence for a deferred
+`or_return` in this void body. Successful control exits, other deferred exits, labeled exits and type
 switches remain uncovered by this body entry.
 Name-dependent statements fail closed before lookup.
 A headerless switch with a sole default clause is checked when its case
@@ -3833,6 +3834,8 @@ remain uncovered. Checking does not retain control-flow or lowering evidence.
 A scalar-boolean `or_return` statement also accepts a boolean final procedure
 result, allowing conversion among boolean types. Multiple results must be named.
 Other result conversions and value-producing optional returns remain uncovered.
+In a defer, these boolean-result forms report the defer error at the expression;
+the missing-result error takes precedence for void procedures.
 A value produces the reference's
 unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate

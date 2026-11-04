@@ -985,6 +985,8 @@ report the return-in-defer error without checking its operands; other deferred
 blocks remain uncovered.
 Scalar-boolean `or_return` statements check a boolean final procedure result,
 including named multiple results and conversions between boolean types.
+In defers, those forms report the deferred-exit error; void procedures report
+the missing-result finding first.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result

@@ -29,7 +29,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {((1 + 2) == 3) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
 		{"package p\nmain :: proc() {(1 + 1) or_return}\n", "", .Uncovered_Construct},
 		{"package p\nwhen true {bool :: 1}\nmain :: proc() {(bool == bool) or_return}\n", "", .Uncovered_Construct},
-		{"package p\nmain :: proc() {defer (1 == 1) or_return}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer (1 == 1) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
 		{"package p\nmain :: proc() {return 1; _ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{{}; switch {case:}}; return}\n", "", .None},
 		{"package p\nmain :: proc() {{1}}\n", "Expression is not used: '1'", .None},
