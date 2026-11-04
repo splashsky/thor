@@ -8,6 +8,7 @@ import "../target"
 Retained_Foreign_Block_Attributes :: struct {
 	default_convention: string,
 	require_results: bool,
+	private, file_private: bool,
 }
 
 @(require_results)
@@ -52,6 +53,7 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 	result: Retained_Foreign_Block_Attributes
 	seen := false
 	seen_require_results := false
+	seen_private := false
 	valid := true
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return {}, false, .Invalid_Value}
@@ -88,6 +90,65 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				return {}, false, .Invalid_Value
 			}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if spelling == "private" {
+				if seen_private {
+					if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+					diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false)
+					if diagnostic_error != .None {return {}, false, diagnostic_error}
+					valid = false
+				} else {
+					seen_private = true
+					result.private = true
+					if !single {
+						op, op_error := syntax.next_sibling(input.tree, name)
+						if op_error != .None {return {}, false, .Invalid_Value}
+						if op != 0 {
+							operator_node, operator_node_error := syntax.node(input.tree, op)
+							value, value_error := syntax.next_sibling(input.tree, op)
+							if operator_node_error != .None || operator_node.kind != .Operator || value_error != .None || value == 0 {
+								return {}, false, .Invalid_Value
+							}
+							next, next_error = syntax.next_sibling(input.tree, value)
+							if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+							region, region_error := syntax.node(input.tree, value)
+							expression, expression_error := syntax.first_child(input.tree, value)
+							if region_error != .None || region.kind != .Value_Region || expression_error != .None || expression == 0 {
+								return {}, false, .Invalid_Value
+							}
+							next, next_error = syntax.next_sibling(input.tree, expression)
+							expression_node, expression_node_error := syntax.node(input.tree, expression)
+							if next_error != .None || next != 0 || expression_node_error != .None {return {}, false, .Invalid_Value}
+							nested := input
+							nested.node, nested.expected_type = expression, 0
+							before := 0
+							if sink != nil {before = sink.message_count}
+							operand, check_error := check_retained_expression(nested, report)
+							if check_error != .None {return {}, false, check_error}
+							data := (^Retained_Checker_Data)(input.checker)
+							if (sink != nil && sink.message_count != before) || operand.mode != .Constant ||
+							   operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
+								return {}, false, retained_uncovered_node(nested, report)
+							}
+							exact := data.values[int(operand.exact)-1].value
+							if exact.kind == .String && (exact.string_value == "file" || exact.string_value == "package") {
+								result.file_private = exact.string_value == "file"
+							} else {
+								if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+								diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
+									code = "SEM070", severity = .Error, primary = expression_node.span,
+									message = "'private'  expects no parameter, or a string literal containing \"file\" or \"package\"",
+								})
+								if diagnostic_error != .None {return {}, false, diagnostic_error}
+								valid = false
+							}
+						}
+					}
+				}
+				if single {break}
+				entry, entry_error = syntax.next_sibling(input.tree, entry)
+				if entry_error != .None {return {}, false, .Invalid_Value}
+				continue
+			}
 			if spelling == "require_results" {
 				if seen_require_results {
 					if sink == nil {return {}, false, retained_uncovered_node(input, report)}

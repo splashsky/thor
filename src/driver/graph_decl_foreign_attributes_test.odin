@@ -28,6 +28,12 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		{"@(require_results, require_results)", "", "Previous declaration of 'require_results'", false, true, .None},
 		{"@(require_results=missing)", "", "", false, false, .Uncovered_Construct},
 		{"@(default_calling_convention=123, default_calling_convention=\"c\")", "", "Expected a string value for 'default_calling_convention'", false, false, .Diagnostic_Limit},
+		{"@(private)", "", "", true, false, .None},
+		{"@(private=\"package\")", "", "", true, false, .None},
+		{"@(private=(\"fi\" + \"le\"), default_calling_convention=\"system\")", "stdcall", "", true, false, .None},
+		{"@(private=1)", "", "'private'  expects no parameter, or a string literal containing \"file\" or \"package\"", false, false, .None},
+		{"@(private, private)", "", "Previous declaration of 'private'", false, false, .None},
+		{"@(private=missing)", "", "", false, false, .Uncovered_Construct},
 	}) {
 		buffer := make([]u8, len("package p\n") + len(example.attributes) + len(" foreign {}\n"), context.allocator)
 		defer delete(buffer, context.allocator)
@@ -74,14 +80,24 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		testing.expect_value(t, valid, example.valid)
 		testing.expect_value(t, result.default_convention, example.convention)
 		testing.expect_value(t, result.require_results, example.require_results)
+		is_private := example.attributes == "@(private)" || example.attributes == "@(private=\"package\")" ||
+			example.attributes == "@(private=(\"fi\" + \"le\"), default_calling_convention=\"system\")" ||
+			example.attributes == "@(private=1)" || example.attributes == "@(private, private)"
+		testing.expect_value(t, result.private, is_private)
+		testing.expect_value(t, result.file_private, example.attributes == "@(private=(\"fi\" + \"le\"), default_calling_convention=\"system\")")
 		if example.message != "" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
 				span := messages[0].primary
-				name := "default_calling_convention"
-				if example.require_results {name = "require_results"}
-				testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
-					text[int(span.start):int(span.start) + len(name)] == name)
+				if example.attributes == "@(private=1)" {
+					testing.expect(t, span.file == 1 && text[int(span.start):int(span.end)] == "1")
+				} else {
+					name := "default_calling_convention"
+					if example.require_results {name = "require_results"}
+					if is_private {name = "private"}
+					testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
+						text[int(span.start):int(span.start) + len(name)] == name)
+				}
 			}
 			if example.error == .Diagnostic_Limit {testing.expect(t, sink.budget_stopped && sink.error_count == 2)}
 		} else {

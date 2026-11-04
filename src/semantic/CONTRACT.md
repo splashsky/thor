@@ -363,7 +363,10 @@ otherwise the canonical convention spelling to pass as
 `foreign_default_convention` for each member's signature. The spelling is
 immutable and remains valid independently of checker storage.
 `require_results` records the block's inherited requirement for procedure
-members. Invalid values or duplicates record reference diagnostics and return
+members; `private` and `file_private` record its package- or file-private
+visibility. Collection must still independently establish the corresponding
+member bindings, including for constant-expression visibility values.
+Invalid values or duplicates record reference diagnostics and return
 `valid = false`;
 unhandled attributes, expressions, targets or absent diagnostic capacity fail
 closed. On failure the sink is restored, except that `Diagnostic_Limit` keeps
