@@ -5268,7 +5268,9 @@ Ordinary range-for bodies also accept checked slice, dynamic-array,
 fixed-dynamic-array and string operands. Array-like iteration binds a value of
 the element type and an `int` index; `string` and `string16` iteration binds a
 `rune` and an `int` index. String constants are accepted as well as runtime
-values. Iterator bindings are read-only and the body retains the existing
+values. Checked interval operands bind a value of the unified endpoint type
+and an `int` index; invalid or unproved intervals fail closed after any
+reference finding. Iterator bindings are read-only and the body retains the existing
 unverified-local-usage restriction.
 
 Nested body evidence composes the inner capture-boundary scope with the live

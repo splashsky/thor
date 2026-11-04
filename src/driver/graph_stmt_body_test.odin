@@ -360,6 +360,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for {break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for c, i in \"hé\" {_ = c; _ = i}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {s := \"hello\"; for c in s {_ = c}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {n := 4; for value, index in 0..<n {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(s: []proc()) {for v, i in s {_ = v; _ = i}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(s: [dynamic]proc()) {for v in s {_ = v}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(s: [dynamic; 4]proc()) {for v, i in s {_ = v; _ = i}}}\n", "", 0, .None},

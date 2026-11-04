@@ -80,14 +80,16 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	reverse, reverse_error := retained_statement_has_directive(input, "reverse")
 	if reverse_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 	if reverse_error != .None {return reverse_error}
-	if reverse {
-		unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
-		if unparen_error != .None {return unparen_error}
-		if expression_node.kind == .Range_Expression {
-			nested.node = unwrapped
-			checked, range_error := retained_check_range(nested, report, true, false)
-			if range_error != .None {return range_error}
-			if checked.lower.type == 0 || input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
+	if unparen_error != .None {return unparen_error}
+	element := Type_ID(0)
+	if expression_node.kind == .Range_Expression {
+		nested.node = unwrapped
+		checked, range_error := retained_check_range(nested, report, true, false)
+		if range_error != .None {return range_error}
+		if checked.lower.type == 0 {return retained_uncovered_node(input, report)}
+		if reverse {
+			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 			node, node_error := syntax.node(input.tree, input.node)
 			if node_error != .None {return .Invalid_Value}
 			finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span,
@@ -95,46 +97,47 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
 			return retained_uncovered_node(input, report)
 		}
-	}
-	nested.node = expression
-	operand, check_error := check_retained_expression(nested, report)
-	if check_error != .None {return check_error}
-	if (operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant && operand.mode != .Type) ||
-	   operand.type == 0 {
-		return retained_uncovered_node(nested, report)
-	}
-	base, base_error := retained_underlying_type(data.artifact, operand.type)
-	if base_error != .None {return base_error}
-	info, info_error := type_info(data.artifact, base)
-	if info_error != .None {return info_error}
-	message := ""
-	if reverse && operand.mode == .Type && info.kind == .Enum {
-		message = "#reverse for is not supported for enum types"
-	} else if reverse && operand.mode != .Type && info.kind == .Map {
-		message = "#reverse for is not supported for map types, as maps are unordered"
-	}
-	if message != "" {
-		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		node, node_error := syntax.node(input.tree, input.node)
-		if node_error != .None {return .Invalid_Value}
-		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = message}
-		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
-		return retained_uncovered_node(input, report)
-	}
-	if operand.mode == .Type {return retained_uncovered_node(nested, report)}
-	element := Type_ID(0)
-	if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
-		if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
-		element = info.elem_a
+		element = checked.lower.type
 	} else {
-		basic, basic_error := retained_basic_info(data.artifact, base)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-		if basic_error != .None {return basic_error}
-		if basic.typed != .String && basic.typed != .String16 && basic.untyped != .String {
+		nested.node = expression
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if (operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant && operand.mode != .Type) ||
+		   operand.type == 0 {
 			return retained_uncovered_node(nested, report)
 		}
-		element, basic_error = retained_typed_basic(data.artifact, .Rune)
-		if basic_error != .None {return basic_error}
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return info_error}
+		message := ""
+		if reverse && operand.mode == .Type && info.kind == .Enum {
+			message = "#reverse for is not supported for enum types"
+		} else if reverse && operand.mode != .Type && info.kind == .Map {
+			message = "#reverse for is not supported for map types, as maps are unordered"
+		}
+		if message != "" {
+			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+			node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return .Invalid_Value}
+			finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = message}
+			if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
+			return retained_uncovered_node(input, report)
+		}
+		if operand.mode == .Type {return retained_uncovered_node(nested, report)}
+		if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
+			if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+			element = info.elem_a
+		} else {
+			basic, basic_error := retained_basic_info(data.artifact, base)
+			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+			if basic_error != .None {return basic_error}
+			if basic.typed != .String && basic.typed != .String16 && basic.untyped != .String {
+				return retained_uncovered_node(nested, report)
+			}
+			element, basic_error = retained_typed_basic(data.artifact, .Rune)
+			if basic_error != .None {return basic_error}
+		}
 	}
 	index, index_error := retained_typed_basic(data.artifact, .Int)
 	if index_error != .None {return index_error}

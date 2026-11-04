@@ -2075,11 +2075,20 @@ remain under the ignored `artifacts\corpus\` directory. The production driver
 does not yet use this retained body checker.
 
 Ordinary range-for additionally checks strings and string16, slices, dynamic
-arrays and fixed dynamic arrays, binding reference element and index types.
+arrays, fixed dynamic arrays and checked intervals, binding reference element
+and index types.
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants and enabled statement `using` have the restrictions above;
 generic-instance body provenance and scope-complete missing-name findings remain open.
+
+For the reference above, a Windows/amd64 syntax census of selected procedure
+bodies found 38 runtime and 48 fmt range-for statements, 59 and 11 ordinary
+for statements, and 0 and 42 defer statements respectively. It parsed 31
+runtime and 3 fmt files, excluding 14 and 2, without parse failures. These
+are syntactic counts, not supported-body coverage: the retained graph still
+stops at the universe-target constant needed by runtime. The census reproducer
+and raw output are retained under ignored artifacts.
 
 The body entry now accepts a call-borrowed `polymorphic_bindings` mapping and
 checks bodies using a scope constructed from authenticated parameter names.
