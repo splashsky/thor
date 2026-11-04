@@ -366,6 +366,7 @@ retained_foreign_value :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -
 @(private="package")
 Retained_Foreign_When_Context :: struct {
 	active, private, file_private, default_private, default_file_private: bool,
+	block: syntax.Node_Ref,
 }
 
 @(private="package", require_results)
@@ -398,7 +399,7 @@ retained_foreign_when_context :: proc(input: Retained_Check_Input) -> (Retained_
 			}
 			view, view_error := source.view(input.snapshot)
 			if view_error != .None {return {}, .Invalid_Value}
-			result := Retained_Foreign_When_Context{active = true}
+			result := Retained_Foreign_When_Context{active = true, block = {region.parent, block.span}}
 			item_node, item_error := syntax.node(input.tree, item)
 			if item_error != .None {return {}, .Invalid_Value}
 			if item_node.kind == .Attributed_Declaration {

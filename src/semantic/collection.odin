@@ -138,6 +138,12 @@ collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_s
 	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, foreign_paths, 1, true, true, true)
 }
 
+@(require_results)
+collect_retained_pending_file_foreign_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, pending: ^Retained_Pending_Foreign, reader := Text_Literal_Reader{}, foreign_paths: []Retained_Foreign_Import_Path = nil) -> (result: Collection_Result, error: Error) {
+	if !retained_pending_foreign_valid(pending) {return {}, .Invalid_Value}
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, foreign_paths, 1, true, true, true, false, pending)
+}
+
 @(private="package")
 record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Node_ID, node: syntax.Node, binding := true) {
 	if result.uncovered == 0 {
@@ -158,7 +164,7 @@ record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Nod
 }
 
 @(private="package", require_results)
-collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, foreign_paths: []Retained_Foreign_Import_Path, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool, defer_expressions := false) -> (result: Collection_Result, error: Error) {
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, foreign_paths: []Retained_Foreign_Import_Path, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool, defer_expressions := false, pending_foreign: ^Retained_Pending_Foreign = nil) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -200,14 +206,22 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					private, file_private, supported, error = retained_attributed_visibility(tree, list, view.text, reader)
 					if error != .None {return result, error}
 				}
-				record_collection_uncovered(&result, item, node, !supported)
+				if pending_foreign == nil || !supported {
+					record_collection_uncovered(&result, item, node, !supported)
+				}
 				if supported {
+					start := result.count
 					count, _, collect_error := retained_collect_foreign_block(
 						artifact, package_scope, file_scope, tree, view.text, reader, view.file, block,
 						private, file_private, default_private, default_file_private, declarations[result.count:], &result, defer_when,
 					)
 					result.count += count
 					if collect_error != .None {return result, collect_error}
+					if pending_foreign != nil {
+						if pending_error := retained_pending_foreign_block(pending_foreign, file_scope, tree, block, declarations[start:result.count]); pending_error != .None {
+							return result, pending_error
+						}
+					}
 				}
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}

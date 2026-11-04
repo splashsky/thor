@@ -15565,6 +15565,14 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_pending_selection",
+      "category": "foreign_declarations",
+      "path": "cases/m3decl_foreign_pending_selection",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_private_attribute",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_private_attribute",

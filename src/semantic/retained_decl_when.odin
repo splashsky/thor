@@ -364,13 +364,48 @@ retained_collect_when_pending :: proc(input: Retained_Check_Input, declarations:
 	return retained_collect_when_impl(input, declarations, statements, true, report)
 }
 
+@(require_results)
+retained_collect_when_pending_foreign :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, pending: ^Retained_Pending_Foreign, report: ^Uncovered_Report) -> (int, int, Error) {
+	if !retained_pending_foreign_valid(pending) {return 0, 0, .Invalid_Value}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return 0, 0, .Invalid_Value}
+	conditional := syntax.Node_Ref{input.node, node.span}
+	index := -1
+	for entry, i in pending.whens[:pending.when_count] {
+		if entry.scope != input.scope || entry.conditional != conditional {continue}
+		if index >= 0 || entry.complete {return 0, 0, .Invalid_Value}
+		index = i
+	}
+	count, statements_count, error := retained_collect_when_impl(input, declarations, statements, true, report, pending)
+	if error == .None && index >= 0 {pending.whens[index].complete = true}
+	return count, statements_count, error
+}
+
 @(private="package", require_results)
-retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report) -> (int, int, Error) {
+retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report, pending_foreign: ^Retained_Pending_Foreign = nil) -> (int, int, Error) {
 	_, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, error}
 	foreign_context, foreign_error := retained_foreign_when_context(input)
 	if foreign_error == .Uncovered_Construct {return 0, 0, retained_uncovered_node(input, report)}
 	if foreign_error != .None {return 0, 0, foreign_error}
+	if pending_foreign != nil {
+		node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return 0, 0, .Invalid_Value}
+		if foreign_context.active {
+			found := false
+			conditional := syntax.Node_Ref{input.node, node.span}
+			for entry in pending_foreign.whens[:pending_foreign.when_count] {
+				if entry.scope == input.scope && entry.block == foreign_context.block &&
+				   entry.conditional == conditional {
+					if found {return 0, 0, .Invalid_Value}
+					found = true
+				}
+			}
+			if !found {return 0, 0, retained_uncovered_node(input, report)}
+		} else if node.parent != 1 {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return 0, 0, artifact_error}
@@ -424,11 +459,16 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 			)
 		} else {
 			collected, collect_error = collect_declaration_items(data.artifact, file.parent, input.scope, input.snapshot, input.tree,
-				declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false, defer_statements)
+				declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false, defer_statements, pending_foreign)
 		}
 		start := count
 		count += collected.count
 		if collect_error != .None {return count, statement_count, collect_error}
+		if pending_foreign != nil && foreign_context.active {
+			if pending_error := retained_pending_foreign_members(pending_foreign, foreign_context.block, declarations[start:count]); pending_error != .None {
+				return count, statement_count, pending_error
+			}
+		}
 		for declaration in declarations[start:count] {
 			kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
 			if kind_error != .None {return count, statement_count, kind_error}

@@ -404,6 +404,44 @@ remain uncovered for later checking. Deferred imports and `when` statements
 are excluded from the binding count and must still be handled separately.
 Neither a zero binding count nor any recorded prefix proves a complete scope.
 
+`collect_retained_pending_file_foreign_declarations(artifact, package_scope,
+file_scope, snapshot, tree, declarations, pending, reader, foreign_paths)` has
+the same inputs, output and behavior as `collect_retained_pending_file_declarations`,
+except that each supported foreign block's checking event is deferred into
+caller-owned `Retained_Pending_Foreign` storage. Its `blocks` records identify
+the file scope and exact foreign block node; its `members` records associate
+each collected member symbol and declaration ordinal with that block; its
+`whens` records identify direct foreign-body conditionals, initially incomplete.
+All output counts start at their supplied values, permitting accumulation
+across files. Other collection events, including unsupported foreign members,
+unsupported visibility and foreign imports, remain in `Collection_Result`;
+no pending record validates attributes, signatures, libraries or other checks.
+The existing pending-collection entry does not defer foreign blocks.
+
+After registering collected declarations and obtaining the scope and graph
+evidence required by `retained_collect_when_pending`, the caller uses
+`retained_collect_when_pending_foreign(input, declarations, statements,
+pending, report) -> (int, int, Error)` for each active file-level `when` and
+each incomplete recorded foreign-body conditional. It selects branches by
+the same guarded expression evaluation, appends selected blocks and members
+to the inventory, and marks a recorded conditional complete only on success.
+Nested selected conditionals are handled by that call; inactive branches do not
+produce records. An unrecorded foreign-body conditional and a nested
+file-level conditional are uncovered, and replaying a completed recorded
+conditional is invalid. The caller must process file-level conditionals and
+every newly appended incomplete foreign conditional before using the inventory
+as evidence that selection is complete, register all resulting declarations,
+and discharge every block and member checking obligation; an empty or complete
+inventory is not proof of a valid compilation. All inventory slices and
+counts belong to the caller, which must not alter generated records or change
+their source, scope, tree, artifact or selected graph while using them. Handles
+expire with those objects. Capacity exhaustion, uncovered constructs, diagnostics
+and other failures retain the underlying collection behavior; on any failed call
+the caller must discard its partial output and artifact rather than replay it.
+Calls are deterministic for the same valid inputs, borrow inputs only during
+the call, use the supplied scratch allocator for conditional evaluation, and
+do not perform I/O. Cancellation is between calls.
+
 `retained_package_bindings_enumerated` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source
 bindings are enumerated by the supplied syntax. The caller supplies the
