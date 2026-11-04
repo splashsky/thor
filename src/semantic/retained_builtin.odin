@@ -132,6 +132,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Div_Sat), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Add), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Sub), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Count), retained_builtin_query},
 }
 
 @(require_results)

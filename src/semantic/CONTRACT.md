@@ -2666,6 +2666,9 @@ with zero; incomplete or legacy signatures fail closed.
 `type_proc_parameter_type` and `type_proc_return_type` select a zero-based
 member type from a proven non-polymorphic retained signature for an in-range
 constant integer index. Invalid inputs and unrepresented diagnostics fail closed.
+`type_polymorphic_record_parameter_count` counts the checked, ordered arguments
+of a completed retained generic record instance, including through aliases.
+Unspecialized templates, unrelated types and unrepresented diagnostics fail closed.
 Fixed-point multiply/divide and saturating variants accept matching represented
 typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that
