@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package")
-retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, type: Type_ID, members: Scope_ID, fields: []Type_ID) -> (Retained_Operand, Error) {
+retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, type: Type_ID, members: Scope_ID, fields: []Type_ID, all_or_none: bool) -> (Retained_Operand, Error) {
 	Entry :: struct {
 		value: syntax.Node_ID,
 		field: int,
@@ -58,9 +58,9 @@ retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Un
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
 	}
-	if count != len(fields) {return retained_expr_uncovered(input, report)}
+	if all_or_none && count != len(fields) {return retained_expr_uncovered(input, report)}
 	has_runtime := false
-	for entry in entries {
+	for entry in entries[:count] {
 		value, value_error := retained_composite_element(input, report, entry.value, fields[entry.field])
 		if value_error != .None {return {}, value_error}
 		if value.mode != .Constant {has_runtime = true}
@@ -111,7 +111,7 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 		first_node, node_error := syntax.node(input.tree, first)
 		if node_error != .None {return {}, .Invalid_Value}
 		if first_node.kind == .Element_Value {
-			return retained_struct_keyed_composite(input, report, node, first, type, info.members, fields)
+			return retained_struct_keyed_composite(input, report, node, first, type, info.members, fields, info.retained_struct_all_or_none)
 		}
 	}
 	elements := 0

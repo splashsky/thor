@@ -12,7 +12,7 @@ retained_struct_composite_from_parsed_source :: proc(t: ^testing.T) {
 	retained_struct_composite_source_case(t, "package p\nf :: proc(n: int, ok: bool) {\n _ = struct #all_or_none {a: int, b: bool}{n,ok}\n value: struct #all_or_none {a: int, b: bool} = {b=ok,a=n}\n _ = value\n}\n", true, true)
 }
 
-// Reference: m3expr_struct_keyed and m3expr_struct_keyed_duplicate.
+// Reference: m3expr_struct_keyed, m3expr_struct_keyed_duplicate and m3expr_struct_partial_keyed.
 @(test)
 retained_struct_keyed_composite_checks_fields_in_source_order :: proc(t: ^testing.T) {
 	text := "package p\nf :: proc(n: int, ok: bool) {\n _ = struct {a: int, b: bool}{b=ok,a=n}\n _ = struct {a: int, b: bool}{a=n,a=n}\n _ = struct {a: int, b: bool}{a=n}\n _ = struct {a: int, b: bool}{a=n,c=ok}\n _ = struct {a: int, b: bool}{n,b=ok}\n _ = struct {a: int, b: bool}{a=1,b=true}\n}\n"
@@ -53,7 +53,7 @@ retained_struct_keyed_composite_checks_fields_in_source_order :: proc(t: ^testin
 		input.node = syntax.Node_ID(i + 1)
 		report: semantic.Uncovered_Report
 		value, error := semantic.check_retained_expression(input, &report)
-		if found == 0 {
+		if found == 0 || found == 2 {
 			if testing.expect_value(t, error, semantic.Error.None) {
 				testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
 				testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})
