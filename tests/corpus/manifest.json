@@ -215,6 +215,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_body_return_value",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_return_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No return values expected",
+      "diagnostic_position": {"offset": 36, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_if_nonboolean",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_if_nonboolean",

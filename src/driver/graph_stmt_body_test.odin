@@ -11,7 +11,10 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {}\n", "", .None},
 		{"package p\nmain :: proc() {return}\n", "", .None},
 		{"package p\nmain :: proc() {return; _ = 1}\n", "", .Uncovered_Construct},
-		{"package p\nmain :: proc() {return 1}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {return 1}\n", "No return values expected", .None},
+		{"package p\nmain :: proc() {return 1, 2}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {return missing()}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {return 1; _ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{{}; switch {case:}}; return}\n", "", .None},
 		{"package p\nmain :: proc() {{1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {{_ = 1}}\n", "", .Uncovered_Construct},
@@ -85,7 +88,8 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 					testing.expect_value(t, messages[0].primary.start, node.span.start)
 					testing.expect_value(t, messages[0].primary.end, node.span.start)
 					break
-				} else if example.message == "Non-boolean condition in 'if' statement" && node.kind == .Literal_Expression {
+				} else if (example.message == "Non-boolean condition in 'if' statement" ||
+				           example.message == "No return values expected") && node.kind == .Literal_Expression {
 					testing.expect_value(t, messages[0].primary, node.span)
 					break
 				} else if example.message == "Expression is not used: '1'" && node.kind == .Expression_Statement {

@@ -3346,7 +3346,8 @@ and verifies the source-associated signature before inspecting the body.
 If the owner already has a type, it must equal that prepared signature.
 Currently it covers only fixed, untagged procedures with no parameters or
 results, with vet/style options and file tags absent. Empty statements and a
-final bare return are no-ops; an expression statement is checked only when it
+final bare return are no-ops; a final return with one literal is checked only
+when it records a new error. An expression statement is checked only when it
 records a new error in the supplied diagnostic sink. A headerless switch with
 a sole default clause is checked when its case contains only empty statements
 or expression statements recording errors. Nested blocks may contain only

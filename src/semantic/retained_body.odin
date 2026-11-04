@@ -39,7 +39,22 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 			if operator_error != .None || operator == 0 {return .Invalid_Value}
 			value, value_error := syntax.next_sibling(input.tree, operator)
 			if value_error != .None {return .Invalid_Value}
-			if value != 0 {return retained_uncovered_node(input, report)}
+			if value != 0 {
+				list, list_error := syntax.node(input.tree, value)
+				if list_error != .None {return .Invalid_Value}
+				if list.kind != .Expression_List {return retained_uncovered_node(input, report)}
+				expression, expression_error := syntax.first_child(input.tree, value)
+				if expression_error != .None || expression == 0 {return .Invalid_Value}
+				expression_node, expression_node_error := syntax.node(input.tree, expression)
+				next, next_error := syntax.next_sibling(input.tree, expression)
+				list_next, list_next_error := syntax.next_sibling(input.tree, value)
+				if expression_node_error != .None || next_error != .None || list_next_error != .None {
+					return .Invalid_Value
+				}
+				if expression_node.kind != .Literal_Expression || next != 0 || list_next != 0 {
+					return retained_uncovered_node(input, report)
+				}
+			}
 			returned = true
 		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement &&
 		          node.kind != .Switch_Statement && node.kind != .Block_Statement &&
@@ -63,7 +78,15 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 		if node_error != .None {return .Invalid_Value}
 		nested.node = current
 		if node.kind == .Return_Statement {
-			if error := check_retained_statement(nested, report); error != .None {return error}
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return .Invalid_Value}
+			value, value_error := syntax.next_sibling(input.tree, operator)
+			if value_error != .None {return .Invalid_Value}
+			if value == 0 {
+				if error := check_retained_statement(nested, report); error != .None {return error}
+			} else {
+				if error := retained_body_check_diagnostic_statement(nested, report); error != .None {return error}
+			}
 		} else {
 			if error := retained_body_check_no_effect_statement(nested, report); error != .None {return error}
 		}
@@ -113,18 +136,23 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 			if covered_error != .None {return covered_error}
 			if !covered {return retained_uncovered_node(input, report)}
 		}
-		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		before := input.diagnostics.message_count
-		if error := check_retained_statement(input, report); error != .None {return error}
-		after := input.diagnostics.message_count
-		if before < 0 || after < before || after > len(input.diagnostics.messages) {return .Invalid_Value}
-		for message in input.diagnostics.messages[before:after] {
-			if message.severity == .Error {return .None}
-		}
-		return retained_uncovered_node(input, report)
+		return retained_body_check_diagnostic_statement(input, report)
 	case:
 		return retained_uncovered_node(input, report)
 	}
+}
+
+@(private="package", require_results)
+retained_body_check_diagnostic_statement :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	before := input.diagnostics.message_count
+	if error := check_retained_statement(input, report); error != .None {return error}
+	after := input.diagnostics.message_count
+	if before < 0 || after < before || after > len(input.diagnostics.messages) {return .Invalid_Value}
+	for message in input.diagnostics.messages[before:after] {
+		if message.severity == .Error {return .None}
+	}
+	return retained_uncovered_node(input, report)
 }
 
 @(private="package", require_results)
