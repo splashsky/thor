@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Atomic order checks defer type-valued and unsupported operands rather than
+misreporting them as nonconstant values; invalid recovery is accepted only
+when the expression itself recorded an error. Reference passed the type-valued
+fixture 1/1 (`artifacts\corpus\20261104T120030Z-0542b058`); the distinct
+production candidate passed 0/1 (`artifacts\corpus\20261104T120152Z-5d6f416a`).
+Focused tests and `python tools\check.py` passed.
+
 Byte swap reports the reference's SIMD floating-element diagnostic and retains
 value-type recovery. Reference passed 1/1
 (`artifacts\corpus\20261104T115725Z-d976a222`); the distinct production

@@ -769,6 +769,15 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3builtin_atomic_order_type_expression",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_order_type_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'bool' is not an expression but a type"
+    },
+    {
       "id": "m3builtin_byte_swap_simd_float",
       "category": "call_checking",
       "path": "cases/m3builtin_byte_swap_simd_float",

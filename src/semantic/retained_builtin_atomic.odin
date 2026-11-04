@@ -105,9 +105,19 @@ retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_I
 	if identity_error != .None {return 0, identity_error}
 	nested := input
 	nested.node, nested.expected_type = order_id, order_type
+	diagnostic_start := 0
+	if input.diagnostics != nil {diagnostic_start = input.diagnostics.message_count}
 	order, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return 0, check_error}
-	if order.mode == .Invalid {return -1, .None}
+	if order.mode == .Invalid {
+		if input.diagnostics != nil && !retained_call_diagnostics_clean(input, diagnostic_start) {return -1, .None}
+		return 0, retained_uncovered_builtin(input, id, report)
+	}
+	#partial switch order.mode {
+	case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+	     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+	case: return 0, retained_uncovered_builtin(input, id, report)
+	}
 	if order.type == 0 {return 0, retained_uncovered_builtin(input, id, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	equal, equal_error := types_equal(data.artifact, order.type, order_type)

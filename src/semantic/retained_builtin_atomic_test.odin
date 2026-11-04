@@ -89,6 +89,34 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 						testing.expect_value(t, messages[0].primary, source.Span{1, 6, 7})
 					}
 				}
+
+				// Reference: m3builtin_atomic_order_type_expression.
+				@(test)
+				retained_builtin_atomic_order_defers_non_values :: proc(t: ^testing.T) {
+					for mode in ([2]Addressing_Mode{.Type, .Invalid}) {
+						f: Retained_Builtin_Test
+						if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
+						intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
+						metadata := Retained_Intrinsics_Metadata{
+							target_known = true, description = target.windows_amd64(), atomic_memory_order_known = true,
+						}
+						testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics, metadata), Error.None)
+						data := (^Retained_Checker_Data)(f.checker)
+						type, _ := retained_typed_basic(f.artifact, .Bool)
+						_, _ = retained_universe_add(data, "x", .Variable, {mode = mode, type = type})
+						messages: [1]diagnostic.Message
+						text: [192]u8
+						sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+						input := retained_builtin_test_input(&f)
+						input.diagnostics = &sink
+						entries: [1]Builtin_Uncovered
+						report := Uncovered_Report{builtins = entries[:]}
+						_, error := retained_builtin_atomic_order(input, Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report, 5, "")
+						testing.expect_value(t, error, Error.Uncovered_Construct)
+						testing.expect_value(t, sink.message_count, 0)
+						retained_builtin_test_destroy(&f)
+					}
+				}
 				if example.known && (example.other_type || example.variable) {
 					input := retained_builtin_test_input(&f)
 					messages: [1]diagnostic.Message

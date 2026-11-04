@@ -2517,6 +2517,7 @@ Out-of-range nominal constant orders report their exact signed integer value;
 wrong-type and nonconstant orders report their rendered type and, for
 compare-exchange, whether the order is for success or failure. Each reports
 at the order expression and returns an invalid operand. Unsupported assignments,
+non-value operands, invalid operands without a newly recorded error,
 unrenderable types, missing
 identity, named or spread arguments and unrepresented callee spellings fail
 closed. The caller retains the atomic read-modify-write as an effect.
