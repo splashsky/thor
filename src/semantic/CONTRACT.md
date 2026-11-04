@@ -2612,9 +2612,10 @@ may remain owned by the checker until destruction. Undefined literals report
 an uncovered construct through expression dispatch.
 
 The package-private `retained_expression_diagnostic_text` renders identifier,
-literal, parenthesized, dot-selector and call expression trees in reference
-diagnostic form, normalizing call separators and named arguments. Call spread
-markers are omitted, matching the reference renderer. It borrows
+literal, parenthesized, dot-selector, call and optional-exit expression trees
+in reference diagnostic form, normalizing call separators, named arguments
+and optional-exit spacing. Call spread markers are omitted, matching the
+reference renderer. It borrows
 the live tree, matching snapshot and caller-owned output buffer for the call;
 it allocates and retains nothing. Text can exceed the source span. Unsupported
 forms and expression/list traversal depths of 64 or more return `Invalid_Kind`,

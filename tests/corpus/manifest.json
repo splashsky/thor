@@ -438,6 +438,15 @@
       "diagnostic_contains": "multiple default clauses"
     },
     {
+      "id": "m3expr_optional_exit_spelling",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_optional_exit_spelling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'opt() or_return' of type 'int' to 'bool' in return statement"
+    },
+    {
       "id": "m3expr_named_spread_call_spelling",
       "category": "expression_rejection",
       "path": "cases/m3expr_named_spread_call_spelling",

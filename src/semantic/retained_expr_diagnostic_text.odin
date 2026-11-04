@@ -115,6 +115,33 @@ retained_expression_text_write :: proc(state: ^Retained_Expression_Text, id: syn
 		token, token_error := retained_expression_text_operator(state, operator)
 		if next_error != .None || next != 0 || token_error != .None || token.kind != .Range {return .Invalid_Value}
 		return retained_expression_text_write(state, value, depth + 1)
+	case .Or_Return_Expression, .Or_Branch_Expression:
+		value, value_error := syntax.first_child(state.tree, id)
+		if value_error != .None || value == 0 {return .Invalid_Value}
+		operator, operator_error := syntax.next_sibling(state.tree, value)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		label, label_error := syntax.next_sibling(state.tree, operator)
+		token, token_error := retained_expression_text_operator(state, operator)
+		if label_error != .None || token_error != .None {return .Invalid_Value}
+		word := ""
+		if node.kind == .Or_Return_Expression {
+			if token.kind != .Kw_Or_Return || label != 0 {return .Invalid_Value}
+			word = " or_return"
+		} else if token.kind == .Kw_Or_Break {
+			word = " or_break"
+		} else if token.kind == .Kw_Or_Continue {
+			word = " or_continue"
+		} else {
+			return .Invalid_Value
+		}
+		if value_write := retained_expression_text_write(state, value, depth + 1); value_write != .None {return value_write}
+		if append_error := retained_expression_text_append(state, word); append_error != .None {return append_error}
+		if label == 0 {return .None}
+		label_node, label_node_error := syntax.node(state.tree, label)
+		next, next_error := syntax.next_sibling(state.tree, label)
+		if label_node_error != .None || label_node.kind != .Name || next_error != .None || next != 0 {return .Invalid_Value}
+		if space_error := retained_expression_text_append(state, " "); space_error != .None {return space_error}
+		return retained_expression_text_write(state, label, depth + 1)
 	case:
 		return .Invalid_Kind
 	}
