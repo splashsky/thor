@@ -242,14 +242,22 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	for pkg in graph.packages[:graph.package_count] {
 		if pkg.status != .Loaded {return {}, .Invalid_Value}
 	}
-	import_capacity := 0
+	import_capacity, foreign_capacity := 0, 0
 	for file in graph.files[:graph.file_count] {
 		if len(file.unit.imports) > max(int) - import_capacity {return {}, .Too_Large}
 		import_capacity += len(file.unit.imports)
+		if file.unit.excluded {continue}
+		if file.unit.front_parsed == nil || !file.unit.complete || file.unit.has_errors {return {}, .Invalid_Value}
+		for node in (^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes {
+			if node.kind != .Foreign_Import_Declaration {continue}
+			if foreign_capacity == max(int) {return {}, .Too_Large}
+			foreign_capacity += 1
+		}
 	}
 	order := make([]int, graph.package_count, allocator)
 	files := make([]semantic.Retained_Program_File, graph.file_count, allocator)
 	imports := make([]semantic.Retained_Program_Import, import_capacity, allocator)
+	foreign_paths := make([]semantic.Retained_Foreign_Import_Path, foreign_capacity, allocator)
 	defer {
 		for file in files {
 			if file.tree != nil {
@@ -260,11 +268,12 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		if order != nil {delete(order, allocator)}
 		if files != nil {delete(files, allocator)}
 		if imports != nil {delete(imports, allocator)}
+		if foreign_paths != nil {delete(foreign_paths, allocator)}
 	}
 	if len(order) != graph.package_count || len(files) != graph.file_count ||
-	   len(imports) != import_capacity {return {}, .Allocation_Failed}
+	   len(imports) != import_capacity || len(foreign_paths) != foreign_capacity {return {}, .Allocation_Failed}
 	if error := graph_retained_package_order(graph, order, allocator); error != .None {return {}, error}
-	count, import_count := 0, 0
+	count, import_count, foreign_count := 0, 0, 0
 	for package_index in order {
 		for file_index := graph.file_count - 1; file_index >= 0; file_index -= 1 {
 			file := &graph.files[file_index]
@@ -282,6 +291,11 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 				number_reader = {user_data = unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = unit, decode = graph_decode_text_literal},
 			}
+			resolved, path_error := graph_resolve_foreign_paths(
+				graph, file_index, tree, description, foreign_paths[foreign_count:],
+			)
+			if path_error != .None {return {}, path_error}
+			foreign_count += resolved
 			for node, node_index in nodes {
 				if node.kind != .Import_Declaration || node.parent != 1 {continue}
 				import_index := -1
@@ -325,6 +339,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
+		foreign_import_paths = foreign_paths[:foreign_count],
 		options = graph.options, source_location_policy = location,
 		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
 	})

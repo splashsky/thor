@@ -135,7 +135,8 @@ The test probe can receive explicit selected-reference atomic-enum evidence;
 without it the intrinsic package does not claim that nominal enum is present.
 The opt-in development test also builds owned retained trees in dependency/file
 order and calls `semantic.retained_check_program` with the selected graph's
-snapshots, literal readers, target and options. For conditional selection it
+snapshots, literal readers, target, options and provenance-checked resolved
+foreign paths. Unresolved paths remain absent and fail closed. For conditional selection it
 attests graph provenance only for a complete, unstopped, finding-free graph
 whose packages are loaded and whose selected sources, direct import records,
 names and targets are authenticated by the adapter and retained collection.
