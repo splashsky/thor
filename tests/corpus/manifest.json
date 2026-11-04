@@ -60564,6 +60564,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_call_named_partial",
+      "category": "call_checking",
+      "path": "cases/m3expr_call_named_partial",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Parameter 'a' of type 'int' is missing in procedure call"
+    },
+    {
       "id": "m3expr_call_partial",
       "category": "call_checking",
       "path": "cases/m3expr_call_partial",

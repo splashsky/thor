@@ -2128,11 +2128,11 @@ asserted type when the operand spelling can be rendered by
 `retained_simple_expression_text`. These findings require a diagnostic sink;
 valid assertions remain uncovered because this seam does not represent
 type-information or runtime-helper retention.
-For a supported fixed procedure call whose provided positional values
-match an initial parameter prefix, an available diagnostic sink receives the
+For a supported fixed procedure call whose provided positional and named values
+bind distinct parameters with matching types, an available diagnostic sink receives the
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
-when their element types match the corresponding parameters. All parameter and
+when their element types match the corresponding positional parameters. All parameter and
 result types must be proven, and defaults and unsupported parameter modifiers
 remain uncovered. With no sink this case remains uncovered.
 A fixed non-polymorphic procedure with no parameter defaults and too many

@@ -14,6 +14,33 @@ retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int)
 }
 
 @(private="package")
+retained_named_call_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (string, syntax.Node_ID, Error) {
+	name_id, name_error := syntax.first_child(input.tree, id)
+	if name_error != .None || name_id == 0 {return "", 0, .Invalid_Value}
+	operator_id, operator_error := syntax.next_sibling(input.tree, name_id)
+	if operator_error != .None || operator_id == 0 {return "", 0, .Invalid_Value}
+	value_id, value_error := syntax.next_sibling(input.tree, operator_id)
+	if value_error != .None || value_id == 0 {return "", 0, .Invalid_Value}
+	after_value, after_error := syntax.next_sibling(input.tree, value_id)
+	name_node, name_node_error := syntax.node(input.tree, name_id)
+	operator, operator_node_error := syntax.node(input.tree, operator_id)
+	view, view_error := source.view(input.snapshot)
+	if after_error != .None || after_value != 0 || name_node_error != .None ||
+	   operator_node_error != .None || view_error != .None {return "", 0, .Invalid_Value}
+	if name_node.kind != .Identifier_Expression || operator.kind != .Operator ||
+	   u64(operator.tokens.end) != u64(operator.tokens.start) + 1 ||
+	   name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
+	   name_node.span.end > u64(len(view.text)) {
+		return "", 0, .Uncovered_Construct
+	}
+	token, token_error := syntax.token(input.tree, operator.tokens.start)
+	if token_error != .None || token.span != operator.span || token.kind != .Assign {
+		return "", 0, .Invalid_Value
+	}
+	return view.text[int(name_node.span.start):int(name_node.span.end)], value_id, .None
+}
+
+@(private="package")
 retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -213,8 +240,6 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if prepared == nil {return {}, .Allocation_Failed}
 	}
 	defer if prepared != nil {delete(prepared, input.scratch)}
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None {return {}, .Invalid_Value}
 	parameter := 0
 	named := false
 	for i in 0..<count {
@@ -224,28 +249,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		param_symbol: Symbol_ID
 		if arg_node.kind == .Named_Argument {
 			named = true
-			name_id, name_error := syntax.first_child(input.tree, argument)
-			if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
-			operator_id, operator_error := syntax.next_sibling(input.tree, name_id)
-			if operator_error != .None || operator_id == 0 {return {}, .Invalid_Value}
-			value_node, argument_error = syntax.next_sibling(input.tree, operator_id)
-			if argument_error != .None || value_node == 0 {return {}, .Invalid_Value}
-			after_value, after_value_error := syntax.next_sibling(input.tree, value_node)
-			name_node, name_node_error := syntax.node(input.tree, name_id)
-			operator, operator_node_error := syntax.node(input.tree, operator_id)
-			if after_value_error != .None || after_value != 0 || name_node_error != .None || operator_node_error != .None {
-				return {}, .Invalid_Value
-			}
-			if name_node.kind != .Identifier_Expression || operator.kind != .Operator ||
-			   u64(operator.tokens.end) != u64(operator.tokens.start) + 1 ||
-			   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
-				return retained_expr_uncovered(input, report)
-			}
-			token, token_error := syntax.token(input.tree, operator.tokens.start)
-			if token_error != .None || token.span != operator.span || token.kind != .Assign {
-				return {}, .Invalid_Value
-			}
-			name := view.text[int(name_node.span.start):int(name_node.span.end)]
+			name, named_value, name_error := retained_named_call_argument(input, argument)
+			if name_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+			if name_error != .None {return {}, name_error}
+			value_node = named_value
 			if name == "_" {return retained_expr_uncovered(input, report)}
 			for symbol, index in artifact.symbols {
 				if symbol.scope == info.params && member_name(artifact, symbol) == name {
