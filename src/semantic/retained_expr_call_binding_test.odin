@@ -6,19 +6,22 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_call_named_binding and m3expr_variadic_named_binding.
+// Reference: m3expr_call_named_binding, m3expr_variadic_named_binding, and
+// m3expr_c_vararg_named_binding.
 @(test)
 retained_wrapped_named_call_reports_duplicate :: proc(t: ^testing.T) {
-	for example in ([?]struct {variadic, unknown, missing: bool}{
-		{false, false, false}, {true, false, false}, {true, true, false},
-		{true, false, true}, {true, true, true},
+	for example in ([?]struct {variadic, unknown, missing, c_vararg: bool}{
+		{false, false, false, false}, {true, false, false, false}, {true, true, false, false},
+		{true, false, true, false}, {true, true, true, false},
+		{true, false, false, true}, {true, true, false, true},
+		{true, false, true, true}, {true, true, true, true},
 	}) {
-		retained_named_binding_example(t, example.variadic, example.unknown, example.missing)
+		retained_named_binding_example(t, example.variadic, example.unknown, example.missing, example.c_vararg)
 	}
 }
 
 @(private="package")
-retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing: bool) {
+retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing, c_vararg: bool) {
 	f: Retained_Builtin_Test
 	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 	defer retained_builtin_test_destroy(&f)
@@ -68,7 +71,7 @@ retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing
 	testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
 	index := -1
 	if variadic {index = 1 if missing else 0}
-	procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", index)
+	procedure, _ := retained_proc_type(f.artifact, params, results, "cdecl" if c_vararg else "contextless", index, c_vararg)
 	data := (^Retained_Checker_Data)(f.checker)
 	_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
 	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = argument_type})

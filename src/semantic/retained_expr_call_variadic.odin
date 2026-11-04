@@ -59,7 +59,6 @@ retained_variadic_call :: proc(
 		if next_error != .None {return {}, .Invalid_Value}
 		named := arg_node.kind == .Named_Argument
 		spread := arg_node.kind == .Spread_Argument
-		if c_vararg && named {return retained_expr_uncovered(input, report)}
 		value_id, slot := current, at
 		name := ""
 		if named {
