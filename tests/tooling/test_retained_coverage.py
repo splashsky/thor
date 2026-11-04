@@ -26,7 +26,7 @@ class RetainedCoverageTests(unittest.TestCase):
             raise retained_coverage.subprocess.TimeoutExpired(args[0], 1)
 
         with patch.dict(os.environ, {"THOR_M3_INTRINSICS_PROFILE": "11"}), \
-             patch.object(retained_coverage.subprocess, "run", side_effect=timeout):
+             patch.object(retained_coverage, "measured_probe", side_effect=timeout):
             for profile in (None, "01"):
                 retained_coverage.evaluate(
                     case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),

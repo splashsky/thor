@@ -106,7 +106,7 @@ retained_program_inventories_foreign_imports_in_selected_branches :: proc(t: ^te
 		options = {no_entry_point = true}, scratch = context.allocator, foreign_import_paths = paths[:],
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 }
 
 @(test)
