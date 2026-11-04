@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_implicit_composite",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_implicit_composite",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_byte_swap_simd_float",
       "category": "call_checking",
       "path": "cases/m3builtin_byte_swap_simd_float",

@@ -23,6 +23,10 @@ retained_composite_type_supported :: proc(artifact: Artifact, type: Type_ID) -> 
 		if base_error != .None {return false, base_error}
 		info, info_error := type_info(artifact, base)
 		if info_error != .None {return false, info_error}
+		if info.kind == .Enum {
+			path: [65]Type_ID
+			return retained_type_proven(data, current, &path, 0), .None
+		}
 		if info.kind != .Array || info.count == 0 || info.elem_a == 0 {return false, .None}
 		current = info.elem_a
 	}

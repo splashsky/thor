@@ -2672,7 +2672,8 @@ be rendered; named types, aliases, pointers, other basic types, unrenderable
 expressions and missing sinks fail closed.
 
 Fixed-array composite literals with an explicit or contextual type, scalar
-basic element type (or a chain of nonempty arrays of such elements), and exactly
+basic element type or a complete proven enum (or a chain of nonempty arrays of
+such elements), and exactly
 the required number of positional values are checked in source order. Each value receives the element hint and must have
 the identical element type after covered untyped conversion. If at least one
 element is nonconstant, the result is a runtime value of the array type with
