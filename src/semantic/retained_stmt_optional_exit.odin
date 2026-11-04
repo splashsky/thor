@@ -59,9 +59,14 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	if split_error != .None {return {}, split_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	class, class_error := retained_value_class(data.artifact, failure)
-	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
-	if class_error != .None {return {}, class_error}
-	if class != .Bool {return retained_expr_uncovered(input, report)}
+	if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+	boolean_failure := class_error == .None && class == .Bool
+	if !boolean_failure {
+		if node.kind != .Or_Return_Expression {return retained_expr_uncovered(input, report)}
+		valid, valid_error := retained_optional_failure_valid(data.artifact, failure)
+		if valid_error != .None {return {}, valid_error}
+		if !valid {return retained_expr_uncovered(input, report)}
+	}
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
@@ -102,13 +107,26 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		if last == 0 {return retained_expr_uncovered(input, report)}
 		last_class, last_error := retained_value_class(data.artifact, last)
 		if last_error != .None && last_error != .Invalid_Kind {return {}, last_error}
-		if last_error == .Invalid_Kind || last_class != .Bool {
+		if !boolean_failure || last_error == .Invalid_Kind || last_class != .Bool {
 			assignable, assign_error := retained_is_assignable_to(input, {mode = .Value, type = failure}, last, false)
 			if assign_error == .Invalid_Kind || assign_error == .Uncovered_Construct {
 				return retained_expr_uncovered(input, report)
 			}
 			if assign_error != .None {return {}, assign_error}
 			if !assignable {return retained_expr_uncovered(input, report)}
+			if input.retention_owner != 0 || input.options.no_rtti {
+				equal, equal_error := types_equal(data.artifact, failure, last)
+				if equal_error != .None {return {}, equal_error}
+				if !equal {
+					underlying, underlying_error := retained_underlying_type(data.artifact, last)
+					if underlying_error != .None {return {}, underlying_error}
+					info, info_error := type_info(data.artifact, underlying)
+					if info_error != .None {return {}, info_error}
+					if info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any {
+						return retained_expr_uncovered(input, report)
+					}
+				}
+			}
 		}
 		if count > 1 && !named {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}

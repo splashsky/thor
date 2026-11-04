@@ -64669,6 +64669,14 @@
       "diagnostic_contains": "Procedure calls that have an associated deferred procedure are not allowed on the right-hand side of 'or_else'"
     },
     {
+      "id": "m3expr_or_return_nilable",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_or_return_nilable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_conditional_direct_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_conditional_direct_calls",

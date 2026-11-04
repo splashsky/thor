@@ -17,6 +17,10 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 	}{
 		{.Bool, .Bool, true, false, false, false, false, .None, ""},
 		{.B32, .Bool, false, false, false, false, false, .None, ""},
+		{.Invalid, .Invalid, false, false, false, false, false, .None, ""},
+		{.Invalid, .Invalid, false, true, true, false, false, .None, ""},
+		{.Invalid, .Any, false, false, false, false, false, .None, ""},
+		{.Invalid, .Bool, false, false, false, false, false, .Uncovered_Construct, ""},
 		{.Bool, .B8, false, true, true, false, false, .None, ""},
 		{.Bool, .Any, true, false, false, false, false, .None, ""},
 		{.B32, .Any, false, true, true, false, false, .None, ""},
@@ -68,6 +72,10 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		params, _ := artifact_scope(artifact, scope, .Block)
 		results, _ := artifact_scope(artifact, scope, .Block)
 		result_type, _ := retained_typed_basic(artifact, example.result)
+		if example.result == .Invalid {
+			integer, _ := retained_typed_basic(artifact, .Int)
+			result_type, _ = artifact_pointer(artifact, integer)
+		}
 		if example.multiple {
 			integer, _ := retained_typed_basic(artifact, .Int)
 			name := "value" if example.named else ""
@@ -81,6 +89,10 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, signature_error, Error.None) ||
 		   !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
 		status, _ := retained_typed_basic(artifact, example.status)
+		if example.status == .Invalid {
+			integer, _ := retained_typed_basic(artifact, .Int)
+			status, _ = artifact_pointer(artifact, integer)
+		}
 		operand := Retained_Operand{mode = .Variable, type = status}
 		kind := Symbol_Kind.Variable
 		if example.untyped {
@@ -99,6 +111,11 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		testing.expect_value(t, check_retained_statement(input, &report), example.error)
+		if example.status == .Invalid && example.result == .Any {
+			input.options.no_rtti = true
+			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
+			input.options.no_rtti = false
+		}
 		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})

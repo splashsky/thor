@@ -5193,13 +5193,14 @@ error, and a deferred block hides targets outside it while retaining nested
 targets. Labeled and type-switch cases remain uncovered. A checked `or_break`
 records its resolved target in the call-scoped collector when one is active;
 it does not publish control-flow or lowering evidence.
-A boolean-status `or_return` statement also accepts a boolean final procedure
-result, allowing conversion among boolean types, and other final result types
-when the assignment predicate proves the conversion, including `any`. Multiple results must be named;
+A boolean- or nilable-status `or_return` statement accepts a final procedure
+result when the assignment predicate proves the conversion, including `any`.
+Boolean statuses also allow conversion among boolean types. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
+Boxing into `any` remains uncovered when retention or no-RTTI policy applies.
 The operand may be scalar or a checked two-value tuple; statement position
 discards its successful value. Other status types and result conversions remain uncovered.
-In a defer, these boolean-result forms report the defer error at the expression;
+In a defer, these status forms report the defer error at the expression;
 the missing-result error for void procedures and the unnamed-results error
 take precedence.
 A value produces the reference's
