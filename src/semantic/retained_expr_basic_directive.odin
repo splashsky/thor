@@ -31,7 +31,24 @@ retained_expr_basic_directive :: proc(input: Retained_Check_Input, report: ^Unco
 		return retained_source_location_directive(input, report, node, hash.span, spelling)
 	case "procedure":
 		return retained_procedure_directive(input, report, node, hash.span)
-	case "caller_location", "caller_expression", "branch_location", "location":
+	case "caller_expression":
+		parent := node.parent
+		for parent != 0 {
+			ancestor, ancestor_error := syntax.node(input.tree, parent)
+			if ancestor_error != .None {return {}, .Invalid_Value}
+			if ancestor.kind == .Parameter_Declaration {return retained_expr_uncovered(input, report)}
+			if ancestor.kind == .Procedure_Expression {break}
+			parent = ancestor.parent
+		}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		data := (^Retained_Checker_Data)(input.checker)
+		type, type_error := retained_typed_basic(data.artifact, .String)
+		if type_error != .None {return {}, type_error}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = hash.span,
+		                              message = "#caller_expression may only be used as a default argument parameter"}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+	case "caller_location", "branch_location", "location":
 		return retained_expr_uncovered(input, report)
 	case "assert", "defined", "config", "exists", "load", "load_hash", "load_directory", "load_or":
 		must_call = true

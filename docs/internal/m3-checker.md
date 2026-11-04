@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Standalone `#caller_expression` outside a parameter declaration reports the
+reference error and retains its string-typed value. Default-parameter contexts
+remain uncovered. Reference cases passed 2/2
+(`artifacts\corpus\20261104T104752Z-f618686e`).
+
 Outside a proven procedure, a false constant `#assert` now reports the
 reference message and returns the constant boolean when its argument spellings
 are representable on one line. Authenticated named top-level procedures add the

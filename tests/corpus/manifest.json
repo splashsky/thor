@@ -420,6 +420,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_caller_expression_bare",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_caller_expression_bare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#caller_expression may only be used as a default argument parameter",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
+      "id": "m3directive_caller_expression_bare_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_caller_expression_bare_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#caller_expression may only be used as a default argument parameter",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 16, "line": 2, "column": 7}
+    },
+    {
       "id": "m3directive_assert_procedure",
       "category": "checking_directives",
       "path": "cases/m3directive_assert_procedure",

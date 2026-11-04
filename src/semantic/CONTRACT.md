@@ -2566,6 +2566,9 @@ Standalone `#assert`, `#defined`, `#config`, `#exists`, `#load`, `#load_hash`,
 `#load_directory`, `#load_or`, and unknown basic directives record their
 reference error at the hash token and return an invalid operand. They allocate message scratch
 only for the call; a missing sink fails closed and recording failures propagate.
+Standalone `#caller_expression` outside a parameter declaration records its
+reference error at the hash and returns a string-typed value; parameter-default
+contexts and a missing sink fail closed.
 `Retained_Check_Input.source_location_policy` explicitly supplies the selected
 reference's source-location mode; its zero `Unknown` value never assumes a
 default. `source_location_files` borrows a mapping from snapshot file IDs to the
