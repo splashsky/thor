@@ -604,6 +604,9 @@ bit-set and other diagnostics remain uncovered.
 `simd_add` covers matching represented numeric vectors and scalar-operand
 diagnostics; scalar broadcasts, mismatches and other diagnostics remain
 uncovered.
+`simd_lanes_ne` covers matching boolean, integer and floating vectors, yielding
+unsigned masks sized from the injected target. Scalar broadcasts and
+unrepresented diagnostics remain uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
 `has_target_feature` folds constant strings only when the caller explicitly

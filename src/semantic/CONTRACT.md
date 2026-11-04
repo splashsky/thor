@@ -1355,6 +1355,11 @@ operands with the first type as the second's hint. Matching SIMD values with
 integer or floating elements return a value of the first type. Represented
 non-vector operands report the reference diagnostic at the offending argument;
 unrepresented conversions, mismatches and element diagnostics fail closed.
+The retained `simd_lanes_ne` intrinsic checks matching SIMD values with boolean,
+integer or floating elements and returns a SIMD value with the same lane count
+and unsigned elements of the same target byte width. Constructed mask types
+belong to the semantic artifact. Scalar broadcasts, mismatches, unsupported
+element widths and unrepresented diagnostics fail closed.
 The retained `unaligned_load` and `unaligned_store` intrinsics require an
 ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and
