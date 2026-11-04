@@ -124,7 +124,7 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 		count, error := semantic.retained_collect_when(input, declarations[:], &report)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, count, 0)
-		testing.expect_value(t, report.node_counts[int(syntax.Kind.When_Statement)], u64(1))
+		testing.expect_value(t, report.node_counts[int(syntax.Kind.Identifier_Expression)], u64(1))
 		_, selected_error := semantic.lookup_name(artifact, file, "selected")
 		testing.expect_value(t, selected_error, semantic.Error.Unresolved)
 	}

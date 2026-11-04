@@ -38,6 +38,9 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	if guard_error := retained_when_guard_lookup(input, name, report); guard_error != .None {
+		return {}, guard_error
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}

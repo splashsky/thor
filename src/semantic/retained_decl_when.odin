@@ -1,31 +1,203 @@
 package semantic
 
+import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_when_scope_independent :: proc(input: Retained_Check_Input, expression: syntax.Node_ID) -> (bool, Error) {
-	pending, allocation_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
-	if allocation_error != nil {return false, .Allocation_Failed}
-	defer delete(pending)
-	if append(&pending, expression) != 1 {return false, .Allocation_Failed}
-	for len(pending) > 0 {
-		current := pop(&pending)
-		node, node_error := syntax.node(input.tree, current)
-		if node_error != .None {return false, .Invalid_Value}
+retained_when_namespace_item :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (bool, Error) {
+	node, error := syntax.node(tree, id)
+	if error != .None {return false, .Invalid_Value}
+	parent := node.parent
+	for parent != 0 {
+		node, error = syntax.node(tree, parent)
+		if error != .None {return false, .Invalid_Value}
 		#partial switch node.kind {
-		case .Literal_Expression, .Operator, .Unary_Expression, .Binary_Expression, .Parenthesized_Expression:
+		case .File:
+			return true, .None
+		case .When_Statement, .Block_Statement, .Region, .Attributed_Declaration,
+		     .Foreign_Block_Declaration, .Foreign_Body_Region, .Foreign_Declaration_Block:
+			parent = node.parent
 		case:
 			return false, .None
 		}
-		child, child_error := syntax.first_child(input.tree, current)
-		if child_error != .None {return false, .Invalid_Value}
-		for child != 0 {
-			if append(&pending, child) != 1 {return false, .Allocation_Failed}
-			child, child_error = syntax.next_sibling(input.tree, child)
+	}
+	return false, .None
+}
+
+@(private="package", require_results)
+retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -> (bool, Error) {
+	if !input.conditional_sources_complete {return false, .None}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	scope := artifact.scopes[int(input.scope) - 1]
+	if scope.kind != .File || scope.parent == 0 {return false, .None}
+	pkg := scope.parent
+	if u64(pkg) > u64(len(artifact.scopes)) || artifact.scopes[int(pkg) - 1].kind != .Package {
+		return false, .Invalid_Scope
+	}
+	symbol, lookup_error := lookup_name(checker.artifact, input.scope, name)
+	if lookup_error == .Unresolved {return false, .None}
+	if lookup_error != .None {return false, lookup_error}
+	if _, universe_error := retained_universe_operand(input.checker, symbol); universe_error != .None {
+		if universe_error == .Unresolved {return false, .None}
+		return false, universe_error
+	}
+	for edge in artifact.usings {
+		if edge.scope == pkg || edge.scope == input.scope {return false, .None}
+	}
+	seen := make([]bool, len(artifact.symbols), input.scratch)
+	if len(seen) != len(artifact.symbols) {return false, .Allocation_Failed}
+	defer delete(seen, input.scratch)
+	state := Retained_Package_Binding_Check{input, artifact, pkg, seen}
+	current_seen := false
+	file_count := 0
+	for file, index in input.declaration_files {
+		if file.scope == 0 || u64(file.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		file_scope := artifact.scopes[int(file.scope) - 1]
+		if file_scope.kind != .File || file_scope.parent != pkg {continue}
+		for earlier in input.declaration_files[:index] {
+			if earlier.scope == file.scope || earlier.file == file.file {return false, .None}
+		}
+		view, view_error := source.view(file.snapshot)
+		root, root_error := syntax.node(file.tree, 1)
+		if view_error != .None || root_error != .None || view.file != file.file ||
+		   root.kind != .File || root.span != (source.Span{view.file, 0, u64(len(view.text))}) {
+			return false, .Invalid_Value
+		}
+		if file.scope == input.scope {
+			if file.snapshot != input.snapshot || file.tree != input.tree {return false, .None}
+			current_seen = true
+		}
+		file_count += 1
+		pending, allocation_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
+		if allocation_error != nil {return false, .Allocation_Failed}
+		defer delete(pending)
+		if append(&pending, syntax.Node_ID(1)) != 1 {return false, .Allocation_Failed}
+		for len(pending) != 0 {
+			id := pop(&pending)
+			node, node_error := syntax.node(file.tree, id)
+			if node_error != .None {return false, .Invalid_Value}
+			if node.parent != 0 {
+				parent, parent_error := syntax.node(file.tree, node.parent)
+				if parent_error != .None {return false, .Invalid_Value}
+				if parent.kind == .File || parent.kind == .Block_Statement || parent.kind == .Foreign_Declaration_Block {
+					namespace, namespace_error := retained_when_namespace_item(file.tree, id)
+					if namespace_error != .None {return false, namespace_error}
+					if namespace {
+						#partial switch node.kind {
+						case .File_Tag, .Package_Clause, .Empty_Statement, .Expression_Statement,
+						     .Value_Declaration, .Foreign_Value_Declaration, .When_Statement,
+						     .Import_Declaration, .Foreign_Import_Declaration, .Foreign_Block_Declaration:
+						case .Attributed_Declaration:
+							attributes, attribute_error := syntax.first_child(file.tree, id)
+							if attribute_error != .None || attributes == 0 {return false, .Invalid_Value}
+							inner, inner_error := syntax.next_sibling(file.tree, attributes)
+							if inner_error != .None || inner == 0 {return false, .Invalid_Value}
+							inner_node, inner_node_error := syntax.node(file.tree, inner)
+							next, next_error := syntax.next_sibling(file.tree, inner)
+							if inner_node_error != .None || next_error != .None {return false, .Invalid_Value}
+							if next != 0 {return false, .Invalid_Value}
+							#partial switch inner_node.kind {
+							case .Value_Declaration, .Foreign_Value_Declaration, .Import_Declaration,
+							     .Foreign_Import_Declaration, .Foreign_Block_Declaration, .Region:
+							case:
+								return false, .None
+							}
+						case .Region:
+						case:
+							return false, .None
+						}
+					}
+				}
+			}
+			if node.kind == .Region {
+				region_namespace, region_error := retained_when_namespace_item(file.tree, id)
+				if region_error != .None {return false, region_error}
+				if region_namespace {
+					inner, inner_error := syntax.first_child(file.tree, id)
+					if inner_error != .None || inner == 0 {return false, .Invalid_Value}
+					inner_node, inner_node_error := syntax.node(file.tree, inner)
+					next, next_error := syntax.next_sibling(file.tree, inner)
+					if inner_node_error != .None || next_error != .None {return false, .Invalid_Value}
+					if next != 0 || (inner_node.kind != .Foreign_Import_Declaration &&
+					   inner_node.kind != .Foreign_Block_Declaration) {return false, .None}
+				}
+			}
+			if node.kind == .Using_Statement || node.kind == .Value_Declaration ||
+			   node.kind == .Foreign_Value_Declaration || node.kind == .Import_Declaration ||
+			   node.kind == .Foreign_Import_Declaration {
+				namespace, namespace_error := retained_when_namespace_item(file.tree, id)
+				if namespace_error != .None {return false, namespace_error}
+				if namespace {
+					if node.kind == .Using_Statement {return false, .None}
+					if node.kind == .Value_Declaration || node.kind == .Foreign_Value_Declaration {
+						part, part_error := syntax.first_child(file.tree, id)
+						if part_error != .None {return false, .Invalid_Value}
+						for part != 0 {
+							item, item_error := syntax.node(file.tree, part)
+							if item_error != .None {return false, .Invalid_Value}
+							if node.kind == .Value_Declaration && item.kind == .Operator {return false, .None}
+							if item.kind == .Name {
+								if item.span.end < item.span.start || item.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+								if view.text[int(item.span.start):int(item.span.end)] == name {return false, .None}
+							}
+							if item.kind == .Name_List {
+								member, member_error := syntax.first_child(file.tree, part)
+								if member_error != .None {return false, .Invalid_Value}
+								for member != 0 {
+									entry, entry_error := syntax.node(file.tree, member)
+									if entry_error != .None || entry.kind != .Name ||
+									   entry.span.end < entry.span.start || entry.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+									if view.text[int(entry.span.start):int(entry.span.end)] == name {return false, .None}
+									member, member_error = syntax.next_sibling(file.tree, member)
+									if member_error != .None {return false, .Invalid_Value}
+								}
+							}
+							part, part_error = syntax.next_sibling(file.tree, part)
+							if part_error != .None {return false, .Invalid_Value}
+						}
+					}
+					if node.kind == .Foreign_Import_Declaration {
+						_, _, foreign_name, _, matched, foreign_error := retained_foreign_import(file.tree, id, view.text, input.foreign_import_paths)
+						if foreign_error != .None {return false, foreign_error}
+						if !matched || foreign_name == name {return false, .None}
+					}
+					if node.kind == .Import_Declaration && file.scope == input.scope {
+						if node.parent != 1 {
+							parent, parent_error := syntax.node(file.tree, node.parent)
+							if parent_error != .None {return false, .Invalid_Value}
+							if parent.kind != .Attributed_Declaration || parent.parent != 1 {return false, .None}
+						}
+						marked, mark_error := retained_scope_mark_import(&state, file, id)
+						if mark_error != .None || !marked {return false, mark_error}
+					}
+				}
+			}
+			child, child_error := syntax.first_child(file.tree, id)
 			if child_error != .None {return false, .Invalid_Value}
+			for child != 0 {
+				if append(&pending, child) != 1 {return false, .Allocation_Failed}
+				child, child_error = syntax.next_sibling(file.tree, child)
+				if child_error != .None {return false, .Invalid_Value}
+			}
 		}
 	}
-	return true, .None
+	if !current_seen || file_count == 0 {return false, .None}
+	actual_files := 0
+	for entry in artifact.scopes {
+		if entry.kind == .File && entry.parent == pkg {actual_files += 1}
+	}
+	return actual_files == file_count, .None
+}
+
+@(private="package", require_results)
+retained_when_guard_lookup :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> Error {
+	if !input.conditional_lookup_guard {return .None}
+	proven, error := retained_when_universe_name(input, name)
+	if error != .None {return error}
+	if !proven {return retained_uncovered_node(input, report)}
+	return .None
 }
 
 @(private="package", require_results)
@@ -78,11 +250,9 @@ retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		next, next_error = syntax.next_sibling(input.tree, expression)
 		if next_error != .None || next != 0 {return 0, .Invalid_Value}
 	}
-	independent, independent_error := retained_when_scope_independent(input, expression)
-	if independent_error != .None {return 0, independent_error}
-	if !independent {return 0, retained_uncovered_node(input, report)}
 	condition_input := input
 	condition_input.node, condition_input.expected_type = expression, 0
+	condition_input.conditional_lookup_guard = true
 	operand, check_error := check_retained_expression(condition_input, report)
 	if check_error != .None {return 0, check_error}
 	if operand.mode != .Constant {return 0, retained_uncovered_node(input, report)}

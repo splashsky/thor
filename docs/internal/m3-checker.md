@@ -577,6 +577,16 @@ tests and `tools\check.py` passed. A fresh distinct old-driver candidate
 failed the comparison; raw evidence is
 `artifacts\corpus\20261104T054434Z-86504e43`.
 
+Global `when` evaluation now checks expressions normally and guards actual
+lookups against shadowing declarations in all attested selected package
+sources. Only universe entities can currently satisfy this guard; it does not
+establish general package/file or lexical scope completeness. Config keys are
+data rather than lookups, and bare and parenthesized forms share the same
+checking path. Reference cases `m3decl_when_universe_binding` and
+`m3decl_when_shadow_cycle`, focused tests and `tools\check.py` passed. A
+distinct old-driver candidate failed both comparisons; raw evidence is
+`artifacts\corpus\20261104T060057Z-1bf1d3d9`.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

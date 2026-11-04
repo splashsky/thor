@@ -208,6 +208,8 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 						checker = state.input.checker, scope = file.scope, tree = file.tree, snapshot = file.snapshot,
 						node = item, description = state.input.description, options = state.input.options,
 						scratch = state.input.scratch, text_reader = file.text_reader, number_reader = file.number_reader,
+						declaration_files = state.input.declaration_files, foreign_import_paths = state.input.foreign_import_paths,
+						conditional_sources_complete = state.input.conditional_sources_complete,
 					}
 					report: Uncovered_Report
 					selected, error := retained_when_branch(input, &report)

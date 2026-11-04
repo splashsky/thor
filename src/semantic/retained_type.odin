@@ -312,6 +312,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				return 0, .Invalid_Value
 			}
 			name := view.text[int(node.span.start):int(node.span.end)]
+			guard_input := input
+			guard_input.node = current
+			if guard_error := retained_when_guard_lookup(guard_input, name, report); guard_error != .None {
+				return 0, guard_error
+			}
 			symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
 			if lookup_error != .None && lookup_error != .Unresolved {return 0, lookup_error}
 			if lookup_error == .None {

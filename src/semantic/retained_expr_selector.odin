@@ -45,6 +45,9 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		}
 	}
 	base_name := view.text[int(base.span.start):int(base.span.end)]
+	if guard_error := retained_when_guard_lookup(input, base_name, report); guard_error != .None {
+		return {}, guard_error
+	}
 	import_symbol, lookup_error := lookup_name(data.artifact, input.scope, base_name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if lookup_error != .None {return {}, lookup_error}

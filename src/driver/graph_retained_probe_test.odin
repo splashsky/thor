@@ -641,6 +641,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			description = description, options = graph.options, scratch = allocator,
 			diagnostics = diagnostics, declaration_files = contexts[:context_count],
 			foreign_import_paths = foreign_paths[:foreign_path_count],
+			conditional_sources_complete = true,
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 		}
@@ -689,6 +690,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				snapshot = file.unit.snapshot, description = description, options = graph.options,
 				scratch = allocator, declaration_files = contexts[:context_count],
 				foreign_import_paths = foreign_paths[:foreign_path_count],
+				conditional_sources_complete = true,
 			}
 			proven, proof_error := semantic.retained_package_bindings_complete(input)
 			if proof_error != .None {return result, proof_error}

@@ -24,6 +24,9 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 			return retained_uncovered_node(input, report)
 		}
 		name := view.text[int(type_node.span.start):int(type_node.span.end)]
+		guard_input := input
+		guard_input.node = info.type_node
+		if guard_error := retained_when_guard_lookup(guard_input, name, report); guard_error != .None {return guard_error}
 		symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
 		if lookup_error == .Unresolved {return retained_uncovered_node(input, report)}
 		if lookup_error != .None {return lookup_error}

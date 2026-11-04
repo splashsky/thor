@@ -325,8 +325,9 @@ defaults. For implicit foreign imports `input.foreign_import_paths` must contain
 the same authoritative facts as collection, with unchanged source, graph and
 target provenance. Missing facts fail closed; this call cannot authenticate
 the graph producer or detect a changed path with the same derived name.
-Import attributes remain unchecked. It visits only justified literal/scope-independent
-`when` branches. It rejects missing or extra package/file symbols, duplicate
+Import attributes remain unchecked. It visits only `when` branches whose
+conditions are checked and whose actual lookups pass the conditional guard
+described below. It rejects missing or extra package/file symbols, duplicate
 file contexts, `using` edges, conditional imports and unsupported binding
 forms. Its `false, None` means evidence is insufficient, not that a program is
 invalid; invalid handles, resource failures and other errors are returned
@@ -348,7 +349,7 @@ Neither this enumeration result nor lexical evidence alone establishes absence.
 
 The call borrows inputs for its duration and performs no I/O. It uses scratch
 storage proportional to artifact symbols and selected nesting, and its
-scope-independent conditional evaluation can append checker-owned exact
+conditional evaluation can append checker-owned exact
 values and artifact-owned types; these remain owned by their original owners.
 It is deterministic for equal ordered inputs and artifact state. Cancellation
 is between calls. It scans artifact symbols while matching names, so callers
@@ -421,13 +422,30 @@ findings; a subsequent call without a sink is uncovered. Attributed integer
 overflow is uncovered rather than omitting or misordering attribute findings.
 Declaration cycles involving attributes are also uncovered for that reason.
 
-`retained_collect_when` checks one file-scope `when` node. It evaluates only
-scope-independent conditions consisting of literals, operators, unary or
-binary expressions, and parentheses as constant booleans without a contextual
-type. Conditions containing identifiers, selectors, directives or other
-constructs remain uncovered, even if a current lookup finds a binding: global
-conditional declarations can change that lookup and require graph-wide
-resolution. It collects only the selected block. Within each selected block it collects and registers immediate
+`retained_collect_when` checks one file-scope `when` node by checking its
+condition as a constant boolean without a contextual type. Its condition
+evaluation enables `Retained_Check_Input.conditional_lookup_guard`; callers
+otherwise leave this implementation field false. The guard applies at actual
+identifier, selector-base and type-name lookups, not to the written shape of
+an expression; directive keys that are data are not lookups. Each guarded lookup
+currently succeeds only for an unshadowed universe entity, with evidence that
+no source declaration, implicit foreign binding, unbound file import or
+namespace `using` can shadow it. Other bindings and insufficient evidence are
+uncovered. It does not diagnose an absent name or prove a complete scope.
+
+To establish this evidence the caller sets
+`Retained_Check_Input.conditional_sources_complete` only after loading the
+complete selected graph and collecting all unconditional bindings and imports,
+including authoritative implicit names and targets. `declaration_files`
+contains every selected file, its clean complete tree and snapshot, and its
+corresponding artifact file scope. Foreign path facts, target and graph
+provenance match collection. The selected graph, sources, scopes, imports and
+bindings remain immutable throughout each check. Incomplete or duplicate
+contexts, missing path/import evidence, unhandled namespace syntax, and
+potentially shadowing declarations fail closed. The guard overapproximates
+potential conditional declarations, including inactive branches, and does not
+solve interdependent conditions; a false result is not a language diagnostic.
+Only the selected block is collected. Within each selected block it collects and registers immediate
 constants and syntactic procedure declarations before evaluating nested `when`
 nodes, in source order; `else when` is checked only when reached. It returns
 the collected-declaration count and fills the supplied slice in that order.
