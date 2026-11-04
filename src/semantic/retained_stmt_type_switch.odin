@@ -106,6 +106,8 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	cases := make([dynamic]Retained_Type_Switch_Case, 0, 0, input.scratch)
 	defer delete(cases)
+	duplicates := make([dynamic]struct {clause, value: syntax.Node_ID}, 0, 0, input.scratch)
+	defer delete(duplicates)
 	have_default := false
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
@@ -133,9 +135,9 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 				}
 				if match < 0 {return retained_uncovered_node(nested, report)}
 				if variants[match].seen {
-					if duplicate_error := retained_type_switch_duplicate(nested, report, clause, value); duplicate_error != .None {
-						return duplicate_error
-					}
+					if len(duplicates) == max(int) {return .Too_Large}
+					if reserve(&duplicates, len(duplicates) + 1) != nil {return .Allocation_Failed}
+					append(&duplicates, {clause, value})
 				} else {
 					variants[match].seen = true
 				}
@@ -158,6 +160,11 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 			if missing_error := retained_type_switch_missing(input, report, variants[:], missing); missing_error != .None {
 				return missing_error
 			}
+		}
+	}
+	for duplicate in duplicates {
+		if duplicate_error := retained_type_switch_duplicate(input, report, duplicate.clause, duplicate.value); duplicate_error != .None {
+			return duplicate_error
 		}
 	}
 	for entry in cases {

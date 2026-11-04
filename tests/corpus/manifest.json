@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_missing_duplicate_union_cases",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_missing_duplicate_union_cases",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unhandled switch case: bool"
+    },
+    {
       "id": "m3stmt_single_return_count",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_single_return_count",
