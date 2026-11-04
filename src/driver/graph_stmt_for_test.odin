@@ -48,3 +48,66 @@ retained_for_nonboolean_condition_reports_reference_diagnostic :: proc(t: ^testi
 	input.diagnostics = nil
 	testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
 }
+
+@(test)
+retained_for_fixed_array_binds_immutable_values_and_indices :: proc(t: ^testing.T) {
+	for example in ([?]struct {text: string, vet: bool, error: semantic.Error, element_count: u64}{
+		{"package p\niterate :: proc(values: [3]int) {for value, index in values {_, _ = value, index}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for _, index in values {_ = index}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for values in values {_ = values}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in values {for index in values {_, _ = value, index}}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value, value in values {_ = value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for &value in values {_ = value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value, index in values {value = index}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = &value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = value}}\n", true, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in 1 {_ = value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for start := 0; value in values {_, _ = start, value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in values {local := value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = value}; _ = value}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {#reverse for value in values {_ = value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {#unroll for value in values {_ = value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3][32768]i64) {for value in values {_ = value}}\n", false, .None, 32768},
+		{"package p\niterate :: proc(values: [3][32769]i64) {for value in values {_ = value}}\n", false, .None, 32769},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expectf(t, bundle.front_parsed != nil, "parse failed for %q", example.text) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		block := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Block_Statement {block = syntax.Node_ID(i + 1); break}
+		}
+		if !testing.expect(t, block != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		element, type_error := semantic.artifact_integer(artifact, true, 64)
+		if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+		if example.element_count != 0 {
+			element, type_error = semantic.artifact_array(artifact, element, example.element_count)
+			if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+		}
+		array, array_error := semantic.artifact_array(artifact, element, 3)
+		if !testing.expect_value(t, array_error, semantic.Error.None) {return}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, array, false, {})
+		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None)
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = block, snapshot = bundle.snapshot,
+			description = default_check_description(), scratch = context.allocator,
+		}
+		if example.vet {input.options.vet = {.Unused_Variables}}
+		report: semantic.Uncovered_Report
+		got := semantic.check_retained_statement(input, &report)
+		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
+	}
+}

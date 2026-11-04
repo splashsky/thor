@@ -496,9 +496,11 @@ partial diagnostic.
 `retained_register_lexical_operand` records a named variable symbol, its
 already assigned artifact-owned type, and its addressing mode in checker-owned
 storage. The symbol must belong to a procedure, block, or nested scope; mode
-is `Variable` for mutable locals and `Value` for ordinary input parameters.
+is `Variable` for mutable locals and `Value` for ordinary input parameters
+or immutable loop bindings.
 The caller must check a local's initializer before inserting and registering
-its symbol, and register parameters only in their actual procedure body.
+its symbol, register parameters only in their actual procedure body, and
+register loop bindings only after checking the iterable and before the body.
 Registration is idempotent for the same symbol, type and mode; conflicting
 registration fails. `retained_lexical_operand` requires the use scope and
 returns the binding only when ordinary scope lookup selects that exact symbol,
@@ -3167,6 +3169,12 @@ the reference diagnostic when a sink is present. More complex conditions and
 init/post headers remain uncovered, including comparisons that can produce
 loop-specific warnings. A control-statement body consisting solely of a local
 declaration remains uncovered because it needs the block's unused-name check.
+Range-for checks a fixed array named by an identifier and binds up to two
+non-addressable identifier or blank elements in the new loop scope, after
+checking the iterable and before checking the body. The element has the
+array element type and the index has the target `int` type. Vet/style
+options, file tags, initializers, addressed bindings, other iterable forms,
+and range-specific diagnostics remain uncovered.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure

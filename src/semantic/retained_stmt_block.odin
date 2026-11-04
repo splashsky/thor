@@ -108,7 +108,7 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		   node.kind != .Expression_Statement && node.kind != .If_Statement &&
 		   node.kind != .Assignment_Statement && node.kind != .Return_Statement &&
 		   node.kind != .Local_Declaration && node.kind != .Defer_Statement &&
-		   node.kind != .For_Statement {
+		   node.kind != .For_Statement && node.kind != .Range_For_Statement {
 			uncovered := input
 			uncovered.node = current
 			return retained_uncovered_node(uncovered, report)

@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_array_large",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_array_large",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-warnings-as-errors"]
+    },
+    {
+      "id": "m3stmt_for_array",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_local_tuple_assignment",
       "category": "checker_statements",
       "path": "cases/m3stmt_local_tuple_assignment",

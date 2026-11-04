@@ -1,3 +1,102 @@
 package semantic
+
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {return retained_uncovered_node(input, report)}
+retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	known, known_error := retained_block_local_options_known(input)
+	if known_error != .None {return known_error}
+	if !known {return retained_uncovered_node(input, report)}
+	operator, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	op_node, op_node_error := syntax.node(input.tree, operator)
+	if op_node_error != .None || op_node.kind != .Operator ||
+	   u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {return .Invalid_Value}
+	op_token, op_token_error := syntax.token(input.tree, op_node.tokens.start)
+	if op_token_error != .None || op_token.kind != .Kw_For {return .Invalid_Value}
+	iteration, iteration_error := syntax.next_sibling(input.tree, operator)
+	if iteration_error != .None || iteration == 0 {return .Invalid_Value}
+	iteration_node, iteration_node_error := syntax.node(input.tree, iteration)
+	if iteration_node_error != .None {return .Invalid_Value}
+	if iteration_node.kind != .Iteration_Clause {return retained_uncovered_node(input, report)}
+	body, body_error := syntax.next_sibling(input.tree, iteration)
+	if body_error != .None || body == 0 {return .Invalid_Value}
+	body_node, body_node_error := syntax.node(input.tree, body)
+	if body_node_error != .None {return .Invalid_Value}
+	if body_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	next, next_error := syntax.next_sibling(input.tree, body)
+	if next_error != .None || next != 0 {return .Invalid_Value}
+	bindings, bindings_error := syntax.first_child(input.tree, iteration)
+	if bindings_error != .None || bindings == 0 {return .Invalid_Value}
+	bindings_node, bindings_node_error := syntax.node(input.tree, bindings)
+	if bindings_node_error != .None {return .Invalid_Value}
+	if bindings_node.kind != .Expression_List {return retained_uncovered_node(input, report)}
+	in_operator, in_error := syntax.next_sibling(input.tree, bindings)
+	if in_error != .None || in_operator == 0 {return .Invalid_Value}
+	in_node, in_node_error := syntax.node(input.tree, in_operator)
+	if in_node_error != .None || in_node.kind != .Operator ||
+	   u64(in_node.tokens.end) != u64(in_node.tokens.start) + 1 {return .Invalid_Value}
+	in_token, in_token_error := syntax.token(input.tree, in_node.tokens.start)
+	if in_token_error != .None || in_token.kind != .Kw_In {return .Invalid_Value}
+	expression, expression_error := syntax.next_sibling(input.tree, in_operator)
+	if expression_error != .None || expression == 0 {return .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, expression)
+	if next_error != .None || next != 0 {return .Invalid_Value}
+	expression_node, expression_node_error := syntax.node(input.tree, expression)
+	if expression_node_error != .None {return .Invalid_Value}
+	if expression_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	names: [2]string
+	spans: [2]source.Span
+	count := 0
+	for name, name_error := syntax.first_child(input.tree, bindings); name != 0; {
+		if name_error != .None {return .Invalid_Value}
+		if count == len(names) {return retained_uncovered_node(input, report)}
+		node, node_error := syntax.node(input.tree, name)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind != .Identifier_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+			return retained_uncovered_node(input, report)
+		}
+		token, token_error := syntax.token(input.tree, node.tokens.start)
+		if token_error != .None || token.span != node.span {return .Invalid_Value}
+		if token.kind != .Identifier {return retained_uncovered_node(input, report)}
+		if node.span.end < node.span.start || node.span.end > u64(len(view.text)) {return .Invalid_Value}
+		names[count] = view.text[int(node.span.start):int(node.span.end)]
+		spans[count] = node.span
+		if names[count] == "" {return .Invalid_Value}
+		if count > 0 && names[count] != "_" && names[count] == names[0] {
+			return retained_uncovered_node(input, report)
+		}
+		count += 1
+		name, name_error = syntax.next_sibling(input.tree, name)
+	}
+	if count == 0 {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	nested := input
+	nested.scope, nested.node, nested.expected_type = scope, expression, 0
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode != .Value && operand.mode != .Variable {return retained_uncovered_node(nested, report)}
+	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	if base_error != .None {return base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return info_error}
+	if info.kind != .Array || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+	index, index_error := retained_typed_basic(data.artifact, .Int)
+	if index_error != .None {return index_error}
+	types := [2]Type_ID{info.elem_a, index}
+	for i in 0..<count {
+		if names[i] == "_" {continue}
+		symbol, symbol_error := artifact_symbol(data.artifact, names[i], scope, .Variable, types[i], false, spans[i])
+		if symbol_error != .None {return symbol_error}
+		if register_error := retained_register_lexical_operand(input.checker, symbol, .Value); register_error != .None {
+			return register_error
+		}
+	}
+	nested.node = body
+	return check_retained_statement(nested, report)
+}
