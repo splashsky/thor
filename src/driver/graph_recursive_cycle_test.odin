@@ -51,8 +51,8 @@ retained_recursive_struct_cycle_diagnostics :: proc(t: ^testing.T) {
 		testing.expect_value(t, short_sink.message_count, 0)
 		testing.expect_value(t, short_sink.text_count, 0)
 		testing.expect_value(t, short_sink.error_count, 0)
-		messages: [4]diagnostic.Message
-		storage: [512]u8
+		messages: [10]diagnostic.Message
+		storage: [1024]u8
 		limited := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = 1}
 		input.diagnostics = &limited
 		_, limit_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
@@ -65,18 +65,23 @@ retained_recursive_struct_cycle_diagnostics :: proc(t: ^testing.T) {
 		operand, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
 		if testing.expect_value(t, error, semantic.Error.None) {
 			testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Invalid)
-			count := 2 if example.second == 0 else 3
+			count := 5 if example.second == 0 else 10
 			if testing.expect_value(t, sink.message_count, count) {
-				head := "Illegal declaration cycle of `Node`" if example.second == 0 else "\tNode refers to"
-				testing.expect_value(t, messages[0].message, head)
-				testing.expect_value(t, messages[0].primary.start, u64(10))
-				testing.expect_value(t, messages[0].primary.end, u64(10))
 				for offset, i in ([?]u64{example.first, example.second}) {
 					if offset == 0 {continue}
-					testing.expect_value(t, messages[i + 1].message, "'Node' is not a type")
-					testing.expect_value(t, messages[i + 1].primary.start, offset)
-					testing.expect_value(t, messages[i + 1].primary.end, offset + 4)
-					testing.expect_value(t, messages[i + 1].severity, diagnostic.Severity.Error)
+					at := i * 5
+					testing.expect_value(t, messages[at].message, "Illegal declaration cycle of `Node`")
+					testing.expect_value(t, messages[at + 1].message, "\tNode refers to")
+					testing.expect_value(t, messages[at + 2].message, "\tNode refers to")
+					testing.expect_value(t, messages[at + 3].message, "\tNode")
+					for message in messages[at:at + 4] {
+						testing.expect_value(t, message.primary.start, u64(10))
+						testing.expect_value(t, message.primary.end, u64(10))
+					}
+					testing.expect_value(t, messages[at + 4].message, "'Node' is not a type")
+					testing.expect_value(t, messages[at + 4].primary.start, offset)
+					testing.expect_value(t, messages[at + 4].primary.end, offset + 4)
+					testing.expect_value(t, messages[at + 4].severity, diagnostic.Severity.Error)
 				}
 			}
 			again, again_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)

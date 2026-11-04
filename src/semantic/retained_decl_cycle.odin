@@ -102,24 +102,23 @@ retained_type_cycle_emit :: proc(input: Retained_Check_Input, head: int, report:
 			if overlap {break}
 		}
 		if !overlap {continue}
-		if len(cycle.path) != len(path) {return {}, retained_uncovered_node(input, report)}
-		for index, j in cycle.path {
-			if index != path[j] {return {}, retained_uncovered_node(input, report)}
-		}
+		if cycle.path[0] != head {return {}, retained_uncovered_node(input, report)}
 	}
-	cycle := data.type_cycles[first]
-	for index in cycle.path {
-		if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
-		entry := data.declarations[index]
-		if entry.state != .Resolving && entry.state != .Constructed {return {}, retained_uncovered_node(input, report)}
-		found := false
-		for file in input.declaration_files {
-			if file.file != entry.collected.file {continue}
-			if found {return {}, .Invalid_Value}
-			found = true
-			if _, node_error := syntax.node(file.tree, entry.value_node); node_error != .None {return {}, .Invalid_Value}
+	for cycle in data.type_cycles {
+		if len(cycle.path) == 0 || cycle.path[0] != head {continue}
+		for index in cycle.path {
+			if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+			entry := data.declarations[index]
+			if entry.state != .Resolving && entry.state != .Constructed {return {}, retained_uncovered_node(input, report)}
+			found := false
+			for file in input.declaration_files {
+				if file.file != entry.collected.file {continue}
+				if found {return {}, .Invalid_Value}
+				found = true
+				if _, node_error := syntax.node(file.tree, entry.value_node); node_error != .None {return {}, .Invalid_Value}
+			}
+			if !found {return {}, retained_uncovered_node(input, report)}
 		}
-		if !found {return {}, retained_uncovered_node(input, report)}
 	}
 	sink := input.diagnostics
 	message_count, label_count, note_count, text_count := sink.message_count, sink.label_count, sink.note_count, sink.text_count
@@ -129,39 +128,57 @@ retained_type_cycle_emit :: proc(input: Retained_Check_Input, head: int, report:
 		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
 		sink.error_count, sink.budget_stopped = error_count, budget_stopped
 	}
-	for index, i in cycle.path {
-		symbol := data.declarations[index].collected.symbol
-		name, name_error := symbol_name(data.artifact, symbol)
-		span, span_error := symbol_span(data.artifact, symbol)
-		if name_error != .None {return {}, name_error}
-		if span_error != .None {return {}, span_error}
-		span.end = span.start
-		prefix, suffix := "\t", " refers to"
-		if i == 0 {prefix, suffix = "Illegal declaration cycle of `", "`"}
-		error := retained_cycle_message(sink, input.scratch, span, prefix, name, suffix)
-		if error == .Diagnostic_Limit {complete = true}
-		if error != .None {return {}, error}
-	}
-	name, name_error := symbol_name(data.artifact, data.declarations[head].collected.symbol)
-	if name_error != .None {return {}, name_error}
 	for occurrence in data.type_cycles {
 		if len(occurrence.path) == 0 || occurrence.path[0] != head {continue}
-		error := retained_cycle_message(sink, input.scratch, occurrence.span, "'", name, "' is not a type")
+		error := retained_type_cycle_lines(input, occurrence.path, occurrence.span)
 		if error == .Diagnostic_Limit {complete = true}
 		if error != .None {return {}, error}
 	}
-	for index in cycle.path {
-		entry := data.declarations[index]
-		for file in input.declaration_files {
-			if file.file != entry.collected.file {continue}
-			node, _ := syntax.node(file.tree, entry.value_node)
-			data.declarations[index].operand = {mode = .Invalid, provenance = {entry.value_node, node.span}}
-			data.declarations[index].state = .Failed
-			break
+	for occurrence in data.type_cycles {
+		if len(occurrence.path) == 0 || occurrence.path[0] != head {continue}
+		for index in occurrence.path {
+			entry := data.declarations[index]
+			for file in input.declaration_files {
+				if file.file != entry.collected.file {continue}
+				node, _ := syntax.node(file.tree, entry.value_node)
+				data.declarations[index].operand = {mode = .Invalid, provenance = {entry.value_node, node.span}}
+				data.declarations[index].state = .Failed
+				break
+			}
 		}
 	}
 	complete = true
 	return data.declarations[head].operand, .None
+}
+
+@(private="package", require_results)
+retained_type_cycle_lines :: proc(input: Retained_Check_Input, path: []int, occurrence: source.Span) -> Error {
+	if len(path) == 0 {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	head := data.declarations[path[0]].collected.symbol
+	name, name_error := symbol_name(data.artifact, head)
+	span, span_error := symbol_span(data.artifact, head)
+	if name_error != .None {return name_error}
+	if span_error != .None {return span_error}
+	span.end = span.start
+	if error := retained_cycle_message(input.diagnostics, input.scratch, span, "Illegal declaration cycle of `", name, "`"); error != .None {
+		return error
+	}
+	for index in path {
+		symbol := data.declarations[index].collected.symbol
+		member, member_error := symbol_name(data.artifact, symbol)
+		member_span, member_span_error := symbol_span(data.artifact, symbol)
+		if member_error != .None {return member_error}
+		if member_span_error != .None {return member_span_error}
+		member_span.end = member_span.start
+		for _ in 0..<2 {
+			if error := retained_cycle_message(input.diagnostics, input.scratch, member_span, "\t", member, " refers to"); error != .None {
+				return error
+			}
+		}
+	}
+	if error := retained_cycle_message(input.diagnostics, input.scratch, span, "\t", name, ""); error != .None {return error}
+	return retained_cycle_message(input.diagnostics, input.scratch, occurrence, "'", name, "' is not a type")
 }
 
 @(private="package", require_results)
@@ -190,11 +207,6 @@ retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.
 	}
 	if index < 0 || data.declarations[index].state != .Resolving ||
 	   data.declarations[index].named_type_owner == 0 {return .Invalid_Value}
-	name, name_error := symbol_name(data.artifact, input.retention_owner)
-	span, span_error := symbol_span(data.artifact, input.retention_owner)
-	if name_error != .None {return name_error}
-	if span_error != .None {return span_error}
-	span.end = span.start
 	sink := input.diagnostics
 	message_count, label_count, note_count, text_count := sink.message_count, sink.label_count, sink.note_count, sink.text_count
 	error_count, budget_stopped := sink.error_count, sink.budget_stopped
@@ -203,17 +215,13 @@ retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.
 		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
 		sink.error_count, sink.budget_stopped = error_count, budget_stopped
 	}
-	prefix, suffix := "Illegal declaration cycle of `", "`"
-	if len(nodes) > 1 {prefix, suffix = "\t", " refers to"}
-	error := retained_cycle_message(sink, input.scratch, span, prefix, name, suffix)
-	if error == .Diagnostic_Limit {complete = true}
-	if error != .None {return error}
 	first := syntax.Node{}
+	path := [?]int{index}
 	for id, i in nodes {
 		node, node_error := syntax.node(input.tree, id)
 		if node_error != .None {return .Invalid_Value}
 		if i == 0 {first = node}
-		error = retained_cycle_message(sink, input.scratch, node.span, "'", name, "' is not a type")
+		error := retained_type_cycle_lines(input, path[:], node.span)
 		if error == .Diagnostic_Limit {complete = true}
 		if error != .None {return error}
 	}

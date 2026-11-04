@@ -1422,11 +1422,12 @@ negative enum minimum at the element span with the enum's rendered type.
 Unbacked ranges and enum sets with negative minima, more than 128 bits, and a
 required-bit count representable in signed 64 bits report that count at the
 original element span; larger unsupported counts remain uncovered.
-A proven single direct cycle through named
-declarations is diagnosed at its head, followed by the other declarations in
-path order and each repeated invalid type use. Overlapping or inconsistent
-cycle paths and declarations with unproven independent obligations remain
-uncovered. Cycle evidence is owned by the checker, retained across retries and
+A proven direct cycle through named declarations records its header, both
+type-path entries per declaration, closing entry and invalid type use in
+reference emission order. Same-head overlapping paths are recorded separately;
+publication sorts and merges their findings. Intersecting paths with different
+heads and declarations with unproven independent obligations remain uncovered.
+Cycle evidence is owned by the checker, retained across retries and
 released with it; a missing sink leaves the cycle uncovered, and exhausted sink
 storage restores the diagnostic prefix before retry. A diagnostic limit retains
 the emitted prefix. Constructed types also require a proven target-specific
