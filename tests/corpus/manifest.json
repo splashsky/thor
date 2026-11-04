@@ -300,6 +300,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3_named_cast",
+      "category": "type_rejection",
+      "path": "cases/m3_named_cast",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot cast 'x' as 'string' from 'Distinct_Int'"
+    },
+    {
+      "id": "m3_named_cast_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_named_cast_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot cast '(x)' as 'string' from 'Distinct_Int'"
+    },
+    {
       "id": "m3_named_assignment",
       "category": "type_rejection",
       "path": "cases/m3_named_assignment",

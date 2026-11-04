@@ -3207,6 +3207,9 @@ without a hint; with a hint it supports the same constant and identity conversio
 but does not perform explicit-cast vetting.
 The package-private `retained_cast_value` borrows its inputs for the call and
 returns a converted operand or uncovered when its rules or vet policy are unknown.
+For runtime scalar values, casts between string types and numeric or boolean
+types instead record the reference error at the operand, preserving nominal
+source and destination spellings; a missing sink leaves the case uncovered.
 The package-private `retained_cast_untyped_constant` borrows its inputs for
 the call, allocates converted values in checker-owned storage, and reports
 unsupported or unrepresentable conversions as uncovered rather than emitting

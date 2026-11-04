@@ -2,6 +2,40 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "core:mem"
+
+@(private="package")
+retained_cast_scalar_mismatch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	expression, node_error := syntax.node(input.tree, operand.provenance.id)
+	if node_error != .None || expression.span != operand.provenance.span ||
+	   expression.span.end < expression.span.start || expression.span.end - expression.span.start > u64(max(int)) {
+		return {}, .Invalid_Value
+	}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	buffer := make([]u8, max(1, int(expression.span.end - expression.span.start)), scratch)
+	if buffer == nil {return {}, .Allocation_Failed}
+	spelling, spelling_error := retained_simple_expression_text(input, operand.provenance.id, buffer)
+	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if spelling_error != .None {return {}, spelling_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	from, from_ok := render_deref_type(data.artifact, operand.type, input.description, scratch)
+	to, to_ok := render_deref_type(data.artifact, destination, input.description, scratch)
+	if !from_ok || !to_ok {return retained_expr_uncovered(input, report)}
+	message, allocation_error := make([dynamic]u8, 0, 64, scratch)
+	if allocation_error != nil {return {}, .Allocation_Failed}
+	for part in ([?]string{"Cannot cast '", spelling, "' as '", to, "' from '", from, "'"}) {
+		if error := retained_typeid_append(&message, part); error != .None {return {}, error}
+	}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM_SCALAR_CAST", severity = .Error, primary = expression.span, message = string(message[:]),
+	})
+	if error != .None {return {}, error}
+	return {mode = .Invalid, provenance = operand.provenance}, .None
+}
 
 @(private="package")
 retained_transmute_untyped_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, value_id: syntax.Node_ID) -> (Retained_Operand, Error) {
@@ -59,6 +93,17 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 @(private="package")
 retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, explicit: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
+	if operand.type != 0 && (operand.mode == .Value || operand.mode == .Variable) {
+		from_class, from_error := retained_value_class(data.artifact, operand.type)
+		to_class, to_error := retained_value_class(data.artifact, destination)
+		if from_error != .None && from_error != .Invalid_Kind {return {}, from_error}
+		if to_error != .None && to_error != .Invalid_Kind {return {}, to_error}
+		if from_error == .None && to_error == .None &&
+		   ((from_class == .String && to_class != .String && to_class != .Pointer) ||
+		    (to_class == .String && from_class != .String && from_class != .Pointer)) {
+			return retained_cast_scalar_mismatch(input, report, operand, destination)
+		}
+	}
 	if operand.type != 0 && (operand.mode == .Constant || operand.mode == .Value || operand.mode == .Variable) {
 		basic, basic_error := retained_basic_info(data.artifact, operand.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
