@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3builtin_package_imported",
+      "category": "checking_directives",
+      "path": "cases/m3builtin_package_imported",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3builtin_package_imported_wrapped",
+      "category": "checking_directives",
+      "path": "cases/m3builtin_package_imported_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3builtin_package_imported_invalid",
+      "category": "call_checking",
+      "path": "cases/m3builtin_package_imported_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
+    },
+    {
+      "id": "m3builtin_package_imported_invalid_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_package_imported_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
+    },
+    {
       "id": "m3_proc_c_vararg_odin",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_c_vararg_odin",

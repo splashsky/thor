@@ -91,6 +91,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor) ||
@@ -191,6 +192,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_target_feature(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) {
+		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_package_imported(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||

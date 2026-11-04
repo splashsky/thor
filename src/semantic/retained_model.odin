@@ -109,6 +109,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Bit_Xor,
 	Intrinsic_SIMD_Shl,
 	Intrinsic_SIMD_Shr,
+	Intrinsic_Is_Package_Imported,
 }
 
 Retained_Operand :: struct {

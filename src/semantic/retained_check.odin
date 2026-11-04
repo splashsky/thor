@@ -40,6 +40,11 @@ Retained_Checking_Policy :: struct {
 	no_type_assert: bool,
 }
 
+Retained_Package_Inventory :: struct {
+	selected_graph_complete: bool,
+	names: []string,
+}
+
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
 	tree: syntax.Tree,
@@ -77,6 +82,7 @@ Retained_Check_Input :: struct {
 	lexical_body: Retained_Lexical_Body,
 	file_reader: Retained_File_Reader,
 	checking_policy: Retained_Checking_Policy,
+	package_inventory: Retained_Package_Inventory,
 }
 
 Builtin_Uncovered :: struct {

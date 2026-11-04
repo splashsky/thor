@@ -35,6 +35,7 @@ Retained_Program_Input :: struct {
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
 	conditional_sources_complete: bool,
+	package_inventory: Retained_Package_Inventory,
 	error_limit: int,
 	scratch: mem.Allocator,
 }
@@ -87,6 +88,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		source_location_policy = input.source_location_policy,
 		source_location_files = input.source_location_files,
 		conditional_sources_complete = input.conditional_sources_complete,
+		package_inventory = input.package_inventory,
 		unverified_package_scope = true,
 	}
 }

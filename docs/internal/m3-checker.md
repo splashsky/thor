@@ -1017,6 +1017,13 @@ Slice reference cases passed 2/2 (`artifacts\corpus\20261104T093443Z-9015cb96`);
 the old production candidate passed 0/2
 (`artifacts\corpus\20261104T093443Z-729b7b7f`). Slices without an amount
 remain uncovered.
+`intrinsics.is_package_imported` now consumes an explicitly attested complete
+selected-package-name inventory; missing evidence remains uncovered. Reference
+cases passed 4/4 (`artifacts\corpus\20261104T093949Z-21fcbcdf`); the old
+production candidate passed 0/4 (`artifacts\corpus\20261104T094030Z-58b09b53`).
+The reference checks parsed package names, not aliases or directory names; its
+map contains initial and runtime packages but not the virtual intrinsics
+package. DECL owns its intrinsic binding and the driver owns inventory proof.
 
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively

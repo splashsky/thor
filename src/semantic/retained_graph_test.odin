@@ -6,6 +6,18 @@ import "../target"
 import "core:testing"
 
 @(test)
+retained_program_forwards_package_inventory :: proc(t: ^testing.T) {
+	names := [?]string{"p", "runtime"}
+	files: [1]Retained_Program_File
+	program := Retained_Program_Input{files = files[:], package_inventory = {selected_graph_complete = true, names = names[:]}}
+	check := retained_program_context(program, nil, 0, 0, 0, nil, nil)
+	testing.expect(t, check.package_inventory.selected_graph_complete)
+	testing.expect_value(t, len(check.package_inventory.names), 2)
+	testing.expect_value(t, check.package_inventory.names[0], "p")
+	testing.expect_value(t, check.package_inventory.names[1], "runtime")
+}
+
+@(test)
 retained_program_collection_fails_closed :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input", "{}", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}

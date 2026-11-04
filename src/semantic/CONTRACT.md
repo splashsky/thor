@@ -1879,7 +1879,17 @@ diagnostic or success.
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the
 call; the checker must apply the selected options to applicable checks and
-must not retain their storage. `retention_owner` is an optional artifact-scoped
+must not retain their storage. `package_inventory` borrows package declaration
+names and their byte strings for the complete check, including nested checks.
+`selected_graph_complete` attests that `names` is exactly the selected
+reference compiler's full package map for this compilation, including initial,
+runtime, and transitive packages and excluding virtual packages not in that map.
+It is the same selected-graph completeness obligation as
+`Retained_Package_Scope_Evidence.selected_graph_complete`, plus an exact
+inventory of parsed package names, not import aliases or path components.
+Absent that proof, missing or empty inventory names fail closed. No ordering
+or uniqueness is required. The driver owns this evidence and semantic neither
+retains it after the check nor discovers packages itself. `retention_owner` is an optional artifact-scoped
 symbol identifying the declaration whose checked expression supplies
 dependency evidence; zero means no owner is available. The caller must not
 fabricate an owner for an unrelated expression. Nested declaration resolution
@@ -1967,6 +1977,12 @@ unrepresented iterables fail closed. Normal declaration, control-flow and
 diagnostic obligations still apply. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
+The `is_package_imported` intrinsic compares a constant byte-string operand
+with the authenticated full selected-graph package-name inventory and returns
+an untyped constant boolean. Constant UTF-16 strings return false, as in the
+selected reference; nonconstant or nonstring represented values record its
+argument diagnostic. Unauthenticated inventories and unrepresented operands
+fail closed. Wrong-arity diagnostics precede operand checking.
 `checking_policy` supplies the currently scoped bounds and type-assertion
 policy to retained checking. Its zero value enables both checks. A checking
 statement overrides only its named policy while checking its attached
@@ -4228,6 +4244,9 @@ reference default of 36. Warning promotion follows `options.warnings_as_errors`.
 by every subcheck and have the explicit reference-mode, file/path provenance,
 and lifetime requirements of `Retained_Check_Input` above. Unknown policy or
 missing mappings fail closed where a source-location value needs them.
+`package_inventory` is borrowed unchanged by every subcheck and has the
+selected-reference completeness, contents, and lifetime requirements of
+`Retained_Check_Input` above.
 `imports` supplies each direct
 file import exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these
