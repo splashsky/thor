@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_enum_missing_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_enum_missing_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Type 'Choice' has no field 'Missing'"
+    },
+    {
       "id": "m3expr_implicit_union_noncomparable",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_union_noncomparable",

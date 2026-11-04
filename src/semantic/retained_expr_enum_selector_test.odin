@@ -3,24 +3,31 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:testing"
 
-// Reference: m3expr_enum_selectors.
+// Reference: m3expr_enum_selectors and m3expr_enum_missing_selector.
 @(test)
 retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", "E.A E.missing T.x", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "E.A E.missing T.x (E).missing", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
-	tokens := [10]syntax.Token{
+	tokens := [15]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}, origin = 1},
 		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
 		{kind = .Identifier, span = {1, 4, 5}, origin = 3}, {kind = .Dot, span = {1, 5, 6}, origin = 4},
 		{kind = .Identifier, span = {1, 6, 13}, origin = 5},
 		{kind = .Identifier, span = {1, 14, 15}, origin = 6}, {kind = .Dot, span = {1, 15, 16}, origin = 7},
-		{kind = .Identifier, span = {1, 16, 17}, origin = 8}, {kind = .EOF, span = {1, 17, 17}, origin = 9},
+		{kind = .Identifier, span = {1, 16, 17}, origin = 8},
+		{kind = .Open_Paren, span = {1, 18, 19}, origin = 9},
+		{kind = .Identifier, span = {1, 19, 20}, origin = 10},
+		{kind = .Close_Paren, span = {1, 20, 21}, origin = 11},
+		{kind = .Dot, span = {1, 21, 22}, origin = 12},
+		{kind = .Identifier, span = {1, 22, 29}, origin = 13},
+		{kind = .EOF, span = {1, 29, 29}, origin = 14},
 	}
-	nodes := [13]syntax.Node{
-		{kind = .File, span = {1, 0, 17}, tokens = {0, 10}},
+	nodes := [18]syntax.Node{
+		{kind = .File, span = {1, 0, 29}, tokens = {0, 15}},
 		{kind = .Selector_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
 		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
 		{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
@@ -33,6 +40,11 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 		{kind = .Identifier_Expression, parent = 10, span = {1, 14, 15}, tokens = {6, 7}},
 		{kind = .Operator, parent = 10, span = {1, 15, 16}, tokens = {7, 8}},
 		{kind = .Name, parent = 10, span = {1, 16, 17}, tokens = {8, 9}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 18, 29}, tokens = {9, 14}},
+		{kind = .Parenthesized_Expression, parent = 14, span = {1, 18, 21}, tokens = {9, 12}},
+		{kind = .Identifier_Expression, parent = 15, span = {1, 19, 20}, tokens = {10, 11}},
+		{kind = .Operator, parent = 14, span = {1, 21, 22}, tokens = {12, 13}},
+		{kind = .Name, parent = 14, span = {1, 22, 29}, tokens = {13, 14}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -81,5 +93,27 @@ retained_explicit_enum_selector_preserves_named_type :: proc(t: ^testing.T) {
 		input.node = id
 		_, failure := check_retained_expression(input, &report)
 		testing.expect_value(t, failure, Error.Uncovered_Construct)
+	}
+	messages: [2]diagnostic.Message
+	text: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.node, input.diagnostics = 6, &sink
+	missing, missing_error := check_retained_expression(input, &report)
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing.mode, Addressing_Mode.Invalid)
+	testing.expect_value(t, sink.message_count, 1)
+	if sink.message_count == 1 {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+		testing.expect_value(t, messages[0].message, "Type 'E' has no field 'missing'")
+	}
+	sink.message_count, sink.text_count = 0, 0
+	input.node = 14
+	wrapped, wrapped_error := check_retained_expression(input, &report)
+	testing.expect_value(t, wrapped_error, Error.None)
+	testing.expect_value(t, wrapped.mode, Addressing_Mode.Invalid)
+	testing.expect_value(t, sink.message_count, 1)
+	if sink.message_count == 1 {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 18, 21})
+		testing.expect_value(t, messages[0].message, "Type '(E)' has no field 'missing'")
 	}
 }

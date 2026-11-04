@@ -4,6 +4,35 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
+retained_missing_type_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	base, base_error := syntax.node(input.tree, base_id)
+	if base_error != .None || base.span.end < base.span.start ||
+	   base.span.end - base.span.start > u64(max(int)) {return {}, .Invalid_Value}
+	buffer := make([]u8, max(1, int(base.span.end - base.span.start)), input.scratch)
+	if buffer == nil {return {}, .Allocation_Failed}
+	defer delete(buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, base_id, buffer)
+	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if spelling_error != .None {return {}, spelling_error}
+	prefix, middle, suffix := "Type '", "' has no field '", "'"
+	fixed := len(prefix) + len(middle) + len(suffix)
+	if len(spelling) > max(int) - fixed || len(member) > max(int) - fixed - len(spelling) {return {}, .Too_Large}
+	message := make([]u8, fixed + len(spelling) + len(member), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], middle)
+	at += copy(message[at:], member)
+	at += copy(message[at:], suffix)
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM011", severity = .Error, primary = base.span, message = string(message[:at]),
+	}); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_simd_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member_name: string) -> (Retained_Operand, Error) {
 	base, base_error := syntax.node(input.tree, base_id)
 	if base_error != .None {return {}, .Invalid_Value}
@@ -35,6 +64,16 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if check_error != .None {return {}, check_error}
 	if base.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if base.mode == .Type && base.type != 0 {
+		data := (^Retained_Checker_Data)(input.checker)
+		type, type_error := retained_selector_underlying(input, report, base.type)
+		if type_error != .None {return {}, type_error}
+		info, info_error := type_info(data.artifact, type)
+		if info_error != .None {return {}, info_error}
+		if info.kind == .Enum && info.retained_enum && info.enum_complete {
+			_, member_error := retained_enum_member(data.artifact, base.type, member_name)
+			if member_error == .Unresolved {return retained_missing_type_selector(input, report, node, base_id, member_name)}
+			if member_error != .None {return {}, member_error}
+		}
 		return retained_enum_selector(input, report, node, base.type, member_name)
 	}
 	if (base.mode != .Value && base.mode != .Variable && base.mode != .Context) || base.type == 0 {
