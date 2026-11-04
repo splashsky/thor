@@ -303,7 +303,14 @@ For the opt-in census only, collection events consisting exclusively of
 file-scope directive statements are retained as uncovered but do not prevent
 probing earlier global stages: those directives introduce no declarations and
 the reference checks them later. Other uncovered collection items still stop
-the probe. The directives themselves remain unchecked and prevent compilation.
+the probe. Deferral itself does not check the directives or authorize compilation.
+If the earlier stages complete, the census subsequently dispatches direct
+file-scope directive calls through the expression checker, after global
+declaration resolution. It reports attempted and successfully checked
+directives separately and stops at the first uncovered construct or diagnostic.
+Only direct file items are visited; unsupported directives in selected `when`
+branches still stop collection. This does not establish reference diagnostic
+ordering, and the probe never authorizes compilation.
 An observed semantic or builtin uncovered kind with exactly one event can also
 be attributed to the package of its recorded span. Multiple events of the same
 kind remain global totals because the report retains only their first span.
@@ -319,22 +326,22 @@ the complete pending-collection census produced:
 | `core:fmt` | 27 | 203 | 12090 | Imports | 159 |
 | `examples/demo` | 30 | 219 | 12814 | Imports | 168 |
 
-These are partial probes: none reached declaration resolution or body
-checking. The runtime package contributed six uncovered `Region`, five
-`Expression_Statement`, and ten `Attributed_Declaration` collection events
-in each graph; their first locations are `core.odin:729:1`, `core.odin:315:1`,
-and `core.odin:965:1` respectively. Its 471 syntactic procedure bodies are
-potential blockers, not observed failed body checks. The fmt and demo root
-packages contributed no pending-collection events and respectively have 112
-and 97 syntactic procedure bodies. The fmt and demo graphs respectively
-contain three and four file-attributed imports, and no nested imports; the probe
-stops at the first file-attributed import without claiming its attributes were
-checked.
+These are partial probes: none reached declaration resolution, directive
+checking or body checking. The runtime package contributed six uncovered
+`Region`, five `Expression_Statement`, and ten `Attributed_Declaration`
+collection events in each graph; their first locations are `core.odin:729:1`,
+`core.odin:315:1`, and `core.odin:965:1` respectively. Its 471 syntactic
+procedure bodies are potential blockers, not observed failed body checks. The
+fmt and demo root packages contributed no pending-collection events and
+respectively have 112 and 97 syntactic procedure bodies. The fmt and demo
+graphs respectively contain three and four file-attributed imports, and no
+nested imports; the probe stops at the first file-attributed import without
+claiming its attributes were checked.
 The collected source-procedure owner counts are 389 in runtime, 97 in fmt,
 and 38 in demo; bodies in inactive branches and nested literals do not gain
 owners merely from the syntactic inventory.
 Per-package counts for all loaded dependencies and raw output are retained
-under the local `build\m3-decl-kind-census-*` artifacts.
+under the local `build\m3-decl-directive-census-*` artifacts.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 

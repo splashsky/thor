@@ -16,6 +16,7 @@ Retained_Graph_Stage :: enum {
 	Names,
 	When,
 	Resolution,
+	Directives,
 	Entry,
 	Completeness,
 }
@@ -24,6 +25,7 @@ Retained_Graph_Stage :: enum {
 Retained_Graph_Probe :: struct {
 	stage: Retained_Graph_Stage,
 	files, declarations, imports, direct_imports, links, whens, resolved: int,
+	directives_attempted, directives_checked: int,
 	collection_complete: bool,
 	uncovered: u64,
 	first: source.Span,
@@ -43,6 +45,7 @@ Retained_Graph_Package_Coverage :: struct {
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	collection_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
+	directives_attempted, directives_checked: u64,
 	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
 }
@@ -121,6 +124,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	for stats in coverage {
 		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
 		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
+		   stats.directives_attempted != 0 || stats.directives_checked != 0 ||
 		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
@@ -460,6 +464,75 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			result.resolved += 1
 		}
 	}
+	result.stage = .Directives
+	for file_index in order[:order_count] {
+		file := &graph.files[file_index]
+		owner := &retained[file_index]
+		item, item_error := syntax.first_child(owner.tree, 1)
+		if item_error != .None {return result, .Invalid_Value}
+		for item != 0 {
+			node, node_error := syntax.node(owner.tree, item)
+			if node_error != .None {return result, .Invalid_Value}
+			if node.kind == .Expression_Statement {
+				list, list_error := syntax.first_child(owner.tree, item)
+				if list_error != .None || list == 0 {return result, .Invalid_Value}
+				list_node, list_node_error := syntax.node(owner.tree, list)
+				next, next_error := syntax.next_sibling(owner.tree, list)
+				if list_node_error != .None || list_node.kind != .Expression_List ||
+				   next_error != .None || next != 0 {return result, .Invalid_Value}
+				expression, expression_error := syntax.first_child(owner.tree, list)
+				if expression_error != .None || expression == 0 {return result, .Invalid_Value}
+				expression_node, expression_node_error := syntax.node(owner.tree, expression)
+				next, next_error = syntax.next_sibling(owner.tree, expression)
+				if expression_node_error != .None || next_error != .None || next != 0 {return result, .Invalid_Value}
+				if expression_node.kind != .Call_Expression {
+					result.first, result.first_kind = node.span, node.kind
+					return result, .Uncovered_Construct
+				}
+				callee, callee_error := syntax.first_child(owner.tree, expression)
+				if callee_error != .None || callee == 0 {return result, .Invalid_Value}
+				callee_node, callee_node_error := syntax.node(owner.tree, callee)
+				if callee_node_error != .None {return result, .Invalid_Value}
+				if callee_node.kind != .Basic_Directive {
+					result.first, result.first_kind = node.span, node.kind
+					return result, .Uncovered_Construct
+				}
+				if result.directives_attempted == max(int) {return result, .Too_Large}
+				result.directives_attempted += 1
+				if coverage != nil {
+					entry := &coverage[file.package_index]
+					if entry.directives_attempted == max(u64) {return result, .Too_Large}
+					entry.directives_attempted += 1
+				}
+				input := semantic.Retained_Check_Input{
+					checker = checker, tree = owner.tree, scope = files[file_index], node = expression,
+					snapshot = file.unit.snapshot, description = description, options = graph.options,
+					scratch = allocator, diagnostics = diagnostics, declaration_files = contexts[:context_count],
+					number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
+					text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
+				}
+				operand, directive_error := semantic.check_retained_expression(input, report)
+				if directive_error != .None {
+					result.first, result.first_kind = node.span, node.kind
+					return result, directive_error
+				}
+				if diagnostics.message_count != 0 || operand.mode == .Invalid {
+					result.first, result.first_kind = node.span, node.kind
+					if diagnostics.message_count != 0 {result.first = diagnostics.messages[0].primary}
+					return result, .Uncovered_Construct
+				}
+				if result.directives_checked == max(int) {return result, .Too_Large}
+				result.directives_checked += 1
+				if coverage != nil {
+					entry := &coverage[file.package_index]
+					if entry.directives_checked == max(u64) {return result, .Too_Large}
+					entry.directives_checked += 1
+				}
+			}
+			item, item_error = syntax.next_sibling(owner.tree, item)
+			if item_error != .None {return result, .Invalid_Value}
+		}
+	}
 	result.stage = .Entry
 	for file_index in order[:order_count] {
 		if graph.files[file_index].package_index != 0 {continue}
@@ -482,7 +555,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
-	   path != "/retained-census-import" {
+	   path != "/retained-census-import" && path != "/retained-directive" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -528,6 +601,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(private) import i \"base:intrinsics\"\n"
 	case "/retained-census-import/b.odin":
 		text = "package p\n#assert(true)\nmain :: proc() {}\n"
+	case "/retained-directive/a.odin":
+		text = "package p\n#assert(false)\n"
+	case "/retained-directive/b.odin":
+		text = "package p\nLater :: 2\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -574,7 +651,7 @@ graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -668,6 +745,19 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Imports)
 			testing.expect(t, !plain.collection_complete)
 			testing.expect_value(t, plain.first, result.first)
+		case "/retained-directive":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Directives)
+			testing.expect_value(t, result.first_kind, syntax.Kind.Expression_Statement)
+			testing.expect_value(t, result.resolved, 1)
+			testing.expect_value(t, result.directives_attempted, 1)
+			testing.expect_value(t, result.directives_checked, 0)
+			testing.expect_value(t, coverage[0].directives_attempted, u64(1))
+			testing.expect_value(t, coverage[0].directives_checked, u64(0))
+			plain_sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
+			plain_report := semantic.Uncovered_Report{builtins = builtins[:]}
+			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
+			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)
@@ -754,9 +844,9 @@ when #config(THOR_M3_COVERAGE, false) {
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
 		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage)
-		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
+		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.collection_complete, result.imports, result.direct_imports, result.links,
-			result.whens, result.resolved, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
+			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
 		for stats, i in coverage {
 			path := graph.packages[i].path
 			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d", path, stats.walk_rank, stats.files, stats.declarations)
@@ -809,6 +899,10 @@ when #config(THOR_M3_COVERAGE, false) {
 				if !testing.expect(t, view_error == .None && position_error == .None) {return}
 				testing.expectf(t, false, "retained package source procedures: %s owner=declaration_collection count=%d first=%s:%d:%d",
 					path, stats.source_procedures, view.name, position.line, position.column)
+			}
+			if stats.directives_attempted != 0 {
+				testing.expectf(t, false, "retained package directives: %s attempted=%d checked=%d",
+					path, stats.directives_attempted, stats.directives_checked)
 			}
 			if stats.blocked_bodies != 0 {
 				index := int(stats.first_blocked_body.file) - 1
