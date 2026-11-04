@@ -2130,6 +2130,12 @@ evidence. Parentheses are transparent; the argument is not evaluated before
 either its grammar diagnostic or this context diagnostic. Non-identifier and
 non-selector forms produce a grammar diagnostic when their reference syntax
 description is known, and otherwise fail closed.
+For the file directives, a correct-arity call checks the path operand before
+filesystem access; `#load_hash` then checks its hash-name operand. A checked
+nonconstant value or non-string constant is diagnosed at the argument when the
+reference type spelling is known. The latter `#load_hash` diagnostic uses the
+path operand's type spelling, as observed from the selected reference.
+Other operand kinds and unsupported exact string representations fail closed.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
 constant boolean true, optionally followed by a string literal (including a

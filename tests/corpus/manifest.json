@@ -460,6 +460,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_file_argument",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_file_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#load' expected a constant string, got untyped integer",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_file_argument_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_file_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#load' expected a constant string, got untyped integer",
+      "diagnostic_position": {"offset": 48, "line": 3, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3directive_file_arity",
       "category": "basic_directive_error",
       "path": "cases/m3directive_file_arity",

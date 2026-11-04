@@ -113,6 +113,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if directive == "assert" {
 			return retained_expr_assert(input, args_id, report)
 		}
+		if directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" {
+			return retained_file_directive(input, report, node, args_id, directive)
+		}
 		return retained_expr_uncovered(input, report)
 	}
 	callee_input := input
