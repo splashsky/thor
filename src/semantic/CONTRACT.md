@@ -2678,8 +2678,9 @@ on tuple-valued operands rather than treating them as single values.
 or nil-comparable failure status, including a two-result value or map index, using the success
 type as the fallback hint and producing a value of that type. Supported
 fallbacks pass the retained assignment proof, including nilability, exact
-constant representability, pointer-to-`rawptr`, and scalar array broadcasts; calls
-in the fallback remain uncovered because associated deferred procedures are not represented.
+constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
+Uninitialized fallback values and calls in the fallback remain uncovered;
+associated deferred procedures are not represented.
 Other tuple arities, optional values, unproved status types, diverging fallbacks,
 and mismatched or unsupported conversions remain uncovered.
 Type assertions diagnose constant or untyped operands before resolving the

@@ -27,6 +27,7 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 		{true, false, true, false, false, false, 0, 8},
 		{true, false, true, false, false, false, 0, 9},
 		{true, false, true, false, false, true, 0, 10},
+		{true, false, false, false, false, false, 0, 11},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -114,6 +115,7 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			result_type, _ = retained_typed_basic(f.artifact, .Any)
 		}
 		if example.assignment == 4 || example.assignment == 6 {fallback_type, _ = retained_untyped_basic(f.artifact, .Nil)}
+		if example.assignment == 11 {fallback_type, _ = retained_untyped_basic(f.artifact, .Uninit)}
 		if example.fallback_enum {
 			members, _ := artifact_scope(f.artifact, f.scope, .Block)
 			enum_type, _ := retained_enum_type(f.artifact, members, integer, target.windows_amd64())

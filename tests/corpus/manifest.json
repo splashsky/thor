@@ -63612,6 +63612,28 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_or_else_uninit",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_else_uninit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Global variables will always be zeroed if left unassigned, --- is disallowed",
+      "diagnostic_position": {"offset": 112, "line": 3, "column": 37},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_or_else_uninit_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_else_uninit_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Global variables will always be zeroed if left unassigned, --- is disallowed",
+      "diagnostic_position": {"offset": 113, "line": 3, "column": 38},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_or_else_untyped_assignable",
       "category": "checker_expressions",
       "path": "cases/m3expr_or_else_untyped_assignable",

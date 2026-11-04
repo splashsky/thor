@@ -47,8 +47,9 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	}
 	basic, basic_error := retained_basic_info(data.artifact, fallback.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+	if basic_error == .None && basic.untyped == .Uninit {return retained_expr_uncovered(input, report)}
 	if basic_error == .None && basic.untyped != .Invalid &&
-	   basic.untyped != .Nil && basic.untyped != .Uninit {
+	   basic.untyped != .Nil {
 		target_type := result_type
 		for {
 			underlying, underlying_error := retained_underlying_type(data.artifact, target_type)
