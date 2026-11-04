@@ -101,3 +101,41 @@ retained_builtin_offset_of :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	if result_error != .None {return {}, result_error}
 	return result, .None
 }
+
+@(private="package")
+retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	nested := input
+	nested.node, nested.expected_type = first, 0
+	type, error := retained_resolve_type(nested, report)
+	if error != .None {return {}, error}
+	underlying, underlying_error := retained_underlying_type(data.artifact, type)
+	if underlying_error != .None {return {}, underlying_error}
+	info, info_error := type_info(data.artifact, underlying)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Struct || !info.retained_struct || info.retained_soa {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	second, second_error := syntax.next_sibling(input.tree, first)
+	if second_error != .None || second == 0 {return {}, .Invalid_Value}
+	nested.node = second
+	field, field_error := check_retained_expression(nested, report)
+	if field_error != .None {return {}, field_error}
+	if field.mode != .Constant {return {}, retained_uncovered_builtin(input, id, report)}
+	if field.exact == 0 || u64(field.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+	value := data.values[int(field.exact) - 1].value
+	if value.kind != .String || len(value.string_value) == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	if !target.valid_description(input.description) {return {}, .Invalid_Value}
+	selection, selection_error := retained_lookup_field(data.artifact, type, value.string_value, input.description, input.scratch)
+	if selection_error == .Unresolved || selection_error == .Invalid_Kind {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if selection_error != .None {return {}, selection_error}
+	defer delete(selection.path, input.scratch)
+	if selection.indirect || selection.offset > u64(max(i64)) {return {}, retained_uncovered_builtin(input, id, report)}
+	result, result_error := retained_builtin_integer(input, node, selection.offset)
+	if result_error != .None {return {}, result_error}
+	result.type, result_error = retained_typed_basic(data.artifact, .Uintptr)
+	if result_error != .None {return {}, result_error}
+	return result, .None
+}

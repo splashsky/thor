@@ -474,6 +474,8 @@ Other operand domains remain uncovered.
 `offset_of` covers direct and non-pointer-promoted struct fields for its
 type-and-field and value-selector forms; missing/indirect field diagnostics
 and other operand domains remain uncovered.
+`offset_of_by_string` covers direct and non-pointer-promoted ordinary struct
+fields with a non-empty constant string; other forms fail closed.
 `conj` covers represented scalar constants and runtime complex/quaternion
 values, including arrays and matrices; other domains remain uncovered.
 `complex` covers numeric constant components and consistent runtime floating

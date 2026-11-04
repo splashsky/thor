@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_offset_of_by_string",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_offset_of_by_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_body_nested_blocks",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_nested_blocks",

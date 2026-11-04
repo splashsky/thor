@@ -56,6 +56,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	first, first_error := syntax.first_child(input.tree, list_id)
 	if first_error != .None {return {}, .Invalid_Value}
 	positional_only := retained_builtin_is_type_query(id) ||
+		id == Builtin_ID(Builtin_Kind.Offset_Of_By_String) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type) ||
@@ -102,6 +103,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		if count > 2 {return {}, retained_uncovered_builtin(input, id, report)}
 		return retained_builtin_offset_of(input, id, report, node, first, count)
+	}
+	if id == Builtin_ID(Builtin_Kind.Offset_Of_By_String) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_offset_by_string(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Complex) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}

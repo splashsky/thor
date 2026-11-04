@@ -69,6 +69,54 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 			retained_builtin_test_destroy(&f)
 			return
 		}
+
+		// Reference: m3builtin_offset_of_by_string.
+		@(test)
+		retained_builtin_offset_by_string_selects_fields :: proc(t: ^testing.T) {
+			for example in ([?]struct {name, offset: string, indirect: bool}{
+				{"pad", "0", false}, {"y", "12", false},
+				{"y", "", true}, {"missing", "", false}, {"", "", false},
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
+				data := (^Retained_Checker_Data)(f.checker)
+				u8_type, _ := retained_typed_basic(f.artifact, .U8)
+				u32_type, _ := retained_typed_basic(f.artifact, .U32)
+				u64_type, _ := retained_typed_basic(f.artifact, .U64)
+				inner_scope, _ := artifact_scope(f.artifact, 0, .Block)
+				_, _ = artifact_symbol(f.artifact, "a", inner_scope, .Variable, u8_type, false, {})
+				_, _ = artifact_symbol(f.artifact, "y", inner_scope, .Variable, u32_type, false, {})
+				inner, _ := retained_struct_type(f.artifact, inner_scope)
+				field_type := inner
+				if example.indirect {field_type, _ = artifact_pointer(f.artifact, inner)}
+				outer_scope, _ := artifact_scope(f.artifact, 0, .Block)
+				_, _ = artifact_symbol(f.artifact, "pad", outer_scope, .Variable, u64_type, false, {})
+				carrier, _ := artifact_symbol(f.artifact, "inner", outer_scope, .Variable, field_type, false, {})
+				if !testing.expect_value(t, retained_struct_add_using(f.artifact, outer_scope, carrier, {}), Error.None) {
+					retained_builtin_test_destroy(&f)
+					return
+				}
+				outer, _ := retained_struct_type(f.artifact, outer_scope)
+				named, _ := artifact_distinct(f.artifact, outer)
+				_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = named})
+				string_type, _ := retained_untyped_basic(f.artifact, .String)
+				exact, _ := retained_store_exact(data, 0, exact_string(example.name))
+				_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+				entries: [1]Builtin_Uncovered
+				report := Uncovered_Report{builtins = entries[:]}
+				result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Offset_Of_By_String), &report)
+				if example.offset == "" {
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+				} else if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+					basic, basic_error := retained_basic_info(f.artifact, result.type)
+					testing.expect_value(t, basic_error, Error.None)
+					testing.expect_value(t, basic.typed, target.Basic_Kind.Uintptr)
+					testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, example.offset)
+				}
+				retained_builtin_test_destroy(&f)
+			}
+		}
 		outer, _ := retained_struct_type(f.artifact, outer_scope)
 		named, _ := artifact_distinct(f.artifact, outer)
 		if example.selector {

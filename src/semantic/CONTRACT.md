@@ -1149,6 +1149,9 @@ value selector on a struct or single pointer to one. It resolves direct and
 promoted non-pointer fields with the selected target layout and produces a
 typed `uintptr` constant in bytes. Promoted pointer fields, missing fields,
 unsupported selectors and other unrepresented diagnostics fail closed.
+`offset_of_by_string` similarly resolves represented ordinary struct fields
+from a non-empty constant string and produces a byte offset as a typed
+`uintptr` constant. Indirect fields and unrepresented diagnostics fail closed.
 The retained `conj` handler preserves complex or quaternion type identity,
 folds constant imaginary components through exact arithmetic, and returns a
 runtime value for represented arrays or matrices of these types. Invalid
