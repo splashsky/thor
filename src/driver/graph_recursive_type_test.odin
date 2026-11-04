@@ -18,6 +18,7 @@ retained_recursive_struct_test :: proc(t: ^testing.T, text: string, field_kind: 
 	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
 	defer semantic.destroy_retained_checker(&checker)
 	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
 	declarations: [1]semantic.Collected_Declaration
@@ -54,7 +55,8 @@ retained_recursive_struct_test :: proc(t: ^testing.T, text: string, field_kind: 
 	field_type, _ := semantic.symbol_type(artifact, field)
 	indirect, _ := semantic.type_info(artifact, field_type)
 	testing.expect_value(t, indirect.kind, field_kind)
-	testing.expect_value(t, indirect.elem_a, first.type)
+	recursive_elem := indirect.elem_b if field_kind == .Map else indirect.elem_a
+	testing.expect_value(t, recursive_elem, first.type)
 	size, _, size_error := semantic.type_extent(artifact, first.type, input.description)
 	testing.expect_value(t, size_error, semantic.Error.None)
 	testing.expect_value(t, size, expected_size)
@@ -74,4 +76,10 @@ retained_recursive_struct_inline_stays_uncovered :: proc(t: ^testing.T) {
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: Node}\n", .Invalid, 0)
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: [2]Node}\n", .Invalid, 0)
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: ^Node, bad: Missing}\n", .Invalid, 0)
+}
+
+@(test)
+retained_recursive_struct_map_value :: proc(t: ^testing.T) {
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: map[int]Node}\n", .Map, 32)
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: map[Node]int}\n", .Invalid, 0)
 }

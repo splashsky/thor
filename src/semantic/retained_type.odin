@@ -458,7 +458,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					for entry in data.declarations {
 						if entry.collected.symbol != symbol || entry.state != .Resolving || entry.named_struct_owner == 0 {continue}
 						for frame in frames {
-							if frame.kind == .Pointer_Type || frame.kind == .Slice_Type {
+							if frame.kind == .Pointer_Type || frame.kind == .Slice_Type ||
+							   frame.kind == .Map_Type && frame.key != 0 {
 								result = entry.named_struct_owner
 								break
 							}

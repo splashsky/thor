@@ -64366,6 +64366,14 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_recursive_struct_map",
+      "category": "type_acceptance",
+      "path": "cases/m3_recursive_struct_map",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_recursive_struct_indirect",
       "category": "type_acceptance",
       "path": "cases/m3_recursive_struct_indirect",
