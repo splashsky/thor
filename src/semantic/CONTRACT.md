@@ -2190,10 +2190,13 @@ argument or an expression statement (including parenthesized forms), expression
 checking records the
 reference's illegal-use diagnostic at the assembly node and returns,
 respectively, an invalid or no-value operand. It does not inspect the group's
-members or the template's signature and instructions in this context. Assembly
-declarations, direct callees and other placements remain
-uncovered. The enclosing call and all other independent checking obligations
-remain the caller's responsibility.
+members or the template's signature and instructions in this context. A direct
+or parenthesized call to an empty `asm() {}` template with no arguments on a
+validated amd64 or arm64 target returns a no-value, falling-through operand.
+All tokens and the empty parameter, body and argument regions must be present
+without synthetic delimiters. Assembly declarations, other direct callees,
+and other placements remain uncovered. The enclosing call and
+all other independent checking obligations remain the caller's responsibility.
 The package-private `retained_check_builtin_after_callee` has the same input,
 ownership and failure contract, but requires `retained_check_builtin_callee`
 to have succeeded for this call and resolved operand, including recording any

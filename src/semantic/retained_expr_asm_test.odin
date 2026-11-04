@@ -146,6 +146,111 @@ retained_asm_positional_arguments_report_illegal_use :: proc(t: ^testing.T) {
 		retained_asm_argument_test(t, "f(n=asm(){})", template_tokens[:], template_nodes[:], 8,
 			"'asm' templates must either be defined as a declaration or within a procedure call directly", .No_Value)
 	}
+
+	// Reference: m3compose_asm_empty_call.
+	@(test)
+	retained_empty_asm_call_is_checked_without_treating_opaque_bodies_as_empty :: proc(t: ^testing.T) {
+		text := "asm(){}()"
+		tokens := [?]syntax.Token{
+			{kind = .Kw_Asm, span = {1, 0, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+			{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Open_Brace, span = {1, 5, 6}},
+			{kind = .Close_Brace, span = {1, 6, 7}}, {kind = .Open_Paren, span = {1, 7, 8}},
+			{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .EOF, span = {1, 9, 9}},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 9}, tokens = {0, 8}},
+			{kind = .Call_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 7}},
+			{kind = .Asm_Template, parent = 2, span = {1, 0, 7}, tokens = {0, 5}},
+			{kind = .Operator, parent = 3, span = {1, 0, 3}, tokens = {0, 1}},
+			{kind = .Parameter_List, parent = 3, span = {1, 3, 5}, tokens = {1, 3}},
+			{kind = .Asm_Body_Region, parent = 3, span = {1, 5, 7}, tokens = {3, 5}},
+			{kind = .Argument_List, parent = 2, span = {1, 7, 9}, tokens = {5, 7}},
+		}
+		snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		scope, scope_error := artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, scope_error, Error.None) {return}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		value, error := check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.No_Value)
+		testing.expect(t, value.call_falls_through && !value.diverges)
+		input.description = target.linux_arm64()
+		arm_value, arm_error := check_retained_expression(input, &report)
+		testing.expect(t, arm_error == .None && arm_value.call_falls_through)
+		input.description = target.js_wasm32()
+		_, unsupported_target := check_retained_expression(input, &report)
+		testing.expect_value(t, unsupported_target, Error.Uncovered_Construct)
+
+		body_text := "asm(){x}()"
+		body_tokens := [?]syntax.Token{
+			{kind = .Kw_Asm, span = {1, 0, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+			{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Open_Brace, span = {1, 5, 6}},
+			{kind = .Identifier, span = {1, 6, 7}}, {kind = .Close_Brace, span = {1, 7, 8}},
+			{kind = .Open_Paren, span = {1, 8, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+			{kind = .EOF, span = {1, 10, 10}},
+		}
+		body_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 10}, tokens = {0, 9}},
+			{kind = .Call_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 8}},
+			{kind = .Asm_Template, parent = 2, span = {1, 0, 8}, tokens = {0, 6}},
+			{kind = .Operator, parent = 3, span = {1, 0, 3}, tokens = {0, 1}},
+			{kind = .Parameter_List, parent = 3, span = {1, 3, 5}, tokens = {1, 3}},
+			{kind = .Asm_Body_Region, parent = 3, span = {1, 5, 8}, tokens = {3, 6}},
+			{kind = .Argument_List, parent = 2, span = {1, 8, 10}, tokens = {6, 8}},
+		}
+		body_snapshot, body_source_error := source.create_snapshot(1, "input", body_text, context.allocator)
+		if !testing.expect_value(t, body_source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&body_snapshot)
+		opaque, opaque_error := syntax.create_tree(body_snapshot, body_tokens[:], body_nodes[:], context.allocator)
+		if !testing.expect_value(t, opaque_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&opaque)
+		input.tree, input.snapshot, input.description = opaque, body_snapshot, target.windows_amd64()
+		_, unknown_body := check_retained_expression(input, &report)
+		testing.expect_value(t, unknown_body, Error.Uncovered_Construct)
+
+		args_text := "asm(){}(1)"
+		args_tokens := [?]syntax.Token{
+			{kind = .Kw_Asm, span = {1, 0, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+			{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Open_Brace, span = {1, 5, 6}},
+			{kind = .Close_Brace, span = {1, 6, 7}}, {kind = .Open_Paren, span = {1, 7, 8}},
+			{kind = .Integer, span = {1, 8, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+			{kind = .EOF, span = {1, 10, 10}},
+		}
+		args_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 10}, tokens = {0, 9}},
+			{kind = .Call_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 8}},
+			{kind = .Asm_Template, parent = 2, span = {1, 0, 7}, tokens = {0, 5}},
+			{kind = .Operator, parent = 3, span = {1, 0, 3}, tokens = {0, 1}},
+			{kind = .Parameter_List, parent = 3, span = {1, 3, 5}, tokens = {1, 3}},
+			{kind = .Asm_Body_Region, parent = 3, span = {1, 5, 7}, tokens = {3, 5}},
+			{kind = .Argument_List, parent = 2, span = {1, 7, 10}, tokens = {5, 8}},
+			{kind = .Literal_Expression, parent = 7, span = {1, 8, 9}, tokens = {6, 7}},
+		}
+		args_snapshot, args_source_error := source.create_snapshot(1, "input", args_text, context.allocator)
+		if !testing.expect_value(t, args_source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&args_snapshot)
+		args_tree, args_tree_error := syntax.create_tree(args_snapshot, args_tokens[:], args_nodes[:], context.allocator)
+		if !testing.expect_value(t, args_tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&args_tree)
+		input.tree, input.snapshot = args_tree, args_snapshot
+		_, unchecked_arguments := check_retained_expression(input, &report)
+		testing.expect_value(t, unchecked_arguments, Error.Uncovered_Construct)
+	}
 	group_nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 9}, tokens = {0, 8}},
 		{kind = .Call_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 7}},

@@ -204,6 +204,11 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	callee_node, callee_node_error := syntax.node(input.tree, callee_id)
 	if callee_node_error != .None {return {}, .Invalid_Value}
+	if callee_node.kind == .Asm_Template || callee_node.kind == .Parenthesized_Expression {
+		empty_asm, asm_error := retained_empty_asm_call(input, callee_id, args_id)
+		if asm_error != .None {return {}, asm_error}
+		if empty_asm {return {mode = .No_Value, provenance = {input.node, node.span}, call_falls_through = true}, .None}
+	}
 	if callee_node.kind == .Basic_Directive {
 		hash_id, hash_error := syntax.first_child(input.tree, callee_id)
 		if hash_error != .None || hash_id == 0 {return {}, .Invalid_Value}

@@ -1284,6 +1284,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3compose_asm_empty_call",
+      "category": "asm_boundary",
+      "path": "cases/m3compose_asm_empty_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_foreign_require_conditional",
       "category": "checker_expressions",
       "path": "cases/m3expr_foreign_require_conditional",
