@@ -412,9 +412,10 @@ represented non-type and non-bit-set inputs are diagnosed.
 `type_has_field` and `type_field_type` resolve represented ordinary struct
 fields, including promoted pointer fields, and diagnose represented non-string
 field arguments; missing-field diagnostics for the latter remain uncovered.
-`abs` covers represented basic integer and floating values and rejects basic
-nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
-handling remain uncovered.
+`abs` covers represented basic integer and floating values, runtime
+complex64/128 and quaternion128/256 magnitudes with runtime-helper retention,
+and rejects basic nonnumeric values. Overflow diagnostics, constant
+complex/quaternion magnitudes, and smaller runtime forms remain uncovered.
 An invalid first operand to these numeric builtins can provoke an additional
 reference diagnostic at the call; that path fails closed rather than returning
 only the child diagnostic.

@@ -1227,10 +1227,13 @@ represented ordinary struct fields, including promoted pointer fields.
 selected field type. Nonconstant or non-string field arguments are diagnosed.
 Other type domains and missing `type_field_type` diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
-floating values and folds constants through the exact-value engine. Typed
-constant results are checked for representability; failures whose diagnostic
-is not available fail closed. Basic nonnumeric values report a diagnostic.
-Complex and quaternion arguments and unrepresented domains fail closed.
+floating values and folds constants through the exact-value engine. Runtime
+complex64/128 and quaternion128/256 values produce their floating component
+type and retain the appropriate resolved runtime helper when an owner is
+supplied. Missing or unresolved helpers fail closed. Typed constant results
+are checked for representability; failures whose diagnostic is not available
+fail closed. Basic nonnumeric values report a diagnostic. Constant complex and
+quaternion arguments, smaller runtime forms and unrepresented domains fail closed.
 For these numeric builtins an invalid first operand fails closed after its own
 diagnostic, because the reference can also report a builtin-domain diagnostic.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving

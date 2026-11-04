@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "../target"
 
 @(private="package")
 retained_builtin_abs :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {
@@ -14,7 +15,25 @@ retained_builtin_abs :: proc(input: Retained_Check_Input, id: Builtin_ID, report
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
-	if class == .Complex || class == .Quaternion {return {}, retained_uncovered_builtin(input, id, report)}
+	if class == .Complex || class == .Quaternion {
+		if operand.mode == .Constant {return {}, retained_uncovered_builtin(input, id, report)}
+		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if basic_error != .None {return {}, basic_error}
+		helper: Retained_Runtime_Entity
+		result_kind := target.Basic_Kind.Invalid
+		#partial switch basic.typed {
+		case .Complex64: helper, result_kind = .Abs_Complex64, .F32
+		case .Complex128: helper, result_kind = .Abs_Complex128, .F64
+		case .Quaternion128: helper, result_kind = .Abs_Quaternion128, .F32
+		case .Quaternion256: helper, result_kind = .Abs_Quaternion256, .F64
+		case: return {}, retained_uncovered_builtin(input, id, report)
+		}
+		if error := retained_builtin_runtime_support(input, id, report, node, helper); error != .None {return {}, error}
+		type, type_error := retained_typed_basic(data.artifact, result_kind)
+		if type_error != .None {return {}, type_error}
+		return Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+	}
 	if class != .Integer && class != .Float {
 		basic, basic_error := retained_basic_info(data.artifact, operand.type)
 		if basic_error != .None || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}

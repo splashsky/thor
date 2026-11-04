@@ -35,6 +35,13 @@ retained_builtin_cstring_len_retains_correct_runtime_helper :: proc(t: ^testing.
 				testing.expect_value(t, dependency.symbol, helper)
 				testing.expect_value(t, dependency.reason, Retention_Dependency_Reason.Runtime_Support)
 			}
+			input.expected_type, _ = retained_typed_basic(f.artifact, .Uint)
+			hinted, hint_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+			if testing.expect_value(t, hint_error, Error.None) {
+				testing.expect_value(t, hinted.type, input.expected_type)
+			}
+			count, _ = retention_dependency_count(f.artifact)
+			testing.expect_value(t, count, 1)
 		}
 		retained_builtin_test_destroy(&f)
 	}

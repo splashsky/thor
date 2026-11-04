@@ -292,20 +292,8 @@ retained_builtin_length :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		if is_len && (basic == .CString || basic == .CString16) {
 			helper_kind := Retained_Runtime_Entity.CString_Len
 			if basic == .CString16 {helper_kind = .CString16_Len}
-			helper, helper_error := retained_runtime_entity(input, helper_kind)
-			if helper_error == .Unresolved || helper_error == .Invalid_Kind {
-				return {}, retained_uncovered_builtin(input, id, report)
-			}
+			helper_error := retained_builtin_runtime_support(input, id, report, node, helper_kind)
 			if helper_error != .None {return {}, helper_error}
-			helper_info, helper_info_error := symbol_info(data.artifact, helper)
-			if helper_info_error != .None {return {}, helper_info_error}
-			if helper_info.kind != .Procedure {return {}, retained_uncovered_builtin(input, id, report)}
-			if input.retention_owner != 0 {
-				retention_error := artifact_record_retention_dependency(data.artifact, {
-					owner = input.retention_owner, symbol = helper, reason = .Runtime_Support, span = node.span,
-				})
-				if retention_error != .None {return {}, retention_error}
-			}
 		}
 		result_type: Type_ID
 		if input.expected_type != 0 {

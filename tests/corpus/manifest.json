@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_abs_runtime_complex",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_abs_runtime_complex",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_intrinsic_type_fields",
       "category": "type_acceptance",
       "path": "cases/m3builtin_intrinsic_type_fields",
