@@ -152,6 +152,9 @@ contains the program result or an explicit graph-finding/tool-failure status;
 it never converts either into a successful compilation or invokes a compiler.
 Graph findings remain uncovered; source-phase provenance alone does not prove
 the reference parser's recovery or the completeness of its diagnostic stream.
+For instrumentation only, a finding matching a source owner's parser, lexer or
+literal code and source position reports that code as its first stop; it is
+still uncovered and does not attest diagnostic equivalence.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
