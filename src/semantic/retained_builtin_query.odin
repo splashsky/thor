@@ -80,6 +80,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	positional_only := retained_builtin_is_type_query(id) || retained_builtin_is_bit_count(id) ||
 		id == Builtin_ID(Builtin_Kind.Offset_Of_By_String) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy) ||
@@ -291,8 +292,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	operand, operand_error := retained_builtin_expression_or_type(input, report, first)
 	error = operand_error
 	if error != .None {return {}, error}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) {
-		return retained_builtin_bit_set_underlying(input, id, report, node, operand)
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) {
+		return retained_builtin_bit_set_type(input, id, report, node, operand)
 	}
 	if retained_builtin_is_type_query(id) {
 		return retained_builtin_type_query(input, id, report, node, first, operand)

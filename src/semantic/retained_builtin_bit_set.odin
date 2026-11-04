@@ -5,7 +5,7 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_bit_set_underlying :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {
+retained_builtin_bit_set_type :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {
 	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Builtin ||
 	   operand.mode == .Procedure_Group || operand.mode == .Generic_Record || operand.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
@@ -23,11 +23,19 @@ retained_builtin_bit_set_underlying :: proc(input: Retained_Check_Input, id: Bui
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		message := "Expected a type for 'type_bit_set_underlying_type'"
 		if operand.mode == .Type {message = "Expected a bit_set type for 'type_bit_set_underlying_type'"}
+		if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) {
+			message = "Expected a type for 'type_bit_set_elem_type'"
+			if operand.mode == .Type {message = "Expected a bit_set type for 'type_bit_set_elem_type'"}
+		}
 		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = operand.provenance.span, message = message}
 		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if !info.retained_bit_set {return {}, retained_uncovered_builtin(input, id, report)}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) {
+		if info.elem_a == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+		return Retained_Operand{mode = .Type, type = info.elem_a, provenance = {input.node, node.span}}, .None
+	}
 	backing := info.elem_b
 	if backing == 0 {
 		if !target.valid_description(input.description) {return {}, .Invalid_Value}

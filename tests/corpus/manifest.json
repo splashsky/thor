@@ -480,6 +480,40 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_bit_set_element_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_bit_set_element_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'type_bit_set_elem_type'"
+    },
+    {
+      "id": "m3builtin_bit_set_element_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_bit_set_element_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'type_bit_set_elem_type'"
+    },
+    {
+      "id": "m3builtin_bit_set_element",
+      "category": "type_directives",
+      "path": "cases/m3builtin_bit_set_element",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_bit_set_element_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_bit_set_element_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_simd_select",
       "category": "call_checking",
       "path": "cases/m3builtin_simd_select",
