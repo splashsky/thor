@@ -445,6 +445,16 @@ probe and default policy, one serial measurement of process peak working set
 reported 152.5 MiB before and 145.9 MiB after this change; times were 1.797 and
 2.000 seconds, respectively. These samples do not establish that the earlier
 allocation failure is fixed or that performance generally improves.
+The same 200-case sample after queue sizing
+(`build\m3decl-sized-200\report.json`) had 22 matches, 163 runtime calls,
+three checking options, two names, one assembly body, one foreign block and
+eight 30-second tool timeouts. `shared_name_later_const_runtime` again timed
+out. This evidence does not establish a fix for its earlier allocation failure.
+The intrinsic-name installation also avoids scanning every previously collected
+symbol for each catalog entry. Three alternating runtime probes during the
+two-worker census had medians of 2.844 seconds before and 2.422 seconds after,
+with identical first-stop records. These noisy samples are not a general
+performance conclusion.
 
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion

@@ -106,7 +106,11 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(entry.kind), 0})
 	}
 	for name, index in RETAINED_INTRINSIC_NAMES {
-		if scope_member(artifact, scope, name, false) != 0 {continue}
+		handled := false
+		for entry in RETAINED_INTRINSICS {
+			if entry.name == name {handled = true; break}
+		}
+		if handled {continue}
 		if len(data.intrinsics) == max(int) {return .Too_Large}
 		if reserve(&data.intrinsics, len(data.intrinsics) + 1) != nil {return .Allocation_Failed}
 		symbol, symbol_error := artifact_symbol(data.artifact, name, scope, .Builtin, 0, false, {})
