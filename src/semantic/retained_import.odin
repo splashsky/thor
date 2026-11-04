@@ -106,7 +106,7 @@ retained_import_attributes :: proc(tree: syntax.Tree, declaration: syntax.Node_I
 		if !single {
 			if contents_node.kind != .Attribute_Argument_List {return false, false, .Invalid_Value}
 			entry, contents_error = syntax.first_child(tree, contents)
-			if contents_error != .None || entry == 0 {return false, false, .Invalid_Value}
+			if contents_error != .None {return false, false, .Invalid_Value}
 		}
 		for entry != 0 {
 			entry_node, entry_error := syntax.node(tree, entry)

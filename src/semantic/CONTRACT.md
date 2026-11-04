@@ -4649,8 +4649,9 @@ an authenticated inventory of supported foreign blocks, members, conditionals
 and recognized foreign imports. Other uncovered collection events remain
 independent. Resolved direct imports are bound after collection; unprovided or
 unresolved imports remain uncovered. Import attributes are checked before
-binding: a sole no-argument `require` is retained as a use fact; other,
-duplicate, or valued attributes remain uncovered rather than being ignored.
+binding: empty attributes are accepted and a sole no-argument `require` is
+retained as a use fact; other, duplicate, or valued attributes remain uncovered
+rather than being ignored.
 Every single-path foreign import, including
 one in a conditional branch, requires a matching authoritative resolved-path
 fact before later diagnostics can be published; empty lists also remain

@@ -9,6 +9,7 @@ import "core:testing"
 retained_program_authenticates_attributed_imports :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, supply: bool, stage: semantic.Retained_Program_Stage}{
 		{"package p\n@(require) import local \"base:intrinsics\"\n", true, .Bindings},
+		{"package p\n@() import local \"base:intrinsics\"\n", true, .Bindings},
 		{"package p\n@(require) import local \"base:intrinsics\"\n", false, .Imports},
 		{"package p\n@(require = true) import local \"base:intrinsics\"\n", true, .Imports},
 		{"package p\n@(require, require) import local \"base:intrinsics\"\n", true, .Imports},
@@ -55,4 +56,3 @@ retained_program_authenticates_attributed_imports :: proc(t: ^testing.T) {
 		testing.expectf(t, result.stage == example.stage, "%q: got %v at %v", example.text, result.stage, result.first_kind)
 	}
 }
-
