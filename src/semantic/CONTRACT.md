@@ -2671,11 +2671,12 @@ identifier, qualified selector, or parenthesized type base. Qualified bases
 are rendered from identifiers, dots, and parentheses without whitespace;
 other token kinds, incomplete types, unrenderable bases or a missing diagnostic
 sink remain uncovered.
-An absent field of a proven, named ordinary struct without `using` members
-reports at a simply rendered value base when no direct-field suggestion is
-needed, or when ASCII spellings yield one close direct-field suggestion. One
-pointer layer is supported and has no suggestions. Multiple suggestions,
-ambiguous spelling and unproven fields remain uncovered.
+An absent field of a proven, named ordinary struct, after lookup of all
+promoted `using` fields, reports at a simply rendered value base when no
+direct-field suggestion is needed, or when ASCII spellings yield one close
+direct-field suggestion. Promoted names are not suggested. One pointer layer is
+supported and has no suggestions. Multiple suggestions, ambiguous spelling and
+unproven fields remain uncovered.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the

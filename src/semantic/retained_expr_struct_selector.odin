@@ -69,9 +69,6 @@ retained_missing_struct_selector :: proc(input: Retained_Check_Input, report: ^U
 	if artifact_error != .None {return {}, artifact_error}
 	path: [65]Type_ID
 	if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
-	for edge in artifact.usings {
-		if edge.scope == info.members {return retained_expr_uncovered(input, report)}
-	}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)
