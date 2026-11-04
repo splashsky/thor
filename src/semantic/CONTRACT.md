@@ -5016,6 +5016,24 @@ must keep snapshots and the artifact alive while using returned bindings.
 Unsupported pattern semantics return `Uncovered_Construct`, not a guessed
 match or diagnostic. No I/O occurs; cancellation is between calls.
 
+`retained_check_polymorphic_where(input: Retained_Check_Input, clause:
+syntax.Node_ID, bindings: []Retained_Polymorphic_Syntax_Binding, caller:
+source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> (bool,
+Error)` evaluates each procedure constraint in source order in a fresh scope
+containing authenticated type and count bindings. The input describes the
+template's declaring file and scope, with no active lexical or control-flow
+context; the caller authenticates the header, the complete ordered set of
+instance bindings including unused parameters, and the call-site span. Both
+snapshots remain live for the call. A true
+result proves only the covered constraints, not the signature or body.
+The first false condition records the reference-shaped finding and caller
+location when a sink is supplied. Unknown expressions, unrenderable types,
+duplicate findings and false conditions without a sink remain uncovered.
+Bindings are borrowed; scopes, constants and binding symbols are allocated in
+the writable artifact and checker. Speculative callers must use isolated forks.
+Scratch allocations and input borrows last only through the call; no I/O
+occurs and cancellation is between calls.
+
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type

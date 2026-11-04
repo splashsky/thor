@@ -1487,6 +1487,9 @@ point spans, matching the reference's token-position diagnostics.
  the concrete argument type rather than encoded as nominal type-table counts.
  Both the count and element binding commit atomically
  (`m3generics_syntax_array_count` and its wrapped form).
+ Procedure `where` conditions evaluate in a scope populated by the instance
+ bindings, stopping at the first false condition and retaining the caller
+ location (`m3generics_proc_where_count_false` and its wrapped form).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained

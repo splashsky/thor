@@ -2056,6 +2056,40 @@
       "flags": []
     },
     {
+      "id": "m3generics_proc_where_count",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_proc_where_count",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_proc_where_count_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_proc_where_count_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_proc_where_count_false",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_proc_where_count_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "'where' clause evaluated to false"
+     },
+     {
+      "id": "m3generics_proc_where_count_false_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_proc_where_count_false_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "'where' clause evaluated to false"
+     },
+     {
       "id": "m3generics_syntax_array_count",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_syntax_array_count",
