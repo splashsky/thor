@@ -986,6 +986,14 @@ The integration-m retained-program probe over 88 `unroll_loops` and
 diagnostic blockers, with zero tool failures
 (`build\unroll-coverage-before`). These are whole-graph observations, not
 evidence that the loop bodies were checked.
+After these unroll changes, the final retained-program probe over all 116
+`unroll_loops` and `unroll_error` cases reports 88
+`Foreign_Block_Declaration` and 28 graph-diagnostic blockers, with zero tool
+failures (`build\unroll-coverage-final`). Direct no-output development censuses
+over the earlier 106 cases reported 78 `When` blockers and 28 graph failures
+(`build\unroll-direct-census`); the 10 later dynamic/string cases all stopped
+at `When` (`build\unroll-direct-census-final`). These independent censuses
+also stop before checking the loop bodies and are not semantic coverage.
 The unroll range entry now applies the shared constant range checker before
 remaining uncovered. Its invalid interval fixtures passed 2/2 on the reference
 (`artifacts\corpus\20261104T091339Z-e03d4642`); the old production candidate
@@ -1042,6 +1050,9 @@ After rebasing onto integration m, the independent dispatch inventory reported
 The inventory uses incomplete scopes and does not inject runtime identity; it
 does not measure whole-program behavior. Raw streams are in
 `build\builtin-runtime-m3-inventory.log` and `build\builtin-fmt-m3-inventory.log`.
+The post-unroll inventory has the same counts and limitations; its raw streams
+are `build\builtin-runtime-final-inventory.log` and
+`build\builtin-fmt-final-inventory.log`.
 The reference was `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 
