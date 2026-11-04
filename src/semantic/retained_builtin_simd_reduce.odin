@@ -18,9 +18,7 @@ retained_builtin_simd_reduce_or :: proc(input: Retained_Check_Input, id: Builtin
 	case: return {}, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	base, base_error := retained_underlying_type(data.artifact, value.type)
-	if base_error != .None {return {}, base_error}
-	vector, vector_error := type_info(data.artifact, base)
+	vector, vector_error := type_info(data.artifact, value.type)
 	if vector_error != .None {return {}, vector_error}
 	if vector.kind != .SIMD {return {}, retained_uncovered_builtin(input, id, report)}
 	class, class_error := retained_value_class(data.artifact, vector.elem_a)

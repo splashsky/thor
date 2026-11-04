@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_simd_distinct_vector",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_simd_distinct_vector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'distinct' cannot be applied to 'Vector'"
+    },
+    {
       "id": "m3stmt_block_returns",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_block_returns",

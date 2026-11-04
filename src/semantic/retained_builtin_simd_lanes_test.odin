@@ -50,3 +50,23 @@ retained_builtin_simd_lanes_ne_defers_mismatched_operands :: proc(t: ^testing.T)
 	_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne), &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 }
+
+@(test)
+retained_builtin_simd_lanes_ne_defers_distinct_vector :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_simd_test_make(t, &f, 1) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	element, _ := retained_typed_basic(f.artifact, .U8)
+	vector, _ := retained_simd_type(f.artifact, element, 4)
+	named, _ := artifact_distinct(f.artifact, vector)
+	for name in ([2]string{"x", "y"}) {
+		_, _ = retained_universe_add(data, name, .Variable, {mode = .Variable, type = named})
+	}
+	entries: [4]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	for kind in ([4]Builtin_Kind{.Intrinsic_SIMD_Lanes_Ne, .Intrinsic_SIMD_Bit_Xor, .Intrinsic_SIMD_Shl, .Intrinsic_SIMD_Shr}) {
+		_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+	}
+}

@@ -41,3 +41,19 @@ retained_builtin_simd_reduce_or_defers_float :: proc(t: ^testing.T) {
 	_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or), &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 }
+
+@(test)
+retained_builtin_simd_reduce_or_defers_distinct_vector :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_simd_test_make(t, &f, 0) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	element, _ := retained_typed_basic(f.artifact, .U8)
+	vector, _ := retained_simd_type(f.artifact, element, 4)
+	named, _ := artifact_distinct(f.artifact, vector)
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = named})
+	entries: [1]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or), &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+}

@@ -1482,14 +1482,16 @@ unrepresented conversions, mismatches and element diagnostics fail closed.
 The retained `simd_lanes_ne` intrinsic checks matching SIMD values with boolean,
 integer or floating elements and returns a SIMD value with the same lane count
 and unsigned elements of the same target byte width. Constructed mask types
-belong to the semantic artifact. Scalar broadcasts, mismatches, unsupported
-element widths and unrepresented diagnostics fail closed.
+belong to the semantic artifact. Scalar broadcasts, named vector wrappers,
+mismatches, unsupported element widths and unrepresented diagnostics fail
+closed.
 The retained `simd_reduce_or` intrinsic returns the original element type,
 including distinct identity, for represented SIMD boolean and integer values.
-Other element types, argument forms and unrepresented diagnostics fail closed.
+Named vector wrappers, other element types, argument forms and unrepresented
+diagnostics fail closed.
 The retained `simd_bit_xor` intrinsic returns the original SIMD type for
-matching boolean or integer vector operands. Other operands, scalar
-broadcasts and unrepresented diagnostics fail closed.
+matching boolean or integer vector operands. Other operands, named vector
+wrappers, scalar broadcasts and unrepresented diagnostics fail closed.
 The retained `simd_shl` and `simd_shr` intrinsics accept represented vectors
 with matching lane counts, integer value elements and unsigned count elements,
 and return the value vector's original type. Scalar counts, named vector

@@ -30,9 +30,7 @@ retained_builtin_simd_binary :: proc(input: Retained_Check_Input, id: Builtin_ID
 	case: return {}, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	base, base_error := retained_underlying_type(data.artifact, x.type)
-	if base_error != .None {return {}, base_error}
-	vector, vector_error := type_info(data.artifact, base)
+	vector, vector_error := type_info(data.artifact, x.type)
 	if vector_error != .None {return {}, vector_error}
 	if vector.kind != .SIMD {return {}, retained_uncovered_builtin(input, id, report)}
 	same, same_error := types_equal(data.artifact, x.type, y.type)

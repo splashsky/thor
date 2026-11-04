@@ -715,6 +715,9 @@ preserving distinct identity; other forms and diagnostics remain uncovered.
 vectors; broadcasts and unrepresented diagnostics remain uncovered.
 `simd_shl` and `simd_shr` cover equal-length integer and unsigned-count
 vectors; scalar broadcasts and unrepresented diagnostics remain uncovered.
+The reference rejects a `distinct` wrapper around a SIMD vector. The handlers
+therefore leave such artifact types uncovered while preserving distinct element
+types inside a SIMD vector.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
 `has_target_feature` folds constant strings only when the caller explicitly
