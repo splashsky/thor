@@ -274,6 +274,9 @@ not evidence of semantic traversal.
 
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind and declaration-collection ownership.
+It also counts collected, registered source-procedure symbols from
+unconditional value declarations, excluding foreign declarations. This
+establishes only their declaration ownership, not a checked signature or body.
 Separately, it counts syntactically present procedure bodies, file-attributed
 imports and nested imports as potential blockers. Body and nested-import counts
 include inactive `when` branches; these counts do not represent attempted
@@ -324,8 +327,11 @@ pending-collection events and respectively have 112 and 97 syntactic procedure
 bodies. The fmt and demo graphs respectively contain three and four
 file-attributed imports, and no nested imports; the probe stops at the first
 file-attributed import without claiming its attributes were checked.
+The collected source-procedure owner counts are 389 in runtime, 97 in fmt,
+and 38 in demo; bodies in inactive branches and nested literals do not gain
+owners merely from the syntactic inventory.
 Per-package counts for all loaded dependencies and raw output are retained
-under the local `build\m3-decl-import-census-*` artifacts.
+under the local `build\m3-decl-owner-census-*` artifacts.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 

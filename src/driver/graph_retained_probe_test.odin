@@ -41,8 +41,8 @@ Retained_Graph_File :: struct {
 Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
-	attributed_imports, nested_imports, blocked_bodies: u64,
-	first_collection, first_attributed_import, first_nested_import, first_blocked_body: source.Span,
+	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
+	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
 }
 
@@ -119,7 +119,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	if coverage != nil && len(coverage) != graph.package_count {return {}, .Invalid_Value}
 	for stats in coverage {
 		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
-		   stats.nested_imports != 0 || stats.blocked_bodies != 0 || stats.first_collection.file != 0 ||
+		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
+		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
 		for count in stats.collection_kinds {
@@ -299,6 +300,16 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if kind != .Constant && kind != .Procedure {continue}
 			register_error := semantic.retained_register_declaration(checker, files[file_index], declaration)
 			if register_error != .None {return result, register_error}
+			if coverage != nil && kind == .Procedure {
+				node, node_error := syntax.node(owner.tree, declaration.declaration)
+				if node_error != .None {return result, .Invalid_Value}
+				if node.kind == .Value_Declaration {
+					entry := &coverage[file.package_index]
+					if entry.source_procedures == max(u64) {return result, .Too_Large}
+					entry.source_procedures += 1
+					if entry.first_source_procedure.file == 0 {entry.first_source_procedure = node.span}
+				}
+			}
 		}
 	}
 	result.collection_complete = true
@@ -622,6 +633,8 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
 			testing.expect_value(t, coverage[0].files, 2)
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(3))
+			testing.expect_value(t, coverage[0].source_procedures, u64(1))
+			testing.expect(t, coverage[0].first_source_procedure.file != 0)
 			testing.expect(t, coverage[0].first_blocked_body.file != 0)
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
 			testing.expect(t, coverage[0].first_collection.file != 0)
@@ -643,6 +656,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect(t, coverage[0].first_attributed_import.file != 0)
 			testing.expect_value(t, coverage[0].nested_imports, u64(0))
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(1))
+			testing.expect_value(t, coverage[0].source_procedures, u64(1))
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
 			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
 			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
@@ -772,6 +786,16 @@ when #config(THOR_M3_COVERAGE, false) {
 				if !testing.expect(t, view_error == .None && position_error == .None) {return}
 				testing.expectf(t, false, "retained package potential blocker: %s kind=Import_Declaration owner=%s count=%d first=%s:%d:%d",
 					path, imp.owner, imp.count, view.name, position.line, position.column)
+			}
+			if stats.source_procedures != 0 {
+				index := int(stats.first_source_procedure.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, stats.first_source_procedure.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package source procedures: %s owner=declaration_collection count=%d first=%s:%d:%d",
+					path, stats.source_procedures, view.name, position.line, position.column)
 			}
 			if stats.blocked_bodies != 0 {
 				index := int(stats.first_blocked_body.file) - 1
