@@ -378,6 +378,22 @@ validity: initializer, arity, attributes, library, link metadata and other
 obligations remain independent. Inputs are borrowed for the call, allocation
 uses the checker and scratch allocators, and cancellation is between calls.
 
+`retained_check_foreign_variable_thread_local(input: Retained_Check_Input,
+symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Thread_Local,
+bool, Error)` checks only the `thread_local` attributes of one registered,
+active foreign variable declaration. The symbol must be the declaration's
+first collected name; one result applies to all its grouped names. The same
+source, scope and active-branch evidence as the member library check is
+required. The model is `.None` when absent; recognized models are returned
+as enum values. False with no error means the checked attribute diagnosed an
+invalid value, duplicate or initializer. Unresolved expressions and missing
+diagnostic capacity fail closed. On failure it restores the diagnostic sink
+except for `Diagnostic_Limit`. This does not validate other attributes,
+initializers, variable types, libraries, link metadata, target lowering or
+compilation. The caller must continue independent checks after a diagnostic,
+subject to the error limit. Inputs are borrowed, diagnostic text is copied, and
+allocation and cancellation follow the other member checks.
+
 `retained_check_foreign_block_attributes(input: Retained_Check_Input, report:
 ^Uncovered_Report) -> (Retained_Foreign_Block_Attributes, bool, Error)` checks
 attributes on one active namespace foreign block. The input node is the block;
