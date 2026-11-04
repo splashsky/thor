@@ -2040,6 +2040,20 @@ passed.
 
 ## Generics
 
+Completed generic record instances retain authenticated parameter names in the
+artifact and render in declaration order, including nested instances and integer
+arguments. Reference diagnostics use labelled forms such as `Maybe($T=int)` and
+`Box($T=Pair($T=int, $U=string))`, rather than the surface call syntax. The
+instance renderer fails closed for incomplete records and unsupported constant
+spellings. Unconstrained symbolic parameters already render as `$T`; a
+specialization such as `$T/[]$E` needs a represented specialization type.
+The reference passed `m3generics_record_instance_render`
+(`artifacts\corpus\20261104T144913Z-df998b91`); the distinct production
+comparison failed (`artifacts\corpus\20261104T144926Z-41eb0b76`).
+The retained probe reported all six focused group, value-mismatch, and renderer
+cases uncovered at `File` in the reference runtime, with zero tool failures
+(`build\generics-group-verdict-render`).
+
 Groups can publish simple templates with independent unconstrained type parameters and
 scalar parameters. Trial deduction and ranking use forked artifacts, subtract
 two for an unconstrained generic, and prepare only the winning instance in the

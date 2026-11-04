@@ -2643,6 +2643,10 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	if info_error != .None {
 		return "", false
 	}
+	if info.kind == .Distinct {
+		instance, instance_found, instance_ok := retained_generic_render_instance(artifact, canonical, description, scratch, depth)
+		if instance_found || !instance_ok {return instance, instance_ok}
+	}
 	switch info.kind {
 	case .Invalid:
 		return "invalid type", true

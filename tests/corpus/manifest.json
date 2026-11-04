@@ -66341,6 +66341,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_record_instance_render",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_record_instance_render",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'm' of type 'Maybe($T=int)' to 'Box($T=Pair($T=int, $U=string))'",
+      "diagnostic_position": {"offset": 177, "line": 5, "column": 92},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_poly_only",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_poly_only",

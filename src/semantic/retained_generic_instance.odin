@@ -38,10 +38,45 @@ Retained_Generic_Scalar :: struct {
 Retained_Generic_Argument :: struct {
 	mode: Addressing_Mode,
 	type: Type_ID,
+	name_off, name_len: u32,
 	kind: Exact_Kind,
 	boolean, string16_null: bool,
 	string_off, string_len: u32,
 	components: [4]Retained_Generic_Scalar,
+}
+
+@(private="package", require_results)
+retained_generic_instance_names :: proc(checker: Retained_Checker, instance: Type_ID, parameters: []Retained_Generic_Record_Parameter) -> Error {
+	if checker == nil {return .Invalid_Value}
+	data, data_error := artifact_writable((^Retained_Checker_Data)(checker).artifact)
+	if data_error != .None {return data_error}
+	for record in data.generic_instances {
+		if record.kind != .Record || record.type != instance {continue}
+		if u64(record.count) != u64(len(parameters)) || u64(record.first) + u64(record.count) > u64(len(data.generic_arguments)) {
+			return .Invalid_Value
+		}
+		extra := 0
+		for parameter, i in parameters {
+			stored := data.generic_arguments[int(record.first) + i]
+			if parameter.name == "" || u64(stored.name_off) + u64(stored.name_len) > u64(len(data.pool)) {return .Invalid_Value}
+			if stored.name_len != 0 {
+				if pool_text(data, stored.name_off, stored.name_len) != parameter.name {return .Invalid_Value}
+				continue
+			}
+			if len(parameter.name) > max(int) - extra {return .Too_Large}
+			extra += len(parameter.name)
+		}
+		if extra > max(int) - len(data.pool) || u64(len(data.pool)) + u64(extra) > u64(max(u32)) {return .Too_Large}
+		if reserve(&data.pool, len(data.pool) + extra) != nil {return .Allocation_Failed}
+		for parameter, i in parameters {
+			stored := &data.generic_arguments[int(record.first) + i]
+			if stored.name_len != 0 {continue}
+			stored.name_off, stored.name_len = u32(len(data.pool)), u32(len(parameter.name))
+			append(&data.pool, parameter.name)
+		}
+		return .None
+	}
+	return .Invalid_Type
 }
 
 @(private="package", require_results)

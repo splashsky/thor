@@ -3,6 +3,7 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "core:mem"
 import "core:testing"
 
 // Reference: m3generics_record_type_parameter.
@@ -89,6 +90,16 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 		if valid_field {
 			if testing.expect_value(t, error, Error.None) {
 				testing.expect_value(t, value.mode, Addressing_Mode.Type)
+				arena: mem.Dynamic_Arena
+				mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+				scratch := mem.dynamic_arena_allocator(&arena)
+				name, name_ok := render_member_type(artifact, value.type, target.windows_amd64(), scratch)
+				testing.expect(t, name_ok)
+				testing.expect_value(t, name, "Box($T=int)")
+				deref, deref_ok := render_deref_type(artifact, value.type, target.windows_amd64(), scratch)
+				testing.expect(t, deref_ok)
+				testing.expect_value(t, deref, name)
+				mem.dynamic_arena_destroy(&arena)
 				repeated, repeat_error := retained_resolve_type(input, &report)
 				testing.expect_value(t, repeat_error, Error.None)
 				testing.expect_value(t, repeated, value.type)

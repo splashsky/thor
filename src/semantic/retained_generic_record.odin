@@ -174,6 +174,10 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	if argument != 0 {return {}, true, retained_uncovered_node(input, report)}
 	instance, created, reserve_error := retained_generic_instance_reserve(input.checker, record.owner, args[:], input.scratch)
 	if reserve_error != .None {return {}, true, reserve_error}
+	if names_error := retained_generic_instance_names(input.checker, instance, record.parameters[:]); names_error != .None {
+		if created { _ = retained_generic_instance_suspend(data.artifact, instance) }
+		return {}, true, names_error
+	}
 	if !created {
 		state, state_error := retained_generic_instance_state(data.artifact, instance)
 		if state_error != .None {return {}, true, state_error}
