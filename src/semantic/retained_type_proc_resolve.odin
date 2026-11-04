@@ -643,6 +643,44 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		}
 		uncovered := input
 		uncovered.node = name
+		if name_node.kind == .Polymorphic_Name && !result {
+			if part_info.default_node != 0 || part_info.using_param || any_int {return retained_uncovered_node(uncovered, report)}
+			spelling, span, poly_error := retained_polymorphic_name(input, name)
+			if poly_error == .Uncovered_Construct {return retained_uncovered_node(uncovered, report)}
+			if poly_error != .None {return poly_error}
+			artifact, artifact_error := artifact_data(checker.artifact)
+			if artifact_error != .None {return artifact_error}
+			if params == 0 || u64(params) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+			generic := scope_member(artifact, artifact.scopes[int(params) - 1].parent, spelling, false)
+			if generic == 0 {return retained_uncovered_node(uncovered, report)}
+			entry := artifact.symbols[int(generic) - 1]
+			value, value_error := retained_generic_parameter_operand(checker, generic)
+			if value_error == .Unresolved {return retained_uncovered_node(uncovered, report)}
+			if value_error != .None {return value_error}
+			equal, equal_error := types_equal(checker.artifact, value.type, value_type)
+			if equal_error != .None {return equal_error}
+			if entry.span != span || entry.kind != .Constant || value.mode != .Constant || !equal {
+				return retained_uncovered_node(uncovered, report)
+			}
+			authenticated := false
+			for binding in input.polymorphic_bindings {
+				if binding.name == spelling && binding.value.mode == .Constant &&
+				   binding.value.type == value.type && binding.value.exact == value.exact {
+					authenticated = true
+				}
+			}
+			if !authenticated {return retained_uncovered_node(uncovered, report)}
+			add_error := retained_proc_add(checker.artifact, params, results, false, spelling, value_type, span, valid_any_int)
+			if add_error != .None {return add_error}
+			alias := Symbol_ID(len(artifact.symbols))
+			if len(checker.generic_parameters) == max(int) {return .Too_Large}
+			if reserve(&checker.generic_parameters, len(checker.generic_parameters) + 1) != nil {return .Allocation_Failed}
+			value.symbol = alias
+			append(&checker.generic_parameters, Retained_Generic_Parameter_Binding{alias, value})
+			name, name_error = syntax.next_sibling(input.tree, name)
+			if name_error != .None {return .Invalid_Value}
+			continue
+		}
 		if name_node.kind != .Name {return retained_uncovered_node(uncovered, report)}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
 		if any_int && !valid_any_int {

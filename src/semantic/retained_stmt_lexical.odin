@@ -103,7 +103,7 @@ retained_body_finish_lexical_scope :: proc(input: Retained_Check_Input, scope: S
 }
 
 @(private="package", require_results)
-retained_body_signature_bindings_proven :: proc(data: ^Retained_Checker_Data, artifact: ^Artifact_Data, body: ^Retained_Lexical_Body_Data) -> bool {
+retained_body_signature_bindings_proven :: proc(input: Retained_Check_Input, data: ^Retained_Checker_Data, artifact: ^Artifact_Data, body: ^Retained_Lexical_Body_Data) -> bool {
 	signature := artifact.types[int(body.signature) - 1]
 	expected := 0
 	for original, index in artifact.symbols {
@@ -114,6 +114,11 @@ retained_body_signature_bindings_proven :: proc(data: ^Retained_Checker_Data, ar
 		for earlier in artifact.symbols[:index] {
 			if (earlier.scope == signature.params || earlier.scope == signature.results) &&
 			   member_name(artifact, earlier) == name {return false}
+		}
+		if original.scope == signature.params && body.polymorphic_scope != 0 {
+			value_parameter, value_error := retained_generic_value_parameter(input, body.polymorphic_scope, Symbol_ID(index + 1))
+			if value_error != .None {return false}
+			if value_parameter {continue}
 		}
 		expected += 1
 		matches := 0
@@ -201,7 +206,7 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 	   u64(body.signature) > u64(len(artifact.types)) {return false, .None}
 	signature := artifact.types[int(body.signature) - 1]
 	if signature.kind != .Proc || !signature.retained_proc {return false, .None}
-	if !retained_body_signature_bindings_proven(data, artifact, body) {return false, .None}
+	if !retained_body_signature_bindings_proven(input, data, artifact, body) {return false, .None}
 	for promoted in body.using_fields {
 		if promoted.symbol == 0 || promoted.field == 0 || promoted.carrier == 0 ||
 		   u64(promoted.symbol) > u64(len(artifact.symbols)) ||

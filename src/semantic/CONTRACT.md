@@ -2161,8 +2161,10 @@ The body entry validates names against the procedure parameter declarations,
 builds an independent lexical binding scope, and checks its substituted
 signature and body. Missing, duplicate, contradictory, constrained or otherwise
 unproven parameters fail closed; invalid handles and resource failures propagate.
-Compile-time value parameters fail closed when preparing a signature. The
-body check publishes no instance-completion evidence and the caller must not
+For an authenticated compile-time value parameter without a default or modifier,
+signature preparation uses the bound constant's type, and the body resolves its
+name to that constant rather than a runtime variable. The body check publishes no
+instance-completion evidence and the caller must not
 mark an instance complete until all other obligations are proven. Cancellation
 is between calls, and equal authenticated inputs are deterministic.
 `file_reader` optionally injects reference-compatible file access. Its provider

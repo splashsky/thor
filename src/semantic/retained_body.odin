@@ -40,10 +40,16 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	signature_info := artifact.types[int(signature) - 1]
 	if signature_info.retained_proc_diverging {return retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
-		for symbol in artifact.symbols {
+		for symbol, index in artifact.symbols {
 			if symbol.scope != signature_info.params && symbol.scope != signature_info.results {continue}
 			for binding in input.polymorphic_bindings {
-				if member_name(artifact, symbol) == binding.name {return retained_uncovered_node(input, report)}
+				if member_name(artifact, symbol) != binding.name {continue}
+				if symbol.scope == signature_info.params {
+					value_parameter, value_error := retained_generic_value_parameter(input, polymorphic_scope, Symbol_ID(index + 1))
+					if value_error != .None {return value_error}
+					if value_parameter {continue}
+				}
+				return retained_uncovered_node(input, report)
 			}
 		}
 	}
@@ -134,6 +140,13 @@ retained_body_bind_signature :: proc(input: Retained_Check_Input, signature: Typ
 		if symbol.kind != .Variable || symbol.type == 0 {return .Invalid_Type}
 		name := member_name(artifact, symbol)
 		if name == "" || name == "_" {continue}
+		if symbol.scope == info.params && len(input.polymorphic_bindings) != 0 {
+			if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+			poly_scope := artifact.scopes[int(scope) - 1].parent
+			value_parameter, value_error := retained_generic_value_parameter(input, poly_scope, Symbol_ID(index + 1))
+			if value_error != .None {return value_error}
+			if value_parameter {continue}
+		}
 		copied := make([]u8, len(name), input.scratch)
 		if copied == nil {return .Allocation_Failed}
 		copy(copied, name)

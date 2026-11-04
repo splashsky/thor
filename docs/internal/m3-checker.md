@@ -1861,6 +1861,15 @@ passed.
 
 ## Generics
 
+ Authenticated `$N: $T` instance bodies keep `N` as a compile-time constant;
+ signature preparation binds the parameter in its scope without shadowing the
+ constant during subsequent type resolution. Nonconstant and type-mismatched
+ supplied bindings fail closed. The reference cases
+ `m3generics_value_parameter_body` and its wrapped form pass 2/2
+ (`artifacts\corpus\20261104T125401Z-09cb9bea`). The distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T125805Z-7ea20b80`).
+ Caller-side value deduction is a separate obligation.
+
  Instantiated enum parameters are usable as tags in both exhaustive and
  `#partial` switches (`m3generics_enum_switch_partial` and
  `m3generics_enum_switch_exhaustive`, with wrapped forms). Scoped control
