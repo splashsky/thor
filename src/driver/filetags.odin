@@ -85,6 +85,7 @@ select_source_filename :: proc(name, suffix: string, config: Build_Config) -> bo
 @(private="package")
 Selection_State :: struct {
 	config:     Build_Config,
+	bedrock:    bool,
 	selections: []File_Selection,
 	messages:   []diagnostic.Message,
 	text_pool:  []u8,
@@ -233,7 +234,7 @@ selection_eval_line :: proc(state: ^Selection_State, tag_span: source.Span, line
 				return holds || group_holds
 			}
 			if word == "ignore" {group_holds = false; continue}
-			if word == "bedrock" {group_holds = negated; continue}
+			if word == "bedrock" {group_holds = state.bedrock != negated; continue}
 			kind := filename_target_kind(word)
 			if kind == 1 && os_seen || kind == 2 && arch_seen {
 				selection_emit_parts(state, point, "PKG007", []string{"Syntax Error: Invalid build tag: Missing ',' before '", word, "'. Format: '#+build linux, windows amd64, darwin'"})
@@ -310,8 +311,8 @@ selection_eval_file :: proc(state: ^Selection_State, file: Package_File, index: 
 // caller arrays whose exhaustion fails the composition without hiding
 // collected findings. No allocation, no I/O, and no semantic decisions.
 @(require_results)
-select_package_files :: proc(files: []Package_File, config: Build_Config, selections: []File_Selection, messages: []diagnostic.Message, text_pool: []u8 = nil) -> Selection_Result {
-	state := Selection_State{config = config, selections = selections, messages = messages, text_pool = text_pool}
+select_package_files :: proc(files: []Package_File, config: Build_Config, selections: []File_Selection, messages: []diagnostic.Message, text_pool: []u8 = nil, bedrock := false) -> Selection_Result {
+	state := Selection_State{config = config, bedrock = bedrock, selections = selections, messages = messages, text_pool = text_pool}
 	state.result.files = len(files)
 	for file, i in files {
 		if state.stop {

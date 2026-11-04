@@ -1501,13 +1501,16 @@ conjunctions and all-lines-AND semantics, and records per-file decisions
 with build-line counts and the first failing line. Empty alternatives before
 a comma hold; a trailing comma adds no alternative. Words hold on equality
 with the configured operating system or architecture, except `ignore`,
-which never holds even negated, and `bedrock`, which is false on this target;
+which never holds even negated, and `bedrock`, which matches the optional
+explicit build-mode argument (default false);
 unknown words and malformed lines are hard errors. Only tags before the package
 clause participate in selection; tags starting with `#+ignore` or `#+test`
 exclude the file. Unknown tags report their complete trimmed text and do not
 themselves exclude the file. The optional caller-owned text pool retains
 constructed messages; tag text, decisions, findings, and message strings live
 through caller-buffer reuse, and exhaustion fails closed.
+The graph supplies `Request.options.bedrock` to header selection. Selection
+borrows these values for the call and retains no additional storage.
 
 Source discovery routes one package directory through the injected
 platform capability. `discover_sources` lists, canonicalizes, reads, and

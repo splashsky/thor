@@ -20,6 +20,6 @@ Request :: struct {
 
 @(private="package", require_results)
 checker_options_requested :: proc(options: Check_Options) -> bool {
-	return options.no_entry_point || options.no_rtti || options.strict_style || len(options.definitions) > 0 || options.custom_attributes_present ||
+	return options.no_entry_point || options.no_rtti || options.bedrock || options.strict_style || len(options.definitions) > 0 || options.custom_attributes_present ||
 	       options.integer_division_by_zero != .Unspecified || options.vet != {} || options.vet_packages_present
 }

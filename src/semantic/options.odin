@@ -39,6 +39,7 @@ Check_Options :: struct {
 	warnings_as_errors: bool,
 	no_entry_point: bool,
 	no_rtti: bool,
+	bedrock: bool,
 	definitions: []Definition,
 	custom_attributes: []string,
 	custom_attributes_present: bool,

@@ -4633,6 +4633,22 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-bedrock"]
     },
     {
+      "id": "m3compose_bedrock_selection_default",
+      "category": "checker_declarations",
+      "path": "cases/m3compose_bedrock_selection",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3compose_bedrock_selection_enabled",
+      "category": "checker_declarations",
+      "path": "cases/m3compose_bedrock_selection",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-bedrock"]
+    },
+    {
       "id": "m3_typeid_private_package",
       "category": "type_checking",
       "path": "cases/m3_typeid_private_package",

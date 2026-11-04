@@ -12,6 +12,7 @@ import "../syntax"
 Tag_Context :: struct {
 	allocator: mem.Allocator,
 	config: Build_Config,
+	bedrock: bool,
 	selection: File_Selection,
 	messages: []diagnostic.Message,
 	pool: []u8,
@@ -43,7 +44,7 @@ inspect_tags :: proc(ptr: rawptr, snapshot: source.Snapshot, raw: []lexer.Token,
 	file := Package_File{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes[:], outline = {node_count = 1}}
 	files := [1]Package_File{file}
 	selections: [1]File_Selection
-	result := select_package_files(files[:], ctx.config, selections[:], ctx.messages, ctx.pool)
+	result := select_package_files(files[:], ctx.config, selections[:], ctx.messages, ctx.pool, ctx.bedrock)
 	if result.capacity_exceeded {return nil, false, false}
 	selection := selections[0]
 	if !selection.selected && selection.failed_line >= 0 {

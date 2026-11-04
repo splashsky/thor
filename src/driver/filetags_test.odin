@@ -73,6 +73,20 @@ build_tag_vocabulary_includes_reference_targets :: proc(t: ^testing.T) {
 }
 
 @(test)
+build_tag_bedrock_uses_explicit_mode :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "#+build bedrock\npackage main\n") {return}
+	if !package_add_file(t, &c, "pkg/b.odin", "#+build !bedrock\npackage main\n") {return}
+	selections: [2]File_Selection
+	messages: [8]diagnostic.Message
+	for enabled in ([?]bool{false, true}) {
+		result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:], bedrock = enabled)
+		testing.expect(t, !result.has_errors && selections[0].selected == enabled && selections[1].selected != enabled)
+	}
+}
+
+@(test)
 build_tag_alternatives_combine_operating_system_and_architecture :: proc(t: ^testing.T) {
 	c: Package_Case
 	defer package_destroy_case(&c)

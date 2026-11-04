@@ -210,7 +210,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	if bundle.parse_text == nil || bundle.parse_notes == nil {bundle.tool_failure = "allocate"; return bundle}
 	outlined: parser.File_Result
 	file_error: parser.Expression_Error
-	tag_context := Tag_Context{allocator = allocator, config = config, selection = {selected = true}}
+	tag_context := Tag_Context{allocator = allocator, config = config, bedrock = options.bedrock, selection = {selected = true}}
 	defer free_tag_context(&tag_context)
 	vet_applies := len(options.vet_packages) == 0
 	if !vet_applies {
