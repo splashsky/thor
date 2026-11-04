@@ -532,21 +532,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return retained_program_recorded(.Names, .Name, &sink, contexts)
 		}
 	}
-	for file, index in input.files {
-		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
-		check.node = 1
-		evidence := Retained_Package_Scope_Evidence{
-			selected_graph_complete = input.conditional_sources_complete,
-			import_bindings_complete = input.conditional_sources_complete,
-		}
-		complete, complete_error := retained_package_bindings_complete(check, evidence)
-		if complete_error != .None {return {}, complete_error}
-		if !complete {
-			root, root_error := syntax.node(file.tree, 1)
-			if root_error != .None {return {}, .Invalid_Value}
-			return {stage = .Bindings, first = root.span, first_kind = root.kind}, .Uncovered_Construct
-		}
-	}
 	for block in foreign_pending.blocks[:foreign_pending.block_count] {
 		index := -1
 		for _, file_index in input.files {
@@ -558,7 +543,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if index < 0 {return {}, .Invalid_Scope}
 		check := retained_program_context(input, checker, block.scope, packages[input.runtime_package], index, contexts, &sink)
 		check.node = block.block.id
-		check.unverified_package_scope = false
 		valid, block_error := retained_check_foreign_block(check, &foreign_pending, &report)
 		if block_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 		if block_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)}

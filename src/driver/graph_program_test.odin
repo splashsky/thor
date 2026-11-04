@@ -52,7 +52,7 @@ retained_program_defers_diagnostics_until_foreign_paths_are_proven :: proc(t: ^t
 }
 
 @(test)
-retained_program_defers_foreign_member_until_bindings :: proc(t: ^testing.T) {
+retained_program_checks_anonymous_foreign_member_before_completeness :: proc(t: ^testing.T) {
 	text := "package p\nforeign { external :: proc() --- }\n"
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 	                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -72,7 +72,7 @@ retained_program_defers_foreign_member_until_bindings :: proc(t: ^testing.T) {
 		options = {no_entry_point = true}, scratch = context.allocator,
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	testing.expect_value(t, result.first_kind, syntax.Kind.File)
 }
 
@@ -102,7 +102,7 @@ retained_program_inventories_empty_foreign_blocks_without_declaration_capacity :
 			options = {no_entry_point = true}, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expectf(t, result.stage == .Bindings, "%q: got %v at %v", text, result.stage, result.first_kind)
+		testing.expectf(t, result.stage == .Completeness, "%q: got %v at %v", text, result.stage, result.first_kind)
 	}
 }
 
@@ -126,7 +126,7 @@ retained_program_checks_selected_when_with_transparent_wrappers :: proc(t: ^test
 			package_count = 1, files = files[:], description = default_check_description(), options = {no_entry_point = true}, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expectf(t, result.stage == .Bindings, "%q: got %v at %v", text, result.stage, result.first_kind)
+		testing.expectf(t, result.stage == .Completeness, "%q: got %v at %v", text, result.stage, result.first_kind)
 	}
 }
 
@@ -157,7 +157,7 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Directives)
 	}
 }
 
@@ -216,7 +216,7 @@ retained_program_library_scope_requires_complete_universe :: proc(t: ^testing.T)
 		description = default_check_description(), options = {no_entry_point = true}, scratch = context.allocator,
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
 	testing.expect_value(t, result.first.file, source.File_ID(1))
 }
 

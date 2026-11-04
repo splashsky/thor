@@ -4789,8 +4789,8 @@ rejection or prove global reference emission order.
 The first unsupported binding-affecting item in input file order is reported
 with stage `Collection`, syntax kind, and source byte span. A complete
 collection alone is not evidence that the program has been checked. Missing
-package-scope or universe evidence stops at `Bindings` with the first file's
-root span; even if all earlier obligations are established, remaining
+package-scope or universe evidence causes scope-dependent operations to remain
+uncovered; even if all earlier obligations are established, remaining
 whole-program obligations stop at `Completeness`. Neither result authorizes
 success or source diagnostics. Allocation and collection order are deterministic
 for identical ordered inputs.

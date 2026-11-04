@@ -94,7 +94,7 @@ retained_program_binds_virtual_builtin_import :: proc(t: ^testing.T) {
 		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
 	}
 	result, error := semantic.retained_check_program(input)
-	testing.expect(t, error == .Uncovered_Construct && result.stage == .Bindings)
+	testing.expect(t, error == .Uncovered_Construct && result.stage == .Completeness)
 	imports[0].intrinsics = true
 	_, invalid := semantic.retained_check_program(input)
 	testing.expect_value(t, invalid, semantic.Error.Invalid_Value)
