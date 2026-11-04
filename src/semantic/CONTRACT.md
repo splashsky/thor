@@ -1337,16 +1337,24 @@ registered identifier declaration; cycle and stable-binding requirements are
 the same as for constants. The checked alias retains the underlying type
 identity and is marked as an alias for type-name rendering. A type-syntax
 identifier can resolve an unresolved registered declaration on demand; only a
-resolved type operand is usable as a type. References to another declaration
-that is already resolving remain uncovered. Direct single-name package/file type
+resolved type operand is usable outside type construction. While constructing
+types, an indirect declaration path may use an in-progress named struct's
+reserved identity, including through other declarations. A constructed
+declaration depending on an incomplete identity is not bound as a type name or
+returned to ordinary callers until its complete type graph is proven. Such
+declarations retain their constructed identities across retries; unresolved
+dependencies remain uncovered and never become valid merely because another
+declaration constructed a type that refers to them. Direct single-name package/file type
 constructors also resolve through the type checker. Struct, union, procedure,
 bit-field and explicit `distinct` definitions receive fresh nominal identities;
 other constructors are transparent aliases. A diagnostic emitted while
 resolving the constructor marks its declaration failed without publishing
 the recovered type as a valid declaration. A named struct can refer to its
 own reserved identity through a pointer, multi-pointer, slice, dynamic array,
-procedure signature or map value; the reservation is private until the complete
-definition is resolved. Represented inline struct and fixed-array self-cycles
+procedure signature or map value. The same indirect constructors can connect
+mutually recursive named structs across declarations, including paths with
+inline struct or fixed-array edges. Reservations are used only for construction
+until the complete graph is proven. Represented inline struct and fixed-array self-cycles
 are diagnosed as described above; other recursive type references remain
 uncovered. Type resolution does not establish
 that the complete graph or procedure bodies were checked or that the artifact

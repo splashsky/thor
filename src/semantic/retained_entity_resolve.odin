@@ -142,6 +142,8 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 		return entry.operand, .None
 	case .Resolving:
 		return retained_declaration_cycle(input, index, report)
+	case .Constructed:
+		return {}, .Invalid_Value
 	case .Unresolved:
 	}
 	if artifact.symbols[int(symbol) - 1].type != 0 {return {}, .Invalid_Value}

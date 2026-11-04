@@ -80,7 +80,7 @@ retained_type_constructor :: proc "contextless" (kind: syntax.Kind) -> bool {
 }
 
 @(private="package", require_results)
-retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -147,16 +147,46 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 			if type_error != .None {return {}, type_error}
 		}
 		if error := artifact_complete_named(data.artifact, result, base); error != .None {return {}, error}
-		_, name_error := retained_typeid_bind_package_declaration(input, result, symbol)
-		if name_error != .None {return {}, name_error}
-	}
-	if error := artifact_assign_symbol_type(data.artifact, symbol, result); error != .None {return {}, error}
-	if error := artifact_assign_symbol_kind(data.artifact, symbol, .Type_Name); error != .None {return {}, error}
-	if !nominal {
-		if error := artifact_mark_symbol_alias(data.artifact, symbol); error != .None {return {}, error}
 	}
 	operand := Retained_Operand{mode = .Type, type = result, symbol = symbol, provenance = {root, node.span}}
 	data.declarations[index].operand = operand
+	data.declarations[index].state = .Constructed
+	if data.declarations[index].incomplete_type_dependency {
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, result, &path, 0) {
+			if constructing_type {return operand, .None}
+			return {}, retained_uncovered_node(type_input, report)
+		}
+	}
+	return retained_publish_constructed_type(input, index, report)
+}
+
+@(private="package", require_results)
+retained_publish_constructed_type :: proc(input: Retained_Check_Input, index: int, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+	entry := data.declarations[index]
+	if entry.state != .Constructed || entry.operand.mode != .Type {return {}, .Invalid_Value}
+	file_index := -1
+	for file, i in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return {}, .Invalid_Value}
+		file_index = i
+	}
+	if file_index < 0 {return {}, retained_uncovered_node(input, report)}
+	declaration_input, input_error := retained_declaration_input(input, entry, input.declaration_files[file_index], report)
+	if input_error != .None {return {}, input_error}
+	_, nominal, shape_error := retained_decl_type_shape(declaration_input.tree, entry.value_node)
+	if shape_error != .None {return {}, shape_error}
+	if nominal {
+		_, name_error := retained_typeid_bind_package_declaration(declaration_input, entry.operand.type, entry.collected.symbol)
+		if name_error != .None {return {}, name_error}
+	}
+	if error := artifact_assign_symbol_type(data.artifact, entry.collected.symbol, entry.operand.type); error != .None {return {}, error}
+	if error := artifact_assign_symbol_kind(data.artifact, entry.collected.symbol, .Type_Name); error != .None {return {}, error}
+	if !nominal {
+		if error := artifact_mark_symbol_alias(data.artifact, entry.collected.symbol); error != .None {return {}, error}
+	}
 	data.declarations[index].state = .Resolved
-	return operand, .None
+	return entry.operand, .None
 }

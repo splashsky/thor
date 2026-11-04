@@ -43,6 +43,37 @@ Retained_Type_Frame :: struct {
 	lower, upper: i64,
 }
 
+@(private="package")
+retained_type_path_indirection :: proc "contextless" (frames: []Retained_Type_Frame) -> (indirect, known: bool) {
+	known = true
+	for frame in frames {
+		#partial switch frame.kind {
+		case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Dynamic_Array_Type, .Procedure_Type:
+			indirect = true
+		case .Map_Type:
+			if frame.key == 0 {known = false} else {indirect = true}
+		case .Struct_Type, .Union_Type, .Array_Type:
+		case: known = false
+		}
+	}
+	return
+}
+
+@(private="package", require_results)
+retained_type_path_reentry :: proc(data: ^Retained_Checker_Data, target: int, frames: []Retained_Type_Frame) -> (bool, Error) {
+	indirect, known := retained_type_path_indirection(frames)
+	if !known {return false, .None}
+	cursor := data.active_declaration
+	for steps := 0; cursor != target + 1; steps += 1 {
+		if cursor <= 0 || cursor > len(data.declarations) || steps >= len(data.declarations) {return false, .Invalid_Value}
+		entry := data.declarations[cursor - 1]
+		if entry.state != .Resolving || !entry.type_parent_known {return false, .None}
+		indirect = indirect || entry.type_parent_indirect
+		cursor = entry.parent
+	}
+	return indirect, .None
+}
+
 @(private="package", require_results)
 retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	input := original
@@ -467,7 +498,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result, type_error = symbol_type(data.artifact, symbol)
 					if type_error != .None {return 0, type_error}
 				} else if kind == .Constant {
-					for entry in data.declarations {
+					for entry, entry_index in data.declarations {
 						if entry.collected.symbol != symbol {continue}
 						if symbol == input.retention_owner && entry.state == .Resolving && entry.named_struct_owner != 0 {
 							inline := true
@@ -492,10 +523,33 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								if append(&cycles, current) != 1 {return 0, .Allocation_Failed}
 								result = entry.named_struct_owner
 							}
-						} else if entry.state == .Unresolved {
-							resolved, resolve_error := retained_resolve_declaration(guard_input, symbol, report)
+						} else if entry.state == .Resolving && entry.named_struct_owner != 0 {
+							allowed, path_error := retained_type_path_reentry(data, entry_index, frames[:])
+							if path_error != .None {return 0, path_error}
+							if allowed {
+								if data.active_declaration <= 0 || data.active_declaration > len(data.declarations) {
+									return 0, .Invalid_Value
+								}
+								data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
+								result = entry.named_struct_owner
+							}
+						} else if entry.state == .Unresolved || entry.state == .Constructed {
+							indirect, known := retained_type_path_indirection(frames[:])
+							data.declarations[entry_index].type_parent_indirect = indirect
+							data.declarations[entry_index].type_parent_known = known
+							resolved, resolve_error := retained_resolve_declaration_internal(guard_input, symbol, report, true)
+							data.declarations[entry_index].type_parent_indirect = false
+							data.declarations[entry_index].type_parent_known = false
 							if resolve_error != .None {return 0, resolve_error}
-							if resolved.mode == .Type {result = resolved.type}
+							if resolved.mode == .Type {
+								result = resolved.type
+								if data.declarations[entry_index].state == .Constructed {
+									if data.active_declaration <= 0 || data.active_declaration > len(data.declarations) {
+										return 0, .Invalid_Value
+									}
+									data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
+								}
+							}
 						}
 						break
 					}

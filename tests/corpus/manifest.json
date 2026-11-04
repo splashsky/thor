@@ -65021,6 +65021,54 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_type_mutual_pointer",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_pointer_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_pointer_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_mixed",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_mixed_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_mixed_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_mixed_reverse",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_mixed_reverse",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_mixed_reverse_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_mixed_reverse_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_type_recursive_procedure",
       "category": "type_acceptance",
       "path": "cases/m3_type_recursive_procedure",

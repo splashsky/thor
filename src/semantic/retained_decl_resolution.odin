@@ -16,6 +16,7 @@ Retained_Declaration_File :: struct {
 Retained_Declaration_State :: enum {
 	Unresolved,
 	Resolving,
+	Constructed,
 	Resolved,
 	Failed,
 }
@@ -37,6 +38,9 @@ Retained_Declaration :: struct {
 	variable: bool,
 	conditional_epoch: u64,
 	conditional_clean: bool,
+	type_parent_indirect: bool,
+	type_parent_known: bool,
+	incomplete_type_dependency: bool,
 }
 
 @(require_results)
@@ -240,6 +244,11 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 
 @(require_results)
 retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_resolve_declaration_internal(input, symbol, report, false)
+}
+
+@(private="package", require_results)
+retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return {}, input_error}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -258,6 +267,13 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	case .Resolved:
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
+	case .Constructed:
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, entry.operand.type, &path, 0) {
+			if constructing_type {return entry.operand, .None}
+			return {}, retained_uncovered_node(input, report)
+		}
+		return retained_publish_constructed_type(input, index, report)
 	case .Failed:
 		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
@@ -354,7 +370,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	}
 	if type_node == 0 && artifact.symbols[int(symbol) - 1].kind == .Constant &&
 	   (nominal_type || retained_type_constructor(type_shape.kind)) {
-		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, nominal_type, report)
+		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, nominal_type, report, constructing_type)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {
