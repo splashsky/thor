@@ -521,6 +521,17 @@
       ]
     },
     {
+      "id": "m3_type_proc_optional_distinct_error",
+      "category": "type_rejection",
+      "path": "cases/m3_type_proc_optional_distinct_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "expects a `runtime.Allocator_Error`",
+      "diagnostic_position": {"offset": 97, "line": 7, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_type_proc_optional_identity",
       "category": "type_acceptance",
       "path": "cases/m3_type_proc_optional_identity",

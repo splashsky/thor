@@ -93,6 +93,9 @@ retained_type_resolves_optional_procedures :: proc(t: ^testing.T) {
 			equal, equal_error := types_equal(artifact, procedure, ordinary)
 			testing.expect_value(t, equal_error, Error.None)
 			testing.expect(t, !equal)
+			members, _ := artifact_scope(artifact, scope, .Block)
+			testing.expect_value(t, retained_union_add(artifact, members, procedure, {}), Error.None)
+			testing.expect_value(t, retained_union_add(artifact, members, ordinary, {}), Error.None)
 			assignable, assign_error := retained_type_assignable(artifact, procedure, ordinary)
 			testing.expect_value(t, assign_error, Error.None)
 			testing.expect(t, !assignable)
@@ -143,6 +146,14 @@ retained_optional_procedure_validates_results :: proc(t: ^testing.T) {
 	unresolved, _ := artifact_reserve_named(artifact)
 	_, unresolved_error := retained_proc_type(artifact, params, results, "", optional = .Allocator_Error, allocator_error_type = unresolved)
 	testing.expect_value(t, unresolved_error, Error.Uncovered_Construct)
+	first, _ := artifact_distinct(artifact, integer)
+	second, _ := artifact_distinct(artifact, integer)
+	named_params, _ := artifact_scope(artifact, 0, .Block)
+	named_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, named_params, named_results, true, "", integer, {})
+	_ = retained_proc_add(artifact, named_params, named_results, true, "", first, {})
+	_, named_error := retained_proc_type(artifact, named_params, named_results, "", optional = .Allocator_Error, allocator_error_type = second)
+	testing.expect_value(t, named_error, Error.Invalid_Value)
 }
 
 @(test)
@@ -165,4 +176,42 @@ retained_optional_policies_share_procedure_identity :: proc(t: ^testing.T) {
 	equal, equal_error := types_equal(artifact, procedures[0], procedures[1])
 	testing.expect_value(t, equal_error, Error.None)
 	testing.expect(t, equal)
+}
+
+@(test)
+retained_optional_signature_mutation_fails_closed :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	boolean, _ := retained_typed_basic(artifact, .Bool)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, params, results, true, "", integer, {})
+	_ = retained_proc_add(artifact, params, results, true, "", boolean, {})
+	procedure, procedure_error := retained_proc_type(artifact, params, results, "", optional = .Boolean)
+	if !testing.expect_value(t, procedure_error, Error.None) {return}
+	_, add_error := artifact_symbol(artifact, "_", results, .Variable, integer, false, {})
+	testing.expect_value(t, add_error, Error.None)
+	_, assign_error := retained_type_assignable(artifact, procedure, procedure)
+	testing.expect_value(t, assign_error, Error.Uncovered_Construct)
+	_, comparable_error := retained_type_comparable(artifact, procedure)
+	testing.expect_value(t, comparable_error, Error.Uncovered_Construct)
+	diverging_params, _ := artifact_scope(artifact, 0, .Block)
+	diverging_results, _ := artifact_scope(artifact, 0, .Block)
+	diverging, diverging_error := retained_proc_type(artifact, diverging_params, diverging_results, "", diverging = true)
+	if !testing.expect_value(t, diverging_error, Error.None) {return}
+	_, add_error = artifact_symbol(artifact, "_", diverging_results, .Variable, integer, false, {})
+	testing.expect_value(t, add_error, Error.None)
+	_, assign_error = retained_type_assignable(artifact, diverging, diverging)
+	testing.expect_value(t, assign_error, Error.Uncovered_Construct)
+	ordinary_params, _ := artifact_scope(artifact, 0, .Block)
+	ordinary_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, ordinary_params, ordinary_results, true, "", integer, {})
+	ordinary, ordinary_error := retained_proc_type(artifact, ordinary_params, ordinary_results, "")
+	if !testing.expect_value(t, ordinary_error, Error.None) {return}
+	_, add_error = artifact_symbol(artifact, "_", ordinary_results, .Variable, boolean, false, {})
+	testing.expect_value(t, add_error, Error.None)
+	_, assign_error = retained_type_assignable(artifact, ordinary, ordinary)
+	testing.expect_value(t, assign_error, Error.Uncovered_Construct)
 }

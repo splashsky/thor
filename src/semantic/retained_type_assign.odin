@@ -63,9 +63,27 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		if !info.retained_proc || info.params == 0 || info.results == 0 ||
 		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {return false}
 		if _, valid_convention := conv_canonical(data, info.conv_off, info.conv_len); !valid_convention {return false}
+		result_count := 0
+		sole_result := Type_ID(0)
 		for symbol in data.symbols {
 			if symbol.scope != info.params && symbol.scope != info.results {continue}
 			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
+			if symbol.scope == info.results {
+				result_count += 1
+				sole_result = symbol.type
+			}
+		}
+		if info.retained_proc_diverging && result_count != 0 ||
+		   info.retained_proc_optional && result_count != 2 {return false}
+		if result_count == 0 {return info.elem_a == 0}
+		if result_count == 1 {return info.elem_a == sole_result}
+		elements, valid_tuple := retained_tuple_range(data, info.elem_a)
+		if !valid_tuple || len(elements) != result_count {return false}
+		index := 0
+		for symbol in data.symbols {
+			if symbol.scope != info.results {continue}
+			if elements[index].type != symbol.type {return false}
+			index += 1
 		}
 		return true
 	case .Tuple:
