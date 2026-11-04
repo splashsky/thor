@@ -80,6 +80,7 @@ retained_missing_struct_selector :: proc(input: Retained_Check_Input, report: ^U
 	if !named {return retained_expr_uncovered(input, report)}
 	type_name, rendered := render_member_type(checker.artifact, base.type, input.description, scratch)
 	if !rendered {return retained_expr_uncovered(input, report)}
+	suggestion := ""
 	if !indirect {
 		for byte in member {if byte >= 128 {return retained_expr_uncovered(input, report)}}
 		for symbol in artifact.symbols {
@@ -90,7 +91,10 @@ retained_missing_struct_selector :: proc(input: Retained_Check_Input, report: ^U
 			for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
 			distance, ok := offset_field_distance(member, name, scratch)
 			if !ok {return {}, .Allocation_Failed}
-			if distance <= 2 {return retained_expr_uncovered(input, report)}
+			if distance <= 2 {
+				if suggestion != "" {return retained_expr_uncovered(input, report)}
+				suggestion = name
+			}
 		}
 	}
 	base_node, base_error := syntax.node(input.tree, base_id)
@@ -113,9 +117,20 @@ retained_missing_struct_selector :: proc(input: Retained_Check_Input, report: ^U
 	at += copy(message[at:], "' has no field '")
 	at += copy(message[at:], member)
 	at += copy(message[at:], "'")
-	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+	notes: [2]string
+	finding := diagnostic.Message{
 		code = "SEM011", severity = .Error, primary = base_node.span, message = string(message[:at]),
-	}); error != .None {return {}, error}
+	}
+	if suggestion != "" {
+		if len(suggestion) > max(int) - 2 {return {}, .Too_Large}
+		suggest_text := make([]u8, len(suggestion) + 2, scratch)
+		if suggest_text == nil {return {}, .Allocation_Failed}
+		copy(suggest_text, "\t\t")
+		copy(suggest_text[2:], suggestion)
+		notes = {"\tSuggestion: Did you mean?", string(suggest_text)}
+		finding.notes = notes[:]
+	}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
 	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
 

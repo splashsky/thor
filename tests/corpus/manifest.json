@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_struct_selector_suggestion",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_struct_selector_suggestion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'item' of type 'Item' has no field 'aple'"
+    },
+    {
       "id": "m3expr_struct_missing_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_struct_missing_selector",

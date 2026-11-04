@@ -6,13 +6,13 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: struct_pointer and m3expr_struct_missing_selector.
+// Reference: struct_pointer, m3expr_struct_missing_selector and m3expr_struct_selector_suggestion.
 @(test)
 retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", "s.x p.x v.x s.missing p.missing", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "s.x p.x v.x s.missing p.missing s.aple p.aple s.z", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
-	tokens := [16]syntax.Token{
+	tokens := [25]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}, origin = 1},
 		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
 		{kind = .Identifier, span = {1, 4, 5}, origin = 3}, {kind = .Dot, span = {1, 5, 6}, origin = 4},
@@ -23,10 +23,16 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 		{kind = .Identifier, span = {1, 14, 21}, origin = 11},
 		{kind = .Identifier, span = {1, 22, 23}, origin = 12}, {kind = .Dot, span = {1, 23, 24}, origin = 13},
 		{kind = .Identifier, span = {1, 24, 31}, origin = 14},
-		{kind = .EOF, span = {1, 31, 31}, origin = 15},
+		{kind = .Identifier, span = {1, 32, 33}, origin = 15}, {kind = .Dot, span = {1, 33, 34}, origin = 16},
+		{kind = .Identifier, span = {1, 34, 38}, origin = 17},
+		{kind = .Identifier, span = {1, 39, 40}, origin = 18}, {kind = .Dot, span = {1, 40, 41}, origin = 19},
+		{kind = .Identifier, span = {1, 41, 45}, origin = 20},
+		{kind = .Identifier, span = {1, 46, 47}, origin = 21}, {kind = .Dot, span = {1, 47, 48}, origin = 22},
+		{kind = .Identifier, span = {1, 48, 49}, origin = 23},
+		{kind = .EOF, span = {1, 49, 49}, origin = 24},
 	}
-	nodes := [21]syntax.Node{
-		{kind = .File, span = {1, 0, 31}, tokens = {0, 16}},
+	nodes := [33]syntax.Node{
+		{kind = .File, span = {1, 0, 49}, tokens = {0, 25}},
 		{kind = .Selector_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
 		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
 		{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
@@ -47,6 +53,18 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 		{kind = .Identifier_Expression, parent = 18, span = {1, 22, 23}, tokens = {12, 13}},
 		{kind = .Operator, parent = 18, span = {1, 23, 24}, tokens = {13, 14}},
 		{kind = .Name, parent = 18, span = {1, 24, 31}, tokens = {14, 15}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 32, 38}, tokens = {15, 18}},
+		{kind = .Identifier_Expression, parent = 22, span = {1, 32, 33}, tokens = {15, 16}},
+		{kind = .Operator, parent = 22, span = {1, 33, 34}, tokens = {16, 17}},
+		{kind = .Name, parent = 22, span = {1, 34, 38}, tokens = {17, 18}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 39, 45}, tokens = {18, 21}},
+		{kind = .Identifier_Expression, parent = 26, span = {1, 39, 40}, tokens = {18, 19}},
+		{kind = .Operator, parent = 26, span = {1, 40, 41}, tokens = {19, 20}},
+		{kind = .Name, parent = 26, span = {1, 41, 45}, tokens = {20, 21}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 46, 49}, tokens = {21, 24}},
+		{kind = .Identifier_Expression, parent = 30, span = {1, 46, 47}, tokens = {21, 22}},
+		{kind = .Operator, parent = 30, span = {1, 47, 48}, tokens = {22, 23}},
+		{kind = .Name, parent = 30, span = {1, 48, 49}, tokens = {23, 24}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -65,6 +83,8 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 	integer, _ := retained_typed_basic(artifact, .I32)
 	field, field_error := artifact_symbol(artifact, "x", members, .Variable, integer, false, {})
 	if !testing.expect_value(t, field_error, Error.None) {return}
+	_, _ = artifact_symbol(artifact, "apple", members, .Variable, integer, false, {})
+	_, _ = artifact_symbol(artifact, "y", members, .Variable, integer, false, {})
 	struct_type, struct_error := retained_struct_type(artifact, members)
 	if !testing.expect_value(t, struct_error, Error.None) {return}
 	_, type_name_error := artifact_symbol(artifact, "S", scope, .Type_Name, struct_type, false, {})
@@ -100,7 +120,8 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	messages: [2]diagnostic.Message
 	text: [256]u8
-	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	notes: [2]string
+	sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
 	input.diagnostics = &sink
 	for example in ([?]struct {node: syntax.Node_ID, span: source.Span, message: string}{
 		{14, source.Span{1, 12, 13}, "'s' of type 'S' has no field 'missing'"},
@@ -117,5 +138,32 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, len(messages[0].notes), 0)
 		}
+		input.node = 22
+		sink.message_count, sink.text_count, sink.note_count = 0, 0, 0
+		suggested, suggested_error := check_retained_expression(input, &report)
+		testing.expect_value(t, suggested_error, Error.None)
+		testing.expect_value(t, suggested.mode, Addressing_Mode.Invalid)
+		testing.expect_value(t, sink.message_count, 1)
+		if sink.message_count == 1 {
+			testing.expect_value(t, messages[0].primary, source.Span{1, 32, 33})
+			testing.expect_value(t, messages[0].message, "'s' of type 'S' has no field 'aple'")
+			if testing.expect_value(t, len(messages[0].notes), 2) {
+				testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean?")
+				testing.expect_value(t, messages[0].notes[1], "\t\tapple")
+			}
+		}
+		input.node = 26
+		sink.message_count, sink.text_count, sink.note_count = 0, 0, 0
+		_, pointer_diagnostic_error := check_retained_expression(input, &report)
+		testing.expect_value(t, pointer_diagnostic_error, Error.None)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "'p' of type '^S' has no field 'aple'")
+			testing.expect_value(t, len(messages[0].notes), 0)
+		}
+		input.node = 30
+		sink.message_count, sink.text_count, sink.note_count = 0, 0, 0
+		_, ambiguous_error := check_retained_expression(input, &report)
+		testing.expect_value(t, ambiguous_error, Error.Uncovered_Construct)
+		testing.expect_value(t, sink.message_count, 0)
 	}
 }
