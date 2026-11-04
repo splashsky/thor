@@ -185,6 +185,8 @@ retained_reflection_uses_selected_runtime_type_and_checks_arguments :: proc(t: ^
 		{"type_info_of((n))", false, true, "Expected a type or typeid for 'type_info_of'", 38, 41},
 		{"typeid_of(1)", false, true, "Expected a type for 'typeid_of'", 35, 36},
 		{"typeid_of((1))", false, true, "Expected a type for 'typeid_of'", 35, 38},
+		{"typeid_of(t)", false, true, "Expected a type for 'typeid_of'", 35, 36},
+		{"typeid_of((t))", false, true, "Expected a type for 'typeid_of'", 35, 38},
 	}) {
 		buffer: [256]u8
 		at := copy(buffer[:], "package p\nf :: proc(n: int) { _ = ")
@@ -223,6 +225,10 @@ retained_reflection_uses_selected_runtime_type_and_checks_arguments :: proc(t: ^
 		int_type, _ := semantic.symbol_type(artifact, int_symbol)
 		n, _ := semantic.artifact_symbol(artifact, "n", scope, .Variable, int_type, false, {})
 		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, n, .Variable), semantic.Error.None) {return}
+		value_typeid_symbol, _ := semantic.lookup_name(artifact, universe, "typeid")
+		value_typeid_type, _ := semantic.symbol_type(artifact, value_typeid_symbol)
+		typeid_value, _ := semantic.artifact_symbol(artifact, "t", scope, .Variable, value_typeid_type, false, {})
+		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, typeid_value, .Variable), semantic.Error.None) {return}
 		messages: [2]diagnostic.Message
 		storage: [256]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}

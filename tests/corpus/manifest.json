@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_typeid_value_reject",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_typeid_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'typeid_of'"
+    },
+    {
+      "id": "m3builtin_typeid_value_reject_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_typeid_value_reject_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'typeid_of'"
+    },
+    {
       "id": "m3builtin_sqrt_constant_wrapped",
       "category": "constant_evaluation",
       "path": "cases/m3builtin_sqrt_constant_wrapped",
