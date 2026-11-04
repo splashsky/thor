@@ -13,16 +13,19 @@ retained_struct_arity_test_number :: proc(user_data: rawptr, token: syntax.Token
 	return retained_conditional_test_number(user_data, token, output)
 }
 
-// Reference: body_composite_arity.
+// Reference: body_composite_arity, m3expr_struct_short.
 @(test)
-retained_struct_composite_reports_first_excess :: proc(t: ^testing.T) {
-	for example in ([?]struct {default, nonliteral: bool}{
+retained_struct_composite_reports_positional_arity :: proc(t: ^testing.T) {
+	for example in ([?]struct {default, nonliteral, short, all_or_none: bool}{
 		{},
 		{default = true},
 		{nonliteral = true},
+		{short = true},
+		{short = true, all_or_none = true},
 	}) {
 		spelling := "{1,2,3,4}"
 		if example.nonliteral {spelling = "{x,2,3,4}"}
+		if example.short {spelling = "{1}"}
 		snapshot, snapshot_error := source.create_snapshot(1, "input", spelling, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 		defer source.destroy_snapshot(&snapshot)
@@ -51,7 +54,16 @@ retained_struct_composite_reports_first_excess :: proc(t: ^testing.T) {
 			tokens[1].kind = .Identifier
 			nodes[3].kind = .Identifier_Expression
 		}
-		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		token_count, node_count := len(tokens), len(nodes)
+		if example.short {
+			tokens[2] = {kind = .Close_Brace, span = {1, 2, 3}, origin = 2}
+			tokens[3] = {kind = .EOF, span = {1, 3, 3}, origin = 3}
+			nodes[0] = {kind = .File, span = {1, 0, 3}, tokens = {0, 4}}
+			nodes[1] = {kind = .Composite_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}}
+			nodes[2] = {kind = .Element_List, parent = 2, span = {1, 0, 3}, tokens = {0, 3}}
+			token_count, node_count = 4, 4
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:token_count], nodes[:node_count], context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 		defer syntax.destroy_tree(&tree)
 		artifact, artifact_error := create_artifact(context.allocator)
@@ -72,7 +84,7 @@ retained_struct_composite_reports_first_excess :: proc(t: ^testing.T) {
 		if example.default {
 			if !testing.expect_value(t, artifact_param_default(artifact, first, 0, ""), Error.None) {return}
 		}
-		record, record_error := retained_struct_type(artifact, members)
+		record, record_error := retained_struct_type(artifact, members, all_or_none = example.all_or_none)
 		if !testing.expect_value(t, record_error, Error.None) {return}
 		messages: [1]diagnostic.Message
 		text: [128]u8
@@ -84,7 +96,7 @@ retained_struct_composite_reports_first_excess :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
-		if example.default || example.nonliteral {
+		if example.default || example.nonliteral || example.all_or_none {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 			testing.expect_value(t, sink.message_count, 0)
 			continue
@@ -92,9 +104,13 @@ retained_struct_composite_reports_first_excess :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, error, Error.None) {return}
 		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
 		if testing.expect_value(t, sink.message_count, 1) {
-			testing.expect_value(t, messages[0].message, "Too many values in structure literal, expected 2, got 3")
+			message, span := "Too many values in structure literal, expected 2, got 3", source.Span{1, 5, 6}
+			if example.short {
+				message, span = "Too few values in structure literal, expected 2, got 1", source.Span{1, 2, 2}
+			}
+			testing.expect_value(t, messages[0].message, message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
-			testing.expect_value(t, messages[0].primary, source.Span{1, 5, 6})
+			testing.expect_value(t, messages[0].primary, span)
 		}
 		input.diagnostics = nil
 		_, error = check_retained_expression(input, &report)

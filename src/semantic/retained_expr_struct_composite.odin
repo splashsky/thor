@@ -123,9 +123,10 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 		current, first_error = syntax.next_sibling(input.tree, current)
 		if first_error != .None {return {}, .Invalid_Value}
 	}
-	if elements > count && input.diagnostics != nil && count < max(int) {
+	if elements > 0 && elements != count && input.diagnostics != nil && count < max(int) {
+		if elements < count && info.retained_struct_all_or_none {return retained_expr_uncovered(input, report)}
 		current := first
-		for field_type in fields {
+		for field_type in fields[:min(elements, count)] {
 			element, element_error := syntax.node(input.tree, current)
 			if element_error != .None {return {}, .Invalid_Value}
 			if element.kind != .Literal_Expression {return retained_expr_uncovered(input, report)}
@@ -134,11 +135,24 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 			current, first_error = syntax.next_sibling(input.tree, current)
 			if first_error != .None {return {}, .Invalid_Value}
 		}
-		excess, excess_error := syntax.node(input.tree, current)
-		if excess_error != .None {return {}, .Invalid_Value}
+		span: source.Span
+		got := elements
+		if elements > count {
+			excess, excess_error := syntax.node(input.tree, current)
+			if excess_error != .None {return {}, .Invalid_Value}
+			span, got = excess.span, count + 1
+		} else {
+			list_node, list_error := syntax.node(input.tree, list)
+			if list_error != .None || list_node.tokens.end <= list_node.tokens.start {return {}, .Invalid_Value}
+			brace, brace_error := syntax.token(input.tree, list_node.tokens.end - 1)
+			if brace_error != .None || brace.kind != .Close_Brace || brace.span.end != node.span.end {
+				return {}, .Invalid_Value
+			}
+			span = brace.span
+		}
 		messages: [1]diagnostic.Message
 		text: [128]u8
-		found, finding_error := check_composite_arity(count, count + 1, excess.span, messages[:], nil, text[:])
+		found, finding_error := check_composite_arity(count, got, span, messages[:], nil, text[:])
 		if finding_error != .None {return {}, finding_error}
 		if found != 1 {return {}, .Invalid_Value}
 		messages[0].help = ""

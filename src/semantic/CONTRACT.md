@@ -1540,8 +1540,10 @@ keyed initialization of every non-private, nonblank scalar basic field when at l
 one value is nonconstant. The caller must supply a completed struct type.
 For too many positional values, an available diagnostic sink receives the
 reference error at the first excess value after all preceding literal values
-have been checked and converted; the excess value is not checked. Missing
-sinks and nonliteral preceding values remain uncovered.
+have been checked and converted; the excess value is not checked. A nonempty
+short positional literal without `#all_or_none` records the reference error at
+the closing-brace point after all its literal values are checked and converted.
+Missing sinks and nonliteral preceding values remain uncovered.
 Keyed elements are checked in source order; duplicate, unknown and promoted
 keys remain uncovered. Fields with recorded defaults, attached legacy aggregate
 policies, tuple elements, partial initialization and fully constant structs remain

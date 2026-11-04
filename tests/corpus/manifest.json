@@ -22401,6 +22401,23 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_struct_short",
+      "category": "body_rejection",
+      "path": "cases/m3expr_struct_short",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few values in structure literal, expected 2, got 1",
+      "diagnostic_position": {
+        "offset": 72,
+        "line": 6,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_composite_conversion",
       "category": "body_rejection",
       "path": "cases/body_composite_conversion",
