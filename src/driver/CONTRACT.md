@@ -154,7 +154,10 @@ writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
 group and individual vet flags, warning promotion, and positive error-limit
 settings, no-RTTI, and recognized integer-division modes to graph loading and
-semantic checking. Duplicate or unsupported checking flags are recorded as
+semantic checking. It also passes explicit normal, filename, and none
+source-location modes to the program entry; it does not invent the exact
+reference path mapping needed for normal or filename file/directory values.
+Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. The harness also transports
 conservatively validated definition names and custom-attribute names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values

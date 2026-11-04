@@ -3874,6 +3874,10 @@ required by retained collection. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
 allocator. `error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
+`source_location_policy` and `source_location_files` are borrowed unchanged
+by every subcheck and have the explicit reference-mode, file/path provenance,
+and lifetime requirements of `Retained_Check_Input` above. Unknown policy or
+missing mappings fail closed where a source-location value needs them.
 `imports` supplies each direct
 file import exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these

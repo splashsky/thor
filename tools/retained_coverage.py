@@ -29,6 +29,7 @@ VET_GROUPS = {"-vet-unused": ("unused-variables", "unused-imports")}
 VET_INDIVIDUAL = {f"-vet-{name}": (name,) for name in VET_FLAGS
                   if name not in {"unused-procedures", "deprecated", "explicit-allocators"}}
 DIVISION_MODES = ("trap", "zero", "self", "all-bits")
+LOCATION_MODES = ("normal", "filename", "none")
 
 
 def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
@@ -39,6 +40,7 @@ def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
     enabled = set()
     vet = set()
     division = None
+    location = None
     definitions = set()
     string_options = bytearray()
     for flag in flags:
@@ -86,6 +88,12 @@ def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
             if mode in DIVISION_MODES:
                 division = mode
                 continue
+        location_prefix = "-source-code-locations:"
+        if word.startswith(location_prefix) and location is None:
+            mode = word[len(location_prefix):]
+            if mode in LOCATION_MODES:
+                location = mode
+                continue
         prefix = "-max-error-count:"
         if word.startswith(prefix) and not limit_seen:
             value = word[len(prefix):]
@@ -98,6 +106,7 @@ def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
     bits += "1" if "-no-rtti" in enabled else "0"
     bits += "".join("1" if mode == division else "0" for mode in DIVISION_MODES)
+    bits += "".join("1" if mode == location else "0" for mode in LOCATION_MODES)
     return bits, limit, bytes(string_options), unsupported
 
 

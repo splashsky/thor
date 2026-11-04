@@ -31,10 +31,15 @@ class RetainedCoverageTests(unittest.TestCase):
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
-        self.assertEqual((bits[-5:], unsupported), ("10100", []))
+        self.assertEqual((bits[-8:-3], unsupported), ("10100", []))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"])
         self.assertEqual(unsupported, ["-integer-division-by-zero:zero"])
+        bits, _, _, unsupported = retained_coverage.checking_options(["-source-code-locations:filename"])
+        self.assertEqual((bits[-3:], unsupported), ("010", []))
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-source-code-locations:none", "-source-code-locations:normal"])
+        self.assertEqual(unsupported, ["-source-code-locations:normal"])
 
     def test_string_options_preserve_values_and_reject_unproven_flags(self):
         _, _, data, unsupported = retained_coverage.checking_options(

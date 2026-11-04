@@ -32,6 +32,8 @@ Retained_Program_Input :: struct {
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	description: target.Description,
 	options: Check_Options,
+	source_location_policy: Retained_Source_Location_Policy,
+	source_location_files: []Retained_Source_Location_File,
 	conditional_sources_complete: bool,
 	error_limit: int,
 	scratch: mem.Allocator,
@@ -82,6 +84,8 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		diagnostics = sink, declaration_files = contexts, runtime_scope = runtime_scope,
 		number_reader = file.number_reader, text_reader = file.text_reader,
 		foreign_import_paths = input.foreign_import_paths,
+		source_location_policy = input.source_location_policy,
+		source_location_files = input.source_location_files,
 		conditional_sources_complete = input.conditional_sources_complete,
 	}
 }

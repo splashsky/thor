@@ -133,6 +133,40 @@ retained_program_orders_selected_and_file_statements :: proc(t: ^testing.T) {
 }
 
 @(test)
+retained_program_injects_source_location_policy :: proc(t: ^testing.T) {
+	text := "package p\nname :: #file\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+	                     inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	files := [?]semantic.Retained_Program_File{{
+		package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+	}}
+	input := semantic.Retained_Program_Input{
+		package_count = 1, files = files[:], description = default_check_description(),
+		options = {no_entry_point = true}, scratch = context.allocator,
+	}
+	result, error := semantic.retained_check_program(input)
+	testing.expect(t, error == .Uncovered_Construct && result.stage == .Resolution)
+	input.source_location_policy = .None
+	result, error = semantic.retained_check_program(input)
+	testing.expect(t, error == .Uncovered_Construct && result.stage == .Completeness)
+	input.source_location_policy = .Normal
+	result, error = semantic.retained_check_program(input)
+	testing.expect(t, error == .Uncovered_Construct && result.stage == .Resolution)
+	paths := [?]semantic.Retained_Source_Location_File{{file = 1, path = "input.odin"}}
+	input.source_location_files = paths[:]
+	result, error = semantic.retained_check_program(input)
+	testing.expect(t, error == .Uncovered_Construct && result.stage == .Completeness)
+}
+
+@(test)
 retained_program_checks_library_bodies :: proc(t: ^testing.T) {
 	texts := [?]string{"package lib\nvalue: int = 1\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
 	bundles: [2]Check_Bundle

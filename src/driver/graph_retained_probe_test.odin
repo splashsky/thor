@@ -231,7 +231,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -325,7 +325,8 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
-		options = graph.options, conditional_sources_complete = true, error_limit = limit, scratch = allocator,
+		options = graph.options, source_location_policy = location,
+		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
 	})
 }
 
@@ -1594,13 +1595,13 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 }
 
 @(private="package", require_results)
-graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool) {
+graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, bool) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
-	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 {
-		return {}, false
+	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 {
+		return {}, .Unknown, false
 	}
 	for value in encoded {
-		if value != '0' && value != '1' {return {}, false}
+		if value != '0' && value != '1' {return {}, .Unknown, false}
 	}
 	options := semantic.Check_Options{
 		no_entry_point = encoded[0] == '1', strict_style = encoded[1] == '1',
@@ -1614,13 +1615,21 @@ graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool
 	}
 	if len(encoded) > vet_end {
 		options.no_rtti = encoded[vet_end] == '1'
-		for value, index in encoded[vet_end + 1:] {
+		for value, index in encoded[vet_end + 1:vet_end + 5] {
 			if value == '0' {continue}
-			if options.integer_division_by_zero != .Unspecified {return {}, false}
+			if options.integer_division_by_zero != .Unspecified {return {}, .Unknown, false}
 			options.integer_division_by_zero = semantic.Integer_Division_By_Zero(index + 1)
 		}
 	}
-	return options, true
+	location := semantic.Retained_Source_Location_Policy.Unknown
+	if len(encoded) == vet_end + 8 {
+		for value, index in encoded[vet_end + 5:] {
+			if value == '0' {continue}
+			if location != .Unknown {return {}, .Unknown, false}
+			location = semantic.Retained_Source_Location_Policy(index + 1)
+		}
+	}
+	return options, location, true
 }
 
 @(private="package", require_results)
@@ -1692,21 +1701,23 @@ graph_retained_string_options_preserve_values :: proc(t: ^testing.T) {
 @(test)
 graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
-	bits: [vet_end + 5]u8
+	bits: [vet_end + 8]u8
 	for &value in bits {value = '0'}
 	bits[0], bits[3] = '1', '1'
 	bits[4 + int(semantic.Vet_Flag.Style)] = '1'
 	bits[4 + int(semantic.Vet_Flag.Unused_Imports)] = '1'
 	bits[vet_end], bits[vet_end + 2] = '1', '1'
-	options, ok := graph_retained_options(string(bits[:]))
+	bits[vet_end + 6] = '1'
+	options, location, ok := graph_retained_options(string(bits[:]))
 	testing.expect(t, ok && options.no_entry_point && options.warnings_as_errors)
 	testing.expect(t, .Style in options.vet && .Unused_Imports in options.vet)
 	testing.expect(t, .Unused_Variables not_in options.vet && .Cast not_in options.vet)
 	testing.expect(t, options.no_rtti && options.integer_division_by_zero == .Zero)
+	testing.expect_value(t, location, semantic.Retained_Source_Location_Policy.Filename)
 	bits[vet_end + 1] = '1'
-	_, duplicate := graph_retained_options(string(bits[:]))
+	_, _, duplicate := graph_retained_options(string(bits[:]))
 	testing.expect(t, !duplicate)
-	_, invalid := graph_retained_options("001x")
+	_, _, invalid := graph_retained_options("001x")
 	testing.expect(t, !invalid)
 }
 
@@ -1742,11 +1753,13 @@ when #config(THOR_M3_COVERAGE, false) {
 		graph := graph_create(platform.default_file_system(), context.allocator)
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
+		location := semantic.Retained_Source_Location_Policy.Unknown
 		if option_error == .None {
-			options, options_ok := graph_retained_options(string(option_storage[:option_size]))
+			options, selected_location, options_ok := graph_retained_options(string(option_storage[:option_size]))
 			if !testing.expect(t, options_ok) {return}
 			graph.options = options
 			graph.warnings_as_errors = options.warnings_as_errors
+			location = selected_location
 		}
 		if string_error == .None {
 			if !testing.expect(t, string_size > 0) {return}
@@ -1791,13 +1804,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_result(output, &graph, 1, {first = first, first_kind = .Invalid}))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator)
+			result, error := graph_retained_program(&graph, description, context.allocator, location)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
