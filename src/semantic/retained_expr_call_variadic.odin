@@ -1,0 +1,130 @@
+package semantic
+
+import "../syntax"
+
+@(private="package")
+retained_variadic_call :: proc(
+	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
+	params: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node,
+) -> (Retained_Operand, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if parameter_count < 1 {return retained_expr_uncovered(input, report)}
+	Parameter :: struct {symbol: Symbol_ID, type: Type_ID, bound: bool}
+	parameters := make([]Parameter, parameter_count, input.scratch)
+	if parameters == nil {return {}, .Allocation_Failed}
+	defer delete(parameters, input.scratch)
+	at := 0
+	for symbol, index in artifact.symbols {
+		if symbol.scope != params {continue}
+		if at >= len(parameters) {return {}, .Invalid_Value}
+		parameters[at] = {Symbol_ID(index + 1), symbol.type, false}
+		at += 1
+	}
+	if at != parameter_count {return {}, .Invalid_Value}
+	last := parameter_count - 1
+	slice, slice_error := type_info(checker.artifact, parameters[last].type)
+	if slice_error != .None {return {}, slice_error}
+	if slice.kind != .Slice || slice.elem_a == 0 {return retained_expr_uncovered(input, report)}
+	at = 0
+	variadic_used := false
+	for current := argument; current != 0; {
+		arg_node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return {}, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, current)
+		if next_error != .None {return {}, .Invalid_Value}
+		named := arg_node.kind == .Named_Argument
+		spread := arg_node.kind == .Spread_Argument
+		value_id, slot := current, at
+		if named {
+			name, named_value, name_error := retained_named_call_argument(input, current)
+			if name_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+			if name_error != .None {return {}, name_error}
+			slot = -1
+			if len(name) > 0 && name != "_" {
+				for parameter, index in parameters {
+					if member_name(artifact, artifact.symbols[int(parameter.symbol) - 1]) == name {
+						slot = index
+						break
+					}
+				}
+			}
+			if slot < 0 || parameters[slot].bound || slot == last && variadic_used {
+				return retained_expr_uncovered(input, report)
+			}
+			value_id = named_value
+		} else if spread {
+			if at != last || variadic_used || next != 0 {return retained_expr_uncovered(input, report)}
+			value, spread_error := retained_spread_call_argument(input, current)
+			if spread_error != .None {return {}, spread_error}
+			value_id = value
+		} else if !retained_is_expression(arg_node.kind) {
+			return retained_expr_uncovered(input, report)
+		}
+		expected := parameters[slot].type
+		if !named && !spread && slot == last {expected = slice.elem_a}
+		nested := input
+		nested.node, nested.expected_type = value_id, expected
+		before := 0
+		if input.diagnostics != nil {before = input.diagnostics.message_count}
+		value, value_error := check_retained_expression(nested, report)
+		if value_error != .None {return {}, value_error}
+		if (input.diagnostics != nil && input.diagnostics.message_count != before) ||
+		   (value.mode != .Value && value.mode != .Variable && value.mode != .Constant) || value.type == 0 {
+			return retained_expr_uncovered(input, report)
+		}
+		is_tuple, tuple_error := retained_operand_is_tuple(checker.artifact, value)
+		if tuple_error != .None {return {}, tuple_error}
+		if is_tuple {
+			if named || spread || value.mode != .Value {return retained_expr_uncovered(input, report)}
+			count, count_error := tuple_count(checker.artifact, value.type)
+			if count_error != .None {return {}, count_error}
+			if count < 1 {return retained_expr_uncovered(input, report)}
+			for i in 0..<count {
+				expected = parameters[at].type
+				if at == last {expected = slice.elem_a}
+				element, element_error := tuple_element(checker.artifact, value.type, i)
+				if element_error != .None {return {}, element_error}
+				equal, equal_error := types_equal(checker.artifact, element, expected)
+				if equal_error != .None {return {}, equal_error}
+				if !equal || parameters[at].bound {return retained_expr_uncovered(input, report)}
+				if at == last {
+					variadic_used = true
+				} else {
+					parameters[at].bound = true
+					at += 1
+				}
+			}
+		} else {
+			basic, basic_error := retained_basic_info(checker.artifact, value.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+			if basic_error == .None && basic.untyped != .Invalid {
+				value, value_error = retained_convert_to_typed(input, value, expected)
+				if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+					return retained_expr_uncovered(input, report)
+				}
+				if value_error != .None {return {}, value_error}
+			}
+			equal, equal_error := types_equal(checker.artifact, value.type, expected)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {return retained_expr_uncovered(input, report)}
+			if named || spread {
+				parameters[slot].bound = true
+			} else if slot == last {
+				variadic_used = true
+			} else {
+				parameters[slot].bound = true
+				at += 1
+			}
+		}
+		current = next
+	}
+	for parameter in parameters[:last] {
+		if !parameter.bound {return retained_expr_uncovered(input, report)}
+	}
+	result, result_error := procedure_result_type(checker.artifact, procedure)
+	if result_error != .None {return {}, result_error}
+	if result == 0 {return {mode = .No_Value, provenance = {input.node, node.span}}, .None}
+	return {mode = .Value, type = result, provenance = {input.node, node.span}}, .None
+}

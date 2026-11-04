@@ -9,11 +9,12 @@ import "core:testing"
 // Reference: m3expr_call_named_order.
 @(test)
 retained_call_reports_positional_argument_after_named :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, form: int, parameters: int, span: source.Span}{
-		{"f(a=x,y)", 0, 2, {1, 6, 7}},
-		{"f(a=x,y)", 0, 1, {1, 6, 7}},
-		{"(f)(a=x,(y))", 1, 2, {1, 8, 11}},
-		{"f(a=x,..y)", 2, 2, {1, 8, 9}},
+	for example in ([?]struct {text: string, form: int, parameters: int, span: source.Span, variadic: bool}{
+		{"f(a=x,y)", 0, 2, {1, 6, 7}, false},
+		{"f(a=x,y)", 0, 1, {1, 6, 7}, false},
+		{"(f)(a=x,(y))", 1, 2, {1, 8, 11}, false},
+		{"f(a=x,..y)", 2, 2, {1, 8, 9}, false},
+		{"f(a=x,..y)", 2, 2, {1, 8, 9}, true},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -103,9 +104,11 @@ retained_call_reports_positional_argument_after_named :: proc(t: ^testing.T) {
 		integer, _ := retained_typed_basic(artifact, .Int)
 		testing.expect_value(t, retained_proc_add(artifact, params, results, false, "a", integer, {}), Error.None)
 		if example.parameters == 2 {
-			testing.expect_value(t, retained_proc_add(artifact, params, results, false, "b", integer, {}), Error.None)
+			second := integer
+			if example.variadic {second, _ = artifact_slice(artifact, integer)}
+			testing.expect_value(t, retained_proc_add(artifact, params, results, false, "b", second, {}), Error.None)
 		}
-		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless")
+		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless", 1 if example.variadic else -1)
 		if !testing.expect_value(t, procedure_error, Error.None) {return}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "f", .Variable, {mode = .Value, type = procedure})
 		if !testing.expect_value(t, add_error, Error.None) {return}
@@ -132,6 +135,13 @@ retained_call_reports_positional_argument_after_named :: proc(t: ^testing.T) {
 		_, error = check_retained_expression(input, &report)
 		testing.expect_value(t, error, Error.Exhausted)
 		testing.expect_value(t, sink.message_count, 1)
+		if example.variadic {
+			_, _ = artifact_symbol(artifact, "stale", params, .Variable, integer, false, {})
+			sink.message_count, sink.text_count = 0, 0
+			_, stale_error := check_retained_expression(input, &report)
+			testing.expect_value(t, stale_error, Error.Uncovered_Construct)
+			testing.expect_value(t, sink.message_count, 0)
+		}
 		destroy_retained_checker(&checker)
 		destroy_artifact(&artifact)
 		syntax.destroy_tree(&tree)

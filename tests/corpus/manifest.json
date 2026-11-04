@@ -60564,6 +60564,23 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_variadic_named_order",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_named_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter"
+    },
+    {
+      "id": "m3expr_variadic_call",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_call_named_binding",
       "category": "call_checking",
       "path": "cases/m3expr_call_named_binding",

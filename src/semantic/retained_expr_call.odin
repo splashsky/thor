@@ -41,6 +41,23 @@ retained_named_call_argument :: proc(input: Retained_Check_Input, id: syntax.Nod
 }
 
 @(private="package")
+retained_spread_call_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (syntax.Node_ID, Error) {
+	marker, marker_error := syntax.first_child(input.tree, id)
+	if marker_error != .None || marker == 0 {return 0, .Invalid_Value}
+	value, value_error := syntax.next_sibling(input.tree, marker)
+	if value_error != .None || value == 0 {return 0, .Invalid_Value}
+	after, after_error := syntax.next_sibling(input.tree, value)
+	marker_node, node_error := syntax.node(input.tree, marker)
+	if after_error != .None || after != 0 || node_error != .None ||
+	   marker_node.kind != .Operator || u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
+		return 0, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, marker_node.tokens.start)
+	if token_error != .None || token.kind != .Range || token.span != marker_node.span {return 0, .Invalid_Value}
+	return value, .None
+}
+
+@(private="package")
 retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -132,7 +149,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic || info.retained_proc_optional {
+	if info.kind != .Proc || !info.retained_proc || info.retained_proc_c_vararg || info.retained_proc_optional {
 		return retained_expr_uncovered(input, report)
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)
@@ -156,6 +173,13 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	for symbol in artifact.symbols {
 		if symbol.scope == info.params {parameter_count += 1}
 	}
+	if info.retained_proc_variadic {
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
+		supported, signature_error := retained_call_signature_supported(input, info.params, info.results)
+		if signature_error != .None {return {}, signature_error}
+		if !supported {return retained_expr_uncovered(input, report)}
+	}
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, .Invalid_Value}
 	count := 0
@@ -168,22 +192,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		} else if seen_named {
 			span := arg_node.span
 			if arg_node.kind == .Spread_Argument {
-				marker, marker_error := syntax.first_child(input.tree, current)
-				if marker_error != .None || marker == 0 {return {}, .Invalid_Value}
-				value_id, value_error := syntax.next_sibling(input.tree, marker)
-				if value_error != .None || value_id == 0 {return {}, .Invalid_Value}
-				after_value, after_error := syntax.next_sibling(input.tree, value_id)
-				marker_node, marker_node_error := syntax.node(input.tree, marker)
+				value_id, value_error := retained_spread_call_argument(input, current)
+				if value_error != .None {return {}, value_error}
 				value_node, value_node_error := syntax.node(input.tree, value_id)
-				if after_error != .None || after_value != 0 || marker_node_error != .None ||
-				   value_node_error != .None || marker_node.kind != .Operator ||
-				   u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
-					return {}, .Invalid_Value
-				}
-				marker_token, marker_token_error := syntax.token(input.tree, marker_node.tokens.start)
-				if marker_token_error != .None || marker_token.kind != .Range || marker_token.span != marker_node.span {
-					return {}, .Invalid_Value
-				}
+				if value_node_error != .None {return {}, .Invalid_Value}
 				span = value_node.span
 			} else if !retained_is_expression(arg_node.kind) {
 				return retained_expr_uncovered(input, report)
@@ -199,12 +211,21 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			}
 			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 		}
-		if arg_node.kind == .Spread_Argument {
+		if arg_node.kind == .Spread_Argument && !info.retained_proc_variadic {
 			return retained_expr_uncovered(input, report)
 		}
 		count += 1
 		current, argument_error = syntax.next_sibling(input.tree, current)
 		if argument_error != .None {return {}, .Invalid_Value}
+	}
+	if info.retained_proc_variadic {
+		result, call_error := retained_variadic_call(input, report, callee.type, info.params, argument, parameter_count, node)
+		if call_error != .None {return {}, call_error}
+		if info.retained_proc_diverging && result.mode == .No_Value &&
+		   retained_call_diagnostics_clean(input, diagnostic_start) {
+			result.diverges = true
+		}
+		return result, .None
 	}
 	if count > parameter_count && !seen_named {
 		return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)

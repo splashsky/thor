@@ -2100,13 +2100,22 @@ parameter produces an invalid operand. Diagnostic recording failures roll back
 this call's binding and missing findings.
 When a positional argument follows a named argument, the first such argument
 is diagnosed before checking any argument or comparing argument counts; the
-result is invalid. The diagnostic spans the positional expression, excluding a
+result is invalid. Variadic signatures must first pass the proof checks below.
+The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
 Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
-Variadic signatures fail closed before fixed-arity argument matching; their
-slice-shaped last parameter does not authorize an unspread slice argument.
-Diverging signatures with no result symbols use the same fixed-arity argument
+Ordinary variadic calls with proven signatures and no defaults or parameter
+modifiers bind each required parameter once, and zero or more positional
+variadic elements using the element type as their expected type. A final spread
+argument instead binds one slice of the declared variadic slice type; a named
+variadic argument also binds that slice type. Positional tuples expand across
+the fixed and variadic parameters in order. All values must match after
+representable untyped conversion, and child findings, missing or duplicate
+bindings, mixed element/spread bindings, C varargs and other unsupported
+conversions fail closed. An unspread slice is not a variadic element unless its
+type matches the declared element type.
+Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.
 On successful checking of a resolved callee with no new error diagnostics, a
 diverging signature returns `No_Value` with
@@ -2149,7 +2158,7 @@ check as ordinary values, counting the elements of tuple-valued arguments.
 Its parameter and result types must be proven, and a
 missing sink, unrenderable callee or child diagnostic fails closed. Message scratch is
 borrowed for the call and recording or allocation failures propagate.
-Other arity mismatches, invalid or spread arguments,
+Other arity mismatches, invalid or unsupported spread arguments,
 unsupported conversions, polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
 proven available context and a resolved injected runtime `Context` type;
 unknown or unavailable context fails closed. This expression
