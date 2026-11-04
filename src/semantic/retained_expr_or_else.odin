@@ -47,13 +47,29 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	}
 	basic, basic_error := retained_basic_info(data.artifact, fallback.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-	if basic_error == .None && basic.untyped != .Invalid {
-		fallback, fallback_error = retained_convert_to_typed(input, fallback, result_type)
-		if fallback_error == .Invalid_Kind || fallback_error == .Invalid_Value ||
-		   fallback_error == .Overflow || fallback_error == .Truncates {
-			return retained_expr_uncovered(input, report)
+	if basic_error == .None && basic.untyped != .Invalid &&
+	   basic.untyped != .Nil && basic.untyped != .Uninit {
+		target_type := result_type
+		for {
+			underlying, underlying_error := retained_underlying_type(data.artifact, target_type)
+			if underlying_error != .None {return {}, underlying_error}
+			info, info_error := type_info(data.artifact, underlying)
+			if info_error != .None {return {}, info_error}
+			if info.kind == .Array || info.kind == .Matrix {
+				target_type = info.elem_a
+				continue
+			}
+			if info.kind != .Any && !(info.kind == .Basic && info.basic.typed == .Any) {
+				converted, conversion_error := retained_convert_to_typed(input, fallback, target_type)
+				if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
+				   conversion_error == .Overflow || conversion_error == .Truncates {
+					return retained_expr_uncovered(input, report)
+				}
+				if conversion_error != .None {return {}, conversion_error}
+				fallback = converted
+			}
+			break
 		}
-		if fallback_error != .None {return {}, fallback_error}
 	}
 	assignable, assign_error := retained_is_assignable_to(input, fallback, result_type, true)
 	if assign_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
