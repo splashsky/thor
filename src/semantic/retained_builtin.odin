@@ -89,6 +89,12 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Add), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Sub), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_And), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Nand), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Or), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Xor), retained_builtin_query},
 }
 
 @(require_results)
@@ -115,6 +121,9 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 			#partial switch Builtin_Kind(id) {
 			case .Intrinsic_Atomic_Load: operand.intrinsic_effect = .Atomic_Load
 			case .Intrinsic_Atomic_Exchange_Explicit, .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit:
+				operand.intrinsic_effect = .Atomic_Read_Modify_Write
+			case .Intrinsic_Atomic_Add, .Intrinsic_Atomic_Sub, .Intrinsic_Atomic_And,
+			     .Intrinsic_Atomic_Nand, .Intrinsic_Atomic_Or, .Intrinsic_Atomic_Xor:
 				operand.intrinsic_effect = .Atomic_Read_Modify_Write
 			case .Intrinsic_Mem_Copy, .Intrinsic_Mem_Copy_Non_Overlapping: operand.intrinsic_effect = .Memory_Copy
 			case .Intrinsic_Mem_Zero: operand.intrinsic_effect = .Memory_Zero

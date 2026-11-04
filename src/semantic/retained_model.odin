@@ -131,6 +131,12 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Bit_Set_Elem_Type,
 	Intrinsic_Type_Elem_Type,
 	Intrinsic_Read_Cycle_Counter,
+	Intrinsic_Atomic_Add,
+	Intrinsic_Atomic_Sub,
+	Intrinsic_Atomic_And,
+	Intrinsic_Atomic_Nand,
+	Intrinsic_Atomic_Or,
+	Intrinsic_Atomic_Xor,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

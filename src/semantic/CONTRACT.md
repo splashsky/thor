@@ -945,7 +945,7 @@ with `diverges` and does not authorize removal of effects.
 `intrinsic_effect` is a value-only `Retained_Intrinsic_Effect` classification
 of the directly checked operation, retained by transparent parentheses.
 For error-free calls it distinguishes atomic load, atomic read-modify-write
-(including conditionally writing compare-exchange), memory copy, memory zero,
+(including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero,
 unaligned load and store, trap, and unreachable. The value carries no storage
 or allocation and has the operand's lifetime. Cycle-counter reads are classified
 separately as nondeterministic operations. It is not a record of execution,

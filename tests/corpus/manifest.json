@@ -480,6 +480,40 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_atomic_arithmetic",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_invalid",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type for 'atomic_sub', got f32"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_endian",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_endian",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type of the same platform endianness for 'atomic_add', got u32be"
+    },
+    {
       "id": "m3builtin_read_cycle_counter",
       "category": "call_checking",
       "path": "cases/m3builtin_read_cycle_counter",
