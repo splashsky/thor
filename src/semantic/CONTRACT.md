@@ -1082,6 +1082,11 @@ canonical type facts; it does not prove runtime initialization or authorize
 reflection lowering. Both operations are package-private and deterministic;
 cancellation is between calls. Name bindings allocate in the artifact pool and
 therefore invalidate previously borrowed pool views.
+`retained_typeid_bind_package_declaration` derives that provenance from the
+selected snapshot's package clause and a nonprivate package-scope symbol from
+the same file. It borrows the input tree and snapshot only for the call and
+returns false when those facts do not establish this naming form; lexical and
+private declarations need their own provenance.
 
 The package-private `retained_proc_set_target_features(artifact, procedure,
 required, enabled)` records the exact decoded comma-separated attribute text

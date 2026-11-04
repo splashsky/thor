@@ -36,6 +36,8 @@ retained_resolve_named_enum_declaration :: proc(input: Retained_Check_Input, ind
 	enum_input.named_enum_root = root
 	base, type_error := retained_resolve_type(enum_input, report)
 	if type_error != .None {return {}, type_error}
+	_, name_error := retained_typeid_bind_package_declaration(input, owner, symbol)
+	if name_error != .None {return {}, name_error}
 	if data.declarations[index].state != .Resolving ||
 	   artifact.types[int(owner) - 1].elem_a != base {return {}, .Invalid_Value}
 	if error := artifact_assign_symbol_type(data.artifact, symbol, owner); error != .None {return {}, error}

@@ -1,0 +1,51 @@
+package semantic
+
+import "../source"
+import "../syntax"
+
+@(private="package", require_results)
+retained_typeid_bind_package_declaration :: proc(input: Retained_Check_Input, type: Type_ID, symbol: Symbol_ID) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data, artifact_error := artifact_writable(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {return false, .Invalid_Symbol}
+	if input.scope == 0 || u64(input.scope) > u64(len(data.scopes)) {return false, .Invalid_Scope}
+	scope := data.scopes[int(input.scope) - 1]
+	declaration := data.symbols[int(symbol) - 1]
+	if scope.kind != .File || scope.parent == 0 || u64(scope.parent) > u64(len(data.scopes)) ||
+	   data.scopes[int(scope.parent) - 1].kind != .Package || declaration.scope != scope.parent ||
+	   declaration.private {return false, .None}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return false, .Invalid_Value}
+	if declaration.span.file != view.file {return false, .Invalid_Value}
+	child, child_error := syntax.first_child(input.tree, 1)
+	if child_error != .None {return false, .Invalid_Value}
+	for child != 0 {
+		node, node_error := syntax.node(input.tree, child)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Package_Clause {
+			name, name_error := syntax.first_child(input.tree, child)
+			if name_error != .None || name == 0 {return false, .Invalid_Value}
+			name_node, name_node_error := syntax.node(input.tree, name)
+			if name_node_error != .None || name_node.kind != .Name ||
+			   name_node.span.end <= name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return false, .Invalid_Value
+			}
+			package_name := view.text[int(name_node.span.start):int(name_node.span.end)]
+			entity_name := member_name(data, declaration)
+			if entity_name == "" || entity_name == "_" {return false, .Invalid_Value}
+			bytes := make([dynamic]u8, 0, 0, input.scratch)
+			defer delete(bytes)
+			if error := retained_typeid_append(&bytes, package_name); error != .None {return false, error}
+			if error := retained_typeid_append(&bytes, "::"); error != .None {return false, error}
+			if error := retained_typeid_append(&bytes, entity_name); error != .None {return false, error}
+			if error := retained_typeid_bind_name(checker.artifact, type, string(bytes[:])); error != .None {
+				return false, error
+			}
+			return true, .None
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return false, .Invalid_Value}
+	}
+	return false, .None
+}
