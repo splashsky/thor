@@ -215,6 +215,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_switch_nested_diagnostic",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_switch_nested_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in 'if' statement",
+      "diagnostic_position": {"offset": 55, "line": 7, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_diagnostic_order",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_diagnostic_order",

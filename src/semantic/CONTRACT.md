@@ -3350,9 +3350,10 @@ final bare return are no-ops; a final return with one literal is checked only
 when it records a new error. An expression statement is checked only when it
 records a new error in the supplied diagnostic sink. A headerless switch with
 a sole default clause is checked when its case contains only empty statements
-or expression statements recording errors. Nested blocks may contain only
-such switches, empty statements, expression errors, diagnostic-only defers,
-diagnostic-only `if` statements, and further nested blocks. A defer is covered
+or expression statements recording errors, or nested no-effect blocks.
+Nested blocks may contain only such switches, empty statements, expression
+errors, diagnostic-only defers, diagnostic-only `if` statements, and further
+nested blocks. A defer is covered
 only when its direct child is an expression statement or a declaration and
 checking it records a new error. An `if` is covered only when its condition is
 a literal, its body contains no nonempty statements, it has no `else`, and
@@ -3468,9 +3469,11 @@ A headerless switch directly inside a block can check its sole default clause
 when vet/style options and file tags are absent. An empty case or a case with
 only empty statements is a no-op. Expression statements are checked only to
 record their errors in a diagnostic sink; every such statement must add an
-error. Successful nonempty statements remain uncovered because their
-lowering evidence is not retained. Selectors, initializers, multiple clauses,
-case values, directives, declarations, and control flow remain uncovered.
+error. Nested blocks may also contain the restricted no-effect statements
+covered by `retained_check_procedure_body`. Successful effectful statements
+remain uncovered because their lowering evidence is not retained. Selectors,
+initializers, multiple clauses, case values, directives, direct case
+declarations, and control flow remain uncovered.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure

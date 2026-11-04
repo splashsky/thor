@@ -13,6 +13,8 @@ retained_headerless_default_switch_checks_restricted_body :: proc(t: ^testing.T)
 		{"package p\nmain :: proc() {switch {case: _ = 1; _ = 2}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {x := 1; switch {case: x = 2}; _ = x}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", false, .None, "Expression is not used: '1'"},
+		{"package p\nmain :: proc() {switch {case: {if 1 {}}}}\n", false, .None, "Non-boolean condition in 'if' statement"},
+		{"package p\nmain :: proc() {switch {case: {{_ = 1}}}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: 1; _ = 2}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: missing()}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", true, .Uncovered_Construct, ""},
