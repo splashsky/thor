@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_bit_set_constant_out_of_bounds",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_bit_set_constant_out_of_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Bit field value out of bounds, Flag(3) (3) not in the range 1 .. 2"
+    },
+    {
       "id": "m3expr_implicit_bit_set_elements",
       "category": "checker_expressions",
       "path": "cases/m3expr_implicit_bit_set_elements",

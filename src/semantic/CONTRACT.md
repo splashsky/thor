@@ -2874,7 +2874,9 @@ checks and produce a runtime slice operand when any element is nonconstant;
 empty and wholly constant slices remain uncovered.
 Proven enum-based bit-set composites similarly check positional values against
 their enum element type, including implicit selectors, and produce a runtime
-value only when an element is nonconstant. Range-based sets, keyed elements,
+value only when an element is nonconstant and every constant element falls
+within the enum bounds (or zero through the maximum with an explicit backing).
+Out-of-range constants remain uncovered. Range-based sets, keyed elements,
 constant-only literals and failed conversions remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.

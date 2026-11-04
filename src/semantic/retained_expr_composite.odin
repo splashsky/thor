@@ -61,6 +61,32 @@ retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^U
 	return value, .None
 }
 
+@(private="package", require_results)
+retained_enum_set_constant_in_range :: proc(input: Retained_Check_Input, set: Type_Info, value: Retained_Operand) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return false, .None}
+	exact := checker.values[int(value.exact) - 1].value
+	if exact.kind != .Integer || exact.components[0].kind != .Integer ||
+	   !valid_canonical_int(exact.components[0].text) {return false, .None}
+	enum_base, enum_error := retained_underlying_type(checker.artifact, set.elem_a)
+	if enum_error != .None {return false, enum_error}
+	info, info_error := type_info(checker.artifact, enum_base)
+	if info_error != .None {return false, info_error}
+	if info.kind != .Enum || info.enum_min == 0 || info.enum_max == 0 {return false, .None}
+	lower := "0"
+	if set.elem_b == 0 {
+		lower, enum_error = constant_text(checker.artifact, info.enum_min)
+		if enum_error != .None {return false, enum_error}
+	}
+	upper, upper_error := constant_text(checker.artifact, info.enum_max)
+	if upper_error != .None {return false, upper_error}
+	low_cmp, low_error := const_cmp(exact.components[0].text, lower, input.scratch)
+	if low_error != .None {return false, low_error}
+	high_cmp, high_error := const_cmp(exact.components[0].text, upper, input.scratch)
+	if high_error != .None {return false, high_error}
+	return low_cmp >= 0 && high_cmp <= 0, .None
+}
+
 @(private="package")
 retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
@@ -129,6 +155,11 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	for current := element; current != 0; {
 		value, value_error := retained_checked_same_type_value(input, report, current, info.elem_a)
 		if value_error != .None {return {}, value_error}
+		if is_enum_set && value.mode == .Constant {
+			in_range, range_error := retained_enum_set_constant_in_range(input, info, value)
+			if range_error != .None {return {}, range_error}
+			if !in_range {return retained_expr_uncovered(input, report)}
+		}
 		if value.mode != .Constant {has_runtime = true}
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
