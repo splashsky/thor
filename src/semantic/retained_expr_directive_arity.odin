@@ -17,7 +17,7 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	if count >= minimum && count <= maximum {return false, {}, .None}
 	if input.diagnostics == nil {return true, {}, retained_uncovered_node(input, report)}
-	if name == "assert" && first != 0 {
+	if (name == "assert" || name == "panic") && first != 0 {
 		first_input := input
 		first_input.node, first_input.expected_type = first, 0
 		operand, error := check_retained_expression(first_input, report)

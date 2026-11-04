@@ -1,6 +1,68 @@
 {
   "cases": [
     {
+      "id": "m3directive_panic_arguments",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#panic' expects 1 argument, got 0",
+      "diagnostic_position": {"offset": 38, "line": 4, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_panic_arguments_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_arguments_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#panic' expects 1 argument, got 0",
+      "diagnostic_position": {"offset": 38, "line": 4, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_panic_order",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#panic' expects 1 argument, got 2"
+    },
+    {
+      "id": "m3directive_panic_order_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_order_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#panic' expects 1 argument, got 2"
+    },
+    {
+      "id": "m3directive_panic_order_promoted",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1", "-warnings-as-errors"],
+      "diagnostic_contains": "'size_of(&x)' returns the size of a pointer, not the size of x",
+      "diagnostic_position": {"offset": 55, "line": 5, "column": 20},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_panic_order_wrapped_promoted",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_order_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1", "-warnings-as-errors"],
+      "diagnostic_contains": "'size_of(&x)' returns the size of a pointer, not the size of x",
+      "diagnostic_position": {"offset": 56, "line": 5, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3directive_checking_policy",
       "category": "checking_directives",
       "path": "cases/m3directive_checking_policy",

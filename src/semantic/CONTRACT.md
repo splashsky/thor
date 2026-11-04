@@ -2292,6 +2292,10 @@ evidence. Parentheses are transparent; the argument is not evaluated before
 either its grammar diagnostic or this context diagnostic. Non-identifier and
 non-selector forms produce a grammar diagnostic when their reference syntax
 description is known, and otherwise fail closed.
+`#panic` checks its first argument before an arity diagnostic. A represented
+nonconstant or non-string operand receives the reference constant-string
+diagnostic. Constant-string panics remain uncovered because the selected
+ignore-panic policy and procedure context are not established by this seam.
 For the file directives, a correct-arity call checks the path operand before
 filesystem access; `#load_hash` then checks its hash-name operand. A checked
 nonconstant value or non-string constant is diagnosed at the argument when the

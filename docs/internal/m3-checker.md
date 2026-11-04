@@ -981,6 +981,22 @@ retained-checker successes and must not be hidden as baselines.
 
 ## Builtin checkpoint
 
+After rebasing onto integration m, the independent dispatch inventory reported
+24 uncovered builtin events in runtime and 101 in fmt: respectively
+`type_info_of` 16/89, `typeid_of` 6/9, `min` 1/1, and `max` 1/2.
+The inventory uses incomplete scopes and does not inject runtime identity; it
+does not measure whole-program behavior. Raw streams are in
+`build\builtin-runtime-m3-inventory.log` and `build\builtin-fmt-m3-inventory.log`.
+The reference was `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+
+The retained checker now reports represented `#panic` arity and nonconstant
+string-argument findings, preserving first-operand warning and error-budget
+order. Constant-string panics remain uncovered. Reference argument and ordering
+cases passed 6/6 (`artifacts\corpus\20261104T090644Z-7d32995a`); a distinct
+production candidate passed 0/6 (`artifacts\corpus\20261104T090645Z-23599164`).
+These retained checks do not establish production pipeline parity.
+
 The builtin dispatcher covers `len`, `cap`, `size_of`, and `align_of` for
 the domains described by the semantic contract. Constant array lengths,
 UTF-8 and UTF-16 string lengths, and target-dependent extents are stored as
