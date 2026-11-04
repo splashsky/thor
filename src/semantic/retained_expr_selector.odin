@@ -129,6 +129,7 @@ retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
 	for byte in member {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+	suggestion := ""
 	for symbol in data.symbols {
 		if symbol.scope != scope || symbol.kind == .Import_Name {continue}
 		name := member_name(data, symbol)
@@ -136,7 +137,10 @@ retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^
 		for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
 		distance, ok := offset_field_distance(member, name, scratch)
 		if !ok {return {}, .Allocation_Failed}
-		if distance <= 2 {return retained_expr_uncovered(input, report)}
+		if distance <= 2 {
+			if suggestion != "" {return retained_expr_uncovered(input, report)}
+			suggestion = name
+		}
 	}
 	middle := "' is not declared by '"
 	fixed := 2 + len(middle)
@@ -150,6 +154,16 @@ retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^
 	at += copy(message[at:], base)
 	at += copy(message[at:], "'")
 	finding := diagnostic.Message{code = "SEM011", severity = .Error, primary = node.span, message = string(message[:at])}
+	notes: [2]string
+	if suggestion != "" {
+		if len(suggestion) > max(int) - 2 {return {}, .Too_Large}
+		note := make([]u8, len(suggestion) + 2, scratch)
+		if note == nil {return {}, .Allocation_Failed}
+		copy(note, "\t\t")
+		copy(note[2:], suggestion)
+		notes = {"\tSuggestion: Did you mean?", string(note)}
+		finding.notes = notes[:]
+	}
 	if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
 	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

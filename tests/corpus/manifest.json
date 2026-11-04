@@ -438,6 +438,15 @@
       "diagnostic_contains": "multiple default clauses"
     },
     {
+      "id": "m3expr_import_member_suggestion",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_import_member_suggestion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'Presnt' is not declared by 'local'"
+    },
+    {
       "id": "m3expr_import_missing_member",
       "category": "expression_rejection",
       "path": "cases/m3expr_import_missing_member",

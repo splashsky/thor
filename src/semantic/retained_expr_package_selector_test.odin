@@ -6,7 +6,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_import_missing_member.
+// Reference: m3expr_import_missing_member and m3expr_import_member_suggestion.
 @(test)
 retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "d.Unknown", context.allocator)
@@ -41,8 +41,9 @@ retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	_, import_error := collect_retained_import(checker, file, target_pkg, "d", {1, 0, 1})
 	if !testing.expect_value(t, import_error, Error.None) {return}
 	messages: [1]diagnostic.Message
+	notes: [2]string
 	text: [128]u8
-	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
 	input := Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, snapshot = snapshot,
 		node = 2, scratch = context.allocator, diagnostics = &sink, declaration_files = contexts[:],
@@ -82,6 +83,19 @@ retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, import_error, Error.None) {return}
 	input.scope = other_file
 	_, _ = artifact_symbol(artifact, "Unknow", target_pkg, .Constant, 0, false, {})
+	value, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 9})
+		testing.expect_value(t, messages[0].message, "'Unknown' is not declared by 'd'")
+		if testing.expect_value(t, len(messages[0].notes), 2) {
+			testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean?")
+			testing.expect_value(t, messages[0].notes[1], "\t\tUnknow")
+		}
+	}
+	sink.message_count, sink.text_count, sink.note_count = 0, 0, 0
+	_, _ = artifact_symbol(artifact, "Unknowns", target_pkg, .Constant, 0, true, {})
 	_, error = check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	testing.expect_value(t, sink.message_count, 0)
