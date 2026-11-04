@@ -29,13 +29,16 @@ retained_call_test_default :: proc(f: ^Retained_Builtin_Test, symbol: Symbol_ID,
 	return retained_record_parameter_default(input, symbol, value, &report)
 }
 
-// Reference: m3expr_default_constant and m3expr_default_missing.
+// Reference: m3expr_default_constant, m3expr_default_missing, m3expr_variadic_default.
 @(test)
 retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
-	for example in ([?]struct {wrapped, missing, tombstone, changed: bool}{
-		{false, false, false, false}, {true, false, false, false},
-		{false, true, false, false}, {true, true, false, false},
-		{false, false, true, false}, {false, false, false, true},
+	for example in ([?]struct {wrapped, missing, tombstone, changed, variadic: bool}{
+		{false, false, false, false, false}, {true, false, false, false, false},
+		{false, true, false, false, false}, {true, true, false, false, false},
+		{false, false, true, false, false}, {false, false, false, true, false},
+		{false, false, false, false, true}, {true, false, false, false, true},
+		{false, true, false, false, true}, {true, true, false, false, true},
+		{false, false, true, false, true}, {false, false, false, true, true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -49,11 +52,13 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 				{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .EOF, span = {1, 5, 5}},
 			}
 
-			// Reference: m3expr_default_named.
+			// Reference: m3expr_default_named and m3expr_variadic_default.
 			@(test)
 			retained_named_call_uses_proven_earlier_default :: proc(t: ^testing.T) {
-				for example in ([?]struct {wrapped, tombstone: bool}{
-					{false, false}, {true, false}, {false, true},
+				for example in ([?]struct {wrapped, tombstone, variadic, bind_varargs: bool}{
+					{false, false, false, false}, {true, false, false, false}, {false, true, false, false},
+					{false, false, true, false}, {true, false, true, false}, {false, true, true, false},
+					{false, false, true, true}, {true, false, true, true},
 				}) {
 					f: Retained_Builtin_Test
 					if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -112,12 +117,24 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 					} else {
 						testing.expect_value(t, retained_call_test_default(&f, symbol, integer), Error.None)
 					}
-					_ = retained_proc_add(f.artifact, params, results, false, "b", integer, {})
+					argument_type := integer
+					if example.bind_varargs {argument_type, _ = artifact_slice(f.artifact, integer)}
+					_ = retained_proc_add(f.artifact, params, results, false, "b", argument_type, {})
+					variadic_index := -1
+					if example.variadic {
+						if example.bind_varargs {
+							variadic_index = 1
+						} else {
+							slice, _ := artifact_slice(f.artifact, integer)
+							_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+							variadic_index = 2
+						}
+					}
 					_ = retained_proc_add(f.artifact, params, results, true, "", integer, {})
-					procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+					procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", variadic_index)
 					data := (^Retained_Checker_Data)(f.checker)
 					_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
-					_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+					_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = argument_type})
 					report: Uncovered_Report
 					value, error := check_retained_expression(retained_builtin_test_input(&f), &report)
 					if example.tombstone {
@@ -157,8 +174,14 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 			testing.expect_value(t, artifact_assign_symbol_type(f.artifact, symbol, other), Error.None)
 		}
 		if example.missing {_ = retained_proc_add(f.artifact, params, results, false, "b", integer, {})}
+		variadic_index := -1
+		if example.variadic {
+			slice, _ := artifact_slice(f.artifact, integer)
+			variadic_index = 2 if example.missing else 1
+			_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+		}
 		_ = retained_proc_add(f.artifact, params, results, true, "", integer, {})
-		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", variadic_index)
 		_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
 		messages: [1]diagnostic.Message
 		text: [128]u8

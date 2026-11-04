@@ -166,6 +166,12 @@ retained_variadic_call :: proc(
 	missing_count := 0
 	for parameter in parameters[:last] {
 		if !parameter.bound {
+			has_default, proven, default_error := retained_proven_parameter_default(input, parameter.symbol)
+			if default_error != .None {return {}, default_error}
+			if has_default {
+				if !proven || c_vararg {return retained_expr_uncovered(input, report)}
+				continue
+			}
 			if missing == 0 {missing = parameter.symbol}
 			missing_count += 1
 		}
@@ -190,7 +196,7 @@ retained_variadic_call :: proc(
 			}
 		}
 		if missing != 0 {
-			_, missing_error := retained_call_missing(input, report, params, results, missing, node, true)
+			_, missing_error := retained_call_missing(input, report, params, results, missing, node, true, !c_vararg)
 			if missing_error != .None {return {}, missing_error}
 		}
 		for binding in binding_errors {

@@ -2381,13 +2381,14 @@ The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
 Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
-Ordinary variadic calls with proven signatures and no defaults or parameter
-modifiers other than `#any_int` bind each required parameter once, and zero or
+Ordinary variadic calls with proven signatures, proven constant defaults, and no
+parameter modifiers other than `#any_int` bind each required parameter once, and zero or
 more positional variadic elements using the element type as their expected type. A final spread
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
-the fixed and variadic parameters in order. After the supplied arguments check
-without findings and bind distinct parameters, an available sink receives the
+the fixed and variadic parameters in order. Unbound fixed parameters use proven
+constant defaults. After the supplied arguments check without findings and bind
+distinct parameters, an available sink receives the
 reference error for the first missing fixed parameter at the call span; the
 result is invalid. Unknown and duplicate named bindings are checked and
 diagnosed with the same ordering, result recovery and rollback rules as fixed
@@ -2400,7 +2401,7 @@ still fails closed pending a retained conversion. Child findings, mixed
 element/spread bindings, missing sinks and other unsupported
 conversions fail closed. An unspread slice is not a variadic
 element unless its type matches the declared element type.
-C-vararg calls use the same checked matching and missing-parameter diagnostics
+C-vararg calls without defaults use the same checked matching and missing-parameter diagnostics
 for positional fixed arguments when no variadic argument is supplied.
 After the positional-after-named ordering check, C-vararg named, spread and
 nonempty variadic bindings fail closed.

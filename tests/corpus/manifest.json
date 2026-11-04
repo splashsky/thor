@@ -62407,6 +62407,24 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_variadic_default",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_default",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3expr_variadic_default_missing",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_default_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Parameter 'b' of type 'int' is missing in procedure call"
+    },
+    {
       "id": "m3expr_default_named",
       "category": "call_checking",
       "path": "cases/m3expr_default_named",

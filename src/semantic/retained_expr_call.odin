@@ -183,7 +183,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if info.retained_proc_variadic {
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
-		supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true)
+		supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true, !info.retained_proc_c_vararg)
 		if signature_error != .None {return {}, signature_error}
 		if !supported {return retained_expr_uncovered(input, report)}
 	}
