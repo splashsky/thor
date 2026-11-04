@@ -594,13 +594,16 @@ The probe inputs, raw streams, exit statuses, version and binary digest are
 retained under local `build\m3-decl-type-cycle-probe`. General type-valued
 declaration resolution remains uncovered rather than guessing this rule.
 
-`retained_collect_when` selects file-scope constant-boolean branches after
-the caller collects unconditional declarations. Selected blocks collect
-immediate declarations before nested `when` conditions, so those conditions
-can refer to declarations later in the block. Else chains and inactive blocks
-follow the selected path only. Invalid or unsupported conditions and active
-items report uncovered; graph composition must order deferred file-level
-`when` nodes and cannot treat their earlier collection inventory as checked.
+`retained_collect_when` selects only file-scope conditions made from literals
+and operators without name lookup. Scope-dependent conditions remain uncovered,
+even when the current partial artifact resolves their names. The reference
+scans global conditional declaration sources and solves interacting branch
+choices: for example, `when true { true :: false }` is contradictory rather
+than a successfully selected branch. A graph-wide source and dependency model
+is needed before those conditions can be evaluated soundly. Selected blocks
+collect immediate declarations before nested `when` conditions; inactive
+blocks are not collected. Invalid or unsupported conditions and active items
+report uncovered, and a pending scan is not scope-completeness evidence.
 
 The package-private `retained_decl_config` helper evaluates the default before
 applying boolean, decimal-digit integer with optional leading minus, and

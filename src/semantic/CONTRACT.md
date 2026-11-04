@@ -291,16 +291,19 @@ findings; a subsequent call without a sink is uncovered. Attributed integer
 overflow is uncovered rather than omitting or misordering attribute findings.
 Declaration cycles involving attributes are also uncovered for that reason.
 
-`retained_collect_when` checks one file-scope `when` node after the caller
-has collected and registered the unconditional declarations needed by its
-conditions, including those in other files. It evaluates conditions as
-constant booleans without a contextual type and collects only the selected
-block. Within each selected block it collects and registers immediate
+`retained_collect_when` checks one file-scope `when` node. It evaluates only
+scope-independent conditions consisting of literals, operators, unary or
+binary expressions, and parentheses as constant booleans without a contextual
+type. Conditions containing identifiers, selectors, directives or other
+constructs remain uncovered, even if a current lookup finds a binding: global
+conditional declarations can change that lookup and require graph-wide
+resolution. It collects only the selected block. Within each selected block it collects and registers immediate
 constants and syntactic procedure declarations before evaluating nested `when`
 nodes, in source order; `else when` is checked only when reached. It returns
 the collected-declaration count and fills the supplied slice in that order.
 The caller must process top-level `when` nodes in reference order and invoke
-each only once. Unsupported conditions and active items report
+each only once. This restricted entry does not solve interacting global `when`
+sources or prove scope completeness. Unsupported conditions and active items report
 `Uncovered_Construct`, never an assumed
 branch; syntax, resource and scope failures remain separate. The result count
 and artifact may contain a valid collected prefix on failure; after an

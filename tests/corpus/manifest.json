@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3decl_when_shadow_cycle",
+      "category": "checker_constants",
+      "path": "cases/m3decl_when_shadow_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Contradictory global 'when' conditions",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_target_enums",
       "category": "checker_constants",
       "path": "cases/m3decl_target_enums",

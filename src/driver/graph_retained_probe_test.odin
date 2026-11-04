@@ -675,7 +675,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	text := ""
 	switch path {
 	case "/retained/a.odin":
-		text = "package p\nwhen FLAG { Selected :: later } else { Ignored :: Missing }\n"
+		text = "package p\nwhen 1 == 1 { Selected :: later } else { Ignored :: Missing }\n"
 	case "/retained/b.odin":
 		text = "package p\nFLAG :: true\nlater :: 7\n"
 	case "/retained-unknown/a.odin":
@@ -687,7 +687,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-intrinsic/b.odin":
 		text = "package p\n"
 	case "/retained-order/a.odin":
-		text = "package p\nwhen true { Selected :: Missing }\nLater :: 1 / 0\n"
+		text = "package p\nwhen 1 == 1 { Selected :: Missing }\nLater :: 1 / 0\n"
 	case "/retained-order/b.odin":
 		text = "package p\n"
 	case "/retained-enum/a.odin":
@@ -695,7 +695,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-enum/b.odin":
 		text = "package p\n"
 	case "/retained-census/a.odin":
-		text = "package p\nmain :: proc() { x := proc() {}; _ = x }\nwhen false { inactive :: proc() {} }\n"
+		text = "package p\nmain :: proc() { x := proc() {}; _ = x }\nwhen 1 == 0 { inactive :: proc() {} }\n"
 	case "/retained-census/b.odin":
 		text = "package p\n#assert(true)\n"
 	case "/retained-census-import/a.odin":
@@ -815,7 +815,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, report.builtin_total, u64(0))
 		case "/retained-order":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
-			testing.expect_value(t, result.first.start, u64(22))
+			testing.expect_value(t, result.first.start, u64(24))
 			testing.expect_value(t, sink.message_count, 0)
 		case "/retained-enum":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)

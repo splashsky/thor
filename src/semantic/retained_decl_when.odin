@@ -3,6 +3,32 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
+retained_when_scope_independent :: proc(input: Retained_Check_Input, expression: syntax.Node_ID) -> (bool, Error) {
+	pending, allocation_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
+	if allocation_error != nil {return false, .Allocation_Failed}
+	defer delete(pending)
+	if append(&pending, expression) != 1 {return false, .Allocation_Failed}
+	for len(pending) > 0 {
+		current := pop(&pending)
+		node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		#partial switch node.kind {
+		case .Literal_Expression, .Operator, .Unary_Expression, .Binary_Expression, .Parenthesized_Expression:
+		case:
+			return false, .None
+		}
+		child, child_error := syntax.first_child(input.tree, current)
+		if child_error != .None {return false, .Invalid_Value}
+		for child != 0 {
+			if append(&pending, child) != 1 {return false, .Allocation_Failed}
+			child, child_error = syntax.next_sibling(input.tree, child)
+			if child_error != .None {return false, .Invalid_Value}
+		}
+	}
+	return true, .None
+}
+
+@(private="package", require_results)
 retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return 0, error}
@@ -52,6 +78,9 @@ retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		next, next_error = syntax.next_sibling(input.tree, expression)
 		if next_error != .None || next != 0 {return 0, .Invalid_Value}
 	}
+	independent, independent_error := retained_when_scope_independent(input, expression)
+	if independent_error != .None {return 0, independent_error}
+	if !independent {return 0, retained_uncovered_node(input, report)}
 	condition_input := input
 	condition_input.node, condition_input.expected_type = expression, 0
 	operand, check_error := check_retained_expression(condition_input, report)

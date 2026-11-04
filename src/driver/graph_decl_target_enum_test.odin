@@ -6,7 +6,7 @@ import "core:testing"
 
 // Reference: m3decl_target_enums.
 @(test)
-retained_when_uses_explicit_target_enums :: proc(t: ^testing.T) {
+retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 	text := "package p\nwhen ODIN_OS == .Windows && ODIN_ARCH == .amd64 && ODIN_ENDIAN == .Little { chosen :: 1 } else { wrong :: 1 }\n"
 	bundle := check_text("target.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -37,10 +37,26 @@ retained_when_uses_explicit_target_enums :: proc(t: ^testing.T) {
 	declarations: [1]semantic.Collected_Declaration
 	report: semantic.Uncovered_Report
 	count, error := semantic.retained_collect_when(input, declarations[:], &report)
-	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 1) {return}
-	_, chosen_error := semantic.lookup_name(artifact, file, "chosen")
-	_, wrong_error := semantic.lookup_name(artifact, file, "wrong")
-	testing.expect_value(t, chosen_error, semantic.Error.None)
-	testing.expect_value(t, wrong_error, semantic.Error.Unresolved)
-	testing.expect_value(t, report.node_total, u64(0))
+	if !testing.expect_value(t, error, semantic.Error.Uncovered_Construct) ||
+	   !testing.expect_value(t, count, 0) {return}
+	operator, operator_error := syntax.first_child(tree, input.node)
+	if !testing.expect_value(t, operator_error, syntax.Error.None) {return}
+	condition, condition_error := syntax.next_sibling(tree, operator)
+	if !testing.expect_value(t, condition_error, syntax.Error.None) {return}
+	expression, expression_error := syntax.first_child(tree, condition)
+	if !testing.expect_value(t, expression_error, syntax.Error.None) {return}
+	part, part_error := syntax.node(tree, expression)
+	if !testing.expect_value(t, part_error, syntax.Error.None) {return}
+	if part.kind == .Value_Region {
+		expression, expression_error = syntax.first_child(tree, expression)
+		if !testing.expect_value(t, expression_error, syntax.Error.None) {return}
+	}
+	input.node = expression
+	operand, expression_check_error := semantic.check_retained_expression(input, &report)
+	if !testing.expect_value(t, expression_check_error, semantic.Error.None) ||
+	   !testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Constant) {return}
+	output: [32]u8
+	formatted, format_error := semantic.retained_exact_format(checker, operand.exact, 32, output[:], context.allocator)
+	testing.expect_value(t, format_error, semantic.Error.None)
+	testing.expect_value(t, formatted, "true")
 }

@@ -7,7 +7,7 @@ import "core:testing"
 // Reference: m3decl_package_procedures.
 @(test)
 retained_package_procedure_registration :: proc(t: ^testing.T) {
-	text := "package p\nworker :: proc() {}\nfirst, second :: (proc() {}), 3\nmain :: #force_inline proc() {}\nwhen true { active :: proc() {} } else { inactive :: proc() {} }\n"
+	text := "package p\nworker :: proc() {}\nfirst, second :: (proc() {}), 3\nmain :: #force_inline proc() {}\nwhen 1 == 1 { active :: proc() {} } else { inactive :: proc() {} }\n"
 	bundle := check_text("procedures.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}

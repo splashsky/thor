@@ -142,10 +142,10 @@ retained_foreign_block_collects_supported_content_but_remains_uncovered :: proc(
 @(test)
 retained_when_collects_only_active_foreign_imports :: proc(t: ^testing.T) {
 	for example in ([?]struct{text, name: string, count: int, error: semantic.Error}{
-		{"package p\nwhen true { foreign import libc \"system:c\" }\n", "libc", 1, .Uncovered_Construct},
-		{"package p\nwhen false { foreign import libc \"system:c\" }\n", "libc", 0, .None},
-		{"package p\nwhen true { foreign lib { x: int } }\n", "x", 1, .Uncovered_Construct},
-		{"package p\nwhen false { foreign lib { x: int } }\n", "x", 0, .None},
+		{"package p\nwhen 1 == 1 { foreign import libc \"system:c\" }\n", "libc", 1, .Uncovered_Construct},
+		{"package p\nwhen 1 == 0 { foreign import libc \"system:c\" }\n", "libc", 0, .None},
+		{"package p\nwhen 1 == 1 { foreign lib { x: int } }\n", "x", 1, .Uncovered_Construct},
+		{"package p\nwhen 1 == 0 { foreign lib { x: int } }\n", "x", 0, .None},
 	}) {
 		bundle := check_text("when_foreign.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -171,6 +171,7 @@ retained_when_collects_only_active_foreign_imports :: proc(t: ^testing.T) {
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = collected.first.id,
 			snapshot = bundle.snapshot, description = default_check_description(), scratch = context.allocator,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}
 		report: semantic.Uncovered_Report
 		count, error := semantic.retained_collect_when(input, declarations[:], &report)

@@ -7,7 +7,7 @@ import "core:testing"
 // Reference: m3decl_when_active.
 @(test)
 retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
-	text := "package p\nwhen FLAG {\n  a :: later\n  when CHECK { c :: 42 } else { c :: 3 }\n  @(marker) later :: 4\n  CHECK :: true\n} else { a :: 2 }\nwhen false { b :: 1 } else when FLAG { b :: 5 } else { b :: 3 }\nwhen 1 { bad :: 7 }\nFLAG :: true\n"
+	text := "package p\nwhen 1 == 1 {\n  a :: later\n  when 2 == 2 { c :: 42 } else { c :: 3 }\n  @(marker) later :: 4\n  CHECK :: true\n} else { a :: 2 }\nwhen 1 == 0 { b :: 1 } else when 3 > 2 { b :: 5 } else { b :: 3 }\nwhen 1 { bad :: 7 }\nFLAG :: true\n"
 	bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -85,5 +85,47 @@ retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
 		formatted, format_error := semantic.retained_exact_format(checker, operand.exact, 32, output[:], context.allocator)
 		testing.expect_value(t, format_error, semantic.Error.None)
 		testing.expect_value(t, formatted, example.expected)
+	}
+}
+
+// Reference: m3decl_when_shadow_cycle.
+@(test)
+retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
+	for text in ([?]string{
+		"package p\nwhen true { true :: false }\n",
+		"package p\nFLAG :: true\nwhen FLAG { selected :: 1 } else { selected :: 2 }\n",
+	}) {
+		bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [2]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) ||
+		   !testing.expect_value(t, collected.first_kind, syntax.Kind.When_Statement) {return}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = collected.first.id,
+			snapshot = bundle.snapshot, description = default_check_description(), scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		count, error := semantic.retained_collect_when(input, declarations[:], &report)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, count, 0)
+		testing.expect_value(t, report.node_counts[int(syntax.Kind.When_Statement)], u64(1))
+		_, selected_error := semantic.lookup_name(artifact, file, "selected")
+		testing.expect_value(t, selected_error, semantic.Error.Unresolved)
 	}
 }
