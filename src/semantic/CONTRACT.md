@@ -5185,7 +5185,7 @@ dispatcher and carry statement-discard evidence on their resulting operands.
 Successfully checked ordinary no-value calls with explicit fallthrough evidence
 fall through; the statement requires a diagnostic sink and no new finding
 during the call.
-Optional branches with a boolean
+Optional branches with a boolean or nilable
 status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
@@ -5219,8 +5219,8 @@ operand previously returned by expression checking of its direct child in the
 same tree and checker. The caller must pass that checked operand unchanged and
 must preserve its diagnostics and contextual type hint; matching node provenance
 is validated, but the operation cannot authenticate the checking transaction.
-It splits the operand using `retained_optional_split` and checks the boolean
-status, enclosing procedure results, lexical branch target, and defer restrictions
+It splits the operand using `retained_optional_split` and checks the boolean or
+nilable status, enclosing procedure results, lexical branch target, and defer restrictions
 described above. A boolean failure is also accepted when assignment to the final
 result type is independently proven, including an `any` result; other unproven
 conversions fail closed. A scalar produces `No_Value`; a two-value tuple or represented

@@ -64695,6 +64695,14 @@
       "diagnostic_contains": "Cannot assign end value of type 'bool' to 'int' in 'or_return'"
     },
     {
+      "id": "m3expr_or_branch_nilable",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_or_branch_nilable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_conditional_direct_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_conditional_direct_calls",

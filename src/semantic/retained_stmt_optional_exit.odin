@@ -64,7 +64,6 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
 	boolean_failure := class_error == .None && class == .Bool
 	if !boolean_failure {
-		if node.kind != .Or_Return_Expression {return retained_expr_uncovered(input, report)}
 		valid, valid_error := retained_optional_failure_valid(data.artifact, failure)
 		if valid_error != .None {return {}, valid_error}
 		if !valid {return retained_expr_uncovered(input, report)}

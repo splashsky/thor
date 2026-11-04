@@ -8,10 +8,12 @@ import "core:testing"
 // Reference: m3stmt_optional_tuple_exit.
 @(test)
 retained_optional_tuple_exit_preserves_success_type :: proc(t: ^testing.T) {
-	for variant in 0..<3 {
+	for variant in 0..<5 {
+		branch := variant
+		if variant >= 3 {branch = variant - 2}
 		text := "f() or_return"
-		if variant == 1 {text = "f() or_break"}
-		if variant == 2 {text = "f() or_continue"}
+		if branch == 1 {text = "f() or_break"}
+		if branch == 2 {text = "f() or_continue"}
 		end := u64(len(text))
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -114,8 +116,8 @@ retained_optional_tuple_exit_preserves_success_type :: proc(t: ^testing.T) {
 			input.tree = wrapped_tree
 			testing.expect_value(t, check_retained_statement(input, &report), Error.None)
 		}
-		if variant == 1 {tokens[3].kind = .Kw_Or_Break}
-		if variant == 2 {tokens[3].kind = .Kw_Or_Continue}
+		if branch == 1 {tokens[3].kind = .Kw_Or_Break}
+		if branch == 2 {tokens[3].kind = .Kw_Or_Continue}
 		kind := tokens[3].kind
 		nodes: [12]syntax.Node
 		nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, 5}}
@@ -156,6 +158,7 @@ retained_optional_tuple_exit_preserves_success_type :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
 		integer, _ := retained_typed_basic(artifact, .Int)
 		boolean, _ := retained_typed_basic(artifact, .Bool)
+		if variant >= 3 {boolean, _ = artifact_pointer(artifact, integer)}
 		params, _ := artifact_scope(artifact, scope, .Block)
 		results, _ := artifact_scope(artifact, scope, .Block)
 		testing.expect_value(t, retained_proc_add(artifact, params, results, true, "", integer, {}), Error.None)
