@@ -146,13 +146,8 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 	owner_kind, owner_error := symbol_kind(data.artifact, owner)
 	if owner_error != .None {return false, owner_error}
 	if owner_kind != .Procedure {return false, .None}
-	entry: Retained_Declaration
-	found := false
-	for candidate in data.declarations {
-		if candidate.collected.symbol != owner {continue}
-		if found {return false, .Invalid_Value}
-		entry, found = candidate, true
-	}
+	entry, found, entry_error := retained_generic_declaration(data, owner)
+	if entry_error != .None {return false, entry_error}
 	if !found || entry.variable || entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
 		return false, .None
 	}

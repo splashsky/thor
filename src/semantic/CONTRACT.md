@@ -6020,3 +6020,8 @@ If the sink cannot hold all findings, the operation returns `.Exhausted`
 without appending any of them.
 If the diagnostic budget stops recording, any newly published group is rolled
 back; diagnostics already recorded retain their normal budget semantics.
+Generic declaration lookups use a checker-owned, lazily extended symbol index.
+The index borrows no source storage, is discarded with the checker, and is
+independently rebuilt in forked trials. Rolling back a scoped trial invalidates
+entries for rolled-back declarations before symbol IDs can be reused. Index
+allocation failures propagate without changing the registered declarations.

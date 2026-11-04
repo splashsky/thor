@@ -40,6 +40,13 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	for cycle in data.type_cycles[saved.type_cycles:] {
 		delete(cycle.path, data.allocator)
 	}
+	for index in saved.declarations..<min(data.generic_declarations_indexed, len(data.declarations)) {
+		owner := data.declarations[index].collected.symbol
+		if owner != 0 && int(owner) <= len(data.generic_declaration_index) {
+			data.generic_declaration_index[int(owner) - 1] = 0
+		}
+	}
+	data.generic_declarations_indexed = min(data.generic_declarations_indexed, saved.declarations)
 	resize(&data.values, saved.values)
 	resize(&data.imports, saved.imports)
 	resize(&data.universe, saved.universe)

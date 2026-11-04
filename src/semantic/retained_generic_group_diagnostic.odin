@@ -25,13 +25,8 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 	if data_error != .None {return {}, data_error}
 	if member.symbol == 0 || u64(member.symbol) > u64(len(data.symbols)) {return {}, .Invalid_Symbol}
 	symbol := data.symbols[int(member.symbol) - 1]
-	entry: Retained_Declaration
-	found := false
-	for candidate in checker.declarations {
-		if candidate.collected.symbol != member.symbol {continue}
-		if found {return {}, .Invalid_Value}
-		entry, found = candidate, true
-	}
+	entry, found, entry_error := retained_generic_declaration(checker, member.symbol)
+	if entry_error != .None {return {}, entry_error}
 	if !found || entry.declaring_scope != entry.file_scope || entry.enclosing_procedure != 0 {
 		return {}, .Uncovered_Construct
 	}

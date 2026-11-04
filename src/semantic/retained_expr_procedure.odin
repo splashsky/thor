@@ -77,13 +77,8 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		return 0, 0, retained_uncovered_node(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	entry: Retained_Declaration
-	found := false
-	for candidate in data.declarations {
-		if candidate.collected.symbol != input.retention_owner {continue}
-		if found {return 0, 0, .Invalid_Value}
-		entry, found = candidate, true
-	}
+	entry, found, entry_error := retained_generic_declaration(data, input.retention_owner)
+	if entry_error != .None {return 0, 0, entry_error}
 	if !found || entry.file_scope != input.scope || entry.declaring_scope != input.scope ||
 	   entry.collected.file != node.span.file || entry.collected.value_index != 0 {
 		return 0, 0, retained_uncovered_node(input, report)

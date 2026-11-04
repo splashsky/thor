@@ -158,13 +158,8 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	_, resolved_error := retained_resolved_entity(input.checker, owner)
 	if resolved_error == .None {return {}, false, .None}
 	if resolved_error != .Unresolved {return {}, false, resolved_error}
-	entry: Retained_Declaration
-	found := false
-	for candidate in data.declarations {
-		if candidate.collected.symbol != owner {continue}
-		if found {return {}, false, .Invalid_Value}
-		entry, found = candidate, true
-	}
+	entry, found, entry_error := retained_generic_declaration(data, owner)
+	if entry_error != .None {return {}, false, entry_error}
 	if !found || entry.variable || entry.declaring_scope != entry.file_scope {return {}, false, .None}
 	file_index := -1
 	for file, index in input.declaration_files {

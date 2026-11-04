@@ -270,6 +270,12 @@ do not add evidence logs, counts or per-commit narration.
 - Queue: name the remaining linear scans; nested groups; value-parameter
   mismatches; polymorphic return deduction; `where` clauses.
 - Notes:
+  - 2026-11-04: Generic declaration lookup uses a checker-owned index; forks
+    own their indexes and rollback invalidates entries before ID reuse.
+    Remaining scans include group selection and no-match reporting, concrete
+    trials and instance rendering over symbols, signature publication,
+    pairwise distinctness and self-cycle checks, and scope/name lookups.
+    Scope indexing requires mutation, fork and rollback correctness.
 
 ### compose: whole-graph composition, probes, coverage, cycle ordering
 
