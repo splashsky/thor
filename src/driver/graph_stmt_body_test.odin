@@ -229,6 +229,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {a, b := 1, 2; c, _ := a, b; _, _, _ = a, b, c}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, a := 1, 2; _ = a}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {switch 1 {case: case: case:}}\n", "multiple default clauses", 2, .None},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#reverse for value in \"a\" {_ = value; break}}\n", "", 0, .None},
@@ -438,9 +439,10 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
 		files[0].text_reader = {user_data = &bundle, decode = graph_decode_text_literal}
 		messages: [4]diagnostic.Message
+		labels: [4]diagnostic.Label
 		notes: [4]string
 		text: [512]u8
-		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = procedure, snapshot = bundle.snapshot,
 			retention_owner = declarations[0].symbol, declaration_files = files[:],
@@ -504,6 +506,18 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 					}
 					break
 				}
+			}
+			if example.message == "multiple default clauses" {
+				testing.expect_value(t, messages[1].message, example.message)
+				for message in messages[:2] {
+					if testing.expect_value(t, len(message.labels), 1) {
+						testing.expect_value(t, message.labels[0].message, "first")
+						testing.expect_value(t, message.labels[0].span.start, u64(36))
+						testing.expect_value(t, message.labels[0].span.end, u64(40))
+					}
+				}
+				testing.expect_value(t, messages[0].primary.start, u64(42))
+				testing.expect_value(t, messages[1].primary.start, u64(48))
 			}
 			if example.message == "A labelled 'break' cannot be used within a 'defer'" ||
 			   example.message == "A labelled 'continue' cannot be used within a 'defer'" {

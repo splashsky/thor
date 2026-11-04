@@ -126,13 +126,26 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	enum_cases := make([dynamic]Symbol_ID, 0, 0, input.scratch)
 	defer delete(enum_cases)
 	have_default := false
+	first_default: source.Span
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
 		cases, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
 		if roles_error != .None {return roles_error}
 		if cases == 0 {
-			if have_default {return retained_uncovered_node(input, report)}
-			have_default = true
+			case_operator, case_operator_error := syntax.first_child(input.tree, clause)
+			if case_operator_error != .None || case_operator == 0 {return .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, case_operator)
+			if operator_node_error != .None {return .Invalid_Value}
+			if have_default {
+				if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+				labels := [1]diagnostic.Label{{first_default, "first"}}
+				if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM021", severity = .Error, primary = operator_node.span,
+					message = "multiple default clauses", labels = labels[:],
+				}); record_error != .None {return record_error}
+			} else {
+				have_default, first_default = true, operator_node.span
+			}
 		} else {
 			first, first_error := syntax.first_child(input.tree, cases)
 			if first_error != .None || first == 0 {return .Invalid_Value}

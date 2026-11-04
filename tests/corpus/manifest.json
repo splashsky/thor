@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_switch_multiple_defaults",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_switch_multiple_defaults",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "multiple default clauses"
+    },
+    {
       "id": "m3expr_collection_missing_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_collection_missing_selector",

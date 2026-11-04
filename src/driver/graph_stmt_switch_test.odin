@@ -20,7 +20,7 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch {case: 1; _ = 2}}\n", false, .None, "Expression is not used: '1'"},
 		{"package p\nmain :: proc() {switch {case: missing()}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", true, .Uncovered_Construct, ""},
-		{"package p\nmain :: proc() {switch {case: _ = 1; case:}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch {case: _ = 1; case:}}\n", false, .None, "multiple default clauses"},
 		{"package p\nmain :: proc() {switch {case true: _ = 1; case:}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch 1 {case: _ = 1}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch (1) {case: _ = 1}}\n", false, .None, ""},
@@ -157,8 +157,9 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		defer semantic.destroy_retained_checker(&checker)
 		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
 		messages: [2]diagnostic.Message
+		labels: [2]diagnostic.Label
 		buffer: [128]u8
-		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], text = buffer[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = block, snapshot = bundle.snapshot,
 			description = default_check_description(), diagnostics = &sink,
@@ -173,6 +174,12 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			for node, i in nodes {
+				if example.message == "multiple default clauses" {
+					if testing.expect_value(t, len(messages[0].labels), 1) {
+						testing.expect_value(t, messages[0].labels[0].message, "first")
+					}
+					break
+				}
 				if example.message == "#partial switch statement can be only used with an enum type" {
 					if node.kind == .Switch_Value {
 						tag, tag_error := syntax.first_child(tree, syntax.Node_ID(i + 1))

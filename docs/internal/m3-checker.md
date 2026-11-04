@@ -1741,6 +1741,8 @@ Lexical and termination evidence now recognizes checked `#reverse` range and
 `#partial` value-switch wrappers, including nested checking directives.
 `#unroll` remains an explicit non-terminating loop for procedure-completion
 evidence while preserving its existing branch boundary.
+Repeated value-switch defaults diagnose at each later `case` and retain the
+first default's location.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.

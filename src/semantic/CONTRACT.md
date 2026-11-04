@@ -5543,9 +5543,10 @@ from the retained member list, and duplicate cases are absent. Without a default
 case the switch is not considered terminating, even if the enum is exhausted. Case values,
 including implicit selectors, are checked and assigned to that type before
 case bodies are checked in their own lexical scopes. Exact constant values are
-compared after conversion so duplicate cases, duplicate defaults, incompatible
-case assignments and unsupported comparisons fail closed instead of silently
-accepting them. Vet/style options and file tags must be known, and unproven
+compared after conversion so duplicate cases, incompatible case assignments and
+unsupported comparisons fail closed instead of silently accepting them.
+Subsequent defaults diagnose at their `case` token and label the first default.
+Vet/style options and file tags must be known, and unproven
 enum exhaustiveness, directives, type switches, and unsupported control flow
 remain uncovered. Checking does not retain lowering or whole-switch effects.
 
