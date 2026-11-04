@@ -1503,6 +1503,8 @@ deducing the element (`m3generics_deduce_array_conflict`); symbolic counts
 have no authenticated representation.
 Concrete basic leaves match only identical types; a later mismatch discards
 earlier bindings from the same argument (`m3generics_deduce_concrete_leaf_conflict`).
+Dynamic arrays require the dynamic-array shape before element deduction,
+including through nested slices (`m3generics_deduce_dynamic_conflict`).
 Group dispatch can trial fixed typed-scalar signatures against cached
 identifier operands in isolated artifact/checker copies. It rechecks a unique
 exact-match winner on the owning checker; ties and unsupported candidates do

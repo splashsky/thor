@@ -137,3 +137,28 @@ retained_generic_deduction_checks_concrete_leaves_atomically :: proc(t: ^testing
 	testing.expect_value(t, matched, true)
 	testing.expect_value(t, inferred[0], string_type)
 }
+
+// Reference: m3generics_deduce_dynamic and m3generics_deduce_dynamic_conflict.
+@(test)
+retained_generic_deduction_matches_dynamic_array_elements :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	variable, _ := artifact_poly(artifact, "T")
+	integer, _ := retained_typed_basic(artifact, .I32)
+	pattern_slice, _ := artifact_slice(artifact, variable)
+	pattern, _ := retained_dynamic_array(artifact, pattern_slice)
+	actual_slice, _ := artifact_slice(artifact, integer)
+	actual, _ := retained_dynamic_array(artifact, actual_slice)
+	mismatched, _ := artifact_array(artifact, actual_slice, 2)
+	variables := [?]Type_ID{variable}
+	inferred: [1]Type_ID
+	matched, infer_error := retained_deduce_polymorphic_argument(artifact, pattern, mismatched, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, false)
+	testing.expect_value(t, inferred[0], Type_ID(0))
+	matched, infer_error = retained_deduce_polymorphic_argument(artifact, pattern, actual, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	testing.expect_value(t, inferred[0], integer)
+}

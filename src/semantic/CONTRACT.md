@@ -4996,7 +4996,7 @@ failed construction does not publish a partial group.
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type
-variable, including within nested pointer, multipointer, slice, map, and
+variable, including within nested pointer, multipointer, slice, dynamic-array, map, and
 concrete-count fixed-array patterns. Fixed-array count mismatches are recognized;
 symbolic count bindings are not represented. Proven concrete basic leaves match
 only identical types, with any earlier trial bindings rolled back on mismatch.
