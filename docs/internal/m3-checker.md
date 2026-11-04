@@ -2475,6 +2475,8 @@ rejected all six focused benchmark, named, nested, and any-int cases
 For a type-matching integer identifier passed to a polymorphic value
 parameter, the reference rejects a nonconstant argument at the identifier;
 other operand forms still require independent checking.
+An invalid non-variadic `#c_vararg` prefix cannot publish a generic group
+member; declaration checking remains responsible for the reference finding.
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;

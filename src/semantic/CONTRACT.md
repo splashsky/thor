@@ -5677,6 +5677,7 @@ call checking and recorded as a retention dependency. A proven typed integer
 conversion permitted by `#any_int` uses distance ten, below an exact match.
 Procedure-group publication and trials accept the checked `#any_int` policy;
 preparation of a source procedure declaration remains a separate obligation.
+A non-variadic `#c_vararg` template cannot publish group membership.
 A proven overflow in untyped constant conversion eliminates only that candidate.
 A mismatch among these
 typed scalar types eliminates a candidate. When at least two proven members

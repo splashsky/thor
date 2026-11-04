@@ -67023,6 +67023,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_group_invalid_c_vararg",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_invalid_c_vararg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#c_vararg' can only be applied to variadic type fields",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_named_mixed",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_named_mixed",
