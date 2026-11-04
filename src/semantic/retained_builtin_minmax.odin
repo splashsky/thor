@@ -143,58 +143,27 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		result.provenance = {input.node, node.span}
 		return result, .None
 	}
-	target_type: Type_ID
-	untyped_type: Type_ID
-	typed_mismatch := false
-	has_untyped := false
-	different_untyped := false
-	for operand in operands {
-		class, class_error := retained_builtin_ordered_class(data.artifact, operand.type)
-		if class_error != .None {return {}, class_error}
-		if class != .Integer && class != .Float && class != .String {return {}, retained_uncovered_builtin(input, id, report)}
-		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
-		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-		if basic_error == .Invalid_Kind || basic.untyped == .Invalid {
-			if target_type == 0 {
-				target_type = operand.type
-			} else {
-				same, same_error := types_equal(data.artifact, target_type, operand.type)
-				if same_error != .None {return {}, same_error}
-				if !same {typed_mismatch = true}
-			}
-		} else {
-			has_untyped = true
-			if untyped_type == 0 {
-				untyped_type = operand.type
-			} else {
-				same, same_error := types_equal(data.artifact, untyped_type, operand.type)
-				if same_error != .None {return {}, same_error}
-				if !same {different_untyped = true}
+	for i in 0..<count {
+		for j in 0..<count {
+			if i == j {continue}
+			result, failed, conversion_error := retained_builtin_ordered_convert_pair(input, id, report, node, &operands[i], operands[j].type)
+			if conversion_error != .None {return {}, conversion_error}
+			if failed {return result, .None}
+			if !is_clamp {
+				reverse, reverse_failed, reverse_error := retained_builtin_ordered_convert_pair(input, id, report, node, &operands[j], operands[i].type)
+				if reverse_error != .None {return {}, reverse_error}
+				if reverse_failed {return reverse, .None}
 			}
 		}
 	}
+	typed_mismatch := false
+	for operand in operands[1:] {
+		same, same_error := types_equal(data.artifact, operands[0].type, operand.type)
+		if same_error != .None {return {}, same_error}
+		if !same {typed_mismatch = true}
+	}
 	if typed_mismatch {
-		if different_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
-		if has_untyped {
-			for &operand in operands {
-				basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
-				if basic_error == .Invalid_Kind {continue}
-				if basic_error != .None {return {}, basic_error}
-				if basic.untyped == .Invalid {continue}
-				converted, convert_error := retained_convert_to_typed(input, operand, target_type)
-				if convert_error == .Truncates {
-					return retained_builtin_ordered_truncation(input, id, report, node, operand, target_type)
-				}
-				if convert_error == .Invalid_Value {
-					return retained_builtin_ordered_invalid_conversion(input, id, report, node, operand, target_type)
-				}
-				if convert_error == .Invalid_Kind || convert_error == .Overflow {
-					return {}, retained_uncovered_builtin(input, id, report)
-				}
-				if convert_error != .None {return {}, convert_error}
-				operand = converted
-			}
-		}
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		if is_clamp {
 			buffer: [192]u8
 			at := copy(buffer[:], "Mismatched types to 'clamp', ")
@@ -239,26 +208,6 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 		}
 		return {}, retained_uncovered_builtin(input, id, report)
-	}
-	if target_type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
-	for &operand in operands {
-		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
-		if basic_error == .Invalid_Kind {continue}
-		if basic_error != .None {return {}, basic_error}
-		if basic.untyped == .Invalid {continue}
-		converted, convert_error := retained_convert_to_typed(input, operand, target_type)
-		if convert_error == .Truncates {
-			return retained_builtin_ordered_truncation(input, id, report, node, operand, target_type)
-		}
-		if convert_error == .Invalid_Value && !different_untyped {
-			return retained_builtin_ordered_invalid_conversion(input, id, report, node, operand, target_type)
-		}
-		if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
-		   convert_error == .Overflow {
-			return {}, retained_uncovered_builtin(input, id, report)
-		}
-		if convert_error != .None {return {}, convert_error}
-		operand = converted
 	}
 	return Retained_Operand{mode = .Value, type = operands[0].type, provenance = {input.node, node.span}}, .None
 }

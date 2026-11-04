@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_minmax_untyped_pair",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_untyped_pair",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'num' to 'untyped string' from 'untyped integer'"
+    },
+    {
+      "id": "m3builtin_minmax_untyped_pair_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_untyped_pair_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(num)' to 'untyped string' from 'untyped integer'"
+    },
+    {
       "id": "m3builtin_minmax_incompatible_untyped",
       "category": "call_checking",
       "path": "cases/m3builtin_minmax_incompatible_untyped",

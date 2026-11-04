@@ -2611,7 +2611,9 @@ complex and quaternion basics. Other proven types remain unchanged; unproved
 types and operand diagnostics fail closed.
 Mixed untyped string/numeric operands converted to one represented basic
 domain report the reference's conversion error at the argument, preserving
-its rendered spelling and exact value. Unproved conversion order fails closed.
+its rendered spelling and exact value. Runtime conversions follow the
+reference's pairwise argument order, including untyped numeric promotion and
+incompatible untyped string/numeric diagnostics.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
 target-compatible byte order and preserves their defaulted type. Nonnegative
 scalar constants fold to the reference's double-precision square root while
