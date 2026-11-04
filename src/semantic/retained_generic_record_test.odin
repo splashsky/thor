@@ -10,7 +10,7 @@ import "core:testing"
 @(test)
 retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 	for valid_field in ([?]bool{true, false}) {
-		text := "Box::struct(T:typeid){value:T}\nBox(int)" if valid_field else "Box::struct(T:typeid){value:X}\nBox(int)"
+		text := "Box::struct(T:typeid){value:T}\nBox(int)\n$T/Box($E)" if valid_field else "Box::struct(T:typeid){value:X}\nBox(int)\n$T/Box($E)"
 		snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 		if !testing.expect_value(t, source_error, source.Error.None) {return}
 		tokens := [?]syntax.Token{
@@ -32,10 +32,18 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 			{kind = .Open_Paren, span = {1, 34, 35}, origin = 15},
 			{kind = .Identifier, span = {1, 35, 38}, origin = 16},
 			{kind = .Close_Paren, span = {1, 38, 39}, origin = 17},
-			{kind = .EOF, span = {1, 39, 39}, origin = 18},
+			{kind = .Dollar, span = {1, 40, 41}, origin = 18},
+			{kind = .Identifier, span = {1, 41, 42}, origin = 19},
+			{kind = .Divide, span = {1, 42, 43}, origin = 20},
+			{kind = .Identifier, span = {1, 43, 46}, origin = 21},
+			{kind = .Open_Paren, span = {1, 46, 47}, origin = 22},
+			{kind = .Dollar, span = {1, 47, 48}, origin = 23},
+			{kind = .Identifier, span = {1, 48, 49}, origin = 24},
+			{kind = .Close_Paren, span = {1, 49, 50}, origin = 25},
+			{kind = .EOF, span = {1, 50, 50}, origin = 26},
 		}
 		nodes := [?]syntax.Node{
-			{kind = .File, span = {1, 0, 39}, tokens = {0, 19}},
+			{kind = .File, span = {1, 0, 50}, tokens = {0, 27}},
 			{kind = .Value_Declaration, parent = 1, span = {1, 0, 30}, tokens = {0, 14}},
 			{kind = .Name, parent = 2, span = {1, 0, 3}, tokens = {0, 1}},
 			{kind = .Value_Region, parent = 2, span = {1, 5, 30}, tokens = {3, 14}},
@@ -58,6 +66,16 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 			{kind = .Identifier_Expression, parent = 20, span = {1, 31, 34}, tokens = {14, 15}},
 			{kind = .Argument_List, parent = 20, span = {1, 34, 39}, tokens = {15, 18}},
 			{kind = .Identifier_Expression, parent = 22, span = {1, 35, 38}, tokens = {16, 17}},
+			{kind = .Polymorphic_Type, parent = 1, span = {1, 40, 50}, tokens = {18, 26}},
+			{kind = .Operator, parent = 24, span = {1, 40, 41}, tokens = {18, 19}},
+			{kind = .Name, parent = 24, span = {1, 41, 42}, tokens = {19, 20}},
+			{kind = .Operator, parent = 24, span = {1, 42, 43}, tokens = {20, 21}},
+			{kind = .Call_Expression, parent = 24, span = {1, 43, 50}, tokens = {21, 26}},
+			{kind = .Identifier_Expression, parent = 28, span = {1, 43, 46}, tokens = {21, 22}},
+			{kind = .Argument_List, parent = 28, span = {1, 46, 50}, tokens = {22, 26}},
+			{kind = .Polymorphic_Type, parent = 30, span = {1, 47, 49}, tokens = {23, 25}},
+			{kind = .Operator, parent = 31, span = {1, 47, 48}, tokens = {23, 24}},
+			{kind = .Name, parent = 31, span = {1, 48, 49}, tokens = {24, 25}},
 		}
 		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {source.destroy_snapshot(&snapshot); return}
@@ -115,6 +133,28 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 				equal, equal_error := types_equal(artifact, member_type, integer)
 				testing.expect_value(t, equal_error, Error.None)
 				testing.expect(t, equal)
+				wrapped, _ := artifact_distinct(artifact, value.type)
+				other_record, _ := artifact_distinct(artifact, info.elem_a)
+				other_element, _ := retained_typed_basic(artifact, .F32)
+				for example, index in ([3]struct {actual, element: Type_ID}{
+					{wrapped, integer}, {wrapped, other_element}, {other_record, integer},
+				}) {
+					bindings_scope, _ := artifact_scope(artifact, file, .Block)
+					t_value := Retained_Operand{mode = .Type, type = example.actual}
+					e_value := Retained_Operand{mode = .Type, type = example.element}
+					testing.expect_value(t, retained_generic_bind(checker, bindings_scope, "T", t_value, {1, 41, 42}), Error.None)
+					testing.expect_value(t, retained_generic_bind(checker, bindings_scope, "E", e_value, {1, 48, 49}), Error.None)
+					bindings := [?]Retained_Polymorphic_Binding{{"T", t_value}, {"E", e_value}}
+					specialized := input
+					specialized.scope, specialized.node, specialized.polymorphic_bindings = bindings_scope, 24, bindings[:]
+					specialized_type, specialized_error := retained_resolve_type(specialized, &report)
+					if index == 0 {
+						testing.expect_value(t, specialized_error, Error.None)
+						testing.expect_value(t, specialized_type, wrapped)
+					} else {
+						testing.expect_value(t, specialized_error, Error.Uncovered_Construct)
+					}
+				}
 				local, _ := artifact_scope(artifact, file, .Block)
 				distinct_type, _ := artifact_distinct(artifact, integer)
 				_, _ = artifact_symbol(artifact, "int", local, .Type_Name, distinct_type, false, {})

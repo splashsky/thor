@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3_body_specialized_record",
+      "category": "type_acceptance",
+      "path": "cases/m3_body_specialized_record",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_body_specialized_record_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_body_specialized_record_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3exact_negative_boundary",
       "category": "checker_literals",
       "path": "cases/m3exact_negative_boundary",

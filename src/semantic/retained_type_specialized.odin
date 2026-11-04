@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_type_specialized_slice :: proc(input: Retained_Check_Input, id: syntax.Node_ID, actual: Type_ID, report: ^Uncovered_Report) -> (bool, Error) {
+retained_type_specialized :: proc(input: Retained_Check_Input, id: syntax.Node_ID, actual: Type_ID, report: ^Uncovered_Report) -> (bool, Error) {
 	marker, marker_error := syntax.first_child(input.tree, id)
 	if marker_error != .None || marker == 0 {return false, .Invalid_Value}
 	name, name_error := syntax.next_sibling(input.tree, marker)
@@ -22,25 +22,40 @@ retained_type_specialized_slice :: proc(input: Retained_Check_Input, id: syntax.
 	}
 	shape_id, shape, shape_error := retained_builtin_unparen(input.tree, specialization)
 	if shape_error != .None {return false, shape_error}
-	if shape.kind != .Slice_Type {return false, .None}
-	parameters, parameters_error := syntax.first_child(input.tree, shape_id)
-	if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
-	element, element_error := syntax.next_sibling(input.tree, parameters)
-	if element_error != .None || element == 0 {return false, .Invalid_Value}
-	element_id, element_node, node_error := retained_builtin_unparen(input.tree, element)
-	if node_error != .None {return false, node_error}
-	if element_node.kind != .Polymorphic_Type {return false, .None}
-	if _, _, name_error := retained_generic_syntax_name(input, element_id); name_error == .Uncovered_Construct {
+	if shape.kind == .Slice_Type {
+		parameters, parameters_error := syntax.first_child(input.tree, shape_id)
+		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		element, element_error := syntax.next_sibling(input.tree, parameters)
+		if element_error != .None || element == 0 {return false, .Invalid_Value}
+		element_id, element_node, node_error := retained_builtin_unparen(input.tree, element)
+		if node_error != .None {return false, node_error}
+		if element_node.kind != .Polymorphic_Type {return false, .None}
+		if _, _, name_error := retained_generic_syntax_name(input, element_id); name_error == .Uncovered_Construct {
+			return false, .None
+		} else if name_error != .None {
+			return false, name_error
+		}
+	} else if shape.kind != .Call_Expression {
 		return false, .None
-	} else if name_error != .None {
-		return false, name_error
 	}
 	nested := input
 	nested.node = specialization
 	expected, expected_error := retained_resolve_type(nested, report)
 	if expected_error != .None {return false, expected_error}
 	data := (^Retained_Checker_Data)(input.checker)
-	base, base_error := retained_underlying_type(data.artifact, actual)
-	if base_error != .None {return false, base_error}
-	return types_equal(data.artifact, base, expected)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	current := actual
+	for _ in 0..=len(artifact.types) {
+		matches, match_error := types_equal(data.artifact, current, expected)
+		if match_error != .None || matches {return matches, match_error}
+		canonical, canonical_error := type_identity(data.artifact, current)
+		if canonical_error != .None {return false, canonical_error}
+		info, info_error := type_info(data.artifact, canonical)
+		if info_error != .None {return false, info_error}
+		if info.kind != .Distinct {return false, .None}
+		if info.elem_a == 0 {return false, .Invalid_Type}
+		current = info.elem_a
+	}
+	return false, .Dangling_Reference
 }
