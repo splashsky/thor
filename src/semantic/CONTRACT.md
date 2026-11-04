@@ -2160,6 +2160,9 @@ the reference-compatible unsigned hash as an untyped exact integer. Other
 algorithm names remain uncovered. Hashing uses the exact input bytes, borrows
 the checker-owned operands for the call, allocates only its result, and is
 cancellable between calls.
+`#load_hash` reads through the same file capability after checking both
+arguments, diagnoses proven read failures before considering the hash name,
+and hashes the retained bytes with the same supported algorithms.
 With a known file-reader result, `#exists` returns an untyped constant boolean:
 true for `Found`, false for `Not_Found` or `Permission`. Invalid or unsupported
 path-resolution evidence remains uncovered.

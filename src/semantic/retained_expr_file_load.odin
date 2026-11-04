@@ -73,53 +73,63 @@ retained_file_load :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if slice_error != .None {return {}, slice_error}
 		result_type = slice
 	}
-	if input.file_reader.read == nil {return retained_expr_uncovered(input, report)}
 	path := data.values[int(path_operand.exact)-1].value.string_value
+	exact, found, read_error := retained_file_read_contents(input, report, node, path, "load")
+	if read_error != .None {return {}, read_error}
+	if !found {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	return {mode = .Constant, type = result_type, exact = exact, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_file_read_contents :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, path, name: string) -> (Exact_ID, bool, Error) {
+	if input.file_reader.read == nil {return 0, false, retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
 	contents, resolved: []u8
 	defer if contents != nil {delete(contents, input.scratch)}
 	defer if resolved != nil {delete(resolved, input.scratch)}
 	for {
 		read, read_error := input.file_reader.read(input.file_reader.user_data, node.span.file, path, .Contents, contents, resolved)
-		if read_error != .None {return {}, read_error}
-		if read.content_count < 0 || read.path_count < 0 {return {}, .Invalid_Value}
+		if read_error != .None {return 0, false, read_error}
+		if read.content_count < 0 || read.path_count < 0 {return 0, false, .Invalid_Value}
 		if read.status == .Too_Small {
-			if read.content_count <= len(contents) && read.path_count <= len(resolved) {return {}, .Invalid_Value}
+			if read.content_count <= len(contents) && read.path_count <= len(resolved) {return 0, false, .Invalid_Value}
 			if read.content_count > len(contents) {
 				if contents != nil {delete(contents, input.scratch)}
 				contents = make([]u8, read.content_count, input.scratch)
-				if len(contents) != read.content_count {return {}, .Allocation_Failed}
+				if len(contents) != read.content_count {return 0, false, .Allocation_Failed}
 			}
 			if read.path_count > len(resolved) {
 				if resolved != nil {delete(resolved, input.scratch)}
 				resolved = make([]u8, read.path_count, input.scratch)
-				if len(resolved) != read.path_count {return {}, .Allocation_Failed}
+				if len(resolved) != read.path_count {return 0, false, .Allocation_Failed}
 			}
 			continue
 		}
-		if read.status == .Unknown {return retained_expr_uncovered(input, report)}
-		if read.content_count > len(contents) || read.path_count > len(resolved) {return {}, .Invalid_Value}
+		if read.status == .Unknown {return 0, false, retained_uncovered_node(input, report)}
+		if read.content_count > len(contents) || read.path_count > len(resolved) {return 0, false, .Invalid_Value}
 		if read.status == .Found {
 			exact, exact_error := retained_store_exact(data, 0, exact_string(string(contents[:read.content_count])))
-			if exact_error != .None {return {}, exact_error}
-			return {mode = .Constant, type = result_type, exact = exact, provenance = {input.node, node.span}}, .None
+			return exact, exact_error == .None, exact_error
 		}
-		if read.status != .Not_Found && read.status != .Permission {return retained_expr_uncovered(input, report)}
-		if input.diagnostics == nil || read.path_count == 0 {return retained_expr_uncovered(input, report)}
+		if read.status != .Not_Found && read.status != .Permission {return 0, false, retained_uncovered_node(input, report)}
+		if input.diagnostics == nil || read.path_count == 0 {return 0, false, retained_uncovered_node(input, report)}
 		callee, callee_error := syntax.first_child(input.tree, input.node)
 		hash, hash_error := syntax.first_child(input.tree, callee)
 		hash_node, node_error := syntax.node(input.tree, hash)
 		if callee_error != .None || hash_error != .None || node_error != .None || hash_node.kind != .Operator {
-			return {}, .Invalid_Value
+			return 0, false, .Invalid_Value
 		}
-		if read.path_count > max(int) - 128 {return {}, .Too_Large}
+		if read.path_count > max(int) - 128 {return 0, false, .Too_Large}
 		message := make([]u8, read.path_count + 128, input.scratch)
-		if message == nil {return {}, .Allocation_Failed}
+		if message == nil {return 0, false, .Allocation_Failed}
 		defer delete(message, input.scratch)
-		at := copy(message, "Failed to `#load` file: ")
+		at := copy(message, "Failed to `#")
+		at += copy(message[at:], name)
+		at += copy(message[at:], "` file: ")
 		at += copy(message[at:], resolved[:read.path_count])
 		at += copy(message[at:], "; file cannot be found" if read.status == .Not_Found else "; file permissions problem")
 		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = hash_node.span, message = string(message[:at])}
-		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
-		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return 0, false, error}
+		return 0, false, .None
 	}
 }

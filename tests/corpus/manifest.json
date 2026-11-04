@@ -1,6 +1,44 @@
 {
   "cases": [
     {
+      "id": "m3directive_load_hash",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load_hash",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load_hash_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load_hash_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load_hash_missing",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_load_hash_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Failed to `#load_hash` file:",
+      "diagnostic_position": {"offset": 32, "line": 3, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_load_hash_missing_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_load_hash_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Failed to `#load_hash` file:",
+      "diagnostic_position": {"offset": 33, "line": 3, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3directive_hash",
       "category": "basic_directives",
       "path": "cases/m3directive_hash",

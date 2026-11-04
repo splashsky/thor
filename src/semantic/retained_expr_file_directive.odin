@@ -80,14 +80,20 @@ retained_file_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		algorithm, second_valid, check_error := retained_file_string_argument(input, report, second, name, operand.type)
 		if check_error != .None {return {}, check_error}
 		if !second_valid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
-		if name == "hash" {
-			data := (^Retained_Checker_Data)(input.checker)
-			bytes := data.values[int(operand.exact)-1].value.string_value
-			kind := data.values[int(algorithm.exact)-1].value.string_value
-			value, known := retained_hash_bytes(bytes, kind)
-			if !known {return retained_expr_uncovered(input, report)}
-			return retained_builtin_integer(input, node, value)
+		data := (^Retained_Checker_Data)(input.checker)
+		value_id := operand.exact
+		if name == "load_hash" {
+			path := data.values[int(operand.exact)-1].value.string_value
+			loaded, found, read_error := retained_file_read_contents(input, report, node, path, name)
+			if read_error != .None {return {}, read_error}
+			if !found {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+			value_id = loaded
 		}
+		bytes := data.values[int(value_id)-1].value.string_value
+		kind := data.values[int(algorithm.exact)-1].value.string_value
+		value, known := retained_hash_bytes(bytes, kind)
+		if !known {return retained_expr_uncovered(input, report)}
+		return retained_builtin_integer(input, node, value)
 	}
 	return retained_expr_uncovered(input, report)
 }
