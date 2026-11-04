@@ -87,6 +87,9 @@ package mode and are not silently adjusted.
 Source byte fixtures use a binary Git attribute when actual CR/CRLF bytes are the
 subject of the test. Their source suffix remains configured normally; the attribute
 preserves test bytes across checkouts instead of normalizing them.
+Every other file under `tests/corpus/cases` must contain LF bytes rather than CR
+bytes. `tools/check.py` enforces this policy using `git check-attr` to recognize
+binary exceptions.
 
 Timeouts, missing tools/artifacts, unexpected exceptions, and compiler crashes
 are failures. Negative compiler exits are explicit (normally 1), so a crash is

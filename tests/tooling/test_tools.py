@@ -11,6 +11,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import threading
 import unittest
@@ -21,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import architecture
 import build
+import check
 import corpus
 from common import ROOT, ToolError, capture, command, executable, load_config, real_executable, stream
 
@@ -94,6 +96,43 @@ class BoundaryTests(unittest.TestCase):
             test_file.rename(directory / f"a{suffix}")
             with self.assertRaisesRegex(ToolError, "undeclared external"):
                 architecture.check(root)
+
+
+class CorpusLineEndingTests(unittest.TestCase):
+    def test_cr_bytes_require_git_binary_attribute(self):
+        with workspace() as temp:
+            root = Path(temp)
+            try:
+                cases = root / "tests" / "corpus" / "cases"
+                normal, special = cases / "normal" / "main.odin", cases / "special" / "main.odin"
+                normal.parent.mkdir(parents=True)
+                special.parent.mkdir(parents=True)
+                attributes = root / ".gitattributes"
+                attributes.write_text("tests/corpus/cases/special/* binary\n", encoding="utf-8", newline="\n")
+                normal.write_bytes(b"a\rb")
+                special.write_bytes(b"a\r\nb")
+                with self.assertRaisesRegex(ToolError, "normal.*contains a CR byte"):
+                    check.check_corpus_line_endings(root)
+                normal.write_bytes(b"a\nb")
+                check.check_corpus_line_endings(root)
+                attributes.write_text("", encoding="utf-8", newline="\n")
+                with self.assertRaisesRegex(ToolError, "special.*contains a CR byte"):
+                    check.check_corpus_line_endings(root)
+            finally:
+                shutil.rmtree(root)
+
+    def test_git_attribute_failures_do_not_skip_cr_bytes(self):
+        with workspace() as temp:
+            root = Path(temp)
+            try:
+                case = root / "tests" / "corpus" / "cases" / "main.odin"
+                case.parent.mkdir(parents=True)
+                case.write_bytes(b"x\r")
+                with patch("check.subprocess.run", side_effect=OSError("missing git")), \
+                     self.assertRaisesRegex(ToolError, "Cannot check corpus Git attributes"):
+                    check.check_corpus_line_endings(root)
+            finally:
+                shutil.rmtree(root)
 
 
 class ProcessTests(unittest.TestCase):
