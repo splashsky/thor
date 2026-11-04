@@ -5529,8 +5529,8 @@ binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error)` unifies an
 authenticated pattern from the input tree with one artifact-owned argument
 type. The caller must authenticate declaration scope and header, and separately
 check type obligations, argument conversion and diagnostics. The present
-covered patterns include type variables, slices, fixed arrays, SIMD vectors and
-matrices whose dimensions are polymorphic, previously bound, or independently
+covered patterns include type variables, pointers, slices, maps, fixed arrays,
+SIMD vectors and matrices whose dimensions are polymorphic, previously bound, or independently
 constant. A slice specialization `$T/[]$E` matches the underlying slice but
 binds `T` to the original nominal type; an ordinary slice pattern does not
 strip distinct identity.

@@ -184,6 +184,53 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 			if binding.kind != .Type {return false, .Uncovered_Construct}
 			return types_equal(data.artifact, binding.type, argument)
 		}
+	case .Pointer_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		element, element_error := syntax.next_sibling(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator ||
+		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 ||
+		   element_error != .None || element == 0 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		after, after_error := syntax.next_sibling(input.tree, element)
+		if token_error != .None || token.kind != .Pointer || token.span != operator_node.span ||
+		   after_error != .None || after != 0 {return false, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
+		actual, actual_error := type_identity(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		info := artifact.types[int(actual) - 1]
+		if info.kind != .Pointer && info.kind != .Multi_Pointer {return false, .Uncovered_Construct}
+		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
+	case .Map_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator ||
+		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 ||
+		   parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		value, value_error := syntax.next_sibling(input.tree, parameters)
+		if token_error != .None || token.kind != .Kw_Map || token.span != operator_node.span ||
+		   parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   value_error != .None || value == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, value)
+		key, key_error := syntax.first_child(input.tree, parameters)
+		if after_error != .None || after != 0 || key_error != .None || key == 0 {return false, .Invalid_Value}
+		after_key, after_key_error := syntax.next_sibling(input.tree, key)
+		if after_key_error != .None || after_key != 0 {return false, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
+		actual, actual_error := type_identity(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		info := artifact.types[int(actual) - 1]
+		if info.kind != .Map {return false, .Uncovered_Construct}
+		matched, match_error := retained_generic_syntax_match(input, key, info.elem_a, bindings, count, report, depth + 1)
+		if match_error != .None || !matched {return matched, match_error}
+		return retained_generic_syntax_match(input, value, info.elem_b, bindings, count, report, depth + 1)
 	case .Array_Type:
 		parameters, parameters_error := syntax.first_child(input.tree, id)
 		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}

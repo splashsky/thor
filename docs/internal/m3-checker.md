@@ -1880,6 +1880,8 @@ passed.
  preserving the actual distinct type for `T`; a plain slice pattern does not
  erase that identity (`m3generics_syntax_specialized_slice` and
  `m3generics_syntax_plain_distinct_slice`).
+ Nested map, pointer and array syntax recursively binds key, dimension and
+ element as one transaction (`m3generics_syntax_nested_map`).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained

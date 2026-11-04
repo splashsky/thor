@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3generics_syntax_nested_map",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_nested_map",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_syntax_nested_map_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_nested_map_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_syntax_specialized_slice",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_syntax_specialized_slice",
