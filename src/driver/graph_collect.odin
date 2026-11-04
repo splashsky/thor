@@ -147,10 +147,6 @@ graph_foreign_resolved_path :: proc(graph: ^Package_Graph, file_index: int, deco
 		return path, true, .None
 	}
 	lookup := decoded
-	if has_collection && head == "base" && decoded[:len("core:")] == "core:" {
-		lookup = graph_text(graph, []string{"base:", rest})
-		if graph.tool_failure {return "", false, .Allocation_Failed}
-	}
 	pkg := graph.files[file_index].package_index
 	if pkg < 0 || pkg >= graph.package_count {return "", false, .Invalid_Value}
 	base := graph.packages[pkg].path
