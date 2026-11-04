@@ -1,6 +1,60 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_ambiguous_sixteen",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_sixteen",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_sixteen_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_sixteen_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call '(g)' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_nine_ranked",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_nine_ranked",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_nine_ranked_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_nine_ranked_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call '(g)' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_nine",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_nine",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_nine_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_nine_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call '(g)' that match with the given arguments"
+    },
+    {
       "id": "m3generics_group_ambiguous_four",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_ambiguous_four",

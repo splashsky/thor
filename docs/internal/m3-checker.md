@@ -1895,13 +1895,14 @@ passed.
  (`m3generics_group_no_arguments` and its wrapped form).
  Positional scalar arguments rejected by every member retain their unhinted
  types before the aligned list (`m3generics_group_arity_no_match`).
- Up to eight matching scalar members with equally best ranks produce an ambiguity
+ Matching scalar members with equally best ranks produce an ambiguity
  in reference candidate order, with untyped argument spelling and only the tied
  declarations (`m3generics_group_ambiguous_int`, `m3generics_group_ambiguous_three`,
  `m3generics_group_ambiguous_subset`, `m3generics_group_ambiguous_four`, and
- `m3generics_group_ambiguous_eight`, including their wrapped forms).
- Larger matching sets remain uncovered because the reference's candidate sort
- does not preserve input order for them.
+ `m3generics_group_ambiguous_eight`, `m3generics_group_ambiguous_nine`,
+ `m3generics_group_ambiguous_nine_ranked`, and `m3generics_group_ambiguous_sixteen`,
+ including their wrapped forms). Candidate ordering uses the reference's
+ score-sort behavior, which is not stable for more than eight matches.
  A proven `#any_int` conversion has the reference's distance-ten score and
  remains below an exact typed match (`m3generics_group_any_int`).
  An out-of-range constant rejects its candidate without suppressing a later
