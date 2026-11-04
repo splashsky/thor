@@ -1090,7 +1090,9 @@ nothing. Calls are deterministic and cancellation is between calls. Legacy
 publication and legacy consumers reject this type.
 
 The retained type resolver accepts bit-field syntax with a supported backing,
-named field types, constant widths and optional decoded string tags. Tags do
+field types resolved by the general type resolver, constant widths and optional
+decoded string tags. The field type must satisfy the constructor's scalar rules,
+including for anonymous enum types. Tags do
 not affect bit-field type identity and are accessible through
 `retained_field_tag` using the selected field symbol. Each earlier field shadows
 enclosing names while checking later fields. Unsupported type forms, invalid

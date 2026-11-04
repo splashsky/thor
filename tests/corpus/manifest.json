@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_bit_field_anonymous_enum",
+      "category": "type_acceptance",
+      "path": "cases/m3_bit_field_anonymous_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_type_render_struct_abbreviation",
       "category": "type_rejection",
       "path": "cases/m3_type_render_struct_abbreviation",

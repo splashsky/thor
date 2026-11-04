@@ -80,18 +80,6 @@ retained_bit_field_fields :: proc(input: Retained_Check_Input, fields: syntax.No
 			if token_error != .None {return 0, .Invalid_Value}
 			if token.kind == .Or {return 0, retained_uncovered_node(uncovered, report)}
 		}
-		current := type_node
-		for {
-			node, current_error := syntax.node(input.tree, current)
-			if current_error != .None {return 0, .Invalid_Value}
-			if node.kind == .Identifier_Expression {break}
-			if node.kind != .Parenthesized_Expression {return 0, retained_uncovered_node(uncovered, report)}
-			child, child_error := syntax.first_child(input.tree, current)
-			if child_error != .None || child == 0 {return 0, .Invalid_Value}
-			next, next_error := syntax.next_sibling(input.tree, child)
-			if next_error != .None || next != 0 {return 0, .Invalid_Value}
-			current = child
-		}
 		field_input := input
 		field_input.scope = scope
 		field_input.node = type_node

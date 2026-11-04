@@ -204,3 +204,107 @@ retained_bit_field_resolves_tree_and_shadows_outer_names :: proc(t: ^testing.T) 
 		testing.expect_value(t, bits, u8(5))
 	}
 }
+
+@(test)
+retained_bit_field_resolves_anonymous_enum_type :: proc(t: ^testing.T) {
+	for wrapped in ([2]bool{false, true}) {
+		text := "bit_field u8 {a:enum u8{X,Y}|5}"
+		if wrapped {text = "bit_field u8 {a:(enum u8{X,Y})|5}"}
+		offset := u64(1) if wrapped else 0
+		index := syntax.Token_Index(1) if wrapped else 0
+		inner := syntax.Node_ID(10) + syntax.Node_ID(index)
+		end := u64(len(text))
+		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := make([dynamic]syntax.Token, context.allocator)
+		defer delete(tokens)
+		append(&tokens,
+			syntax.Token{kind = .Kw_Bit_Field, span = {1, 0, 9}, origin = 0},
+			syntax.Token{kind = .Identifier, span = {1, 10, 12}, origin = 1},
+			syntax.Token{kind = .Open_Brace, span = {1, 13, 14}, origin = 2},
+			syntax.Token{kind = .Identifier, span = {1, 14, 15}, origin = 3},
+			syntax.Token{kind = .Colon, span = {1, 15, 16}, origin = 4},
+		)
+		if wrapped {append(&tokens, syntax.Token{kind = .Open_Paren, span = {1, 16, 17}, origin = 5})}
+		append(&tokens,
+			syntax.Token{kind = .Kw_Enum, span = {1, 16 + offset, 20 + offset}, origin = type_of(tokens[0].origin)(5 + index)},
+			syntax.Token{kind = .Identifier, span = {1, 21 + offset, 23 + offset}, origin = type_of(tokens[0].origin)(6 + index)},
+			syntax.Token{kind = .Open_Brace, span = {1, 23 + offset, 24 + offset}, origin = type_of(tokens[0].origin)(7 + index)},
+			syntax.Token{kind = .Identifier, span = {1, 24 + offset, 25 + offset}, origin = type_of(tokens[0].origin)(8 + index)},
+			syntax.Token{kind = .Comma, span = {1, 25 + offset, 26 + offset}, origin = type_of(tokens[0].origin)(9 + index)},
+			syntax.Token{kind = .Identifier, span = {1, 26 + offset, 27 + offset}, origin = type_of(tokens[0].origin)(10 + index)},
+			syntax.Token{kind = .Close_Brace, span = {1, 27 + offset, 28 + offset}, origin = type_of(tokens[0].origin)(11 + index)},
+		)
+		if wrapped {append(&tokens, syntax.Token{kind = .Close_Paren, span = {1, 29, 30}, origin = 13})}
+		append(&tokens,
+			syntax.Token{kind = .Or, span = {1, 28 + 2 * offset, 29 + 2 * offset}, origin = type_of(tokens[0].origin)(12 + 2 * index)},
+			syntax.Token{kind = .Integer, span = {1, 29 + 2 * offset, 30 + 2 * offset}, origin = type_of(tokens[0].origin)(13 + 2 * index)},
+			syntax.Token{kind = .Close_Brace, span = {1, end - 1, end}, origin = type_of(tokens[0].origin)(14 + 2 * index)},
+			syntax.Token{kind = .EOF, span = {1, end, end}, origin = type_of(tokens[0].origin)(15 + 2 * index)},
+		)
+		nodes := make([dynamic]syntax.Node, context.allocator)
+		defer delete(nodes)
+		append(&nodes,
+			syntax.Node{kind = .File, span = {1, 0, end}, tokens = {0, 16 + 2 * index}},
+			syntax.Node{kind = .Bit_Field_Type, parent = 1, span = {1, 0, end}, tokens = {0, 15 + 2 * index}},
+			syntax.Node{kind = .Operator, parent = 2, span = {1, 0, 9}, tokens = {0, 1}},
+			syntax.Node{kind = .Identifier_Expression, parent = 2, span = {1, 10, 12}, tokens = {1, 2}},
+			syntax.Node{kind = .Field_List, parent = 2, span = {1, 13, end}, tokens = {2, 15 + 2 * index}},
+			syntax.Node{kind = .Bit_Field_Declaration, parent = 5, span = {1, 14, end - 1}, tokens = {3, 14 + 2 * index}},
+			syntax.Node{kind = .Name_List, parent = 6, span = {1, 14, 15}, tokens = {3, 4}},
+			syntax.Node{kind = .Name, parent = 7, span = {1, 14, 15}, tokens = {3, 4}},
+			syntax.Node{kind = .Operator, parent = 6, span = {1, 15, 16}, tokens = {4, 5}},
+		)
+		if wrapped {
+			append(&nodes, syntax.Node{kind = .Parenthesized_Expression, parent = 6, span = {1, 16, 30}, tokens = {5, 14}})
+		}
+		parent := syntax.Node_ID(10) if wrapped else syntax.Node_ID(6)
+		append(&nodes,
+			syntax.Node{kind = .Enum_Type, parent = parent, span = {1, 16 + offset, 28 + offset}, tokens = {5 + index, 12 + index}},
+			syntax.Node{kind = .Operator, parent = inner, span = {1, 16 + offset, 20 + offset}, tokens = {5 + index, 6 + index}},
+			syntax.Node{kind = .Identifier_Expression, parent = inner, span = {1, 21 + offset, 23 + offset}, tokens = {6 + index, 7 + index}},
+			syntax.Node{kind = .Field_List, parent = inner, span = {1, 23 + offset, 28 + offset}, tokens = {7 + index, 12 + index}},
+			syntax.Node{kind = .Enum_Field, parent = inner + 3, span = {1, 24 + offset, 25 + offset}, tokens = {8 + index, 9 + index}},
+			syntax.Node{kind = .Identifier_Expression, parent = inner + 4, span = {1, 24 + offset, 25 + offset}, tokens = {8 + index, 9 + index}},
+			syntax.Node{kind = .Enum_Field, parent = inner + 3, span = {1, 26 + offset, 27 + offset}, tokens = {10 + index, 11 + index}},
+			syntax.Node{kind = .Identifier_Expression, parent = inner + 6, span = {1, 26 + offset, 27 + offset}, tokens = {10 + index, 11 + index}},
+			syntax.Node{kind = .Operator, parent = 6, span = {1, 28 + 2 * offset, 29 + 2 * offset}, tokens = {12 + 2 * index, 13 + 2 * index}},
+			syntax.Node{kind = .Bit_Width, parent = 6, span = {1, 29 + 2 * offset, 30 + 2 * offset}, tokens = {13 + 2 * index, 14 + 2 * index}},
+			syntax.Node{kind = .Literal_Expression, parent = inner + 9, span = {1, 29 + 2 * offset, 30 + 2 * offset}, tokens = {13 + 2 * index, 14 + 2 * index}},
+		)
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		description := target.windows_amd64()
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+		scope, _ := artifact_scope(artifact, universe, .File)
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator,
+			number_reader = {decode = retained_bit_field_test_number},
+		}
+		report: Uncovered_Report
+		resolved, error := retained_resolve_type(input, &report)
+		if !testing.expect_value(t, error, Error.None) {continue}
+		info, info_error := type_info(artifact, resolved)
+		testing.expect_value(t, info_error, Error.None)
+		member, member_error := lookup_name(artifact, info.members, "a")
+		testing.expect_value(t, member_error, Error.None)
+		field, field_error := symbol_info(artifact, member)
+		testing.expect_value(t, field_error, Error.None)
+		field_type, type_error := type_info(artifact, field.type)
+		testing.expect_value(t, type_error, Error.None)
+		testing.expect_value(t, field_type.kind, Type_Kind.Enum)
+		_, bits, bits_error := retained_bit_field_member(artifact, resolved, member)
+		testing.expect_value(t, bits_error, Error.None)
+		testing.expect_value(t, bits, u8(5))
+	}
+}
