@@ -289,14 +289,24 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Union_Type:
 				variant_node, variant_node_error := syntax.node(input.tree, frame.value)
 				if variant_node_error != .None {return 0, .Invalid_Value}
-				variant_error := retained_union_add(data.artifact, frame.members, result, variant_node.span)
-				if variant_error == .Invalid_Value || variant_error == .Invalid_Type ||
-				   variant_error == .Dangling_Reference {
-					uncovered := input
-					uncovered.node = frame.value
-					return 0, retained_uncovered_node(uncovered, report)
+				cyclic_variant, cycle_error := retained_self_cycle_variant(input.tree, frame.value, cycles[:])
+				if cycle_error != .None {return 0, cycle_error}
+				if cyclic_variant {
+					if frame.nil_policy != .Tagged || frame.alignment != 0 || frame.invalid_aggregate {
+						uncovered := input
+						uncovered.node = frame.value
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+				} else {
+					variant_error := retained_union_add(data.artifact, frame.members, result, variant_node.span)
+					if variant_error == .Invalid_Value || variant_error == .Invalid_Type ||
+					   variant_error == .Dangling_Reference {
+						uncovered := input
+						uncovered.node = frame.value
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					if variant_error != .None {return 0, variant_error}
 				}
-				if variant_error != .None {return 0, variant_error}
 				if frame.nil_policy == .Shared_Nil {
 					has_nil, nil_error := retained_union_has_nil((^Artifact_Data)(data.artifact), result)
 					if nil_error == .Invalid_Kind || nil_error == .Invalid_Type {

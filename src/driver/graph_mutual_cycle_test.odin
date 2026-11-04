@@ -16,8 +16,11 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 		{"package p\nA :: union{A, int}\n", 1, {10, 0, 0}, {21, 0}, false},
 		{"package p\nA :: union{[2]A, int}\n", 1, {10, 0, 0}, {24, 0}, false},
 		{"package p\nA :: (union{(A), int})\n", 1, {10, 0, 0}, {23, 0}, false},
+		{"package p\nA :: union{A, A, int}\n", 1, {10, 0, 0}, {21, 24}, false},
+		{"package p\nA :: (union{(A), ((A)), int})\n", 1, {10, 0, 0}, {23, 29}, false},
+		{"package p\nA :: union{[2]A, [3]A, int}\n", 1, {10, 0, 0}, {24, 30}, false},
 		{"package p\nA :: union{A, Missing}\n", 1, {}, {}, true},
-		{"package p\nA :: union{A, A, int}\n", 1, {}, {}, true},
+		{"package p\nA :: union{[2]A, [2]A}\n", 1, {}, {}, true},
 		{"package p\nA :: struct{b: B, c: C}\nB :: struct{a: A}\nC :: struct{a: A}\n", 3, {}, {}, true},
 		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A, b: B}\n", 3, {}, {}, true},
 	}) {
@@ -94,6 +97,7 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 				for offset, i in example.names {
 					if i >= example.count {break}
 					message := "Illegal declaration cycle of `A`"
+					if example.count == 1 && example.refs[1] != 0 {message = "\tA refers to"}
 					if i == 1 {message = "\tB refers to"}
 					if i == 2 {message = "\tC refers to"}
 					testing.expect_value(t, messages[i].message, message)

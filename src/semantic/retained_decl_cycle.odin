@@ -20,6 +20,16 @@ Retained_Type_Cycle :: struct {
 	span: source.Span,
 }
 
+@(private="package", require_results)
+retained_self_cycle_variant :: proc(tree: syntax.Tree, variant: syntax.Node_ID, cycles: []syntax.Node_ID) -> (bool, Error) {
+	inner, _, error := retained_builtin_unparen(tree, variant)
+	if error != .None {return false, error}
+	for cycle in cycles {
+		if cycle == inner {return true, .None}
+	}
+	return false, .None
+}
+
 @(private="package")
 retained_type_cycle_starts :: proc "contextless" (data: ^Retained_Checker_Data, index: int) -> bool {
 	for cycle in data.type_cycles {

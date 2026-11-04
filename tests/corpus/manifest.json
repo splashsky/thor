@@ -65373,6 +65373,39 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_type_cycle_self_union_repeated",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "\tA refers to",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_self_union_repeated_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union_repeated_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "\tA refers to",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_self_union_repeated_arrays",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union_repeated_arrays",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "\tA refers to",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",

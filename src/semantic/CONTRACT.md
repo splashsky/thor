@@ -1359,6 +1359,9 @@ may also refer to themselves in their own signatures. Unions may refer to
 themselves through an indirect variant. Reservations are used only for construction
 until the complete graph is proven. Represented inline struct, union and fixed-array self-cycles
 are diagnosed as described above when their other variant obligations are proven.
+A repeated direct union variant with an invalid self-reference is omitted from
+variant uniqueness checks so each invalid use is reported; nested variants still
+require ordinary uniqueness proof and remain uncovered when it fails.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent
