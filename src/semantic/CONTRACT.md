@@ -4153,6 +4153,9 @@ Direct returns are checked in any block. Outside a defer, each return followed
 by another nonempty statement reports the unreachable-statements error at the
 return before checking its operands and subsequent statements. Returns inside a
 defer report their own defer error instead and do not imply unreachable code.
+Valid unlabeled `break` and `continue` followed by a nonempty statement report
+the corresponding unreachable-statements error at the branch. An invalid
+branch reports its own target error instead.
 The body entry separately derives the termination evidence described above.
 
 An if without an initializer or `do` body opens a scope, checks its condition,
@@ -4162,6 +4165,15 @@ invalid condition's existing finding is preserved while its branches are
 checked. Conditions, branches and type categories that need further checking
 report uncovered. Branch blocks allocate their own child scopes. The scope
 rules above continue to apply inside both branches.
+
+Unlabeled `break` resolves to the nearest enclosing ordinary loop or value
+switch case, and unlabeled `continue` to the nearest ordinary loop. A defer
+boundary hides enclosing targets but retains targets nested inside the deferred
+statement. A missing target reports the reference finding at the keyword point
+when a sink is supplied. Labeled branches, unresolved inline loops and type
+switch targets, and fallthrough remain uncovered. A checked break records its
+resolved target in the call-scoped flow collector when active; it does not
+publish lowering evidence.
 
 Expression statements check simple identifier, literal, parenthesized and unary
 spellings through the expression dispatcher. Optional branches with a boolean
@@ -4292,11 +4304,10 @@ mismatches report uncovered. Block traversal checks returns in nested blocks
 and reports statements after a direct return as described above; procedure
 completion is checked by the body entry.
 
-Defer dispatch checks a block, expression statement, blank assignment, or if
-through the same statement dispatcher. A direct local declaration records the
-reference error without checking its initializer. Other deferred statements
-report uncovered. Deferred blocks follow the block restrictions above;
-named-result assignments remain uncovered.
+Defer dispatch checks its statement through the same general dispatcher. A
+direct local declaration records the reference error without checking its
+initializer. Deferred blocks follow the block restrictions above; named-result
+assignments remain uncovered.
 
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave

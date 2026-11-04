@@ -1175,14 +1175,18 @@ local operands. Literal zero divisors can report their checked diagnostics;
 successful constant conversions, shifts, and owned assignment evidence remain
 separate obligations.
 Conditionless loops and checked boolean conditions check their block bodies;
-init/post headers, branch statements, and named locals in control scopes with
+init/post headers, labeled branches, and named locals in control scopes with
 unverified usage still require additional checking.
 Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
 Value switches check initializers, boolean/integer/float/string selectors,
 case expressions and case bodies through general checking. Duplicate constants,
-duplicate defaults, directives, enum exhaustiveness and control flow remain
-uncovered where their diagnostics or semantics are not proven.
+duplicate defaults, directives and enum exhaustiveness remain uncovered where
+their diagnostics or semantics are not proven.
+Unlabeled break/continue resolve their nearest checked loop or switch target,
+respect defer boundaries, report invalid targets and unreachable statements,
+and record loop-breaking targets as transient termination evidence. Labeled
+branches and fallthrough remain uncovered.
 General tuple unpacking and further control-flow coverage remain separate
 obligations. Defer dispatch checks already-covered child statements and diagnoses
 direct local declarations. The deferred-declaration and return-in-defer findings use

@@ -14,6 +14,17 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {if 1 == 1 {x := 1}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if (1 == 1) {x := 1; _ = 2}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for {continue}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for {switch {case: break}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for {switch {case: continue}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {defer for {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {break; _ = 1}\n", "'break' only allowed in non-inline loops or 'switch' statements", 1, .None},
+		{"package p\nmain :: proc() {continue}\n", "'continue' only allowed in non-inline loops", 1, .None},
+		{"package p\nmain :: proc() {for {defer break}}\n", "'break' only allowed in non-inline loops or 'switch' statements", 1, .None},
+		{"package p\nmain :: proc() {for {defer {continue}}}\n", "'continue' only allowed in non-inline loops", 1, .None},
+		{"package p\nmain :: proc() {for {break; _ = 1}}\n", "Statements after this 'break' are never executed", 1, .None},
+		{"package p\nmain :: proc() {for {continue; _ = 1}}\n", "Statements after this 'continue' are never executed", 1, .None},
 		{"package p\nwhen true {shadow :: 2}\nmain :: proc() {shadow := 1; _ = shadow}\n", "", 0, .None},
 		{"package p\nmain :: proc() {defer {return missing(); return}}\n", "'return' cannot be used within a defer statement", 2, .None},
 		{"package p\nmain :: proc() {return; _ = 1}\n", "Statements after this 'return' are never executed", 1, .None},
@@ -67,6 +78,18 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			for node in nodes {
+				if node.kind != .Branch_Statement {continue}
+				if example.message == "'break' only allowed in non-inline loops or 'switch' statements" ||
+				   example.message == "'continue' only allowed in non-inline loops" {
+					testing.expect_value(t, messages[0].primary.start, node.span.start)
+					testing.expect_value(t, messages[0].primary.end, node.span.start)
+				} else if example.message == "Statements after this 'break' are never executed" ||
+				          example.message == "Statements after this 'continue' are never executed" {
+					testing.expect_value(t, messages[0].primary, node.span)
+				}
+				break
+			}
 		}
 		if example.text == "package p\nmain :: proc() {}\n" {
 			files[0].scope = universe

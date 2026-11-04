@@ -33,7 +33,7 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch (1) {case 1:; case (1):}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch x := 1; {case: _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: x := 1; _ = x}}\n", false, .None, ""},
-		{"package p\nmain :: proc() {switch {case: break}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch {case: break}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: return}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {#partial switch {case:}}\n", false, .Uncovered_Construct, ""},
 	}) {

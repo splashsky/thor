@@ -66,7 +66,25 @@ retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^
 				message = "Statements after this 'return' are never executed",
 			}); error != .None {return error}
 		}
+		before := 0
+		if input.diagnostics != nil {before = input.diagnostics.message_count}
 		if error := check_retained_statement(nested, report); error != .None {return error}
+		if node.kind == .Branch_Statement && remaining > 0 &&
+		   (input.diagnostics == nil || input.diagnostics.message_count == before) {
+			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator ||
+			   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return .Invalid_Value}
+			token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+			if token_error != .None {return .Invalid_Value}
+			message := "Statements after this 'break' are never executed"
+			if token.kind == .Kw_Continue {message = "Statements after this 'continue' are never executed"}
+			if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = node.span, message = message,
+			}); error != .None {return error}
+		}
 		next, next_error := syntax.next_sibling(input.tree, current)
 		if next_error != .None {return .Invalid_Value}
 		current = next

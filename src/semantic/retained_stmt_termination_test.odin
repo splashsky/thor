@@ -57,6 +57,25 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{.Block_Statement, 3}, {.Return_Statement, 7}, {.Operator, 8},
 		{.Operator, 3}, {.Block_Statement, 3}, {.Return_Statement, 11}, {.Operator, 12},
 	}
+
+	@(test)
+	retained_branch_resolution_preserves_inner_loop_target :: proc(t: ^testing.T) {
+		spec := [?]Retained_Flow_Test_Node{
+			{.File, 0}, {.Procedure_Expression, 1}, {.Type_Switch_Statement, 2},
+			{.Switch_Body, 3}, {.Case_Clause, 4}, {.Case_Body, 5},
+			{.For_Statement, 6}, {.Block_Statement, 7}, {.Branch_Statement, 8},
+		}
+		snapshot, tree, valid := retained_flow_test_tree(spec[:])
+		if !testing.expect(t, valid) {return}
+		defer source.destroy_snapshot(&snapshot)
+		defer syntax.destroy_tree(&tree)
+		input := Retained_Check_Input{tree = tree, node = 9}
+		resolution, error := retained_resolve_branch_target(input, true, false, true)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, resolution.procedure_found)
+		testing.expect(t, !resolution.uncovered_context)
+		testing.expect_value(t, resolution.target, syntax.Node_ID(7))
+	}
 	loop := [?]Retained_Flow_Test_Node{
 		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
 		{.Operator, 3}, {.Block_Statement, 3},

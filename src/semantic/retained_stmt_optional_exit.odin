@@ -49,40 +49,11 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
-	found_procedure, target_found, case_body, in_defer, targets_closed := false, false, false, false, false
-	branch_target := syntax.Node_ID(0)
-	path := input.node
-	for parent := node.parent; parent != 0; {
-		ancestor, ancestor_error := syntax.node(input.tree, parent)
-		path_node, path_error := syntax.node(input.tree, path)
-		if ancestor_error != .None || path_error != .None {return {}, .Invalid_Value}
-		if ancestor.kind == .Defer_Statement {
-			in_defer = true
-			if path_node.kind == .Block_Statement {targets_closed = true}
-		}
-		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
-		if node.kind == .Or_Branch_Expression {
-			if ancestor.kind == .Case_Body {case_body = true}
-			if ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement {
-				return retained_expr_uncovered(input, report)
-			}
-			if !target_found && !targets_closed && (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
-			   path_node.kind == .Block_Statement {
-				target_found = true
-				branch_target = parent
-			}
-			if ancestor.kind == .Switch_Statement {
-				if !target_found && !targets_closed && path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
-					target_found = true
-					branch_target = parent
-				}
-				case_body = false
-			}
-		}
-		path = parent
-		parent = ancestor.parent
-	}
-	if !found_procedure {return retained_expr_uncovered(input, report)}
+	resolution, resolution_error := retained_resolve_branch_target(
+		input, node.kind == .Or_Branch_Expression, token.kind == .Kw_Or_Continue, false,
+	)
+	if resolution_error != .None {return {}, resolution_error}
+	if !resolution.procedure_found || resolution.uncovered_context {return retained_expr_uncovered(input, report)}
 	success, failure, split_error := retained_optional_split(input.checker, input.tree, value)
 	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if split_error != .None {return {}, split_error}
@@ -94,10 +65,10 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
-		if target_found && token.kind == .Kw_Or_Break {
-			if flow_error := retained_flow_break(input, branch_target); flow_error != .None {return {}, flow_error}
+		if resolution.target != 0 && token.kind == .Kw_Or_Break {
+			if flow_error := retained_flow_break(input, resolution.target); flow_error != .None {return {}, flow_error}
 		}
-		if in_defer {
+		if resolution.in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			message := "'or_break' cannot be used within a 'defer'"
 			if token.kind == .Kw_Or_Continue {message = "'or_continue' cannot be used within a 'defer'"}
@@ -105,7 +76,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 				code = "SEM010", severity = .Error, primary = node.span, message = message,
 			}); diagnostic_error != .None {return {}, diagnostic_error}
 		}
-		if target_found {return result, .None}
+		if resolution.target != 0 {return result, .None}
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
 		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
@@ -147,7 +118,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			}); diagnostic_error != .None {return {}, diagnostic_error}
 			return result, .None
 		}
-		if in_defer {
+		if resolution.in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 				code = "SEM010", severity = .Error, primary = node.span,

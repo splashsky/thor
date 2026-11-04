@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3stmt_branch_scopes",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_branch_scopes",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_branch_scopes_errors",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_branch_scopes_errors",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'break' only allowed in non-inline loops or 'switch' statements",
+      "diagnostic_position": {"offset": 56, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_switch_selector_overflow",
       "category": "control_directive_error",
       "path": "cases/m3stmt_switch_selector_overflow",

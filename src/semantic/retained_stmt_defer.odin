@@ -26,12 +26,6 @@ retained_stmt_defer :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			message = "You cannot defer a declaration",
 		})
 	}
-	if node.kind != .Block_Statement && node.kind != .Expression_Statement &&
-	   node.kind != .Assignment_Statement && node.kind != .If_Statement {
-		uncovered := input
-		uncovered.node = child
-		return retained_uncovered_node(uncovered, report)
-	}
 	nested := input
 	nested.node = child
 	nested.expected_type = 0
