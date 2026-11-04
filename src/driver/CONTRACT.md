@@ -53,9 +53,11 @@ injected filesystem. Its existence operation caches classified results by
 resolved path for the graph check; unknown path or filesystem failures remain
 uncovered. A successful read or buffer-full result proves a file was opened;
 only an explicit not-found result proves absence. Other operating-system
-errors do not establish permission or absence. The graph owns cached path text,
-and the reader context and its cache live through the check and are then
-released. Contents and directory requests are independent operations.
+errors do not establish permission or absence. A contents request reopens an
+existence-only entry and then caches the exact bytes or classified failure;
+later existence queries use that result. The graph owns cached path text and
+the reader owns cached bytes. The reader context and cache live through the
+check and are then released. Directory requests are independent operations.
 Cancellation is between calls. Allocation, capacity, and platform failures
 fail closed rather than becoming source findings. Graph packages, files, links,
 collections, findings, retained notes and string storage grow using the supplied

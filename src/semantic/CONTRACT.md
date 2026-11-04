@@ -2157,6 +2157,15 @@ Other operand kinds and unsupported exact string representations fail closed.
 With a known file-reader result, `#exists` returns an untyped constant boolean:
 true for `Found`, false for `Not_Found` or `Permission`. Invalid or unsupported
 path-resolution evidence remains uncovered.
+`#load` checks its optional explicit type or contextual type before reading.
+It accepts proven string types and slices of proven load-safe scalar or array,
+SIMD and matrix elements, retaining the supplied type; an invalid contextual
+type instead selects `[]u8`. An unproven type or invalid explicit type fails
+closed. On `Found`, the checker copies the exact file bytes to its own
+constant storage, retaining no reader buffer. On a proven missing or
+permission result, it records the reference diagnostic at the directive's
+hash, using the provider's resolved path. `Too_Small` retries with the
+provider's required byte capacities; impossible counts fail as invalid input.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
 constant boolean true, optionally followed by a string literal (including a

@@ -8,6 +8,9 @@ import "../source"
 Graph_File_Read_Entry :: struct {
 	path: string,
 	status: semantic.Retained_File_Read_Status,
+	mode: semantic.Retained_File_Read_Mode,
+	contents: []u8,
+	content_count: int,
 }
 
 @(private="package")
@@ -19,6 +22,9 @@ Graph_File_Read_Context :: struct {
 
 @(private="package")
 graph_file_reader_destroy :: proc(reader: ^Graph_File_Read_Context) {
+	for entry in reader.entries[:reader.count] {
+		if entry.contents != nil {delete(entry.contents, reader.graph.allocator)}
+	}
 	if reader.entries != nil {delete(reader.entries, reader.graph.allocator)}
 	reader^ = {}
 }
@@ -27,8 +33,8 @@ graph_file_reader_destroy :: proc(reader: ^Graph_File_Read_Context) {
 graph_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, mode: semantic.Retained_File_Read_Mode, contents, resolved_path: []u8) -> (semantic.Retained_File_Read_Result, semantic.Error) {
 	reader := (^Graph_File_Read_Context)(user_data)
 	if reader == nil || reader.graph == nil || file == 0 {return {}, .Invalid_Value}
-	if mode != .Exists {return {}, .None}
-	if len(contents) != 0 || len(resolved_path) != 0 {return {}, .Invalid_Value}
+	if mode != .Exists && mode != .Contents {return {}, .Invalid_Value}
+	if mode == .Exists && (len(contents) != 0 || len(resolved_path) != 0) {return {}, .Invalid_Value}
 	graph := reader.graph
 	if graph.fs.read_file == nil {return {}, .None}
 	base := ""
@@ -74,21 +80,65 @@ graph_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, m
 		if summary.unresolved != 0 || summary.resolved != 1 {return {}, .None}
 		identity = resolutions[0].identity
 	}
-	for entry in reader.entries[:reader.count] {
-		if entry.path == identity {return {status = entry.status}, .None}
+	index := -1
+	for entry, i in reader.entries[:reader.count] {
+		if entry.path == identity {index = i; break}
 	}
-	_, read_error := graph.fs.read_file(identity, nil)
-	status := semantic.Retained_File_Read_Status.Unknown
-	#partial switch read_error {
-	case .None, .Too_Large: status = .Found
-	case .Not_Found: status = .Not_Found
+	if index < 0 {
+		if reader.count == max(int) || !grow_buffer(&reader.entries, reader.count + 1, graph.allocator) {
+			return {}, .Allocation_Failed
+		}
+		stored := graph_text(graph, []string{identity})
+		if graph.tool_failure {return {}, .Allocation_Failed}
+		index = reader.count
+		reader.entries[index] = {path = stored}
+		reader.count += 1
+	} else if mode == .Exists || reader.entries[index].mode == .Contents {
+		return graph_file_read_cached(reader.entries[index], mode, contents, resolved_path)
 	}
-	if reader.count == max(int) || !grow_buffer(&reader.entries, reader.count + 1, graph.allocator) {
-		return {}, .Allocation_Failed
+	entry := &reader.entries[index]
+	entry.mode = mode
+	if mode == .Exists {
+		_, read_error := graph.fs.read_file(entry.path, nil)
+		#partial switch read_error {
+		case .None, .Too_Large: entry.status = .Found
+		case .Not_Found: entry.status = .Not_Found
+		}
+		return graph_file_read_cached(entry^, mode, contents, resolved_path)
 	}
-	stored := graph_text(graph, []string{identity})
-	if graph.tool_failure {return {}, .Allocation_Failed}
-	reader.entries[reader.count] = {stored, status}
-	reader.count += 1
-	return {status = status}, .None
+	capacity := 4096
+	for {
+		buffer := make([]u8, capacity, graph.allocator)
+		if len(buffer) != capacity {return {}, .Allocation_Failed}
+		count, read_error := graph.fs.read_file(entry.path, buffer)
+		if read_error == .None {
+			if count < 0 || count > len(buffer) {delete(buffer, graph.allocator); return {}, .Invalid_Value}
+			entry.status, entry.contents, entry.content_count = .Found, buffer, count
+			break
+		}
+		delete(buffer, graph.allocator)
+		if read_error == .Not_Found {entry.status = .Not_Found; break}
+		if read_error != .Too_Large {entry.status = .Unknown; break}
+		if capacity > max(int) / 2 {return {}, .Too_Large}
+		capacity *= 2
+	}
+	return graph_file_read_cached(entry^, mode, contents, resolved_path)
+}
+
+@(private="package")
+graph_file_read_cached :: proc(entry: Graph_File_Read_Entry, mode: semantic.Retained_File_Read_Mode, contents, resolved_path: []u8) -> (semantic.Retained_File_Read_Result, semantic.Error) {
+	if mode == .Exists {return {status = entry.status}, .None}
+	if entry.status != .Found && entry.status != .Not_Found && entry.status != .Permission {
+		return {status = entry.status}, .None
+	}
+	result := semantic.Retained_File_Read_Result{
+		status = entry.status, content_count = entry.content_count, path_count = len(entry.path),
+	}
+	if result.content_count > len(contents) || result.path_count > len(resolved_path) {
+		result.status = .Too_Small
+		return result, .None
+	}
+	copy(contents, entry.contents[:entry.content_count])
+	copy(resolved_path, entry.path)
+	return result, .None
 }

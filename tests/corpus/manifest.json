@@ -460,6 +460,60 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_load_types",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load_types_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load_types_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_load_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_load_missing",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_load_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Failed to `#load` file:",
+      "diagnostic_position": {"offset": 32, "line": 3, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_load_missing_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_load_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Failed to `#load` file:",
+      "diagnostic_position": {"offset": 33, "line": 3, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3directive_exists",
       "category": "basic_directives",
       "path": "cases/m3directive_exists",

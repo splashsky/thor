@@ -71,6 +71,9 @@ retained_file_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if exact_error != .None {return {}, exact_error}
 		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
 	}
+	if name == "load" {
+		return retained_file_load(input, report, node, arguments, operand)
+	}
 	if name == "load_hash" {
 		second, second_error := syntax.next_sibling(input.tree, first)
 		if second_error != .None || second == 0 {return {}, .Invalid_Value}
