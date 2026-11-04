@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_bit_set_underlying",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_bit_set_underlying",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_bit_set_invalid_type",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_bit_set_invalid_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a bit_set type for 'type_bit_set_underlying_type'"
+    },
+    {
+      "id": "m3builtin_intrinsic_bit_set_non_type",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_bit_set_non_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'type_bit_set_underlying_type'"
+    },
+    {
       "id": "m3builtin_typeinfo_no_rtti",
       "category": "type_rejection",
       "path": "cases/m3builtin_typeinfo_no_rtti",

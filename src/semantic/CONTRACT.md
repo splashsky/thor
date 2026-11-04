@@ -1213,6 +1213,11 @@ represented non-type operand reports at the operand and recovers with false.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.
+The retained `type_bit_set_underlying_type` intrinsic returns an explicit
+bit-set backing type unchanged, or the unsigned basic type matching the
+target-layout extent of an inferred backing. Non-type and non-bit-set inputs
+report at the operand and produce an invalid result; unrepresented bit sets
+fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

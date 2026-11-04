@@ -47,6 +47,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Integer), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Proc), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add), retained_builtin_query},

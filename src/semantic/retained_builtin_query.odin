@@ -56,6 +56,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	first, first_error := syntax.first_child(input.tree, list_id)
 	if first_error != .None {return {}, .Invalid_Value}
 	positional_only := retained_builtin_is_type_query(id) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero) ||
@@ -173,6 +174,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		operand = {mode = .Type, type = type, provenance = {first, arg_node.span}}
 	}
 	if error != .None {return {}, error}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) {
+		return retained_builtin_bit_set_underlying(input, id, report, node, operand)
+	}
 	if retained_builtin_is_type_query(id) {
 		return retained_builtin_type_query(input, id, report, node, first, operand)
 	}
