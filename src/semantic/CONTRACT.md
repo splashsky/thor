@@ -2682,8 +2682,13 @@ constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
 Conversions boxing a fallback in `any` remain uncovered when a retention
 owner or no-RTTI policy is present; their type-information dependencies and
 policy are not represented by this check.
-Uninitialized fallback values and calls in the fallback remain uncovered;
-associated deferred procedures are not represented.
+Uninitialized fallback values remain uncovered. Calls in a fallback require
+either a builtin or a resolved direct procedure whose checked declaration
+and live source prove no deferred-procedure attribute. Procedure variables,
+unmatched or stale declarations, and deferred attributes remain uncovered.
+The conditional-call context borrows its tree and subtree root for the call;
+it applies only to descendants in that tree, not to declaration resolution.
+Nested fallback calls are checked independently and unknown callees fail closed.
 Other tuple arities, optional values, unproved status types, diverging fallbacks,
 and mismatched or unsupported conversions remain uncovered.
 Type assertions diagnose constant or untyped operands before resolving the

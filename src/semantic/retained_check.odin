@@ -86,6 +86,8 @@ Retained_Check_Input :: struct {
 	checking_policy: Retained_Checking_Policy,
 	package_inventory: Retained_Package_Inventory,
 	panic_policy: Retained_Panic_Policy,
+	conditional_call_tree: syntax.Tree,
+	conditional_call_root: syntax.Node_ID,
 }
 
 Builtin_Uncovered :: struct {

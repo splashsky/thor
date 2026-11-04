@@ -184,6 +184,13 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		}
 		return result, .None
 	}
+	conditional, conditional_error := retained_conditional_call(input)
+	if conditional_error != .None {return {}, conditional_error}
+	if conditional {
+		free, free_error := retained_deferred_free_call(input, callee)
+		if free_error != .None {return {}, free_error}
+		if !free {return retained_expr_uncovered(input, report)}
+	}
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}

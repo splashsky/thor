@@ -63612,6 +63612,24 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_or_else_deferred_call",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_else_deferred_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure calls that have an associated deferred procedure are not allowed on the right-hand side of 'or_else'"
+    },
+    {
+      "id": "m3expr_conditional_direct_calls",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_conditional_direct_calls",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_or_else_uninit",
       "category": "expression_rejection",
       "path": "cases/m3expr_or_else_uninit",
