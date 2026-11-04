@@ -129,22 +129,43 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	nested := input
 	nested.expected_type = 0
 	destination := Type_ID(0)
+	composite_destination := false
 	if type_node != 0 {
 		nested.node = type_node
 		type_error: Error
 		destination, type_error = retained_resolve_type(nested, report)
 		if type_error != .None {return type_error}
 		basic, basic_error := retained_underlying_basic(data.artifact, destination)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-		if basic_error != .None {return basic_error}
-		if basic.typed == .Invalid || basic.untyped != .Invalid {
-			return retained_uncovered_node(nested, report)
+		if basic_error == .Invalid_Kind {
+			composite, composite_error := syntax.node(input.tree, expression)
+			if composite_error != .None {return .Invalid_Value}
+			if composite.kind != .Composite_Expression {return retained_uncovered_node(nested, report)}
+			first, first_error := syntax.first_child(input.tree, expression)
+			if first_error != .None || first == 0 {return .Invalid_Value}
+			first_node, first_node_error := syntax.node(input.tree, first)
+			if first_node_error != .None {return .Invalid_Value}
+			path: [65]Type_ID
+			if first_node.kind != .Element_List || !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_uncovered_node(nested, report)
+			}
+			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+			composite_destination = true
+		} else {
+			if basic_error != .None {return basic_error}
+			if basic.typed == .Invalid || basic.untyped != .Invalid {
+				return retained_uncovered_node(nested, report)
+			}
 		}
 		nested.expected_type = destination
 	}
 	nested.node = expression
+	before_expression := 0
+	if input.diagnostics != nil {before_expression = input.diagnostics.message_count}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
+	if composite_destination && (operand.diverges || input.diagnostics.message_count != before_expression) {
+		return retained_uncovered_node(nested, report)
+	}
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
@@ -155,7 +176,11 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	type := destination if destination != 0 else assigned.type
 	if type == 0 {return .Invalid_Type}
 	basic, basic_error := retained_underlying_basic(data.artifact, type)
-	if basic_error == .Invalid_Kind {
+	if basic_error == .Invalid_Kind && composite_destination {
+		if assigned.mode != .Value || assigned.type != destination {
+			return retained_uncovered_node(nested, report)
+		}
+	} else if basic_error == .Invalid_Kind {
 		if destination != 0 || input.lexical_body == nil || assigned.mode != .Value {
 			return retained_uncovered_node(nested, report)
 		}

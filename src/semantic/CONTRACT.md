@@ -5469,6 +5469,10 @@ An inferred local
 procedure variable also requires a directly or parenthesized literal whose
 matching owner, expression and signature have a checked body association;
 explicit procedure types and other inferred non-basic values remain uncovered.
+An explicitly typed non-basic local additionally accepts a contextual compound
+literal when the resolved destination is complete, the expression checker
+returns a clean value of that exact type, and all ordinary declaration collision
+checks hold. Other non-basic initializers remain uncovered.
 Checked literal signatures may have an explicit supported calling convention;
 calls still require that convention's independent call-context evidence.
 Literal arguments use the same checked owner/body association and the ordinary

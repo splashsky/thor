@@ -1743,6 +1743,8 @@ Arity, duplicate names, all-blank declarations, named-result and
 `using` collisions, and unproven local-use conditions remain uncovered.
 `m3stmt_tuple_local` passes the reference; the production candidate does not yet
 use this retained body path.
+Explicitly typed aggregate locals also accept contextual runtime compound
+literals checked against a complete destination.
 
 Enabled statement `using` checks direct fields of proven lexical struct and
 pointer-to-struct carriers, retaining field and carrier dependencies and enforcing

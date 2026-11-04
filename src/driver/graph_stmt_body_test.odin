@@ -9,6 +9,11 @@ import "core:testing"
 retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 	for example in ([?]struct {source: string, expected: semantic.Error}{
 		{"f :: proc(using s: $T) {_ = x}", .None},
+		{"f :: proc(using s: $T) {a: T = {x}; _ = a}", .None},
+		{"f :: proc(using s: $T) {a: T = {x = x}; _ = a}", .None},
+		{"f :: proc(s: $T) {a: T = {s.x}; _ = a}", .None},
+		{"f :: proc(using s: $T) {a: T = {1}; _ = a; _ = x}", .Uncovered_Construct},
+		{"f :: proc(using s: $T) {a: T = s; _ = a; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: ^$T) {x = 1}", .None},
 		{"f :: proc(using s: $T) {{x := 1; _ = x}; _ = x}", .None},
 		{"f :: proc(using s: $T) {{using s; _ = x}; _ = x}", .None},

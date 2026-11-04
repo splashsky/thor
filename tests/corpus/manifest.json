@@ -1469,6 +1469,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_compound_local",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_compound_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_scalar_locals",
       "category": "checker_statements",
       "path": "cases/m3stmt_scalar_locals",
