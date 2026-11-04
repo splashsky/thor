@@ -1151,7 +1151,8 @@ typed `uintptr` constant in bytes. Promoted pointer fields, missing fields,
 unsupported selectors and other unrepresented diagnostics fail closed.
 `offset_of_by_string` similarly resolves represented ordinary struct fields
 from a non-empty constant string and produces a byte offset as a typed
-`uintptr` constant. Indirect fields and unrepresented diagnostics fail closed.
+`uintptr` constant. Represented nonconstant or non-string fields are
+diagnosed. Indirect fields and unrepresented diagnostics fail closed.
 The retained `conj` handler preserves complex or quaternion type identity,
 folds constant imaginary components through exact arithmetic, and returns a
 runtime value for represented arrays or matrices of these types. Invalid

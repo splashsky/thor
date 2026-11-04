@@ -1,5 +1,7 @@
 package semantic
 
+import "../diagnostic"
+import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
@@ -95,6 +97,43 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 				if !testing.expect_value(t, retained_struct_add_using(f.artifact, outer_scope, carrier, {}), Error.None) {
 					retained_builtin_test_destroy(&f)
 					return
+				}
+
+				// Reference: m3builtin_offset_string_bad_constant and bystring_string.
+				@(test)
+				retained_builtin_offset_by_string_rejects_bad_fields :: proc(t: ^testing.T) {
+					for constant in ([2]bool{false, true}) {
+						f: Retained_Builtin_Test
+						if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
+						data := (^Retained_Checker_Data)(f.checker)
+						members, _ := artifact_scope(f.artifact, 0, .Block)
+						struct_type, _ := retained_struct_type(f.artifact, members)
+						_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = struct_type})
+						if constant {
+							integer, _ := retained_untyped_basic(f.artifact, .Integer)
+							exact, _ := retained_store_exact(data, 0, exact_test_int("42"))
+							_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = integer, exact = exact})
+						} else {
+							string_type, _ := retained_typed_basic(f.artifact, .String)
+							_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = string_type})
+						}
+						input := retained_builtin_test_input(&f)
+						messages: [1]diagnostic.Message
+						text: [96]u8
+						sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+						input.diagnostics = &sink
+						report: Uncovered_Report
+						result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Offset_Of_By_String), &report)
+						if testing.expect_value(t, error, Error.None) {
+							testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+							if testing.expect_value(t, sink.message_count, 1) {
+								testing.expect_value(t, messages[0].message, "Expected a constant (non-empty) string for field argument")
+								testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+								testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+							}
+						}
+						retained_builtin_test_destroy(&f)
+					}
 				}
 				outer, _ := retained_struct_type(f.artifact, outer_scope)
 				named, _ := artifact_distinct(f.artifact, outer)

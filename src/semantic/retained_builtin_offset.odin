@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -118,13 +119,22 @@ retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Built
 	}
 	second, second_error := syntax.next_sibling(input.tree, first)
 	if second_error != .None || second == 0 {return {}, .Invalid_Value}
-	nested.node = second
+	field_node_id, field_node, field_node_error := retained_builtin_unparen(input.tree, second)
+	if field_node_error != .None {return {}, field_node_error}
+	nested.node = field_node_id
 	field, field_error := check_retained_expression(nested, report)
 	if field_error != .None {return {}, field_error}
-	if field.mode != .Constant {return {}, retained_uncovered_builtin(input, id, report)}
+	if field.mode != .Constant {
+		#partial switch field.mode {
+		case .Value, .Variable, .Map_Index, .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+			return retained_builtin_offset_string_invalid(input, id, report, node, field_node)
+		}
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	if field.exact == 0 || u64(field.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
 	value := data.values[int(field.exact) - 1].value
-	if value.kind != .String || len(value.string_value) == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	if value.kind != .String {return retained_builtin_offset_string_invalid(input, id, report, node, field_node)}
+	if len(value.string_value) == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	selection, selection_error := retained_lookup_field(data.artifact, type, value.string_value, input.description, input.scratch)
 	if selection_error == .Unresolved || selection_error == .Invalid_Kind {
@@ -138,4 +148,12 @@ retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Built
 	result.type, result_error = retained_typed_basic(data.artifact, .Uintptr)
 	if result_error != .None {return {}, result_error}
 	return result, .None
+}
+
+@(private="package")
+retained_builtin_offset_string_invalid :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node, field: syntax.Node) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = field.span, message = "Expected a constant (non-empty) string for field argument"}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
