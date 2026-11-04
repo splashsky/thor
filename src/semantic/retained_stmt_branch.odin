@@ -36,16 +36,33 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 }
 
 @(private="package")
-retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.Node_ID, continuation: bool, report: ^Uncovered_Report) -> Error {
+retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.Node_ID, continuation: bool, report: ^Uncovered_Report, optional := false) -> Error {
 	if input.lexical_body == nil || input.control_flow == nil {return retained_uncovered_node(input, report)}
 	label_node, label_error := syntax.node(input.tree, label)
 	next, next_error := syntax.next_sibling(input.tree, label)
 	view, view_error := source.view(input.snapshot)
 	if label_error != .None || next_error != .None || next != 0 || view_error != .None ||
-	   label_node.kind != .Name || label_node.span.end < label_node.span.start ||
+	   label_node.span.end < label_node.span.start ||
 	   label_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	if label_node.kind != .Name {
+		if optional {return retained_uncovered_node(input, report)}
+		return .Invalid_Value
+	}
 	name := view.text[int(label_node.span.start):int(label_node.span.end)]
 	if name == "" {return retained_uncovered_node(input, report)}
+	if optional {
+		resolution, resolution_error := retained_resolve_branch_target(input, true, continuation, false)
+		if resolution_error != .None {return resolution_error}
+		if !resolution.procedure_found || resolution.uncovered_context {return retained_uncovered_node(input, report)}
+		if resolution.in_defer {
+			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+			message := "A labelled 'or_break' cannot be used within a 'defer'"
+			if continuation {message = "A labelled 'or_continue' cannot be used within a 'defer'"}
+			return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM021", severity = .Error, primary = label_node.span, message = message,
+			})
+		}
+	}
 	if name == "_" {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
@@ -87,7 +104,9 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 	}
 	if !found {return retained_uncovered_node(input, report)}
 	if continuation && target_node.kind != .For_Statement && target_node.kind != .Range_For_Statement {
-		return retained_labeled_branch_error(input, report, label_node.span, "Label '", name, "' can only be used with 'break'")
+		suffix := "' can only be used with 'break'"
+		if optional {suffix = "' can only be used with 'or_break'"}
+		return retained_labeled_branch_error(input, report, label_node.span, "Label '", name, suffix)
 	}
 	for parent := branch.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)

@@ -40,8 +40,9 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		return {}, .Invalid_Value
 	}
 	if next != 0 {
-		if node.kind == .Or_Branch_Expression {return retained_expr_uncovered(input, report)}
-		return {}, .Invalid_Value
+		if node.kind != .Or_Branch_Expression {return {}, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, next)
+		if after_error != .None || after != 0 {return {}, .Invalid_Value}
 	}
 	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
 	if token_error != .None || token.span != operator_node.span {
@@ -71,6 +72,10 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
+		if next != 0 {
+			label_error := retained_stmt_labeled_branch(input, next, token.kind == .Kw_Or_Continue, report, true)
+			return result, label_error
+		}
 		if resolution.termination_target != 0 && token.kind == .Kw_Or_Break {
 			if flow_error := retained_flow_break(input, resolution.termination_target); flow_error != .None {return {}, flow_error}
 		}

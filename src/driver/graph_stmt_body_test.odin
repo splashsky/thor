@@ -310,6 +310,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for {(1 == 1) or_break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for {((1 == 1) or_break)}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for {((1 == 1) or_continue)}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {outer: for {for {(1 == 1) or_break outer; ((1 == 1) or_continue outer)}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {outer: switch {case: (1 == 1) or_continue outer}}\n", "Label 'outer' can only be used with 'or_break'", 1, .None},
+		{"package p\nmain :: proc() {outer: for {defer (1 == 1) or_break outer}}\n", "A labelled 'or_break' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {outer: for {defer ((1 == 1) or_continue outer)}}\n", "A labelled 'or_continue' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {x := 1; (1 == 1) or_break x; _ = x}\n", "'x' is not a label", 1, .None},
+		{"package p\nmain :: proc() {for {(1 == 1) or_break _}}\n", "'_' cannot be used as a value", 1, .None},
 		{"package p\nmain :: proc() {((1 == 1) or_return)}\n", "'or_return' requires the current procedure to have at least one return value", 1, .None},
 		{"package p\nmain :: proc() {for {defer ((1 == 1) or_break)}}\n", "'or_break' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {for do break}\n", "", 0, .None},
@@ -411,6 +417,24 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.message == "Label 'outer' can only be used with 'or_break'" ||
+			   example.message == "A labelled 'or_break' cannot be used within a 'defer'" ||
+			   example.message == "A labelled 'or_continue' cannot be used within a 'defer'" {
+				for node, i in nodes {
+					if node.kind != .Or_Branch_Expression {continue}
+					child, child_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, child_error, syntax.Error.None) {break}
+					operator, operator_error := syntax.next_sibling(tree, child)
+					if !testing.expect_value(t, operator_error, syntax.Error.None) {break}
+					label, label_error := syntax.next_sibling(tree, operator)
+					if !testing.expect_value(t, label_error, syntax.Error.None) || label == 0 {break}
+					label_node, label_node_error := syntax.node(tree, label)
+					if testing.expect_value(t, label_node_error, syntax.Error.None) {
+						testing.expect_value(t, messages[0].primary, label_node.span)
+					}
+					break
+				}
+			}
 			if example.message == "A labelled 'break' cannot be used within a 'defer'" ||
 			   example.message == "A labelled 'continue' cannot be used within a 'defer'" {
 				for node, i in nodes {

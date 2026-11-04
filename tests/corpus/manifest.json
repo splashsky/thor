@@ -64703,6 +64703,23 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3expr_labeled_optional_branches",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_labeled_optional_branches",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3expr_labeled_optional_error",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_labeled_optional_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Label 'outer' can only be used with 'or_break'"
+    },
+    {
       "id": "m3expr_conditional_direct_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_conditional_direct_calls",

@@ -5190,7 +5190,9 @@ status also check their nearest lexical target: `or_break` accepts a non-unrolle
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
 error, and a deferred block hides targets outside it while retaining nested
-targets. Labeled and type-switch cases remain uncovered. A checked `or_break`
+targets. Labeled branches use the lexical body's resolved label and flow
+collector, including the reference's defer and target-kind diagnostics.
+Type-switch cases remain uncovered. A checked `or_break`
 records its resolved target in the call-scoped collector when one is active;
 it does not publish control-flow or lowering evidence.
 A boolean- or nilable-status `or_return` statement accepts a final procedure
@@ -5226,8 +5228,8 @@ result type is independently proven, including an `any` result; other unproven
 conversions fail closed. A scalar produces `No_Value`; a two-value tuple or represented
 optional mode produces a `Value` of the split success type, with the outer
 expression's provenance. Diagnostics may accompany either result, so callers
-must honor the sink. Unsupported statuses, targets, conversions and labeled
-branches fail closed. Invalid provenance and resource errors propagate, and
+must honor the sink. Unsupported statuses, targets and conversions fail closed.
+Invalid provenance and resource errors propagate, and
 uncovered results update the report. The operation borrows all inputs for the
 call, retains no syntax storage, and returns artifact-scoped types; it may
 allocate in the artifact through the split. It does not retain evaluation,
