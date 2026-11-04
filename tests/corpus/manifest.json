@@ -1,6 +1,42 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_parameters",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_parameters",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "11457153177738376139\n9599215207293187735\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_parameters_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_parameters_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "11457153177738376139\n9599215207293187735\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_soa_proc",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_soa_proc",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "2305353897758743658\n8000534680469506685\n11896333746896711023\n1268544606821164922\n8361410662692934698\n8942794582167299920\n5133534160104871160\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_soa_proc_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_soa_proc_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "2305353897758743658\n8000534680469506685\n11896333746896711023\n1268544606821164922\n8361410662692934698\n8942794582167299920\n5133534160104871160\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_typeid_aggregates",
       "category": "type_checking",
       "path": "cases/m3_typeid_aggregates",

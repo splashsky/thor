@@ -1180,8 +1180,10 @@ canonical entity name to one nominal type; the caller must supply the exact
 reference-canonical package, lexical, file and specialization provenance for the
 selected build. Repeating the same binding is harmless; a conflicting binding
 fails. `retained_typeid_value(artifact, type, webkit, scratch)` computes the
-selected reference's numeric typeid from complete retained type data and an
-explicit WebKit switch workaround flag. It borrows the artifact for the call,
+numeric typeid using the pinned reference's canonicalization and hash rules
+from complete retained type data and an explicit WebKit switch workaround
+flag. Callers must establish that the selected compiler uses those same rules.
+It borrows the artifact for the call,
 allocates canonicalization scratch from the supplied allocator, and retains no
 scratch or cache. It fails closed for missing name provenance or unrepresented
 canonical type facts; it does not prove runtime initialization or authorize

@@ -62,7 +62,9 @@ retained_typeid_parameters :: proc(data: ^Artifact_Data, scope: Scope_ID, info: 
 		if count != 0 {
 			if error := retained_typeid_append(buffer, ","); error != .None {return error}
 		}
-		if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
+		name := member_name(data, symbol)
+		if !results && name == "" {name = "_"}
+		if error := retained_typeid_append(buffer, name); error != .None {return error}
 		if error := retained_typeid_append(buffer, ":"); error != .None {return error}
 		element := symbol.type
 		if !results && info.retained_proc_variadic && u32(count) == info.retained_proc_variadic_index {
@@ -239,8 +241,33 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 			if error := retained_typeid_append(buffer, "!"); error != .None {return error}
 		}
 		return .None
+	case .Tuple:
+		elements, tuple_valid := retained_tuple_range(data, canonical)
+		if !tuple_valid {return .Uncovered_Construct}
+		if error := retained_typeid_append(buffer, "params("); error != .None {return error}
+		for element, index in elements {
+			if u64(element.name_off) + u64(element.name_len) > u64(len(data.pool)) {return .Dangling_Reference}
+			if index != 0 {
+				if error := retained_typeid_append(buffer, ","); error != .None {return error}
+			}
+			if error := retained_typeid_append(buffer, pool_text(data, element.name_off, element.name_len)); error != .None {
+				return error
+			}
+			if error := retained_typeid_append(buffer, ":"); error != .None {return error}
+			if error := retained_typeid_write(data, element.type, buffer, depth + 1); error != .None {return error}
+		}
+		return retained_typeid_append(buffer, ")")
 	case .Struct:
-		if info.retained_soa {return .Uncovered_Construct}
+		if info.retained_soa {
+			prefix := "#soa[" if !info.retained_soa_slice && !info.retained_soa_dynamic else
+			          "#soa[]" if info.retained_soa_slice else "#soa[dynamic]"
+			if error := retained_typeid_append(buffer, prefix); error != .None {return error}
+			if !info.retained_soa_slice && !info.retained_soa_dynamic {
+				if error := retained_typeid_number(buffer, info.count); error != .None {return error}
+				if error := retained_typeid_append(buffer, "]"); error != .None {return error}
+			}
+			return retained_typeid_write(data, info.elem_a, buffer, depth + 1)
+		}
 		if error := retained_typeid_append(buffer, "struct"); error != .None {return error}
 		if info.retained_struct_packed {
 			if error := retained_typeid_append(buffer, "#packed"); error != .None {return error}
