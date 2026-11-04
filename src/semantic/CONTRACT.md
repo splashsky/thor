@@ -1370,6 +1370,8 @@ an unproven type or an unrenderable spelling remains uncovered.
 Bit-set intervals accept transparent parentheses around their range. A proven
 reversed integer interval reports both exact bounds at the original interval
 span and does not check the backing type; a missing sink leaves it uncovered.
+An explicit proven integer or integer-array backing rejects a negative lower
+bound at the interval span, after validating that backing's type.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent

@@ -6,6 +6,28 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
+retained_range_bit_set_negative :: proc(input: Retained_Check_Input, interval: syntax.Node_ID, lower: i64, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	if input.diagnostics == nil {return 0, retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, interval)
+	if node_error != .None {return 0, .Invalid_Value}
+	digits: [32]u8
+	value := render_i64(lower, digits[:])
+	prefix, suffix := "bit_set does not allow a negative lower bound (", ") when an underlying type is set"
+	message := make([]u8, len(prefix) + len(value) + len(suffix), input.scratch)
+	if message == nil {return 0, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], value)
+	at += copy(message[at:], suffix)
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM067", severity = .Error, primary = node.span, message = string(message[:at]),
+	})
+	if error != .None {return 0, error}
+	checker := (^Retained_Checker_Data)(input.checker)
+	return append_type((^Artifact_Data)(checker.artifact), Type_Info{kind = .Bit_Set, retained_bit_set = true})
+}
+
+@(private="package", require_results)
 retained_range_bit_set_invalid_backing :: proc(input: Retained_Check_Input, backing_node: syntax.Node_ID, backing: Type_ID, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data := (^Artifact_Data)(checker.artifact)

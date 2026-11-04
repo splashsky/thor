@@ -65469,6 +65469,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_bit_set_negative_backing",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_negative_backing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "bit_set does not allow a negative lower bound (-1) when an underlying type is set",
+      "diagnostic_position": {"offset": 26, "line": 2, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_bit_set_negative_backing_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_negative_backing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "bit_set does not allow a negative lower bound (-1) when an underlying type is set",
+      "diagnostic_position": {"offset": 27, "line": 2, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",

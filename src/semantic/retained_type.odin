@@ -13,6 +13,7 @@ Retained_Type_Frame :: struct {
 	members: Scope_ID,
 	results: Scope_ID,
 	result_list: syntax.Node_ID,
+	bit_set_interval: syntax.Node_ID,
 	invalid_union_nil: bool,
 	invalid_aggregate: bool,
 	invalid_procedure: bool,
@@ -272,6 +273,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						backing_input := input
 						backing_input.node = frame.node
 						result, error = retained_range_bit_set_invalid_backing(backing_input, frame.value, result, report)
+					} else if frame.lower < 0 {
+						backing_input := input
+						backing_input.node = frame.bit_set_interval
+						result, error = retained_range_bit_set_negative(backing_input, frame.bit_set_interval, frame.lower, report)
 					} else {
 						result, error = retained_range_bit_set(data.artifact, frame.key, result, frame.lower, frame.upper, input.description)
 					}
@@ -892,7 +897,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if len(frames) == max(int) {return 0, .Too_Large}
 				if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 				append(&frames, Retained_Type_Frame{
-					kind = .Bit_Set_Type, node = current, key = range_type, value = backing, range = true, lower = lower, upper = upper,
+					kind = .Bit_Set_Type, node = current, key = range_type, value = backing,
+					bit_set_interval = element, range = true, lower = lower, upper = upper,
 				})
 				current = backing
 				continue

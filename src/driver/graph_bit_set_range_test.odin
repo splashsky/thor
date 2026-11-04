@@ -11,6 +11,9 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 		{"package p\nA :: bit_set[3..=1; u8]\n", "Lower interval bound larger than upper bound, 3 .. 1", 23, 28, false},
 		{"package p\nA :: (bit_set[((-1)..=(-3)); u8])\n", "Lower interval bound larger than upper bound, -1 .. -3", 24, 37, false},
 		{"package p\nA :: bit_set[4..<2; Missing]\n", "Lower interval bound larger than upper bound, 4 .. 2", 23, 28, false},
+		{"package p\nA :: bit_set[-1..=3; u8]\n", "bit_set does not allow a negative lower bound (-1) when an underlying type is set", 23, 29, false},
+		{"package p\nA :: (bit_set[((-1)..=(3)); ([2]u8)])\n", "bit_set does not allow a negative lower bound (-1) when an underlying type is set", 24, 36, false},
+		{"package p\nA :: bit_set[-1..=3; bool]\n", "Expected an underlying integer or array of integers for the bit set, got bool", 31, 35, false},
 		{"package p\nA :: bit_set[(0..<0)]\n", "", 0, 0, true},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
