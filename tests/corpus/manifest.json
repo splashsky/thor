@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_when_local_scope",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_local_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_when_inactive_local",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_when_inactive_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: x"
+    },
+    {
       "id": "m3stmt_using_disabled",
       "category": "body_rejection",
       "path": "cases/m3stmt_using_disabled",

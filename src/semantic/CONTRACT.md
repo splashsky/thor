@@ -5009,13 +5009,13 @@ matching owner, expression and signature have a checked body association;
 explicit procedure types and other inferred non-basic values remain uncovered.
 
 Body `when` checks a selected constant branch using declaration-condition
-evaluation, when neither branch can add bindings to the enclosing scope.
-Nested conditionals follow the same restriction; direct local declarations,
-labels, `using` and other unproven binding forms fail closed even in an
-unselected branch. The selected branch is recorded in the call-scoped flow
-collector so termination uses the checked selection rather than reevaluating
-after later declarations. Branch blocks add no bindings to the surrounding
-scope in this restricted form.
+evaluation, when its branches contain only sequential mutable bindings and no
+conditional constants or other unproven binding forms. Nested conditionals
+follow the same restriction; labels and `using` fail closed even in an
+unselected branch. Active mutable declarations are checked in source order in
+the enclosing scope, and inactive branches introduce no bindings. The selected
+branch is recorded in the call-scoped flow collector so termination uses the
+checked selection rather than reevaluating after later declarations.
 
 With no file tags or vet/style options, body `using` on literal-only expression
 lists records the reference's disabled-feature diagnostic and note without

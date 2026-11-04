@@ -1560,7 +1560,9 @@ availability, and unauthenticated generic instance bodies remain uncovered.
 Checked ordinary void calls carry separate positive divergence or fallthrough
 evidence; absent divergence alone does not establish fallthrough. Body `when`
 uses the declaration condition evaluator and records its selected branch for
-termination analysis, only if neither branch can add an enclosing binding.
+termination analysis. Selected mutable locals enter the enclosing scope in
+source order; inactive locals do not. Conditional constants and other
+nonsequential bindings remain uncovered.
 Literal-only `using` statements without file tags or vet/style options produce
 the reference's disabled-feature diagnostic; other operands and enabled
 `using` remain uncovered.
@@ -1570,7 +1572,9 @@ For the Windows reference `dev-2026-10-nightly:84bc3fc` (SHA-256
 the focused reference cases `m3stmt_no_value_call`,
 `m3stmt_local_proc_variable`, `m3stmt_local_proc_unreachable`,
 `m3stmt_when_binding_free`, `m3stmt_when_unreachable`, and
-`m3stmt_using_disabled` passed. A distinct candidate matched the void-call and
+`m3stmt_using_disabled` passed. The separate `m3stmt_when_local_scope` and
+`m3stmt_when_inactive_local` cases also passed on both reference and distinct
+candidate. A distinct candidate matched the void-call and
 binding-free-when cases but did not match the other four. Raw corpus reports
 remain under the ignored `artifacts\corpus\` directory. The production driver
 does not yet use this retained body checker.
