@@ -1541,7 +1541,8 @@ and record their targets as transient loop and switch termination evidence.
 An invalid break across a defer also affects the reference's missing-return
 analysis for the nearest enclosing loop or switch, without becoming a valid
 control-flow target. Labeled
-branches and fallthrough remain uncovered.
+branches in previously unsupported target and defer contexts and fallthrough
+remain uncovered.
 General tuple unpacking and further control-flow coverage remain separate
 obligations. Defer dispatch checks already-covered child statements and diagnoses
 direct local declarations. The deferred-declaration and return-in-defer findings use
@@ -1563,6 +1564,9 @@ uses the declaration condition evaluator and records its selected branch for
 termination analysis. Selected mutable locals enter the enclosing scope in
 source order; inactive locals do not. Conditional constants and other
 nonsequential bindings remain uncovered.
+Supported labels bind only around their target and maintain procedure-local
+uniqueness; labeled break and continue track the loops and switches they exit.
+Invalid targets, duplicate labels, and deferred labeled branches fail closed.
 Literal-only `using` statements without file tags or vet/style options produce
 the reference's disabled-feature diagnostic; other operands and enabled
 `using` remain uncovered.

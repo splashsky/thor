@@ -4811,8 +4811,8 @@ variable is introduced, registered in the same file and lexical scope, and
 resolved without publishing speculative diagnostics before statement checking.
 Their binding proof verifies the registered names, source positions and
 declaration/value indices. Blank names, duplicates and unresolved constant
-values fail closed; conditional declarations, using statements, labels and
-other unclassified binding effects prevent the proof, and a lookup then fails
+values fail closed; conditional constants, using statements and other
+unclassified binding effects prevent the proof, and a lookup then fails
 closed before a diagnostic can rely on a shadowed name. Named parameters and
 results are matched against uniquely registered procedure-scope bindings, with
 their type, source span and value or variable mode; missing, additional or
@@ -4825,6 +4825,16 @@ entry-time source facts only while the tree remains immutable. The transient
 scope associations use caller scratch proportional to the scopes entered and
 are discarded at return; no syntax or scope storage is retained. The proof is
 invalid outside that call.
+
+A supported labeled statement binds its label in a scope enclosing only its
+attached target, so it shadows outer names there but not afterward. The live
+body records each label's symbol and target and refuses duplicate names within
+that procedure. Labeled branches resolve through the same checked lexical
+lookup, require an enclosing associated target, and fail closed for absent,
+shadowed, invalid, deferred or unsupported targets. A labeled break records
+the target and each exited loop or switch; a labeled continue records only
+exited inner loops or switches. Termination consults this checked flow
+evidence. Label tables and scopes are independent across nested procedures.
 
 Nested body evidence composes the inner capture-boundary scope with the live
 parent body proof at the literal's source position. The parent must remain

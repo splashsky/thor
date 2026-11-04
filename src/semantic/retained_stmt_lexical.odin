@@ -23,6 +23,12 @@ Retained_Lexical_Procedure :: struct {
 }
 
 @(private="package")
+Retained_Lexical_Label :: struct {
+	symbol: Symbol_ID,
+	target: syntax.Node_ID,
+}
+
+@(private="package")
 Retained_Lexical_Body_Data :: struct {
 	tree: syntax.Tree,
 	snapshot: source.Snapshot,
@@ -37,6 +43,7 @@ Retained_Lexical_Body_Data :: struct {
 	parent_node, expression: syntax.Node_ID,
 	scopes: [dynamic]Retained_Lexical_Scope,
 	procedures: [dynamic]Retained_Lexical_Procedure,
+	labels: [dynamic]Retained_Lexical_Label,
 }
 
 @(private="package", require_results)
@@ -120,7 +127,8 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 		#partial switch node.kind {
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
-		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement,
+		     .Labeled_Statement:
 		case .Local_Declaration:
 			names, _, constant, known, local_error := retained_body_local_binding(tree, statement)
 			if local_error != .None {return false, local_error}

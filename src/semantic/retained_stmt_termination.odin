@@ -70,6 +70,20 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 			return retained_statement_terminates(nested, report)
 		}
 		return false, retained_uncovered_node(input, report)
+	case .Labeled_Statement:
+		declaration, declaration_error := syntax.first_child(input.tree, input.node)
+		if declaration_error != .None || declaration == 0 {return false, .Invalid_Value}
+		target, target_error := syntax.next_sibling(input.tree, declaration)
+		if target_error != .None || target == 0 {return false, .Invalid_Value}
+		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
+		flow := (^Retained_Control_Flow_Data)(input.control_flow)
+		if !flow.complete {return false, .Invalid_Value}
+		for broken in flow.break_targets {
+			if broken == target {return false, .None}
+		}
+		nested := input
+		nested.node = target
+		return retained_statement_terminates(nested, report)
 	case .For_Statement:
 		operator, operator_error := syntax.first_child(input.tree, input.node)
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}

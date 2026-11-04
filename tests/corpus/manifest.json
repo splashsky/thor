@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_labeled_flow",
+      "category": "control_directives",
+      "path": "cases/m3stmt_labeled_flow",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_labeled_missing_return",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_labeled_missing_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure"
+    },
+    {
       "id": "m3stmt_proc_argument",
       "category": "checker_statements",
       "path": "cases/m3stmt_proc_argument",

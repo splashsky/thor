@@ -62,6 +62,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	lexical.scopes = scopes
 	defer delete(lexical.scopes)
 	defer delete(lexical.procedures)
+	defer delete(lexical.labels)
 	nested.lexical_body = Retained_Lexical_Body(&lexical)
 	if proof_error := retained_body_note_lexical_scope(nested, procedure_scope, body); proof_error != .None {
 		return proof_error

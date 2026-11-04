@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -16,13 +17,14 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if token.kind != .Kw_Break && token.kind != .Kw_Continue {return retained_uncovered_node(input, report)}
 	label, label_error := syntax.next_sibling(input.tree, operator)
 	if label_error != .None {return .Invalid_Value}
-	if label != 0 {return retained_uncovered_node(input, report)}
+	if label != 0 {return retained_stmt_labeled_branch(input, label, token.kind == .Kw_Continue, report)}
 	resolution, resolution_error := retained_resolve_branch_target(input, true, token.kind == .Kw_Continue, true)
 	if resolution_error != .None {return resolution_error}
 	if !resolution.procedure_found || resolution.uncovered_context {return retained_uncovered_node(input, report)}
 	if token.kind == .Kw_Break && resolution.termination_target != 0 {
 		if flow_error := retained_flow_break(input, resolution.termination_target); flow_error != .None {return flow_error}
 	}
+
 	if resolution.target != 0 {return .None}
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	message := "'break' only allowed in non-inline loops or 'switch' statements"
@@ -31,4 +33,63 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		code = "SEM010", severity = .Error,
 		primary = {token.span.file, token.span.start, token.span.start}, message = message,
 	})
+}
+
+@(private="package")
+retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.Node_ID, continuation: bool, report: ^Uncovered_Report) -> Error {
+	if input.lexical_body == nil || input.control_flow == nil {return retained_uncovered_node(input, report)}
+	label_node, label_error := syntax.node(input.tree, label)
+	next, next_error := syntax.next_sibling(input.tree, label)
+	view, view_error := source.view(input.snapshot)
+	if label_error != .None || next_error != .None || next != 0 || view_error != .None ||
+	   label_node.kind != .Name || label_node.span.end < label_node.span.start ||
+	   label_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	name := view.text[int(label_node.span.start):int(label_node.span.end)]
+	if name == "" || name == "_" {return retained_uncovered_node(input, report)}
+	resolution, resolution_error := retained_resolve_branch_target(input, true, continuation, true)
+	if resolution_error != .None {return resolution_error}
+	if !resolution.procedure_found || resolution.in_defer || resolution.uncovered_context {
+		return retained_uncovered_node(input, report)
+	}
+	symbol, lookup_error := retained_lookup_checked(input, name, report)
+	if lookup_error == .Unresolved {return retained_uncovered_node(input, report)}
+	if lookup_error != .None {return lookup_error}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	target := syntax.Node_ID(0)
+	for entry in body.labels {
+		if entry.symbol == symbol {target = entry.target; break}
+	}
+	if target == 0 {return retained_uncovered_node(input, report)}
+	target_node, target_error := syntax.node(input.tree, target)
+	if target_error != .None {return .Invalid_Value}
+	if continuation && target_node.kind != .For_Statement && target_node.kind != .Range_For_Statement {
+		return retained_uncovered_node(input, report)
+	}
+	branch, branch_error := syntax.node(input.tree, input.node)
+	if branch_error != .None {return .Invalid_Value}
+	found := false
+	for parent := branch.parent; parent != 0; {
+		if parent == target {found = true; break}
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return .Invalid_Value}
+		if ancestor.kind == .Procedure_Expression {break}
+		parent = ancestor.parent
+	}
+	if !found {return retained_uncovered_node(input, report)}
+	for parent := branch.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return .Invalid_Value}
+		if parent == target {
+			if !continuation {
+				if flow_error := retained_flow_break(input, parent); flow_error != .None {return flow_error}
+			}
+			break
+		}
+		if ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement ||
+		   ancestor.kind == .Switch_Statement {
+			if flow_error := retained_flow_break(input, parent); flow_error != .None {return flow_error}
+		}
+		parent = ancestor.parent
+	}
+	return .None
 }
