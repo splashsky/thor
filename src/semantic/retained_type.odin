@@ -158,13 +158,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 			case .Matrix_Type:
-				if frame.count == 0 || frame.columns == 0 || frame.count > 64 || frame.columns > 64 ||
+				if !retained_matrix_element_proven((^Artifact_Data)(data.artifact), result) {
+					error = retained_matrix_element_diagnostic(input, frame.node, result, report)
+					if error != .None {return 0, error}
+					result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
+						kind = .Matrix, elem_a = result, rows = frame.count, cols = frame.columns,
+						retained_matrix = true,
+					})
+				} else if frame.count == 0 || frame.columns == 0 || frame.count > 64 || frame.columns > 64 ||
 				   frame.count * frame.columns > 64 {
-					if !retained_matrix_element_proven((^Artifact_Data)(data.artifact), result) {
-						uncovered := input
-						uncovered.node = frame.node
-						return 0, retained_uncovered_node(uncovered, report)
-					}
 					result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
 						kind = .Matrix, elem_a = result, rows = frame.count, cols = frame.columns,
 						retained_matrix = true,
@@ -263,7 +265,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)
 					}
-					if info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
+					if !retained_matrix_element_proven((^Artifact_Data)(data.artifact), info.elem_a) ||
+					   info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
 					   info.rows * info.cols > 64 {
 						result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
 							kind = .Matrix, elem_a = info.elem_a, rows = info.rows, cols = info.cols,

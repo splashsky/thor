@@ -1433,6 +1433,8 @@ reuses an incomplete dependent type, preserving their discovery order.
 Duplicate variants can use a constructed named participant in a recorded cycle,
 including through fixed arrays, solely to report the source-spelled type; this
 does not publish the incomplete type or establish its validity.
+Matrix types reject proven nonnumeric element types at the column expression,
+even when dimensions also have errors; row/column directives preserve recovery.
 An inline self-cycle uses an invalid recovery type immediately, so array
 variants containing it can still be compared and duplicate variants report the
 reference spelling and previous location after the corresponding cycle events.

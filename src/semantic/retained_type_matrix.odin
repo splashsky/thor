@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../target"
 import "../syntax"
+import "core:mem"
 
 @(private="package", require_results)
 retained_matrix_scalar :: proc "contextless" (kind: target.Basic_Kind) -> bool {
@@ -23,6 +24,44 @@ retained_matrix_element_proven :: proc "contextless" (data: ^Artifact_Data, elem
 		current = info.elem_a
 	}
 	return false
+}
+
+@(private="package", require_results)
+retained_matrix_element_diagnostic :: proc(input: Retained_Check_Input, matrix_node: syntax.Node_ID, element: Type_ID, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = matrix_node
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	path: [65]Type_ID
+	if !retained_type_proven(data, element, &path, 0) {return retained_uncovered_node(uncovered, report)}
+	operator, operator_error := syntax.first_child(input.tree, matrix_node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+	if parameters_error != .None || parameters == 0 {return .Invalid_Value}
+	row, row_error := syntax.first_child(input.tree, parameters)
+	if row_error != .None || row == 0 {return .Invalid_Value}
+	separator, separator_error := syntax.next_sibling(input.tree, row)
+	if separator_error != .None || separator == 0 {return .Invalid_Value}
+	column, column_error := syntax.next_sibling(input.tree, separator)
+	if column_error != .None || column == 0 {return .Invalid_Value}
+	part, part_error := syntax.node(input.tree, column)
+	if part_error != .None {return .Invalid_Value}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, element, input.description, mem.dynamic_arena_allocator(&arena))
+	if !ok {return retained_uncovered_node(uncovered, report)}
+	prefix := "Matrix elements types are limited to integers, floats, and complex, got "
+	if len(spelling) > max(int) - len(prefix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], spelling)
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM065", severity = .Error, primary = part.span, message = string(message[:at]),
+	})
 }
 
 @(private="package", require_results)

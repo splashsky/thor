@@ -66454,6 +66454,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_matrix_invalid_element",
+      "category": "type_rejection",
+      "path": "cases/m3_matrix_invalid_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got ^int",
+      "diagnostic_position": {"offset": 38, "line": 2, "column": 26},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_matrix_invalid_element_dimensions",
+      "category": "type_rejection",
+      "path": "cases/m3_matrix_invalid_element_dimensions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got string",
+      "diagnostic_position": {"offset": 27, "line": 2, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_duplicate_mutual_cycle",
       "category": "type_rejection",
       "path": "cases/m3_duplicate_mutual_cycle",
