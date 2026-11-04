@@ -86,6 +86,13 @@ is provided by `diagnostic`.
   `ODIN_ROOT` read through the injected platform environment. If the variable
   is absent or empty, `THOR_LIBRARY_ROOT` build metadata supplies the root.
   A missing or invalid root is a tool failure, never an inferred path.
+- The opt-in retained-coverage argument test runs the same argument parser and
+  rejection renderer without loading source or invoking a checker. It reports
+  only explicit argument rejections, not unknown arguments, warnings, allocation
+  failures, or successful parsing. Arguments and output are call-borrowed; the
+  bounded output buffer must hold all diagnostics. Overflow fails the test
+  rather than publishing a truncated result. The test does not alter the
+  command's production argument handling.
 - `-file` selects file input explicitly; it can occur before or after
   the JSON flag. The file-check path also accepts an explicit file
   without that flag. After a clean graph parse, directory input checks one

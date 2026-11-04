@@ -2130,6 +2130,18 @@ Windows/AMD64 and four worker jobs. A covered result is the candidate's
 complete early-error output compared to the reference, not a proof of
 general parser or graph compatibility.
 
+For check-mode arguments that the retained graph adapter cannot yet forward,
+`--arguments-probe` optionally runs the command's own parse/rejection path,
+without loading sources or invoking a checker. A definite argument rejection
+is compared with the reference like any other complete early exit; unknown
+arguments, accepted arguments and warnings remain uncovered. The probe's raw
+candidate output is retained in the normal record format and its binary digest
+is in the report. The upstream flag registrations are in `main.cpp` lines
+684–782; flag parsing and application occur at lines 1125–1205, 1487–1523 and
+1742–1802, with the vet-package prerequisite at line 2069.
+Targeted run `build\m3compose-option-targets` compared all 45 previous option
+stops: 31 matched and 14 remain uncovered, without probe failures.
+
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it
 reports 0 covered-match, 0 covered-mismatch and 5,304 uncovered, including

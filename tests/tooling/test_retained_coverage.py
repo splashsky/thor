@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
@@ -13,6 +14,22 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_argument_probe_accepts_only_explicit_rejections(self):
+        class Completed:
+            returncode = 0
+            stderr = b""
+            stdout = b"1Previous flag set: 'vet'\n"
+
+        with patch.object(retained_coverage.subprocess, "run", return_value=Completed()):
+            result = retained_coverage.argument_rejection(Path("probe"), ["-vet", "--vet"], {}, 1)
+            self.assertEqual(result["stderr"], b"Previous flag set: 'vet'\n")
+            Completed.stdout = b"0"
+            self.assertIsNone(retained_coverage.argument_rejection(Path("probe"), ["-bedrock"], {}, 1))
+            Completed.stdout = b"1"
+            with self.assertRaises(ToolError):
+                retained_coverage.argument_rejection(Path("probe"), ["-vet"], {}, 1)
+        self.assertIsNone(retained_coverage.argument_rejection(Path("probe"), ["bad\nflag"], {}, 1))
+
     def test_checking_options_preserve_limits_and_fail_closed(self):
         bits, limit, _, unsupported = retained_coverage.checking_options(
             ["-json-errors", "-no-entry-point", "-vet", "-warnings-as-errors", "-max-error-count:2"])

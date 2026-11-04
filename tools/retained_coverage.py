@@ -245,44 +245,78 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
     return failures
 
 
+def argument_rejection(probe: Path, flags: list[str], env: dict, timeout: int) -> dict | None:
+    if any("\n" in flag or "\x00" in flag for flag in flags):
+        return None
+    encoded = "\n".join(flags)
+    if len(encoded.encode("utf-8")) >= 32768:
+        return None
+    env = {**env, "THOR_M3_CLI_FLAGS": encoded}
+    try:
+        completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
+                                   timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ToolError(f"Argument probe failed: {error}") from error
+    if completed.returncode != 0:
+        raise ToolError("Argument probe failed: " + completed.stderr.decode("utf-8", errors="replace"))
+    if completed.stdout == b"0":
+        return None
+    if not completed.stdout.startswith(b"1") or len(completed.stdout) == 1:
+        raise ToolError("Argument probe returned an invalid record.")
+    return {"status": "covered", "exit_code": 1, "stdout": b"", "stderr": completed.stdout[1:]}
+
+
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
-             config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
+             config: dict, kinds: list[str], target_os: str, target_arch: str,
+             arguments_probe: Path | None = None) -> dict:
     record = {"id": case["id"]}
     source = ROOT / "tests" / "corpus" / case["path"]
     bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch, source)
-    if unsupported:
-        return {**record, "status": "uncovered", "construct": "Checking_Options",
-                "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
     library = source / case["library_root"] if "library_root" in case else root
     binary = output / "records" / f"{case['id']}.bin"
     binary.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update(config["environment"])
-    env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
-               THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
-               THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
-               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
-               THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
-    if string_options:
-        options_file = output / "records" / f"{case['id']}-options.bin"
-        options_file.write_bytes(string_options)
-        env["THOR_M3_STRING_OPTIONS"] = str(options_file)
+    if unsupported:
+        result = None
+        if arguments_probe is not None and case["mode"] == "check":
+            try:
+                result = argument_rejection(arguments_probe, case["flags"], env,
+                                            config["timeouts"]["compile_seconds"])
+            except ToolError as error:
+                return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                        "tool_failure": True, "detail": str(error)}
+        if result is None:
+            return {**record, "status": "uncovered", "construct": "Checking_Options",
+                    "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
+        binary.write_bytes(HEADER.pack(3, 0, 0, 0, 0, 0, 0, 0) +
+                           struct.pack("<iI", result["exit_code"], 0) + result["stderr"])
     else:
-        env.pop("THOR_M3_STRING_OPTIONS", None)
-    try:
-        completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
-                                   timeout=config["timeouts"]["compile_seconds"], check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return {**record, "status": "uncovered", "construct": "Probe_Failure",
-                "tool_failure": True, "detail": str(error)}
-    if completed.returncode != 0 or not binary.is_file():
-        return {**record, "status": "uncovered", "construct": "Probe_Failure",
-                "tool_failure": True, "detail": completed.stderr.decode("utf-8", errors="replace")}
-    try:
-        result = decode_result(binary.read_bytes(), kinds)
-    except ToolError as error:
-        return {**record, "status": "uncovered", "construct": "Probe_Failure",
-                "tool_failure": True, "detail": str(error)}
+        env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
+                   THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
+                   THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
+                   THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
+                   THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
+        if string_options:
+            options_file = output / "records" / f"{case['id']}-options.bin"
+            options_file.write_bytes(string_options)
+            env["THOR_M3_STRING_OPTIONS"] = str(options_file)
+        else:
+            env.pop("THOR_M3_STRING_OPTIONS", None)
+        try:
+            completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
+                                       timeout=config["timeouts"]["compile_seconds"], check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                    "tool_failure": True, "detail": str(error)}
+        if completed.returncode != 0 or not binary.is_file():
+            return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                    "tool_failure": True, "detail": completed.stderr.decode("utf-8", errors="replace")}
+        try:
+            result = decode_result(binary.read_bytes(), kinds)
+        except ToolError as error:
+            return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                    "tool_failure": True, "detail": str(error)}
     if result["status"] != "covered":
         return {**record, **result}
     kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
@@ -309,6 +343,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", required=True, type=Path)
+    parser.add_argument("--arguments-probe", type=Path)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--library-root", required=True, type=Path)
     parser.add_argument("--target-os", required=True)
@@ -332,18 +367,21 @@ def main() -> int:
             raise ToolError(f"Unknown corpus cases: {', '.join(sorted(unknown))}.")
         cases = [case for case in cases if case["id"] in selected]
     probe = executable(args.probe)
+    arguments_probe = executable(args.arguments_probe) if args.arguments_probe else None
     reference = reference_executable(config, args.reference)
     kinds = syntax_kinds()
     (output / "records").mkdir(parents=True, exist_ok=True)
     env = {**os.environ, **config["environment"]}
     report = {"manifest_sha256": digest(ROOT / "tests" / "corpus" / "manifest.json"),
-              "probe_sha256": digest(probe), "reference": fingerprint(reference, config["reference"], config, env),
+              "probe_sha256": digest(probe),
+              "arguments_probe_sha256": digest(arguments_probe) if arguments_probe else None,
+              "reference": fingerprint(reference, config["reference"], config, env),
               "target": {"os": args.target_os, "arch": args.target_arch}, "cases": []}
     write_json(output / "report.json", report)
     def run(case: dict) -> dict:
         return evaluate(case, probe=probe, reference=reference, root=args.library_root.resolve(),
                         output=output, config=config, kinds=kinds,
-                        target_os=args.target_os, target_arch=args.target_arch)
+                        target_os=args.target_os, target_arch=args.target_arch, arguments_probe=arguments_probe)
     with (output / "cases.jsonl").open("w", encoding="utf-8", newline="\n") as evidence:
         with ThreadPoolExecutor(max_workers=args.jobs) as executor:
             for record in executor.map(run, cases):
