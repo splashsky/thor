@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package")
-retained_builtin_simd_reduce_or :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+retained_builtin_simd_reduce :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
 	nested := input
 	nested.node, nested.expected_type = first, 0
 	prechecked, first_error := check_retained_expression(nested, report)
@@ -24,6 +24,10 @@ retained_builtin_simd_reduce_or :: proc(input: Retained_Check_Input, id: Builtin
 	class, class_error := retained_value_class(data.artifact, vector.elem_a)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
-	if class != .Bool && class != .Integer {return {}, retained_uncovered_builtin(input, id, report)}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) {
+		if class != .Bool && class != .Integer {return {}, retained_uncovered_builtin(input, id, report)}
+	} else if class != .Integer && class != .Float {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	return Retained_Operand{mode = .Value, type = vector.elem_a, provenance = {input.node, node.span}}, .None
 }

@@ -94,6 +94,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Min) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shl) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shr) ||
@@ -161,9 +163,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_binary(input, id, report, node, first, id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne))
 	}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) {
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Min) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
-		return retained_builtin_simd_reduce_or(input, id, report, node, first)
+		return retained_builtin_simd_reduce(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shl) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shr) {

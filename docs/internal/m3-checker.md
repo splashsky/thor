@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+`simd_reduce_min` and `simd_reduce_max` preserve represented integer and float
+element identities. Both reference cases passed
+(`artifacts\corpus\20261104T130302Z-0e14385c`); focused tests and
+`python tools\check.py` passed. The distinct production candidate passed 0/2
+(`artifacts\corpus\20261104T130347Z-22941dc8`). The two appended IDs need
+intrinsics-scope bindings; other SIMD domains and diagnostics remain uncovered.
+
 `type_is_float`, `type_is_numeric`, `type_is_ordered`,
 `type_is_ordered_numeric`, and `type_is_enum` now classify represented types,
 including numeric arrays and complete enum bases. Both reference cases passed

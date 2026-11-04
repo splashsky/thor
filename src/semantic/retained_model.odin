@@ -123,6 +123,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Is_Ordered,
 	Intrinsic_Type_Is_Ordered_Numeric,
 	Intrinsic_Type_Is_Enum,
+	Intrinsic_SIMD_Reduce_Min,
+	Intrinsic_SIMD_Reduce_Max,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

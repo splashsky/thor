@@ -2571,6 +2571,8 @@ for an incomplete or otherwise unproved operand type.
 `type_is_float`, `type_is_numeric`, `type_is_ordered`,
 `type_is_ordered_numeric`, and `type_is_enum` classify represented types;
 numeric arrays and complete enum bases follow their element or backing types.
+`simd_reduce_min` and `simd_reduce_max` return the represented SIMD vector's
+integer or floating element type as a runtime value; other cases fail closed.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.
