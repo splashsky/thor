@@ -275,37 +275,65 @@ retained_proc_optional_tag :: proc(input: Retained_Check_Input, list: syntax.Nod
 	tag, tag_error := syntax.first_child(input.tree, list)
 	if tag_error != .None {return .None, .Invalid_Value}
 	if tag == 0 {return .None, retained_uncovered_node(uncovered, report)}
-	tag_node, tag_node_error := syntax.node(input.tree, tag)
-	next, next_error := syntax.next_sibling(input.tree, tag)
-	if tag_node_error != .None || next_error != .None {return .None, .Invalid_Value}
-	if tag_node.kind != .Procedure_Tag || next != 0 {return .None, retained_uncovered_node(uncovered, report)}
-	hash, hash_error := syntax.first_child(input.tree, tag)
-	if hash_error != .None || hash == 0 {return .None, .Invalid_Value}
-	name, name_error := syntax.next_sibling(input.tree, hash)
-	if name_error != .None {return .None, .Invalid_Value}
-	if name == 0 {return .None, retained_uncovered_node(uncovered, report)}
-	hash_node, hash_node_error := syntax.node(input.tree, hash)
-	name_node, name_node_error := syntax.node(input.tree, name)
-	extra, extra_error := syntax.next_sibling(input.tree, name)
 	view, view_error := source.view(input.snapshot)
-	if hash_node_error != .None || name_node_error != .None || extra_error != .None || view_error != .None ||
-	   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
-		return .None, .Invalid_Value
+	if view_error != .None {return .None, .Invalid_Value}
+	boolean, allocator := false, false
+	for tag != 0 {
+		tag_node, tag_node_error := syntax.node(input.tree, tag)
+		if tag_node_error != .None {return .None, .Invalid_Value}
+		if tag_node.kind != .Procedure_Tag {return .None, retained_uncovered_node(uncovered, report)}
+		hash, hash_error := syntax.first_child(input.tree, tag)
+		if hash_error != .None || hash == 0 {return .None, .Invalid_Value}
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		if name_error != .None {return .None, .Invalid_Value}
+		if name == 0 {return .None, retained_uncovered_node(uncovered, report)}
+		hash_node, hash_node_error := syntax.node(input.tree, hash)
+		name_node, name_node_error := syntax.node(input.tree, name)
+		extra, extra_error := syntax.next_sibling(input.tree, name)
+		if hash_node_error != .None || name_node_error != .None || extra_error != .None ||
+		   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+			return .None, .Invalid_Value
+		}
+		if hash_node.kind != .Operator || name_node.kind != .Name || extra != 0 {
+			return .None, retained_uncovered_node(uncovered, report)
+		}
+		hash_token, token_error := syntax.token(input.tree, hash_node.tokens.start)
+		if token_error != .None {return .None, .Invalid_Value}
+		if hash_token.kind != .Hash || u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {
+			return .None, retained_uncovered_node(uncovered, report)
+		}
+		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+		switch spelling {
+		case "optional_ok":
+			if boolean {return .None, retained_uncovered_node(uncovered, report)}
+			boolean = true
+		case "optional_allocator_error":
+			if allocator {return .None, retained_uncovered_node(uncovered, report)}
+			allocator = true
+		case: return .None, retained_uncovered_node(uncovered, report)
+		}
+		tag, tag_error = syntax.next_sibling(input.tree, tag)
+		if tag_error != .None {return .None, .Invalid_Value}
 	}
-	if hash_node.kind != .Operator || name_node.kind != .Name || extra != 0 {
-		return .None, retained_uncovered_node(uncovered, report)
-	}
-	hash_token, token_error := syntax.token(input.tree, hash_node.tokens.start)
-	if token_error != .None {return .None, .Invalid_Value}
-	if hash_token.kind != .Hash || u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {
-		return .None, retained_uncovered_node(uncovered, report)
-	}
-	spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
-	switch spelling {
-	case "optional_ok": return .Boolean, .None
-	case "optional_allocator_error": return .Allocator_Error, .None
-	}
-	return .None, retained_uncovered_node(uncovered, report)
+	if boolean && allocator {return .Both, .None}
+	if boolean {return .Boolean, .None}
+	return .Allocator_Error, .None
+}
+
+@(private="package", require_results)
+retained_proc_optional_conflict :: proc(input: Retained_Check_Input, procedure, results: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = procedure
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	procedure_node, procedure_error := syntax.node(input.tree, procedure)
+	result_node, result_error := syntax.node(input.tree, results)
+	if procedure_error != .None || result_error != .None || procedure_node.span.file != result_node.span.file ||
+	   result_node.span.end < procedure_node.span.start {return .Invalid_Value}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM085", severity = .Error,
+		primary = {procedure_node.span.file, procedure_node.span.start, result_node.span.end},
+		message = "A procedure type cannot have both an #optional_ok tag and #optional_allocator_error",
+	})
 }
 
 @(private="package", require_results)

@@ -881,6 +881,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			invalid_optional, optional_error := retained_proc_optional_count(input, current, part, result_list, optional, report)
 			if optional_error != .None {return 0, optional_error}
 			if invalid_optional {optional = .None}
+			if optional == .Both {
+				conflict_error := retained_proc_optional_conflict(input, current, result_list, report)
+				if conflict_error != .None {return 0, conflict_error}
+				invalid_optional = true
+				optional = .Boolean
+			}
 			if optional == .Allocator_Error {
 				allocator_error: Error
 				allocator_error_type, allocator_error = retained_runtime_type(input, .Allocator_Error)

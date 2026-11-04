@@ -73,6 +73,13 @@ retained_optional_procedure_reports_one_count :: proc(t: ^testing.T, allocator_o
 		if allocator_optional {expected = "A procedure type with the #optional_allocator_error tag requires 2 return values, got 1"}
 		testing.expect_value(t, messages[0].message, expected)
 	}
+	sink.message_count, sink.text_count, sink.error_count = 0, 0, 0
+	invalid_count, count_error := retained_proc_optional_count(input, 2, 4, 6, .Both, &report)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect(t, invalid_count)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "A procedure type with the #optional_ok tag requires 2 return values, got 1")
+	}
 }
 
 @(test)
@@ -126,6 +133,77 @@ retained_optional_diverging_procedure_reports_zero_results :: proc(t: ^testing.T
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 6})
 		testing.expect_value(t, messages[0].message, "A procedure type with the #optional_ok tag requires 2 return values, got 0")
+	}
+}
+
+@(test)
+retained_optional_procedure_reports_tag_conflict :: proc(t: ^testing.T) {
+	text := "proc() -> (int,bool) #optional_ok #optional_allocator_error"
+	end := u64(len(text))
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Close_Paren, span = {1, 5, 6}}, {kind = .Arrow, span = {1, 7, 9}},
+		{kind = .Open_Paren, span = {1, 10, 11}}, {kind = .Identifier, span = {1, 11, 14}},
+		{kind = .Comma, span = {1, 14, 15}}, {kind = .Identifier, span = {1, 15, 19}},
+		{kind = .Close_Paren, span = {1, 19, 20}}, {kind = .Hash, span = {1, 21, 22}},
+		{kind = .Identifier, span = {1, 22, 33}}, {kind = .Hash, span = {1, 34, 35}},
+		{kind = .Identifier, span = {1, 35, end}}, {kind = .EOF, span = {1, end, end}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, end}, tokens = {0, 14}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, end}, tokens = {0, 13}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 6}, tokens = {1, 3}},
+		{kind = .Operator, parent = 2, span = {1, 7, 9}, tokens = {3, 4}},
+		{kind = .Result_List, parent = 2, span = {1, 10, 20}, tokens = {4, 9}},
+		{kind = .Parameter_Declaration, parent = 6, span = {1, 11, 14}, tokens = {5, 6}},
+		{kind = .Identifier_Expression, parent = 7, span = {1, 11, 14}, tokens = {5, 6}},
+		{kind = .Parameter_Declaration, parent = 6, span = {1, 15, 19}, tokens = {7, 8}},
+		{kind = .Identifier_Expression, parent = 9, span = {1, 15, 19}, tokens = {7, 8}},
+		{kind = .Procedure_Tag_List, parent = 2, span = {1, 21, end}, tokens = {9, 13}},
+		{kind = .Procedure_Tag, parent = 11, span = {1, 21, 33}, tokens = {9, 11}},
+		{kind = .Operator, parent = 12, span = {1, 21, 22}, tokens = {9, 10}},
+		{kind = .Name, parent = 12, span = {1, 22, 33}, tokens = {10, 11}},
+		{kind = .Procedure_Tag, parent = 11, span = {1, 34, end}, tokens = {11, 13}},
+		{kind = .Operator, parent = 15, span = {1, 34, 35}, tokens = {11, 12}},
+		{kind = .Name, parent = 15, span = {1, 35, end}, tokens = {12, 13}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	_, _ = artifact_symbol(artifact, "int", scope, .Type_Name, integer, false, {})
+	_, _ = artifact_symbol(artifact, "bool", scope, .Type_Name, integer, false, {})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, no_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 20})
+		testing.expect_value(t, messages[0].message, "A procedure type cannot have both an #optional_ok tag and #optional_allocator_error")
+		testing.expect_value(t, messages[1].primary, source.Span{1, 15, 15})
+		testing.expect_value(t, messages[1].message, "Second return value of an #optional_ok procedure must be a boolean, got int")
 	}
 }
 

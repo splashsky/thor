@@ -1475,6 +1475,9 @@ For `#optional_allocator_error` with two results, a second result different
 from the proven runtime allocator-error type reports the reference type
 diagnostic at the signature; recovery is unproven. Missing runtime type
 provenance or a missing sink leaves the signature uncovered.
+Together the two optional tags report their reference conflict when the result
+count is two; an invalid count takes precedence at the same signature location.
+The boolean second-result rule still applies and recovery is unproven.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly

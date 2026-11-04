@@ -7,6 +7,7 @@ Retained_Proc_Optional :: enum {
 	None,
 	Boolean,
 	Allocator_Error,
+	Both,
 }
 
 @(private="package", require_results)
@@ -120,7 +121,7 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 		equal, equal_error := types_equal(artifact, second_result, allocator_error_type)
 		if equal_error != .None {return 0, equal_error}
 		if !equal {return 0, .Invalid_Value}
-	case:
+	case .Both:
 		return 0, .Invalid_Value
 	}
 	if variadic_index < -1 || c_vararg && variadic_index < 0 {return 0, .Invalid_Value}
