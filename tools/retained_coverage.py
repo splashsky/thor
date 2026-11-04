@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import struct
 import subprocess
 import sys
@@ -57,7 +58,8 @@ def positive_error_limit(value: str) -> int | None:
 
 
 def checking_options(flags: list[str], target_os: str | None = None,
-                     target_arch: str | None = None, source: Path | None = None) -> tuple[str, str, bytes, list[str]]:
+                     target_arch: str | None = None, source: Path | None = None,
+                     thread_warning_proven: bool = False) -> tuple[str, str, bytes, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
@@ -68,7 +70,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     location = None
     target_seen = False
     definitions = set()
-    collection_names = {"base", "core", "vendor", "shared"}
+    collection_names = {"base", "core", "vendor", "shared", "system"}
     string_options = bytearray()
     vet_packages_seen = False
     unused_procedures_flag = None
@@ -86,6 +88,8 @@ def checking_options(flags: list[str], target_os: str | None = None,
             continue
         if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
             enabled.add(word)
+            continue
+        if thread_warning_proven and word.startswith("-thread-count:"):
             continue
         if word == "-no-rtti":
             enabled.add(word)
@@ -261,9 +265,51 @@ def argument_rejection(probe: Path, flags: list[str], env: dict, timeout: int) -
         raise ToolError("Argument probe failed: " + completed.stderr.decode("utf-8", errors="replace"))
     if completed.stdout == b"0":
         return None
+    if completed.stdout.startswith(b"2") and len(completed.stdout) > 1:
+        return {"status": "warning", "stderr": completed.stdout[1:]}
     if not completed.stdout.startswith(b"1") or len(completed.stdout) == 1:
         raise ToolError("Argument probe returned an invalid record.")
     return {"status": "covered", "exit_code": 1, "stdout": b"", "stderr": completed.stdout[1:]}
+
+
+def collection_rejection(flags: list[str], source: Path) -> dict | None:
+    seen = {}
+    errors = bytearray()
+    collection_failed = False
+    for flag in flags:
+        word = flag[1:] if flag.startswith("--") else flag
+        if not word.startswith("-collection:"):
+            continue
+        if collection_failed:
+            errors.extend(b"Previous flag set: 'collection'\n")
+            continue
+        name, equal, path = word[len("-collection:"):].partition("=")
+        if (not equal or not path or "\x00" in path or name in {"base", "core", "vendor", "shared", "system", "_"} or
+                not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name)):
+            return None
+        if name in seen:
+            message = f"Library collection '{name}' already exists with path '{seen[name]}'\n"
+            errors.extend(message.encode("utf-8"))
+            collection_failed = True
+            continue
+        try:
+            absolute = Path(os.path.abspath(source / path))
+            resolved = absolute.resolve()
+            if absolute != resolved or not resolved.is_relative_to(ROOT):
+                return None
+            try:
+                is_directory = stat.S_ISDIR(absolute.stat().st_mode)
+            except (FileNotFoundError, NotADirectoryError):
+                is_directory = False
+            if not is_directory:
+                message = f"Library collection '{name}' path must be a directory, got '{absolute.as_posix()}'\n"
+                errors.extend(message.encode("utf-8"))
+                collection_failed = True
+                continue
+        except (OSError, ValueError):
+            return None
+        seen[name] = path
+    return {"status": "covered", "exit_code": 1, "stdout": b"", "stderr": bytes(errors)} if errors else None
 
 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
@@ -277,6 +323,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     binary.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update(config["environment"])
+    argument_warning = b""
     if unsupported:
         result = None
         if arguments_probe is not None and case["mode"] == "check":
@@ -286,12 +333,40 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
             except ToolError as error:
                 return {**record, "status": "uncovered", "construct": "Probe_Failure",
                         "tool_failure": True, "detail": str(error)}
-        if result is None:
+            if result is not None and result["status"] == "covered":
+                for flag in case["flags"]:
+                    if not flag.lstrip("-").startswith("thread-count:") or flag.lstrip("-") == "thread-count:1":
+                        continue
+                    try:
+                        thread = argument_rejection(arguments_probe, [flag], env, config["timeouts"]["compile_seconds"])
+                    except ToolError as error:
+                        return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                                "tool_failure": True, "detail": str(error)}
+                    if thread is not None and thread["status"] == "warning":
+                        return {**record, "status": "uncovered", "construct": "Checking_Options",
+                                "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
+                if len(unsupported) > 1 and any(flag.lstrip("-").startswith("collection:") for flag in unsupported):
+                    return {**record, "status": "uncovered", "construct": "Checking_Options",
+                            "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
+            if (result is None and all(flag.lstrip("-").startswith("collection:") for flag in unsupported)
+                    and all("\n" not in flag and "\x00" not in flag for flag in case["flags"])
+                    and len("\n".join(case["flags"]).encode("utf-8")) < 32768):
+                environment_root = env.get("ODIN_ROOT", "")
+                if (not environment_root or environment_root[-1] not in "/\\") and (
+                        Path(environment_root).is_dir() if environment_root else library.is_dir()):
+                    result = collection_rejection(case["flags"], source)
+        if result is not None and result["status"] == "warning":
+            argument_warning = result["stderr"]
+            bits, limit, string_options, unsupported = checking_options(
+                case["flags"], target_os, target_arch, source, thread_warning_proven=True)
+            result = None
+        if result is None and unsupported:
             return {**record, "status": "uncovered", "construct": "Checking_Options",
                     "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
-        binary.write_bytes(HEADER.pack(3, 0, 0, 0, 0, 0, 0, 0) +
-                           struct.pack("<iI", result["exit_code"], 0) + result["stderr"])
-    else:
+        if result is not None:
+            binary.write_bytes(HEADER.pack(3, 0, 0, 0, 0, 0, 0, 0) +
+                               struct.pack("<iI", result["exit_code"], 0) + result["stderr"])
+    if not unsupported:
         env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
                    THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
                    THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
@@ -317,6 +392,10 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
         except ToolError as error:
             return {**record, "status": "uncovered", "construct": "Probe_Failure",
                     "tool_failure": True, "detail": str(error)}
+        if argument_warning:
+            (output / "records" / f"{case['id']}-argument-warning.bin").write_bytes(argument_warning)
+            if result["status"] == "covered":
+                result["stderr"] = argument_warning + result["stderr"]
     if result["status"] != "covered":
         return {**record, **result}
     kind = "build_arguments" if case["mode"] == "run" else "check_arguments"

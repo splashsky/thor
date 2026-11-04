@@ -170,7 +170,10 @@ writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
 group and individual vet flags, warning promotion, recognized positive
 decimal, hexadecimal and decimal-exponent error limits, no-RTTI, and recognized
-integer-division modes to graph loading and semantic checking. It also passes
+integer-division modes to graph loading and semantic checking. It prefixes
+authenticated thread-count warnings to any completed source diagnostic stream.
+Collection rejections are published only after argument parsing and a bounded
+filesystem proof; ambiguous paths and I/O failures remain uncovered. It also passes
 explicit normal, filename, and none
 source-location modes to the program entry; it does not invent the exact
 reference path mapping needed for normal or filename file/directory values.

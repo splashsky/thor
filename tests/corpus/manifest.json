@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3compose_collection_repeated",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-collection:foo=.", "-collection:foo=.", "-collection:foo=."],
+      "diagnostic_contains": "Library collection 'foo' already exists"
+    },
+    {
+      "id": "m3compose_thread_warning_parse",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_parse_suppresses_held",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:0", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "m3expr_exhaustive_enum_return_error",
       "category": "expression_rejection",
       "path": "cases/m3expr_exhaustive_enum_return_error",

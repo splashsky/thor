@@ -2445,3 +2445,16 @@ comparison remains 0/4 with the previous checker tool failure
 (`artifacts\corpus\20261104T105830Z-24b40a84`). The opt-in retest
 (`build\m3compose-imaginary-coverage`) has zero probe failures and all four
 now reach the foreign-block first stop; this is not semantic completion.
+
+The command probe now retains authenticated nonpositive thread-count warnings
+ahead of completed source findings. The development adapter also proves narrow
+collection directory and duplicate failures before publishing their CLI
+diagnostics; it leaves unproved filesystem and mixed-option cases uncovered.
+After a failed collection option the reference treats another collection flag
+as previously set. The six-case option retest in
+`build\m3compose-options-coverage3` reports four exact covered matches and two
+foreign-block stops, with no tool failures. The new warning/parse and repeated
+collection cases pass the reference (2/2,
+`artifacts\corpus\20261104T110609Z-f7287080`); the distinct production
+comparison passes three of four cases and differs for the repeated collection
+(`artifacts\corpus\20261104T110617Z-d5d900f7`).

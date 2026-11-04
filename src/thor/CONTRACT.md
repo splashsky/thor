@@ -88,8 +88,9 @@ is provided by `diagnostic`.
   A missing or invalid root is a tool failure, never an inferred path.
 - The opt-in retained-coverage argument test runs the same argument parser and
   rejection renderer without loading source or invoking a checker. It reports
-  only explicit argument rejections, not unknown arguments, warnings, allocation
-  failures, or successful parsing. Arguments and output are call-borrowed; the
+  explicit argument rejections and authenticated thread-count warnings, not
+  unknown arguments, allocation failures, or other successful parsing.
+  Warnings are carried before later source diagnostics. Arguments and output are call-borrowed; the
   bounded output buffer must hold all diagnostics. Overflow fails the test
   rather than publishing a truncated result. The test does not alter the
   command's production argument handling.

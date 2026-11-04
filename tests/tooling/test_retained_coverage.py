@@ -25,6 +25,12 @@ class RetainedCoverageTests(unittest.TestCase):
             self.assertEqual(result["stderr"], b"Previous flag set: 'vet'\n")
             Completed.stdout = b"0"
             self.assertIsNone(retained_coverage.argument_rejection(Path("probe"), ["-bedrock"], {}, 1))
+            Completed.stdout = b"2thread warning\n"
+            self.assertEqual(retained_coverage.argument_rejection(Path("probe"), ["-thread-count:0"], {}, 1),
+                             {"status": "warning", "stderr": b"thread warning\n"})
+            Completed.stdout = b"2"
+            with self.assertRaises(ToolError):
+                retained_coverage.argument_rejection(Path("probe"), ["-thread-count:0"], {}, 1)
             Completed.stdout = b"1"
             with self.assertRaises(ToolError):
                 retained_coverage.argument_rejection(Path("probe"), ["-vet"], {}, 1)
@@ -58,6 +64,13 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(unsupported, ["-target:linux_amd64"])
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-style", "--vet-style"])
         self.assertEqual(unsupported, ["--vet-style"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-thread-count:0"])
+        self.assertEqual(unsupported, ["-thread-count:0"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-thread-count:0"], thread_warning_proven=True)
+        self.assertEqual(unsupported, [])
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-thread-count:0", "-bedrock"], thread_warning_proven=True)
+        self.assertEqual(unsupported, ["-bedrock"])
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
@@ -118,6 +131,21 @@ class RetainedCoverageTests(unittest.TestCase):
         _, _, _, unsupported = retained_coverage.checking_options(flags, source=source)
         self.assertEqual(unsupported, flags[1:])
 
+    def test_collection_rejections_require_proven_paths(self):
+        source = retained_coverage.ROOT / "tests" / "corpus" / "cases" / "review_thread_flags"
+        result = retained_coverage.collection_rejection(["-collection:foo=.", "-collection:foo=."], source)
+        self.assertEqual(result["stderr"], b"Library collection 'foo' already exists with path '.'\n")
+        repeated = retained_coverage.collection_rejection(["-collection:foo=."] * 3, source)
+        self.assertEqual(repeated["stderr"], result["stderr"] + b"Previous flag set: 'collection'\n")
+        result = retained_coverage.collection_rejection(["-collection:foo=does_not_exist"], source)
+        expected = f"Library collection 'foo' path must be a directory, got '{(source / 'does_not_exist').as_posix()}'\n"
+        self.assertEqual(result["stderr"], expected.encode())
+        self.assertIsNone(retained_coverage.collection_rejection(["-collection:base=."], source))
+        self.assertIsNone(retained_coverage.collection_rejection(["-collection:system=."], source))
+        self.assertIsNone(retained_coverage.collection_rejection([r"-collection:foo=..\..\..\.."], source))
+        with patch.object(Path, "stat", side_effect=PermissionError()):
+            self.assertIsNone(retained_coverage.collection_rejection(["-collection:foo=."], source))
+
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])
@@ -147,3 +175,16 @@ class RetainedCoverageTests(unittest.TestCase):
         reference["error"] = "timeout"
         with self.assertRaises(ToolError):
             retained_coverage.compare_diagnostics(candidate, reference, Path("source"), Path("output"))
+
+    def test_warning_mixed_with_argument_error_stays_uncovered(self):
+        case = {"id": "test", "path": "cases/review_thread_flags", "mode": "check",
+                "flags": ["-thread-count:0", "-vet", "--vet"]}
+        results = [{"status": "covered", "exit_code": 1, "stdout": b"", "stderr": b"duplicate"},
+                   {"status": "warning", "stderr": b"warning"}]
+        with patch.object(retained_coverage, "argument_rejection", side_effect=results):
+            result = retained_coverage.evaluate(
+                case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                output=retained_coverage.ROOT / "build", config={"environment": {}, "timeouts": {"compile_seconds": 1}},
+                kinds=["File"], target_os="windows", target_arch="amd64", arguments_probe=Path("arguments"))
+        self.assertEqual((result["status"], result["construct"], result["tool_failure"]),
+                         ("uncovered", "Checking_Options", False))

@@ -31,7 +31,16 @@ retained_options_exit :: proc(data: rawptr, code: int) {
 retained_options_rejection :: proc(args: []string, output: ^Retained_Options_Output) -> (rejected, ok: bool) {
 	parsed, error := parse_arguments(args)
 	defer destroy_arguments(&parsed)
-	if error == .None || error == .Extra_Arguments || error == .Missing_Command ||
+	if error == .None {
+		if parsed.thread_warning {
+			console := platform.Console{output, retained_options_write, retained_options_exit}
+			write_error(console, "thread-count expected a positive non-zero number, got ")
+			write_error(console, parsed.thread_value)
+			write_error(console, "\n")
+		}
+		return false, !output.overflow
+	}
+	if error == .Extra_Arguments || error == .Missing_Command ||
 	   error == .Missing_Path || error == .Unknown_Command {
 		return false, true
 	}
@@ -54,6 +63,10 @@ retained_options_rejection_reports_only_argument_errors :: proc(t: ^testing.T) {
 	output = {}
 	rejected, ok = retained_options_rejection([]string{"thor", "check", "input", "-bedrock"}, &output)
 	testing.expect(t, !rejected && ok && output.count == 0)
+	output = {}
+	rejected, ok = retained_options_rejection([]string{"thor", "check", "input", "-thread-count:0"}, &output)
+	testing.expect(t, !rejected && ok)
+	testing.expect_value(t, string(output.bytes[:output.count]), "thread-count expected a positive non-zero number, got 0\n")
 }
 
 when #config(THOR_M3_COVERAGE, false) {
@@ -77,6 +90,9 @@ when #config(THOR_M3_COVERAGE, false) {
 		console := platform.default_console()
 		if rejected {
 			console.write(console.data, .Stdout, []u8{'1'})
+			console.write(console.data, .Stdout, output.bytes[:output.count])
+		} else if output.count > 0 {
+			console.write(console.data, .Stdout, []u8{'2'})
 			console.write(console.data, .Stdout, output.bytes[:output.count])
 		} else {
 			console.write(console.data, .Stdout, []u8{'0'})
