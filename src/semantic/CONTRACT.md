@@ -2256,6 +2256,9 @@ Explicitly typed composites also fail closed with a nonzero retention owner:
 the type-expression resolver does not record written type-name dependencies.
 The caller supplies contextual type hints and is responsible for dependencies
 from their written declaration or type expression.
+Positional slice composites with scalar basic elements use the same element
+checks and produce a runtime slice operand when any element is nonconstant;
+empty and wholly constant slices remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 

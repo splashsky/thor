@@ -75,3 +75,61 @@ retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, found, 4)
 }
+
+// Reference: m3expr_slice_runtime.
+@(test)
+retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
+	text := "package p\nf :: proc(x: int) {\n _ = []int{1,x}\n value: []int = {(x),1}\n _ = value\n _ = []int{1,2}\n _ = []int{}\n _ = []int{x,true}\n}\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	scope, _ := semantic.artifact_scope(artifact, pkg, .Block)
+	description := default_check_description()
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+	int_symbol, _ := semantic.lookup_name(artifact, scope, "int")
+	integer, _ := semantic.symbol_type(artifact, int_symbol)
+	slice, _ := semantic.artifact_slice(artifact, integer)
+	x, _ := semantic.artifact_symbol(artifact, "x", scope, .Variable, integer, false, {})
+	if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, x, .Value), semantic.Error.None) {return}
+	view, _ := source.view(bundle.snapshot)
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
+		description = description, scratch = context.allocator,
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+	}
+	found := 0
+	for node, i in nodes {
+		if node.kind != .Composite_Expression {continue}
+		spelling := view.text[int(node.span.start):int(node.span.end)]
+		input.node, input.expected_type = syntax.Node_ID(i + 1), 0
+		if spelling == "{(x),1}" {input.expected_type = slice}
+		report: semantic.Uncovered_Report
+		result, error := semantic.check_retained_expression(input, &report)
+		switch spelling {
+		case "[]int{1,x}", "{(x),1}":
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
+			equal, equal_error := semantic.types_equal(artifact, result.type, slice)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+			testing.expect_value(t, result.provenance, syntax.Node_Ref{input.node, node.span})
+		case "[]int{1,2}", "[]int{}", "[]int{x,true}":
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		case: continue
+		}
+		found += 1
+	}
+	testing.expect_value(t, found, 5)
+}

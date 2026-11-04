@@ -78,7 +78,10 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if info.kind == .Struct {
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}
-	if info.kind != .Array || info.count == 0 {return retained_expr_uncovered(input, report)}
+	is_array := info.kind == .Array
+	if !is_array && info.kind != .Slice || is_array && info.count == 0 {
+		return retained_expr_uncovered(input, report)
+	}
 	supported, support_error := retained_composite_basic(data.artifact, info.elem_a)
 	if support_error != .None {return {}, support_error}
 	if !supported {return retained_expr_uncovered(input, report)}
@@ -93,8 +96,8 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
 	}
-	short := count > 0 && count < info.count
-	if count != info.count && (!short || input.diagnostics == nil ||
+	short := is_array && count > 0 && count < info.count
+	if is_array && count != info.count && (!short || input.diagnostics == nil ||
 	   count > u64(max(int)) || info.count > u64(max(i64))) {
 		return retained_expr_uncovered(input, report)
 	}
