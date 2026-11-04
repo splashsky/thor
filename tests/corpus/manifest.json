@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_optional_proc",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_optional_proc",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "4751894865279053643\n8011173698886564944\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_optional_proc_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_optional_proc_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "4751894865279053643\n8011173698886564944\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_typeid_field_metadata",
       "category": "type_checking",
       "path": "cases/m3_typeid_field_metadata",

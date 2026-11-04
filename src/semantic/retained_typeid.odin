@@ -241,7 +241,6 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 		return retained_typeid_append(buffer, " }")
 	case .Proc:
 		if !info.retained_proc {return .Uncovered_Construct}
-		if info.retained_proc_optional {return .Uncovered_Construct}
 		convention, convention_ok := conv_canonical(data, info.conv_off, info.conv_len)
 		if !convention_ok {return .Dangling_Reference}
 		if error := retained_typeid_append(buffer, "proc"); error != .None {return error}
@@ -257,6 +256,9 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 		}
 		if info.retained_proc_diverging {
 			if error := retained_typeid_append(buffer, "!"); error != .None {return error}
+		}
+		if info.retained_proc_optional {
+			if error := retained_typeid_append(buffer, "#optional_ok"); error != .None {return error}
 		}
 		return .None
 	case .Tuple:
