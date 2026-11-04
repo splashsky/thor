@@ -14,27 +14,38 @@ from common import ToolError
 
 class RetainedCoverageTests(unittest.TestCase):
     def test_checking_options_preserve_limits_and_fail_closed(self):
-        bits, limit, unsupported = retained_coverage.checking_options(
+        bits, limit, _, unsupported = retained_coverage.checking_options(
             ["-json-errors", "-no-entry-point", "-vet", "-warnings-as-errors", "-max-error-count:2"])
         self.assertEqual((bits[:4], limit, unsupported), ("1011", "2", []))
-        bits, _, unsupported = retained_coverage.checking_options(
+        bits, _, _, unsupported = retained_coverage.checking_options(
             ["--no-entry-point", "-vet-unused", "--vet-style", "-vet-cast"])
         self.assertEqual(unsupported, [])
         self.assertEqual(bits[0], "1")
         for name in ("unused-variables", "unused-imports", "style", "cast"):
             self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index(name)], "1")
         self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index("shadowing")], "0")
-        _, _, unsupported = retained_coverage.checking_options(["-target:linux_amd64"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-target:linux_amd64"])
         self.assertEqual(unsupported, ["-target:linux_amd64"])
-        _, _, unsupported = retained_coverage.checking_options(["-vet-style", "--vet-style"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-vet-style", "--vet-style"])
         self.assertEqual(unsupported, ["--vet-style"])
-        _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
-        bits, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
+        bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
         self.assertEqual((bits[-5:], unsupported), ("10100", []))
-        _, _, unsupported = retained_coverage.checking_options(
+        _, _, _, unsupported = retained_coverage.checking_options(
             ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"])
         self.assertEqual(unsupported, ["-integer-division-by-zero:zero"])
+
+    def test_string_options_preserve_values_and_reject_unproven_flags(self):
+        _, _, data, unsupported = retained_coverage.checking_options(
+            ["-define:X=a=b", "-custom-attribute:first,second", "--define:Y=é"])
+        self.assertEqual(unsupported, [])
+        self.assertEqual(data, b"D\x01\x00\x00\x00X\x03\x00\x00\x00a=b"
+                               b"A\x05\x00\x00\x00firstA\x06\x00\x00\x00second"
+                               b"D\x01\x00\x00\x00Y\x02\x00\x00\x00\xc3\xa9")
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-define:X=one", "-define:X=two", "-define:1=bad", "-custom-attribute:1bad"])
+        self.assertEqual(unsupported, ["-define:X=two", "-define:1=bad", "-custom-attribute:1bad"])
 
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"

@@ -31,7 +31,7 @@ VET_INDIVIDUAL = {f"-vet-{name}": (name,) for name in VET_FLAGS
 DIVISION_MODES = ("trap", "zero", "self", "all-bits")
 
 
-def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
+def checking_options(flags: list[str]) -> tuple[str, str, bytes, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
@@ -39,6 +39,8 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
     enabled = set()
     vet = set()
     division = None
+    definitions = set()
+    string_options = bytearray()
     for flag in flags:
         word = flag[1:] if flag.startswith("--") else flag
         if word in seen:
@@ -54,6 +56,30 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
         if word in VET_GROUPS or word in VET_INDIVIDUAL:
             vet.update((VET_GROUPS | VET_INDIVIDUAL)[word])
             continue
+        if word.startswith("-define:"):
+            value = word[len("-define:"):]
+            if len(value) > 1 and value[0] == '"' and value[-1] == '"':
+                value = value[1:-1]
+            name, equal, value = value.partition("=")
+            if (equal and value and name != "_" and
+                    re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) and name not in definitions):
+                name_bytes, value_bytes = name.encode("utf-8"), value.encode("utf-8")
+                if b"\x00" not in value_bytes and max(len(name_bytes), len(value_bytes)) <= 2**32 - 1:
+                    definitions.add(name)
+                    string_options += (b"D" + struct.pack("<I", len(name_bytes)) + name_bytes +
+                                       struct.pack("<I", len(value_bytes)) + value_bytes)
+                    continue
+        if word.startswith("-custom-attribute:"):
+            value = word[len("-custom-attribute:"):]
+            if len(value) > 1 and value[0] == '"' and value[-1] == '"':
+                value = value[1:-1]
+            names = [name.strip(" \t\r\n") for name in value.split(",")]
+            names = [name for name in names if name]
+            if names and all(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in names):
+                for name in names:
+                    data = name.encode("utf-8")
+                    string_options += b"A" + struct.pack("<I", len(data)) + data
+                continue
         division_prefix = "-integer-division-by-zero:"
         if word.startswith(division_prefix) and division is None:
             mode = word[len(division_prefix):].lower()
@@ -72,7 +98,7 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
     bits += "1" if "-no-rtti" in enabled else "0"
     bits += "".join("1" if mode == division else "0" for mode in DIVISION_MODES)
-    return bits, limit, unsupported
+    return bits, limit, bytes(string_options), unsupported
 
 
 def syntax_kinds() -> list[str]:
@@ -135,7 +161,7 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
     record = {"id": case["id"]}
-    bits, limit, unsupported = checking_options(case["flags"])
+    bits, limit, string_options, unsupported = checking_options(case["flags"])
     if unsupported:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
                 "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
@@ -150,6 +176,12 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
                THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
                THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
+    if string_options:
+        options_file = output / "records" / f"{case['id']}-options.bin"
+        options_file.write_bytes(string_options)
+        env["THOR_M3_STRING_OPTIONS"] = str(options_file)
+    else:
+        env.pop("THOR_M3_STRING_OPTIONS", None)
     try:
         completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
                                    timeout=config["timeouts"]["compile_seconds"], check=False)

@@ -1623,6 +1623,72 @@ graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool
 	return options, true
 }
 
+@(private="package", require_results)
+graph_retained_option_string :: proc(data: []u8, offset: ^int) -> (string, bool) {
+	if offset^ < 0 || offset^ > len(data) || len(data) - offset^ < 4 {return "", false}
+	size := u32(data[offset^]) | u32(data[offset^ + 1]) << 8 |
+	        u32(data[offset^ + 2]) << 16 | u32(data[offset^ + 3]) << 24
+	offset^ += 4
+	if u64(size) > u64(len(data) - offset^) || size == 0 {return "", false}
+	value := string(data[offset^:offset^ + int(size)])
+	offset^ += int(size)
+	return value, true
+}
+
+@(private="package", require_results)
+graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semantic.Definition, attributes: ^[dynamic]string) -> bool {
+	offset := 0
+	for offset < len(data) {
+		kind := data[offset]
+		offset += 1
+		name, ok := graph_retained_option_string(data, &offset)
+		if !ok {return false}
+		switch kind {
+		case 'D':
+			value, valid := graph_retained_option_string(data, &offset)
+			if !valid {return false}
+			for item in definitions^ {
+				if item.name == name {return false}
+			}
+			if append(definitions, semantic.Definition{name, value}) != 1 {return false}
+		case 'A':
+			if append(attributes, name) != 1 {return false}
+		case:
+			return false
+		}
+	}
+	return true
+}
+
+@(private="package", require_results)
+graph_retained_read_options :: proc(files: platform.File_System, path: string, allocator: mem.Allocator) -> ([]u8, int, bool) {
+	size := 256
+	for {
+		data := make([]u8, size, allocator)
+		if len(data) != size {return nil, 0, false}
+		count, error := files.read_file(path, data)
+		if error == .None {return data, count, true}
+		delete(data, allocator)
+		if error != .Too_Large || size > max(int) / 2 {return nil, 0, false}
+		size *= 2
+	}
+}
+
+@(test)
+graph_retained_string_options_preserve_values :: proc(t: ^testing.T) {
+	data := []u8{'D', 1, 0, 0, 0, 'X', 3, 0, 0, 0, 'a', '=', 'b', 'A', 1, 0, 0, 0, 'Y'}
+	definitions: [dynamic]semantic.Definition
+	attributes: [dynamic]string
+	defer delete(definitions)
+	defer delete(attributes)
+	if !testing.expect(t, graph_retained_string_options(data, &definitions, &attributes)) {return}
+	testing.expect_value(t, definitions[0].name, "X")
+	testing.expect_value(t, definitions[0].value, "a=b")
+	testing.expect_value(t, attributes[0], "Y")
+	bad := []u8{'A', 2, 0, 0, 0, 'X'}
+	testing.expect(t, !graph_retained_string_options(bad, &definitions, &attributes))
+}
+
 @(test)
 graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
@@ -1647,7 +1713,7 @@ graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -1658,12 +1724,21 @@ when #config(THOR_M3_COVERAGE, false) {
 		option_size, option_error := environment.read("THOR_M3_OPTIONS", option_storage[:])
 		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
 		json_size, json_error := environment.read("THOR_M3_JSON_ERRORS", json_storage[:])
+		string_size, string_error := environment.read("THOR_M3_STRING_OPTIONS", string_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
 		config := Build_Config{string(os_storage[:os_size]), string(arch_storage[:arch_size])}
 		description, description_ok := check_description_for_config(config)
 		if !testing.expect(t, description_ok) {return}
+		definitions: [dynamic]semantic.Definition
+		attributes: [dynamic]string
+		string_data: []u8
+		defer {
+			delete(definitions)
+			delete(attributes)
+			if string_data != nil {delete(string_data)}
+		}
 		graph := graph_create(platform.default_file_system(), context.allocator)
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
@@ -1672,6 +1747,20 @@ when #config(THOR_M3_COVERAGE, false) {
 			if !testing.expect(t, options_ok) {return}
 			graph.options = options
 			graph.warnings_as_errors = options.warnings_as_errors
+		}
+		if string_error == .None {
+			if !testing.expect(t, string_size > 0) {return}
+			string_count: int
+			read_ok: bool
+			string_data, string_count, read_ok = graph_retained_read_options(
+				platform.default_file_system(), string(string_storage[:string_size]), context.allocator,
+			)
+			if !testing.expect(t, read_ok && graph_retained_string_options(string_data[:string_count], &definitions, &attributes)) {return}
+			graph.options.definitions = definitions[:]
+			graph.options.custom_attributes = attributes[:]
+			graph.options.custom_attributes_present = len(attributes) > 0
+		} else if !testing.expect(t, string_error == .Not_Found) {
+			return
 		}
 		if limit_error == .None {
 			if !testing.expect(t, limit_size > 0) {return}

@@ -155,7 +155,14 @@ The development harness carries no-entry, strict-style, the supported `-vet`
 group and individual vet flags, warning promotion, and positive error-limit
 settings, no-RTTI, and recognized integer-division modes to graph loading and
 semantic checking. Duplicate or unsupported checking flags are recorded as
-uncovered configuration rather than ignored.
+uncovered configuration rather than ignored. The harness also transports
+conservatively validated definition names and custom-attribute names with
+length-prefixed UTF-8 bytes in a per-case file under `build`; definition values
+are preserved verbatim after command-line outer-quote handling. The development
+probe borrows the decoded names and values from that file's owned buffer while
+loading and checking the graph, and releases it after use. Unsupported flag
+spellings and duplicate definitions remain uncovered; malformed or unreadable
+option files fail as tool errors.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding
