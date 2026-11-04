@@ -118,6 +118,34 @@ retained_missing_implicit_enum :: proc(input: Retained_Check_Input, report: ^Unc
 }
 
 @(private="package")
+retained_implicit_bit_set_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node, name: syntax.Node, spelling: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	type_name, rendered := render_member_type(checker.artifact, input.expected_type, input.description, scratch)
+	if !rendered {return retained_expr_uncovered(input, report)}
+	if len(spelling) > max(int) - len(type_name) - 128 {return {}, .Too_Large}
+	message := make([]u8, len(type_name) + 32, scratch)
+	note := make([]u8, len(spelling) + 48, scratch)
+	if message == nil || note == nil {return {}, .Allocation_Failed}
+	at := copy(message, "Cannot convert enum value to '")
+	at += copy(message[at:], type_name)
+	at += copy(message[at:], "'")
+	next := copy(note, "\tSuggestion: Did you mean '{ .")
+	next += copy(note[next:], spelling)
+	next += copy(note[next:], " }'?")
+	notes := [1]string{string(note[:next])}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = name.span, message = string(message[:at]), notes = notes[:],
+	})
+	if error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -181,6 +209,16 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 	if base_error != .None {return {}, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
+	if info.kind == .Bit_Set && info.retained_bit_set && !info.retained_bit_set_range {
+		identity, identity_error := type_identity(data.artifact, input.expected_type)
+		if identity_error != .None {return {}, identity_error}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if identity == base && retained_type_proven(artifact, input.expected_type, &path, 0) {
+			return retained_implicit_bit_set_error(input, report, node, name, spelling)
+		}
+	}
 	if info.kind == .Union {
 		return retained_implicit_union_selector(input, report, node, base, info, spelling)
 	}

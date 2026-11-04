@@ -6,7 +6,8 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_implicit_enum_unknown and m3expr_implicit_enum_unknown_wrapped.
+// Reference: m3expr_implicit_enum_unknown, m3expr_implicit_enum_unknown_wrapped,
+// m3expr_implicit_bit_set_diagnostic and m3expr_implicit_bit_set_diagnostic_wrapped.
 @(test)
 retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
 	for wrapped in ([2]bool{false, true}) {
@@ -69,6 +70,23 @@ retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
 			if testing.expect_value(t, len(messages[0].notes), 2) {
 				testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean?")
 				testing.expect_value(t, messages[0].notes[1], "\t\tApple")
+			}
+		}
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		set, set_error := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
+		if !testing.expect_value(t, set_error, Error.None) {return}
+		sink.message_count, sink.note_count, sink.text_count = 0, 0, 0
+		input.diagnostics, input.expected_type = &sink, set
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Cannot convert enum value to 'bit_set[E]'")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 6} if wrapped else source.Span{1, 1, 5})
+			if testing.expect_value(t, len(messages[0].notes), 1) {
+				testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean '{ .Appl }'?")
 			}
 		}
 		input.diagnostics = nil

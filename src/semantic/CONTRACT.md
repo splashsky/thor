@@ -2756,6 +2756,10 @@ a retention owner, the resolved enumerator is recorded as a reference dependency
 at the selector's span.
 An implicit selector without a hint records the reference diagnostic at the
 written name, or fails closed if the sink is absent. An implicit selector
+hinted by a proven non-distinct enum-based bit set records the reference's
+enum-to-set error and composite-literal suggestion, regardless of member lookup.
+Distinct bit sets follow their own nominal type rules.
+An implicit selector
 hinted by a non-distinct typed basic type records the reference
 invalid-type diagnostic at the written name, without accepting it as a value;
 a missing sink fails closed and recording failures propagate. A selected enum

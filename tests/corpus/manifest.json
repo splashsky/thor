@@ -276,6 +276,24 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_implicit_bit_set_diagnostic",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_bit_set_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert enum value to 'bit_set[E]'"
+    },
+    {
+      "id": "m3expr_implicit_bit_set_diagnostic_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_bit_set_diagnostic_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert enum value to 'bit_set[E]'"
+    },
+    {
       "id": "m3expr_bit_set_constant_out_of_bounds",
       "category": "expression_rejection",
       "path": "cases/m3expr_bit_set_constant_out_of_bounds",
