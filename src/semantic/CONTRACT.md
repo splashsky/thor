@@ -5986,9 +5986,10 @@ incomplete and uncovered.
 
 The package-private `retained_generic_group(input, report)` checks procedure
 group membership for an authenticated constant declaration initializer, not an
-ordinary expression. It records `SEM063` findings in source order only when every
-active entry is proven invalid; a valid or unresolved member, unsupported entry, or
-an independently diagnosed expression leaves the group uncovered. Name entries
+ordinary expression. It records `SEM063` findings in source order for proven
+invalid entries and publishes proven valid procedure siblings in source order;
+an unresolved member, unsupported entry, independently diagnosed expression,
+or unproven overload set leaves the group uncovered. Name entries
 use the ordinary checked operand and lookup contracts without a diagnostic sink,
 so speculative member checks cannot publish partial findings. Declaration
 attributes must be proven valid before membership errors can be published;
@@ -5999,10 +6000,12 @@ group are transparent. A proven procedure-group member is rejected as an
 identifier, rather than flattened. Invalid binary, call, index, and slice entries are
 classified without evaluating their operands. A proven constant Boolean `where` condition is evaluated
 before its member: false omits the entry, and true checks the underlying member.
-An all-omitted group and unproven conditions remain uncovered. This operation
-does not construct an overload set,
-select a candidate, or prove a procedure body. It borrows inputs for the call,
+An all-omitted group and unproven conditions remain uncovered. A recovered
+group excludes the invalid entries and is available to later call checking.
+This operation does not select a candidate or prove a procedure body. It borrows inputs for the call,
 allocates temporary findings from `input.scratch`, and requires a diagnostic
 sink for covered errors.
 If the sink cannot hold all findings, the operation returns `.Exhausted`
 without appending any of them.
+If the diagnostic budget stops recording, any newly published group is rolled
+back; diagnostics already recorded retain their normal budget semantics.

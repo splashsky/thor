@@ -67611,6 +67611,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_group_nested_siblings",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_nested_siblings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got identifier",
+      "diagnostic_position": {"offset": 105, "line": 5, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_nested_rejection",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_nested_rejection",

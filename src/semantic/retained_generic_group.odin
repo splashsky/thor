@@ -203,7 +203,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		operand.provenance = {input.node, node.span}
 		return operand, .None
 	}
-	if len(members) != 0 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	sink := input.diagnostics
 	if sink.message_count < 0 || sink.message_count > len(sink.messages) ||
 	   sink.label_count < 0 || sink.label_count > len(sink.labels) ||
@@ -217,10 +217,28 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		if !retained_diagnostic_fits(&remaining, message.code) ||
 		   !retained_diagnostic_fits(&remaining, message.message) {return {}, .Exhausted}
 	}
+	operand := Retained_Operand{mode = .Invalid}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	group_start := len(artifact.group_members)
+	if len(members) != 0 {
+		declared, declare_error := retained_generic_group_declare(input, members[:])
+		if declare_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+		if declare_error != .None {return {}, declare_error}
+		operand = declared
+	}
 	for finding in findings {
 		if diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
 			code = "SEM063", severity = .Error, primary = finding.span, message = finding.message,
-		}); diagnostic_error != .None {return {}, diagnostic_error}
+		}); diagnostic_error != .None {
+			if len(members) != 0 {
+				resize(&artifact.group_members, group_start)
+				_ = artifact_assign_symbol_kind(checker.artifact, input.retention_owner, .Constant)
+			}
+			return {}, diagnostic_error
+		}
 	}
-	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	operand.provenance = {input.node, node.span}
+	return operand, .None
 }
