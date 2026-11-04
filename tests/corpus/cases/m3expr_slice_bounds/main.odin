@@ -1,5 +1,8 @@
 package main
 
+limit :: 5
+one :: 1
+
 main :: proc() {
 	array: [3]int
 	slice: []int
@@ -7,5 +10,7 @@ main :: proc() {
 	second := array[4:1]
 	third := slice[2:1]
 	fourth := "xyz"[5:4]
-	_, _, _, _ = first, second, third, fourth
+	fifth := array[limit:one]
+	sixth := array[(limit):(one)]
+	_, _, _, _, _, _ = first, second, third, fourth, fifth, sixth
 }

@@ -1977,9 +1977,10 @@ slice bounds select the corresponding endpoint. Negative or out-of-range index
 findings are copied to the diagnostic sink, but remain uncovered because the
 reference's error-recovery operand can cause additional enclosing findings.
 For constant strings and addressable fixed arrays (including pointers), known
-nonnegative integer-literal slice bounds beyond the inclusive length record
-each reference-shaped finding in source order. The bounds are clamped to that
-length before checking order; reversed constant integer-literal bounds also
+nonnegative integer slice bounds beyond the inclusive length record each
+reference-shaped finding in source order when the bound can be rendered by
+the expression renderer. The bounds are clamped to that length before checking
+order; reversed known integer bounds also
 record the order finding, including for runtime slices and strings with unknown
 length. These findings remain uncovered because surrounding error recovery can
 produce further diagnostics. Multiple findings are rolled back if recording

@@ -6,26 +6,15 @@ import "../syntax"
 @(private="package")
 retained_slice_bounds_errors :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, lower, upper: syntax.Node_ID, bounds: [2]u64, length: u64) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-	nodes: [2]syntax.Node
-	for id, i in ([2]syntax.Node_ID{lower, upper}) {
-		if id == 0 {continue}
-		part, error := syntax.node(input.tree, id)
-		if error != .None {return {}, .Invalid_Value}
-		if part.kind != .Literal_Expression || u64(part.tokens.end) != u64(part.tokens.start) + 1 {
-			return retained_expr_uncovered(input, report)
-		}
-		token, token_error := syntax.token(input.tree, part.tokens.start)
-		if token_error != .None || token.span != part.span {return {}, .Invalid_Value}
-		if token.kind != .Integer {return retained_expr_uncovered(input, report)}
-		nodes[i] = part
-	}
 	before := input.diagnostics^
 	for bound, i in bounds {
 		if bound <= length {continue}
 		id := lower if i == 0 else upper
-		if id == 0 {return {}, .Invalid_Value}
-		part := nodes[i]
+		if id == 0 {input.diagnostics^ = before; return {}, .Invalid_Value}
+		part, part_error := syntax.node(input.tree, id)
+		if part_error != .None {input.diagnostics^ = before; return {}, .Invalid_Value}
 		if part.span.end < part.span.start || part.span.end - part.span.start > u64(max(int) - 128) {
+			input.diagnostics^ = before
 			return {}, .Invalid_Value
 		}
 		buffer := make([]u8, max(1, int(part.span.end - part.span.start)), input.scratch)
