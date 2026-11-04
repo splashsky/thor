@@ -862,6 +862,8 @@ unary or parenthesized expressions: a supplied scope does not prove that all
 selected package `when` declarations have been collected. Name-dependent
 statements remain uncovered. The entry does not publish checked-body or
 lowering evidence.
+Deferred blocks containing one bare return and otherwise only empty statements
+report the return-in-defer error; other deferred blocks remain uncovered.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result

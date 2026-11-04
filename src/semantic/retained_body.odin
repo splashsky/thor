@@ -131,6 +131,9 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 			if child_error != .None || child == 0 {return .Invalid_Value}
 			deferred, deferred_error := syntax.node(input.tree, child)
 			if deferred_error != .None {return .Invalid_Value}
+			if deferred.kind == .Block_Statement {
+				return retained_body_deferred_return(input, report, operator, child)
+			}
 			if deferred.kind != .Expression_Statement && deferred.kind != .Local_Declaration {
 				return retained_uncovered_node(input, report)
 			}
@@ -150,6 +153,40 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 	case:
 		return retained_uncovered_node(input, report)
 	}
+}
+
+@(private="package", require_results)
+retained_body_deferred_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operator, block: syntax.Node_ID) -> Error {
+	operator_node, node_error := syntax.node(input.tree, operator)
+	if node_error != .None || operator_node.kind != .Operator ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return .Invalid_Value}
+	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if token_error != .None || token.kind != .Kw_Defer {return .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, block)
+	if next_error != .None || next != 0 {return .Invalid_Value}
+	current, child_error := syntax.first_child(input.tree, block)
+	if child_error != .None {return .Invalid_Value}
+	return_statement := syntax.Node_ID(0)
+	for current != 0 {
+		node, error := syntax.node(input.tree, current)
+		if error != .None {return .Invalid_Value}
+		if node.kind == .Return_Statement && return_statement == 0 {
+			return_operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || return_operator == 0 {return .Invalid_Value}
+			value, value_error := syntax.next_sibling(input.tree, return_operator)
+			if value_error != .None {return .Invalid_Value}
+			if value != 0 {return retained_uncovered_node(input, report)}
+			return_statement = current
+		} else if node.kind != .Empty_Statement {
+			return retained_uncovered_node(input, report)
+		}
+		current, child_error = syntax.next_sibling(input.tree, current)
+		if child_error != .None {return .Invalid_Value}
+	}
+	if return_statement == 0 {return retained_uncovered_node(input, report)}
+	nested := input
+	nested.node = return_statement
+	return retained_body_check_diagnostic_statement(nested, report)
 }
 
 @(private="package", require_results)

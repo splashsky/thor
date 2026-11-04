@@ -3499,9 +3499,11 @@ contains only empty statements or expression statements recording errors, or
 nested no-effect blocks.
 Nested blocks may contain only such switches, empty statements, expression
 errors, diagnostic-only defers, diagnostic-only `if` statements, and further
-nested blocks. A defer is covered
-only when its direct child is an expression statement or a declaration and
-checking it records a new error. An `if` is covered only when its condition is
+nested blocks. A defer is covered only when its direct child is an expression
+statement or a declaration and checking it records a new error, or when its
+block contains exactly one bare return and otherwise only empty statements.
+The latter reports the error at the return without evaluating expressions.
+An `if` is covered only when its condition is
 a literal, its body contains no nonempty statements, it has no `else`, and
 checking it records a new error. Successful defers and conditionals, nested
 returns and other statements fail closed. Other signatures and policies

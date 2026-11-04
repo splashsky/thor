@@ -26,6 +26,12 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {{defer x := _}}\n", "You cannot defer a declaration", .None},
 		{"package p\nmain :: proc() {defer 1}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {defer _ = 1}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {return}}\n", "'return' cannot be used within a defer statement", .None},
+		{"package p\nmain :: proc() {defer {; return;}}\n", "'return' cannot be used within a defer statement", .None},
+		{"package p\nmain :: proc() {defer {return missing()}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {return; _ = 1}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {1; return}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {return; return}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer {}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{if 1 {}}}\n", "Non-boolean condition in 'if' statement", .None},
 		{"package p\nmain :: proc() {if 1 {_ = 1}}\n", "", .Uncovered_Construct},
@@ -35,6 +41,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {switch {case:}; return}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {switch {case: {if 1 {}}}}\n", "Non-boolean condition in 'if' statement", .None},
+		{"package p\nmain :: proc() {switch {case: {defer {return}}}}\n", "'return' cannot be used within a defer statement", .None},
 		{"package p\nmain :: proc() {switch {case: {{_ = 1}}}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: {return}}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", .Uncovered_Construct},
@@ -98,6 +105,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
 		if example.text == shadow_source {testing.expect_value(t, sink.message_count, 0)}
+		if example.text == "package p\nmain :: proc() {defer {return; _ = 1}}\n" ||
+		   example.text == "package p\nmain :: proc() {defer {1; return}}\n" ||
+		   example.text == "package p\nmain :: proc() {defer {return; return}}\n" {
+			testing.expect_value(t, sink.message_count, 0)
+		}
 		if example.text == "package p\nmain :: proc() {return 1, 2}\n" {
 			testing.expect_value(t, report.node_counts[int(syntax.Kind.Return_Statement)], u64(1))
 			for node in nodes {
@@ -118,6 +130,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 				} else if (example.message == "Non-boolean condition in 'if' statement" ||
 				           example.message == "No return values expected") && node.kind == .Literal_Expression {
 					testing.expect_value(t, messages[0].primary, node.span)
+					break
+				} else if example.message == "'return' cannot be used within a defer statement" &&
+				          node.kind == .Return_Statement {
+					testing.expect_value(t, messages[0].primary.start, node.span.start)
+					testing.expect_value(t, messages[0].primary.end, node.span.start)
 					break
 				} else if (example.message == "Expression is not used: '1'" ||
 				           example.message == "Expression is not used: '(1)'" ||
