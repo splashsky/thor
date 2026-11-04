@@ -5318,7 +5318,10 @@ introduce no binding; blank branch labels report the ordinary blank-value
 diagnostic without lookup. A label used as an expression reports at the
 identifier and yields an invalid operand. The attached statement remains checked. When a resolved target is inside a
 defer, the branch records the reference's labeled-defer diagnostic at the
-label. A labeled branch followed by a statement reports unreachable code
+label. Type-switch cases participate in the same branch resolution: a break
+targets the switch, while a continue searches past it for an enclosing loop.
+Type switches may carry labels, and continuing to one reports the non-loop
+label diagnostic. A labeled branch followed by a statement reports unreachable code
 before its target diagnostics, including inside deferred blocks. A labeled break records
 the target and each exited loop or switch; a labeled continue records only
 exited inner loops or switches. This flow evidence also applies to an invalid

@@ -49,16 +49,12 @@ retained_resolve_branch_target :: proc(input: Retained_Check_Input, branch, cont
 			   (path_node.kind == .Block_Statement || path_node.kind == .Do_Body) {
 				targets_closed, termination_closed = true, true
 			}
-			if result.termination_target == 0 && !termination_closed && ancestor.kind == .Type_Switch_Statement {
-				result.uncovered_context = true
-				return result, .None
-			}
 			if (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
 			   (path_node.kind == .Block_Statement || path_node.kind == .Do_Body) {
 				if result.termination_target == 0 && !termination_closed {result.termination_target = parent}
 				if result.target == 0 && !targets_closed {result.target = parent}
 			}
-			if ancestor.kind == .Switch_Statement {
+			if ancestor.kind == .Switch_Statement || ancestor.kind == .Type_Switch_Statement {
 				if path_node.kind == .Switch_Body && case_body && !continuation {
 					if result.termination_target == 0 && !termination_closed {result.termination_target = parent}
 					if result.target == 0 && !targets_closed {result.target = parent}

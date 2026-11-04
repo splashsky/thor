@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_branch",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_branch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_type_switch_label_continue",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_type_switch_label_continue",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Label 'outer' can only be used with 'break'"
+    },
+    {
       "id": "m3stmt_return_bit_set_count",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_return_bit_set_count",

@@ -17,7 +17,7 @@ retained_stmt_labeled :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if next_error != .None || next != 0 || declaration_node_error != .None ||
 	   declaration_node.kind != .Label_Declaration || target_node_error != .None {return .Invalid_Value}
 	if target_node.kind != .For_Statement && target_node.kind != .Range_For_Statement &&
-	   target_node.kind != .Switch_Statement && target_node.kind != .If_Statement &&
+	   target_node.kind != .Switch_Statement && target_node.kind != .Type_Switch_Statement && target_node.kind != .If_Statement &&
 	   target_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
 	name, name_error := syntax.first_child(input.tree, declaration)
 	if name_error != .None || name == 0 {return .Invalid_Value}

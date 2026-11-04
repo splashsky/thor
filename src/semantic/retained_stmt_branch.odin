@@ -184,7 +184,7 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 			break
 		}
 		if ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement ||
-		   ancestor.kind == .Switch_Statement {
+		   ancestor.kind == .Switch_Statement || ancestor.kind == .Type_Switch_Statement {
 			if flow_error := retained_flow_break(input, parent); flow_error != .None {return flow_error}
 		}
 		parent = ancestor.parent
