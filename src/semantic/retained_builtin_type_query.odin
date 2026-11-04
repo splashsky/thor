@@ -6,6 +6,8 @@ import "../syntax"
 @(private="package")
 retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
 	return id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enumerated_Array) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Union) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned) ||
@@ -23,6 +25,8 @@ retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
 retained_builtin_type_query_name :: proc "contextless" (id: Builtin_ID) -> string {
 	#partial switch Builtin_Kind(id) {
 	case .Intrinsic_Type_Is_Array: return "type_is_array"
+	case .Intrinsic_Type_Is_Enumerated_Array: return "type_is_enumerated_array"
+	case .Intrinsic_Type_Is_Union: return "type_is_union"
 	case .Intrinsic_Type_Struct_Field_Count: return "type_struct_field_count"
 	case .Intrinsic_Type_Is_Internally_Pointer_Like: return "type_is_internally_pointer_like"
 	case .Intrinsic_Type_Is_Unsigned: return "type_is_unsigned"
@@ -113,6 +117,10 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	#partial switch Builtin_Kind(id) {
 	case .Intrinsic_Type_Is_Array:
 		value = info.kind == .Array
+	case .Intrinsic_Type_Is_Enumerated_Array:
+		value = info.kind == .Enumerated_Array
+	case .Intrinsic_Type_Is_Union:
+		value = info.kind == .Union
 	case .Intrinsic_Type_Is_Proc:
 		value = info.kind == .Proc
 	case .Intrinsic_Type_Is_Comparable:

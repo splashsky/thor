@@ -11,6 +11,10 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 		{.Intrinsic_Type_Is_Array, "array", true},
 		{.Intrinsic_Type_Is_Array, "slice", false},
 		{.Intrinsic_Type_Is_Array, "enum_array", false},
+		{.Intrinsic_Type_Is_Enumerated_Array, "enum_array", true},
+		{.Intrinsic_Type_Is_Enumerated_Array, "array", false},
+		{.Intrinsic_Type_Is_Union, "union", true},
+		{.Intrinsic_Type_Is_Union, "integer", false},
 		{.Intrinsic_Type_Is_Integer, "integer", true},
 		{.Intrinsic_Type_Is_Integer, "unsigned_enum", false},
 		{.Intrinsic_Type_Is_Unsigned, "unsigned_enum", true},
@@ -70,6 +74,11 @@ retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
 			if example.domain == "record_slice" {field_type, _ = artifact_slice(f.artifact, integer)}
 			_, _ = artifact_symbol(f.artifact, "field", members, .Variable, field_type, false, {})
 			type, _ = retained_struct_type(f.artifact, members)
+		case "union":
+			members, _ := artifact_scope(f.artifact, 0, .Block)
+			_, _ = artifact_symbol(f.artifact, "", members, .Variable, integer, false, {})
+			base, _ := retained_union_type(f.artifact, members)
+			type, _ = artifact_distinct(f.artifact, base)
 		case "procedure":
 			params, _ := artifact_scope(f.artifact, 0, .Block)
 			results, _ := artifact_scope(f.artifact, 0, .Block)

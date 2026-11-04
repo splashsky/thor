@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_type_shape_predicates",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_shape_predicates",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_type_shape_predicates_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_shape_predicates_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_cycle_frequency_target",
       "category": "call_checking",
       "path": "cases/m3builtin_cycle_frequency_target",
