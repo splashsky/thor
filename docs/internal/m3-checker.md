@@ -502,6 +502,10 @@ identifier callees, producing tuples for multiple fields or elements. Empty
 aggregates remain uncovered. The package-private checked-callee entry can also
 dispatch after expression checking proves the callee and records the
 legacy-alias finding; conservative direct calls still fail closed.
+`soa_zip` covers uniquely named slice operands, including inferred structs and
+matching contextual SOA slices with reordered names. Positional or mixed
+arguments, duplicate or blank names, nonslice operands and other diagnostics
+remain uncovered.
 `soa_unzip` returns ordered slice tuples for represented SOA slices with at
 least two fields; other forms and diagnostics remain uncovered.
 `byte_swap` covers basic scalar integer, boolean and floating operands,
