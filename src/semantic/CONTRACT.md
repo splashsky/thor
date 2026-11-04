@@ -895,6 +895,7 @@ artifact state.
 `retained_initialize_universe` installs basic type entities, the untyped
 boolean constants and nil, target OS/architecture/endian string constants and
 their distinct, named integer-backed enum constants and members,
+the default calling-convention constant and its named byte-backed enum,
 the entry-point and RTTI-policy booleans, and the unqualified builtin procedure entities
 into one empty universe scope of a writable checker artifact. The target must be
 a valid explicit description; `ODIN_NO_ENTRY_POINT` and `ODIN_NO_RTTI` come

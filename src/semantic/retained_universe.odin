@@ -103,6 +103,14 @@ RETAINED_TARGET_ENDIAN_FIELDS :: [?]Retained_Target_Enum_Field{
 }
 
 @(private="package")
+RETAINED_CALLING_CONVENTION_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Invalid", ""}, {"Odin", ""}, {"Contextless", ""}, {"CDecl", ""},
+	{"Std_Call", ""}, {"Fast_Call", ""}, {"None", ""}, {"Naked", ""},
+	{"_", ""}, {"Win64", ""}, {"SysV", ""}, {"PreserveNone", ""},
+	{"PreserveMost", ""}, {"PreserveAll", ""},
+}
+
+@(private="package")
 RETAINED_BUILD_MODE_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Executable", "Executable"}, {"Dynamic", "Dynamic"}, {"Static", "Static"},
 	{"Object", "Object"}, {"Assembly", "Assembly"}, {"LLVM_IR", "LLVM_IR"},
@@ -187,7 +195,7 @@ retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: 
 		text := render_i64(i64(i) + start, digits[:])
 		if len(text) == 0 {return 0, 0, .Too_Large}
 		value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
-		_, add_error := retained_enum_add(data.artifact, enum_type, named, field.name, value, false, {}, description, data.allocator)
+		_, add_error := retained_enum_add_synthetic(data.artifact, enum_type, named, field.name, value, {}, description, data.allocator)
 		if add_error != .None {return 0, 0, add_error}
 	}
 	if finish_error := retained_enum_finish(data.artifact, enum_type); finish_error != .None {return 0, 0, finish_error}
@@ -518,6 +526,17 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if target_error != .None {return target_error}
 	target_error = retained_universe_target_enum(data, description, "Odin_Endian_Type", "ODIN_ENDIAN", endian, endian_fields[:])
 	if target_error != .None {return target_error}
+	convention_names, convention_names_error := artifact_scope(data.artifact, 0, .Block)
+	if convention_names_error != .None {return convention_names_error}
+	convention_fields := RETAINED_CALLING_CONVENTION_FIELDS
+	convention_type, _, convention_error := retained_universe_named_enum(
+		data, description, convention_names, "Odin_Calling_Convention", convention_fields[:], 0, .U8,
+	)
+	if convention_error != .None {return convention_error}
+	convention_value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1"}, {}, {}, {}}}
+	if convention_error = retained_universe_constant(data, "ODIN_DEFAULT_CALLING_CONVENTION", convention_type, convention_value); convention_error != .None {
+		return convention_error
+	}
 	if metadata.build_mode != .Unknown {
 		fields := RETAINED_BUILD_MODE_FIELDS
 		build_error := retained_universe_target_enum(data, description, "Odin_Build_Mode_Type", "ODIN_BUILD_MODE", build_mode, fields[:])

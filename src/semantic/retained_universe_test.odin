@@ -585,11 +585,12 @@ retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {
 	pkg, _ := artifact_scope(artifact, universe, .Package)
 	file, _ := artifact_scope(artifact, pkg, .File)
 	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
-	types: [3]Type_ID
+	types: [4]Type_ID
 	for example, i in ([?]struct {name, field, other_field, number, type_name: string}{
 		{"ODIN_OS", "Windows", "Linux", "1", "Odin_OS_Type"},
 		{"ODIN_ARCH", "amd64", "arm64", "1", "Odin_Arch_Type"},
 		{"ODIN_ENDIAN", "Little", "Big", "0", "Odin_Endian_Type"},
+		{"ODIN_DEFAULT_CALLING_CONVENTION", "Odin", "CDecl", "1", "Odin_Calling_Convention"},
 	}) {
 		symbol, lookup_error := lookup_name(artifact, file, example.name)
 		if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -617,6 +618,21 @@ retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {
 			delete(rendered)
 		}
 	}
+	convention, _ := retained_enum_underlying((^Artifact_Data)(artifact), types[3])
+	data := (^Artifact_Data)(artifact)
+	members := 0
+	blank_found := false
+	for entry in data.enum_values {
+		if entry.owner != convention {continue}
+		members += 1
+		symbol := data.symbols[int(entry.symbol) - 1]
+		if pool_text(data, symbol.name_off, symbol.name_len) == "_" {
+			blank_found = true
+			value := data.constants[int(entry.value) - 1]
+			testing.expect_value(t, pool_text(data, value.text_off, value.text_len), "8")
+		}
+	}
+	testing.expect(t, members == 14 && blank_found)
 	for left in 0..<len(types) {
 		for right in left + 1..<len(types) {
 			equal, equal_error := types_equal(artifact, types[left], types[right])
