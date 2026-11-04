@@ -165,6 +165,45 @@ retained_universe_identity_requires_injected_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, absent_error, Error.Unresolved)
 }
 
+// Reference: m3decl_universe_integer_default and a minimum-OS object build.
+@(test)
+retained_universe_integer_requires_injected_values :: proc(t: ^testing.T) {
+	for known in ([?]bool{false, true}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {minimum_os_version = 1}), Error.Invalid_Value)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {compile_timestamp = 1}), Error.Invalid_Value)
+		metadata := Retained_Universe_Metadata{}
+		if known {
+			metadata.minimum_os_known, metadata.minimum_os_version = true, 140201
+			metadata.compile_timestamp_known, metadata.compile_timestamp = true, min(i64)
+		}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		for example in ([?]struct {name, expected: string}{
+			{"ODIN_MINIMUM_OS_VERSION", "140201"},
+			{"ODIN_COMPILE_TIMESTAMP", "-9223372036854775808"},
+		}) {
+			symbol, lookup_error := lookup_name(artifact, universe, example.name)
+			if !known {
+				testing.expect_value(t, lookup_error, Error.Unresolved)
+				continue
+			}
+			if !testing.expect_value(t, lookup_error, Error.None) {return}
+			operand, operand_error := retained_universe_operand(checker, symbol)
+			if !testing.expect_value(t, operand_error, Error.None) {return}
+			basic, basic_error := retained_basic_info(artifact, operand.type)
+			testing.expect(t, basic_error == .None && basic.untyped == .Integer && operand.mode == .Constant)
+			value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+			testing.expect(t, value.kind == .Integer && value.components[0].text == example.expected)
+		}
+	}
+}
+
 // Reference: m3decl_bedrock_default and m3decl_bedrock_flag.
 @(test)
 retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {

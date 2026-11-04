@@ -123,6 +123,16 @@ retained_universe_constant :: proc(data: ^Retained_Checker_Data, name: string, t
 }
 
 @(private="package", require_results)
+retained_universe_integer :: proc(data: ^Retained_Checker_Data, name: string, value: i64) -> Error {
+	type, type_error := retained_untyped_basic(data.artifact, .Integer)
+	if type_error != .None {return type_error}
+	digits: [32]u8
+	text := render_i64(value, digits[:])
+	if len(text) == 0 {return .Too_Large}
+	return retained_universe_constant(data, name, type, {kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}})
+}
+
+@(private="package", require_results)
 retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field) -> (Type_ID, Symbol_ID, Error) {
 	members, scope_error := artifact_scope(data.artifact, 0, .Block)
 	if scope_error != .None {return 0, 0, scope_error}
@@ -264,6 +274,10 @@ Retained_Universe_Metadata :: struct {
 	strings: []Retained_Universe_String_Value,
 	sanitizer_known: bool,
 	sanitizer_mask: u32,
+	minimum_os_known: bool,
+	minimum_os_version: i64,
+	compile_timestamp_known: bool,
+	compile_timestamp: i64,
 }
 
 @(require_results)
@@ -273,6 +287,8 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	   !metadata.nil_allocator_known && metadata.nil_allocator ||
 	   !metadata.panic_allocator_known && metadata.panic_allocator ||
 	   !metadata.sanitizer_known && metadata.sanitizer_mask != 0 ||
+	   !metadata.minimum_os_known && metadata.minimum_os_version != 0 ||
+	   !metadata.compile_timestamp_known && metadata.compile_timestamp != 0 ||
 	   metadata.sanitizer_mask > 7 {return .Invalid_Value}
 	build_mode := ""
 	switch metadata.build_mode {
@@ -347,6 +363,14 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	entry_error := retained_universe_constant(data, "ODIN_NO_ENTRY_POINT", bool_type, exact_bool(options.no_entry_point))
 	if entry_error != .None {return entry_error}
+	if metadata.minimum_os_known {
+		error := retained_universe_integer(data, "ODIN_MINIMUM_OS_VERSION", metadata.minimum_os_version)
+		if error != .None {return error}
+	}
+	if metadata.compile_timestamp_known {
+		error := retained_universe_integer(data, "ODIN_COMPILE_TIMESTAMP", metadata.compile_timestamp)
+		if error != .None {return error}
+	}
 	rtti_error := retained_universe_constant(data, "ODIN_NO_RTTI", bool_type, exact_bool(options.no_rtti))
 	if rtti_error != .None {return rtti_error}
 	if metadata.bedrock_known {

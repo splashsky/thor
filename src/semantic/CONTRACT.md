@@ -677,6 +677,13 @@ microarchitecture and version hash. Each has a distinct
 empty value; invalid or duplicate names are rejected before mutation. Omitted
 names remain unbound. Values are untyped strings copied into checker-owned
 storage; the input slice and its bytes are borrowed for the call only.
+`minimum_os_known` and `compile_timestamp_known` independently inject
+`minimum_os_version` and `compile_timestamp` as exact untyped signed
+integers. The former is the selected reference's encoded minimum OS version;
+the latter is its compile timestamp in nanoseconds since the Unix epoch.
+Each value is supplied by the caller for the selected invocation, not read
+from the host. Unknown values install no binding and must be zero; supplied
+values accept the full signed 64-bit range and are copied into checker storage.
 When `sanitizer_known` is true, `sanitizer_mask` supplies the exact selected
 invocation's sanitizer bits: address 1, memory 2 and thread 4. Values outside
 0..7, or a nonzero mask without known evidence, are rejected before mutation.
