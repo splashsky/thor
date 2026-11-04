@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_assert_arity_operand",
+      "category": "checker_directives",
+      "path": "cases/m3expr_assert_arity_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 3",
+      "diagnostic_position": {"offset": 45, "line": 4, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_config_nonconstant_default",
       "category": "checker_directives",
       "path": "cases/m3decl_config_nonconstant_default",

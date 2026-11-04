@@ -2043,8 +2043,10 @@ expression checker's exact-value, allocation and diagnostic lifetimes.
 
 Call dispatch routes a direct `#config` directive by its parsed name to
 `retained_decl_config`, including when whitespace follows `#`. For `#config`
-`#defined`, and `#assert`, it diagnoses incorrect argument counts at the call before
-checking arguments; a missing sink fails closed. Correct-arity `#defined`
+`#defined`, and `#assert`, it diagnoses incorrect argument counts at the call.
+For `#assert`, the first argument is checked before the arity diagnostic when
+present; uncovered checking or unproven error recovery fails closed. A missing
+sink fails closed. Correct-arity `#defined`
 remains uncovered without complete scope and definition-usage evidence.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
