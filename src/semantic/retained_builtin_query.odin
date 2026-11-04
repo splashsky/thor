@@ -319,6 +319,9 @@ retained_builtin_length :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		if info_error != .None {return {}, info_error}
 	}
 	is_len := id == Builtin_ID(Builtin_Kind.Len)
+	if info.kind == .Enum && operand.mode == .Type {
+		return retained_builtin_enum_length(input, id, report, node, underlying, info)
+	}
 	if info.kind == .Array || info.kind == .SIMD ||
 	   info.kind == .Enumerated_Array && is_len ||
 	   info.kind == .Fixed_Dynamic_Array && !is_len ||

@@ -305,6 +305,39 @@ retained_builtin_length_handles_utf16_runtime_and_indirection :: proc(t: ^testin
 					testing.expect_value(t, result.mode, Addressing_Mode.Constant)
 					testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, example.want)
 				}
+
+				// Reference: m3builtin_length_enum.
+				@(test)
+				retained_builtin_length_handles_enum_types :: proc(t: ^testing.T) {
+					f: Retained_Builtin_Test
+					defer retained_builtin_test_destroy(&f)
+					if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+					input := retained_builtin_test_input(&f)
+					node, _ := syntax.node(f.tree, input.node)
+					data := (^Retained_Checker_Data)(f.checker)
+					for example in ([2]struct {kind: target.Basic_Kind, low, high, cap: string}{
+						{.I8, "-3", "4", "8"}, {.U64, "0", "18446744073709551615", "18446744073709551616"},
+					}) {
+						base, _ := retained_typed_basic(f.artifact, example.kind)
+						members, _ := artifact_scope(f.artifact, 0, .Block)
+						enumeration, _ := retained_enum_type(f.artifact, members, base, input.description)
+						_, _ = retained_enum_add(f.artifact, enumeration, 0, "A", exact_test_int(example.low), false, {}, input.description, context.allocator)
+						_, _ = retained_enum_add(f.artifact, enumeration, 0, "_", exact_test_int(example.low), false, {}, input.description, context.allocator)
+						_, _ = retained_enum_add(f.artifact, enumeration, 0, "B", exact_test_int(example.high), false, {}, input.description, context.allocator)
+						_, _ = retained_enum_add(f.artifact, enumeration, 0, "C", exact_test_int(example.high), false, {}, input.description, context.allocator)
+						_ = retained_enum_finish(f.artifact, enumeration)
+						named, _ := artifact_distinct(f.artifact, enumeration)
+						for kind in ([2]Builtin_Kind{.Len, .Cap}) {
+							report: Uncovered_Report
+							result, error := retained_builtin_length(input, Builtin_ID(kind), &report, node, {mode = .Type, type = named})
+							if testing.expect_value(t, error, Error.None) {
+								want := "3" if kind == .Len else example.cap
+								testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+								testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, want)
+							}
+						}
+					}
+				}
 			}
 			for example in ([?]struct {kind: Builtin_Kind, type: Type_ID}{
 				{.Len, fixed_dynamic}, {.Len, soa_slice}, {.Len, soa_dynamic}, {.Cap, soa_dynamic},

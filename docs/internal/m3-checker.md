@@ -628,6 +628,8 @@ Lengths and capacities of SIMD vectors and fixed SOA forms, sparse or ordinary
 enumerated-array lengths, and fixed-capacity dynamic-array capacities fold to
 constants. Fixed-capacity dynamic-array and SOA-slice lengths and dynamic SOA
 lengths and capacities are runtime values.
+Lengths and capacities of complete nonempty enum types count named members and
+compute the inclusive exact value range, respectively.
 Library-source frequency sampling for `base:runtime` and `core:fmt` found
 234 `len`, 163 `size_of`, 30 `align_of`, and 14 `cap` calls. After builtin
 call routing was integrated, the `core:fmt` graph probe visited 27 packages

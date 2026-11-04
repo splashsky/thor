@@ -1351,6 +1351,9 @@ through one pointer, are untyped integer constants; SIMD and fixed SOA
 lengths and capacities, enumerated-array lengths, and fixed-capacity dynamic
 array capacities are likewise untyped integer constants. Constant string lengths
 count UTF-8 bytes or UTF-16 code units through the exact-value representation.
+Length of a complete nonempty enum type counts named members, including
+duplicate values; its capacity is the inclusive minimum-to-maximum value
+range, computed exactly even when the result exceeds 64 bits.
 Length of a slice, string, fixed-capacity dynamic array or SOA slice and
 length or capacity of a dynamic array, SOA dynamic array or map
 produce runtime values, with an `int` or `uint` contextual hint when supplied
