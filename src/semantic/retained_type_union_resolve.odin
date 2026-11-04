@@ -3,6 +3,35 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
+retained_union_early_no_nil :: proc(input: Retained_Check_Input, tags, variant: syntax.Node_ID) -> (bool, Error) {
+	if tags == 0 {return false, .None}
+	if variant != 0 {
+		next, next_error := syntax.next_sibling(input.tree, variant)
+		if next_error != .None {return false, .Invalid_Value}
+		if next != 0 {return false, .None}
+	}
+	tag, error := syntax.first_child(input.tree, tags)
+	if error != .None {return false, .Invalid_Value}
+	no_nil, aligned := false, false
+	for tag != 0 {
+		spelling, has_argument, tag_error := retained_aggregate_tag_name(input, tag)
+		if tag_error != .None {return false, tag_error}
+		switch spelling {
+		case "no_nil":
+			if no_nil || has_argument {return false, .None}
+			no_nil = true
+		case "align":
+			if aligned || !has_argument {return false, .None}
+			aligned = true
+		case: return false, .None
+		}
+		tag, error = syntax.next_sibling(input.tree, tag)
+		if error != .None {return false, .Invalid_Value}
+	}
+	return no_nil, .None
+}
+
+@(private="package", require_results)
 retained_union_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (Nil_Policy, u64, syntax.Node_ID, Error) {
 	tag, error := syntax.first_child(input.tree, tags)
 	if error != .None {return .Invalid, 0, 0, .Invalid_Value}

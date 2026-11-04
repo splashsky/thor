@@ -274,7 +274,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				if frame.nil_policy == .No_Nil && count_variants((^Artifact_Data)(data.artifact), frame.members) < 2 {
+				if frame.nil_policy == .No_Nil && !frame.invalid_union_nil && count_variants((^Artifact_Data)(data.artifact), frame.members) < 2 {
 					operator, operator_error := syntax.first_child(input.tree, frame.node)
 					if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
 					diagnostic_error := retained_union_no_nil_diagnostic(input, frame.node, operator, false, report)
@@ -880,15 +880,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			alignment: u64
 			align_argument: syntax.Node_ID
 			invalid_aggregate := false
+			tags: syntax.Node_ID
 			if fields_node.kind == .Aggregate_Tag_List {
-				before := 0
-				if input.diagnostics != nil {before = input.diagnostics.message_count}
-				policy, align, argument, tag_error := retained_union_tags(input, fields, report)
-				if tag_error != .None {return 0, tag_error}
-				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
-				nil_policy = policy
-				alignment = align
-				align_argument = argument
+				tags = fields
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
 				if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
 				fields_node, fields_node_error = syntax.node(input.tree, fields)
@@ -902,11 +896,25 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			next, next_error := syntax.next_sibling(input.tree, fields)
 			variant, variant_error := syntax.first_child(input.tree, fields)
 			if next_error != .None || next != 0 || variant_error != .None {return 0, .Invalid_Value}
+			early_nil, early_error := retained_union_early_no_nil(input, tags, variant)
+			if early_error != .None {return 0, early_error}
+			if early_nil {
+				diagnostic_error := retained_union_no_nil_diagnostic(input, current, operator, variant == 0, report)
+				if diagnostic_error != .None {return 0, diagnostic_error}
+			}
+			if tags != 0 {
+				before := 0
+				if input.diagnostics != nil {before = input.diagnostics.message_count}
+				policy, align, argument, tag_error := retained_union_tags(input, tags, report)
+				if tag_error != .None {return 0, tag_error}
+				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
+				nil_policy, alignment, align_argument = policy, align, argument
+			}
 			members, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 			if scope_error != .None {return 0, scope_error}
 			if variant == 0 {
 				invalid_nil := nil_policy == .No_Nil
-				if invalid_nil {
+				if invalid_nil && !early_nil {
 					diagnostic_error := retained_union_no_nil_diagnostic(input, current, operator, true, report)
 					if diagnostic_error != .None {return 0, diagnostic_error}
 				}
@@ -928,7 +936,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy, alignment = alignment, invalid_aggregate = invalid_aggregate})
+			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy, alignment = alignment, invalid_aggregate = invalid_aggregate, invalid_union_nil = early_nil})
 			current = variant
 		case .Struct_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)

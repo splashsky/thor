@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_union_no_nil_invalid_alignment",
+      "category": "type_rejection",
+      "path": "cases/m3_union_no_nil_invalid_alignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#align must be a power of 2, got 3"
+    },
+    {
       "id": "m3_union_empty_alignment",
       "category": "type_rejection",
       "path": "cases/m3_union_empty_alignment",

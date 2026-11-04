@@ -78,6 +78,27 @@ retained_empty_no_nil_union_rejects_alignment :: proc(t: ^testing.T) {
 		testing.expect_value(t, messages[1].primary, source.Span{1, 20, 23})
 		testing.expect_value(t, messages[1].message, "An empty union cannot have a custom alignment")
 	}
+	bad_snapshot, bad_source_error := source.create_snapshot(1, "input.odin", "union #no_nil #align(3) {}", context.allocator)
+	if !testing.expect_value(t, bad_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&bad_snapshot)
+	bad_tree, bad_tree_error := syntax.create_tree(bad_snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, bad_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&bad_tree)
+	digits[0] = 3
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.tree, input.snapshot = bad_tree, bad_snapshot
+	_, bad_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, bad_error, Error.None)
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].message, "A union with #no_nil must have at least 2 variants")
+		testing.expect_value(t, messages[1].message, "#align must be a power of 2, got 3")
+	}
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = 1}
+	_, limit_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, limit_error, Error.Diagnostic_Limit)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "A union with #no_nil must have at least 2 variants")
+	}
 }
 
 @(test)

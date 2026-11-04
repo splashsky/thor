@@ -665,6 +665,8 @@ Integer alignment magnitudes of at least 2^28 report the reference oversized
 diagnostic with the full exact decimal value, including beyond signed 64 bits.
 An empty union with valid custom alignment reports the alignment argument and
 recovers an unproven, default-aligned union, after any empty `#no_nil` finding.
+For syntactically empty or single-variant `#no_nil` unions, the nil-policy
+finding precedes alignment-argument findings.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
