@@ -2192,6 +2192,10 @@ value owned by this checker. Inferred array or matrix counts instead use an
 untyped integer constant, as selected by deduction. Names are unique. The caller must establish that
 the binding set, types, converted constants and constraints are those selected
 for this declaration and instance; this field is not deduction or a cache key.
+For an already-bound polymorphic `$T/[]$E`, type resolution checks the slice
+specialization against the underlying bound type and preserves `$T`'s nominal
+identity. Unproven or mismatched bindings and other specialization shapes remain
+uncovered; this check does not diagnose generic argument mismatches.
 For an instance, the caller must evaluate its `where` clause before entering
 the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.

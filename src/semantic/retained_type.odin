@@ -528,7 +528,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			bound := input
 			bound.node = current
 			if len(input.polymorphic_bindings) == 0 {return 0, retained_uncovered_node(bound, report)}
-			name, name_span, name_error := retained_polymorphic_name(bound, current)
+			name, name_span, name_error := retained_generic_syntax_name(bound, current, true)
 			if name_error == .Uncovered_Construct {return 0, retained_uncovered_node(bound, report)}
 			if name_error != .None {return 0, name_error}
 			symbol, lookup_error := retained_lookup_checked(bound, name, report)
@@ -541,6 +541,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			span, span_error := symbol_span(data.artifact, symbol)
 			if span_error != .None {return 0, span_error}
 			if span != name_span {return 0, retained_uncovered_node(bound, report)}
+			matches, specialization_error := retained_type_specialized_slice(bound, current, operand.type, report)
+			if specialization_error != .None {return 0, specialization_error}
+			if !matches {return 0, retained_uncovered_node(bound, report)}
 			result = operand.type
 		case .Call_Expression, .Selector_Expression:
 			expression_input := input

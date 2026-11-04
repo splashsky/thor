@@ -391,6 +391,50 @@ retained_generic_private_specialization_preserves_identity :: proc(t: ^testing.T
 	}
 }
 
+// Reference: m3_type_specialized_slice_binding.
+@(test)
+retained_type_resolves_bound_specialized_slice :: proc(t: ^testing.T) {
+	text := "$T/[]$E"
+	tokens := [?]syntax.Token{
+		{kind = .Dollar, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+		{kind = .Divide, span = {1, 2, 3}}, {kind = .Open_Bracket, span = {1, 3, 4}},
+		{kind = .Close_Bracket, span = {1, 4, 5}}, {kind = .Dollar, span = {1, 5, 6}},
+		{kind = .Identifier, span = {1, 6, 7}}, {kind = .EOF, span = {1, 7, 7}},
+	}
+	nodes := [?]syntax.Node{
+		{.File, 0, {1, 0, 7}, {0, 8}}, {.Polymorphic_Type, 1, {1, 0, 7}, {0, 7}},
+		{.Operator, 2, {1, 0, 1}, {0, 1}}, {.Name, 2, {1, 1, 2}, {1, 2}},
+		{.Operator, 2, {1, 2, 3}, {2, 3}}, {.Slice_Type, 2, {1, 3, 7}, {3, 7}},
+		{.Type_Parameters, 6, {1, 3, 5}, {3, 5}}, {.Polymorphic_Type, 6, {1, 5, 7}, {5, 7}},
+		{.Operator, 8, {1, 5, 6}, {5, 6}}, {.Name, 8, {1, 6, 7}, {6, 7}},
+	}
+	fixture, ok := retained_generic_syntax_test_open(t, text, tokens[:], nodes[:])
+	if !ok {return}
+	defer retained_generic_syntax_test_close(&fixture)
+	integer, _ := retained_typed_basic(fixture.artifact, .Int)
+	other, _ := retained_typed_basic(fixture.artifact, .F32)
+	slice, _ := artifact_slice(fixture.artifact, integer)
+	named, _ := artifact_distinct(fixture.artifact, slice)
+	for element, index in ([2]Type_ID{integer, other}) {
+		input := retained_generic_syntax_test_input(fixture)
+		scope, _ := artifact_scope(fixture.artifact, input.scope, .Block)
+		t_value := Retained_Operand{mode = .Type, type = named}
+		e_value := Retained_Operand{mode = .Type, type = element}
+		testing.expect_value(t, retained_generic_bind(fixture.checker, scope, "T", t_value, {1, 1, 2}), Error.None)
+		testing.expect_value(t, retained_generic_bind(fixture.checker, scope, "E", e_value, {1, 6, 7}), Error.None)
+		bindings := [?]Retained_Polymorphic_Binding{{"T", t_value}, {"E", e_value}}
+		input.scope, input.node, input.polymorphic_bindings = scope, 2, bindings[:]
+		report: Uncovered_Report
+		resolved, error := retained_resolve_type(input, &report)
+		if index == 0 {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, resolved, named)
+		} else {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+		}
+	}
+}
+
 @(private="package")
 retained_generic_syntax_test_number :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Number, bool, Error) {
 	if len(output) == 0 {return {}, true, .Too_Small}
