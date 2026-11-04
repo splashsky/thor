@@ -2405,3 +2405,27 @@ two former imaginary probe failures and two new fixtures stop at
 `Literal_Expression`, nine assembly cases stop at their opaque regions,
 and five additional retry cases reach the foreign block. The reference's
 exact imaginary magnitude behavior remains a literal/checker obligation.
+
+The fresh 5,415-case full development run after that change produced
+653 covered matches, zero covered mismatches, and 4,762 uncovered cases,
+with zero tool failures. These are all the distinct first-stop categories
+(the report lists up to 15):
+
+| First stop | Instrumentation owner | Cases |
+|---|---|---:|
+| `Foreign_Block_Declaration` | decl | 4,735 |
+| `Checking_Options` | compose | 14 |
+| `Asm_Body_Region` | compose | 8 |
+| `Literal_Expression` | compose | 4 |
+| `Asm_Group` | compose | 1 |
+
+The report and raw records are in `build\m3compose-literal-all4`.
+The manifest SHA-256 is
+`3d6cd46784cc7c6fa3c5e31bcbafae6f217ec2e50980846f0b33233b6a2e98e6`;
+the graph and argument probe SHA-256 digests are
+`ec0dd8cc7282a57c81cf534f074d6baa669b503ca34bdb2f20c71b5972fbbc76` and
+`b0beeebe52eb3ecefbc986444e04077de13e895ecc13af53675c6f46d77035a1`.
+The reference remains `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+The 45-option subset remains 31 matches and 14 uncovered; the five parser
+cases all reach the foreign-block stop, not completed semantic diagnostics.
