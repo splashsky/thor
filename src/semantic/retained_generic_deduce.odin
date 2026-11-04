@@ -45,6 +45,11 @@ retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, p
 	if pattern_error != .None {return false, pattern_error}
 	info := data.types[int(pattern_id) - 1]
 	#partial switch info.kind {
+	case .Basic:
+		path: [65]Type_ID
+		if !retained_type_proven(data, pattern_id, &path, 0) ||
+		   !retained_type_proven(data, argument, &path, 0) {return false, .Uncovered_Construct}
+		return types_equal(artifact, pattern_id, argument)
 	case .Pointer, .Multi_Pointer, .Slice, .Map, .Array:
 		path: [65]Type_ID
 		if !retained_type_proven(data, argument, &path, 0) {return false, .Uncovered_Construct}

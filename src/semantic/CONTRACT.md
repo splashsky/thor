@@ -4998,7 +4998,8 @@ Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type
 variable, including within nested pointer, multipointer, slice, map, and
 concrete-count fixed-array patterns. Fixed-array count mismatches are recognized;
-symbolic count bindings are not represented.
+symbolic count bindings are not represented. Proven concrete basic leaves match
+only identical types, with any earlier trial bindings rolled back on mismatch.
 Variables are unique `Poly` handles and `inferred` has one slot per variable,
 initially zero or a proven type; the two slices must not overlap. Untyped values
 use their default type; a binding from an earlier argument remains fixed, and

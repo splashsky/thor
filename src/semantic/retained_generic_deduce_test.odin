@@ -112,3 +112,28 @@ retained_generic_deduction_checks_fixed_array_lengths :: proc(t: ^testing.T) {
 	testing.expect_value(t, matched, true)
 	testing.expect_value(t, inferred[0], integer)
 }
+
+// Reference: m3generics_deduce_concrete_leaf and m3generics_deduce_concrete_leaf_conflict.
+@(test)
+retained_generic_deduction_checks_concrete_leaves_atomically :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	variable, _ := artifact_poly(artifact, "K")
+	string_type, _ := retained_typed_basic(artifact, .String)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	short_integer, _ := retained_typed_basic(artifact, .I32)
+	pattern, _ := artifact_map(artifact, variable, integer)
+	actual, _ := artifact_map(artifact, string_type, integer)
+	mismatched, _ := artifact_map(artifact, string_type, short_integer)
+	variables := [?]Type_ID{variable}
+	inferred: [1]Type_ID
+	matched, infer_error := retained_deduce_polymorphic_argument(artifact, pattern, mismatched, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, false)
+	testing.expect_value(t, inferred[0], Type_ID(0))
+	matched, infer_error = retained_deduce_polymorphic_argument(artifact, pattern, actual, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	testing.expect_value(t, inferred[0], string_type)
+}

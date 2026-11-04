@@ -2056,6 +2056,40 @@
       "flags": []
     },
     {
+      "id": "m3generics_deduce_concrete_leaf",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_concrete_leaf",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_deduce_concrete_leaf_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_concrete_leaf_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_deduce_concrete_leaf_conflict",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_deduce_concrete_leaf_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter"
+     },
+     {
+      "id": "m3generics_deduce_concrete_leaf_conflict_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_deduce_concrete_leaf_conflict_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter"
+     },
+     {
       "id": "m3generics_deduce_array",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_deduce_array",
