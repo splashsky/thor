@@ -38,7 +38,7 @@ graph_collect_imports :: proc(graph: ^Package_Graph, checker: semantic.Retained_
 		unit := &graph.files[link.file_index].unit
 		if link.import_index < 0 || link.import_index >= len(unit.imports) {return count, .Invalid_Value}
 		imp := unit.imports[link.import_index]
-		name := imp.alias if imp.has_alias else graph.packages[link.package_index].name
+		name := imp.alias if imp.has_alias else search_last_segment(graph.packages[link.package_index].path)
 		span, span_ok := graph_import_span(unit, link.import_index)
 		if !span_ok {return count, .Invalid_Value}
 		_, error := semantic.collect_retained_import(checker, files[link.file_index], packages[link.package_index], name, span)

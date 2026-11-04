@@ -263,6 +263,9 @@ are not inferred by collection.
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and `when` statements are deferred rather than counted as uncovered.
+An attributed file import is also deferred but remains counted as uncovered
+for independent attribute validation; its attributes do not determine the
+import's file-local binding.
 The caller must separately bind every deferred import and select/check every
 deferred `when` after the unconditional graph declarations are registered.
 The operation does not validate those deferred items and is not proof of
@@ -298,7 +301,8 @@ persistent proof handle.
 
 The check matches names, source spans, scopes and private visibility, including
 supported attributed values, explicitly named foreign imports and supported
-foreign block members, as well as file-tag visibility defaults. It visits only justified literal/scope-independent
+foreign block members, attributed direct imports, and file-tag visibility
+defaults. Import attributes remain unchecked. It visits only justified literal/scope-independent
 `when` branches. It rejects missing or extra package/file symbols, duplicate
 file contexts, `using` edges, conditional imports and unsupported binding
 forms. Its `false, None` means evidence is insufficient, not that a program is

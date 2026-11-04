@@ -76,7 +76,8 @@ kinds, insufficient output, and invalid inputs. The bundle and output are
 borrowed only during the call.
 Resolved graph imports are bound to their target package scopes in the retained
 checker. Written aliases supply the name span; otherwise the import path supplies
-it. This composition borrows the graph and scope arrays for the call and does not
+it, and the target directory's final path component supplies the default name.
+This composition borrows the graph and scope arrays for the call and does not
 perform selector, unused-import, or compilation checks.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
@@ -87,7 +88,9 @@ For census only, it can advance past pending collection when all uncovered
 items have complete *pending bindings*: foreign blocks and explicitly named
 foreign libraries still retain their uncovered library, attribute and checking
 obligations, and file expressions still require checking. Deferred imports
-and conditional branches remain separate stages. Unsupported binding-producing
+and conditional branches remain separate stages. In census mode, attributed
+file imports also bind after graph path resolution; their attributes remain
+unchecked. Unsupported binding-producing
 items still stop the probe. No such deferral is compilation evidence.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,

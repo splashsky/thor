@@ -271,7 +271,8 @@ bindings across the graph, registers declarations and imports, selects
 file-level `when` branches, and resolves declarations in source order. The
 runtime is not trusted or excluded. It reports its stopping stage, source
 location, partial findings and uncovered counts, and always fails as a tool
-probe rather than authorizing compilation. File-attributed and nested imports, unresolved
+probe rather than authorizing compilation. Outside census mode, attributed imports stop it;
+nested imports, unresolved
 collection items, duplicate-name diagnostic ordering, package variables, and
 procedure declaration/body checking currently stop it uncovered. Intrinsics
 imports use their explicit virtual package scope; other unlinked virtual
@@ -431,7 +432,7 @@ procedure bodies are potential blockers, not observed failed body checks. The
 fmt and demo root packages contributed no pending-collection events and
 respectively have 112 and 97 syntactic procedure bodies. The fmt and demo
 graphs respectively contain three and four file-attributed imports, and no
-nested imports; the probe stops at the first file-attributed import without
+nested imports; this earlier probe stopped at the first file-attributed import without
 claiming its attributes were checked.
 The direct file-level source-procedure owner counts are 164 in runtime, 74 in
 fmt, and 37 in demo; bodies in inactive branches and nested literals do not
@@ -475,6 +476,20 @@ is at `base/runtime/core.odin:288:1`. Both other graphs stop at the attributed
 import in `core/unicode/utf8/utf8.odin:4:12`; they also include an uncovered
 foreign `when` and empty item in `core/sys/windows/user32.odin`. No census
 result proves complete scope or authorizes a diagnostic.
+
+After census-only binding of attributed imports, the same runtime graph still
+stops at its first `when`. The fmt and demo graphs now reach the binding-incomplete
+foreign import at `core/sys/windows/bluetooth.odin:4:1`. Their collection-event
+totals are 129 and 136 respectively; 175 and 200 graph-linked imports have
+been bound, and virtual imports have not yet been reached. The streams are
+in `build\m3-decl-attributed-census-*`. `@(require)` attributes and other
+import checks remain independent obligations.
+The attributed-import corpus case passed the reference and the focused
+retained-driver tests passed. A distinct candidate built from this branch
+failed the comparison because its production checker rejected the case;
+raw evidence is in `artifacts\corpus\20261104T050835Z-f654d8ff`. The reference
+reported `dev-2026-10-nightly:84bc3fc` with SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.

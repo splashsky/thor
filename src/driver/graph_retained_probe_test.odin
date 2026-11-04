@@ -393,9 +393,9 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						if entry.nested_imports == max(u64) {return result, .Too_Large}
 						entry.nested_imports += 1
 						if entry.first_nested_import.file == 0 {entry.first_nested_import = node.span}
+						if unsupported_import.file == 0 {unsupported_import = node.span}
+						continue
 					}
-					if unsupported_import.file == 0 {unsupported_import = node.span}
-					continue
 				}
 				if first_import.file == 0 {first_import = node.span}
 				direct_imports += 1
@@ -881,7 +881,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-census/b.odin":
 		text = "package p\n#assert(true)\n"
 	case "/retained-census-import/a.odin":
-		text = "package p\n@(private) import i \"base:intrinsics\"\n"
+		text = "package p\n@(require) import i \"base:intrinsics\"\n"
 	case "/retained-census-import/b.odin":
 		text = "package p\n#assert(true)\nmain :: proc() {}\n"
 	case "/retained-directive/a.odin":
@@ -1125,19 +1125,21 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
 			testing.expect_value(t, plain.first_kind, syntax.Kind.Expression_Statement)
 		case "/retained-census-import":
-			testing.expect_value(t, result.stage, Retained_Graph_Stage.Imports)
-			testing.expect_value(t, result.first_kind, syntax.Kind.Import_Declaration)
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, coverage[0].attributed_imports, u64(1))
 			testing.expect(t, coverage[0].first_attributed_import.file != 0)
 			testing.expect_value(t, coverage[0].nested_imports, u64(0))
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(1))
 			testing.expect_value(t, coverage[0].source_procedures, u64(1))
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
-			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
+			plain_sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
+			plain_report := semantic.Uncovered_Report{builtins = builtins[:]}
+			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
 			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Imports)
 			testing.expect(t, !plain.pending_collection_complete)
-			testing.expect_value(t, plain.first, result.first)
+			testing.expect_value(t, plain.first_kind, syntax.Kind.Import_Declaration)
 		case "/retained-directive":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Directives)
 			testing.expect_value(t, result.first_kind, syntax.Kind.Expression_Statement)

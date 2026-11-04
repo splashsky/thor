@@ -193,8 +193,10 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 					marked, error := retained_scope_mark_names(state, file, declaration, scope, private)
 					if error != .None || !marked {return false, error}
 				case .Import_Declaration:
-					if declaration != item || node.parent != 1 {return false, .None}
-					marked, error := retained_scope_mark_import(state, file, item)
+					item_node, item_node_error := syntax.node(file.tree, item)
+					if item_node_error != .None {return false, .Invalid_Value}
+					if item_node.parent != 1 {return false, .None}
+					marked, error := retained_scope_mark_import(state, file, declaration)
 					if error != .None || !marked {return false, error}
 				case .When_Statement:
 					if declaration != item {return false, .None}

@@ -44,12 +44,48 @@ graph_imports_retain_target_and_file_scope :: proc(t: ^testing.T) {
 
 @(test)
 graph_import_spans_use_written_alias_or_path :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nimport local \"core:fmt\"\nimport \"core:fmt\"\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\n@(require) import local \"core:fmt\"\n@(require) import \"core:fmt\"\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect_value(t, len(bundle.imports), 2) {return}
 	explicit, explicit_ok := graph_import_span(&bundle, 0)
 	implicit, implicit_ok := graph_import_span(&bundle, 1)
 	testing.expect(t, explicit_ok && implicit_ok)
-	testing.expect_value(t, explicit.start, u64(17))
+	testing.expect_value(t, explicit.start, u64(28))
 	testing.expect_value(t, implicit.start, bundle.imports[1].path_span.start)
+}
+
+@(test)
+graph_import_bindings_use_directory_and_file_scope :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\n@(require) import local \"core:fmt\"\n@(require) import \"core:fmt\"\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect_value(t, len(bundle.imports), 2) {return}
+	packages := [?]Graph_Package{{path = "/project", name = "p"}, {path = "/libs/core/fmt", name = "different"}}
+	graph_files := [?]Graph_File{{package_index = 0, unit = bundle}}
+	links := [?]Graph_Link{{1, 0, 0}, {1, 0, 1}}
+	graph := Package_Graph{packages = packages[:], package_count = len(packages), files = graph_files[:], file_count = len(graph_files), links = links[:], link_count = len(links)}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	target, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	sibling, _ := semantic.artifact_scope(artifact, pkg, .File)
+	package_scopes := [?]semantic.Scope_ID{pkg, target}
+	file_scopes := [?]semantic.Scope_ID{file}
+	count, collect_error := graph_collect_imports(&graph, checker, package_scopes[:], file_scopes[:])
+	if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, count, 2) {return}
+	for name in ([?]string{"local", "fmt"}) {
+		symbol, lookup_error := semantic.lookup_name(artifact, file, name)
+		if !testing.expect_value(t, lookup_error, semantic.Error.None) {continue}
+		actual, target_error := semantic.retained_import_target(checker, symbol)
+		testing.expect(t, target_error == .None && actual == target)
+		_, sibling_error := semantic.lookup_name(artifact, sibling, name)
+		testing.expect_value(t, sibling_error, semantic.Error.Unresolved)
+	}
+	_, wrong_name := semantic.lookup_name(artifact, file, "different")
+	testing.expect_value(t, wrong_name, semantic.Error.Unresolved)
 }

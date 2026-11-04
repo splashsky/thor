@@ -234,3 +234,56 @@ retained_collection_applies_file_visibility_tags :: proc(t: ^testing.T) {
 	complete, proof_error := semantic.retained_package_bindings_complete(input)
 	testing.expect(t, proof_error == .None && complete)
 }
+
+@(test)
+retained_package_bindings_require_attributed_import :: proc(t: ^testing.T) {
+	first := check_text("imports.odin", "package p\n@(require) import local \"core:fmt\"\n@(require) import \"core:fmt\"\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&first)
+	second := check_text("sibling.odin", "package p\nx :: 1\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
+	defer check_free(&second)
+	bundles := [?]^Check_Bundle{&first, &second}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	target, _ := semantic.artifact_scope(artifact, universe, .Package)
+	files: [2]semantic.Retained_Declaration_File
+	defer {for &file in files {syntax.destroy_tree(&file.tree)}}
+	declarations: [4]semantic.Collected_Declaration
+	for bundle, i in bundles {
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		files[i] = {file = source.File_ID(i + 1), snapshot = bundle.snapshot, tree = tree}
+		files[i].scope, _ = semantic.artifact_scope(artifact, pkg, .File)
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, files[i].scope, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) {return}
+		testing.expect_value(t, collected.binding_uncovered, 0)
+		if i == 0 {testing.expect_value(t, collected.uncovered, 2)}
+	}
+	input := semantic.Retained_Check_Input{
+		checker = checker, scope = files[0].scope, snapshot = files[0].snapshot, tree = files[0].tree,
+		node = 1, scratch = context.allocator, description = default_check_description(), declaration_files = files[:],
+	}
+	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	testing.expect(t, proof_error == .None && !complete)
+	span, span_ok := graph_import_span(&first, 0)
+	if !testing.expect(t, span_ok) {return}
+	_, import_error := semantic.collect_retained_import(checker, files[0].scope, target, "local", span)
+	if !testing.expect_value(t, import_error, semantic.Error.None) {return}
+	complete, proof_error = semantic.retained_package_bindings_complete(input)
+	testing.expect(t, proof_error == .None && !complete)
+	span, span_ok = graph_import_span(&first, 1)
+	if !testing.expect(t, span_ok) {return}
+	_, import_error = semantic.collect_retained_import(checker, files[0].scope, target, "fmt", span)
+	if !testing.expect_value(t, import_error, semantic.Error.None) {return}
+	complete, proof_error = semantic.retained_package_bindings_complete(input)
+	testing.expect(t, proof_error == .None && complete)
+	_, sibling_error := semantic.lookup_name(artifact, files[1].scope, "local")
+	testing.expect_value(t, sibling_error, semantic.Error.Unresolved)
+}

@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_attributed_import",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_attributed_import",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_private_file_tag",
       "category": "checker_declarations",
       "path": "cases/m3decl_private_file_tag",
