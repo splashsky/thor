@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_type_elem",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_elem",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_type_elem_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_elem_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_bit_set_element_invalid",
       "category": "type_rejection",
       "path": "cases/m3builtin_bit_set_element_invalid",

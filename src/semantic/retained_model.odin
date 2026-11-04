@@ -129,6 +129,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Indices,
 	Intrinsic_SIMD_Select,
 	Intrinsic_Type_Bit_Set_Elem_Type,
+	Intrinsic_Type_Elem_Type,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

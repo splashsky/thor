@@ -2599,6 +2599,10 @@ same-type SIMD values with the mask's lane count, returning that value type.
 Other operands and diagnostics fail closed.
 `type_bit_set_elem_type` returns the element type of a represented range or
 enum bit set and reports non-type and non-bit-set operands.
+`type_elem_type` extracts one element from proven pointer, array, slice,
+dynamic-array, or SIMD types and selects the component type of represented
+complex and quaternion basics. Other proven types remain unchanged; unproved
+types and operand diagnostics fail closed.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
 target-compatible byte order and preserves their defaulted type. Nonnegative
 scalar constants fold to the reference's double-precision square root while

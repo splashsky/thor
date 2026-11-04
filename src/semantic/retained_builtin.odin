@@ -87,6 +87,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Indices), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Select), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type), retained_builtin_query},
 }
 
 @(require_results)
