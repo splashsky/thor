@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`#reverse` on a checked interval reports the reference loop diagnostic after
+checking its bounds, then remains uncovered for body checking. The listed
+`control_directive_reverse_range` and two minimal cases passed 3/3 on the
+reference (`artifacts\corpus\20261104T105117Z-6271e154`).
+
 Standalone `#caller_expression` outside a parameter declaration reports the
 reference error and retains its string-typed value. Default-parameter contexts
 remain uncovered. Reference cases passed 2/2

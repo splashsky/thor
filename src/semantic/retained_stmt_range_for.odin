@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -76,6 +77,26 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
 	nested.scope, nested.node, nested.expected_type = scope, expression, 0
+	reverse, reverse_error := retained_statement_has_directive(input, "reverse")
+	if reverse_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+	if reverse_error != .None {return reverse_error}
+	if reverse {
+		unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
+		if unparen_error != .None {return unparen_error}
+		if expression_node.kind == .Range_Expression {
+			nested.node = unwrapped
+			checked, range_error := retained_check_range(nested, report, true, false)
+			if range_error != .None {return range_error}
+			if checked.lower.type == 0 || input.diagnostics == nil {return retained_uncovered_node(input, report)}
+			node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return .Invalid_Value}
+			finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span,
+				message = "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments"}
+			if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
+			return retained_uncovered_node(input, report)
+		}
+	}
+	nested.node = expression
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
 	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {

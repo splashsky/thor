@@ -2108,7 +2108,10 @@ Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
 The retained `#reverse` statement delegates represented fixed-array iteration
-to the range checker, preserving nested checking policies. A `#partial`
+to the range checker, preserving nested checking policies. A successfully
+checked interval header records the reference reverse-range error over the
+loop, then fails closed because its body remains to be checked. Invalid
+intervals keep their earlier diagnostic without a reverse-range finding. A `#partial`
 switch with a checked explicit non-enum scalar tag records the reference error
 at that tag before its cases are checked. For an implicit boolean tag, the
 reference span begins at the switch body's opening brace and extends four

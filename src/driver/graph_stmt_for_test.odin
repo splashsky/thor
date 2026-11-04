@@ -5,6 +5,57 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
+// Reference: control_directive_reverse_range and m3directive_reverse_range_wrapped.
+@(test)
+retained_reverse_rejects_checked_ranges :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, message: string, count: int}{
+		{"package p\nf :: proc() {#reverse for i in 0..<3 {_ = i}}\n",
+		 "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments", 1},
+		{"package p\nf :: proc() {#reverse #no_bounds_check for i in (0..<3) {_ = i}}\n",
+		 "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments", 1},
+		{"package p\nf :: proc() {#reverse for i in 4..<1 {_ = i}}\n", "Invalid interval range", 1},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		wrapper, loop := syntax.Node_ID(0), syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Control_Directive_Statement {wrapper = syntax.Node_ID(i + 1)}
+			if node.kind == .Range_For_Statement {loop = syntax.Node_ID(i + 1)}
+		}
+		if !testing.expect(t, wrapper != 0 && loop != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		messages: [2]diagnostic.Message
+		buffer: [512]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = wrapper, snapshot = bundle.snapshot,
+			description = default_check_description(), diagnostics = &sink,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		if testing.expect_value(t, sink.message_count, example.count) {
+			testing.expect_value(t, messages[0].message, example.message)
+			if example.message != "Invalid interval range" {
+				testing.expect_value(t, messages[0].primary, nodes[int(loop) - 1].span)
+			}
+		}
+	}
+}
+
 @(test)
 retained_for_nonboolean_condition_reports_reference_diagnostic :: proc(t: ^testing.T) {
 	text := "package p\nmain :: proc() {for 1 {}}\n"

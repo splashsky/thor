@@ -6,7 +6,7 @@ import "../syntax"
 
 @(private="package")
 retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
-	partial, partial_error := retained_switch_partial_directive(input)
+	partial, partial_error := retained_statement_has_directive(input, "partial")
 	if partial_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 	if partial_error != .None {return partial_error}
 	known, known_error := retained_block_local_options_known(input)

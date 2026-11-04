@@ -53,7 +53,7 @@ retained_stmt_control_directive :: proc(input: Retained_Check_Input, report: ^Un
 }
 
 @(private="package", require_results)
-retained_switch_partial_directive :: proc(input: Retained_Check_Input) -> (bool, Error) {
+retained_statement_has_directive :: proc(input: Retained_Check_Input, wanted: string) -> (bool, Error) {
 	node, error := syntax.node(input.tree, input.node)
 	if error != .None {return false, .Invalid_Value}
 	current := input.node
@@ -69,7 +69,7 @@ retained_switch_partial_directive :: proc(input: Retained_Check_Input) -> (bool,
 			name, body, parts_error := retained_control_directive_parts(input.tree, input.snapshot, parent)
 			if parts_error != .None {return false, parts_error}
 			if body != current {return false, .Invalid_Value}
-			return name == "partial", .None
+			return name == wanted, .None
 		} else {
 			return false, .None
 		}
