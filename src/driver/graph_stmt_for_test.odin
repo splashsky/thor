@@ -213,6 +213,8 @@ retained_for_fixed_array_binds_immutable_values_and_indices :: proc(t: ^testing.
 		{"package p\niterate :: proc(values: [3]int) {for 1 == 1 {_ = values}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for (1 == 1) {_ = values}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value, index in values {_, _ = value, index}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for _ = 1; value, index in values {_, _ = value, index}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for _ = 1; value, index in (values) do _, _ = value, index}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value, index in 1..<4 {_, _ = value, index}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value, index in ((1)..=(4)) {_, _ = value, index}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value, index in 1.0..<4.0 {_, _ = value, index}}\n", false, .None, 0},

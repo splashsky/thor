@@ -362,6 +362,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {s := \"hello\"; for c in s {_ = c}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {n := 4; for value, index in 0..<n {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for value, index in 0..<4 do _, _ = value, index}\n", "", 0, .None},
+		{"package p\nmain :: proc() {n := 2; for n = 1; value in 0..<n {_, _ = n, value}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for _ = 1; value in \"ab\" do _ = value}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#reverse for value in \"ab\" do _ = value}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for value in 0..<4 do break; _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(s: []proc()) {for v, i in s {_ = v; _ = i}}}\n", "", 0, .None},

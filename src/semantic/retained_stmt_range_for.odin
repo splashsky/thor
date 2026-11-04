@@ -20,7 +20,28 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if iteration_error != .None || iteration == 0 {return .Invalid_Value}
 	iteration_node, iteration_node_error := syntax.node(input.tree, iteration)
 	if iteration_node_error != .None {return .Invalid_Value}
-	if iteration_node.kind != .Iteration_Clause {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
+	nested := input
+	nested.scope, nested.expected_type, nested.unverified_local_usage = scope, 0, true
+	if iteration_node.kind != .Iteration_Clause {
+		nested.node = iteration
+		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
+		separator, separator_error := syntax.next_sibling(input.tree, iteration)
+		if separator_error != .None || separator == 0 {return .Invalid_Value}
+		separator_node, separator_node_error := syntax.node(input.tree, separator)
+		if separator_node_error != .None || separator_node.kind != .Operator ||
+		   u64(separator_node.tokens.end) != u64(separator_node.tokens.start) + 1 {return .Invalid_Value}
+		separator_token, token_error := syntax.token(input.tree, separator_node.tokens.start)
+		if token_error != .None || separator_token.kind != .Semicolon {return .Invalid_Value}
+		iteration, iteration_error = syntax.next_sibling(input.tree, separator)
+		if iteration_error != .None || iteration == 0 {return .Invalid_Value}
+		iteration_node, iteration_node_error = syntax.node(input.tree, iteration)
+		if iteration_node_error != .None {return .Invalid_Value}
+		if iteration_node.kind != .Iteration_Clause {return retained_uncovered_node(input, report)}
+	}
 	body, body_error := syntax.next_sibling(input.tree, iteration)
 	if body_error != .None || body == 0 {return .Invalid_Value}
 	body_node, body_node_error := syntax.node(input.tree, body)
@@ -72,12 +93,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		name, name_error = syntax.next_sibling(input.tree, name)
 	}
 	if count == 0 {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
-	if scope_error != .None {return scope_error}
-	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
-	nested := input
-	nested.scope, nested.node, nested.expected_type = scope, expression, 0
+	nested.node = expression
 	reverse, reverse_error := retained_statement_has_directive(input, "reverse")
 	if reverse_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 	if reverse_error != .None {return reverse_error}

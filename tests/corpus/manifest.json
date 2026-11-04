@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_initial_assignment",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_initial_assignment",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_for_enum_array",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_enum_array",

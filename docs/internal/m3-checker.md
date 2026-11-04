@@ -2081,7 +2081,9 @@ maps bind keys and values in that order, and proven
 enum types bind enum values and integer indices. Proven bit-set values bind
 one value of the element type. Their block and single-statement bodies use
 the same scoped checking. A second bit-set loop name reports the reference
-binding-limit error and is not introduced.
+binding-limit error and is not introduced. Range-loop initializers are checked
+before the iteration expression in the loop scope; the ordinary loop's
+unverified-local-usage restriction remains in force.
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants and enabled statement `using` have the restrictions above;

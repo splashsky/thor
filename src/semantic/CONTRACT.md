@@ -5277,7 +5277,9 @@ type operand binds the enum type and an `int` index. Iterator bindings
 for a proven bit-set value bind one element of its element type; a second
 binding reports the reference limit at its name and is not introduced. A
 bit-set type operand fails closed. Iterator bindings are read-only
-and apply to block and single-statement `do` bodies. The body retains the existing
+and apply to block and single-statement `do` bodies. An initializer is
+checked in the loop scope before the iteration expression, under the same
+unverified-local-usage restriction as ordinary for-loop initializers. The body retains the existing
 unverified-local-usage restriction.
 
 Nested body evidence composes the inner capture-boundary scope with the live
