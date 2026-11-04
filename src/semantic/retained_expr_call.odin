@@ -188,7 +188,8 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if record_error != .None || recognized {return record, record_error}
 		return retained_expr_uncovered(input, report)
 	}
-	if callee.mode == .Procedure_Group {
+	group_selected := callee.mode == .Procedure_Group
+	if group_selected {
 		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report)
 		if select_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if select_error != .None {return {}, select_error}
@@ -363,8 +364,14 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		basic, basic_error := retained_basic_info(checker.artifact, value.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
 		if basic_error == .None && basic.untyped != .Invalid {
+			original_value := value
 			value, value_error = retained_convert_to_typed(input, value, item.type)
 			if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+				if group_selected {
+					handled, diagnostic_error := retained_generic_bool_conversion(input, item.node, original_value, item.type)
+					if diagnostic_error != .None {return {}, diagnostic_error}
+					if handled {continue}
+				}
 				return retained_expr_uncovered(input, report)
 			}
 			if value_error != .None {return {}, value_error}

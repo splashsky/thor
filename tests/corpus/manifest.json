@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_bool_rank_valid",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_bool_rank_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_group_bool_rank_valid_wrapped",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_bool_rank_valid_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_group_bool_rank_conversion",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_bool_rank_conversion",

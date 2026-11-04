@@ -1912,14 +1912,12 @@ passed.
  remains below an exact typed match (`m3generics_group_any_int`).
  An out-of-range constant rejects its candidate without suppressing a later
  representable match (`m3generics_group_overflow_trial`).
- Untyped booleans and numeric constants reject incompatible scalar candidates
- without suppressing a successful single-argument same-family candidate
- (`m3generics_group_bool_numeric` and its wrapped form). If no candidate
- survives, or if multiple arguments could change the relative rankings, the
- result remains uncovered: the reference may rank an integer candidate for
- an untyped boolean and report a conversion only after selecting it
- (`m3generics_group_bool_no_match`, `m3generics_group_bool_rank_conversion`,
- and their wrapped forms).
+ Untyped boolean constants are representable for integer trial scoring at
+ distance three, but rejected as integer arguments after selection. Scores
+ are added across arguments before selecting a candidate, and only the
+ selected candidate emits its conversion finding
+ (`m3generics_group_bool_rank_conversion`, `m3generics_group_bool_rank_valid`,
+ and their wrapped forms). Numeric constants do not match boolean targets.
  On the rebased branch, the opt-in retained-program harness reports all 20
  selected boolean, enum-switch and four/eight/nine/sixteen-member ambiguity
  cases uncovered at `Identifier_Expression`, with no tool failures

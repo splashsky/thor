@@ -83,8 +83,7 @@ retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.N
 }
 
 @(private="package", require_results)
-retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID, deferred_failure: ^bool) -> (bool, i64, Error) {
-	if deferred_failure == nil {return false, 0, .Invalid_Value}
+retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID) -> (bool, i64, Error) {
 	original := (^Retained_Checker_Data)(input.checker)
 	fork, fork_error := fork_artifact(original.artifact, input.scratch)
 	if fork_error != .None {return false, 0, fork_error}
@@ -155,10 +154,19 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		}
 		if actual.untyped != .Invalid {
 			if value.mode != .Constant {return false, 0, .Uncovered_Construct}
-			if (class == .Bool) != (destination_class == .Bool) {
-				deferred_failure^ = true
-				return false, 0, .None
+			if class == .Bool && destination_class == .Integer {
+				if value.exact == 0 || u64(value.exact) > u64(len((^Retained_Checker_Data)(checker).values)) ||
+				   (^Retained_Checker_Data)(checker).values[int(value.exact) - 1].value.kind != .Bool {
+					return false, 0, .Uncovered_Construct
+				}
+				if score > max(i64) - 292 {return false, 0, .Too_Large}
+				score += 292
+				next, next_error := syntax.next_sibling(input.tree, argument)
+				if next_error != .None {return false, 0, .Invalid_Value}
+				argument = next
+				continue
 			}
+			if (class == .Bool) != (destination_class == .Bool) {return false, 0, .None}
 			_, conversion_error := retained_convert_to_typed(trial, value, parameter.type)
 			if conversion_error == .Overflow {return false, 0, .None}
 			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {

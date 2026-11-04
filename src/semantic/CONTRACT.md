@@ -5530,10 +5530,9 @@ and lexical state, perform no external I/O, and discard all trial-owned IDs.
 The producer of the group operand must have authenticated its complete member
 set and all declaration obligations; dispatch does not establish that proof.
 Published group membership and member signatures must remain unchanged.
-For a single argument, a same-family scalar candidate outranks an incompatible
-untyped boolean/numeric candidate. If no candidate survives, or if multiple
-arguments can change the relative ranks, dispatch remains uncovered rather
-than guessing the reference's conversion diagnostic or selected candidate.
+Scalar overload trials score representable untyped constants before final
+argument conversion, including the reference's cross-family boolean-to-integer
+score. Only the selected candidate publishes conversion diagnostics.
 The declaration resolver can publish groups of already registered procedure
 entities when all memberships, fixed scalar signatures, independent type
 obligations, and pairwise parameter distinctions are proven. Unsupported or
