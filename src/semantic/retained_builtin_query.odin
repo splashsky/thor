@@ -66,6 +66,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
@@ -157,6 +159,12 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_atomic_load(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) {
+		want := 3 if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) else 5
+		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
+		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}

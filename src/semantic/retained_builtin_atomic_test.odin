@@ -23,6 +23,33 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 		} else if example.kind == .I32 && !example.nonpointer {
 			element, _ = artifact_distinct(f.artifact, element)
 		}
+
+		// Reference: m3builtin_atomic_explicit_arity.
+		@(test)
+		retained_builtin_atomic_explicit_checks_arity_before_arguments :: proc(t: ^testing.T) {
+			for example in ([2]struct {kind: Builtin_Kind, message: string}{
+				{.Intrinsic_Atomic_Exchange_Explicit, "Too few arguments for 'L', expected 3, got 0"},
+				{.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit, "Too few arguments for 'L', expected 5, got 0"},
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_test_make(t, &f, "L()", .Identifier) {retained_builtin_test_destroy(&f); return}
+				input := retained_builtin_test_input(&f)
+				messages: [1]diagnostic.Message
+				text: [128]u8
+				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+				input.diagnostics = &sink
+				report: Uncovered_Report
+				result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+				if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].message, example.message)
+						testing.expect_value(t, messages[0].primary, source.Span{1, 2, 2})
+					}
+				}
+				retained_builtin_test_destroy(&f)
+			}
+		}
 		if example.pointer_element {element, _ = artifact_pointer(f.artifact, element)}
 		pointer, _ := artifact_pointer(f.artifact, element)
 		type := element if example.nonpointer else pointer

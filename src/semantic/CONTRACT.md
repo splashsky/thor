@@ -1514,6 +1514,10 @@ The retained `atomic_load` checks an ordinary pointer to a represented atomic
 basic or pointer-like type and returns a value with the original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented
 atomic domains fail closed. The caller must retain the atomic read as an effect.
+The retained `atomic_exchange_explicit` and
+`atomic_compare_exchange_weak_explicit` dispatchers diagnose represented
+wrong argument counts before examining arguments. Correct arity, named or
+spread arguments and unrepresented callee spellings fail closed.
 The retained `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` intrinsics
 check the destination twice, then any source and the byte count. Ordinary,
 multi- and raw pointers and integer byte counts produce no value. Represented

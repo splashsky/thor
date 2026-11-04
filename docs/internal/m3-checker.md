@@ -727,6 +727,9 @@ and invalid-feature diagnostics remain uncovered.
 `atomic_load` covers ordinary pointers to represented atomic basic and
 pointer-like types, with non-pointer and struct-pointee diagnostics. Its
 atomic read must remain an effect when graph composition and lowering consume it.
+`atomic_exchange_explicit` and `atomic_compare_exchange_weak_explicit` check
+represented arity errors. Correct-arity calls remain uncovered until the
+intrinsics package's nominal memory-order type and constants are resolved.
 `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` cover represented
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.
