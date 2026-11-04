@@ -1554,9 +1554,10 @@ procedure declarations use an enclosing owner plus literal node association;
 their signatures and bodies are checked separately. Inferred variables can
 hold a checked direct or parenthesized literal. Captured runtime locals remain
 uncovered until package/universe completeness can authorize the reference's
-undeclared-name finding; local constants remain visible. Recursive local
-procedures, explicit procedure-typed locals, calling convention/context
-availability, and unauthenticated generic instance bodies remain uncovered.
+undeclared-name finding; local constants remain visible. Explicit calling
+conventions supported by the signature resolver are accepted. Recursive local
+procedures, explicit procedure-typed locals, general context availability, and
+unauthenticated generic instance bodies remain uncovered.
 
 Checked ordinary void calls carry separate positive divergence or fallthrough
 evidence; absent divergence alone does not establish fallthrough. Body `when`
@@ -1566,7 +1567,10 @@ source order; inactive locals do not. Conditional constants and other
 nonsequential bindings remain uncovered.
 Supported labels bind only around their target and maintain procedure-local
 uniqueness; labeled break and continue track the loops and switches they exit.
-Duplicate labels report at the later name. Invalid targets fail closed. Resolved labeled branches inside a defer report
+Duplicate labels report at the later name. Resolved non-label targets, non-loop
+continue targets, blank declarations and uses, and labels used as expressions
+report reference diagnostics; missing and unsupported targets fail closed.
+Resolved labeled branches inside a defer report
 the reference error after any unreachable finding and contribute the same
 missing-return recovery evidence as the reference.
 Literal-only `using` statements without file tags or vet/style options produce
@@ -1584,6 +1588,23 @@ candidate. A distinct candidate matched the void-call and
 binding-free-when cases but did not match the other four. Raw corpus reports
 remain under the ignored `artifacts\corpus\` directory. The production driver
 does not yet use this retained body checker.
+
+Ordinary range-for additionally checks strings and string16, slices, dynamic
+arrays and fixed dynamic arrays, binding reference element and index types.
+Unlabeled branch resolution now stops at an `#unroll` body but retains inner
+loop/switch targets; the body hook is integrated separately by builtins.
+Conditional constants, enabled `using`, generic-instance body provenance and
+scope-complete missing-name findings remain open.
+
+On the reference identified above, focused cases
+`m3stmt_labeled_nonlabel`, `m3stmt_continue_nonloop_label`,
+`m3stmt_blank_labels`, `m3stmt_blank_branch_label`,
+`m3stmt_label_expression`, `m3stmt_range_sequence`,
+`m3stmt_unroll_branch_boundary`, and `m3stmt_unroll_inner_branch` passed.
+Comparisons with a distinct locally built candidate failed for all eight:
+production checking does not yet consume the retained body path. Raw evidence
+is under ignored `artifacts\corpus\`; the retained-unit and repository checks
+passed.
 
 ## Generics
 
