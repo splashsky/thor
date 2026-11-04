@@ -41,6 +41,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero_Volatile), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Trap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add), retained_builtin_query},
@@ -153,6 +154,7 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 				operand.intrinsic_effect = .Atomic_Read_Modify_Write
 			case .Intrinsic_Mem_Copy, .Intrinsic_Mem_Copy_Non_Overlapping: operand.intrinsic_effect = .Memory_Copy
 			case .Intrinsic_Mem_Zero: operand.intrinsic_effect = .Memory_Zero
+			case .Intrinsic_Mem_Zero_Volatile: operand.intrinsic_effect = .Memory_Zero_Volatile
 			case .Intrinsic_Unaligned_Load: operand.intrinsic_effect = .Unaligned_Load
 			case .Intrinsic_Unaligned_Store: operand.intrinsic_effect = .Unaligned_Store
 			case .Intrinsic_Trap: operand.intrinsic_effect = .Trap

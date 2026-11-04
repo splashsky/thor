@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_memory_zero_volatile",
+      "category": "call_checking",
+      "path": "cases/m3builtin_memory_zero_volatile",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_memory_zero_volatile_bad_pointer",
+      "category": "call_checking",
+      "path": "cases/m3builtin_memory_zero_volatile_bad_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a pointer value for 'mem_zero_volatile', got int"
+    },
+    {
       "id": "m3builtin_simd_div_integer",
       "category": "call_checking",
       "path": "cases/m3builtin_simd_div_integer",

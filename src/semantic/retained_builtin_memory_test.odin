@@ -4,6 +4,42 @@ import "../diagnostic"
 import "../source"
 import "core:testing"
 
+// Reference: m3builtin_memory_zero_volatile and m3builtin_memory_zero_volatile_bad_pointer.
+@(test)
+retained_builtin_memory_zero_volatile_preserves_effect_and_diagnostic :: proc(t: ^testing.T) {
+	for valid in ([2]bool{true, false}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .Int)
+		rawptr, _ := retained_typed_basic(f.artifact, .Rawptr)
+		x := rawptr if valid else integer
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = x})
+		_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = integer})
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero_Volatile), &report)
+		if testing.expect_value(t, error, Error.None) {
+			if valid {
+				testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Memory_Zero_Volatile)
+				testing.expect_value(t, sink.message_count, 0)
+			} else {
+				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].message, "Expected a pointer value for 'mem_zero_volatile', got int")
+				}
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_intrinsic_memory_copy and the pointer, count and negative cases.
 @(test)
 retained_builtin_memory_copy_checks_operands :: proc(t: ^testing.T) {

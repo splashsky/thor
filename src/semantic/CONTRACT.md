@@ -945,7 +945,7 @@ with `diverges` and does not authorize removal of effects.
 `intrinsic_effect` is a value-only `Retained_Intrinsic_Effect` classification
 of the directly checked operation, retained by transparent parentheses.
 For error-free calls it distinguishes atomic load, atomic read-modify-write
-(including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero,
+(including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero, volatile memory zero,
 unaligned load and store, trap, and unreachable. The value carries no storage
 or allocation and has the operand's lifetime. Cycle-counter reads are classified
 separately as nondeterministic operations. It is not a record of execution,
@@ -2572,12 +2572,15 @@ non-value operands, invalid operands without a newly recorded error,
 unrenderable types, missing
 identity, named or spread arguments and unrepresented callee spellings fail
 closed. The caller retains the atomic read-modify-write as an effect.
-The retained `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` intrinsics
+The retained `mem_copy`, `mem_copy_non_overlapping`, `mem_zero` and
+`mem_zero_volatile` intrinsics
 check the destination twice, then any source and the byte count. Ordinary,
 multi- and raw pointers and integer byte counts produce no value. Represented
 non-pointer, non-integer and negative-count diagnostics are reported at the
 operand; unrepresented conversions, large constant counts and tuple operands
 fail closed.
+Volatile zero carries a distinct direct effect and must not be treated as an
+ordinary removable zeroing operation.
 The retained `trap` intrinsic accepts no arguments and returns no value.
 Its call remains an observable trap; checking the call is not permission to
 remove it, and graph composition must account for its effect.

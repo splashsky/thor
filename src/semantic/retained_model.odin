@@ -163,6 +163,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Max,
 	Intrinsic_SIMD_Pairwise_Add,
 	Intrinsic_SIMD_Pairwise_Sub,
+	Intrinsic_Mem_Zero_Volatile,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -176,6 +177,7 @@ Retained_Intrinsic_Effect :: enum u8 {
 	Trap,
 	Unreachable,
 	Read_Cycle_Counter,
+	Memory_Zero_Volatile,
 }
 
 Retained_Operand :: struct {

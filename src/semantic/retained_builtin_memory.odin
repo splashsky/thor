@@ -127,6 +127,7 @@ retained_builtin_memory_error :: proc(input: Retained_Check_Input, id: Builtin_I
 	name := "mem_copy"
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) {name = "mem_copy_non_overlapping"}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero) {name = "mem_zero"}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero_Volatile) {name = "mem_zero_volatile"}
 	prefix := "Expected a pointer value for '"
 	if length {prefix = "Expected an integer value for the number of bytes for '"}
 	if negative {prefix = "Expected a non-negative integer value for the number of bytes for '"}
