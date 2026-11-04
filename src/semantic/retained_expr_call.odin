@@ -264,9 +264,6 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if symbol.scope == info.params {parameter_count += 1}
 	}
 	if info.retained_proc_variadic {
-		if u64(info.retained_proc_variadic_index) + 1 != u64(parameter_count) {
-			return retained_expr_uncovered(input, report)
-		}
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
 		supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true, !info.retained_proc_c_vararg)
@@ -312,7 +309,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if info.retained_proc_variadic {
-		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node, info.retained_proc_c_vararg, callee.symbol)
+		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, int(info.retained_proc_variadic_index), node, info.retained_proc_c_vararg, callee.symbol)
 		if call_error != .None {return {}, call_error}
 		if result.mode == .No_Value && retained_call_diagnostics_clean(input, diagnostic_start) {
 			result.diverges = info.retained_proc_diverging

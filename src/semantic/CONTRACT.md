@@ -2981,7 +2981,9 @@ more positional variadic elements using the element type as their expected type.
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
 the fixed and variadic parameters in order. Unbound fixed parameters use proven
-defaults. After the supplied arguments check without findings and bind
+defaults, including those after a non-final variadic parameter; those trailing
+parameters are bound by name or by their defaults, not by positional elements.
+After the supplied arguments check without findings and bind
 distinct parameters, an available sink receives the
 reference error for the first missing fixed parameter at the call span; the
 result is invalid. Unknown and duplicate named bindings are checked and

@@ -30,16 +30,21 @@ retained_call_with_nonfinal_variadic_fails_closed :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 }
 
-// Reference: m3expr_variadic_call.
+// Reference: m3expr_variadic_call and m3expr_nonfinal_variadic_basic.
 @(test)
 retained_variadic_call_checks_empty_and_positional_elements :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, literal, slice_argument, c_vararg, covered: bool}{
-		{"f()", false, false, false, true},
-		{"f(x)", false, false, false, true},
-		{"f(1)", true, false, false, true},
-		{"f(x)", false, true, false, false},
-		{"f()", false, false, true, true},
-		{"f(x)", false, false, true, true},
+	for example in ([?]struct {text: string, literal, slice_argument, c_vararg, covered, trailing, stale: bool}{
+		{"f()", false, false, false, true, false, false},
+		{"f(x)", false, false, false, true, false, false},
+		{"f(1)", true, false, false, true, false, false},
+		{"f(x)", false, true, false, false, false, false},
+		{"f()", false, false, true, true, false, false},
+		{"f(x)", false, false, true, true, false, false},
+		{"f()", false, false, false, true, true, false},
+		{"f(x)", false, false, false, true, true, false},
+		{"f(1)", true, false, false, true, true, false},
+		{"f(x)", false, true, false, false, true, false},
+		{"f()", false, false, false, false, true, true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, example.text, .Integer if example.literal else .Identifier) {
@@ -54,6 +59,15 @@ retained_variadic_call_checks_empty_and_positional_elements :: proc(t: ^testing.
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "items", slice, {}), Error.None)
+		if example.trailing {
+			testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "tail", integer, {}), Error.None)
+			symbol := Symbol_ID(len((^Artifact_Data)(f.artifact).symbols))
+			if example.stale {
+				testing.expect_value(t, artifact_param_default(f.artifact, symbol, 0, ""), Error.None)
+			} else {
+				testing.expect_value(t, retained_call_test_default(&f, symbol, integer), Error.None)
+			}
+		}
 		testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
 		convention := "cdecl" if example.c_vararg else "contextless"
 		procedure, procedure_error := retained_proc_type(f.artifact, params, results, convention, 0, example.c_vararg)
@@ -350,7 +364,7 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 		}
 	}
 
-	// Reference: m3expr_variadic_call.
+	// Reference: m3expr_variadic_call and m3expr_nonfinal_variadic_tuple.
 	@(test)
 	retained_variadic_call_expands_tuple_elements :: proc(t: ^testing.T) {
 		f: Retained_Builtin_Test
@@ -384,6 +398,9 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
 		_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "tail", integer, {}), Error.None)
+		tail := Symbol_ID(len((^Artifact_Data)(f.artifact).symbols))
+		testing.expect_value(t, retained_call_test_default(&f, tail, integer), Error.None)
 		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1)
 		inner_params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		inner_results, _ := artifact_scope(f.artifact, f.scope, .Block)

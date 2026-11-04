@@ -23,13 +23,13 @@ retained_variadic_named_conflict :: proc(input: Retained_Check_Input, name: stri
 @(private="package")
 retained_variadic_call :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
-	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node, c_vararg: bool,
+	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count, variadic: int, node: syntax.Node, c_vararg: bool,
 	callee: Symbol_ID,
 ) -> (Retained_Operand, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	if parameter_count < 1 {return retained_expr_uncovered(input, report)}
+	if parameter_count < 1 || variadic < 0 || variadic >= parameter_count {return retained_expr_uncovered(input, report)}
 	Parameter :: struct {symbol: Symbol_ID, type: Type_ID, bound: bool}
 	parameters := make([]Parameter, parameter_count, input.scratch)
 	if parameters == nil {return {}, .Allocation_Failed}
@@ -45,8 +45,7 @@ retained_variadic_call :: proc(
 		at += 1
 	}
 	if at != parameter_count {return {}, .Invalid_Value}
-	last := parameter_count - 1
-	slice, slice_error := type_info(checker.artifact, parameters[last].type)
+	slice, slice_error := type_info(checker.artifact, parameters[variadic].type)
 	if slice_error != .None {return {}, slice_error}
 	if slice.kind != .Slice || slice.elem_a == 0 {return retained_expr_uncovered(input, report)}
 	at = 0
@@ -78,10 +77,10 @@ retained_variadic_call :: proc(
 					}
 				}
 			}
-			if slot == last && variadic_used {variadic_conflict = true}
+			if slot == variadic && variadic_used {variadic_conflict = true}
 			value_id = named_value
 		} else if spread {
-			if at != last || variadic_used {return retained_expr_uncovered(input, report)}
+			if at != variadic || variadic_used {return retained_expr_uncovered(input, report)}
 			if next != 0 {
 				next_node, next_node_error := syntax.node(input.tree, next)
 				if next_node_error != .None {return {}, .Invalid_Value}
@@ -104,7 +103,7 @@ retained_variadic_call :: proc(
 		binding_error := named && (slot < 0 || parameters[slot].bound)
 		expected: Type_ID
 		if slot >= 0 {expected = parameters[slot].type}
-		if !named && !spread && slot == last {expected = slice.elem_a}
+		if !named && !spread && slot == variadic {expected = slice.elem_a}
 		nested := input
 		nested.node, nested.expected_type = value_id, expected
 		before := 0
@@ -132,14 +131,14 @@ retained_variadic_call :: proc(
 			if count < 1 {return retained_expr_uncovered(input, report)}
 			for i in 0..<count {
 				expected = parameters[at].type
-				if at == last {expected = slice.elem_a}
+				if at == variadic {expected = slice.elem_a}
 				element, element_error := tuple_element(checker.artifact, value.type, i)
 				if element_error != .None {return {}, element_error}
-				any_int := at != last && artifact.symbols[int(parameters[at].symbol) - 1].any_int
+				any_int := at != variadic && artifact.symbols[int(parameters[at].symbol) - 1].any_int
 				equal, equal_error := retained_call_argument_matches(input, {mode = .Value, type = element}, expected, any_int)
 				if equal_error != .None {return {}, equal_error}
 				if !equal || parameters[at].bound {return retained_expr_uncovered(input, report)}
-				if at == last {
+				if at == variadic {
 					variadic_used = true
 				} else {
 					parameters[at].bound = true
@@ -156,7 +155,7 @@ retained_variadic_call :: proc(
 				}
 				if value_error != .None {return {}, value_error}
 			}
-			any_int := slot != last && artifact.symbols[int(parameters[slot].symbol) - 1].any_int
+			any_int := slot != variadic && artifact.symbols[int(parameters[slot].symbol) - 1].any_int
 			equal, equal_error := retained_call_argument_matches(input, value, expected, any_int)
 			if equal_error != .None {return {}, equal_error}
 			if !equal {return retained_expr_uncovered(input, report)}
@@ -164,7 +163,7 @@ retained_variadic_call :: proc(
 				variadic_used = true
 			} else if named {
 				parameters[slot].bound = true
-			} else if slot == last {
+			} else if slot == variadic {
 				variadic_used = true
 			} else {
 				parameters[slot].bound = true
@@ -175,7 +174,8 @@ retained_variadic_call :: proc(
 	}
 	missing: Symbol_ID
 	missing_count := 0
-	for parameter in parameters[:last] {
+	for parameter, index in parameters {
+		if index == variadic {continue}
 		if !parameter.bound {
 			has_default, proven, default_error := retained_proven_parameter_default(input, parameter.symbol)
 			if default_error != .None {return {}, default_error}
@@ -221,7 +221,7 @@ retained_variadic_call :: proc(
 			sink.note_count, sink.text_count = note_count, text_count
 		}
 		if variadic_conflict {
-			name := member_name(artifact, artifact.symbols[int(parameters[last].symbol) - 1])
+			name := member_name(artifact, artifact.symbols[int(parameters[variadic].symbol) - 1])
 			if conflict_error := retained_variadic_named_conflict(input, name, node.span); conflict_error != .None {
 				return {}, conflict_error
 			}

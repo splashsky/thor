@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3expr_nonfinal_variadic_tuple",
+      "category": "call_checking",
+      "path": "cases/m3expr_nonfinal_variadic_tuple",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3expr_nonfinal_variadic_named",
+      "category": "call_checking",
+      "path": "cases/m3expr_nonfinal_variadic_named",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3expr_nonfinal_variadic_basic",
+      "category": "call_checking",
+      "path": "cases/m3expr_nonfinal_variadic_basic",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3builtin_sqrt_runtime",
       "category": "call_checking",
       "path": "cases/m3builtin_sqrt_runtime",
