@@ -13,6 +13,8 @@ retained_generic_call_checks_unique_instance_bodies :: proc(t: ^testing.T) {
 		{"package p\nf :: proc \"contextless\"(x: $T) -> T {b := x == x; return b}\nmain :: proc() {_ = f(true); _ = f(1); _ = f(2)}\n", 3, false, "Cannot assign value 'b' of type 'bool' to 'int' in return statement", "", {"bool", "int", "int"}},
 		{"package p\nf :: proc \"contextless\"(x: $T) -> T where T == int {return x}\nmain :: proc() {_ = f(1); _ = f(true)}\n", 2, true, "'where' clause evaluated to false:\n\tT == int", "input.odin(3:31) at caller location", {"int", "", ""}},
 		{"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) where (T == int) {return (x)})\nmain :: proc() {_ = (f)((1)); _ = (f)((true))}\n", 2, true, "'where' clause evaluated to false:\n\t(T == int)", "input.odin(3:36) at caller location", {"int", "", ""}},
+		{"package p\nf :: proc \"contextless\"(x: $T, y: $U) -> T {return x}\nmain :: proc() {_ = f(y = true, x = 1)}\n", 1, false, "", "", {"int", "", ""}},
+		{"package p\nf :: (proc \"contextless\"(x: ($T), y: ($U)) -> (T) {return (x)})\nmain :: proc() {_ = (f)(y = (true), x = (1))}\n", 1, false, "", "", {"int", "", ""}},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}

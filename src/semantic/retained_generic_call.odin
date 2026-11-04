@@ -63,6 +63,27 @@ retained_generic_call_argument_type :: proc(input: Retained_Check_Input, argumen
 }
 
 @(private="package", require_results)
+retained_generic_call_named_argument :: proc(input: Retained_Check_Input, first: syntax.Node_ID, name: string) -> (syntax.Node_ID, Error) {
+	found := syntax.Node_ID(0)
+	for argument := first; argument != 0; {
+		node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return 0, .Invalid_Value}
+		if node.kind != .Named_Argument {return 0, .Uncovered_Construct}
+		actual, value, value_error := retained_named_call_argument(input, argument)
+		if value_error != .None {return 0, value_error}
+		if actual == name {
+			if found != 0 {return 0, .Uncovered_Construct}
+			found = value
+		}
+		next, next_error := syntax.next_sibling(input.tree, argument)
+		if next_error != .None {return 0, .Invalid_Value}
+		argument = next
+	}
+	if found == 0 {return 0, .Uncovered_Construct}
+	return found, .None
+}
+
+@(private="package", require_results)
 retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call) -> (Retained_Operand, bool, Error) {
 	callee, node, shape_error := retained_builtin_unparen(input.tree, callee_id)
 	if shape_error != .None {return {}, false, shape_error}
@@ -133,6 +154,18 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	count := 0
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, true, .Invalid_Value}
+	first_argument := argument
+	named, argument_count := false, 0
+	for current := argument; current != 0; {
+		current_node, current_error := syntax.node(input.tree, current)
+		if current_error != .None {return {}, true, .Invalid_Value}
+		if argument_count == 0 {named = current_node.kind == .Named_Argument}
+		if named != (current_node.kind == .Named_Argument) {return {}, true, .Uncovered_Construct}
+		argument_count += 1
+		current, current_error = syntax.next_sibling(input.tree, current)
+		if current_error != .None {return {}, true, .Invalid_Value}
+	}
+	parameter_count := 0
 	part, part_error := syntax.first_child(definition.tree, parameters)
 	if part_error != .None {return {}, true, .Invalid_Value}
 	for part != 0 {
@@ -152,37 +185,60 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			if first_node_error != .None {return {}, true, .Invalid_Value}
 		}
 		names := 1
+		name := syntax.Node_ID(0)
 		if first_node.kind == .Name_List {
 			names = 0
-			name, name_error := syntax.first_child(definition.tree, first)
+			first_name, name_error := syntax.first_child(definition.tree, first)
 			if name_error != .None {return {}, true, .Invalid_Value}
-			for name != 0 {
-				name_node, name_node_error := syntax.node(definition.tree, name)
+			name = first_name
+			for current := name; current != 0; {
+				name_node, name_node_error := syntax.node(definition.tree, current)
 				if name_node_error != .None {return {}, true, .Invalid_Value}
 				if name_node.kind != .Name {return {}, true, .Uncovered_Construct}
 				names += 1
-				name, name_error = syntax.next_sibling(definition.tree, name)
+				current, name_error = syntax.next_sibling(definition.tree, current)
 				if name_error != .None {return {}, true, .Invalid_Value}
 			}
 		}
 		polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(definition, info.type_node)
 		if polymorphic_error != .None {return {}, true, polymorphic_error}
 		for _ in 0..<names {
-			if argument == 0 {return {}, true, .Uncovered_Construct}
+			actual_argument := argument
+			if named {
+				if name == 0 {return {}, true, .Uncovered_Construct}
+				name_node, name_error := syntax.node(definition.tree, name)
+				definition_view, definition_view_error := source.view(definition.snapshot)
+				if name_error != .None || definition_view_error != .None ||
+				   name_node.span.file != definition_view.file || name_node.span.end < name_node.span.start ||
+				   name_node.span.end > u64(len(definition_view.text)) {return {}, true, .Invalid_Value}
+				actual_name := definition_view.text[int(name_node.span.start):int(name_node.span.end)]
+				matched_argument, match_error := retained_generic_call_named_argument(input, first_argument, actual_name)
+				if match_error != .None {return {}, true, match_error}
+				actual_argument = matched_argument
+			} else if argument == 0 {
+				return {}, true, .Uncovered_Construct
+			}
 			if polymorphic != 0 {
-				actual, actual_error := retained_generic_call_argument_type(input, argument)
+				actual, actual_error := retained_generic_call_argument_type(input, actual_argument)
 				if actual_error != .None {return {}, true, actual_error}
 				matched, match_error := retained_deduce_polymorphic_syntax(definition, info.type_node, actual, bindings, &count, report)
 				if match_error != .None {return {}, true, match_error}
 				if !matched {return {}, true, .Uncovered_Construct}
 			}
-			argument, argument_error = syntax.next_sibling(input.tree, argument)
-			if argument_error != .None {return {}, true, .Invalid_Value}
+			parameter_count += 1
+			if name != 0 {
+				name, argument_error = syntax.next_sibling(definition.tree, name)
+				if argument_error != .None {return {}, true, .Invalid_Value}
+			}
+			if !named {
+				argument, argument_error = syntax.next_sibling(input.tree, argument)
+				if argument_error != .None {return {}, true, .Invalid_Value}
+			}
 		}
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return {}, true, .Invalid_Value}
 	}
-	if argument != 0 || count == 0 {return {}, true, .Uncovered_Construct}
+	if (!named && argument != 0) || parameter_count != argument_count || count == 0 {return {}, true, .Uncovered_Construct}
 	instance.bindings = bindings[:count]
 	values := make([]Retained_Polymorphic_Binding, count, input.scratch)
 	if values == nil {return {}, true, .Allocation_Failed}
