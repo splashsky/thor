@@ -1631,6 +1631,7 @@ report at the operand and produce an invalid result; unrepresented bit sets
 fail closed.
 The retained `type_has_field` and `type_field_type` intrinsics resolve
 represented ordinary struct fields, including promoted pointer fields.
+Type-valued expressions are consumed from their checked operand.
 `type_has_field` produces an untyped boolean; `type_field_type` produces the
 selected field type. Nonconstant or non-string field arguments are diagnosed.
 Missing fields are diagnosed using the underlying structural type spelling,

@@ -21,8 +21,7 @@ retained_builtin_type_field :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	}
 	if error != .None {return {}, error}
 	if operand.mode != .Type || operand.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
-	type, type_error := retained_resolve_type(nested, report)
-	if type_error != .None {return {}, type_error}
+	type := operand.type
 	data := (^Retained_Checker_Data)(input.checker)
 	base, base_error := retained_underlying_type(data.artifact, type)
 	if base_error != .None {return {}, base_error}

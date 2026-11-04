@@ -134,6 +134,14 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3builtin_type_field_expression",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_field_expression",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_type_field_composite",
       "category": "type_rejection",
       "path": "cases/m3builtin_type_field_composite",
