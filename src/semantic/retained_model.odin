@@ -175,6 +175,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Saturating_Add,
 	Intrinsic_Saturating_Sub,
 	Intrinsic_Type_Polymorphic_Record_Parameter_Count,
+	Intrinsic_Type_Polymorphic_Record_Parameter_Value,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

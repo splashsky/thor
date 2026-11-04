@@ -87,6 +87,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Count) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Mul) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Div) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Mul_Sat) ||
@@ -232,6 +233,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Count) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_generic_record_count(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_generic_record_value(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Mul) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Div) ||

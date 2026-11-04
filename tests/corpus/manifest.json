@@ -480,6 +480,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_value",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_generic_record_count",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_count",
