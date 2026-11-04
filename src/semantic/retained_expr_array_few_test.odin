@@ -81,3 +81,43 @@ retained_short_array_checks_elements_before_arity :: proc(t: ^testing.T) {
 		source.destroy_snapshot(&snapshot)
 	}
 }
+
+@(test)
+retained_empty_array_does_not_report_short_count :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "{}", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [3]syntax.Token{
+		{kind = .Open_Brace, span = {1, 0, 1}},
+		{kind = .Close_Brace, span = {1, 1, 2}, origin = 1},
+		{kind = .EOF, span = {1, 2, 2}, origin = 2},
+	}
+	nodes := [3]syntax.Node{
+		{kind = .File, span = {1, 0, 2}, tokens = {0, 3}},
+		{kind = .Composite_Expression, parent = 1, span = {1, 0, 2}, tokens = {0, 2}},
+		{kind = .Element_List, parent = 2, span = {1, 0, 2}, tokens = {0, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	array, _ := artifact_array(artifact, integer, 3)
+	messages: [1]diagnostic.Message
+	text: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, expected_type = array, diagnostics = &sink,
+	}
+	report: Uncovered_Report
+	_, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	testing.expect_value(t, sink.message_count, 0)
+}
