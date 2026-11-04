@@ -102,6 +102,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if count != parameter_count {
+		if count == 0 && parameter_count > 0 {
+			return retained_empty_call_missing(input, report, info.params, node)
+		}
 		if count == 1 && parameter_count > 1 {
 			return retained_expr_tuple_call(input, report, callee.type, info.params, argument, parameter_count, node)
 		}

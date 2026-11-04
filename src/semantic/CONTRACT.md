@@ -1452,8 +1452,12 @@ asserted type when the operand spelling can be rendered by
 `retained_simple_expression_text`. These findings require a diagnostic sink;
 valid assertions remain uncovered because this seam does not represent
 type-information or runtime-helper retention.
-Arity mismatches, invalid or spread arguments, unsupported conversions,
-polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
+For a supported fixed procedure call with no arguments, at least one parameter,
+no parameter defaults or special parameter policies, and a first parameter of
+plain `int` type, an available diagnostic sink receives the reference missing
+parameter error at the call span; the resulting operand is invalid. With no
+sink this case remains uncovered. Other arity mismatches, invalid or spread arguments,
+unsupported conversions, polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
 proven available context and a resolved injected runtime `Context` type;
 unknown or unavailable context fails closed. This expression
 result alone does not establish call effects, dependencies or liveness roots.

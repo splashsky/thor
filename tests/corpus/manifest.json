@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_call_missing",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_call_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Parameter 'value' of type 'int' is missing in procedure call",
+      "diagnostic_position": {"offset": 82, "line": 4, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_simd_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_simd_selector",
