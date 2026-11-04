@@ -180,6 +180,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Load_Explicit,
 	Intrinsic_Atomic_Store_Explicit,
 	Intrinsic_Constant_Log2,
+	Intrinsic_Type_Is_Specialization_Of,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

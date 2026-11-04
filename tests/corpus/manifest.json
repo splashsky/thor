@@ -480,6 +480,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_specialization_identical",
+      "category": "type_directives",
+      "path": "cases/m3builtin_specialization_identical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_constant_log2",
       "category": "constant_evaluation",
       "path": "cases/m3builtin_constant_log2",

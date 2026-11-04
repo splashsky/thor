@@ -2681,6 +2681,8 @@ rejects consume, acquire and acquire-release, and reports a direct atomic-store
 effect only on a clean call.
 `constant_log2` computes the reference bit-count-minus-one of the magnitude
 of a constant integer, including zero and arbitrary-precision inputs.
+`type_is_specialization_of` returns false for identical, fully proven types;
+non-identical patterns require the reference substitution relation and fail closed.
 Fixed-point multiply/divide and saturating variants accept matching represented
 typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that

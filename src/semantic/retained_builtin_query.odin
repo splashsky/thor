@@ -102,6 +102,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Store_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Constant_Log2) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Specialization_Of) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit) ||
@@ -332,6 +333,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Constant_Log2) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_constant_log2(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Specialization_Of) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_specialization_identity(input, id, report, node, first)
 	}
 	if retained_builtin_is_atomic_arithmetic(id) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
