@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../literal"
 import "../source"
 import "../syntax"
@@ -124,6 +125,30 @@ retained_range_bit_set_resolves_syntax :: proc(t: ^testing.T) {
 	equal, equal_error := types_equal(artifact, resolved, expected)
 	testing.expect_value(t, equal_error, Error.None)
 	testing.expect(t, equal)
+	bad_snapshot, bad_source_error := source.create_snapshot(1, "input.odin", "bit_set[1..<5; b8]", context.allocator)
+	if !testing.expect_value(t, bad_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&bad_snapshot)
+	bad_tree, bad_tree_error := syntax.create_tree(bad_snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, bad_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&bad_tree)
+	input.snapshot, input.tree = bad_snapshot, bad_tree
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	bad_type, bad_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, bad_error, Error.None) {return}
+	bad_info, bad_info_error := type_info(artifact, bad_type)
+	testing.expect_value(t, bad_info_error, Error.None)
+	testing.expect_value(t, bad_info.kind, Type_Kind.Bit_Set)
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), bad_type, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 15, 17})
+		testing.expect_value(t, messages[0].message, "Expected an underlying integer or array of integers for the bit set, got b8")
+	}
 }
 
 @(test)

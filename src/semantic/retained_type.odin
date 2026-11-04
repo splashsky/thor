@@ -219,7 +219,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				result, error = retained_bit_field_fields(field_input, frame.value, result, report)
 			case .Bit_Set_Type:
 				if frame.range {
-					result, error = retained_range_bit_set(data.artifact, frame.key, result, frame.lower, frame.upper, input.description)
+					if !retained_bit_field_backing_proven((^Artifact_Data)(data.artifact), result) {
+						backing_input := input
+						backing_input.node = frame.node
+						result, error = retained_range_bit_set_invalid_backing(backing_input, frame.value, result, report)
+					} else {
+						result, error = retained_range_bit_set(data.artifact, frame.key, result, frame.lower, frame.upper, input.description)
+					}
 				} else {
 					element := frame.key if frame.key != 0 else result
 					backing := result if frame.key != 0 else Type_ID(0)
@@ -656,7 +662,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if len(frames) == max(int) {return 0, .Too_Large}
 				if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 				append(&frames, Retained_Type_Frame{
-					kind = .Bit_Set_Type, node = current, key = range_type, range = true, lower = lower, upper = upper,
+					kind = .Bit_Set_Type, node = current, key = range_type, value = backing, range = true, lower = lower, upper = upper,
 				})
 				current = backing
 				continue

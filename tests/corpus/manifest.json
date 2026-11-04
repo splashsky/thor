@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_bit_set_invalid_backing",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_set_invalid_backing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an underlying integer or array of integers for the bit set, got b8"
+    },
+    {
+      "id": "m3_retained_bit_set_invalid_backing_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_set_invalid_backing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an underlying integer or array of integers for the bit set, got [2]bool"
+    },
+    {
       "id": "m3_retained_bit_field_backing_invalid",
       "category": "type_rejection",
       "path": "cases/m3_retained_bit_field_backing_invalid",

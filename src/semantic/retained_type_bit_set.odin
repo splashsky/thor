@@ -1,8 +1,35 @@
 package semantic
 
+import "../diagnostic"
 import "../target"
 import "../syntax"
 import "core:mem"
+
+@(private="package", require_results)
+retained_range_bit_set_invalid_backing :: proc(input: Retained_Check_Input, backing_node: syntax.Node_ID, backing: Type_ID, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	path: [65]Type_ID
+	if input.diagnostics == nil || !retained_type_proven(data, backing, &path, 0) {
+		return 0, retained_uncovered_node(input, report)
+	}
+	part, part_error := syntax.node(input.tree, backing_node)
+	if part_error != .None {return 0, .Invalid_Value}
+	spelling, ok := render_deref_type(checker.artifact, backing, input.description, input.scratch)
+	if !ok {return 0, retained_uncovered_node(input, report)}
+	prefix := "Expected an underlying integer or array of integers for the bit set, got "
+	if len(spelling) > max(int) - len(prefix) {return 0, .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling), input.scratch)
+	if message == nil {return 0, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], spelling)
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM067", severity = .Error, primary = part.span, message = string(message[:at]),
+	})
+	if error != .None {return 0, error}
+	return append_type(data, Type_Info{kind = .Bit_Set, retained_bit_set = true})
+}
 
 @(private="package", require_results)
 retained_range_bit_set :: proc(artifact: Artifact, element, backing: Type_ID, lower, upper: i64, description: target.Description) -> (Type_ID, Error) {
