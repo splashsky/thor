@@ -4311,6 +4311,9 @@ the initial and runtime package indices, target, options, and a scratch
 allocator. `universe_metadata` is forwarded unchanged to
 `retained_initialize_universe` and has its same selected-invocation evidence,
 borrowing, and failure requirements; omitted values remain unknown.
+`file_reader` is forwarded unchanged to each nested check and has the provider,
+provenance, borrowing, cache, failure and cancellation requirements of
+`Retained_Check_Input` above.
 `error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
 `source_location_policy` and `source_location_files` are borrowed unchanged

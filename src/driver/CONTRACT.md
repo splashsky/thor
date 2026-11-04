@@ -146,7 +146,10 @@ attests graph provenance only for a complete, unstopped, finding-free graph
 whose packages are loaded and whose selected sources, direct import records,
 names and targets are authenticated by the adapter and retained collection.
 Each file's declaration and pending-statement capacities are bounded by its
-node count. Its optional binary output
+node count. A graph-owned file-reader context is live through the program call,
+then destroys its cache; it forwards the source-file and collection path
+semantics documented for `Retained_Check_Input.file_reader`.
+Its optional binary output
 contains the program result or an explicit graph-finding/tool-failure status;
 it never converts either into a successful compilation or invokes a compiler.
 Graph findings remain uncovered; source-phase provenance alone does not prove

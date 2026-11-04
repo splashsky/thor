@@ -336,11 +336,14 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	}
 	limit := 0
 	if graph.budget != nil {limit = graph.budget.limit}
+	reader := Graph_File_Read_Context{graph = graph}
+	defer graph_file_reader_destroy(&reader)
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
 		foreign_import_paths = foreign_paths[:foreign_count],
 		options = graph.options, universe_metadata = metadata, source_location_policy = location,
+		file_reader = {user_data = &reader, read = graph_file_read},
 		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
 	})
 }

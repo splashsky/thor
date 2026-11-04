@@ -5,6 +5,31 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+@(private="package")
+retained_program_test_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error) {
+	called := (^bool)(user_data)
+	if called == nil || file != 7 || path != "data.bin" || mode != .Exists || len(contents) != 0 || len(resolved_path) != 0 {
+		return {}, .Invalid_Value
+	}
+	called^ = true
+	return {status = .Found}, .None
+}
+
+@(test)
+retained_program_context_forwards_file_reader :: proc(t: ^testing.T) {
+	called := false
+	files := [?]Retained_Program_File{{}}
+	program := Retained_Program_Input{
+		files = files[:], file_reader = {user_data = &called, read = retained_program_test_file_read},
+	}
+	check := retained_program_context(program, nil, 0, 0, 0, nil, nil)
+	if !testing.expect(t, check.file_reader.read != nil) {return}
+	result, error := check.file_reader.read(check.file_reader.user_data, 7, "data.bin", .Exists, nil, nil)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.status, Retained_File_Read_Status.Found)
+	testing.expect(t, called)
+}
+
 @(test)
 retained_program_forwards_package_inventory :: proc(t: ^testing.T) {
 	names := [?]string{"p", "runtime"}
