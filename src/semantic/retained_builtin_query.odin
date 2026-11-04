@@ -84,6 +84,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero) ||
@@ -214,6 +216,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Pairwise_Sub) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_add(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Type) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_proc_member_type(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) ||

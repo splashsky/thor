@@ -166,6 +166,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Mem_Zero_Volatile,
 	Intrinsic_Type_Proc_Parameter_Count,
 	Intrinsic_Type_Proc_Return_Count,
+	Intrinsic_Type_Proc_Parameter_Type,
+	Intrinsic_Type_Proc_Return_Type,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

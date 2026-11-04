@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_type_proc_members",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_proc_members",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_type_proc_member_oob",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_proc_member_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Index of procedure parameter value out of bounds"
+    },
+    {
       "id": "m3builtin_type_proc_counts",
       "category": "type_directives",
       "path": "cases/m3builtin_type_proc_counts",

@@ -2654,6 +2654,9 @@ recovery. Unrepresented types, argument forms and diagnostics fail closed.
 parameter and result symbols of a complete retained procedure, including blank
 names. A represented non-procedure reports the reference error and recovers
 with zero; incomplete or legacy signatures fail closed.
+`type_proc_parameter_type` and `type_proc_return_type` select a zero-based
+member type from a proven non-polymorphic retained signature for an in-range
+constant integer index. Invalid inputs and unrepresented diagnostics fail closed.
 The retained `type_bit_set_underlying_type` intrinsic returns an explicit
 bit-set backing type unchanged, or the unsigned basic type matching the
 target-layout extent of an inferred backing. Non-type and non-bit-set inputs

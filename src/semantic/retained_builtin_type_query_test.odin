@@ -4,6 +4,44 @@ import "../diagnostic"
 import "../source"
 import "core:testing"
 
+// Reference: m3builtin_type_proc_members and m3builtin_type_proc_member_oob.
+@(test)
+retained_builtin_type_proc_member_selects_ordered_types :: proc(t: ^testing.T) {
+	for kind in ([?]Builtin_Kind{.Intrinsic_Type_Proc_Parameter_Type, .Intrinsic_Type_Proc_Return_Type}) {
+		for index in ([?]string{"0", "1", "-1", "2"}) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+			data := (^Retained_Checker_Data)(f.checker)
+			integer, _ := retained_typed_basic(f.artifact, .I32)
+			boolean, _ := retained_typed_basic(f.artifact, .Bool)
+			params, _ := artifact_scope(f.artifact, 0, .Block)
+			results, _ := artifact_scope(f.artifact, 0, .Block)
+			_ = retained_proc_add(f.artifact, params, results, false, "x", integer, {})
+			_ = retained_proc_add(f.artifact, params, results, false, "y", boolean, {})
+			_ = retained_proc_add(f.artifact, params, results, true, "r", boolean, {})
+			signature, _ := retained_proc_type(f.artifact, params, results, "contextless")
+			_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = signature})
+			untyped, _ := retained_untyped_basic(f.artifact, .Integer)
+			exact, _ := retained_store_exact(data, 0, exact_test_int(index))
+			_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = untyped, exact = exact})
+			entries: [1]Builtin_Uncovered
+			report := Uncovered_Report{builtins = entries[:]}
+			result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+			valid := index == "0" || index == "1" && kind == .Intrinsic_Type_Proc_Parameter_Type
+			if valid {
+				if testing.expect_value(t, error, Error.None) {
+					expected := integer if kind == .Intrinsic_Type_Proc_Parameter_Type && index == "0" else boolean
+					testing.expect_value(t, result.mode, Addressing_Mode.Type)
+					testing.expect_value(t, result.type, expected)
+				}
+			} else {
+				testing.expect_value(t, error, Error.Uncovered_Construct)
+			}
+			retained_builtin_test_destroy(&f)
+		}
+	}
+}
+
 // Reference: m3builtin_type_proc_counts and m3builtin_type_proc_count_bad.
 @(test)
 retained_builtin_type_proc_counts_check_complete_signatures :: proc(t: ^testing.T) {
