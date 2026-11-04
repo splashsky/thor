@@ -17,6 +17,14 @@ class RetainedCoverageTests(unittest.TestCase):
         bits, limit, _, unsupported = retained_coverage.checking_options(
             ["-json-errors", "-no-entry-point", "-vet", "-warnings-as-errors", "-max-error-count:2"])
         self.assertEqual((bits[:4], limit, unsupported), ("1011", "2", []))
+        for flag, expected in (("-max-error-count:0x10", "16"), ("-max-error-count:1e1", "10")):
+            _, limit, _, unsupported = retained_coverage.checking_options([flag])
+            self.assertEqual((limit, unsupported), (expected, []))
+        for flag in ("-max-error-count:0x0", "-max-error-count:1e999",
+                     "-max-error-count:0x80000000", "-max-error-count:1e",
+                     "-max-error-count:" + "1" * 5000):
+            _, _, _, unsupported = retained_coverage.checking_options([flag])
+            self.assertEqual(unsupported, [flag])
         bits, _, _, unsupported = retained_coverage.checking_options(
             ["--no-entry-point", "-vet-unused", "--vet-style", "-vet-cast"])
         self.assertEqual(unsupported, [])

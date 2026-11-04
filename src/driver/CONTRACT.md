@@ -152,9 +152,10 @@ parse and all retained findings have matching source provenance.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
-group and individual vet flags, warning promotion, and positive error-limit
-settings, no-RTTI, and recognized integer-division modes to graph loading and
-semantic checking. It also passes explicit normal, filename, and none
+group and individual vet flags, warning promotion, recognized positive
+decimal, hexadecimal and decimal-exponent error limits, no-RTTI, and recognized
+integer-division modes to graph loading and semantic checking. It also passes
+explicit normal, filename, and none
 source-location modes to the program entry; it does not invent the exact
 reference path mapping needed for normal or filename file/directory values.
 Duplicate or unsupported checking flags are recorded as

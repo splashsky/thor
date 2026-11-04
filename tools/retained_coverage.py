@@ -32,6 +32,26 @@ DIVISION_MODES = ("trap", "zero", "self", "all-bits")
 LOCATION_MODES = ("normal", "filename", "none")
 
 
+def positive_error_limit(value: str) -> int | None:
+    if re.fullmatch(r"[0-9]+", value):
+        if len(value) > 10:
+            return None
+        result = int(value)
+    elif re.fullmatch(r"0x[0-9A-Fa-f]+", value):
+        if len(value) > 10:
+            return None
+        result = int(value[2:], 16)
+    else:
+        match = re.fullmatch(r"([0-9]+)[eE]\+?([0-9]+)", value)
+        if not match or len(match[1]) > 10 or len(match[2]) > 2:
+            return None
+        exponent = int(match[2])
+        if exponent > 9:
+            return None
+        result = int(match[1]) * 10**exponent
+    return result if 0 < result <= 2**31 - 1 else None
+
+
 def checking_options(flags: list[str], target_os: str | None = None,
                      target_arch: str | None = None) -> tuple[str, str, bytes, list[str]]:
     unsupported = []
@@ -105,8 +125,9 @@ def checking_options(flags: list[str], target_os: str | None = None,
         prefix = "-max-error-count:"
         if word.startswith(prefix) and not limit_seen:
             value = word[len(prefix):]
-            if re.fullmatch(r"[0-9]+", value) and 0 < int(value) <= 2**31 - 1:
-                limit = value
+            number = positive_error_limit(value)
+            if number is not None:
+                limit = str(number)
                 limit_seen = True
                 continue
         unsupported.append(flag)
