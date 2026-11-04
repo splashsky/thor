@@ -400,6 +400,36 @@ for these two cases passed 0/2: it reports a tool failure for the forward
 condition and an incorrect undeclared-name diagnostic for `make`. Neither
 case establishes candidate parity.
 
+After removal of the post-collection lookup guard, the whole-program probe
+resolves known package, file and universe bindings. Conditional selection
+continues to guard potentially shadowed names while collection is incomplete;
+cyclic and other unsupported selections remain uncovered. Scope completeness
+is a constructor obligation, but the incomplete universe still prevents
+authoritative missing-name diagnostics.
+
+On Windows/amd64, using the reference `dev-2026-10-nightly:84bc3fc` with
+SHA-256 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`,
+the whole-program first stops are:
+
+| Selection | First stop |
+| --- | --- |
+| `base:runtime`, no intrinsic-profile attestation | Resolution, `Selector_Expression`, `core.odin:37`, `intrinsics.Fast_Math_Flag` |
+| `base:runtime`, attested atomic and fast-math profiles | Resolution, `Call_Expression`, `core.odin:67`, `type_of(ODIN_DEFAULT_CALLING_CONVENTION)` |
+| `core:fmt` and `examples/demo`, either profile setting | Each exceeded 120 seconds; no first stop recorded |
+
+With the attested profiles, the 200-case, two-worker corpus sample at
+`build\m3decl-lookup2-200\report.json` produced 22 matches, 163 uncovered
+call expressions, 3 uncovered checking options, 2 uncovered names, 1
+assembly-body region, 1 foreign block and 8 probe timeouts. These are first
+stops, not per-node coverage. `shared_name_later_const_runtime`, previously
+observed failing allocation under memory pressure, timed out both in this run
+and in a separate single-worker reproduction; neither result is a valid source
+rejection. The configured production candidate matched none of four focused
+comparisons (`artifacts\corpus\20261104T150421Z-c78280f2\report.json`): it
+still reports `make` undeclared, the forward-conditional case fails in its
+pipeline, and the two intrinsic cases cannot evaluate the requested checking
+options.
+
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion
 passed the pinned reference. Address on Windows and memory and thread on
