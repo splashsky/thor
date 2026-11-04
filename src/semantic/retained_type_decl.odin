@@ -143,7 +143,8 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 		}
 		return retained_type_cycle_emit(type_input, index, report)
 	}
-	if input.diagnostics != nil && input.diagnostics.message_count != before {
+	if input.diagnostics != nil && input.diagnostics.message_count != before &&
+	   !(constructing_type && retained_type_cycle_includes(data, index)) {
 		operand := Retained_Operand{mode = .Invalid, provenance = {root, node.span}}
 		data.declarations[index].operand = operand
 		data.declarations[index].state = .Failed

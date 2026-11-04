@@ -111,15 +111,6 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 	for {
 		if result != 0 {
 			if len(frames) == 0 {
-				if len(cycles) != 0 {
-					if retained_type_cycle_includes(data, data.active_declaration - 1) {
-						return 0, retained_uncovered_node(input, report)
-					}
-					cycle_error := retained_struct_self_cycle(original, cycles[:], report)
-					if cycle_error != .None {return 0, cycle_error}
-					complete = true
-					return 0, .None
-				}
 				complete = true
 				return result, .None
 			}
@@ -591,8 +582,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							if result == 0 && inline && supported_inline && len(frames) != 0 {
 								if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
 								if append(&cycles, current) != 1 {return 0, .Allocation_Failed}
-								path := [?]int{entry_index}
-								cycle_error := retained_type_cycle_lines(guard_input, path[:], node.span)
+								cycle_error := retained_type_cycle_found(guard_input, entry_index, current, node.span, report)
 								if cycle_error != .None {return 0, cycle_error}
 								if recovery_type == 0 {
 									recovery_type, cycle_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})
@@ -608,13 +598,19 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 									return 0, .Invalid_Value
 								}
 								if !indirect {
-									if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
-									if cycle_error := retained_type_cycle_record(data, entry_index, current, node.span); cycle_error != .None {
+									if cycle_error := retained_type_cycle_found(guard_input, entry_index, current, node.span, report); cycle_error != .None {
 										return 0, cycle_error
 									}
+									if recovery_type == 0 {
+										recovery_error: Error
+										recovery_type, recovery_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})
+										if recovery_error != .None {return 0, recovery_error}
+									}
+									result = recovery_type
+								} else {
+									result = entry.named_type_owner
 								}
 								data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
-								result = entry.named_type_owner
 							}
 						} else if entry.state == .Unresolved || entry.state == .Constructed {
 							indirect, known := retained_type_path_indirection(frames[:])
@@ -640,6 +636,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								result = recovery_type
 							}
 						} else if entry.state == .Failed && retained_type_cycle_includes(data, entry_index) {
+							if replay_error := retained_type_cycle_replay(guard_input, entry_index, report); replay_error != .None {
+								return 0, replay_error
+							}
 							if recovery_type == 0 {
 								recovery_error: Error
 								recovery_type, recovery_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})

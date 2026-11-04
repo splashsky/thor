@@ -1427,6 +1427,9 @@ type-path entries per declaration, closing entry and invalid type use in
 reference emission order. Overlapping paths are recorded separately and their
 connected findings are emitted in discovery order; publication sorts and
 merges them. Declarations with unproven independent obligations remain uncovered.
+Cycle findings are emitted at the recursive use, including interleaved direct
+and mutual cycles. Previously recorded findings are replayed when a retry
+reuses an incomplete dependent type, preserving their discovery order.
 An inline self-cycle uses an invalid recovery type immediately, so array
 variants containing it can still be compared and duplicate variants report the
 reference spelling and previous location after the corresponding cycle events.

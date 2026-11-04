@@ -66454,6 +66454,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_self_mutual_cycle",
+      "category": "type_rejection",
+      "path": "cases/m3_self_mutual_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'A' is not a type",
+      "diagnostic_position": {"offset": 48, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_mutual_self_cycle",
+      "category": "type_rejection",
+      "path": "cases/m3_mutual_self_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'A' is not a type",
+      "diagnostic_position": {"offset": 48, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_overlapping_cycle_heads",
       "category": "type_rejection",
       "path": "cases/m3_overlapping_cycle_heads",

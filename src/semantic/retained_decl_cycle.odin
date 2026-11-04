@@ -48,39 +48,82 @@ retained_type_cycle_includes :: proc "contextless" (data: ^Retained_Checker_Data
 }
 
 @(private="package", require_results)
-retained_type_cycle_record :: proc(data: ^Retained_Checker_Data, head: int, node: syntax.Node_ID, span: source.Span) -> Error {
+retained_type_cycle_record :: proc(data: ^Retained_Checker_Data, head: int, node: syntax.Node_ID, span: source.Span) -> (int, Error) {
 	count := 0
 	for cursor := data.active_declaration; ; cursor = data.declarations[cursor - 1].parent {
-		if cursor <= 0 || cursor > len(data.declarations) || count >= len(data.declarations) {return .Invalid_Value}
+		if cursor <= 0 || cursor > len(data.declarations) || count >= len(data.declarations) {return 0, .Invalid_Value}
 		count += 1
 		if cursor == head + 1 {break}
 	}
 	path := make([]int, count, data.allocator)
-	if path == nil {return .Allocation_Failed}
+	if path == nil {return 0, .Allocation_Failed}
 	cursor := data.active_declaration
 	for i := count - 1; i >= 0; i -= 1 {
 		path[i] = cursor - 1
 		cursor = data.declarations[cursor - 1].parent
 	}
-	for cycle in data.type_cycles {
+	for cycle, i in data.type_cycles {
 		if cycle.node != node || cycle.span != span || len(cycle.path) != len(path) {continue}
 		same := true
-		for index, i in cycle.path {
-			if index != path[i] {same = false; break}
+		for index, path_index in cycle.path {
+			if index != path[path_index] {same = false; break}
 		}
-		if same {delete(path, data.allocator); return .None}
+		if same {delete(path, data.allocator); return i, .None}
 	}
 	if data.type_cycles == nil {
 		cycles, allocation_error := make([dynamic]Retained_Type_Cycle, 0, 0, data.allocator)
-		if allocation_error != nil {delete(path, data.allocator); return .Allocation_Failed}
+		if allocation_error != nil {delete(path, data.allocator); return 0, .Allocation_Failed}
 		data.type_cycles = cycles
 	}
-	if len(data.type_cycles) == max(int) {delete(path, data.allocator); return .Too_Large}
+	if len(data.type_cycles) == max(int) {delete(path, data.allocator); return 0, .Too_Large}
 	if reserve(&data.type_cycles, len(data.type_cycles) + 1) != nil {
 		delete(path, data.allocator)
-		return .Allocation_Failed
+		return 0, .Allocation_Failed
 	}
 	append(&data.type_cycles, Retained_Type_Cycle{path, node, span, false})
+	return len(data.type_cycles) - 1, .None
+}
+
+@(private="package", require_results)
+retained_type_cycle_found :: proc(input: Retained_Check_Input, head: int, node: syntax.Node_ID, span: source.Span, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	index, record_error := retained_type_cycle_record(data, head, node, span)
+	if record_error != .None {return record_error}
+	return retained_type_cycle_replay_one(input, index)
+}
+
+@(private="package", require_results)
+retained_type_cycle_replay_one :: proc(input: Retained_Check_Input, index: int) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	if index < 0 || index >= len(data.type_cycles) || input.diagnostics == nil {return .Invalid_Value}
+	if data.type_cycles[index].emitted {return .None}
+	sink := input.diagnostics
+	snapshot := sink^
+	error := retained_type_cycle_lines(input, data.type_cycles[index].path, data.type_cycles[index].span)
+	if error != .None && error != .Diagnostic_Limit {
+		sink.message_count, sink.label_count, sink.note_count, sink.text_count =
+			snapshot.message_count, snapshot.label_count, snapshot.note_count, snapshot.text_count
+		sink.error_count, sink.budget_stopped = snapshot.error_count, snapshot.budget_stopped
+	}
+	if error != .None {return error}
+	data.type_cycles[index].emitted = true
+	return .None
+}
+
+@(private="package", require_results)
+retained_type_cycle_replay :: proc(input: Retained_Check_Input, declaration: int, report: ^Uncovered_Report) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	for cycle, i in data.type_cycles {
+		if cycle.emitted {continue}
+		member := false
+		for index in cycle.path {
+			if index == declaration {member = true; break}
+		}
+		if !member {continue}
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if error := retained_type_cycle_replay_one(input, i); error != .None {return error}
+	}
 	return .None
 }
 
@@ -209,23 +252,6 @@ retained_cycle_message :: proc(sink: ^Retained_Diagnostic_Sink, scratch: mem.All
 	return retained_record_diagnostic(sink, diagnostic.Message{
 		code = "SEM016", severity = .Error, primary = span, message = string(buffer[:at]),
 	})
-}
-
-@(private="package", require_results)
-retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.Node_ID, report: ^Uncovered_Report) -> Error {
-	if input.diagnostics == nil || len(nodes) == 0 {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	index := -1
-	for entry, i in data.declarations {
-		if entry.collected.symbol == input.retention_owner {index = i; break}
-	}
-	if index < 0 || data.declarations[index].state != .Resolving ||
-	   data.declarations[index].named_type_owner == 0 {return .Invalid_Value}
-	first, first_error := syntax.node(input.tree, nodes[0])
-	if first_error != .None {return .Invalid_Value}
-	data.declarations[index].operand = {mode = .Invalid, provenance = {nodes[0], first.span}}
-	data.declarations[index].state = .Failed
-	return .None
 }
 
 @(private="package", require_results)

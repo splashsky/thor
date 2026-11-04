@@ -14,7 +14,6 @@ retained_mutual_struct_types :: proc(t: ^testing.T) {
 		{"package p\nA :: (struct{b: (^(B))})\nB :: (struct{a: (A)})\n", true, false, true},
 		{"package p\nA :: struct{b: ^B, bad: Missing}\nB :: struct{a: ^A}\n", true, true, false},
 		{"package p\nA :: struct{b: B, bad: Missing}\nB :: struct{a: A}\n", false, false, false},
-		{"package p\nA :: struct{b: B, self: A}\nB :: struct{a: A}\n", false, false, false},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}

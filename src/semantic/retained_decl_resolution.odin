@@ -293,6 +293,11 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
 	case .Constructed:
+		if constructing_type {
+			if replay_error := retained_type_cycle_replay(input, index, report); replay_error != .None {
+				return {}, replay_error
+			}
+		}
 		if !retained_constructed_type_ready(artifact, entry.operand.type, input.description) {
 			if constructing_type {return entry.operand, .None}
 			return {}, retained_uncovered_node(input, report)
@@ -300,6 +305,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		return retained_publish_constructed_type(input, index, report)
 	case .Failed:
 		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		if replay_error := retained_type_cycle_replay(input, index, report); replay_error != .None {
+			return {}, replay_error
+		}
 		return entry.operand, .None
 	case .Resolving: return retained_declaration_cycle(input, index, report)
 	case .Unresolved:
