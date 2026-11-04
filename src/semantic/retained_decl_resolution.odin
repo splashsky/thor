@@ -271,7 +271,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 			data.declarations[index].state = .Unresolved
 		}
 	}
-	value, value_node_error := syntax.node(declaration_input.tree, value_node)
+	_, value_node_error := syntax.node(declaration_input.tree, value_node)
 	if value_node_error != .None {return {}, .Invalid_Value}
 	type_root, _, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)
 	if shape_error != .None {return {}, shape_error}
@@ -289,9 +289,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 			return operand, .None
 		}
 	}
-	if type_node == 0 && value.kind == .Enum_Type &&
+	if type_node == 0 && type_shape.kind == .Enum_Type &&
 	   artifact.symbols[int(symbol) - 1].kind == .Constant {
-		return retained_resolve_named_enum_declaration(declaration_input, index, value_node, report)
+		return retained_resolve_named_enum_declaration(declaration_input, index, type_root, report)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {
