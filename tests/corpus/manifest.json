@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_ambiguous_three",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_three",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_subset",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_subset",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
       "id": "m3generics_group_overflow_trial",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_overflow_trial",

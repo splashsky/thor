@@ -5515,10 +5515,10 @@ all reject a positional scalar argument list, dispatch emits the reference
 no-match finding with unhinted argument types and qualified, aligned candidates,
 provided the declaration files, exact reference paths and candidate signature
 spelling are authenticated. Unrenderable candidate metadata and other no-match
-results remain uncovered. A tied
-two-member group reports the unhinted argument types and both unqualified
-candidate lines after checking argument references once on the real checker.
-Other ties, unsupported arguments and features remain uncovered. Trials borrow immutable source
+results remain uncovered. A group with at most three members reports the
+unhinted argument types and the equally best-ranked unqualified candidate lines
+after checking argument references once on the real checker. Larger tied groups,
+unsupported arguments and features remain uncovered. Trials borrow immutable source
 and lexical state, perform no external I/O, and discard all trial-owned IDs.
 The producer of the group operand must have authenticated its complete member
 set and all declaration obligations; dispatch does not establish that proof.

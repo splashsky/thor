@@ -1866,8 +1866,10 @@ passed.
  (`m3generics_group_no_arguments` and its wrapped form).
  Positional scalar arguments rejected by every member retain their unhinted
  types before the aligned list (`m3generics_group_arity_no_match`).
- Two equally ranked scalar members produce an ambiguity with untyped argument
- spelling and the tied declarations (`m3generics_group_ambiguous_int`).
+ Up to three scalar members with equally best ranks produce an ambiguity with
+ untyped argument spelling and only the tied declarations
+ (`m3generics_group_ambiguous_int`, `m3generics_group_ambiguous_three`,
+ `m3generics_group_ambiguous_subset`).
  A proven `#any_int` conversion has the reference's distance-ten score and
  remains below an exact typed match (`m3generics_group_any_int`).
  An out-of-range constant rejects its candidate without suppressing a later

@@ -5,8 +5,9 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
+	if len(selected) < 2 || len(selected) > 3 {return {}, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, callee_id)
 	if node_error != .None || node.span.end < node.span.start ||
 	   node.span.end - node.span.start > u64((max(int) - 64) / 3) {return {}, .Invalid_Value}
@@ -18,22 +19,12 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 	if spelling == nil {return {}, .Allocation_Failed}
 	length, spelling_error := retained_generic_where_spelling(input, callee_id, spelling)
 	if spelling_error != .None {return {}, .Uncovered_Construct}
-	checker := (^Retained_Checker_Data)(input.checker)
-	data, data_error := artifact_data(checker.artifact)
-	if data_error != .None {return {}, data_error}
-	members: [2]Call_Group_Member
-	count := 0
-	for entry in data.group_members {
-		if entry.group != callee.symbol {continue}
-		if count == len(members) {return {}, .Uncovered_Construct}
-		member, member_error := retained_resolved_entity(input.checker, entry.member)
-		if member_error != .None {return {}, member_error}
+	members: [3]Call_Group_Member
+	for member, index in selected {
 		candidate, candidate_error := retained_generic_candidate(input, member, scratch, report)
 		if candidate_error != .None {return {}, candidate_error}
-		members[count] = candidate
-		count += 1
+		members[index] = candidate
 	}
-	if count != len(members) {return {}, .Uncovered_Construct}
 	types, types_error := retained_generic_group_argument_types(input, first, scratch)
 	if types_error != .None {return {}, types_error}
 	need := length + 256
@@ -42,7 +33,7 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 		need += len(type_text) + 16
 	}
 	if len(types) == 0 {return {}, .Uncovered_Construct}
-	for member in members {
+	for member in members[:len(selected)] {
 		if len(member.name) > max(int) - need - 16 {return {}, .Too_Large}
 		need += len(member.name) + 16
 		if len(member.signature) > max(int) - need {return {}, .Too_Large}
@@ -50,9 +41,9 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 		if len(member.location) > max(int) - need {return {}, .Too_Large}
 		need += len(member.location)
 	}
-	if len(types) > max(int) - len(members) - 1 {return {}, .Too_Large}
+	if len(types) > max(int) - len(selected) - 1 {return {}, .Too_Large}
 	text := make([]u8, need, scratch)
-	notes := make([]string, len(types) + len(members) + 1, scratch)
+	notes := make([]string, len(types) + len(selected) + 1, scratch)
 	if text == nil || notes == nil {return {}, .Allocation_Failed}
 	messages: [1]diagnostic.Message
 	state := name_check_state{messages = messages[:], text = text}
@@ -65,7 +56,7 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 		if !bullet_ok {return {}, .Uncovered_Construct}
 		notes[at], at = bullet, at + 1
 	}
-	for member in members {
+	for member in members[:len(selected)] {
 		line, line_ok := compose_candidate_line(&state, member.name, member.signature, member.location, 0, 0)
 		if !line_ok {return {}, .Uncovered_Construct}
 		notes[at], at = line, at + 1
