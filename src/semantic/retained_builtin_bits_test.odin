@@ -57,6 +57,35 @@ retained_builtin_bit_counts_preserve_runtime_result_type :: proc(t: ^testing.T) 
 			value := exact_test_int("7") if example.type == .U32 else exact_bool(true)
 			operand.exact, _ = retained_store_exact(data, 0, value)
 		}
+
+		// Reference: m3builtin_bit_count_simd.
+		@(test)
+		retained_builtin_bit_counts_preserve_simd_type :: proc(t: ^testing.T) {
+			for kind in ([?]Builtin_Kind{
+				.Intrinsic_Count_Ones, .Intrinsic_Count_Zeros, .Intrinsic_Count_Leading_Zeros,
+				.Intrinsic_Count_Trailing_Zeros, .Intrinsic_Count_Leading_Ones,
+				.Intrinsic_Count_Trailing_Ones, .Intrinsic_Reverse_Bits,
+			}) {
+				for element_kind in ([?]target.Basic_Kind{.U32, .Bool, .F32}) {
+					f: Retained_Builtin_Test
+					if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+					data := (^Retained_Checker_Data)(f.checker)
+					element, _ := retained_typed_basic(f.artifact, element_kind)
+					vector, _ := retained_simd_type(f.artifact, element, 4)
+					_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = vector})
+					entries: [1]Builtin_Uncovered
+					report := Uncovered_Report{builtins = entries[:]}
+					result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+					if element_kind == .F32 {
+						testing.expect_value(t, error, Error.Uncovered_Construct)
+					} else if testing.expect_value(t, error, Error.None) {
+						testing.expect_value(t, result.type, vector)
+						testing.expect_value(t, result.mode, Addressing_Mode.Value)
+					}
+					retained_builtin_test_destroy(&f)
+				}
+			}
+		}
 		_, _ = retained_universe_add(data, "x", .Variable, operand)
 		report: Uncovered_Report
 		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(example.kind), &report)

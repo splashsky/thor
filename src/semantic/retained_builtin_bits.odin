@@ -26,6 +26,17 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	case: return {}, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
+	info, info_error := type_info(data.artifact, operand.type)
+	if info_error != .None {return {}, info_error}
+	if info.kind == .SIMD {
+		class, class_error := retained_value_class(data.artifact, info.elem_a)
+		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if class_error != .None {return {}, class_error}
+		if class != .Integer && class != .Bool || operand.mode == .Constant {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		return Retained_Operand{mode = .Value, type = operand.type, provenance = {input.node, node.span}}, .None
+	}
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}

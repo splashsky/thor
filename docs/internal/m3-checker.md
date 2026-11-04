@@ -1024,6 +1024,12 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Bit counts and reverse bits now preserve represented SIMD integer/boolean
+vector types. Reference passed 1/1
+(`artifacts\corpus\20261104T114945Z-20563f47`), while the distinct production
+candidate passed 0/1 (`artifacts\corpus\20261104T115056Z-91acb687`);
+`python tools\check.py` passed.
+
 Scalar bit-count and reverse-bit typing is retained for integer/boolean
 operands; count constants fold using the selected target width and the
 reference's negative-magnitude behavior. The regression passed reference
