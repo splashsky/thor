@@ -92,6 +92,21 @@ retained_program_uncovered :: proc(stage: Retained_Program_Stage, report: ^Uncov
 	}, .Uncovered_Construct
 }
 
+@(private="package", require_results)
+retained_program_collection_site :: proc(tree: syntax.Tree, first: syntax.Node_Ref, kind: syntax.Kind) -> (syntax.Node_Ref, syntax.Kind, Error) {
+	if kind != .Region {return first, kind, .None}
+	child, child_error := syntax.first_child(tree, first.id)
+	if child_error != .None {return {}, .Invalid, .Invalid_Value}
+	if child == 0 {return first, kind, .None}
+	next, next_error := syntax.next_sibling(tree, child)
+	node, node_error := syntax.node(tree, child)
+	if next_error != .None || node_error != .None {return {}, .Invalid, .Invalid_Value}
+	if next != 0 || (node.kind != .Foreign_Block_Declaration && node.kind != .Foreign_Import_Declaration) {
+		return first, kind, .None
+	}
+	return {child, node.span}, node.kind, .None
+}
+
 @(require_results)
 retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Program_Result, Error) {
 	if input.package_count <= 0 || len(input.files) == 0 ||
@@ -154,7 +169,9 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 		if first.id != 0 {
-			return {stage = .Collection, first = first.span, first_kind = first_kind}, .Uncovered_Construct
+			site, site_kind, site_error := retained_program_collection_site(file.tree, first, first_kind)
+			if site_error != .None {return {}, site_error}
+			return {stage = .Collection, first = site.span, first_kind = site_kind}, .Uncovered_Construct
 		}
 	}
 	for _, index in input.files {

@@ -3901,6 +3901,10 @@ checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
+For a collection event on a file-level `Region` containing one parsed foreign
+declaration, the first syntax kind and span identify that declaration instead
+of its structural wrapper. This refinement reports the existing event; it
+does not check, skip, or authorize the declaration.
 Only constant and type operands qualify as resolved constants and only variable
 operands qualify as resolved variables; a generic template operand is not a
 checked declaration. These subchecks do not prove
