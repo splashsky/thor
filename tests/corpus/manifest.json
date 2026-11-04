@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_single_missing_enum_text",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_single_missing_enum_text",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Unhandled switch case: B"
+    },
+    {
       "id": "m3stmt_unknown_union_case",
       "category": "checker_statements",
       "path": "cases/m3stmt_unknown_union_case",

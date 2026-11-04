@@ -76,6 +76,13 @@ retained_enum_switch_uses_complete_enum_cases :: proc(t: ^testing.T) {
 			}
 			if example.notes[0] == "" {
 				testing.expect_value(t, len(messages[0].notes), 0)
+				output: [512]u8
+				size, render_error := diagnostic.render_reference_text(messages[0], bundle.snapshot, false, false, output[:])
+				testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+				testing.expect_value(t, string(output[:size]), "input.odin(3:17) Unhandled switch case: B\tSuggestion: Was '#partial switch' wanted? \n")
+				size, render_error = diagnostic.render_reference_text(messages[0], bundle.snapshot, false, true, output[:], true)
+				testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+				testing.expect_value(t, string(output[:size]), "input.odin:3:17: Unhandled switch case: B\tSuggestion: Was '#partial switch' wanted? \n")
 			} else if testing.expect_value(t, len(messages[0].notes), len(example.notes)) {
 				for note, i in example.notes {testing.expect_value(t, messages[0].notes[i], note)}
 			}

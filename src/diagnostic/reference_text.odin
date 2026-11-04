@@ -153,7 +153,8 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	if !validate(message) {return .Invalid_Message}
 	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" &&
 	   message.code != "SEM060" && message.code != "SEM061" &&
-	   message.code != "SEM062" && message.code != "SEM063" {
+	   message.code != "SEM062" && message.code != "SEM063" &&
+	   message.code != "SEM_SINGLE_ENUM_SWITCH" {
 		if unix_positions {return .Invalid_Message}
 		snapshots := [1]source.Snapshot{snapshot}
 		return write_message(writer, message, snapshots[:])
@@ -194,6 +195,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		write_text(writer, message.message)
 		write_text(writer, " \n")
 	}
+	if message.code == "SEM_SINGLE_ENUM_SWITCH" {return writer.error}
 	if (message.code == "PAR090" || message.code == "PAR091") && message.severity == .Warning {
 		if message.code == "PAR090" && message.help != "" {
 			write_text(writer, message.help)

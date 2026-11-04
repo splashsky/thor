@@ -290,7 +290,7 @@ retained_switch_report_missing_enum :: proc(input: Retained_Check_Input, report:
 		at += copy(text[at:], pool_text(artifact, name.name_off, name.name_len))
 		at += copy(text[at:], "\tSuggestion: Was '#partial switch' wanted?")
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM021", severity = .Error,
+			code = "SEM_SINGLE_ENUM_SWITCH", severity = .Error,
 			primary = {statement.span.file, statement.span.start, statement.span.start},
 			message = string(text[:at]),
 		})

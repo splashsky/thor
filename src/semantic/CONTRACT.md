@@ -5561,7 +5561,8 @@ a complete retained enum checks cases using that enum as their expected type.
 A non-partial enum switch checks constant-case coverage, with equal-valued
 enum names sharing coverage. Missing names are reported in declaration order;
 a default or dynamic case does not cover an enum member. A single missing name
-reports at the switch start; multiple names are notes on the switch span.
+reports at the switch start with `SEM_SINGLE_ENUM_SWITCH`, whose reference text
+renders without an excerpt; multiple names are notes on the switch span.
 Union type switches with a single identifier binding check partial cases or
 an exhaustive list of distinct exact variant types. Each case gets an
 immutable local binding of its single variant type, or the original union
