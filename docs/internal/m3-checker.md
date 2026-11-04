@@ -1502,6 +1502,8 @@ Group dispatch can trial fixed typed-scalar signatures against cached
 identifier operands in isolated artifact/checker copies. It rechecks a unique
 exact-match winner on the owning checker; ties and unsupported candidates do
 not produce a speculative diagnostic (`m3generics_group_exact_trial`).
+Representable untyped constants prefer their default type over another basic
+type in the same family (`m3generics_group_untyped_trial`).
 Registered procedures with distinct fixed scalar parameter signatures can be
 published as a group after all memberships and signature obligations are
 proven; invalid or incomplete groups do not publish partial memberships.

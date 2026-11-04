@@ -48,9 +48,14 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 }
 
 @(private="package", require_results)
-retained_generic_trial_identifier :: proc(input: Retained_Check_Input, id: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	inner, node, shape_error := retained_builtin_unparen(input.tree, id)
 	if shape_error != .None {return {}, shape_error}
+	if node.kind == .Literal_Expression {
+		argument := input
+		argument.node = inner
+		return check_retained_expression(argument, report)
+	}
 	if node.kind != .Identifier_Expression || input.conditional_lookup_guard {
 		return {}, .Uncovered_Construct
 	}
@@ -135,17 +140,37 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			return false, 0, .Uncovered_Construct
 		}
 		trial.expected_type = parameter.type
-		value, value_error := retained_generic_trial_identifier(trial, argument, &report)
+		value, value_error := retained_generic_trial_operand(trial, argument, &report)
 		if value_error != .None {return false, 0, value_error}
-		if value.mode != .Value && value.mode != .Variable {return false, 0, .Uncovered_Construct}
+		if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {return false, 0, .Uncovered_Construct}
 		actual, actual_error := retained_basic_info(fork, value.type)
 		if actual_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if actual_error != .None {return false, 0, actual_error}
 		class, class_error := retained_value_class(fork, value.type)
 		if class_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if class_error != .None {return false, 0, class_error}
-		if actual.untyped != .Invalid || (class != .Bool && class != .Integer && class != .Float) {
+		if class != .Bool && class != .Integer && class != .Float {
 			return false, 0, .Uncovered_Construct
+		}
+		if actual.untyped != .Invalid {
+			if value.mode != .Constant || class != destination_class {return false, 0, .Uncovered_Construct}
+			_, conversion_error := retained_convert_to_typed(trial, value, parameter.type)
+			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
+			   conversion_error == .Overflow || conversion_error == .Truncates {
+				return false, 0, .Uncovered_Construct
+			}
+			if conversion_error != .None {return false, 0, conversion_error}
+			default_type, default_error := retained_default_type(fork, value.type)
+			if default_error != .None {return false, 0, default_error}
+			default_match, match_error := types_equal(fork, default_type, parameter.type)
+			if match_error != .None {return false, 0, match_error}
+			distance := i64(1) if default_match else i64(2)
+			if score > max(i64) - 301 {return false, 0, .Too_Large}
+			score += 301 - distance * distance
+			next, next_error := syntax.next_sibling(input.tree, argument)
+			if next_error != .None {return false, 0, .Invalid_Value}
+			argument = next
+			continue
 		}
 		equal, equal_error := types_equal(fork, value.type, parameter.type)
 		if equal_error != .None {return false, 0, equal_error}

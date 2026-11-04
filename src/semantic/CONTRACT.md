@@ -4976,9 +4976,10 @@ same inputs and checker state, and allow cancellation between calls.
 For an authenticated `Procedure_Group` operand, retained call dispatch trials
 registered procedure members against the arguments in isolated checker and
 artifact copies, with a scratch uncovered report and no diagnostic sink.
-Only fixed, non-variadic signatures and cached identifier arguments of typed
-boolean, integer, or float basic type are currently decided. Exact matches
-use reference distance zero; a unique winner is rechecked through ordinary
+Only fixed, non-variadic signatures and cached identifier or literal arguments
+of boolean, integer, or float basic type are decided. Typed exact matches use
+reference distance zero; representable untyped constants of the same family
+use distance one for their default type and two for another type. A unique winner is rechecked through ordinary
 call checking and recorded as a retention dependency. A mismatch among these
 typed scalar types eliminates a candidate; unsupported arguments, features,
 ties, and no-match results remain uncovered. Trials borrow immutable source

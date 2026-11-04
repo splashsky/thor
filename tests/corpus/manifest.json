@@ -1981,6 +1981,22 @@
       "flags": []
     },
     {
+      "id": "m3generics_group_untyped_trial",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_untyped_trial",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_group_untyped_trial_wrapped",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_untyped_trial_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_group_same_signature",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_same_signature",
