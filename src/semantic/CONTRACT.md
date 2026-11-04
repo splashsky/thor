@@ -2760,8 +2760,9 @@ hinted by a proven non-distinct enum-based bit set records the reference's
 enum-to-set error and composite-literal suggestion, regardless of member lookup.
 Distinct bit sets follow their own nominal type rules.
 An implicit selector
-hinted by a non-distinct typed basic type records the reference
-invalid-type diagnostic at the written name, without accepting it as a value;
+hinted by a non-distinct typed basic type, a proven nominal distinct or struct
+type, or a proven pointer or collection with renderable element types records
+the reference invalid-type diagnostic at the written name, without accepting it as a value;
 a missing sink fails closed and recording failures propagate. A selected enum
 member whose recorded type is not identical to the expected enum type remains
 uncovered, including incomplete named-member bindings and unresolved named

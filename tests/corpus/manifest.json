@@ -276,6 +276,24 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_implicit_nominal_types",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_nominal_types",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'D' for implicit selector expression"
+    },
+    {
+      "id": "m3expr_implicit_collection_types",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_collection_types",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type '^int' for implicit selector expression"
+    },
+    {
       "id": "m3expr_arrow_field_call_receiver",
       "category": "call_checking",
       "path": "cases/m3expr_arrow_field_call_receiver",

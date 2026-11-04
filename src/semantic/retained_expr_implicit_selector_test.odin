@@ -128,7 +128,8 @@ retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
 
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
 // or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
-// m3expr_implicit_basic_types, m3expr_implicit_union, and m3expr_nested_union_selector.
+// m3expr_implicit_basic_types, m3expr_implicit_union, m3expr_nested_union_selector,
+// m3expr_implicit_nominal_types and m3expr_implicit_collection_types.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
@@ -339,6 +340,40 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	input.expected_type = named
 	_, error = check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
+	_, _ = artifact_symbol(artifact, "D", scope, .Type_Name, named, false, {})
+	struct_members, _ := artifact_scope(artifact, scope, .Block)
+	_, _ = artifact_symbol(artifact, "x", struct_members, .Variable, base, false, {})
+	struct_type, _ := retained_struct_type(artifact, struct_members)
+	_, _ = artifact_symbol(artifact, "S", scope, .Type_Name, struct_type, false, {})
+	pointer, _ := artifact_pointer(artifact, base)
+	array, _ := artifact_array(artifact, base, 2)
+	slice, _ := artifact_slice(artifact, base)
+	set, set_error := retained_enum_bit_set(artifact, enum_type, 0, description, context.allocator)
+	if !testing.expect_value(t, set_error, Error.None) {return}
+	distinct_set, _ := artifact_distinct(artifact, set)
+	_, _ = artifact_symbol(artifact, "B", scope, .Type_Name, distinct_set, false, {})
+	for example in ([?]struct {type: Type_ID, message: string}{
+		{named, "Invalid type 'D' for implicit selector expression '.Missing'"},
+		{struct_type, "Invalid type 'S' for implicit selector expression '.Missing'"},
+		{pointer, "Invalid type '^int' for implicit selector expression '.Missing'"},
+		{array, "Invalid type '[2]int' for implicit selector expression '.Missing'"},
+		{slice, "Invalid type '[]int' for implicit selector expression '.Missing'"},
+		{distinct_set, "Invalid type 'B' for implicit selector expression '.Missing'"},
+	}) {
+		input.expected_type = example.type
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
+		}
+		sink.message_count, sink.text_count = 0, 0
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		input.diagnostics = &sink
+	}
 	input.expected_type = 0
 	value, error = check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.None)

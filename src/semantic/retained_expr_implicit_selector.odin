@@ -146,6 +146,25 @@ retained_implicit_bit_set_error :: proc(input: Retained_Check_Input, report: ^Un
 }
 
 @(private="package")
+retained_invalid_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node, name: syntax.Node, spelling, type_name: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if len(spelling) > max(int) - len(type_name) - 64 {return {}, .Too_Large}
+	message := make([]u8, len(spelling) + len(type_name) + 64, input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Invalid type '")
+	at += copy(message[at:], type_name)
+	at += copy(message[at:], "' for implicit selector expression '.")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "'")
+	record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = name.span, message = string(message[:at]),
+	})
+	if record_error != .None {return {}, record_error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -187,23 +206,9 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 	basic, basic_error := retained_basic_info(data.artifact, input.expected_type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
 	if basic_error == .None && basic.untyped == .Invalid && basic.typed != .Invalid {
-		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		type_name := retained_basic_spelling(basic)
 		if len(type_name) == 0 {return retained_expr_uncovered(input, report)}
-		if len(spelling) > max(int) - len(type_name) - 64 {return {}, .Too_Large}
-		message := make([]u8, len(spelling) + len(type_name) + 64, input.scratch)
-		if message == nil {return {}, .Allocation_Failed}
-		defer delete(message, input.scratch)
-		at := copy(message, "Invalid type '")
-		at += copy(message[at:], type_name)
-		at += copy(message[at:], "' for implicit selector expression '.")
-		at += copy(message[at:], spelling)
-		at += copy(message[at:], "'")
-		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM010", severity = .Error, primary = name.span, message = string(message[:at]),
-		})
-		if record_error != .None {return {}, record_error}
-		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		return retained_invalid_implicit_selector(input, report, node, name, spelling, type_name)
 	}
 	base, base_error := retained_selector_underlying(input, report, input.expected_type)
 	if base_error != .None {return {}, base_error}
@@ -215,8 +220,11 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}
 		path: [65]Type_ID
-		if identity == base && retained_type_proven(artifact, input.expected_type, &path, 0) {
-			return retained_implicit_bit_set_error(input, report, node, name, spelling)
+		if identity == base {
+			if retained_type_proven(artifact, input.expected_type, &path, 0) {
+				return retained_implicit_bit_set_error(input, report, node, name, spelling)
+			}
+			return retained_expr_uncovered(input, report)
 		}
 	}
 	if info.kind == .Union {
@@ -227,5 +235,29 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		if member_error == .Unresolved {return retained_missing_implicit_enum(input, report, node, name, info, spelling)}
 		if member_error != .None {return {}, member_error}
 	}
-	return retained_enum_selector(input, report, node, input.expected_type, spelling)
+	if info.kind == .Enum {return retained_enum_selector(input, report, node, input.expected_type, spelling)}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, input.expected_type, &path, 0) {return retained_expr_uncovered(input, report)}
+	identity, identity_error := type_identity(data.artifact, input.expected_type)
+	if identity_error != .None {return {}, identity_error}
+	identity_info, identity_info_error := type_info(data.artifact, identity)
+	if identity_info_error != .None {return {}, identity_info_error}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	type_name: string
+	rendered := false
+	#partial switch identity_info.kind {
+	case .Distinct, .Struct:
+		type_name, rendered = render_member_nominal(data.artifact, identity, scratch)
+	case .Pointer, .Multi_Pointer, .Array, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array, .Map:
+		if retained_collection_spelling_proven(data.artifact, identity, scratch, 0) {
+			type_name, rendered = render_member_type(data.artifact, identity, input.description, scratch)
+		}
+	}
+	if !rendered {return retained_expr_uncovered(input, report)}
+	return retained_invalid_implicit_selector(input, report, node, name, spelling, type_name)
 }
