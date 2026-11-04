@@ -1633,9 +1633,9 @@ The retained `type_has_field` and `type_field_type` intrinsics resolve
 represented ordinary struct fields, including promoted pointer fields.
 `type_has_field` produces an untyped boolean; `type_field_type` produces the
 selected field type. Nonconstant or non-string field arguments are diagnosed.
-Missing fields for structures of at most 16 typed basic fields are diagnosed
-using the structural type spelling; other type domains and unrenderable
-diagnostics fail closed.
+Missing fields are diagnosed using the underlying structural type spelling,
+including the renderer's abbreviation of structures over 16 fields; other type
+domains and unrenderable diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Runtime
 complex64/128 and quaternion128/256 values produce their floating component

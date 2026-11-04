@@ -834,8 +834,9 @@ array backing, and determines inferred unsigned backing from target layout;
 represented non-type and non-bit-set inputs are diagnosed.
 `type_has_field` and `type_field_type` resolve represented ordinary struct
 fields, including promoted pointer fields, and diagnose represented non-string
-field arguments. Missing-field diagnostics use structural type spelling for
-structures of up to 16 typed basic fields; other shapes remain uncovered.
+field arguments. Missing-field diagnostics use the general structural type
+renderer, including its abbreviation of structures over 16 fields; unsupported
+type domains and unrenderable diagnostics remain uncovered.
 `abs` covers represented basic integer and floating values, runtime
 complex64/128 and quaternion128/256 magnitudes with runtime-helper retention,
 and rejects basic nonnumeric values. Overflow diagnostics, constant

@@ -134,6 +134,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3builtin_type_field_composite",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_type_field_composite",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'missing' is not a field of type struct {field: ^i32}"
+    },
+    {
+      "id": "m3builtin_type_field_large",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_type_field_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'missing' is not a field of type struct {17 fields...}"
+    },
+    {
       "id": "m3builtin_raw_data_composites",
       "category": "type_acceptance",
       "path": "cases/m3builtin_raw_data_composites",

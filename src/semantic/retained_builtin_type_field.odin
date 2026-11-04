@@ -83,22 +83,6 @@ retained_builtin_missing_type_field :: proc(input: Retained_Check_Input, id: Bui
 		if b == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	artifact, artifact_error := artifact_data(data.artifact)
-	if artifact_error != .None {return {}, artifact_error}
-	field_count := 0
-	for symbol in artifact.symbols {
-		if symbol.scope != info.members || symbol.kind != .Variable {continue}
-		field_count += 1
-		if member_name(artifact, symbol) == "" {return {}, retained_uncovered_builtin(input, id, report)}
-		canonical, canonical_error := type_identity(data.artifact, symbol.type)
-		if canonical_error != .None {return {}, canonical_error}
-		field_info, field_error := type_info(data.artifact, canonical)
-		if field_error != .None {return {}, field_error}
-		if field_info.kind != .Basic || field_info.basic.untyped != .Invalid {
-			return {}, retained_uncovered_builtin(input, id, report)
-		}
-	}
-	if field_count > 16 {return {}, retained_uncovered_builtin(input, id, report)}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)

@@ -83,8 +83,9 @@ retained_builtin_type_field_reports_missing_field :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_type_field_large, m3builtin_type_field_composite.
 @(test)
-retained_builtin_type_field_missing_complex_shape_fails_closed :: proc(t: ^testing.T) {
+retained_builtin_type_field_reports_complex_missing_field :: proc(t: ^testing.T) {
 	for large in ([2]bool{false, true}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
@@ -109,9 +110,15 @@ retained_builtin_type_field_missing_complex_shape_fails_closed :: proc(t: ^testi
 		input.diagnostics = &sink
 		entries: [1]Builtin_Uncovered
 		report := Uncovered_Report{builtins = entries[:]}
-		_, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type), &report)
-		testing.expect_value(t, error, Error.Uncovered_Construct)
-		testing.expect_value(t, sink.message_count, 0)
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				expected := "'missing' is not a field of type struct {17 fields...}" if large else "'missing' is not a field of type struct {field: ^i32}"
+				testing.expect_value(t, messages[0].message, expected)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+			}
+		}
 		retained_builtin_test_destroy(&f)
 	}
 }
