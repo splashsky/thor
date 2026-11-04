@@ -14,6 +14,23 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_error_position_style_selection_and_fail_closed_options(self):
+        select = retained_coverage.selected_error_pos_style
+        self.assertEqual(select([], {}), "default")
+        for value in ("unix", "gcc", "clang", "llvm", "  unix \t"):
+            self.assertEqual(select([], {"ODIN_ERROR_POS_STYLE": value}), "unix")
+        for value in ("", "default", "odin"):
+            self.assertEqual(select([], {"ODIN_ERROR_POS_STYLE": value}), "default")
+        self.assertEqual(select(["-error-pos-style:UnIx"], {}), "unix")
+        self.assertEqual(select(["--error-pos-style:ODIN"], {"ODIN_ERROR_POS_STYLE": "unix"}), "default")
+        self.assertIsNone(select(["-error-pos-style:unix"], {"ODIN_ERROR_POS_STYLE": "UNIX"}))
+        self.assertIsNone(select([], {"ODIN_ERROR_POS_STYLE": "ünix"}))
+        _, _, _, unsupported = retained_coverage.checking_options(["-error-pos-style:UnIx"])
+        self.assertEqual(unsupported, [])
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-error-pos-style:unix", "-error-pos-style:default", "-error-pos-style:gcc"])
+        self.assertEqual(unsupported, ["-error-pos-style:default", "-error-pos-style:gcc"])
+
     def test_argument_probe_accepts_only_explicit_rejections(self):
         class Completed:
             returncode = 0

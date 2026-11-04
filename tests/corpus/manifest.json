@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3compose_error_position_unix_json",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_parse_suppresses_held",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-error-pos-style:unix", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "m3compose_error_position_unix_text",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_parse_suppresses_held",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-error-pos-style:unix"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "m3compose_collection_repeated",
       "category": "command_line",
       "path": "cases/review_thread_flags",

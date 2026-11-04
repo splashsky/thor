@@ -68,6 +68,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     vet = set()
     division = None
     location = None
+    error_pos_seen = False
     target_seen = False
     definitions = set()
     collection_names = {"base", "core", "vendor", "shared", "system"}
@@ -88,6 +89,13 @@ def checking_options(flags: list[str], target_os: str | None = None,
             continue
         if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
             enabled.add(word)
+            continue
+        if word.startswith("-error-pos-style:") and not error_pos_seen:
+            error_pos_seen = True
+            value = word[len("-error-pos-style:"):]
+            if value.isascii() and value.lower() in ("odin", "default", "unix"):
+                continue
+            unsupported.append(flag)
             continue
         if thread_warning_proven and word.startswith("-thread-count:"):
             continue
@@ -191,6 +199,27 @@ def checking_options(flags: list[str], target_os: str | None = None,
     bits += "".join("1" if mode == location else "0" for mode in LOCATION_MODES)
     bits += "".join("1" if flag in enabled else "0" for flag in UNIVERSE_POLICY_FLAGS)
     return bits, limit, bytes(string_options), unsupported
+
+
+def selected_error_pos_style(flags: list[str], environment: dict) -> str | None:
+    value = environment.get("ODIN_ERROR_POS_STYLE", "")
+    if not value.isascii():
+        return None
+    value = value.strip(" \t\r\n")
+    if value in ("", "default", "odin"):
+        style = "default"
+    elif value in ("unix", "gcc", "clang", "llvm"):
+        style = "unix"
+    else:
+        return None
+    for flag in flags:
+        word = flag[1:] if flag.startswith("--") else flag
+        if not word.startswith("-error-pos-style:"):
+            continue
+        value = word[len("-error-pos-style:"):]
+        if value.isascii() and value.lower() in ("odin", "default", "unix"):
+            style = "unix" if value.lower() == "unix" else "default"
+    return style
 
 
 def syntax_kinds() -> list[str]:
@@ -323,6 +352,10 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     binary.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update(config["environment"])
+    error_pos_style = selected_error_pos_style(case["flags"], env)
+    if error_pos_style is None:
+        return {**record, "status": "uncovered", "construct": "Checking_Options",
+                "owner": "compose", "flags": ["ODIN_ERROR_POS_STYLE"], "source": None, "tool_failure": False}
     argument_warning = b""
     if unsupported:
         result = None
@@ -371,6 +404,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                    THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
                    THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
                    THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
+                   THOR_M3_ERROR_POS_STYLE=error_pos_style,
                    THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
         if string_options:
             options_file = output / "records" / f"{case['id']}-options.bin"
@@ -398,6 +432,10 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                 result["stderr"] = argument_warning + result["stderr"]
     if result["status"] != "covered":
         return {**record, **result}
+    if error_pos_style == "unix" and result["stderr"] and not any(
+            flag in ("-json-errors", "--json-errors") for flag in case["flags"]):
+        return {**record, "status": "uncovered", "construct": "Error_Position_Style",
+                "owner": "compose", "source": None, "tool_failure": False}
     kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
     artifact = output / "records" / f"{case['id']}.exe"
     args = [str(reference)] + command(config["reference"][kind], source=source,

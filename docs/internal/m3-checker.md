@@ -2458,3 +2458,18 @@ collection cases pass the reference (2/2,
 `artifacts\corpus\20261104T110609Z-f7287080`); the distinct production
 comparison passes three of four cases and differs for the repeated collection
 (`artifacts\corpus\20261104T110617Z-d5d900f7`).
+
+The development harness authenticates the error-position environment before
+applying a supported explicit style flag, and forwards that selection to the
+program and census universe metadata. Unknown environment spellings and
+duplicate or unsupported flags remain uncovered. Unix-style text findings
+remain uncovered because the reference text renderer does not yet support that
+presentation; JSON is still compared byte-for-byte. The two new Unix
+diagnostic cases and the existing universe-selection case pass reference
+checking (3/3, `artifacts\corpus\20261104T111735Z-1b0c1d70`); a distinct
+production candidate rejects their flags (0/3,
+`artifacts\corpus\20261104T111804Z-d674365a`). In the five-case retained
+retest (`build\m3compose-style-coverage2`) the JSON case and the existing
+thread-warning case match, the text case is explicitly uncovered, and both
+universe-selection cases reach the foreign-block stop. There are no tool
+failures.

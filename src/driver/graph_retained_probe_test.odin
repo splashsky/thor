@@ -534,6 +534,7 @@ graph_retained_census_metadata :: proc(description: target.Description, flags: ^
 		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
 		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
 	}
+	if policy.error_pos_style != .Unknown {metadata.error_pos_style = policy.error_pos_style}
 	for selected in policy.flags {
 		for &flag in flags {
 			if flag.flag == selected.flag {flag.value = selected.value; break}
@@ -544,6 +545,15 @@ graph_retained_census_metadata :: proc(description: target.Description, flags: ^
 		metadata.panic_allocator_known, metadata.panic_allocator = policy.panic_allocator_known, policy.panic_allocator
 	}
 	return metadata
+}
+
+@(test)
+graph_retained_census_preserves_error_position_style :: proc(t: ^testing.T) {
+	flags: [10]semantic.Retained_Universe_Flag_Value
+	default := graph_retained_census_metadata(default_check_description(), &flags)
+	testing.expect_value(t, default.error_pos_style, semantic.Retained_Error_Pos_Style.Default)
+	selected := graph_retained_census_metadata(default_check_description(), &flags, {error_pos_style = .Unix})
+	testing.expect_value(t, selected.error_pos_style, semantic.Retained_Error_Pos_Style.Unix)
 }
 
 @(private="package", require_results)
@@ -1963,7 +1973,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -1975,6 +1985,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
 		json_size, json_error := environment.read("THOR_M3_JSON_ERRORS", json_storage[:])
 		string_size, string_error := environment.read("THOR_M3_STRING_OPTIONS", string_storage[:])
+		style_size, style_error := environment.read("THOR_M3_ERROR_POS_STYLE", style_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
@@ -2006,6 +2017,15 @@ when #config(THOR_M3_COVERAGE, false) {
 			graph.warnings_as_errors = options.warnings_as_errors
 			location = selected_location
 			metadata = selected_metadata
+		}
+		if style_error == .None {
+			switch string(style_storage[:style_size]) {
+			case "default": metadata.error_pos_style = .Default
+			case "unix": metadata.error_pos_style = .Unix
+			case: testing.expect(t, false); return
+			}
+		} else if !testing.expect(t, style_error == .Not_Found) {
+			return
 		}
 		if string_error == .None {
 			if !testing.expect(t, string_size > 0) {return}
