@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -8,16 +9,25 @@ import "core:testing"
 // Reference: m3expr_assert_true.
 @(test)
 retained_assert_checks_constant_true :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, condition, message: string, covered, parenthesized: bool}{
-		{`#assert(true)`, "true", "", true, false},
-		{`#assert(true, "ok")`, "true", `"ok"`, true, false},
-		{`#assert(true, ("ok"))`, "true", `"ok"`, true, true},
-		{`#assert(typed)`, "typed", "", true, false},
-		{`#assert(distx)`, "distx", "", true, false},
-		{`#assert(false)`, "false", "", false, false},
-		{`#assert(varxx)`, "varxx", "", false, false},
-		{`#assert(intxx)`, "intxx", "", false, false},
-		{`#assert(true, varxx)`, "true", "varxx", false, false},
+	for example in ([?]struct {text, condition, message: string, covered, parenthesized: bool, finding: string}{
+		{`#assert(true)`, "true", "", true, false, ""},
+		{`#assert(true, "ok")`, "true", `"ok"`, true, false, ""},
+		{`#assert(true, ("ok"))`, "true", `"ok"`, true, true, ""},
+		{"#assert(true, `ok`)", "true", "`ok`", true, false, ""},
+		{"#assert(true, (```ok```))", "true", "```ok```", true, true, ""},
+		{`#assert(true, """ok""")`, "true", `"""ok"""`, true, false, ""},
+		{`#assert(typed)`, "typed", "", true, false, ""},
+		{`#assert(distx)`, "distx", "", true, false, ""},
+		{`#assert(false)`, "false", "", false, false, ""},
+		{`#assert(varxx)`, "varxx", "", false, false, ""},
+		{`#assert(intxx)`, "intxx", "", false, false, ""},
+		{`#assert(bool, varxx)`, "bool", "varxx", false, false, ""},
+		{`#assert(true, varxx)`, "true", "varxx", false, false, ""},
+		{`#assert(varxx)`, "varxx", "", false, false, "'varxx' is not a constant boolean"},
+		{`#assert(intxx, varxx)`, "intxx", "varxx", false, false, "'intxx' is not a constant boolean"},
+		{`#assert(true, varxx)`, "true", "varxx", false, false, "'varxx' is not a constant string"},
+		{`#assert(false, (varxx))`, "false", "varxx", false, true, "'varxx' is not a constant string"},
+		{`#assert(true, 12)`, "true", "12", false, false, "'12' is not a constant string"},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -33,7 +43,16 @@ retained_assert_checks_constant_true :: proc(t: ^testing.T) {
 		if example.message != "" {
 			message_start := condition_end + 2
 			message_kind := type_of((syntax.Token{}).kind).String
-			if example.message[0] != '"' {message_kind = .Identifier}
+			if example.message[0] == '`' {
+				message_kind = .Raw_String
+				if len(example.message) >= 3 && example.message[:3] == "```" {message_kind = .Multiline_Raw_String}
+			} else if example.message[0] == '"' {
+				if len(example.message) >= 3 && example.message[:3] == `"""` {message_kind = .Multiline_String}
+			} else if example.message[0] >= '0' && example.message[0] <= '9' {
+				message_kind = .Integer
+			} else {
+				message_kind = .Identifier
+			}
 			tokens[4] = {kind = .Comma, span = {1, condition_end, condition_end + 1}, origin = 4}
 			if example.parenthesized {
 				tokens[5] = {kind = .Open_Paren, span = {1, message_start, message_start + 1}, origin = 5}
@@ -43,6 +62,61 @@ retained_assert_checks_constant_true :: proc(t: ^testing.T) {
 			} else {
 				tokens[5] = {kind = message_kind, span = {1, message_start, end - 1}, origin = 5}
 				token_count = 8
+			}
+
+			@(test)
+			retained_assert_wrapped_condition_diagnostic :: proc(t: ^testing.T) {
+				snapshot, snapshot_error := source.create_snapshot(1, "input", "#assert((intxx))", context.allocator)
+				if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+				defer source.destroy_snapshot(&snapshot)
+				tokens := [?]syntax.Token{
+					{kind = .Hash, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 7}, origin = 1},
+					{kind = .Open_Paren, span = {1, 7, 8}, origin = 2}, {kind = .Open_Paren, span = {1, 8, 9}, origin = 3},
+					{kind = .Identifier, span = {1, 9, 14}, origin = 4}, {kind = .Close_Paren, span = {1, 14, 15}, origin = 5},
+					{kind = .Close_Paren, span = {1, 15, 16}, origin = 6}, {kind = .EOF, span = {1, 16, 16}, origin = 7},
+				}
+				nodes := [?]syntax.Node{
+					{kind = .File, span = {1, 0, 16}, tokens = {0, 8}},
+					{kind = .Call_Expression, parent = 1, span = {1, 0, 16}, tokens = {0, 7}},
+					{kind = .Basic_Directive, parent = 2, span = {1, 0, 7}, tokens = {0, 2}},
+					{kind = .Operator, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+					{kind = .Name, parent = 3, span = {1, 1, 7}, tokens = {1, 2}},
+					{kind = .Argument_List, parent = 2, span = {1, 7, 16}, tokens = {2, 7}},
+					{kind = .Parenthesized_Expression, parent = 6, span = {1, 8, 15}, tokens = {3, 6}},
+					{kind = .Identifier_Expression, parent = 7, span = {1, 9, 14}, tokens = {4, 5}},
+				}
+				tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+				if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+				defer syntax.destroy_tree(&tree)
+				artifact, artifact_error := create_artifact(context.allocator)
+				if !testing.expect_value(t, artifact_error, Error.None) {return}
+				defer destroy_artifact(&artifact)
+				checker, checker_error := create_retained_checker(artifact, context.allocator)
+				if !testing.expect_value(t, checker_error, Error.None) {return}
+				defer destroy_retained_checker(&checker)
+				universe, _ := artifact_scope(artifact, 0, .Universe)
+				scope, _ := artifact_scope(artifact, universe, .Package)
+				description := target.windows_amd64()
+				if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+				data := (^Retained_Checker_Data)(checker)
+				integer, _ := retained_typed_basic(artifact, .Int)
+				value, _ := retained_store_exact(data, 0, exact_test_int("1"))
+				_, _ = retained_universe_add(data, "intxx", .Constant, {mode = .Constant, type = integer, exact = value})
+				messages: [1]diagnostic.Message
+				text: [128]u8
+				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+				input := Retained_Check_Input{
+					checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+					description = description, diagnostics = &sink, scratch = context.allocator,
+				}
+				report: Uncovered_Report
+				result, error := check_retained_expression(input, &report)
+				testing.expect_value(t, error, Error.None)
+				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].message, "'(intxx)' is not a constant boolean")
+					testing.expect_value(t, messages[0].primary, source.Span{1, 0, 16})
+				}
 			}
 		}
 		tokens[token_count - 2] = {kind = .Close_Paren, span = {1, end - 1, end}, origin = type_of((syntax.Token{}).origin)(token_count - 2)}
@@ -58,7 +132,8 @@ retained_assert_checks_constant_true :: proc(t: ^testing.T) {
 		node_count := 7
 		if example.message != "" {
 			message_kind := syntax.Kind.Literal_Expression
-			if example.message[0] != '"' {message_kind = .Identifier_Expression}
+			if example.message[0] != '"' && example.message[0] != '`' &&
+			   (example.message[0] < '0' || example.message[0] > '9') {message_kind = .Identifier_Expression}
 			if example.parenthesized {
 				nodes[7] = {kind = .Parenthesized_Expression, parent = 6, span = {1, condition_end + 2, end - 1}, tokens = {5, 8}}
 				nodes[8] = {kind = message_kind, parent = 8, span = tokens[6].span, tokens = {6, 7}}
@@ -95,8 +170,21 @@ retained_assert_checks_constant_true :: proc(t: ^testing.T) {
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 			description = description, expected_type = integer, scratch = context.allocator,
 		}
+		messages: [1]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		if example.finding != "" {input.diagnostics = &sink}
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
+		if example.finding != "" {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.finding)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, end})
+			}
+			continue
+		}
 		if !example.covered {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 			testing.expect_value(t, report.node_counts[int(syntax.Kind.Call_Expression)], u64(1))

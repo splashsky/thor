@@ -2050,7 +2050,12 @@ constant boolean true, optionally followed by a string literal (including a
 parenthesized literal). It checks the condition without a type hint and returns
 a checker-owned exact boolean with an artifact-owned untyped bool type and call
 provenance. False or nonconstant conditions and other messages fail
-closed rather than omit their required diagnostics. It borrows the input tree
+closed rather than omit their required diagnostics, except that a checked
+nonconstant or nonboolean value and a nonliteral message receive their
+reference diagnostics when their expression spelling and a sink are available.
+The condition is checked first, and a message is inspected only after a
+constant boolean condition has been established. Message parentheses are
+transparent. It borrows the input tree
 and snapshot during the call, uses the expression checker's allocation and
 diagnostic behavior, and is cancellable between calls. Other direct directive
 calls remain uncovered. Ordinary call dispatch checks the callee

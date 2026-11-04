@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3expr_assert_string_literals",
+      "category": "checker_directives",
+      "path": "cases/m3expr_assert_string_literals",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_assert_arguments",
+      "category": "checker_directives",
+      "path": "cases/m3expr_assert_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'varxx' is not a constant boolean",
+      "diagnostic_position": {"offset": 67, "line": 5, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_assert_arity",
       "category": "checker_directives",
       "path": "cases/m3expr_assert_arity",
