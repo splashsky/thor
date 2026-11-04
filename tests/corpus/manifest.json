@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_scalar_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_scalar_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'value' of type 'int' has no field 'foo'",
+      "diagnostic_position": {"offset": 48, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_import_value",
       "category": "expression_rejection",
       "path": "cases/m3expr_import_value",

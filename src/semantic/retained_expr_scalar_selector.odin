@@ -1,0 +1,49 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
+@(private="package")
+retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, base: Retained_Operand, member: string) -> (Retained_Operand, Error) {
+	base_node, base_error := syntax.node(input.tree, base_id)
+	if base_error != .None {return {}, .Invalid_Value}
+	if base_node.kind != .Identifier_Expression || input.diagnostics == nil {
+		return retained_expr_uncovered(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	info, info_error := type_info(data.artifact, base.type)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Basic || info.basic.untyped != .Invalid {return retained_expr_uncovered(input, report)}
+	class, class_error := retained_value_class(data.artifact, base.type)
+	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if class_error != .None {return {}, class_error}
+	if class != .Bool && class != .Integer && class != .Float {return retained_expr_uncovered(input, report)}
+	type_name := retained_basic_spelling(info.basic)
+	if type_name == "" {return retained_expr_uncovered(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || base_node.span.end < base_node.span.start ||
+	   base_node.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	name := view.text[int(base_node.span.start):int(base_node.span.end)]
+	constant_bytes := len("'") + len("' of type '") + len("' has no field '") + len("'")
+	if len(name) > max(int) - constant_bytes ||
+	   len(type_name) > max(int) - constant_bytes - len(name) ||
+	   len(member) > max(int) - constant_bytes - len(name) - len(type_name) {
+		return {}, .Too_Large
+	}
+	message := make([]u8, constant_bytes + len(name) + len(type_name) + len(member), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "'")
+	at += copy(message[at:], name)
+	at += copy(message[at:], "' of type '")
+	at += copy(message[at:], type_name)
+	at += copy(message[at:], "' has no field '")
+	at += copy(message[at:], member)
+	at += copy(message[at:], "'")
+	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = base_node.span, message = string(message[:at])}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}

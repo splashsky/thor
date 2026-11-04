@@ -1453,6 +1453,9 @@ an invalid operand. Other base spellings and missing diagnostic sinks fail
 closed. Message storage is borrowed from the diagnostic sink, with temporary
 scratch allocation; input syntax is borrowed only for the call. Allocation
 and diagnostic capacity failures propagate, and cancellation is between calls.
+Selectors on directly represented typed boolean, integer or floating values
+with identifier bases record the reference's missing-field error at the base;
+named types, aliases, pointers, other basic types and missing sinks fail closed.
 
 Fixed-array composite literals with an explicit or contextual type, scalar
 basic element type, and exactly the required number of positional values are

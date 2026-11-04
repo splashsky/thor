@@ -47,6 +47,9 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(data.artifact, type)
 	if info_error != .None {return {}, info_error}
+	if type == base.type && info.kind == .Basic {
+		return retained_scalar_selector_error(input, report, node, base_id, base, member_name)
+	}
 	indirect := info.kind == .Pointer
 	if indirect {
 		type, type_error = retained_underlying_type(data.artifact, info.elem_a)
