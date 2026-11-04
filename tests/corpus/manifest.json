@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_type_proc_optional_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_proc_optional_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_type_union_duplicate_procedures",
       "category": "type_rejection",
       "path": "cases/m3_type_union_duplicate_procedures",

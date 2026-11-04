@@ -60,7 +60,8 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic || info.retained_proc_diverging {
+	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic ||
+	   info.retained_proc_diverging || info.retained_proc_optional {
 		return retained_expr_uncovered(input, report)
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)

@@ -21,6 +21,8 @@ Retained_Type_Frame :: struct {
 	variadic_index: int,
 	c_vararg: bool,
 	diverging: bool,
+	optional: Retained_Proc_Optional,
+	allocator_error_type: Type_ID,
 	nil_policy: Nil_Policy,
 	packed: bool,
 	raw_union: bool,
@@ -247,8 +249,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging)
-				if error == .Invalid_Value {
+				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging, frame.optional, frame.allocator_error_type)
+				if error == .Invalid_Value || frame.optional != .None &&
+				   (error == .Invalid_Type || error == .Invalid_Kind || error == .Uncovered_Construct ||
+				    error == .Dangling_Reference) {
 					uncovered := input
 					uncovered.node = frame.node
 					return 0, retained_uncovered_node(uncovered, report)
@@ -661,6 +665,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			after, after_error := syntax.next_sibling(input.tree, part)
 			if after_error != .None {return 0, .Invalid_Value}
 			result_list := syntax.Node_ID(0)
+			optional := Retained_Proc_Optional.None
+			allocator_error_type := Type_ID(0)
 			if after != 0 {
 				arrow, arrow_error := syntax.node(input.tree, after)
 				if arrow_error != .None {return 0, .Invalid_Value}
@@ -676,9 +682,24 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				after, after_error = syntax.next_sibling(input.tree, result_list)
 				if after_error != .None {return 0, .Invalid_Value}
 				if after != 0 {
-					uncovered := input
-					uncovered.node = after
-					return 0, retained_uncovered_node(uncovered, report)
+					tag_error: Error
+					optional, tag_error = retained_proc_optional_tag(input, after, report)
+					if tag_error != .None {return 0, tag_error}
+					next, next_error := syntax.next_sibling(input.tree, after)
+					if next_error != .None {return 0, .Invalid_Value}
+					if next != 0 {
+						uncovered := input
+						uncovered.node = next
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					if optional == .Allocator_Error {
+						allocator_error_type, tag_error = retained_runtime_type(input, .Allocator_Error)
+						if tag_error != .None {
+							uncovered := input
+							uncovered.node = after
+							return 0, retained_uncovered_node(uncovered, report)
+						}
+					}
 				}
 			}
 			diverging := false
@@ -713,7 +734,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				in_results = true
 			}
 			if first == 0 {
-				result, params_error = retained_proc_type(data.artifact, params, results, convention, diverging = diverging)
+				result, params_error = retained_proc_type(data.artifact, params, results, convention, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type)
+				if optional != .None &&
+				   (params_error == .Invalid_Value || params_error == .Invalid_Type ||
+				    params_error == .Invalid_Kind || params_error == .Uncovered_Construct ||
+				    params_error == .Dangling_Reference) {
+					uncovered := input
+					uncovered.node = current
+					return 0, retained_uncovered_node(uncovered, report)
+				}
 				if params_error != .None {return 0, params_error}
 				continue
 			}
@@ -721,7 +750,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
 			input.scope = results if in_results else params
 			current = signature_part.type_node
 		case .Union_Type:

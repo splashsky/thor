@@ -435,6 +435,7 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		b_conv, b_conv_ok := conv_canonical(data, b_info.conv_off, b_info.conv_len)
 		if !a_conv_ok || !b_conv_ok || a_conv != b_conv {return false}
 		if a_info.retained_proc_diverging != b_info.retained_proc_diverging {return false}
+		if a_info.retained_proc_optional != b_info.retained_proc_optional {return false}
 		if a_info.retained_proc && b_info.retained_proc {
 			return a_info.retained_proc_variadic == b_info.retained_proc_variadic &&
 			       a_info.retained_proc_c_vararg == b_info.retained_proc_c_vararg &&

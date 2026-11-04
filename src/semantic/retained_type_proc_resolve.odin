@@ -13,6 +13,49 @@ Retained_Proc_Part :: struct {
 }
 
 @(private="package", require_results)
+retained_proc_optional_tag :: proc(input: Retained_Check_Input, list: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Proc_Optional, Error) {
+	uncovered := input
+	uncovered.node = list
+	list_node, list_error := syntax.node(input.tree, list)
+	if list_error != .None {return .None, .Invalid_Value}
+	if list_node.kind != .Procedure_Tag_List {return .None, retained_uncovered_node(uncovered, report)}
+	tag, tag_error := syntax.first_child(input.tree, list)
+	if tag_error != .None {return .None, .Invalid_Value}
+	if tag == 0 {return .None, retained_uncovered_node(uncovered, report)}
+	tag_node, tag_node_error := syntax.node(input.tree, tag)
+	next, next_error := syntax.next_sibling(input.tree, tag)
+	if tag_node_error != .None || next_error != .None {return .None, .Invalid_Value}
+	if tag_node.kind != .Procedure_Tag || next != 0 {return .None, retained_uncovered_node(uncovered, report)}
+	hash, hash_error := syntax.first_child(input.tree, tag)
+	if hash_error != .None || hash == 0 {return .None, .Invalid_Value}
+	name, name_error := syntax.next_sibling(input.tree, hash)
+	if name_error != .None {return .None, .Invalid_Value}
+	if name == 0 {return .None, retained_uncovered_node(uncovered, report)}
+	hash_node, hash_node_error := syntax.node(input.tree, hash)
+	name_node, name_node_error := syntax.node(input.tree, name)
+	extra, extra_error := syntax.next_sibling(input.tree, name)
+	view, view_error := source.view(input.snapshot)
+	if hash_node_error != .None || name_node_error != .None || extra_error != .None || view_error != .None ||
+	   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+		return .None, .Invalid_Value
+	}
+	if hash_node.kind != .Operator || name_node.kind != .Name || extra != 0 {
+		return .None, retained_uncovered_node(uncovered, report)
+	}
+	hash_token, token_error := syntax.token(input.tree, hash_node.tokens.start)
+	if token_error != .None {return .None, .Invalid_Value}
+	if hash_token.kind != .Hash || u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {
+		return .None, retained_uncovered_node(uncovered, report)
+	}
+	spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+	switch spelling {
+	case "optional_ok": return .Boolean, .None
+	case "optional_allocator_error": return .Allocator_Error, .None
+	}
+	return .None, retained_uncovered_node(uncovered, report)
+}
+
+@(private="package", require_results)
 retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_ID, result: bool, report: ^Uncovered_Report) -> (Retained_Proc_Part, Error) {
 	node, error := syntax.node(input.tree, part)
 	if error != .None {return {}, .Invalid_Value}

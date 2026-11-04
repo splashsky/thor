@@ -94,6 +94,9 @@ Procedure identity includes its signature and relevant convention and flags.
 The `-> !` result marks a diverging signature rather than an ordinary no-result
 procedure; it participates in identity and assignment. A type predicate exposes
 that property, but only the caller proving an invocation may infer control flow.
+Both optional-result tags share a procedure identity flag; the allocator-error
+form validates its second result against the injected runtime declaration.
+Calls with that flag remain uncovered until optional operands can be promoted.
 Final variadic parameters retain their element as a slice plus explicit
 variadic and C-vararg flags; call checking consumes `procedure_variadic`.
 Foreign syntax provenance supplies the C default, while the foreign-block

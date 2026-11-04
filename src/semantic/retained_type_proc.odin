@@ -2,6 +2,13 @@ package semantic
 
 import "../source"
 
+@(private="package")
+Retained_Proc_Optional :: enum {
+	None,
+	Boolean,
+	Allocator_Error,
+}
+
 @(private="package", require_results)
 retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span, any_int := false) -> Error {
 	data, error := artifact_writable(artifact)
@@ -46,7 +53,7 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 }
 
 @(private="package", require_results)
-retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, convention: string, variadic_index := -1, c_vararg := false, diverging := false) -> (Type_ID, Error) {
+retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, convention: string, variadic_index := -1, c_vararg := false, diverging := false, optional := Retained_Proc_Optional.None, allocator_error_type := Type_ID(0)) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if params == 0 || results == 0 || params == results ||
@@ -73,6 +80,7 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	}
 	parameter_count := 0
 	result_count := 0
+	second_result := Type_ID(0)
 	variadic_type := Type_ID(0)
 	for symbol in data.symbols {
 		if symbol.scope != params && symbol.scope != results {continue}
@@ -84,9 +92,32 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 			parameter_count += 1
 		} else {
 			result_count += 1
+			if result_count == 2 {second_result = symbol.type}
 		}
 	}
 	if diverging && result_count != 0 {return 0, .Invalid_Value}
+	switch optional {
+	case .None:
+		if allocator_error_type != 0 {return 0, .Invalid_Value}
+	case .Boolean:
+		if allocator_error_type != 0 || result_count != 2 {return 0, .Invalid_Value}
+		base, base_error := retained_underlying_type(artifact, second_result)
+		if base_error != .None {return 0, base_error}
+		basic := retained_legacy_basic(data.types[int(base) - 1])
+		#partial switch basic {
+		case .Bool, .B8, .B16, .B32, .B64:
+		case: return 0, .Invalid_Value
+		}
+	case .Allocator_Error:
+		if allocator_error_type == 0 || result_count != 2 {return 0, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(data, allocator_error_type, &path, 0) {return 0, .Uncovered_Construct}
+		equal, equal_error := types_equal(artifact, second_result, allocator_error_type)
+		if equal_error != .None {return 0, equal_error}
+		if !equal {return 0, .Invalid_Value}
+	case:
+		return 0, .Invalid_Value
+	}
 	if variadic_index < -1 || c_vararg && variadic_index < 0 {return 0, .Invalid_Value}
 	if variadic_index >= 0 {
 		if variadic_index != parameter_count - 1 || variadic_type == 0 ||
@@ -99,6 +130,7 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	if proc_error != .None {return 0, proc_error}
 	data.types[int(id) - 1].retained_proc = true
 	data.types[int(id) - 1].retained_proc_diverging = diverging
+	data.types[int(id) - 1].retained_proc_optional = optional != .None
 	data.types[int(id) - 1].elem_a = result_type
 	if variadic_index >= 0 {
 		data.types[int(id) - 1].retained_proc_variadic = true
@@ -117,6 +149,17 @@ retained_proc_diverges :: proc(artifact: Artifact, type: Type_ID) -> (bool, Erro
 	info := data.types[int(base) - 1]
 	if info.kind != .Proc || !info.retained_proc {return false, .Invalid_Kind}
 	return info.retained_proc_diverging, .None
+}
+
+@(private="package", require_results)
+retained_proc_is_optional :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return false, error}
+	base, base_error := retained_underlying_type(artifact, type)
+	if base_error != .None {return false, base_error}
+	info := data.types[int(base) - 1]
+	if info.kind != .Proc || !info.retained_proc {return false, .Invalid_Kind}
+	return info.retained_proc_optional, .None
 }
 
 @(private="package", require_results)
@@ -192,7 +235,7 @@ retained_proc_scope_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Sco
 retained_proc_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> bool {
 	if !a.retained_proc || !b.retained_proc {return false}
 	if a.retained_proc_variadic != b.retained_proc_variadic || a.retained_proc_c_vararg != b.retained_proc_c_vararg ||
-	   a.retained_proc_diverging != b.retained_proc_diverging {return false}
+	   a.retained_proc_diverging != b.retained_proc_diverging || a.retained_proc_optional != b.retained_proc_optional {return false}
 	a_conv, a_ok := conv_canonical(data, a.conv_off, a.conv_len)
 	b_conv, b_ok := conv_canonical(data, b.conv_off, b.conv_len)
 	if !a_ok || !b_ok || a_conv != b_conv {return false}

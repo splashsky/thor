@@ -507,7 +507,7 @@ by the driver for the loaded base runtime, or zero when that identity is not
 available. It must remain consistent throughout nested checks and belong to the
 same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
-scope, including the runtime `Context` and `Allocator` types, never an import, ancestor or
+scope, including the runtime `Context`, `Allocator`, and `Allocator_Error` types, never an import, ancestor or
 same-named package. Missing scope or
 declaration returns `Unresolved`; duplicates and inappropriate kinds fail
 closed. `retained_runtime_type` returns a resolved type-name symbol's existing
@@ -627,16 +627,21 @@ type and a diagnostic sink, the retained resolver records the reference error
 at each parameter name (or the unnamed type) and continues with an unmarked
 parameter for recovery. Without a sink or exact spelling it remains uncovered;
 exhausted sinks preserve the recorded diagnostic prefix.
-`retained_proc_type` completes a signature with an optional diverging flag and
-an already selected convention. A diverging signature cannot have result
-symbols. It normalizes the Odin default and the
+`retained_proc_type` completes a signature with an optional diverging flag,
+optional-result policy, and an already selected convention. A diverging
+signature cannot have result symbols. Optional-result policies require exactly
+two results: boolean policy requires a boolean second result; allocator-error
+policy requires a caller-supplied runtime allocator-error type identical to the
+second result and proven complete. Only the allocator-error policy accepts that supplied handle.
+The resolver obtains it from `runtime_scope` and fails closed if unavailable.
+It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
 must validate target-specific conventions against the selected target first.
 It accepts a final
 variadic parameter represented as a slice; the optional zero-based variadic
 index is `-1` for non-variadic signatures. `#c_vararg` requires a variadic
 parameter and a non-Odin, non-contextless convention. Identity compares the
-variadic, C-vararg and diverging flags, calling convention and ordered parameter and result
+variadic, C-vararg, diverging, and optional-result flags, calling convention and ordered parameter and result
 types, not names,
 without the legacy 32-entry limit; retained shape matching also has no such
 limit. Calls borrow inputs for the call, allocate from the artifact allocator,
@@ -667,6 +672,10 @@ return an error. This query borrows without retaining or modifying the artifact,
 allocates nothing, and is deterministic, with cancellation between calls. It
 does not establish that an expression invokes the procedure: control-flow
 consumers must separately prove a call before treating it as terminating.
+`retained_proc_is_optional` has the same borrowing, error, and determinism
+contract and returns the shared identity flag for `#optional_ok` and
+`#optional_allocator_error`; callers obtain the second result type from the
+procedure's result tuple. Unrecognized or combined procedure tags are uncovered.
 
 `Retained_Check_Input.foreign_syntax` is supplied by the declaration owner for
 syntax parsed in a foreign block. Its omitted procedure conventions default to
@@ -1210,6 +1219,8 @@ Variadic signatures fail closed before fixed-arity argument matching; their
 slice-shaped last parameter does not authorize an unspread slice argument.
 Diverging signatures also fail closed before argument matching until the call
 site can retain their control-flow effect.
+Optional-result signatures fail closed before argument matching until call
+checking can retain and promote their optional operand semantics.
 One positional argument may supply all parameters as a multiple-result tuple;
 its elements must have identical parameter types in order.
 The result is no-value for a void procedure, or a value with the plain result

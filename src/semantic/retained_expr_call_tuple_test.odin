@@ -8,12 +8,13 @@ import "core:testing"
 // Reference: m3expr_multi_return_calls.
 @(test)
 retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
-	for example in ([?]struct {second_boolean, result, extra, covered, diverging: bool}{
-		{true, true, false, true, false},
-		{true, false, false, true, false},
-		{false, true, false, false, false},
-		{true, true, true, false, false},
-		{true, false, false, false, true},
+	for example in ([?]struct {second_boolean, result, extra, covered, diverging, optional: bool}{
+		{true, true, false, true, false, false},
+		{true, false, false, true, false, false},
+		{false, true, false, false, false, false},
+		{true, true, true, false, false, false},
+		{true, false, false, false, true, false},
+		{true, true, false, false, false, true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -64,7 +65,12 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		if example.result {
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
 		}
-		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", diverging = example.diverging)
+		optional := Retained_Proc_Optional.None
+		if example.optional {
+			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", boolean, {}), Error.None)
+			optional = .Boolean
+		}
+		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", diverging = example.diverging, optional = optional)
 		inner_params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		inner_results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		testing.expect_value(t, retained_proc_add(f.artifact, inner_params, inner_results, true, "first", integer, {}), Error.None)

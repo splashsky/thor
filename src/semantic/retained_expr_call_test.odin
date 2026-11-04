@@ -35,6 +35,40 @@ retained_diverging_call_fails_closed :: proc(t: ^testing.T) {
 	}
 }
 
+@(test)
+retained_optional_call_fails_closed :: proc(t: ^testing.T) {
+	for optional in ([?]Retained_Proc_Optional{.None, .Boolean}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
+			retained_builtin_test_destroy(&f)
+			return
+		}
+		universe, _ := artifact_scope(f.artifact, 0, .Universe)
+		f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+		params, _ := artifact_scope(f.artifact, f.scope, .Block)
+		results, _ := artifact_scope(f.artifact, f.scope, .Block)
+		testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+		integer, _ := retained_typed_basic(f.artifact, .Int)
+		boolean, _ := retained_typed_basic(f.artifact, .Bool)
+		_ = retained_proc_add(f.artifact, params, results, true, "", integer, {})
+		_ = retained_proc_add(f.artifact, params, results, true, "", boolean, {})
+		procedure, procedure_error := retained_proc_type(f.artifact, params, results, "contextless", optional = optional)
+		testing.expect_value(t, procedure_error, Error.None)
+		data := (^Retained_Checker_Data)(f.checker)
+		_, add_error := retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
+		testing.expect_value(t, add_error, Error.None)
+		report: Uncovered_Report
+		result, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+		if optional == .None {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		} else {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3expr_variadic_unspread.
 @(test)
 retained_variadic_call_does_not_match_fixed_slice_parameter :: proc(t: ^testing.T) {
