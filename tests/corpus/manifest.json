@@ -4649,6 +4649,15 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-bedrock"]
     },
     {
+      "id": "m3compose_bedrock_core",
+      "category": "checker_declarations",
+      "path": "cases/m3compose_bedrock_core",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-bedrock"],
+      "diagnostic_contains": "Unknown library collection"
+    },
+    {
       "id": "m3_typeid_private_package",
       "category": "type_checking",
       "path": "cases/m3_typeid_private_package",

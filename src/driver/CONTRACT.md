@@ -22,6 +22,9 @@ explicit edge to a root does not duplicate that finding. Excluded files retain
 package-header findings, while their bodies and imports are not checked. A tag
 after the package clause stops processing that file. Empty or whitespace-only
 siblings are ignored; a root without any package name cannot authorize success.
+After validating collection flags, bedrock mode removes the default `core`
+and `vendor` collections while retaining `base`, `shared`, and other supplied
+collections; normal mode retains all four defaults.
 Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
 target-selected filenames beginning with `_` produce source-free findings before

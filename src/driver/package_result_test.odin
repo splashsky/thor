@@ -145,6 +145,27 @@ package_graph_can_retain_every_selected_file :: proc(t: ^testing.T) {
 }
 
 @(test)
+bedrock_graph_removes_default_core_and_vendor_collections :: proc(t: ^testing.T) {
+	for enabled in ([?]bool{false, true}) {
+		graph := graph_create(graph_test_fs(), context.allocator)
+		graph.options.bedrock = enabled
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/project", nil)
+		testing.expect(t, !graph.tool_failure)
+		found_base, found_core, found_vendor, found_shared := false, false, false, false
+		for collection in graph.collections[:graph.collection_count] {
+			switch collection.name {
+			case "base": found_base = true
+			case "core": found_core = true
+			case "vendor": found_vendor = true
+			case "shared": found_shared = true
+			}
+		}
+		testing.expect(t, found_base && found_shared && found_core != enabled && found_vendor != enabled)
+		graph_free(&graph)
+	}
+}
+
+@(test)
 package_composition_accepts_large_source :: proc(t: ^testing.T) {
 	for path in ([?]string{"/large", "/huge"}) {
 		result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, path, ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)

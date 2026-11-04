@@ -319,6 +319,17 @@ graph_prepare_collections :: proc(graph: ^Package_Graph, environment: platform.E
 		graph_add_collection(graph, value[:equal], value[equal + 1:], value[equal + 1:], true)
 		if graph.tool_failure {return ""}
 	}
+	if graph.options.bedrock {
+		write := 0
+		for i in 0..<graph.collection_count {
+			collection := graph.collections[i]
+			if collection.name == "core" || collection.name == "vendor" {continue}
+			graph.collections[write] = collection
+			graph.collection_spellings[write] = graph.collection_spellings[i]
+			write += 1
+		}
+		graph.collection_count = write
+	}
 	return canonical_root
 }
 
