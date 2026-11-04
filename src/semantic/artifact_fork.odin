@@ -57,6 +57,16 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 		copy.retained_procedures = items
 		if allocation_error != nil || cap(items) < len(source.retained_procedures) {return nil, .Allocation_Failed}
 	}
+	if len(source.generic_instances) > 0 {
+		items, allocation_error := make([dynamic]Retained_Generic_Instance, 0, len(source.generic_instances), allocator)
+		copy.generic_instances = items
+		if allocation_error != nil || cap(items) < len(source.generic_instances) {return nil, .Allocation_Failed}
+	}
+	if len(source.generic_arguments) > 0 {
+		items, allocation_error := make([dynamic]Retained_Generic_Argument, 0, len(source.generic_arguments), allocator)
+		copy.generic_arguments = items
+		if allocation_error != nil || cap(items) < len(source.generic_arguments) {return nil, .Allocation_Failed}
+	}
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
@@ -85,6 +95,8 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.pointer_subtypes, source.pointer_subtypes[:]) ||
 	   !fork_table(&copy.proc_target_features, source.proc_target_features[:]) ||
 	   !fork_table(&copy.retained_procedures, source.retained_procedures[:]) ||
+	   !fork_table(&copy.generic_instances, source.generic_instances[:]) ||
+	   !fork_table(&copy.generic_arguments, source.generic_arguments[:]) ||
 	   !fork_table(&copy.pool, source.pool[:]) {
 		return nil, .Allocation_Failed
 	}

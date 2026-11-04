@@ -1,0 +1,165 @@
+package semantic
+
+import "core:mem"
+import "core:testing"
+
+// Reference: m3generics_record_instance_identity.
+@(test)
+retained_generic_instance_identity :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "Box", scope, .Constant, 0, false, {})
+	other_owner, _ := artifact_symbol(artifact, "Other", scope, .Constant, 0, false, {})
+	integer, _ := artifact_integer(artifact, true, 32)
+	integer_again, _ := artifact_integer(artifact, true, 32)
+	alias, _ := artifact_alias(artifact, integer_again)
+	distinct_type, _ := artifact_distinct(artifact, integer)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	buffer: [32]u8
+	two_value, _ := exact_rune(2, buffer[:])
+	two, _ := retained_store_exact(data, 0, two_value)
+	two_again, _ := retained_store_exact(data, 0, two_value)
+	three_value, _ := exact_rune(3, buffer[:])
+	three, _ := retained_store_exact(data, 0, three_value)
+	args := [?]Retained_Operand{
+		{mode = .Type, type = integer},
+		{mode = .Constant, type = integer, exact = two},
+	}
+	instance, created, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect(t, created)
+	state, state_error := retained_generic_instance_state(artifact, instance)
+	testing.expect_value(t, state_error, Error.None)
+	testing.expect_value(t, state, Retained_Generic_Instance_State.Resolving)
+
+	args[0].type = alias
+	args[1].type = integer_again
+	args[1].exact = two_again
+	same, created_again, same_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, same_error, Error.None)
+	testing.expect(t, !created_again)
+	testing.expect_value(t, same, instance)
+	args[1].exact = three
+	different_value, _, value_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect(t, different_value != instance)
+	args[1].exact = two
+	args[0].type = distinct_type
+	different_type, _, type_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, type_error, Error.None)
+	testing.expect(t, different_type != instance)
+	args[0].type = integer
+	args[1].type = distinct_type
+	different_constant_type, _, constant_type_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, constant_type_error, Error.None)
+	testing.expect(t, different_constant_type != instance)
+	args[1].type = integer
+	different_owner, _, owner_error := retained_generic_instance_reserve(checker, other_owner, args[:], context.allocator)
+	testing.expect_value(t, owner_error, Error.None)
+	testing.expect(t, different_owner != instance)
+}
+
+@(test)
+retained_generic_instance_lifetime_and_retry :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "Box", scope, .Constant, 0, false, {})
+	integer, _ := artifact_integer(artifact, true, 32)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	data := (^Retained_Checker_Data)(checker)
+	buffer: [32]u8
+	value, _ := exact_rune(100, buffer[:])
+	exact, _ := retained_store_exact(data, 0, value)
+	args := [?]Retained_Operand{{mode = .Constant, type = integer, exact = exact}}
+	instance, created, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	if !testing.expect_value(t, error, Error.None) {destroy_retained_checker(&checker); return}
+	testing.expect(t, created)
+	testing.expect_value(t, retained_generic_instance_suspend(artifact, instance), Error.None)
+	state, _ := retained_generic_instance_state(artifact, instance)
+	testing.expect_value(t, state, Retained_Generic_Instance_State.Incomplete)
+	destroy_retained_checker(&checker)
+
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	destroy_artifact(&artifact)
+	fork_checker, _ := create_retained_checker(fork, context.allocator)
+	defer destroy_retained_checker(&fork_checker)
+	fork_data := (^Retained_Checker_Data)(fork_checker)
+	value, _ = exact_rune(100, buffer[:])
+	exact, _ = retained_store_exact(fork_data, 0, value)
+	args[0].exact = exact
+	reused, fresh, reuse_error := retained_generic_instance_reserve(fork_checker, owner, args[:], context.allocator)
+	testing.expect_value(t, reuse_error, Error.None)
+	testing.expect_value(t, reused, instance)
+	testing.expect(t, !fresh)
+	testing.expect_value(t, retained_generic_instance_resume(fork, instance), Error.None)
+	members, _ := artifact_scope(fork, scope, .Block)
+	pointer, _ := artifact_pointer(fork, instance)
+	_, _ = artifact_symbol(fork, "next", members, .Variable, pointer, false, {})
+	base, _ := artifact_struct(fork, members)
+	testing.expect_value(t, retained_generic_instance_complete(fork, instance, base), Error.None)
+	state, _ = retained_generic_instance_state(fork, instance)
+	testing.expect_value(t, state, Retained_Generic_Instance_State.Complete)
+	testing.expect_value(t, publish_artifact(fork), Error.None)
+}
+
+@(test)
+retained_generic_instance_rejects_invalid_keys_and_transitions :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "Box", scope, .Constant, 0, false, {})
+	integer, _ := artifact_integer(artifact, true, 32)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	compound, _ := retained_store_exact(data, 0, Exact_Value{kind = .Compound})
+	args := [?]Retained_Operand{{mode = .Constant, type = integer, exact = compound}}
+	_, _, compound_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, compound_error, Error.Uncovered_Construct)
+	args[0] = {mode = .Value, type = integer}
+	_, _, mode_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, mode_error, Error.Invalid_Value)
+	args[0] = {mode = .Type, type = integer}
+	instance, _, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect(t, publish_artifact(artifact) != .None)
+	testing.expect_value(t, retained_generic_instance_complete(artifact, instance, integer), Error.Invalid_Kind)
+	testing.expect_value(t, retained_generic_instance_resume(artifact, instance), Error.Invalid_Value)
+	testing.expect_value(t, retained_generic_instance_suspend(artifact, instance), Error.None)
+	testing.expect_value(t, retained_generic_instance_suspend(artifact, instance), Error.Invalid_Value)
+	testing.expect_value(t, retained_generic_instance_resume(artifact, instance), Error.None)
+}
+
+@(test)
+retained_generic_instance_allocation_failure_keeps_prefix :: proc(t: ^testing.T) {
+	state := Return_Failure_Allocator{context.allocator, 10000}
+	allocator := mem.Allocator{procedure = return_failure_allocator_proc, data = &state}
+	artifact, artifact_error := create_artifact(allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "Box", scope, .Constant, 0, false, {})
+	integer, _ := artifact_integer(artifact, true, 32)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	artifact_data := (^Artifact_Data)(artifact)
+	before := len(artifact_data.types)
+	args := [?]Retained_Operand{{mode = .Type, type = integer}}
+	state.remaining = 0
+	_, _, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, error, Error.Allocation_Failed)
+	testing.expect_value(t, len(artifact_data.types), before)
+	testing.expect_value(t, len(artifact_data.generic_instances), 0)
+	state.remaining = 10000
+	_, created, retry_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, retry_error, Error.None)
+	testing.expect(t, created)
+}

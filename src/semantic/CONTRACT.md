@@ -3991,3 +3991,44 @@ valid scope, type, value or diagnostic prefixes. The checker and all syntax,
 source, report, reader and sink inputs are borrowed as described above; no
 external storage is retained. Calls perform no I/O, are deterministic for the
 same inputs and checker state, and allow cancellation between calls.
+
+## Retained generic instance identity
+
+The package-private `retained_generic_instance_reserve(checker, owner,
+arguments, scratch)` associates an ordered generic-record argument list with a
+nominal artifact-owned `Type_ID`. The caller must establish the actual defining
+record declaration, bind every argument in parameter order, validate its type
+and constraint, and convert every constant to its parameter type before the
+call. The owner is its collected constant or type-name symbol in this artifact.
+Each argument is either a type operand with a nonzero artifact type and no
+exact value, or a constant operand with a nonzero converted artifact type and
+checker-owned exact value. Inputs must be fully determined non-polymorphic
+values. A matching owner and semantically equal types and exact values reuse
+the instance even if the argument handles differ. Other owners, types or values
+remain distinct. Non-reflexive or unsupported exact kinds return
+`Uncovered_Construct`; malformed arguments, handles, and allocation failures
+return their own errors. This operation does not check the declaration,
+constraints, source diagnostics, body, or runtime representation.
+
+A newly reserved instance starts `Resolving`; a repeated lookup reports
+`created=false` and preserves its existing state. `retained_generic_instance_state`
+reads that state. Recursive resolution may use the reserved handle to form
+indirections but may not inspect or publish its unfinished base.
+`retained_generic_instance_suspend` changes `Resolving` to `Incomplete` after
+an unsuccessful attempt, and `retained_generic_instance_resume` restarts an
+incomplete instance. `retained_generic_instance_complete` accepts a validated
+direct struct or union base and completes a resolving instance exactly once.
+The caller must validate recursion, fields, attributes and where clauses and
+must not use a partial instance as evidence of a complete declaration. Invalid
+transitions fail without changing state. Publication rejects incomplete instances.
+
+The artifact owns all instance keys, copies exact-value text, and retains no
+checker, source, argument slice or scratch storage. A fork copies its table,
+including incomplete states, and owns independent storage; pre-fork handles map
+to the same numeric handles in each artifact. Instances remain artifact-scoped.
+Operations borrow inputs only for each call and require exclusive access to a
+writable artifact where mutation occurs. Temporary comparisons use scratch;
+the artifact allocator owns recorded keys and types. Allocation failure leaves
+the previously recorded prefix valid. No I/O occurs, cancellation is between
+calls, and results are deterministic for the same ordered inputs and artifact
+state.

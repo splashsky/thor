@@ -150,6 +150,8 @@ Artifact_Data :: struct {
 	pointer_subtypes: [dynamic]Retained_Pointer_Subtype,
 	proc_target_features: [dynamic]Retained_Proc_Target_Features,
 	retained_procedures: [dynamic]Retained_Procedure_Info,
+	generic_instances: [dynamic]Retained_Generic_Instance,
+	generic_arguments: [dynamic]Retained_Generic_Argument,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -255,6 +257,8 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.pointer_subtypes)
 	delete(data.proc_target_features)
 	delete(data.retained_procedures)
+	delete(data.generic_instances)
+	delete(data.generic_arguments)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -290,6 +294,9 @@ publish_artifact :: proc(artifact: Artifact) -> Error {
 		return error
 	}
 	if error := validate_retention(data); error != .None {
+		return error
+	}
+	if error := retained_generic_validate_instances(data); error != .None {
 		return error
 	}
 	data.published = true

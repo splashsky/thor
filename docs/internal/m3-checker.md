@@ -1073,8 +1073,15 @@ retention edges or findings for losing candidates. The selected candidate is
 checked with its actual context and its own errors. Global diagnostic ordering,
 body scheduling and source completeness remain graph-composition obligations.
 
+The artifact now stores record-instance keys with owned exact-value text and
+explicit incomplete, resolving and complete states. Equal keys reuse the same
+reserved named type across checker destruction and artifact forks. The caller
+must establish the actual record declaration, argument bindings, conversions,
+constraints and completed base; the key table alone checks none of them.
+Unsupported exact kinds fail closed.
+
 The retained checker currently has no resolved procedure/template or group
-declaration operand, and no artifact-owned polymorphic record-instance keys.
-Until these seams exist, the call and type paths must remain uncovered rather
-than fabricate a checked instance. The existing legacy generic checker does not
-by itself establish retained exact-value, scope or publication correctness.
+declaration operand. Until those seams exist, the call paths must remain
+uncovered rather than fabricate a checked instance. The existing legacy generic
+checker does not by itself establish retained exact-value, scope or publication
+correctness.
