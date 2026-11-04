@@ -56,6 +56,24 @@ reference_text_uses_terminal_cells_and_preserves_output_on_failure :: proc(t: ^t
 	testing.expect_value(t, output[written], u8(0xa5))
 }
 
+// Reference: m3compose_error_position_unix_text.
+@(test)
+reference_text_unix_positions_preserve_excerpt_and_eof :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "C:\\input.odin", "x ::\n", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	message := Message{code = "PAR001", severity = .Error, primary = {1, 5, 5}, message = "Syntax Error: Expected an operand"}
+	output: [256]u8
+	required, measured := measure_reference_text(message, snapshot, true, false, true)
+	written, rendered := render_reference_text(message, snapshot, true, false, output[:], true)
+	testing.expect_value(t, measured, Render_Error.None)
+	testing.expect_value(t, rendered, Render_Error.None)
+	testing.expect_value(t, required, written)
+	testing.expect_value(t, string(output[:written]), "C:/input.odin:2:0: Syntax Error: Expected an operand \n\t( empty line ) \n")
+	_, unsupported := render_reference_text(message, snapshot, true, true, output[:], true)
+	testing.expect_value(t, unsupported, Render_Error.Invalid_Message)
+}
+
 @(test)
 reference_grapheme_width_uses_first_scalar :: proc(t: ^testing.T) {
 	testing.expect_value(t, reference_grapheme_width("🏳️‍🌈"), 1)

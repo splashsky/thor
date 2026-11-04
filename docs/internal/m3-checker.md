@@ -2504,3 +2504,13 @@ five-case reference run passes (5/5,
 comparison is 0/5 (`artifacts\corpus\20261104T114223Z-07f7ab15`). All five
 development retests reach `Foreign_Block_Declaration`, with no tool failures
 (`build\m3compose-panic-coverage`); this is not semantic completion.
+
+The development adapter now renders Unix-position source and graph findings
+using `path:line:column:`, with the same excerpts and notes as default text.
+Generic semantic text in this style remains explicitly unsupported, and the
+adapter does not publish semantic findings. The EOF, lexical and warning
+cases and their JSON/default controls pass the reference (6/6,
+`artifacts\corpus\20261104T114757Z-b0716a2b`), while the distinct production
+comparison passes the two default controls and rejects four Unix-flag cases
+(`artifacts\corpus\20261104T114757Z-1d992e02`). All six match in the retained
+probe (`build\m3compose-unix-coverage2`), with no tool failures.

@@ -45,6 +45,24 @@
       "diagnostic_contains": "Syntax Error: Expected an operand"
     },
     {
+      "id": "m3compose_error_position_unix_lexical",
+      "category": "checker_ordering",
+      "path": "cases/lexical_unknown_escape",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-error-pos-style:unix"],
+      "diagnostic_contains": "Unknown escape sequence"
+    },
+    {
+      "id": "m3compose_error_position_unix_warnings",
+      "category": "checker_ordering",
+      "path": "cases/recursive_tag_warnings_text",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-error-pos-style:unix"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "m3compose_collection_repeated",
       "category": "command_line",
       "path": "cases/review_thread_flags",

@@ -67,6 +67,11 @@ Rendering is plain text and does not emit color or access a stream.
 Reference text presentation crops long excerpts by terminal-cell widths and
 positions carets by grapheme boundaries. A grapheme's width is the normalized
 East Asian width of its first scalar, as measured in the selected reference.
+The optional `unix_positions` argument to reference text measurement and
+rendering changes source prefixes from `name(line:column) ` to
+`name:line:column: ` without changing excerpts. It defaults to false. Unix
+positions with generic semantic presentation return `Invalid_Message`; the
+special reference-form semantic codes continue to use reference presentation.
 For `PAR148`, the displayed column is one less than the tokenizer position,
 while the excerpt caret remains anchored to the unchanged byte offset; the
 independent EOF display convention also applies.

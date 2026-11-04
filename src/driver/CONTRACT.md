@@ -175,9 +175,10 @@ authenticated thread-count warnings to any completed source diagnostic stream.
 The selected Windows amd64 target does not accept a standalone no-RTTI flag;
 the harness leaves that selection uncovered rather than forwarding it.
 The harness validates the selected error-position environment before flag
-overrides and forwards the default or Unix style to universe metadata. It
-does not publish completed non-JSON diagnostics under Unix style until their
-text rendering is supported; such cases remain uncovered.
+overrides and forwards the default or Unix style to universe metadata and
+reference text rendering for completed source and graph findings. Generic
+semantic text in Unix style remains unsupported; the program adapter does not
+publish semantic findings.
 The development harness explicitly forwards normal compile-time panic
 reporting, or ignored panics only when the corresponding flag is selected.
 Collection rejections are published only after argument parsing and a bounded

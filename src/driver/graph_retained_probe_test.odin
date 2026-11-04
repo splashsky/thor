@@ -365,7 +365,7 @@ graph_retained_has_error :: proc(graph: ^Package_Graph) -> bool {
 }
 
 @(private="package", require_results)
-graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: bool) -> bool {
+graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json, unix_positions: bool) -> bool {
 	if graph.tool_failure || !graph_retained_has_error(graph) || !package_sort_findings(graph) {return false}
 	records := make([]diagnostic.Reference_Record, graph.finding_count, context.allocator)
 	if len(records) != graph.finding_count {return false}
@@ -380,7 +380,7 @@ graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: b
 		if error != .None {return false}
 	} else {
 		for record in records {
-			length, error := diagnostic.measure_reference_text(record.message, record.snapshot, record.eof_point, false)
+			length, error := diagnostic.measure_reference_text(record.message, record.snapshot, record.eof_point, false, unix_positions)
 			if error != .None || length > max(int) - size {return false}
 			size += length
 		}
@@ -396,7 +396,7 @@ graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: b
 	} else {
 		offset := 37
 		for record in records {
-			written, error := diagnostic.render_reference_text(record.message, record.snapshot, record.eof_point, false, bytes[offset:])
+			written, error := diagnostic.render_reference_text(record.message, record.snapshot, record.eof_point, false, bytes[offset:], unix_positions)
 			if error != .None || written > len(bytes) - offset {return false}
 			offset += written
 		}
@@ -2117,7 +2117,7 @@ when #config(THOR_M3_COVERAGE, false) {
 				if json_error == .None {
 					if !testing.expect(t, json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
 				} else if !testing.expect(t, json_error == .Not_Found) {return}
-				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1'))
+				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1', metadata.error_pos_style == .Unix))
 				return
 			}
 			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy)

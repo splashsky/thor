@@ -441,10 +441,6 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                 result["stderr"] = argument_warning + result["stderr"]
     if result["status"] != "covered":
         return {**record, **result}
-    if error_pos_style == "unix" and result["stderr"] and not any(
-            flag in ("-json-errors", "--json-errors") for flag in case["flags"]):
-        return {**record, "status": "uncovered", "construct": "Error_Position_Style",
-                "owner": "compose", "source": None, "tool_failure": False}
     kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
     artifact = output / "records" / f"{case['id']}.exe"
     args = [str(reference)] + command(config["reference"][kind], source=source,

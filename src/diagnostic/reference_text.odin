@@ -149,11 +149,12 @@ reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes
 }
 
 @(private="package")
-write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> Render_Error {
+write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source.Snapshot, eof_point, semantic_mode, unix_positions: bool) -> Render_Error {
 	if !validate(message) {return .Invalid_Message}
 	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" &&
 	   message.code != "SEM060" && message.code != "SEM061" &&
 	   message.code != "SEM062" && message.code != "SEM063" {
+		if unix_positions {return .Invalid_Message}
 		snapshots := [1]source.Snapshot{snapshot}
 		return write_message(writer, message, snapshots[:])
 	}
@@ -170,11 +171,11 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		return .Invalid_Source
 	}
 	reference_name(writer, view.name)
-	write_text(writer, "(")
+	write_text(writer, ":" if unix_positions else "(")
 	write_number(writer, position.line)
 	write_text(writer, ":")
 	write_number(writer, position.column - 1 if eof_point else position.column)
-	write_text(writer, ") ")
+	write_text(writer, ": " if unix_positions else ") ")
 	if message.code == "SEM060" || message.code == "SEM061" ||
 	   message.code == "SEM062" || message.code == "SEM063" {
 		switch message.severity {
@@ -235,19 +236,19 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 }
 
 @(require_results)
-measure_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> (int, Render_Error) {
+measure_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool, unix_positions := false) -> (int, Render_Error) {
 	writer: Writer
-	error := write_reference_text(&writer, message, snapshot, eof_point, semantic_mode)
+	error := write_reference_text(&writer, message, snapshot, eof_point, semantic_mode, unix_positions)
 	if error != .None {return 0, error}
 	return writer.count, .None
 }
 
 @(require_results)
-render_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool, output: []u8) -> (int, Render_Error) {
-	required, error := measure_reference_text(message, snapshot, eof_point, semantic_mode)
+render_reference_text :: proc(message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool, output: []u8, unix_positions := false) -> (int, Render_Error) {
+	required, error := measure_reference_text(message, snapshot, eof_point, semantic_mode, unix_positions)
 	if error != .None {return 0, error}
 	if len(output) < required {return required, .Insufficient_Buffer}
 	writer := Writer{output = output}
-	error = write_reference_text(&writer, message, snapshot, eof_point, semantic_mode)
+	error = write_reference_text(&writer, message, snapshot, eof_point, semantic_mode, unix_positions)
 	return writer.count, error
 }
