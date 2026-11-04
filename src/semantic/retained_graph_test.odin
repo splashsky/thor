@@ -132,6 +132,45 @@ retained_program_requires_resolved_import :: proc(t: ^testing.T) {
 }
 
 @(test)
+retained_program_forwards_intrinsics_metadata :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input", "import \"base:intrinsics\"", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Import, span = {1, 0, 6}},
+		{kind = .String, span = {1, 7, 24}},
+		{kind = .EOF, span = {1, 24, 24}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 24}, tokens = {0, 3}},
+		{kind = .Import_Declaration, parent = 1, span = {1, 0, 24}, tokens = {0, 2}},
+		{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 7, 24}, tokens = {1, 2}},
+		{kind = .Literal_Expression, parent = 4, span = {1, 7, 24}, tokens = {1, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	files := [?]Retained_Program_File{{package_index = 0, snapshot = snapshot, tree = tree, declaration_capacity = len(nodes)}}
+	imports := [?]Retained_Program_Import{{
+		file_index = 0, declaration = 2, name = "intrinsics", name_span = {1, 7, 24}, intrinsics = true,
+	}}
+	input := Retained_Program_Input{
+		package_count = 1, files = files[:], imports = imports[:], description = target.windows_amd64(),
+		options = {no_entry_point = true}, scratch = context.allocator,
+	}
+	input.intrinsics_metadata = {atomic_memory_order_known = true}
+	_, invalid_metadata := retained_check_program(input)
+	testing.expect_value(t, invalid_metadata, Error.Invalid_Value)
+	input.intrinsics_metadata = {
+		target_known = true, description = target.windows_amd64(), atomic_memory_order_known = true,
+	}
+	result, error := retained_check_program(input)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Bindings)
+}
+
+@(test)
 retained_uncovered_report_preserves_first_event :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input", "{}", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}

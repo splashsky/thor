@@ -33,6 +33,7 @@ Retained_Program_Input :: struct {
 	description: target.Description,
 	options: Check_Options,
 	universe_metadata: Retained_Universe_Metadata,
+	intrinsics_metadata: Retained_Intrinsics_Metadata,
 	file_reader: Retained_File_Reader,
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
@@ -220,10 +221,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		target_scope: Scope_ID
 		if imp.intrinsics {
 			if intrinsics == 0 {
+				if input.intrinsics_metadata.target_known && input.intrinsics_metadata.description != input.description {
+					return {}, .Invalid_Value
+				}
 				scope_error: Error
 				intrinsics, scope_error = artifact_scope(artifact, universe, .Package)
 				if scope_error != .None {return {}, scope_error}
-				if error := retained_initialize_intrinsics(checker, intrinsics); error != .None {return {}, error}
+				if error := retained_initialize_intrinsics(checker, intrinsics, input.intrinsics_metadata); error != .None {return {}, error}
 			}
 			target_scope = intrinsics
 		} else {
