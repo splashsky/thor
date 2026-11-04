@@ -29,7 +29,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if name_error != .None || name_node_id == 0 {return .Invalid_Value}
 	next, next_error := syntax.next_sibling(input.tree, name_node_id)
 	if next_error != .None {return .Invalid_Value}
-	if next != 0 {return retained_uncovered_node(input, report)}
+	if next != 0 {return retained_stmt_tuple_declaration(input, report, names)}
 	name_node, node_error := syntax.node(input.tree, name_node_id)
 	if node_error != .None {return .Invalid_Value}
 	if name_node.kind != .Name {return retained_uncovered_node(input, report)}
@@ -178,4 +178,119 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
 	if symbol_error != .None {return symbol_error}
 	return retained_register_lexical_operand(input.checker, symbol, .Variable)
+}
+
+@(private="package")
+Retained_Tuple_Declaration_Binding :: struct {
+	name: string,
+	span: source.Span,
+	type: Type_ID,
+}
+
+@(private="package", require_results)
+retained_stmt_tuple_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, names: syntax.Node_ID) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	bindings := make([dynamic]Retained_Tuple_Declaration_Binding, 0, 0, input.scratch)
+	defer delete(bindings)
+	nonblank := false
+	name, name_error := syntax.first_child(input.tree, names)
+	if name_error != .None || name == 0 {return .Invalid_Value}
+	for name != 0 {
+		node, node_error := syntax.node(input.tree, name)
+		if node_error != .None || node.kind != .Name || node.span.end < node.span.start ||
+		   node.span.end > u64(len(view.text)) {return .Invalid_Value}
+		spelling := view.text[int(node.span.start):int(node.span.end)]
+		if spelling == "" {return .Invalid_Value}
+		if spelling != "_" {
+			nonblank = true
+			if input.unverified_local_usage || scope_member(artifact, input.scope, spelling, false) != 0 {
+				return retained_uncovered_node(input, report)
+			}
+			using_field, using_error := retained_body_parameter_using_field(input, spelling)
+			if using_error != .None {return using_error}
+			if using_field != 0 {return retained_uncovered_node(input, report)}
+			for previous in bindings {
+				if previous.name == spelling {return retained_uncovered_node(input, report)}
+			}
+			if input.enclosing_procedure != 0 {
+				signature := artifact.types[int(input.enclosing_procedure) - 1]
+				if scope_member(artifact, signature.results, spelling, false) != 0 {
+					return retained_uncovered_node(input, report)
+				}
+			}
+		}
+		if append(&bindings, Retained_Tuple_Declaration_Binding{name = spelling, span = node.span}) != 1 {
+			return .Allocation_Failed
+		}
+		name, name_error = syntax.next_sibling(input.tree, name)
+		if name_error != .None {return .Invalid_Value}
+	}
+	if !nonblank {return retained_uncovered_node(input, report)}
+	for edge in artifact.usings {
+		if edge.scope == input.scope {return retained_uncovered_node(input, report)}
+	}
+	colon, colon_error := syntax.next_sibling(input.tree, names)
+	if colon_error != .None || colon == 0 {return .Invalid_Value}
+	colon_node, colon_node_error := syntax.node(input.tree, colon)
+	if colon_node_error != .None || colon_node.kind != .Operator || colon_node.tokens.end != colon_node.tokens.start + 1 {
+		return .Invalid_Value
+	}
+	colon_token, colon_token_error := syntax.token(input.tree, colon_node.tokens.start)
+	if colon_token_error != .None || colon_token.kind != .Colon {return .Invalid_Value}
+	operator, operator_error := syntax.next_sibling(input.tree, colon)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	if operator_node_error != .None {return .Invalid_Value}
+	if operator_node.kind != .Operator || operator_node.tokens.end != operator_node.tokens.start + 1 {
+		return retained_uncovered_node(input, report)
+	}
+	operator_token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if token_error != .None {return .Invalid_Value}
+	if operator_token.kind != .Assign {return retained_uncovered_node(input, report)}
+	list, list_error := syntax.next_sibling(input.tree, operator)
+	if list_error != .None || list == 0 {return .Invalid_Value}
+	list_node, list_node_error := syntax.node(input.tree, list)
+	after, after_error := syntax.next_sibling(input.tree, list)
+	if list_node_error != .None || after_error != .None || after != 0 {return .Invalid_Value}
+	if list_node.kind != .Expression_List {return retained_uncovered_node(input, report)}
+	expression, expression_error := syntax.first_child(input.tree, list)
+	if expression_error != .None || expression == 0 {return .Invalid_Value}
+	after, after_error = syntax.next_sibling(input.tree, expression)
+	if after_error != .None {return .Invalid_Value}
+	if after != 0 {return retained_uncovered_node(input, report)}
+	nested := input
+	nested.node, nested.expected_type = expression, 0
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode != .Value || operand.diverges || input.diagnostics == nil || input.diagnostics.message_count != before {
+		return retained_uncovered_node(nested, report)
+	}
+	count, count_error := tuple_count(data.artifact, operand.type)
+	if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+	if count_error != .None {return count_error}
+	if count != len(bindings) {return retained_uncovered_node(input, report)}
+	for &binding, index in bindings {
+		element, element_error := tuple_element(data.artifact, operand.type, index)
+		if element_error != .None {return element_error}
+		basic, basic_error := retained_underlying_basic(data.artifact, element)
+		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if basic_error != .None {return basic_error}
+		if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+		binding.type = element
+	}
+	for binding in bindings {
+		if binding.name == "_" {continue}
+		symbol, symbol_error := artifact_symbol(data.artifact, binding.name, input.scope, .Variable, binding.type, false, binding.span)
+		if symbol_error != .None {return symbol_error}
+		if register_error := retained_register_lexical_operand(input.checker, symbol, .Variable); register_error != .None {
+			return register_error
+		}
+	}
+	return .None
 }

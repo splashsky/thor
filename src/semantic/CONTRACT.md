@@ -5457,6 +5457,12 @@ other multiple-operand forms, optional values, deferred variable assignments,
 and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and
 assignment checking determine whether the value is covered. An inferred local
+declaration with multiple names accepts one checked tuple-valued initializer
+when its arity matches, all element types are typed basics, at least one name
+is nonblank, and duplicate, `using`, named-result and local-usage collisions
+are excluded. The initializer is checked once before names are installed.
+Other tuple declarations and unproven collisions remain uncovered.
+An inferred local
 procedure variable also requires a directly or parenthesized literal whose
 matching owner, expression and signature have a checked body association;
 explicit procedure types and other inferred non-basic values remain uncovered.

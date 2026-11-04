@@ -241,6 +241,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T) where T == int {_ = x}\n", "", 0, .None},
 		{"package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n", "", 0, .None},
 		{"package p\nf :: proc(x: $T) -> $T {return x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b := pair(); _ = a; _ = b; _ = x}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, b := pair(); _ = b; _ = x}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b, c := pair(); _, _, _ = a, b, c; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, a := pair(); _ = a; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, _ := pair(); _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (a: T) {a, b := pair(); _ = b; return x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if 1 == 1 do x := 1}\n", "", 0, .Uncovered_Construct},
@@ -435,7 +441,13 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		   example.text == "package p\nf :: (proc(x: ($T)) -> (T) where (T == int) {return (x)})\n" ||
 		   example.text == "package p\nf :: proc(x: $T) where T == int {_ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n" ||
-		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" {
+		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b := pair(); _ = a; _ = b; _ = x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, b := pair(); _ = b; _ = x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b, c := pair(); _, _, _ = a, b, c; _ = x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, a := pair(); _ = a; _ = x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, _ := pair(); _ = x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (a: T) {a, b := pair(); _ = b; return x}\n" {
 			integer_symbol, lookup_error := semantic.lookup_name(artifact, universe, "int")
 			if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
 			integer_type, type_error := semantic.symbol_type(artifact, integer_symbol)

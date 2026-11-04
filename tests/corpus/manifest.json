@@ -1469,6 +1469,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_tuple_local",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_tuple_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_using_parameter_collision",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_using_parameter_collision",
