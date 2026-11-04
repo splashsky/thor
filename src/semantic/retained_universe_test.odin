@@ -353,6 +353,50 @@ retained_universe_optimization_uses_selected_level :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_universe_subsystem and selected object builds.
+@(test)
+retained_universe_selected_subsystem :: proc(t: ^testing.T) {
+	for example in ([?]struct {selection: Retained_Windows_Subsystem, member, number, spelling: string}{
+		{.Unspecified, "", "", ""}, {.Unknown, "Unknown", "0", ""},
+		{.Console, "Console", "2", "CONSOLE"}, {.Windows, "Windows", "9", "WINDOWS"},
+	}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {windows_subsystem = Retained_Windows_Subsystem(255)}), Error.Invalid_Value)
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {windows_subsystem = example.selection}), Error.None) {return}
+		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_WINDOWS_SUBSYSTEM")
+		string_symbol, string_error := lookup_name(artifact, universe, "ODIN_WINDOWS_SUBSYSTEM_STRING")
+		if example.selection == .Unspecified {
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+			testing.expect_value(t, string_error, Error.Unresolved)
+			continue
+		}
+		if !testing.expect_value(t, lookup_error, Error.None) || !testing.expect_value(t, string_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		string_operand, string_operand_error := retained_universe_operand(checker, string_symbol)
+		if !testing.expect(t, operand_error == .None && string_operand_error == .None) {return}
+		data := (^Retained_Checker_Data)(checker)
+		testing.expect_value(t, data.values[int(operand.exact) - 1].value.components[0].text, example.number)
+		testing.expect_value(t, data.values[int(string_operand.exact) - 1].value.string_value, example.spelling)
+		for name, i in ([?]string{
+			"Unknown", "Boot_Application", "Console", "EFI_Application", "EFI_Boot_Service_Driver",
+			"EFI_Rom", "EFI_Runtime_Driver", "Native", "Posix", "Windows", "Windows_CE",
+		}) {
+			member, member_error := retained_enum_member(artifact, operand.type, name)
+			if !testing.expect_value(t, member_error, Error.None) {return}
+			exact, exact_error := retained_enum_member_exact(checker, operand.type, member)
+			if !testing.expect_value(t, exact_error, Error.None) {return}
+			digits: [32]u8
+			testing.expect_value(t, data.values[int(exact) - 1].value.components[0].text, render_u64(u64(i), digits[:]))
+		}
+	}
+}
+
 // Reference: m3decl_universe_selection_default and m3decl_universe_selection_unix.
 @(test)
 retained_universe_selected_subtarget_and_error_style :: proc(t: ^testing.T) {

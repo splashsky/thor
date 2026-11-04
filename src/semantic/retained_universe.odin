@@ -106,6 +106,14 @@ RETAINED_OPTIMIZATION_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Speed", "Speed"}, {"Aggressive", "Aggressive"},
 }
 
+@(private="package")
+RETAINED_SUBSYSTEM_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Unknown", "Unknown"}, {"Boot_Application", ""}, {"Console", "Console"},
+	{"EFI_Application", ""}, {"EFI_Boot_Service_Driver", ""}, {"EFI_Rom", ""},
+	{"EFI_Runtime_Driver", ""}, {"Native", ""}, {"Posix", ""}, {"Windows", "Windows"},
+	{"Windows_CE", ""},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -217,6 +225,13 @@ Retained_Optimization_Mode :: enum {
 	Aggressive,
 }
 
+Retained_Windows_Subsystem :: enum {
+	Unspecified,
+	Unknown,
+	Console,
+	Windows,
+}
+
 Retained_Universe_Flag :: enum {
 	Invalid,
 	Debug,
@@ -288,6 +303,7 @@ Retained_Universe_Metadata :: struct {
 	subtarget: Retained_Platform_Subtarget,
 	error_pos_style: Retained_Error_Pos_Style,
 	optimization: Retained_Optimization_Mode,
+	windows_subsystem: Retained_Windows_Subsystem,
 	flags: []Retained_Universe_Flag_Value,
 	strings: []Retained_Universe_String_Value,
 	sanitizer_known: bool,
@@ -344,6 +360,14 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	case .Size: optimization = "Size"
 	case .Speed: optimization = "Speed"
 	case .Aggressive: optimization = "Aggressive"
+	case: return .Invalid_Value
+	}
+	subsystem, subsystem_string := "", ""
+	switch metadata.windows_subsystem {
+	case .Unspecified:
+	case .Unknown: subsystem = "Unknown"
+	case .Console: subsystem, subsystem_string = "Console", "CONSOLE"
+	case .Windows: subsystem, subsystem_string = "Windows", "WINDOWS"
 	case: return .Invalid_Value
 	}
 	for flag, i in metadata.flags {
@@ -429,6 +453,13 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if os_error != .None {return os_error}
 	arch_error := retained_universe_constant(data, "ODIN_ARCH_STRING", string_type, exact_string(description.architecture))
 	if arch_error != .None {return arch_error}
+	if metadata.windows_subsystem != .Unspecified {
+		fields := RETAINED_SUBSYSTEM_FIELDS
+		error := retained_universe_target_enum(data, description, "Odin_Windows_Subsystem_Type", "ODIN_WINDOWS_SUBSYSTEM", subsystem, fields[:])
+		if error != .None {return error}
+		error = retained_universe_constant(data, "ODIN_WINDOWS_SUBSYSTEM_STRING", string_type, exact_string(subsystem_string))
+		if error != .None {return error}
+	}
 	endian := "little" if description.byte_order == .Little else "big"
 	endian_error := retained_universe_constant(data, "ODIN_ENDIAN_STRING", string_type, exact_string(endian))
 	if endian_error != .None {return endian_error}

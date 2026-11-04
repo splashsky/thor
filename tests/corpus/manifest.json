@@ -399,6 +399,14 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_universe_subsystem",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_subsystem",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_universe_optimization",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_optimization",

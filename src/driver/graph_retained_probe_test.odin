@@ -469,9 +469,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		{.No_CRT, false}, {.Use_Separate_Modules, true}, {.Test, false},
 		{.Foreign_Error_Procedures, false}, {.Valgrind_Support, false}, {.LLVM_F16_Supported, f16_supported},
 	}
+	subsystem := semantic.Retained_Windows_Subsystem.Unknown
+	if description.operating_system == "windows" {subsystem = .Console}
 	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {
 		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
-		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal,
+		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
 		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
 	}); init_error != .None {
 		return result, init_error

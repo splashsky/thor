@@ -690,6 +690,13 @@ target. The metadata is copied for the call and no input pointer is retained.
 `.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
 Invalid enum values are rejected before initialization.
+`windows_subsystem: Retained_Windows_Subsystem` selects the exact invocation's
+Windows subsystem. `.Unspecified` leaves both `ODIN_WINDOWS_SUBSYSTEM` and
+`ODIN_WINDOWS_SUBSYSTEM_STRING` unbound. `.Unknown`, `.Console` and `.Windows`
+install the named integer-backed enum with all its members and the corresponding
+untyped string. Invalid selections are rejected before mutation; the caller
+supplies the effective reference selection, including the target-specific
+default, rather than deriving it from the host.
 `optimization: Retained_Optimization_Mode` supplies the exact selected
 optimization level for `ODIN_OPTIMIZATION_MODE`. `.Unknown` leaves it
 unbound; the other values install the named signed integer-backed
