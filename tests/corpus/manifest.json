@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_ordered_enum_values",
+      "category": "call_checking",
+      "path": "cases/m3builtin_ordered_enum_values",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_ordered_enum_values_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_ordered_enum_values_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_clamp_typed_mismatch",
       "category": "type_rejection",
       "path": "cases/m3builtin_clamp_typed_mismatch",

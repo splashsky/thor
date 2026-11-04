@@ -4,6 +4,21 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
+retained_builtin_ordered_class :: proc(artifact: Artifact, type: Type_ID) -> (Retained_Value_Class, Error) {
+	class, error := retained_value_class(artifact, type)
+	if error != .Invalid_Kind {return class, error}
+	underlying, underlying_error := retained_underlying_type(artifact, type)
+	if underlying_error != .None {return {}, underlying_error}
+	info, info_error := type_info(artifact, underlying)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return {}, .Invalid_Kind}
+	base_class, base_error := retained_value_class(artifact, info.elem_a)
+	if base_error != .None {return {}, base_error}
+	if base_class != .Integer {return {}, .Invalid_Kind}
+	return .Integer, .None
+}
+
+@(private="package")
 retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	name := "min" if id == Builtin_ID(Builtin_Kind.Min) else "max"
@@ -46,7 +61,7 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
 		case: return {}, retained_uncovered_builtin(input, id, report)
 		}
-		class, class_error := retained_value_class(data.artifact, operand.type)
+		class, class_error := retained_builtin_ordered_class(data.artifact, operand.type)
 		if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
 		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if class != .Integer && class != .Float && class != .String {
@@ -132,12 +147,12 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	typed_mismatch := false
 	has_untyped := false
 	for operand in operands {
-		class, class_error := retained_value_class(data.artifact, operand.type)
+		class, class_error := retained_builtin_ordered_class(data.artifact, operand.type)
 		if class_error != .None {return {}, class_error}
 		if class != .Integer && class != .Float && class != .String {return {}, retained_uncovered_builtin(input, id, report)}
 		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
-		if basic_error != .None {return {}, basic_error}
-		if basic.untyped == .Invalid {
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+		if basic_error == .Invalid_Kind || basic.untyped == .Invalid {
 			if target_type == 0 {
 				target_type = operand.type
 			} else {
@@ -199,6 +214,7 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	if target_type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	for &operand in operands {
 		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error == .Invalid_Kind {continue}
 		if basic_error != .None {return {}, basic_error}
 		if basic.untyped == .Invalid {continue}
 		converted, convert_error := retained_convert_to_typed(input, operand, target_type)

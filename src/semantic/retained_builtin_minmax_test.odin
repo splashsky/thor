@@ -346,6 +346,48 @@ retained_builtin_clamp_reports_all_typed_mismatches :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_ordered_enum_values and m3builtin_ordered_enum_values_wrapped.
+@(test)
+retained_builtin_ordered_enum_values :: proc(t: ^testing.T) {
+	for kind in ([?]Builtin_Kind{.Min, .Max, .Clamp}) {
+		for runtime in ([2]bool{false, true}) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+			data := (^Retained_Checker_Data)(f.checker)
+			input := retained_builtin_test_input(&f)
+			members, _ := artifact_scope(f.artifact, f.scope, .Block)
+			base, _ := retained_typed_basic(f.artifact, .I32)
+			enum_type, _ := retained_enum_type(f.artifact, members, base, input.description)
+			_, _ = retained_enum_add(f.artifact, enum_type, 0, "A", exact_test_int("-4"), false, {}, input.description, input.scratch)
+			_, _ = retained_enum_add(f.artifact, enum_type, 0, "B", exact_test_int("7"), false, {}, input.description, input.scratch)
+			_ = retained_enum_finish(f.artifact, enum_type)
+			named, _ := artifact_distinct(f.artifact, enum_type)
+			low, _ := retained_store_exact(data, 0, exact_test_int("-4"))
+			high, _ := retained_store_exact(data, 0, exact_test_int("7"))
+			for name, i in ([?]string{"x", "y", "z"}) {
+				exact := low if i == 0 else high
+				mode := Addressing_Mode.Constant
+				symbol_kind := Symbol_Kind.Constant
+				if runtime && i == 0 {mode, symbol_kind, exact = .Variable, .Variable, 0}
+				_, add_error := retained_universe_add(data, name, symbol_kind, {mode = mode, type = named, exact = exact})
+				if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+			}
+			report: Uncovered_Report
+			result, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+			if testing.expect_value(t, error, Error.None) {
+				testing.expect_value(t, result.type, named)
+				if runtime {
+					testing.expect_value(t, result.mode, Addressing_Mode.Value)
+				} else {
+					testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+					testing.expect_value(t, result.exact, low if kind == .Min else high)
+				}
+			}
+			retained_builtin_test_destroy(&f)
+		}
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

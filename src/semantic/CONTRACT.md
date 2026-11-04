@@ -2360,6 +2360,8 @@ For represented ordered basic constants, they compare exact values and return
 the selected operand's type and exact handle, choosing the later operand on
 equality. Runtime numeric and string arguments with one consistent typed domain
 convert untyped values through the assignment conversion rules and produce that type.
+Complete integer-backed enum values participate in constant comparison and
+same-type runtime operations, preserving their nominal type.
 Supported invalid basic values and the single-value arity error record source
 diagnostics. Single type arguments yield typed limits for represented integer,
 floating, and complete nonempty enum types, using the injected target for

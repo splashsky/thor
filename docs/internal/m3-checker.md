@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+`min`, `max`, and `clamp` accept values of complete integer-backed enums:
+constant arguments select exact operands and same-type runtime values preserve
+the enum identity. Bare and parenthesized cases passed reference
+(`artifacts\corpus\20261104T124627Z-603dbc0c`); focused retained tests and
+`python tools\check.py` passed. A freshly built distinct production candidate
+passed 0/2 (`artifacts\corpus\20261104T124750Z-5ec87d78`).
+
 Runtime `clamp` reports the reference's three type names at the call for
 proved basic typed mismatches. Bare and parenthesized cases passed reference
 (`artifacts\corpus\20261104T123314Z-586292b1`); focused retained tests and
