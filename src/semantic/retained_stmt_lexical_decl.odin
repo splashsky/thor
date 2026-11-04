@@ -90,6 +90,12 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 	if artifact_error != .None {return artifact_error}
 	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
 	file_scope := artifact.scopes[int(body.procedure_scope) - 1].parent
+	for file_scope != 0 {
+		if u64(file_scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+		if artifact.scopes[int(file_scope) - 1].kind == .File {break}
+		file_scope = artifact.scopes[int(file_scope) - 1].parent
+	}
+	if file_scope == 0 {return .Invalid_Scope}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
 	child, child_error := syntax.first_child(input.tree, block)

@@ -4316,6 +4316,13 @@ scope associations use caller scratch proportional to the scopes entered and
 are discarded at return; no syntax or scope storage is retained. The proof is
 invalid outside that call.
 
+Nested body evidence composes the inner capture-boundary scope with the live
+parent body proof at the literal's source position. The parent must remain
+unchanged until the child check returns. Name lookup may cross the capture
+boundary for visible constants and types but not for enclosing variables;
+package/universe lookup still needs its separate evidence. A failed or
+inconsistent parent proof cannot authorize a child lookup.
+
 Precollected local constants are checked even when not referenced. Once their
 constant values are proven they do not count as executable statements for
 unreachable-statement or missing-return analysis. A failed precollection or

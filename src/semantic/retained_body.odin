@@ -41,6 +41,14 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 		tree = input.tree, snapshot = input.snapshot, body = body,
 		procedure_scope = procedure_scope, signature = signature,
 	}
+	if input.lexical_body != nil {
+		expression, expression_error := syntax.node(input.tree, input.node)
+		if expression_error != .None || expression.kind != .Procedure_Expression || expression.parent == 0 {
+			return .Invalid_Value
+		}
+		lexical.parent = input.lexical_body
+		lexical.parent_scope, lexical.parent_node, lexical.expression = input.scope, expression.parent, input.node
+	}
 	scopes, scopes_error := make([dynamic]Retained_Lexical_Scope, 0, 0, input.scratch)
 	if scopes_error != nil {return .Allocation_Failed}
 	lexical.scopes = scopes

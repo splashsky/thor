@@ -109,7 +109,10 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 		for scope := input.scope; scope != 0; {
 			if u64(scope) > u64(len(artifact.scopes)) {return 0, .Invalid_Scope}
 			if scope == owner {lexical = true; break}
-			if scope == body.procedure_scope {break}
+			if scope == body.procedure_scope {
+				if body.parent == nil {break}
+				body = (^Retained_Lexical_Body_Data)(body.parent)
+			}
 			scope = artifact.scopes[int(scope) - 1].parent
 		}
 	}

@@ -20,6 +20,9 @@ Retained_Lexical_Body_Data :: struct {
 	body: syntax.Node_ID,
 	procedure_scope: Scope_ID,
 	signature: Type_ID,
+	parent: Retained_Lexical_Body,
+	parent_scope: Scope_ID,
+	parent_node, expression: syntax.Node_ID,
 	scopes: [dynamic]Retained_Lexical_Scope,
 }
 
@@ -125,8 +128,23 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 	signature := artifact.types[int(body.signature) - 1]
 	if signature.kind != .Proc || !signature.retained_proc {return false, .None}
 	if !retained_body_signature_bindings_proven(data, artifact, body) {return false, .None}
-	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) ||
-	   artifact.scopes[int(body.procedure_scope) - 1].kind != .Procedure {return false, .Invalid_Scope}
+	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+	procedure := artifact.scopes[int(body.procedure_scope) - 1]
+	if body.parent == nil {
+		if procedure.kind != .Procedure {return false, .Invalid_Scope}
+	} else {
+		if procedure.kind != .Nested || procedure.parent != body.parent_scope {return false, .None}
+		expression, expression_error := syntax.node(input.tree, body.expression)
+		if expression_error != .None || expression.kind != .Procedure_Expression ||
+		   expression.parent != body.parent_node {return false, .None}
+		parent := (^Retained_Lexical_Body_Data)(body.parent)
+		parent_input := input
+		parent_input.lexical_body = body.parent
+		parent_input.scope, parent_input.node = body.parent_scope, body.parent_node
+		parent_input.enclosing_procedure = parent.signature
+		proven, parent_error := retained_body_lexical_bindings_proven(parent_input)
+		if parent_error != .None || !proven {return false, parent_error}
+	}
 	for scope := input.scope; scope != 0; {
 		if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
 		info := artifact.scopes[int(scope) - 1]

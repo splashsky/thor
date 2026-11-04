@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_nested_scope_fallback",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_nested_scope_fallback",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_nested_scope_visibility",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_nested_scope_visibility",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: local",
+      "diagnostic_position": {"offset": 123, "line": 6, "column": 39}
+    },
+    {
       "id": "m3stmt_when_lexical_constant",
       "category": "checker_statements",
       "path": "cases/m3stmt_when_lexical_constant",
