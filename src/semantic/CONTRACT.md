@@ -5562,11 +5562,12 @@ reports at the switch start; multiple names are notes on the switch span.
 Union type switches with a single identifier binding check partial cases or
 an exhaustive list of distinct exact variant types. Each case gets an
 immutable local binding of its single variant type, or the original union
-type for a default or a multi-type case. Repeated variant types with simple
+type for a default or a multi-type case. Non-partial switches report missing
+builtin variant types in union declaration order; default clauses do not
+cover variants. Unrenderable missing variant types remain uncovered. Repeated variant types with simple
 renderable spellings report the repeated type expression and label the
 current `case` token, matching the reference location. Unmatched, nil and
-unrenderable duplicate cases,
-pointer bindings, incomplete switches and unsupported control flow remain
+unrenderable duplicate cases, pointer bindings and unsupported control flow remain
 uncovered.
 Checking does not retain lowering or whole-switch effects.
 

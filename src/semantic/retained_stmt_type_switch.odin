@@ -150,8 +150,14 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
 	if !partial {
+		missing := 0
 		for variant in variants {
-			if !variant.seen {return retained_uncovered_node(input, report)}
+			if !variant.seen {missing += 1}
+		}
+		if missing != 0 {
+			if missing_error := retained_type_switch_missing(input, report, variants[:], missing); missing_error != .None {
+				return missing_error
+			}
 		}
 	}
 	for entry in cases {
@@ -189,6 +195,56 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		}
 	}
 	return .None
+}
+
+@(private="package")
+retained_type_switch_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, variants: []Retained_Type_Switch_Variant, missing: int) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	statement, statement_error := syntax.node(input.tree, input.node)
+	if statement_error != .None || missing <= 0 {return .Invalid_Value}
+	spellings := make([]string, missing, input.scratch)
+	if spellings == nil {return .Allocation_Failed}
+	defer delete(spellings, input.scratch)
+	count, size := 0, len("Unhandled switch case: ")
+	for variant in variants {
+		if variant.seen {continue}
+		basic, basic_error := retained_basic_info(checker.artifact, variant.type)
+		if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+		if basic_error != .None {return basic_error}
+		spelling := retained_basic_spelling(basic)
+		if basic.untyped != .Invalid || spelling == "" {return retained_uncovered_node(input, report)}
+		if count >= missing || len(spelling) > max(int) - size - 1 {return .Too_Large}
+		spellings[count] = spelling
+		count += 1
+		size += len(spelling) + 1
+	}
+	if count != missing {return .Invalid_Value}
+	text := make([]u8, size, input.scratch)
+	if text == nil {return .Allocation_Failed}
+	defer delete(text, input.scratch)
+	point := source.Span{statement.span.file, statement.span.start, statement.span.start}
+	if missing == 1 {
+		at := copy(text, "Unhandled switch case: ")
+		at += copy(text[at:], spellings[0])
+		notes := [1]string{"\tSuggestion: Was '#partial switch' wanted?"}
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = point, message = string(text[:at]), notes = notes[:],
+		})
+	}
+	notes := make([]string, missing, input.scratch)
+	if notes == nil {return .Allocation_Failed}
+	defer delete(notes, input.scratch)
+	at := 0
+	for spelling, index in spellings {
+		start := at
+		at += copy(text[at:], "\t")
+		at += copy(text[at:], spelling)
+		notes[index] = string(text[start:at])
+	}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM021", severity = .Error, primary = point, message = "Unhandled switch cases:", notes = notes,
+	})
 }
 
 @(private="package")

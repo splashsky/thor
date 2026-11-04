@@ -7,17 +7,19 @@ import "core:testing"
 
 @(test)
 retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, error: semantic.Error, message: string}{
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1}}\n", .None, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v}}\n", .None, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", .None, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch _ in x {case int:; case bool:}}\n", .None, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .Uncovered_Construct, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case string:}}\n", .Uncovered_Construct, ""},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'"},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'"},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int, int: _ = v}}\n", .None, "Duplicate type case 'int'"},
+	for example in ([?]struct {text: string, error: semantic.Error, message: string, notes: [3]string}{
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch _ in x {case int:; case bool:}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
+		{"package p\nU :: union {int, bool, string}\nmain :: proc() {switch v in x {case int:}}\n", .None, "Unhandled switch cases:", {"\tbool", "\tstring", ""}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case string:}}\n", .Uncovered_Construct, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int, int: _ = v}}\n", .None, "Duplicate type case 'int'", {}},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -69,7 +71,19 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 			testing.expect_value(t, sink.message_count, 0)
 		} else if testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, example.message)
-			if testing.expect_value(t, len(messages[0].labels), 1) {
+			if example.notes[0] != "" {
+				note_count := 0
+				for note in example.notes {if note != "" {note_count += 1}}
+				if testing.expect_value(t, len(messages[0].notes), note_count) {
+					for i in 0..<note_count {testing.expect_value(t, messages[0].notes[i], example.notes[i])}
+				}
+				for node in nodes {
+					if node.kind != .Type_Switch_Statement {continue}
+					testing.expect_value(t, messages[0].primary.start, node.span.start)
+					testing.expect_value(t, messages[0].primary.end, node.span.start)
+					break
+				}
+			} else if testing.expect_value(t, len(messages[0].labels), 1) {
 				testing.expect_value(t, messages[0].labels[0].message, "previous type case")
 				for node, i in nodes {
 					if node.kind != .Case_Clause {continue}

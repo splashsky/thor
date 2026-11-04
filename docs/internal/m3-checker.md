@@ -1996,7 +1996,8 @@ Union type switches with identifier bindings check exact, distinct case types;
 single-type bodies receive the variant type and multi-type/default bodies
 receive the union type. Partial and exhaustive switches are represented.
 Repeated renderable variant types diagnose with the reference's current-case
-label location.
+label location. Missing builtin union variants are listed in declaration
+order; other missing variant spellings still fail closed.
 Unlabeled break/continue resolve their nearest checked loop or switch target,
 respect defer boundaries, report invalid targets and unreachable statements,
 and record their targets as transient loop and switch termination evidence.
