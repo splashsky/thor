@@ -92,17 +92,21 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	info := artifact.types[int(base) - 1]
-	if info.kind != .Union || !info.retained_union || info.retained_union_invalid_nil {
+	any_tag := info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any
+	if any_tag && partial {return retained_uncovered_node(input, report)}
+	if !any_tag && (info.kind != .Union || !info.retained_union || info.retained_union_invalid_nil) {
 		return retained_uncovered_node(nested, report)
 	}
 	variants := make([dynamic]Retained_Type_Switch_Variant, 0, 0, input.scratch)
 	defer delete(variants)
-	for symbol in artifact.symbols {
-		if symbol.scope != info.members {continue}
-		if symbol.kind != .Variable || member_name(artifact, symbol) != "" {return .Invalid_Value}
-		if len(variants) == max(int) {return .Too_Large}
-		if reserve(&variants, len(variants) + 1) != nil {return .Allocation_Failed}
-		append(&variants, Retained_Type_Switch_Variant{type = symbol.type})
+	if !any_tag {
+		for symbol in artifact.symbols {
+			if symbol.scope != info.members {continue}
+			if symbol.kind != .Variable || member_name(artifact, symbol) != "" {return .Invalid_Value}
+			if len(variants) == max(int) {return .Too_Large}
+			if reserve(&variants, len(variants) + 1) != nil {return .Allocation_Failed}
+			append(&variants, Retained_Type_Switch_Variant{type = symbol.type})
+		}
 	}
 	cases := make([dynamic]Retained_Type_Switch_Case, 0, 0, input.scratch)
 	defer delete(cases)
@@ -133,6 +137,12 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 					if equal_error != .None {return equal_error}
 					if equal {match = index; break}
 				}
+				if any_tag && match < 0 {
+					if len(variants) == max(int) {return .Too_Large}
+					if reserve(&variants, len(variants) + 1) != nil {return .Allocation_Failed}
+					match = len(variants)
+					append(&variants, Retained_Type_Switch_Variant{type = case_operand.type})
+				}
 				if match < 0 || variants[match].seen {
 					if len(findings) == max(int) {return .Too_Large}
 					if reserve(&findings, len(findings) + 1) != nil {return .Allocation_Failed}
@@ -151,7 +161,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		append(&cases, Retained_Type_Switch_Case{clause, binding_type})
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
-	if !partial {
+	if !partial && !any_tag {
 		missing := 0
 		for variant in variants {
 			if !variant.seen {missing += 1}
