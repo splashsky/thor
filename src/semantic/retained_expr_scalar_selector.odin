@@ -26,11 +26,11 @@ retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Unc
 	defer mem.dynamic_arena_destroy(&arena)
 	type_name, rendered := render_member_type(data.artifact, base.type, input.description, mem.dynamic_arena_allocator(&arena))
 	if !rendered {return retained_expr_uncovered(input, report)}
-	return retained_value_selector_error(input, report, node, base_id, type_name, member)
+	return retained_value_selector_error(input, report, node, base_id, type_name, member, "SEM010")
 }
 
 @(private="package")
-retained_value_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, type_name, member: string) -> (Retained_Operand, Error) {
+retained_value_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, type_name, member, code: string) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	base_node, base_error := syntax.node(input.tree, base_id)
 	if base_error != .None {return {}, .Invalid_Value}
@@ -59,7 +59,7 @@ retained_value_selector_error :: proc(input: Retained_Check_Input, report: ^Unco
 	at += copy(message[at:], "' has no field '")
 	at += copy(message[at:], member)
 	at += copy(message[at:], "'")
-	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = base_node.span, message = string(message[:at])}
+	finding := diagnostic.Message{code = code, severity = .Error, primary = base_node.span, message = string(message[:at])}
 	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
 	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

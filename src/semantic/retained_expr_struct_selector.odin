@@ -30,6 +30,29 @@ retained_type_selector_text :: proc(input: Retained_Check_Input, id: syntax.Node
 }
 
 @(private="package")
+retained_collection_spelling_proven :: proc(artifact: Artifact, type: Type_ID, scratch: mem.Allocator, depth: int) -> bool {
+	if depth >= 64 {return false}
+	identity, error := type_identity(artifact, type)
+	if error != .None {return false}
+	info, info_error := type_info(artifact, identity)
+	if info_error != .None {return false}
+	#partial switch info.kind {
+	case .Basic:
+		return info.basic.untyped == .Invalid && retained_basic_spelling(info.basic) != ""
+	case .Distinct:
+		_, named := render_member_nominal(artifact, identity, scratch)
+		return named
+	case .Pointer, .Multi_Pointer, .Array, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array:
+		return retained_collection_spelling_proven(artifact, info.elem_a, scratch, depth + 1)
+	case .Map:
+		return retained_collection_spelling_proven(artifact, info.elem_a, scratch, depth + 1) &&
+		       retained_collection_spelling_proven(artifact, info.elem_b, scratch, depth + 1)
+	case:
+		return false
+	}
+}
+
+@(private="package")
 retained_missing_type_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member: string) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	base, base_error := syntax.node(input.tree, base_id)
@@ -246,7 +269,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 				type_name = string(pointer_name)
 			}
 		}
-		return retained_value_selector_error(input, report, node, base_id, type_name, member_name)
+		return retained_value_selector_error(input, report, node, base_id, type_name, member_name, "SEM011")
 	}
 	if (info.kind == .Dynamic_Array || info.kind == .Map) && member_name == "allocator" {
 		artifact, artifact_error := artifact_data(data.artifact)
@@ -260,6 +283,23 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		mode := base.mode
 		if indirect {mode = .Variable}
 		return {mode = mode, type = allocator_type, provenance = {input.node, node.span}}, .None
+	}
+	if info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array || info.kind == .Map {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		scratch := mem.dynamic_arena_allocator(&arena)
+		if !retained_collection_spelling_proven(data.artifact, base.type, scratch, 0) {
+			return retained_expr_uncovered(input, report)
+		}
+		type_name, rendered := render_member_type(data.artifact, base.type, input.description, scratch)
+		if !rendered {return retained_expr_uncovered(input, report)}
+		return retained_value_selector_error(input, report, node, base_id, type_name, member_name, "SEM011")
 	}
 	if ((info.kind != .Struct || !info.retained_struct) && info.kind != .Bit_Field) || info.members == 0 {
 		return retained_expr_uncovered(input, report)

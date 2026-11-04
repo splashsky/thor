@@ -2662,7 +2662,12 @@ Dynamic-array and map values expose an `allocator` component of the explicitly
 injected runtime `Allocator` type. Proven array and allocator types are
 required; aliases, distinct wrappers and one pointer layer follow the same
 addressing and provenance rules as array components. Missing runtime identity
-and other dynamic-array or map fields remain uncovered.
+remains uncovered.
+Other missing selectors on proven slices, dynamic arrays, fixed-capacity
+dynamic arrays and maps report at a simply rendered value base using the
+proven type spelling, including aliases, named types and one pointer layer.
+Composite type spellings with unsupported or unproven nested names remain
+uncovered.
 Missing selectors on proven boolean, integer, floating-point, string, cstring
 and UTF-16 string values report at a simply rendered base with the proven type
 spelling, including aliases, named types and one pointer layer. Unrenderable

@@ -78,6 +78,7 @@ retained_union_selector_reports_missing_field :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 1})
 			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].code, "SEM011")
 		}
 		input.diagnostics = nil
 		_, missing_error := check_retained_expression(input, &report)

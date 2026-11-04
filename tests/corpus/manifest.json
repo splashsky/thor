@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_collection_missing_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_collection_missing_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'items' of type 'Items' has no field 'foo'"
+    },
+    {
       "id": "m3expr_map_allocator_selector",
       "category": "expression_acceptance",
       "path": "cases/m3expr_map_allocator_selector",
