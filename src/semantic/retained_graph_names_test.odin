@@ -28,6 +28,39 @@ retained_names_compare :: proc(t: ^testing.T, index: ^Retained_Name_Index, artif
 }
 
 @(test)
+retained_names_initial_index_matches_full_validation :: proc(t: ^testing.T) {
+	for scenario in 0..<4 {
+		artifact, create_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, create_error, Error.None) {return}
+		scope := lookup_scope(t, artifact, 0, .Package)
+		other := lookup_scope(t, artifact, 0, .Package)
+		_ = lookup_symbol(t, artifact, "value", scope, .Constant, 0, false)
+		if scenario == 1 {
+			_ = lookup_symbol(t, artifact, "value", scope, .Constant, 0, false)
+		} else if scenario == 2 {
+			_ = lookup_symbol(t, artifact, "value", other, .Constant, 0, false)
+			testing.expect_value(t, artifact_using(artifact, scope, other, 0, {}), Error.None)
+		} else if scenario == 3 {
+			_ = lookup_symbol(t, artifact, "value", scope, .Import_Name, 0, false)
+		}
+		index: Retained_Name_Index
+		testing.expect_value(t, retained_name_index_init(&index, artifact, context.allocator), Error.None)
+		expected, actual: lookup_case
+		expected_count, expected_error := validate_names(artifact, expected.messages[:], expected.labels[:], expected.text[:])
+		actual_count, actual_error := retained_name_index_initial_validate(&index, artifact, actual.messages[:], actual.labels[:], actual.text[:])
+		testing.expect_value(t, actual_error, expected_error)
+		testing.expect_value(t, actual_count, expected_count)
+		for i in 0..<min(actual_count, expected_count) {
+			testing.expect_value(t, actual.messages[i].code, expected.messages[i].code)
+			testing.expect_value(t, actual.messages[i].primary, expected.messages[i].primary)
+			testing.expect_value(t, actual.messages[i].message, expected.messages[i].message)
+		}
+		retained_name_index_destroy(&index)
+		destroy_artifact(&artifact)
+	}
+}
+
+@(test)
 retained_names_index_grows_without_losing_names :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

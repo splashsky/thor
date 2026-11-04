@@ -486,17 +486,17 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		messages = messages, labels = labels, notes = notes, text = text, error_limit = limit,
 		warnings_as_errors = input.options.warnings_as_errors,
 	}
-	count, name_error := validate_names(artifact, name_messages, name_labels, name_text)
+	name_index: Retained_Name_Index
+	defer retained_name_index_destroy(&name_index)
+	if index_error := retained_name_index_init(&name_index, artifact, input.scratch); index_error != .None {
+		return {}, index_error
+	}
+	count, name_error := retained_name_index_initial_validate(&name_index, artifact, name_messages, name_labels, name_text)
 	if name_error != .None {return {}, name_error}
 	if count != 0 {
 		held_error := retained_program_release_held(&sink, name_messages[:count])
 		if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
 		return retained_program_recorded(.Names, .Name, &sink, contexts)
-	}
-	name_index: Retained_Name_Index
-	defer retained_name_index_destroy(&name_index)
-	if index_error := retained_name_index_init(&name_index, artifact, input.scratch); index_error != .None {
-		return {}, index_error
 	}
 	builtins: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = builtins[:]}

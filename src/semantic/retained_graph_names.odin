@@ -16,6 +16,7 @@ Retained_Name_Index :: struct {
 	slots: []Symbol_ID,
 	symbols: [dynamic]Retained_Name_Snapshot,
 	usings: [dynamic]Using_Edge,
+	direct_collision: bool,
 }
 
 @(private="package")
@@ -66,9 +67,10 @@ retained_name_index_rebuild :: proc(index: ^Retained_Name_Index, data: ^Artifact
 	}
 	clear(&index.symbols)
 	clear(&index.usings)
+	index.direct_collision = false
 	for symbol, i in data.symbols {
 		append(&index.symbols, retained_name_snapshot(symbol))
-		_ = retained_name_index_add(data, slots, Symbol_ID(i + 1))
+		if retained_name_index_add(data, slots, Symbol_ID(i + 1)) {index.direct_collision = true}
 	}
 	for edge in data.usings {append(&index.usings, edge)}
 	if index.slots != nil {delete(index.slots, index.allocator)}
@@ -84,6 +86,15 @@ retained_name_index_init :: proc(index: ^Retained_Name_Index, artifact: Artifact
 	index.symbols = make([dynamic]Retained_Name_Snapshot, 0, 0, allocator)
 	index.usings = make([dynamic]Using_Edge, 0, 0, allocator)
 	return retained_name_index_rebuild(index, data)
+}
+
+@(private="package", require_results)
+retained_name_index_initial_validate :: proc(
+	index: ^Retained_Name_Index, artifact: Artifact,
+	messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8,
+) -> (int, Error) {
+	if !index.direct_collision && len(index.usings) == 0 {return 0, .None}
+	return validate_names(artifact, messages, labels, text)
 }
 
 @(private="package", require_results)
