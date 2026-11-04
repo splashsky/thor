@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_minmax_runtime_strings",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_runtime_strings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_minmax_runtime_strings_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_runtime_strings_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_reflection_runtime_body",
       "category": "type_directives",
       "path": "cases/m3builtin_reflection_runtime_body",

@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime `min`, `max`, and `clamp` accept represented string domains and convert
+untyped string constants to their single proved typed domain. Both bare and
+parenthesized corpus cases passed the reference
+(`artifacts\corpus\20261104T122206Z-c919c5f8`); focused retained tests and
+`python tools\check.py` passed. A freshly built distinct production candidate
+passed 0/2 (`artifacts\corpus\20261104T122316Z-3b7f0d86`).
+
 Runtime-package procedure scopes now permit `type_info_of` and `typeid_of`
 through the same checked runtime binding as other packages; the package
 scope itself remains uncovered. Reference passed 2/2

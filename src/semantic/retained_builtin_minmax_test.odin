@@ -178,6 +178,42 @@ retained_builtin_minmax_converts_untyped_runtime_arguments :: proc(t: ^testing.T
 	}
 }
 
+// Reference: m3builtin_minmax_runtime_strings.
+@(test)
+retained_builtin_ordered_converts_runtime_strings :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, variable: string, cstring: bool}{
+		{.Min, "x", false}, {.Min, "y", false}, {.Max, "z", false},
+		{.Clamp, "x", false}, {.Max, "x", true},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		typed, _ := retained_typed_basic(f.artifact, .String)
+		if example.cstring {typed, _ = retained_typed_basic(f.artifact, .CString)}
+		distinct_type, _ := artifact_distinct(f.artifact, typed)
+		untyped, _ := retained_untyped_basic(f.artifact, .String)
+		exact, _ := retained_store_exact(data, 0, exact_string("a"))
+		for name in ([?]string{"x", "y", "z"}) {
+			value := Retained_Operand{mode = .Constant, type = untyped, exact = exact}
+			kind := Symbol_Kind.Constant
+			if name == example.variable {
+				value = {mode = .Variable, type = distinct_type}
+				kind = .Variable
+			}
+			_, add_error := retained_universe_add(data, name, kind, value)
+			if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		input := retained_builtin_test_input(&f)
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			testing.expect_value(t, result.type, distinct_type)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

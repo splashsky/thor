@@ -132,7 +132,7 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	for operand in operands {
 		class, class_error := retained_value_class(data.artifact, operand.type)
 		if class_error != .None {return {}, class_error}
-		if class != .Integer && class != .Float {return {}, retained_uncovered_builtin(input, id, report)}
+		if class != .Integer && class != .Float && class != .String {return {}, retained_uncovered_builtin(input, id, report)}
 		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
 		if basic_error != .None {return {}, basic_error}
 		if basic.untyped == .Invalid {
