@@ -15565,6 +15565,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_library_not_library",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_library_not_library",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'library' cannot be used as a library name",
+      "diagnostic_position": {"offset": 32, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_foreign_import_value_types",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_import_value_types",

@@ -1,0 +1,85 @@
+package driver
+
+import "../diagnostic"
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+@(test)
+retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
+	for example in ([?]struct {
+		text, library, message: string,
+		valid: bool,
+		error: semantic.Error,
+	}{
+		{"package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, .None},
+		{"package p\nforeign _ { x: int }\n", "", "", true, .None},
+		{"package p\nforeign { x: int }\n", "", "", true, .None},
+		{"package p\nlibrary: int\nforeign library { x: int }\n", "", "'library' cannot be used as a library name", false, .None},
+		{"package p\nforeign missing { x: int }\n", "", "Undeclared name: missing", false, .None},
+		{"package p\nlibrary :: 1\nforeign library { x: int }\n", "", "", false, .Uncovered_Construct},
+	}) {
+		bundle := check_text("foreign.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [4]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) {return}
+		member: semantic.Collected_Declaration
+		for declaration in declarations[:collected.count] {
+			node, node_error := syntax.node(tree, declaration.declaration)
+			if node_error != .None {testing.fail(t); return}
+			if node.kind == .Foreign_Value_Declaration {member = declaration}
+		}
+		if !testing.expect(t, member.symbol != 0) {return}
+		if !testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, member), semantic.Error.None) {return}
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		messages: [2]diagnostic.Message
+		text: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = member.declaration,
+			snapshot = bundle.snapshot, declaration_files = files[:], diagnostics = &sink,
+			description = default_check_description(), scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		result, error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
+		testing.expect_value(t, error, example.error)
+		testing.expect_value(t, result.valid, example.valid)
+		if example.library != "" {
+			library, lookup_error := semantic.lookup_name(artifact, file, example.library)
+			testing.expect(t, lookup_error == .None && result.library == library)
+		} else {
+			testing.expect_value(t, result.library, semantic.Symbol_ID(0))
+		}
+		if example.message != "" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				span := messages[0].primary
+				testing.expect(t, span.file == 1 && span.end > span.start &&
+					example.text[int(span.start):int(span.end)] == ("missing" if example.message == "Undeclared name: missing" else "library"))
+			}
+		} else {
+			testing.expect_value(t, sink.message_count, 0)
+		}
+		if example.library != "" {
+			input.unverified_package_scope = true
+			_, unverified_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
+			testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
+		}
+	}
+}

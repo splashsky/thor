@@ -300,6 +300,31 @@ Success does not resolve, validate, return or retain link paths, and does not
 validate attributes, the library binding or dependent declarations; these
 are separate obligations. It is not proof of a valid import or compilation.
 
+`retained_check_foreign_member_library(input: Retained_Check_Input, symbol:
+Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error)`
+resolves the library of one registered package/file foreign member. The input
+node and symbol must identify that exact collected member, in its declaring
+file's tree and scope. The caller establishes the member is active, including
+all enclosing selected `when` branches, and has checked collection, names and
+the complete file/package/universe lookup chain; it must set
+`unverified_package_scope` when that proof is unavailable. The matching live
+declaration-file record, source, scope, target and graph remain unchanged
+through this call and immediate consumption of the result. Anonymous and blank
+blocks return a valid result with zero library. A named block returns the
+visible library symbol, or records the reference diagnostic for an absent
+name or a directly resolved non-library entity. Constants remain uncovered
+because they may be library aliases. A diagnostic requires a sink and produces
+`valid = false`; an incomplete lookup returns `Uncovered_Construct` instead.
+Call once per block with an active member when composing block diagnostics;
+empty blocks require no library lookup. Different members still need independent
+declaration checks. The result borrows no storage but its artifact-scoped ID
+and proof expire on relevant scope, source or graph mutation. This procedure
+does not validate paths, attributes, member types or bodies, link names, usage,
+effects, or compilation. Inputs are borrowed for the call, temporary text uses
+the supplied scratch allocator, and diagnostic text is copied to the sink.
+Cancellation is between calls; failures and deterministic behavior follow the
+other retained checking entries.
+
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and namespace `when` statements, including those directly inside
