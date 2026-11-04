@@ -48,6 +48,7 @@ retained_builtin_type_field :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	is_string := field_info.kind == .Basic && field_info.basic.untyped == .String ||
 		basic == .String || basic == .String16 || basic == .CString || basic == .CString16
 	value: Exact_Value
+	if field.mode == .Constant && field.exact == 0 {return {}, .Invalid_Constant}
 	if field.exact != 0 {
 		if u64(field.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
 		value = data.values[int(field.exact) - 1].value
