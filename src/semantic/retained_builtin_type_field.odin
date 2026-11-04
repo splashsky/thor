@@ -7,21 +7,8 @@ import "core:mem"
 
 @(private="package")
 retained_builtin_type_field :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
-	first_node, node_error := syntax.node(input.tree, first)
-	if node_error != .None {return {}, .Invalid_Value}
-	nested := input
-	nested.node, nested.expected_type = first, 0
-	operand: Retained_Operand
-	error: Error
-	if retained_is_expression(first_node.kind) {
-		operand, error = check_retained_expression(nested, report)
-	} else {
-		operand.type, error = retained_resolve_type(nested, report)
-		operand.mode = .Type
-	}
+	type, error := retained_builtin_type_argument(input, id, report, first)
 	if error != .None {return {}, error}
-	if operand.mode != .Type || operand.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
-	type := operand.type
 	data := (^Retained_Checker_Data)(input.checker)
 	base, base_error := retained_underlying_type(data.artifact, type)
 	if base_error != .None {return {}, base_error}
@@ -32,7 +19,8 @@ retained_builtin_type_field :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	}
 	second, second_error := syntax.next_sibling(input.tree, first)
 	if second_error != .None || second == 0 {return {}, .Invalid_Value}
-	nested.node = second
+	nested := input
+	nested.node, nested.expected_type = second, 0
 	field, field_error := check_retained_expression(nested, report)
 	if field_error != .None {return {}, field_error}
 	if field.mode == .Invalid || field.mode == .No_Value || field.mode == .Builtin ||

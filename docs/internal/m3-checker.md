@@ -838,6 +838,7 @@ field arguments. Checked type-valued expressions are accepted as type arguments.
 Missing-field diagnostics use the general structural type
 renderer, including its abbreviation of structures over 16 fields; unsupported
 type domains and unrenderable diagnostics remain uncovered.
+Both offset builtins also accept checked type-valued expressions as type inputs.
 `abs` covers represented basic integer and floating values, runtime
 complex64/128 and quaternion128/256 magnitudes with runtime-helper retention,
 and rejects basic nonnumeric values. Overflow diagnostics, constant

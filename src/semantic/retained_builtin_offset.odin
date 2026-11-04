@@ -26,10 +26,8 @@ retained_builtin_offset_of :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	type: Type_ID
 	field: syntax.Node
 	if count == 2 {
-		nested := input
-		nested.node, nested.expected_type = first, 0
 		error: Error
-		type, error = retained_resolve_type(nested, report)
+		type, error = retained_builtin_type_argument(input, id, report, first)
 		if error != .None {return {}, error}
 		field_id, field_error := syntax.next_sibling(input.tree, first)
 		if field_error != .None || field_id == 0 {return {}, .Invalid_Value}
@@ -108,9 +106,7 @@ retained_builtin_offset_of :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 @(private="package")
 retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
-	nested := input
-	nested.node, nested.expected_type = first, 0
-	type, error := retained_resolve_type(nested, report)
+	type, error := retained_builtin_type_argument(input, id, report, first)
 	if error != .None {return {}, error}
 	underlying, underlying_error := retained_underlying_type(data.artifact, type)
 	if underlying_error != .None {return {}, underlying_error}
@@ -123,7 +119,8 @@ retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Built
 	if second_error != .None || second == 0 {return {}, .Invalid_Value}
 	field_node_id, field_node, field_node_error := retained_builtin_unparen(input.tree, second)
 	if field_node_error != .None {return {}, field_node_error}
-	nested.node = field_node_id
+	nested := input
+	nested.node, nested.expected_type = field_node_id, 0
 	field, field_error := check_retained_expression(nested, report)
 	if field_error != .None {return {}, field_error}
 	if field.mode != .Constant {

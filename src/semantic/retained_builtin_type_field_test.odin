@@ -125,16 +125,13 @@ retained_builtin_type_field_reports_complex_missing_field :: proc(t: ^testing.T)
 	}
 }
 
-// Reference: m3builtin_type_field_expression.
-@(test)
-retained_builtin_type_field_uses_checked_type_expression :: proc(t: ^testing.T) {
-	f: Retained_Builtin_Test
-	defer retained_builtin_test_destroy(&f)
-	if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+@(private="package")
+retained_builtin_type_expression_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test) -> bool {
+	if !retained_builtin_test_make(t, f, "L(x)", .Identifier) {return false}
 	syntax.destroy_tree(&f.tree)
 	source.destroy_snapshot(&f.snapshot)
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "L((T(x)),y)", context.allocator)
-	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return false}
 	f.snapshot = snapshot
 	tokens := [12]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
@@ -157,11 +154,49 @@ retained_builtin_type_field_uses_checked_type_expression :: proc(t: ^testing.T) 
 		{kind = .Identifier_Expression, parent = 4, span = {1, 9, 10}, tokens = {9, 10}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
-	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return false}
 	f.tree = tree
 	universe, _ := artifact_scope(f.artifact, 0, .Universe)
-	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return false}
 	f.scope = universe
+	return true
+}
+
+// Reference: m3builtin_offset_type_expression.
+@(test)
+retained_builtin_offsets_use_checked_type_expression :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_type_expression_test_make(t, &f) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	byte, _ := retained_typed_basic(f.artifact, .U8)
+	integer, _ := retained_typed_basic(f.artifact, .I32)
+	members, _ := artifact_scope(f.artifact, 0, .Block)
+	_, _ = artifact_symbol(f.artifact, "padding", members, .Variable, byte, false, {})
+	_, _ = artifact_symbol(f.artifact, "y", members, .Variable, integer, false, {})
+	record, _ := retained_struct_type(f.artifact, members)
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = record})
+	_, _ = retained_universe_add(data, "T", .Builtin, {mode = .Builtin, builtin = Builtin_ID(Builtin_Kind.Type_Of)})
+	string_type, _ := retained_untyped_basic(f.artifact, .String)
+	exact, _ := retained_store_exact(data, 0, exact_string("y"))
+	_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+	for kind in ([2]Builtin_Kind{.Offset_Of, .Offset_Of_By_String}) {
+		entries: [4]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+			testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "4")
+		}
+	}
+}
+
+// Reference: m3builtin_type_field_expression.
+@(test)
+retained_builtin_type_field_uses_checked_type_expression :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_type_expression_test_make(t, &f) {return}
 	data := (^Retained_Checker_Data)(f.checker)
 	integer, _ := retained_typed_basic(f.artifact, .I32)
 	members, _ := artifact_scope(f.artifact, 0, .Block)

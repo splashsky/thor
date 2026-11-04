@@ -5,6 +5,25 @@ import "../syntax"
 import "../target"
 
 @(private="package")
+retained_builtin_type_argument :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, argument: syntax.Node_ID) -> (Type_ID, Error) {
+	node, node_error := syntax.node(input.tree, argument)
+	if node_error != .None {return 0, .Invalid_Value}
+	nested := input
+	nested.node, nested.expected_type = argument, 0
+	operand: Retained_Operand
+	error: Error
+	if retained_is_expression(node.kind) {
+		operand, error = check_retained_expression(nested, report)
+	} else {
+		operand.type, error = retained_resolve_type(nested, report)
+		operand.mode = .Type
+	}
+	if error != .None {return 0, error}
+	if operand.mode != .Type || operand.type == 0 {return 0, retained_uncovered_builtin(input, id, report)}
+	return operand.type, .None
+}
+
+@(private="package")
 retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, callee: syntax.Node_ID, list: syntax.Node, count: int, want: int = 1) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 	callee_node, callee_error := syntax.node(input.tree, callee)
