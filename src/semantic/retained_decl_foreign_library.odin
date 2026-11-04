@@ -9,8 +9,15 @@ Retained_Foreign_Library_Result :: struct {
 	valid: bool,
 }
 
-@(require_results)
-retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error) {
+@(private="package")
+Retained_Foreign_Member :: struct {
+	declaration: Retained_Declaration,
+	block, name: syntax.Node_ID,
+	kind: Symbol_Kind,
+}
+
+@(private="package", require_results)
+retained_foreign_registered_member :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Member, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	if node.kind != .Foreign_Value_Declaration {return {}, .Invalid_Value}
@@ -92,7 +99,19 @@ retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbo
 	body, matched, block_error := retained_foreign_block(input.tree, block)
 	if block_error != .None {return {}, block_error}
 	if !matched || body != current {return {}, .Invalid_Value}
-	operator, operator_error := syntax.first_child(input.tree, block)
+	return {declaration = entry, block = block, name = name, kind = member_kind}, .None
+}
+
+@(require_results)
+retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error) {
+	member, member_error := retained_foreign_registered_member(input, symbol, report)
+	if member_error != .None {return {}, member_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return {}, .Invalid_Value}
+	operator, operator_error := syntax.first_child(input.tree, member.block)
 	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
 	header, header_error := syntax.next_sibling(input.tree, operator)
 	if header_error != .None || header == 0 {return {}, .Invalid_Value}

@@ -82,4 +82,52 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 			testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
 		}
 	}
+
+	@(test)
+	retained_foreign_procedure_body_checks_each_member :: proc(t: ^testing.T) {
+		text := "package p\nforeign { a, b :: proc() {}, (proc() {}); c :: proc() --- }\n"
+		bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [3]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect(t, collect_error == .None && collected.count == 3) {return}
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		messages: [2]diagnostic.Message
+		diagnostic_text: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = diagnostic_text[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+			declaration_files = files[:], diagnostics = &sink,
+			description = default_check_description(), scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		for declaration, index in declarations {
+			if !testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declaration), semantic.Error.None) {return}
+			input.node = declaration.declaration
+			valid, error := semantic.retained_check_foreign_procedure_body(input, declaration.symbol, &report)
+			testing.expect_value(t, error, semantic.Error.None)
+			testing.expect_value(t, valid, index == 2)
+		}
+		if !testing.expect_value(t, sink.message_count, 2) {return}
+		for message in messages {
+			testing.expect_value(t, message.message, "A foreign procedure cannot have a body")
+			span := message.primary
+			testing.expect(t, span.file == 1 && text[int(span.start):int(span.end)] == "{}")
+		}
+		testing.expect(t, messages[0].primary.start < messages[1].primary.start)
+	}
 }

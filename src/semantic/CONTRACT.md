@@ -325,6 +325,20 @@ the supplied scratch allocator, and diagnostic text is copied to the sink.
 Cancellation is between calls; failures and deterministic behavior follow the
 other retained checking entries.
 
+`retained_check_foreign_procedure_body(input: Retained_Check_Input, symbol:
+Symbol_ID, report: ^Uncovered_Report) -> (bool, Error)` checks whether one
+registered, active file/package foreign procedure has a body. The caller
+supplies the same member authentication and active-branch evidence as the
+library check. Parentheses around the procedure expression are transparent.
+The foreign marker returns true; a body returns false and records the
+reference body diagnostic at its block. A missing sink or an unrecognized
+member fails closed. This check does not validate the procedure signature,
+attributes, library, link name or body contents. Even after the body diagnostic,
+the caller must check the body and all independent declaration obligations
+where the reference does so. Inputs are borrowed for the call, diagnostics
+copy into the sink, no extra storage is retained and cancellation is between
+calls; resource and handle failures remain distinct.
+
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and namespace `when` statements, including those directly inside
