@@ -1,0 +1,62 @@
+package semantic
+
+import "../syntax"
+
+@(private="package")
+retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, Error) {
+	current := input.node
+	for {
+		node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.parent == 0 {return false, .None}
+		parent, parent_error := syntax.node(input.tree, node.parent)
+		if parent_error != .None {return false, .Invalid_Value}
+		if parent.kind == .Parenthesized_Expression {
+			only, only_error := syntax.first_child(input.tree, node.parent)
+			if only_error != .None || only != current {return false, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, only)
+			if after_error != .None || after != 0 {return false, .Invalid_Value}
+			current = node.parent
+			continue
+		}
+		if parent.kind == .Named_Argument {
+			_, value, named_error := retained_named_call_argument(input, node.parent)
+			if named_error == .Uncovered_Construct {return false, .None}
+			if named_error != .None {return false, named_error}
+			if value != current {return false, .None}
+			current = node.parent
+			continue
+		}
+		if parent.kind == .Argument_List {
+			if parent.parent == 0 {return false, .None}
+			call, call_error := syntax.node(input.tree, parent.parent)
+			if call_error != .None {return false, .Invalid_Value}
+			if call.kind != .Call_Expression {return false, .None}
+			callee, callee_error := syntax.first_child(input.tree, parent.parent)
+			if callee_error != .None || callee == 0 {return false, .Invalid_Value}
+			args, args_error := syntax.next_sibling(input.tree, callee)
+			if args_error != .None {return false, .Invalid_Value}
+			return args == node.parent, .None
+		}
+		if parent.kind != .Expression_List || parent.parent == 0 {return false, .None}
+		owner, owner_error := syntax.node(input.tree, parent.parent)
+		if owner_error != .None {return false, .Invalid_Value}
+		#partial switch owner.kind {
+		case .Return_Statement:
+			return true, .None
+		case .Assignment_Statement:
+			left, left_error := syntax.first_child(input.tree, parent.parent)
+			if left_error != .None || left == 0 {return false, .Invalid_Value}
+			operator, operator_error := syntax.next_sibling(input.tree, left)
+			if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+			right, right_error := syntax.next_sibling(input.tree, operator)
+			if right_error != .None {return false, .Invalid_Value}
+			return right == node.parent, .None
+		case .Local_Declaration:
+			after, after_error := syntax.next_sibling(input.tree, node.parent)
+			if after_error != .None {return false, .Invalid_Value}
+			return after == 0, .None
+		}
+		return false, .None
+	}
+}

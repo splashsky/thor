@@ -8,21 +8,29 @@ import "core:testing"
 // Reference: m3expr_foreign_conditional_call and m3expr_or_else_deferred_call.
 @(test)
 retained_conditional_call_requires_foreign_deferred_proof :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, call: string, expected: semantic.Error}{
-		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "fallback()", .None},
-		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "(fallback)()", .None},
-		{"foreign {target :: proc() ---; @(deferred_none=target) fallback :: proc()->int ---}", "fallback()", .Uncovered_Construct},
-		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "alias()", .Uncovered_Construct},
+	for example in ([?]struct {text: string, body: string, expected: semantic.Error}{
+		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "_ = fallback()", .None},
+		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "_ = (fallback)()", .None},
+		{"foreign {target :: proc() ---; @(deferred_none=target) fallback :: proc()->int ---}", "_ = fallback()", .Uncovered_Construct},
+		{"foreign {target :: proc() ---; fallback :: proc()->int ---}", "_ = alias()", .Uncovered_Construct},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = fallback()", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = (fallback())", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "x := fallback()", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "return fallback()", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "sink(fallback())", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "sink(x = (fallback()))", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "fallback()", .Uncovered_Construct},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "defer fallback()", .Uncovered_Construct},
 	}) {
 		prefix := "package p\n"
-		middle := "\nu :: proc() {_ = "
+		middle := "\nu :: proc() {"
 		suffix := "}\n"
-		buffer := make([]u8, len(prefix) + len(example.text) + len(middle) + len(example.call) + len(suffix))
+		buffer := make([]u8, len(prefix) + len(example.text) + len(middle) + len(example.body) + len(suffix))
 		defer delete(buffer)
 		at := copy(buffer, prefix)
 		at += copy(buffer[at:], example.text)
 		at += copy(buffer[at:], middle)
-		at += copy(buffer[at:], example.call)
+		at += copy(buffer[at:], example.body)
 		copy(buffer[at:], suffix)
 		bundle := check_text("input.odin", string(buffer), context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -34,7 +42,7 @@ retained_conditional_call_requires_foreign_deferred_proof :: proc(t: ^testing.T)
 		defer syntax.destroy_tree(&tree)
 		call := syntax.Node_ID(0)
 		for node, i in nodes {
-			if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1); break}
+			if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}
 		}
 		if !testing.expect(t, call != 0) {return}
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
@@ -79,7 +87,7 @@ retained_conditional_call_requires_foreign_deferred_proof :: proc(t: ^testing.T)
 		input.node = call
 		input.conditional_call_tree, input.conditional_call_root = tree, call
 		result, call_error := semantic.check_retained_expression(input, &report)
-		testing.expectf(t, call_error == example.expected, "%q: got %v, wanted %v", example.call, call_error, example.expected)
+		testing.expectf(t, call_error == example.expected, "%q: got %v, wanted %v", example.body, call_error, example.expected)
 		if example.expected == .None {testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)}
 	}
 }

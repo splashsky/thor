@@ -102,9 +102,10 @@ retained_foreign_block_checks_empty_selected_members :: proc(t: ^testing.T) {
 		messages: [8]diagnostic.Message
 		storage: [1024]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+		number_reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = blocks[0].block.id, snapshot = bundle.snapshot,
-			declaration_files = files[:], text_reader = reader, diagnostics = &sink,
+			declaration_files = files[:], text_reader = reader, number_reader = number_reader, diagnostics = &sink,
 			description = default_check_description(), scratch = context.allocator,
 		}
 		report: semantic.Uncovered_Report
@@ -128,8 +129,9 @@ retained_foreign_block_checks_empty_selected_members :: proc(t: ^testing.T) {
 		for node, index in nodes {
 			if node.kind == .Call_Expression {
 				input.node = syntax.Node_ID(index + 1)
-				_, call_error := semantic.check_retained_expression(input, &report)
-				testing.expect_value(t, call_error, semantic.Error.Uncovered_Construct)
+				call, call_error := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, call_error, semantic.Error.None)
+				testing.expect_value(t, call.mode, semantic.Addressing_Mode.Value)
 			}
 			if node.kind != .Identifier_Expression || node.span.end > u64(len(text)) {continue}
 			name := text[int(node.span.start):int(node.span.end)]

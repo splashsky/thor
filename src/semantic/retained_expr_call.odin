@@ -229,7 +229,12 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if callee.symbol != 0 {
 		facts, facts_error := retained_foreign_entity_attributes(input.checker, callee.symbol)
 		if facts_error == .None {
-			if facts.require_results || facts.deferred_kind != .None {return retained_expr_uncovered(input, report)}
+			if facts.deferred_kind != .None {return retained_expr_uncovered(input, report)}
+			if facts.require_results {
+				consumed, consumed_error := retained_required_call_consumed(input)
+				if consumed_error != .None {return {}, consumed_error}
+				if !consumed {return retained_expr_uncovered(input, report)}
+			}
 		} else if facts_error != .Invalid_Kind && facts_error != .Unresolved {
 			return {}, facts_error
 		}

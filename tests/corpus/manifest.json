@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3expr_foreign_require_unused",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_foreign_require_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "requires that its results must be handled"
+    },
+    {
+      "id": "m3expr_foreign_require_consumed",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_foreign_require_consumed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_foreign_conditional_deferred",
       "category": "expression_rejection",
       "path": "cases/m3expr_foreign_conditional_deferred",
