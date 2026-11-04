@@ -215,6 +215,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_body_if_nonboolean",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_if_nonboolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in 'if' statement",
+      "diagnostic_position": {"offset": 36, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_defer_nested",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_defer_nested",

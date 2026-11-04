@@ -20,6 +20,10 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {defer 1}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {defer _ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer {}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {{if 1 {}}}\n", "Non-boolean condition in 'if' statement", .None},
+		{"package p\nmain :: proc() {if 1 {_ = 1}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {if 1 {} else {}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {if true {}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case:}; return}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", .Uncovered_Construct},
@@ -81,7 +85,10 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 					testing.expect_value(t, messages[0].primary.start, node.span.start)
 					testing.expect_value(t, messages[0].primary.end, node.span.start)
 					break
-				} else if example.message != "You cannot defer a declaration" && node.kind == .Expression_Statement {
+				} else if example.message == "Non-boolean condition in 'if' statement" && node.kind == .Literal_Expression {
+					testing.expect_value(t, messages[0].primary, node.span)
+					break
+				} else if example.message == "Expression is not used: '1'" && node.kind == .Expression_Statement {
 					testing.expect_value(t, messages[0].primary, node.span)
 					break
 				}
