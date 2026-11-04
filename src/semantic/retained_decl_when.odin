@@ -335,7 +335,7 @@ retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	condition_input := input
 	condition_input.node, condition_input.expected_type = expression, 0
-	condition_input.conditional_lookup_guard = true
+	condition_input.conditional_lookup_guard = input.lexical_body == nil
 	checker := (^Retained_Checker_Data)(input.checker)
 	if checker.conditional_epoch == max(u64) {return 0, .Too_Large}
 	checker.conditional_epoch += 1

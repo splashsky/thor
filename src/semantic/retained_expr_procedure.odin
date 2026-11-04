@@ -12,12 +12,7 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return retained_expr_uncovered(input, report)
 	}
 	parent := (^Retained_Lexical_Body_Data)(input.lexical_body)
-	outer := input
-	outer.node = node.parent
-	if outer.node == 0 {return {}, .Invalid_Value}
-	proven, proof_error := retained_body_lexical_bindings_proven(outer)
-	if proof_error != .None {return {}, proof_error}
-	if !proven {return retained_expr_uncovered(input, report)}
+	if node.parent == 0 {return {}, .Invalid_Value}
 	for entry in parent.procedures {
 		if entry.owner != input.retention_owner || entry.expression != input.node {continue}
 		if !entry.checked {return retained_expr_uncovered(input, report)}

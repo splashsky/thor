@@ -69,7 +69,6 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
 	nested.enclosing_procedure = signature
 	nested.context_availability = .Unknown
-	nested.unverified_local_usage = false
 	lexical := Retained_Lexical_Body_Data{
 		tree = input.tree, snapshot = input.snapshot, body = body,
 		procedure_scope = procedure_scope, polymorphic_scope = polymorphic_scope,

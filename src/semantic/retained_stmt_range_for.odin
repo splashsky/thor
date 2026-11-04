@@ -25,7 +25,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if scope_error != .None {return scope_error}
 	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
-	nested.scope, nested.expected_type, nested.unverified_local_usage = scope, 0, true
+	nested.scope, nested.expected_type = scope, 0
 	if iteration_node.kind != .Iteration_Clause {
 		nested.node = iteration
 		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
@@ -245,6 +245,5 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		}
 	}
 	nested.node = body
-	nested.unverified_local_usage = true
 	return retained_check_control_body(nested, report)
 }

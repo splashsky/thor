@@ -249,6 +249,7 @@ do not add evidence logs, counts or per-commit narration.
 - Queue: finish deleting the lexical proof (sequential local insertion) with
   reference cases.
 - Notes:
+  - 2026-11-04: Construct lexical bindings in statement order.
   - 2026-11-04: Render generic instance return counts.
   - 2026-11-04: Check addressable fixed array iteration values.
   - 2026-11-04: Check addressable dynamic array iteration values.

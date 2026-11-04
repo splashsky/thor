@@ -21,7 +21,7 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 	if scope_error != .None {return scope_error}
 	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
-	nested.scope, nested.expected_type, nested.unverified_local_usage = scope, 0, true
+	nested.scope, nested.expected_type = scope, 0
 	if part_node.kind != .Condition && part_node.kind != .Block_Statement &&
 	   part_node.kind != .Do_Body && part_node.kind != .Operator {
 		nested.node = part

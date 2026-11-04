@@ -5216,10 +5216,9 @@ root-handle contract covers only empty parameter and result lists. If the owner
 already has a type, it must equal that prepared signature.
 The entry creates a procedure scope beneath the declaring file scope, binds
 parameters as values and named results as variables, and dispatches the body
-block through `check_retained_statement`. It always marks package/file scope as
-unverified; lookups beyond a complete lexical scope therefore fail closed
-until a separate completeness proof is integrated. Signature preparation obeys
-the same rule, so signatures whose types need such lookups also fail closed.
+block through `check_retained_statement`. Callers supply the complete
+package/file declarations and imports for the selected build before checking a
+body; an unresolved name in the resulting lexical chain is diagnosed.
 Vet/style options and file tags are not assumed absent. Context availability is
 not inferred. Diverging signatures remain uncovered.
 
@@ -5264,47 +5263,19 @@ be zero at external entry points. The body entry creates and destroys its own
 call-scoped collector, which records only checked branch targets and statement
 completion and never exposes storage or retains syntax. The body uses those
 facts only after successful full dispatch; allocation failure or incomplete
-checking cannot establish termination. `unverified_local_usage` means the
-surrounding control scope's unused-name obligations have not been established.
-The body starts with it clear, and control-body checking sets it while that
-proof is unavailable. Direct statement callers must set it whenever those
-obligations are unverified. A named declaration in that scope reports uncovered
-instead of guessing whether a scope-exit diagnostic is required.
+checking cannot establish termination.
 
-The body checker also supplies call-scoped lexical lookup evidence. It records
-the source association of each scope as the body walker creates it, checks the
-current node against the same immutable tree and snapshot, verifies that each
-scope in the live chain has an enclosing source association, and rejects
-unaccounted `using` edges. Each enclosing statement sequence is examined on
-scope entry for declarations or directives that
-can introduce bindings outside ordinary sequential variable declarations.
+The body walker enters parameters and polymorphic bindings before the body,
+and introduces ordinary local variables only after checking their initializers.
 Direct local constants and constants in selected body `when` branches are
-collected before sequential variables, registered in the same file and
-lexical scope, and resolved without publishing speculative diagnostics before
-statement checking. Conditional branches are selected in source order using
-the declarations already collected at that point. During selection, lexical
-lookup requires independently checked evidence that the block and its
-conditional branches contain no unrepresented binding forms.
-Authenticated `#partial` value switches and `#reverse` range loops do not add
-bindings to their enclosing sequence; their own scopes are checked separately.
-Unknown directives or directives applied to other statements do not establish
-this proof.
-Their binding proof verifies the registered names, source positions and
-declaration/value indices. Blank names, duplicates and unresolved constant
-values fail closed; unclassified binding effects prevent the proof, and a lookup then fails
-closed before a diagnostic can rely on a shadowed name. Named parameters and
-results are matched against uniquely registered procedure-scope bindings, with
-their type, source span and value or variable mode; missing, additional or
-changed bindings prevent the proof. Signature preparation must independently
-establish that no unrepresented parameter binding or `using` exists; represented
-parameter-using fields are checked against their source carrier and field types.
-The proof is not package/universe completeness or an undeclared-name proof.
+collected before sequential variables. Selected `when` statements introduce
+ordinary locals when checked. A condition whose early selection could refer
+to an earlier sequential binding or promoted using name fails closed instead
+of choosing a branch using the not-yet-entered binding. A nested procedure cannot capture outer local
+variables, but can resolve visible constants and package declarations. The
+body records scope-to-source associations for resolving lexical declarations;
+these call-scoped associations use scratch proportional to the scopes entered.
 The caller must not mutate source, scopes or bindings during the body call.
-Each lookup revalidates the live chain and signature bindings; it reuses the
-entry-time source facts only while the tree remains immutable. The transient
-scope associations use caller scratch proportional to the scopes entered and
-are discarded at return; no syntax or scope storage is retained. The proof is
-invalid outside that call.
 
 A supported labeled statement binds its label in a scope enclosing only its
 attached target, so it shadows outer names there but not afterward. The live
@@ -5348,18 +5319,13 @@ The first binding of a fixed, enumerated, or fixed-capacity dynamic array is
 mutable when marked `&` and the operand is addressable or a pointer.
 Unrepresented addressable binders fail closed. Bindings apply to block and single-statement
 `do` bodies. An initializer is checked in the loop scope before the iteration
-expression, under the same unverified-local-usage
-restriction as ordinary for-loop initializers. The body retains that restriction.
+expression.
 
-Nested body evidence composes the inner capture-boundary scope with the live
-parent body proof at the literal's source position. The parent must remain
-unchanged until the child check returns. Name lookup may cross the capture
-boundary for visible constants and types but not for enclosing variables;
-package/universe lookup still needs its separate evidence. A failed or
-inconsistent parent proof cannot authorize a child lookup. Resolving a lexical
-declaration from a nested body restores its own associated body proof, rather
-than using the consumer's inner proof; a package declaration has no body
-proof. Missing or mismatched associations fail closed.
+Nested body checking composes the inner capture-boundary scope with the live
+parent scope at the literal's source position. The parent must remain unchanged
+until the child check returns. Resolving a lexical declaration from a nested
+body restores its associated body context; a package declaration has no body
+context. Missing or mismatched associations fail closed.
 
 Procedure expressions reached inside a checked body prepare their own signature,
 bind it in a nested capture-boundary scope, and check their body with independent
@@ -5402,8 +5368,9 @@ Statement dispatch checks each statement through its corresponding general
 handler. Each checked block creates an artifact-owned block scope with the
 supplied scope as parent, then checks its statements in order. Unsupported
 statements and expressions report uncovered through their own handlers. Local
-declarations require known vet/style options and file tags, and declarations
-whose scope-exit usage obligations are unverified fail closed.
+declarations require known vet/style options and file tags. A control body
+consisting solely of a local declaration reports the reference's unused-name
+diagnostic for each named binding.
 Direct returns are checked in any block. Outside a defer, each return followed
 by another nonempty statement reports the unreachable-statements error at the
 return before checking its operands and subsequent statements. Returns inside a

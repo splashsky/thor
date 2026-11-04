@@ -89,6 +89,9 @@ retained_do_body_statement :: proc(tree: syntax.Tree, body: syntax.Node_ID) -> (
 retained_check_control_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return .Invalid_Value}
+	if node.kind == .Block_Statement || node.kind == .Do_Body {
+		if error := retained_control_body_single_declaration(input, report, node.kind == .Do_Body); error != .None {return error}
+	}
 	if node.kind != .Do_Body {return check_retained_statement(input, report)}
 	statement, statement_error := retained_do_body_statement(input.tree, input.node)
 	if statement_error != .None {return statement_error}
@@ -99,6 +102,65 @@ retained_check_control_body :: proc(input: Retained_Check_Input, report: ^Uncove
 	nested := input
 	nested.scope, nested.node = scope, statement
 	return check_retained_statement(nested, report)
+}
+
+@(private="package", require_results)
+retained_control_body_single_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, do_body: bool) -> Error {
+	statement := syntax.Node_ID(0)
+	if do_body {
+		error: Error
+		statement, error = retained_do_body_statement(input.tree, input.node)
+		if error != .None {return error}
+	} else {
+		child, error := syntax.first_child(input.tree, input.node)
+		if error != .None {return .Invalid_Value}
+		for child != 0 {
+			node, node_error := syntax.node(input.tree, child)
+			if node_error != .None {return .Invalid_Value}
+			if node.kind != .Empty_Statement {
+				if statement != 0 {return .None}
+				statement = child
+			}
+			child, error = syntax.next_sibling(input.tree, child)
+			if error != .None {return .Invalid_Value}
+		}
+	}
+	if statement == 0 {return .None}
+	node, node_error := syntax.node(input.tree, statement)
+	if node_error != .None {return .Invalid_Value}
+	if node.kind != .Local_Declaration {return .None}
+	names, names_error := syntax.first_child(input.tree, statement)
+	if names_error != .None || names == 0 {return .Invalid_Value}
+	names_node, names_node_error := syntax.node(input.tree, names)
+	if names_node_error != .None || names_node.kind != .Name_List {return .Invalid_Value}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	name, name_error := syntax.first_child(input.tree, names)
+	if name_error != .None {return .Invalid_Value}
+	for name != 0 {
+		part, part_error := syntax.node(input.tree, name)
+		if part_error != .None || part.kind != .Name || part.span.end < part.span.start ||
+		   part.span.end > u64(len(view.text)) {return .Invalid_Value}
+		spelling := view.text[int(part.span.start):int(part.span.end)]
+		if spelling != "_" {
+			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+			prefix, suffix := "'", "' declared but not used"
+			if len(spelling) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+			message := make([]u8, len(prefix) + len(spelling) + len(suffix), input.scratch)
+			if message == nil {return .Allocation_Failed}
+			at := copy(message, prefix)
+			at += copy(message[at:], spelling)
+			at += copy(message[at:], suffix)
+			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = part.span, message = string(message[:at]),
+			})
+			delete(message, input.scratch)
+			if record_error != .None {return record_error}
+		}
+		name, name_error = syntax.next_sibling(input.tree, name)
+		if name_error != .None {return .Invalid_Value}
+	}
+	return .None
 }
 
 @(private="package", require_results)

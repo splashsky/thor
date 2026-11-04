@@ -57,7 +57,20 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	data := (^Retained_Checker_Data)(input.checker)
 	symbol, lookup_error := retained_lookup_checked(input, name, report)
-	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if lookup_error == .Unresolved {
+		if input.lexical_body == nil || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		prefix := "Undeclared name: "
+		if len(name) > max(int) - len(prefix) {return {}, .Too_Large}
+		message := make([]u8, len(prefix) + len(name), input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, prefix)
+		at += copy(message[at:], name)
+		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = node.span, message = string(message[:at]),
+		}); record_error != .None {return {}, record_error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if lookup_error != .None {return {}, lookup_error}
 	parameter, parameter_error := retained_generic_parameter_operand(data, symbol)
 	if parameter_error == .None {

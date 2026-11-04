@@ -23,7 +23,7 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		{"f :: proc(using s: $T) {x = missing_name}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .Uncovered_Construct},
+		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .None},
 		{"f :: proc(using s: $T, x: T) {_ = x}", .None},
 		{"f :: proc(using a: $T, using b: T) {_ = x}", .None},
 		{"f :: proc(using s: $T, x: $T) {_ = x}", .Uncovered_Construct},
@@ -116,6 +116,10 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(1))
 				testing.expect_value(t, len(messages[0].notes), 0)
 			}
+		} else if example.source == "f :: proc(using s: $T) {x = missing_name}" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Undeclared name: missing_name")
+			}
 		} else {
 			testing.expect_value(t, sink.message_count, 0)
 		}
@@ -129,11 +133,12 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 		{"using (s); _ = (x)", false, .None},
 		{"when 1 == 1 {using s}; _ = x", false, .None},
 		{"using s; {x := 1; _ = x}; _ = x", false, .None},
+		{"using s; when true {_ = x}", false, .Uncovered_Construct},
 		{"using s; x = 1", true, .None},
 		{"x :: 1 == 1; {defer {using s; _ = x}; when x {_ = 1}}", false, .None},
 		{"x :: 1 == 1; {defer using s; when x {_ = 1}}", false, .Uncovered_Construct},
 		{"using s; x = 1", false, .None},
-		{"_ = x; using s", false, .Uncovered_Construct},
+		{"_ = x; using s", false, .None},
 		{"x := 1; using s; _ = x", false, .Uncovered_Construct},
 		{"using s; using s; _ = x", false, .Uncovered_Construct},
 	}) {
@@ -213,6 +218,10 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean to pass 'x' by pointer?")
 				}
 			}
+		} else if example.body == "_ = x; using s" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Undeclared name: x")
+			}
 		} else {
 			testing.expect_value(t, sink.message_count, 0)
 		}
@@ -222,13 +231,30 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 @(test)
 retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, count: int, error: semantic.Error}{
+		{"package p\n\nmain :: proc() {\n\t_ = value\n\tvalue := 1\n\t_ = value\n}\n", "Undeclared name: value", 1, .None},
+		{"package p\n\nmain :: proc() {\n\tx := 1\n\t{x := x + 1; _ = x}\n\t{x := true; _ = x}\n\t_ = x + 1\n}\n", "", 0, .None},
+		{"package p\n\nmain :: proc() {\n\twhen true {value := 1}\n\t_ = value\n}\n", "", 0, .None},
+		{"package p\n\nmain :: proc() {\n\t_ = value\n\twhen true {value := 1}\n\t_ = value\n}\n", "Undeclared name: value", 1, .None},
+		{"package p\nmain :: proc() {value := 1; when true {_ = value}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {flag :: true; {flag := false; when flag {_ = 1}; _ = flag}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {true := false; when true {_ = 1}; _ = true}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {flag := true; when true {when flag {_ = 1}}; _ = flag}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {when true {flag := true}; when flag {_ = 1}; _ = flag}\n", "", 0, .Uncovered_Construct},
+		{"package p\n\nmain :: proc() {\n\touter := 1\n\t_ = proc() {_ = outer}\n\tinner :: proc() {_ = outer}\n\t_ = inner\n\t_ = outer\n}\n", "Undeclared name: outer", 2, .None},
+		{"package p\nmain :: proc() {outer := 1; g :: proc() {_ = outer}; _ = g; _ = outer}\n", "Undeclared name: outer", 1, .None},
+		{"package p\n\nmain :: proc() {\n\tif true {unused := 1}\n}\n", "'unused' declared but not used", 1, .None},
+		{"package p\nmain :: proc() {if true {unused :: 1}}\n", "'unused' declared but not used", 1, .None},
+		{"package p\nmain :: proc() {if true {a, b := 1, 2}}\n", "'a' declared but not used", 2, .None},
+		{"package p\nmain :: proc() {if true {{x := 1}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = value; value :: 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = value; when true {value :: 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, b := 1, 2; _, _ = a, b}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, _ := 1, 2; _ = a}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, b := 1, 2; c, _ := a, b; _, _, _ = a, b, c}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, a := 1, 2; _ = a}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "Undeclared name: a", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch 1 {case: case: case:}}\n", "multiple default clauses", 2, .None},
 		{"package p\nmain :: proc() {switch 1 {case ((1)): case (1): case +1:}}\n", "Duplicate case '1'", 2, .None},
 		{"package p\nmain :: proc() {fallthrough}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
@@ -256,7 +282,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T) -> (T, T) {v := x == x; return x, v}\n", "Cannot assign value 'v' of type 'bool' to 'int' in return statement", 1, .None},
 		{"package p\nf :: proc(x: $T) -> (T, T) {_ = x; return}\n", "Expected 2 return values, got 0", 1, .None},
 		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; return v, x, x}\n", "Expected 2 return values, got 3", 1, .None},
-		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, missing}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, missing}}\n", "Undeclared name: missing", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#reverse for value in \"a\" {_ = value; break}}\n", "", 0, .None},
@@ -292,25 +318,25 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (a: T) {a, b := pair(); _ = b; return x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
-		{"package p\nmain :: proc() {if 1 == 1 do x := 1}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {if 1 == 1 {x := 1}}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {if (1 == 1) {x := 1; _ = 2}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {if 1 == 1 do x := 1}\n", "'x' declared but not used", 1, .None},
+		{"package p\nmain :: proc() {if 1 == 1 {x := 1}}\n", "'x' declared but not used", 1, .None},
+		{"package p\nmain :: proc() {if (1 == 1) {x := 1; _ = 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {x := 1; {if x {}; x :: true}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {x := 1; {if (x) {}; x :: true}; _ = x}\n", "", 0, .None},
-		{"package p\nmain :: proc() {x := 1; {if x {}; when true {x :: true}}; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; {if x {}; when true {x :: true}}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 1 {_ = 1} else {_ = 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 2 {_ = 1} else when 1 == 1 {_ = 2} else {_ = 3}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 1 {x := 1}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 2 {x := 1} else {x := 2}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 1 {when 1 == 1 {x := 1}}; _ = x}\n", "", 0, .None},
-		{"package p\nmain :: proc() {when 1 == 2 {x := 1}; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {when 1 == 2 {x := 1}; _ = x}\n", "Undeclared name: x", 1, .None},
 		{"package p\nmain :: proc() {x := 2; when 1 == 1 {x := 1}; _ = x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {when 1 == 1 {_ = 1} else {x :: 2}; _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = x; when 1 == 1 {x :: 2} else {bad :: missing}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = (x); when (1 == 1) {x :: (2)} else {bad :: (missing)}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when 1 == 1 {x :: 2; when x == 2 {y :: 3}}; _ = y}\n", "", 0, .None},
 		{"package p\nmain :: proc() {when condition {x :: 2}; condition :: 1 == 1; _ = x}\n", "", 0, .None},
-		{"package p\nmain :: proc() {when condition {x :: 2}; when 1 == 1 {condition :: 1 == 1}; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {when condition {x :: 2}; when 1 == 1 {condition :: 1 == 1}; _ = x}\n", "Undeclared name: condition", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {when 1 == 1 {return; x :: 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#bounds_check when 1 == 1 {_ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = x; #bounds_check when 1 == 1 {x :: 2}}\n", "", 0, .None},
@@ -340,12 +366,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () {}; g()}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {})}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {return; _ = 1})}\n", "Statements after this 'return' are never executed", 1, .Uncovered_Construct},
-		{"package p\nmain :: proc() {x := 1; g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {_ = x}); _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {_ = x}); _ = x}\n", "Undeclared name: x", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {g := proc() {return; _ = 1}; _ = g}\n", "Statements after this 'return' are never executed", 1, .None},
-		{"package p\nmain :: proc() {x := 1; g := proc() {_ = x}; _ = g; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; g := proc() {_ = x}; _ = g; _ = x}\n", "Undeclared name: x", 1, .None},
 		{"package p\nmain :: proc() {return; g :: proc() {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc() {g()}; _ = g}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {x := 1; _ = proc() {_ = x}; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; _ = proc() {_ = x}; _ = x}\n", "Undeclared name: x", 1, .None},
 		{"package p\nmain :: proc() {x := 1; c :: x; _ = c; _ = x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := (1 == 1); {if x {}; x :: 3}; _ = x}\n", "Non-boolean condition in 'if' statement", 1, .None},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", 0, .None},
@@ -382,7 +408,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {_ = proc() {outer: for {}}; outer: for {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {outer: for {_ = outer}}\n", "'outer' is a label and cannot be used as an expression", 1, .None},
 		{"package p\nmain :: proc() {outer: {if outer {}}}\n", "'outer' is a label and cannot be used as an expression", 1, .None},
-		{"package p\nmain :: proc() {outer: for {break}; _ = outer}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {outer: for {break}; _ = outer}\n", "Undeclared name: outer", 1, .None},
 		{"package p\nmain :: proc() {x := 1; break x}\n", "'x' is not a label", 1, .None},
 		{"package p\nmain :: proc() {x := 1; break x; _ = x}\n", "Statements after this 'break' are never executed", 2, .None},
 		{"package p\nmain :: proc() {x := 1; defer break x}\n", "'x' is not a label", 1, .None},
@@ -414,7 +440,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for {defer ((1 == 1) or_break)}}\n", "'or_break' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {for do break}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for do continue}\n", "", 0, .None},
-		{"package p\nmain :: proc() {for do x := 1}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for do x := 1}\n", "'x' declared but not used", 1, .None},
 		{"package p\nmain :: proc() {for 1 == 1 do _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for (1 == 1) do _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for {continue}}\n", "", 0, .None},
@@ -436,7 +462,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {#bounds_check {#no_type_assert {_ = 1}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {defer #no_bounds_check x := 1}\n", "You cannot defer a declaration", 1, .None},
 		{"package p\nmain :: proc() {if 1 {_ = 1} else {_ = 2}}\n", "Non-boolean condition in 'if' statement", 1, .None},
-		{"package p\nmain :: proc() {missing()}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {missing()}\n", "Undeclared name: missing", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc(value: int) {}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() -> int {}\n", "", 0, .Uncovered_Construct},
 	}) {
@@ -526,9 +552,27 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			input.polymorphic_bindings = nil
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
 		}
-		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
+		if testing.expectf(t, sink.message_count == example.count, "%q: got %d diagnostics, wanted %d", example.text, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.message == "Undeclared name: value" {
+				testing.expect_value(t, messages[0].primary.start, u64(33))
+				testing.expect_value(t, messages[0].primary.end, u64(38))
+			}
+			if example.count == 2 && example.message == "Undeclared name: outer" {
+				testing.expect(t, sort_source_findings(messages[:2], example.text, context.allocator))
+				testing.expect_value(t, messages[0].primary.start, u64(57))
+				testing.expect_value(t, messages[0].primary.end, u64(62))
+				testing.expect_value(t, messages[1].message, example.message)
+				testing.expect_value(t, messages[1].primary.start, u64(86))
+				testing.expect_value(t, messages[1].primary.end, u64(91))
+			}
+			if example.message == "'unused' declared but not used" {
+				start := u64(35)
+				if example.text == "package p\n\nmain :: proc() {\n\tif true {unused := 1}\n}\n" {start = 38}
+				testing.expect_value(t, messages[0].primary.start, start)
+				testing.expect_value(t, messages[0].primary.end, start + 6)
+			}
 			if example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {v := x == x; w := x == x; return v, w}\n" {
 				testing.expect_value(t, messages[1].message, "Cannot assign value 'w' of type 'bool' to 'int' in return statement")
 				testing.expect_value(t, messages[0].primary.start, u64(77))

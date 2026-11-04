@@ -236,7 +236,7 @@ retained_for_fixed_array_binds_immutable_values_and_indices :: proc(t: ^testing.
 		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = &value}}\n", false, .Uncovered_Construct, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = value}}\n", true, .Uncovered_Construct, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value in 1 {_ = value}}\n", false, .Uncovered_Construct, 0},
-		{"package p\niterate :: proc(values: [3]int) {for start := 0; value in values {_, _ = start, value}}\n", false, .Uncovered_Construct, 0},
+		{"package p\niterate :: proc(values: [3]int) {for start := 0; value in values {_, _ = start, value}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value in values {local := value}}\n", false, .Uncovered_Construct, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value in values {_ = value}; _ = value}\n", false, .Uncovered_Construct, 0},
 		{"package p\niterate :: proc(values: [3]int) {#reverse for value in values {_ = value}}\n", false, .None, 0},

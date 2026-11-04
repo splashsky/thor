@@ -152,7 +152,7 @@ retained_unroll_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		}
 	}
 	nested := input
-	nested.scope, nested.node, nested.expected_type, nested.unverified_local_usage = scope, body, 0, true
+	nested.scope, nested.node, nested.expected_type = scope, body, 0
 	if input.lexical_body != nil {
 		lexical := (^Retained_Lexical_Body_Data)(input.lexical_body)
 		previous_node, previous_depth := lexical.unroll_node, lexical.unroll_depth

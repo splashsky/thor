@@ -99,7 +99,100 @@ retained_body_procedure_proven :: proc(input: Retained_Check_Input, entry: Retai
 }
 
 @(private="package", require_results)
-retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report, depth := 0) -> Error {
+retained_body_prior_bindings :: proc(input: Retained_Check_Input, statement: syntax.Node_ID, names: ^[dynamic]string, using_names: ^bool, depth: int) -> Error {
+	if depth >= 64 {return .Uncovered_Construct}
+	node, error := syntax.node(input.tree, statement)
+	if error != .None {return .Invalid_Value}
+	#partial switch node.kind {
+	case .Local_Declaration:
+		list, _, constant, known, binding_error := retained_body_local_binding(input.tree, statement)
+		if binding_error != .None {return binding_error}
+		if !known {return .Uncovered_Construct}
+		if constant {return .None}
+		view, view_error := source.view(input.snapshot)
+		if view_error != .None {return .Invalid_Value}
+		name, name_error := syntax.first_child(input.tree, list)
+		if name_error != .None {return .Invalid_Value}
+		for name != 0 {
+			part, part_error := syntax.node(input.tree, name)
+			if part_error != .None || part.kind != .Name || part.span.end < part.span.start ||
+			   part.span.end > u64(len(view.text)) {return .Invalid_Value}
+			spelling := view.text[int(part.span.start):int(part.span.end)]
+			if spelling != "_" {
+				if len(names^) == max(int) {return .Too_Large}
+				if reserve(names, len(names^) + 1) != nil {return .Allocation_Failed}
+				append(names, spelling)
+			}
+			name, name_error = syntax.next_sibling(input.tree, name)
+			if name_error != .None {return .Invalid_Value}
+		}
+	case .Using_Statement:
+		using_names^ = true
+	case .Defer_Statement:
+		operator, operator_error := syntax.first_child(input.tree, statement)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		deferred, deferred_error := syntax.next_sibling(input.tree, operator)
+		if deferred_error != .None || deferred == 0 {return .Invalid_Value}
+		return retained_body_prior_bindings(input, deferred, names, using_names, depth + 1)
+	case .Checking_Statement:
+		nested := input
+		nested.node = statement
+		inner, inner_error := retained_checking_statement_inner(nested)
+		if inner_error != .None {return inner_error}
+		return retained_body_prior_bindings(inner, inner.node, names, using_names, depth + 1)
+	case .When_Statement:
+		selected, found := retained_body_when_selection(input, statement)
+		if !found {return .Uncovered_Construct}
+		if selected == 0 {return .None}
+		part, part_error := syntax.node(input.tree, selected)
+		if part_error != .None {return .Invalid_Value}
+		if part.kind == .When_Statement {
+			return retained_body_prior_bindings(input, selected, names, using_names, depth + 1)
+		}
+		if part.kind != .Block_Statement {return .Uncovered_Construct}
+		child, child_error := syntax.first_child(input.tree, selected)
+		if child_error != .None {return .Invalid_Value}
+		for child != 0 {
+			if binding_error := retained_body_prior_bindings(input, child, names, using_names, depth + 1); binding_error != .None {
+				return binding_error
+			}
+			child, child_error = syntax.next_sibling(input.tree, child)
+			if child_error != .None {return .Invalid_Value}
+		}
+	}
+	return .None
+}
+
+@(private="package", require_results)
+retained_body_when_depends_on_prior :: proc(input: Retained_Check_Input, id: syntax.Node_ID, names: []string, using_names: bool, depth: int) -> (bool, Error) {
+	if len(names) == 0 && !using_names {return false, .None}
+	if depth >= 64 {return true, .None}
+	node, error := syntax.node(input.tree, id)
+	if error != .None {return false, .Invalid_Value}
+	if node.kind == .Identifier_Expression {
+		view, view_error := source.view(input.snapshot)
+		if view_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+			return false, .Invalid_Value
+		}
+		spelling := view.text[int(node.span.start):int(node.span.end)]
+		if using_names {return true, .None}
+		for name in names {
+			if spelling == name {return true, .None}
+		}
+	}
+	child, child_error := syntax.first_child(input.tree, id)
+	if child_error != .None {return false, .Invalid_Value}
+	for child != 0 {
+		matches, match_error := retained_body_when_depends_on_prior(input, child, names, using_names, depth + 1)
+		if match_error != .None || matches {return matches, match_error}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return false, .Invalid_Value}
+	}
+	return false, .None
+}
+
+@(private="package", require_results)
+retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report, depth := 0, inherited_names: []string = nil, inherited_using := false) -> Error {
 	if input.lexical_body == nil {return .None}
 	if depth >= 64 {return retained_uncovered_node(input, report)}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
@@ -163,6 +256,13 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 	}
 	child, child_error = syntax.first_child(input.tree, block)
 	if child_error != .None {return .Invalid_Value}
+	prior_names := make([dynamic]string, 0, 0, input.scratch)
+	defer delete(prior_names)
+	if len(inherited_names) > 0 {
+		if reserve(&prior_names, len(inherited_names)) != nil {return .Allocation_Failed}
+		append(&prior_names, ..inherited_names)
+	}
+	prior_using := inherited_using
 	for child != 0 {
 		node, node_error := syntax.node(input.tree, child)
 		if node_error != .None {return .Invalid_Value}
@@ -177,7 +277,18 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 			if node_error != .None {return .Invalid_Value}
 		}
 		if node.kind == .When_Statement {
-			if error := retained_body_prepare_when(nested, report, depth + 1); error != .None {return error}
+			operator, operator_error := syntax.first_child(input.tree, nested.node)
+			if operator_error != .None || operator == 0 {return .Invalid_Value}
+			condition, condition_error := syntax.next_sibling(input.tree, operator)
+			if condition_error != .None || condition == 0 {return .Invalid_Value}
+			depends, depends_error := retained_body_when_depends_on_prior(nested, condition, prior_names[:], prior_using, 0)
+			if depends_error != .None {return depends_error}
+			if depends {return retained_uncovered_node(nested, report)}
+			if error := retained_body_prepare_when(nested, report, depth + 1, prior_names[:], prior_using); error != .None {return error}
+		}
+		if error := retained_body_prior_bindings(nested, nested.node, &prior_names, &prior_using, 0); error != .None {
+			if error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+			return error
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return .Invalid_Value}
@@ -187,9 +298,8 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 
 @(private="package", require_results)
 retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
-	if error := retained_body_note_lexical_scope(input, scope, node, true); error != .None {return error}
+	if error := retained_body_note_lexical_scope(input, scope, node); error != .None {return error}
 	if error := retained_body_collect_constants(input, scope, node, report); error != .None {return error}
-	if error := retained_body_finish_lexical_scope(input, scope, node); error != .None {return error}
 	if input.lexical_body == nil {return .None}
 	data := (^Retained_Checker_Data)(input.checker)
 	count := len(data.declarations)
@@ -198,6 +308,12 @@ retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: 
 		if entry.declaring_scope != scope {continue}
 		nested := input
 		nested.scope, nested.node, nested.diagnostics = scope, entry.collected.declaration, nil
+		type_node := syntax.Node_ID(0)
+		value_node, value_error := retained_declaration_value_node(nested, entry.collected, &type_node, report)
+		if value_error != .None {return value_error}
+		_, value, unwrap_error := retained_builtin_unparen(input.tree, value_node)
+		if unwrap_error != .None {return unwrap_error}
+		if type_node == 0 && value.kind == .Procedure_Expression {nested.diagnostics = input.diagnostics}
 		operand, error := retained_resolve_declaration(nested, entry.collected.symbol, report)
 		if error != .None {return error}
 		if operand.mode != .Constant {

@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3stmt_lexical_before_decl",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_lexical_before_decl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: value"
+    },
+    {
+      "id": "m3stmt_lexical_shadow_order",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_lexical_shadow_order",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_lexical_when_local",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_lexical_when_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_lexical_when_before",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_lexical_when_before",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: value"
+    },
+    {
+      "id": "m3stmt_lexical_capture",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_lexical_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: outer"
+    },
+    {
+      "id": "m3stmt_lexical_control_decl",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_lexical_control_decl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'unused' declared but not used"
+    },
+    {
       "id": "m3stmt_return_generic_count",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_return_generic_count",

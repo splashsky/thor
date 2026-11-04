@@ -3,90 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: syntax.Node_ID, depth: int) -> (bool, Error) {
-	if depth >= 64 {return false, .None}
-	tree := input.tree
-	child, child_error := syntax.first_child(tree, block)
-	if child_error != .None {return false, .Invalid_Value}
-	for child != 0 {
-		node, node_error := syntax.node(tree, child)
-		if node_error != .None {return false, .Invalid_Value}
-		statement := child
-		for node.kind == .Checking_Statement || node.kind == .Control_Directive_Statement {
-			inner := syntax.Node_ID(0)
-			inner_error := Error.None
-			if node.kind == .Checking_Statement {
-				_, inner, inner_error = retained_checking_statement_parts(tree, input.snapshot, statement)
-			} else {
-				scoped := false
-				inner, scoped, inner_error = retained_control_directive_scoped(input, statement)
-				if inner_error == .None && !scoped {return false, .None}
-			}
-			if inner_error == .Uncovered_Construct {return false, .None}
-			if inner_error != .None {return false, inner_error}
-			statement = inner
-			node, node_error = syntax.node(tree, statement)
-			if node_error != .None {return false, .Invalid_Value}
-		}
-		#partial switch node.kind {
-		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
-		     .Return_Statement, .Branch_Statement, .If_Statement,
-		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
-		case .Defer_Statement:
-			operator, operator_error := syntax.first_child(tree, statement)
-			if operator_error != .None || operator == 0 {return false, .Invalid_Value}
-			deferred, deferred_error := syntax.next_sibling(tree, operator)
-			if deferred_error != .None || deferred == 0 {return false, .Invalid_Value}
-			deferred_node, deferred_node_error := syntax.node(tree, deferred)
-			if deferred_node_error != .None {return false, .Invalid_Value}
-			#partial switch deferred_node.kind {
-			case .Block_Statement, .Expression_Statement, .Assignment_Statement,
-			     .Return_Statement, .Branch_Statement, .Empty_Statement:
-			case: return false, .None
-			}
-		case .Local_Declaration:
-			_, _, _, known, error := retained_body_local_binding(tree, statement)
-			if error != .None || !known {return false, error}
-		case .When_Statement:
-			safe, nested_error := retained_body_when_alternative_safe(input, statement, depth + 1)
-			if nested_error != .None || !safe {return false, nested_error}
-		case:
-			return false, .None
-		}
-		child, child_error = syntax.next_sibling(tree, child)
-		if child_error != .None {return false, .Invalid_Value}
-	}
-	return true, .None
-}
-
-@(private="package", require_results)
-retained_body_when_alternative_safe :: proc(input: Retained_Check_Input, statement: syntax.Node_ID, depth: int) -> (bool, Error) {
-	if depth >= 64 {return false, .None}
-	tree := input.tree
-	operator, error := syntax.first_child(tree, statement)
-	if error != .None || operator == 0 {return false, .Invalid_Value}
-	condition, condition_error := syntax.next_sibling(tree, operator)
-	if condition_error != .None || condition == 0 {return false, .Invalid_Value}
-	branch, branch_error := syntax.next_sibling(tree, condition)
-	if branch_error != .None || branch == 0 {return false, .Invalid_Value}
-	branch_node, node_error := syntax.node(tree, branch)
-	if node_error != .None || branch_node.kind != .Block_Statement {return false, .Invalid_Value}
-	safe, safe_error := retained_body_when_preparation_safe(input, branch, depth + 1)
-	if safe_error != .None || !safe {return false, safe_error}
-	alternative, alternative_error := syntax.next_sibling(tree, branch)
-	if alternative_error != .None {return false, .Invalid_Value}
-	if alternative == 0 {return true, .None}
-	next, next_error := syntax.next_sibling(tree, alternative)
-	if next_error != .None || next == 0 {return false, .Invalid_Value}
-	next_node, next_node_error := syntax.node(tree, next)
-	if next_node_error != .None {return false, .Invalid_Value}
-	if next_node.kind == .When_Statement {return retained_body_when_alternative_safe(input, next, depth + 1)}
-	if next_node.kind != .Block_Statement {return false, .None}
-	return retained_body_when_preparation_safe(input, next, depth + 1)
-}
-
-@(private="package", require_results)
-retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, depth: int) -> Error {
+retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, depth: int, prior_names: []string, prior_using: bool) -> Error {
 	if depth >= 64 {return retained_uncovered_node(input, report)}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	if body == nil {return .Invalid_Value}
@@ -105,9 +22,18 @@ retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncover
 	if node_error != .None {return .Invalid_Value}
 	nested := input
 	nested.node = selected
-	if node.kind == .When_Statement {return retained_body_prepare_when(nested, report, depth + 1)}
+	if node.kind == .When_Statement {
+		operator, operator_error := syntax.first_child(input.tree, selected)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		condition, condition_error := syntax.next_sibling(input.tree, operator)
+		if condition_error != .None || condition == 0 {return .Invalid_Value}
+		depends, depends_error := retained_body_when_depends_on_prior(nested, condition, prior_names, prior_using, 0)
+		if depends_error != .None {return depends_error}
+		if depends {return retained_uncovered_node(nested, report)}
+		return retained_body_prepare_when(nested, report, depth + 1, prior_names, prior_using)
+	}
 	if node.kind != .Block_Statement {return retained_uncovered_node(nested, report)}
-	return retained_body_collect_constants(nested, input.scope, selected, report, depth + 1)
+	return retained_body_collect_constants(nested, input.scope, selected, report, depth + 1, prior_names, prior_using)
 }
 
 @(private="package", require_results)
@@ -118,18 +44,6 @@ retained_body_when_selection :: proc(input: Retained_Check_Input, statement: syn
 		if selection.node == statement {return selection.selected, true}
 	}
 	return 0, false
-}
-
-@(private="package", require_results)
-retained_body_when_bindings_proven :: proc(input: Retained_Check_Input, scope: Scope_ID, statement: syntax.Node_ID) -> (bool, Error) {
-	selected, found := retained_body_when_selection(input, statement)
-	if !found {return false, .None}
-	if selected == 0 {return true, .None}
-	node, error := syntax.node(input.tree, selected)
-	if error != .None {return false, .Invalid_Value}
-	if node.kind == .When_Statement {return retained_body_when_bindings_proven(input, scope, selected)}
-	if node.kind != .Block_Statement {return false, .None}
-	return retained_body_lexical_items_proven(input, scope, selected)
 }
 
 @(private="package")

@@ -11,13 +11,13 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(bits: $T, index: $U) {for value, index in bits {_, _ = value, index}}\n",
 		 .None, "Expected a maximum of 1 identifier, got 2", 53, 0, true, true},
 		{"package p\nf :: proc(bits: $T) {for value, index in bits {_, _ = value, index}}\n",
-		 .Uncovered_Construct, "Expected a maximum of 1 identifier, got 2", 42, 71, true, false},
+		 .None, "Expected a maximum of 1 identifier, got 2", 42, 0, true, false},
 		{"package p\nf :: proc(values: $T, other: $U) {for _ = other; value in values {_ = value}}\n",
 		 .None, "", 0, 0, false, true},
 		{"package p\nf :: proc(values: $T, other: $U) {for _ = other; value in values {_ = value}; _ = value}\n",
-		 .Uncovered_Construct, "", 0, 92, false, true},
+		 .None, "Undeclared name: value", 92, 0, false, true},
 		{"package p\nf :: proc(values: $T) {for local := 1; value in values {_, _ = local, value}}\n",
-		 .Uncovered_Construct, "", 0, 37, false, false},
+		 .None, "", 0, 0, false, false},
 		{"package p\nf :: proc(values: $T) {for key, &value in values {_ = key; value = value + 1}}\n",
 		 .None, "", 0, 0, false, false},
 		{"package p\nf :: proc(values: $T) {for &value, index in values {value = value + index}}\n",
@@ -27,7 +27,7 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(values: $T) {for value, &index in values {_, _ = value, index}}\n",
 		 .Uncovered_Construct, "", 0, 0, false, false},
 		{"package p\nf :: proc(values: $T) {for &value in values {value = value + 1}; _ = value}\n",
-		 .Uncovered_Construct, "", 0, 0, false, false},
+		 .None, "Undeclared name: value", 79, 0, false, false},
 	}) {
 		suffix := "S :: bit_set[0..<4]\n"
 		storage := make([]u8, len(example.text) + len(suffix))
@@ -110,10 +110,15 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 		}
 		if example.message == "" {
 			testing.expect_value(t, sink.message_count, 0)
-		} else if testing.expect_value(t, sink.message_count, 1) {
+		} else if testing.expect_value(t, sink.message_count, 2 if example.is_set && !example.has_other else 1) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].primary.start, example.start)
 			testing.expect_value(t, messages[0].primary.end, example.start + u64(len("index")))
+			if example.is_set && !example.has_other {
+				testing.expect_value(t, messages[1].message, "Undeclared name: index")
+				testing.expect_value(t, messages[1].primary.start, u64(71))
+				testing.expect_value(t, messages[1].primary.end, u64(76))
+			}
 		}
 	}
 }

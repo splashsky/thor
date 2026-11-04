@@ -182,31 +182,3 @@ retained_body_polymorphic_scope :: proc(input: Retained_Check_Input, report: ^Un
 	}
 	return scope, .None
 }
-
-@(private="package", require_results)
-retained_body_polymorphic_bindings_proven :: proc(input: Retained_Check_Input, scope: Scope_ID) -> (bool, Error) {
-	data := (^Retained_Checker_Data)(input.checker)
-	artifact, artifact_error := artifact_data(data.artifact)
-	if artifact_error != .None {return false, artifact_error}
-	if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
-	if artifact.scopes[int(scope) - 1].kind != .Block || len(input.polymorphic_bindings) == 0 {return false, .None}
-	count := 0
-	for symbol, index in artifact.symbols {
-		if symbol.scope != scope {continue}
-		count += 1
-		matches := 0
-		for binding in input.polymorphic_bindings {
-			if member_name(artifact, symbol) != binding.name {continue}
-			expected_kind := Symbol_Kind.Type_Name if binding.value.mode == .Type else Symbol_Kind.Constant
-			if symbol.kind != expected_kind || symbol.type != binding.value.type {return false, .None}
-			operand, operand_error := retained_generic_parameter_operand(data, Symbol_ID(index + 1))
-			if operand_error == .Unresolved {return false, .None}
-			if operand_error != .None {return false, operand_error}
-			if operand.mode != binding.value.mode || operand.type != binding.value.type ||
-			   operand.exact != binding.value.exact {return false, .None}
-			matches += 1
-		}
-		if matches != 1 {return false, .None}
-	}
-	return count == len(input.polymorphic_bindings), .None
-}

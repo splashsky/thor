@@ -38,7 +38,6 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	name := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if name == "" {return .Invalid_Value}
-	if input.unverified_local_usage && name != "_" {return retained_uncovered_node(input, report)}
 	result_shadow := false
 	if name != "_" {
 		if scope_member(artifact, input.scope, name, false) != 0 {
@@ -232,7 +231,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		if spelling == "" {return .Invalid_Value}
 		if spelling != "_" {
 			nonblank = true
-			if input.unverified_local_usage || scope_member(artifact, input.scope, spelling, false) != 0 {
+			if scope_member(artifact, input.scope, spelling, false) != 0 {
 				return retained_uncovered_node(input, report)
 			}
 			using_field, using_error := retained_body_parameter_using_field(input, spelling)
