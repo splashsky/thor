@@ -750,6 +750,11 @@ Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
 A headerless switch with a sole default clause checks restricted statements
 in a fresh case scope; selectors, other clauses and control flow remain open.
+An isolated dispatch inventory comparing `f94662f8` with `20b9f61b` reports
+switch events 45 → 37 for runtime and 455 → 385 for fmt. Total events remained
+27095 and 153029 respectively: checking a prefix can expose a different
+uncovered child. Raw output is under `build\m3stmt\{runtime,fmt}-{f946,current}.txt`;
+these counts are not evidence of full semantic coverage.
 Body termination, general tuple unpacking, and traversal through nested blocks
 containing returns remain separate obligations. A direct procedure-body block
 can check a final return followed only by empty statements.
