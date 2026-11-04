@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_simd_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_simd_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Extracting an element from a #simd array using .x syntax is disallowed, prefer `simd.extract`",
+      "diagnostic_position": {"offset": 70, "line": 6, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_assert_true",
       "category": "expressions",
       "path": "cases/m3expr_assert_true",

@@ -1,6 +1,32 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
+
+@(private="package")
+retained_simd_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member_name: string) -> (Retained_Operand, Error) {
+	base, base_error := syntax.node(input.tree, base_id)
+	if base_error != .None {return {}, .Invalid_Value}
+	if base.kind != .Identifier_Expression || input.diagnostics == nil {
+		return retained_expr_uncovered(input, report)
+	}
+	prefix := "Extracting elements from a #simd array using ."
+	suffix := " syntax is disallowed, prefer `swizzle`"
+	if len(member_name) == 1 {
+		prefix = "Extracting an element from a #simd array using ."
+		suffix = " syntax is disallowed, prefer `simd.extract`"
+	}
+	if len(member_name) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+	message := make([]u8, len(prefix) + len(member_name) + len(suffix), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], member_name)
+	at += copy(message[at:], suffix)
+	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = base.span, message = string(message[:at])}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
 
 @(private="package")
 retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member_name: string) -> (Retained_Operand, Error) {
@@ -28,6 +54,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		info, info_error = type_info(data.artifact, type)
 		if info_error != .None {return {}, info_error}
 	}
+	if info.kind == .SIMD {return retained_simd_selector_error(input, report, node, base_id, member_name)}
 	if info.kind != .Struct || !info.retained_struct || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}
