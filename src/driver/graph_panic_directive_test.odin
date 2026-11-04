@@ -101,12 +101,14 @@ retained_panic_checks_arguments_in_order :: proc(t: ^testing.T) {
 					testing.expect_value(t, position.line, u64(7))
 				}
 
-				// Reference: m3directive_panic_ignored and m3directive_panic_ignored_unreachable.
+				// Reference: m3directive_panic_ignored, m3directive_panic_ignored_unreachable and m3directive_panic_procedure.
 				@(test)
-				retained_ignored_panic_keeps_procedure_divergence :: proc(t: ^testing.T) {
-					for example in ([?]struct {text: string, count: int}{
-						{"package p\nf :: proc() {#panic(\"message\")}\n", 0},
-						{"package p\nf :: proc() {#panic((\"message\")); _ = 1}\n", 1},
+				retained_panic_tracks_policy_and_procedure :: proc(t: ^testing.T) {
+					for example in ([?]struct {text: string, count: int, policy: semantic.Retained_Panic_Policy, error: semantic.Error}{
+						{"package p\nf :: proc() {#panic(\"message\")}\n", 0, .Ignore, .None},
+						{"package p\nf :: proc() {#panic((\"message\")); _ = 1}\n", 1, .Ignore, .None},
+						{"package p\nf :: proc() {#panic(\"message\")}\n", 1, .Report, .Uncovered_Construct},
+						{"package p\nf :: proc() {#panic((\"message\"))}\n", 1, .Report, .Uncovered_Construct},
 					}) {
 						bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 						                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -197,19 +199,27 @@ retained_panic_checks_arguments_in_order :: proc(t: ^testing.T) {
 						if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
 						files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 						messages: [2]diagnostic.Message
+						notes: [1]string
 						storage: [512]u8
-						sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+						sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
 						input := semantic.Retained_Check_Input{
 							checker = checker, tree = tree, scope = file, node = procedure, snapshot = bundle.snapshot,
 							retention_owner = declarations[0].symbol, declaration_files = files[:],
-							description = description, diagnostics = &sink, scratch = context.allocator, panic_policy = .Ignore,
+							description = description, diagnostics = &sink, scratch = context.allocator, panic_policy = example.policy,
 							number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 							text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 						}
 						report: semantic.Uncovered_Report
-						testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.None)
-						if testing.expect_value(t, sink.message_count, example.count) && example.count != 0 {
-							testing.expect_value(t, messages[0].message, "Statements after a diverging procedure call are never executed")
+						testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), example.error)
+						if testing.expectf(t, sink.message_count == example.count, "expected %d diagnostics, got %d; first uncovered %v at %v", example.count, sink.message_count, report.first_kind, report.first) && example.count != 0 {
+							if example.policy == .Ignore {
+								testing.expect_value(t, messages[0].message, "Statements after a diverging procedure call are never executed")
+							} else {
+								testing.expect_value(t, messages[0].message, "Compile time panic: message")
+								if testing.expect_value(t, len(messages[0].notes), 1) {
+									testing.expect_value(t, messages[0].notes[0], "\tCalled within 'f' :: proc()")
+								}
+							}
 						}
 					}
 				}

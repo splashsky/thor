@@ -1069,7 +1069,11 @@ string-argument findings, preserving first-operand warning and error-budget
 order. Constant-string panics with attested ignore policy return a diverging
 no-value operand. With normal reporting and proven package/file context,
 single-line byte strings produce their reference diagnostic, including NUL
-truncation; procedure-context and multiline reporting remain uncovered.
+truncation. Authenticated named top-level procedures add the reference
+signature note; the surrounding statement remains uncovered after a reported
+panic. The procedure cases passed 2/2 on the reference
+(`artifacts\corpus\20261104T102141Z-67cc39a8`). Other procedure-context and
+multiline reporting remain uncovered.
 These reporting cases passed 4/4 on the reference
 (`artifacts\corpus\20261104T101753Z-226e87c0`). Ignored-panic and
 unreachable-statement reference cases passed 4/4

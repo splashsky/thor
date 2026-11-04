@@ -2534,8 +2534,10 @@ nested check inputs. Under `Ignore`, a constant-string panic returns a
 diverging no-value operand; its following-statement checks remain active. Under `Report`,
 when file or package scope and source ancestry prove no enclosing procedure,
 a constant byte string without a newline reports its text at the call; a NUL
-ends the reported text. Procedure-context reporting, multiline text, unknown
-policy and unsupported string representations fail closed.
+ends the reported text. A proven named top-level procedure body additionally
+reports its reference signature note using its authenticated procedure handle.
+Other procedure contexts, multiline text, unknown policy and unsupported
+string representations fail closed.
 `#partial` composites delegate ordinary array, slice and struct values to the
 same expression checks, preserving their type, mode and dependencies and using
 the directive's provenance. Enumerated arrays and other results fail closed.

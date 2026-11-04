@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3directive_panic_procedure",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_procedure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: message",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 5}
+    },
+    {
+      "id": "m3directive_panic_procedure_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: message",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 5}
+    },
+    {
       "id": "m3directive_panic_constant",
       "category": "control_directives",
       "path": "cases/m3directive_panic_constant",
