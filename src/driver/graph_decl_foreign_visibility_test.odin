@@ -75,3 +75,37 @@ retained_foreign_collection_respects_attribute_visibility :: proc(t: ^testing.T)
 	testing.expect_value(t, value_error, semantic.Error.None)
 	testing.expect_value(t, other_value_error, semantic.Error.Unresolved)
 }
+
+@(test)
+retained_foreign_collection_ignores_empty_members :: proc(t: ^testing.T) {
+	text := "package p\n@(private=\"file\", default_calling_convention=\"c\", link_prefix=\"x_\") foreign {\n@(link_name=\"x_a\", require_results) local :: proc() -> int ---\n;\nother: int\n}\nforeign {\nwhen true {\nnested: int\n}\nvisible: int\n}\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [3]semantic.Collected_Declaration
+	reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
+	result, error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], reader)
+	testing.expect(t, error == .None && result.count == 3 && result.binding_uncovered == 1)
+	testing.expect_value(t, result.uncovered, 3)
+	testing.expect_value(t, result.uncovered_kinds[int(syntax.Kind.Empty_Statement)], u64(0))
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, text_reader = reader}}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+	}
+	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	testing.expect(t, proof_error == .None && !complete)
+}

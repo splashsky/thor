@@ -294,6 +294,11 @@ retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_s
 			private, file_private := block_private, block_file_private
 			item_node, item_node_error := syntax.node(tree, item)
 			if item_node_error != .None {return count, false, .Invalid_Value}
+			if item_node.kind == .Empty_Statement {
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return count, false, .Invalid_Value}
+				continue
+			}
 			if item_node.kind == .Attributed_Declaration {
 				list, list_error := syntax.first_child(tree, item)
 				if list_error != .None || list == 0 {return count, false, .Invalid_Value}

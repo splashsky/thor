@@ -569,6 +569,14 @@ runtime still reaches its first file-level `when`. Counts and raw streams are
 in `build\m3-decl-path-*.stderr`. Attributes, libraries, conditional bodies,
 and their declarations remain independent checking obligations.
 
+Foreign block collection and source-binding enumeration ignore empty
+statements without suppressing adjacent members. The reference case
+`m3decl_foreign_attributed_empty` confirms combined block and member
+attributes, a multiline conditional and an empty separator. Focused driver
+tests and `tools\check.py` passed. A fresh distinct old-driver candidate
+failed the comparison; raw evidence is
+`artifacts\corpus\20261104T054434Z-86504e43`.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

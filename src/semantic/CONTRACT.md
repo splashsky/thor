@@ -236,9 +236,10 @@ non-ASCII private-tag spelling is uncovered rather than guessed. The older
 `collect_file_declarations` entry does not apply these retained-only rules.
 For those value declarations it does not check attributes, infer their effects,
 or authorize success. The caller must check attributes and the underlying
-declaration before publishing any result. Attribute groups containing `private`
-other than the single-private form remain uncovered so collection does not
-guess visibility.
+declaration before publishing any result. A single `private` attribute with
+no argument or a literal `"file"` or `"package"` argument determines
+visibility even when combined with other attributes; repeated or unsupported
+private values remain uncovered.
 Explicitly named foreign imports also register a library symbol in the file
 scope, or in the package scope when any attribute is named `export`, without
 evaluating attribute values. Their collected record points to the underlying
@@ -249,7 +250,8 @@ block collects
 supported direct variables and procedure literals in source order. Literal
 `private` attributes on the block and its members determine package- or
 file-private visibility; other attributes are not checked by collection. An
-unsupported member does not suppress supported siblings, but the block remains uncovered:
+unsupported member does not suppress supported siblings, and empty statements
+introduce no bindings. The block remains uncovered:
 missing bindings, its library, attributes, declarations and effects must not
 be treated as checked. The collector validates capacity for its supported
 members before adding bindings; allocation failures can leave a collected prefix.

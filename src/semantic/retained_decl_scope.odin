@@ -113,6 +113,11 @@ retained_scope_mark_foreign :: proc(state: ^Retained_Package_Binding_Check, file
 	for member != 0 {
 		member_node, member_node_error := syntax.node(file.tree, member)
 		if member_node_error != .None {return false, .Invalid_Value}
+		if member_node.kind == .Empty_Statement {
+			member, member_error = syntax.next_sibling(file.tree, member)
+			if member_error != .None {return false, .Invalid_Value}
+			continue
+		}
 		declaration := member
 		local_private, local_file_private := private, file_private
 		if member_node.kind == .Attributed_Declaration {

@@ -193,6 +193,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_attributed_empty",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_attributed_empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_implicit_paths",
       "category": "checker_declarations",
       "path": "cases/m3decl_foreign_implicit_paths",
