@@ -67,7 +67,25 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 	if printed == "" {
 		printed_ok: bool
 		printed, printed_ok = render_group_signature(checker.artifact, member.type, input.description, scratch)
-		if !printed_ok || !retained_generic_same_tokens(view.text[int(signature_node.span.start):int(signature_node.span.end)], printed) {
+		written := view.text[int(signature_node.span.start):int(signature_node.span.end)]
+		if printed_ok && !retained_generic_same_tokens(written, printed) {
+			// A retained unnamed result has a source span, unlike a synthesized result.
+			marker := " -> (: "
+			for i in 0..<len(printed) {
+				if len(printed) - i <= len(marker) || printed[i:i + len(marker)] != marker ||
+				   printed[len(printed) - 1] != ')' {continue}
+				shortened := make([]u8, len(printed) - 3, scratch)
+				if shortened == nil {return {}, .Allocation_Failed}
+				at := copy(shortened, printed[:i])
+				at += copy(shortened[at:], " -> ")
+				at += copy(shortened[at:], printed[i + len(marker):len(printed) - 1])
+				if retained_generic_same_tokens(written, string(shortened[:at])) {
+					printed = string(shortened[:at])
+				}
+				break
+			}
+		}
+		if !printed_ok || !retained_generic_same_tokens(written, printed) {
 			return {}, .Uncovered_Construct
 		}
 	}
