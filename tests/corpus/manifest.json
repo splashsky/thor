@@ -68810,6 +68810,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3compose_cycle_ties_four",
+      "category": "type_rejection",
+      "path": "cases/m3_overlapping_cycle_heads",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:4"],
+      "diagnostic_contains": "B refers to",
+      "diagnostic_position": {"offset": 30, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3compose_cycle_ties_ten",
+      "category": "type_rejection",
+      "path": "cases/m3_overlapping_cycle_heads",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:10"],
+      "diagnostic_contains": "Illegal declaration cycle of `B`",
+      "diagnostic_position": {"offset": 30, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_duplicate_cyclic_union",
       "category": "type_rejection",
       "path": "cases/m3_duplicate_cyclic_union",
