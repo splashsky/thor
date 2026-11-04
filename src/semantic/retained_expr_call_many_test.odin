@@ -6,10 +6,10 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: call_too_many_arguments.
+// Reference: call_too_many_arguments and m3expr_call_many_defaults.
 @(test)
 retained_call_reports_too_many_literal_arguments :: proc(t: ^testing.T) {
-	for has_default in ([?]bool{false, true}) {
+	for default_case in ([?]int{0, 1, 2, 3}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", "add(1,2,3)", context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 		tokens := [9]syntax.Token{
@@ -48,10 +48,19 @@ retained_call_reports_too_many_literal_arguments :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
 		integer, _ := retained_typed_basic(artifact, .Int)
 		testing.expect_value(t, retained_proc_add(artifact, params, results, false, "a", integer, {}), Error.None)
+		if default_case == 3 {
+			artifact_state := (^Artifact_Data)(artifact)
+			f := Retained_Builtin_Test{checker = checker, artifact = artifact, scope = scope}
+			testing.expect_value(t, retained_call_test_default(&f, Symbol_ID(len(artifact_state.symbols)), integer), Error.None)
+		}
 		testing.expect_value(t, retained_proc_add(artifact, params, results, false, "b", integer, {}), Error.None)
-		if has_default {
+		if default_case == 1 {
 			artifact_state := (^Artifact_Data)(artifact)
 			testing.expect_value(t, artifact_param_default(artifact, Symbol_ID(len(artifact_state.symbols)), 0, ""), Error.None)
+		} else if default_case >= 2 {
+			artifact_state := (^Artifact_Data)(artifact)
+			f := Retained_Builtin_Test{checker = checker, artifact = artifact, scope = scope}
+			testing.expect_value(t, retained_call_test_default(&f, Symbol_ID(len(artifact_state.symbols)), integer), Error.None)
 		}
 		testing.expect_value(t, retained_proc_add(artifact, params, results, true, "", integer, {}), Error.None)
 		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless")
@@ -70,14 +79,16 @@ retained_call_reports_too_many_literal_arguments :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		value, error := check_retained_expression(input, &report)
-		if has_default {
+		if default_case == 1 {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 			testing.expect_value(t, sink.message_count, 0)
 		} else {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
 			if testing.expect_value(t, sink.message_count, 1) {
-				testing.expect_value(t, messages[0].message, "Too many arguments for 'add', expected 2 arguments, got 3")
+				expected := "Too many arguments for 'add', expected 1..=2 arguments, got 3" if default_case == 2 else "Too many arguments for 'add', expected 2 arguments, got 3"
+				if default_case == 3 {expected = "Too many arguments for 'add', expected 0..=2 arguments, got 3"}
+				testing.expect_value(t, messages[0].message, expected)
 				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 10})
 			}

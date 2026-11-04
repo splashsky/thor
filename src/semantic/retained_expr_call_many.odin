@@ -11,7 +11,7 @@ retained_many_call_arguments :: proc(input: Retained_Check_Input, report: ^Uncov
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	parameter_count := 0
+	parameter_count, required_count := 0, 0
 	for parameter, index in artifact.symbols {
 		if parameter.scope != params && parameter.scope != results {continue}
 		path: [65]Type_ID
@@ -20,9 +20,10 @@ retained_many_call_arguments :: proc(input: Retained_Check_Input, report: ^Uncov
 		}
 		if parameter.scope != params {continue}
 		parameter_count += 1
-		_, _, found, default_error := parameter_default_value(checker.artifact, Symbol_ID(index + 1))
+		found, proven, default_error := retained_proven_parameter_default(input, Symbol_ID(index + 1))
 		if default_error != .None {return {}, default_error}
-		if found {return retained_expr_uncovered(input, report)}
+		if found && !proven {return retained_expr_uncovered(input, report)}
+		if !found {required_count += 1}
 	}
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, .Invalid_Value}
@@ -63,10 +64,14 @@ retained_many_call_arguments :: proc(input: Retained_Check_Input, report: ^Uncov
 	message := make([]u8, len(name) + 128, input.scratch)
 	if message == nil {return {}, .Allocation_Failed}
 	defer delete(message, input.scratch)
-	expected_digits, count_digits: [20]u8
+	expected_digits, required_digits, count_digits: [20]u8
 	at := copy(message, "Too many arguments for '")
 	at += copy(message[at:], name)
 	at += copy(message[at:], "', expected ")
+	if required_count != parameter_count {
+		at += copy(message[at:], render_u64(u64(required_count), required_digits[:]))
+		at += copy(message[at:], "..=")
+	}
 	at += copy(message[at:], render_u64(u64(parameter_count), expected_digits[:]))
 	at += copy(message[at:], " arguments, got ")
 	at += copy(message[at:], render_u64(u64(expanded_count), count_digits[:]))

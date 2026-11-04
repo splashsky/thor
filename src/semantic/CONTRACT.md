@@ -3008,6 +3008,10 @@ selected reference's recovery order can vary. Without a missing parameter,
 the declared result type is preserved for surrounding error recovery; a missing
 parameter produces an invalid operand. Diagnostic recording failures roll back
 this call's binding and missing findings.
+Too many positional arguments to a fixed signature are diagnosed after all
+arguments check without findings. The expected count is a range from required
+parameters to all parameters when defaults exist; each default must have a
+current checked proof. The actual count includes expanded tuple values.
 When a positional argument follows a named argument, the first such argument
 is diagnosed before checking any argument or comparing argument counts; the
 result is invalid. Variadic signatures must first pass the proof checks below.
