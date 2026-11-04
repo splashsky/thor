@@ -278,16 +278,24 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_union_add(artifact, aligned_members, integer, {}), Error.None)
 	testing.expect_value(t, retained_union_add(artifact, aligned_members, rune_type, {}), Error.None)
 	aligned, _ := retained_union_type(artifact, aligned_members, .No_Nil, 16, description)
+	short_members, _ := artifact_scope(artifact, 0, .Block)
+	for i in 0..<16 {
+		name := [3]u8{'f', u8('0' + i / 10), u8('0' + i % 10)}
+		_, _ = artifact_symbol(artifact, string(name[:]), short_members, .Variable, integer, false, {})
+	}
+	short, _ := retained_struct_type(artifact, short_members)
 	many_members, _ := artifact_scope(artifact, 0, .Block)
 	for _ in 0..<17 {
 		_, _ = artifact_symbol(artifact, "_", many_members, .Variable, integer, false, {})
 	}
 	many, _ := retained_struct_type(artifact, many_members)
+	many_packed, _ := retained_struct_type(artifact, many_members, packed = true)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
 		{packed, "struct #packed {x: int}"},
 		{flagged, "struct #packed #all_or_none #simple {x: int}"}, {tagged, "struct {x: int}"},
 		{no_nil, "union #no_nil {int, rune}"}, {aligned, "union #no_nil #align 16 {int, rune}"},
-		{many, "struct {17 fields...}"},
+		{short, "struct {f00: int, f01: int, f02: int, f03: int, f04: int, f05: int, f06: int, f07: int, f08: int, f09: int, f10: int, f11: int, f12: int, f13: int, f14: int, f15: int}"},
+		{many, "struct {17 fields...}"}, {many_packed, "struct #packed {17 fields...}"},
 	}) {
 		spelling, ok := render_member_type(artifact, example.id, description, scratch)
 		testing.expect(t, ok)

@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3_type_render_struct_abbreviation",
+      "category": "type_rejection",
+      "path": "cases/m3_type_render_struct_abbreviation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'long' of type 'struct #packed {17 fields...}'",
+      "diagnostic_position": {"offset": 276, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_record_type_parameter",
       "category": "polymorphic_records",
       "path": "cases/m3generics_record_type_parameter",
