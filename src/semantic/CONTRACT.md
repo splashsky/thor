@@ -1554,7 +1554,13 @@ For a supported fixed procedure call with no arguments, at least one parameter,
 no parameter defaults or special parameter policies, and a first parameter of
 plain `int` type, an available diagnostic sink receives the reference missing
 parameter error at the call span; the resulting operand is invalid. With no
-sink this case remains uncovered. Other arity mismatches, invalid or spread arguments,
+sink this case remains uncovered. A fixed non-polymorphic procedure with a
+direct identifier callee, no parameter defaults, and too many positional
+literal arguments records the reference count error after all argument checks
+succeed. Its parameter and result types must be proven, and a missing sink,
+nonliteral argument, or child diagnostic fails closed. Message scratch is
+borrowed for the call and recording or allocation failures propagate.
+Other arity mismatches, invalid or spread arguments,
 unsupported conversions, polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
 proven available context and a resolved injected runtime `Context` type;
 unknown or unavailable context fails closed. This expression

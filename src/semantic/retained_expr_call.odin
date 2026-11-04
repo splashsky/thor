@@ -102,6 +102,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if count != parameter_count {
+		if count > parameter_count {
+			return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, count, node)
+		}
 		if count == 0 && parameter_count > 0 {
 			return retained_empty_call_missing(input, report, info.params, node)
 		}
