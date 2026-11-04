@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3decl_universe_selection_default",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_selection",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_universe_selection_unix",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_selection",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-error-pos-style:unix", "-define:EXPECT_UNIX=true", "-define:EXPECT_STYLE=1"]
+    },
+    {
       "id": "m3decl_universe_identity",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_identity",

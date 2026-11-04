@@ -89,6 +89,17 @@ RETAINED_SANITIZER_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Address", ""}, {"Memory", ""}, {"Thread", ""},
 }
 
+@(private="package")
+RETAINED_SUBTARGET_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Default", "Default"}, {"iPhone", "iPhone"}, {"iPhoneSimulator", "iPhoneSimulator"},
+	{"Android", "Android"}, {"Playdate", "Playdate"},
+}
+
+@(private="package")
+RETAINED_ERROR_POS_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Default", "Default"}, {"Unix", "Unix"},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -166,6 +177,21 @@ Retained_Build_Mode :: enum {
 	LLVM_IR,
 }
 
+Retained_Platform_Subtarget :: enum {
+	Unknown,
+	Default,
+	iPhone,
+	iPhoneSimulator,
+	Android,
+	Playdate,
+}
+
+Retained_Error_Pos_Style :: enum {
+	Unknown,
+	Default,
+	Unix,
+}
+
 Retained_Universe_Flag :: enum {
 	Invalid,
 	Debug,
@@ -232,6 +258,8 @@ Retained_Universe_Metadata :: struct {
 	panic_allocator_known: bool,
 	panic_allocator: bool,
 	build_mode: Retained_Build_Mode,
+	subtarget: Retained_Platform_Subtarget,
+	error_pos_style: Retained_Error_Pos_Style,
 	flags: []Retained_Universe_Flag_Value,
 	strings: []Retained_Universe_String_Value,
 	sanitizer_known: bool,
@@ -255,6 +283,23 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	case .Object: build_mode = "Object"
 	case .Assembly: build_mode = "Assembly"
 	case .LLVM_IR: build_mode = "LLVM_IR"
+	case: return .Invalid_Value
+	}
+	subtarget := ""
+	switch metadata.subtarget {
+	case .Unknown:
+	case .Default: subtarget = "Default"
+	case .iPhone: subtarget = "iPhone"
+	case .iPhoneSimulator: subtarget = "iPhoneSimulator"
+	case .Android: subtarget = "Android"
+	case .Playdate: subtarget = "Playdate"
+	case: return .Invalid_Value
+	}
+	error_pos := ""
+	switch metadata.error_pos_style {
+	case .Unknown:
+	case .Default: error_pos = "Default"
+	case .Unix: error_pos = "Unix"
 	case: return .Invalid_Value
 	}
 	for flag, i in metadata.flags {
@@ -346,6 +391,16 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 		fields := RETAINED_BUILD_MODE_FIELDS
 		build_error := retained_universe_target_enum(data, description, "Odin_Build_Mode_Type", "ODIN_BUILD_MODE", build_mode, fields[:])
 		if build_error != .None {return build_error}
+	}
+	if metadata.subtarget != .Unknown {
+		fields := RETAINED_SUBTARGET_FIELDS
+		error := retained_universe_target_enum(data, description, "Odin_Platform_Subtarget_Type", "ODIN_PLATFORM_SUBTARGET", subtarget, fields[:])
+		if error != .None {return error}
+	}
+	if metadata.error_pos_style != .Unknown {
+		fields := RETAINED_ERROR_POS_FIELDS
+		error := retained_universe_target_enum(data, description, "Odin_Error_Pos_Style_Type", "ODIN_ERROR_POS_STYLE", error_pos, fields[:])
+		if error != .None {return error}
 	}
 	if metadata.sanitizer_known {
 		names, names_error := artifact_scope(data.artifact, 0, .Block)

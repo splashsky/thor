@@ -655,6 +655,13 @@ target. The metadata is copied for the call and no input pointer is retained.
 `.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
 Invalid enum values are rejected before initialization.
+`subtarget: Retained_Platform_Subtarget` and
+`error_pos_style: Retained_Error_Pos_Style` select the exact invocation's
+platform subtarget and diagnostic-position policy. `.Unknown` leaves the
+corresponding `ODIN_PLATFORM_SUBTARGET` or `ODIN_ERROR_POS_STYLE` unbound;
+known values install their named integer-backed enum and selected member.
+Invalid enum values are rejected before mutation. The caller must validate
+that a selected subtarget is valid for the target; no host default is inferred.
 The optional `flags: []Retained_Universe_Flag_Value` injects individually known
 boolean policies for the exact invocation. Each flag may occur at most once;
 invalid or duplicate flags are rejected before mutation. Omitted flags remain

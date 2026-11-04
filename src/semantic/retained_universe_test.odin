@@ -280,6 +280,55 @@ retained_universe_build_mode_uses_selected_output :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_universe_selection_default and m3decl_universe_selection_unix.
+@(test)
+retained_universe_selected_subtarget_and_error_style :: proc(t: ^testing.T) {
+	for example in ([?]struct {
+		subtarget: Retained_Platform_Subtarget,
+		style: Retained_Error_Pos_Style,
+		subtarget_member, subtarget_value, style_member, style_value: string,
+	}{
+		{.Unknown, .Unknown, "", "", "", ""},
+		{.Default, .Default, "Default", "0", "Default", "0"},
+		{.iPhone, .Unix, "iPhone", "1", "Unix", "1"},
+		{.iPhoneSimulator, .Unknown, "iPhoneSimulator", "2", "", ""},
+		{.Android, .Unknown, "Android", "3", "", ""},
+		{.Playdate, .Unknown, "Playdate", "4", "", ""},
+	}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {subtarget = Retained_Platform_Subtarget(255)}), Error.Invalid_Value)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {error_pos_style = Retained_Error_Pos_Style(255)}), Error.Invalid_Value)
+		metadata := Retained_Universe_Metadata{subtarget = example.subtarget, error_pos_style = example.style}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		for selected in ([?]struct {name, member, number: string}{
+			{"ODIN_PLATFORM_SUBTARGET", example.subtarget_member, example.subtarget_value},
+			{"ODIN_ERROR_POS_STYLE", example.style_member, example.style_value},
+		}) {
+			symbol, lookup_error := lookup_name(artifact, universe, selected.name)
+			if len(selected.member) == 0 {
+				testing.expect_value(t, lookup_error, Error.Unresolved)
+				continue
+			}
+			if !testing.expect_value(t, lookup_error, Error.None) {return}
+			operand, operand_error := retained_universe_operand(checker, symbol)
+			if !testing.expect(t, operand_error == .None && operand.mode == .Constant) {return}
+			member, member_error := retained_enum_member(artifact, operand.type, selected.member)
+			if !testing.expect_value(t, member_error, Error.None) {return}
+			exact, exact_error := retained_enum_member_exact(checker, operand.type, member)
+			if !testing.expect_value(t, exact_error, Error.None) {return}
+			data := (^Retained_Checker_Data)(checker)
+			testing.expect_value(t, data.values[int(operand.exact) - 1].value.components[0].text, selected.number)
+			testing.expect_value(t, data.values[int(exact) - 1].value.components[0].text, selected.number)
+		}
+	}
+}
+
 // Reference: m3decl_universe_policy_default, m3decl_universe_policy_enabled and m3decl_universe_policy_foreign.
 @(test)
 retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
