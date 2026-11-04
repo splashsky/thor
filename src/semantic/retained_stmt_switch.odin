@@ -46,6 +46,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	tag_type, type_error := retained_typed_basic(data.artifact, .Bool)
 	if type_error != .None {return type_error}
+	enum_type := Type_ID(0)
 	if part_node.kind == .Switch_Value {
 		tag, tag_error := syntax.first_child(input.tree, part)
 		if tag_error != .None || tag == 0 {return .Invalid_Value}
@@ -66,9 +67,11 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if enum_error != .None {return enum_error}
 		if is_enum {
 			path: [65]Type_ID
-			if !partial || !retained_type_proven((^Artifact_Data)(data.artifact), tag_type, &path, 0) {
+			if !retained_type_proven((^Artifact_Data)(data.artifact), tag_type, &path, 0) {
 				return retained_uncovered_node(nested, report)
 			}
+			enum_type, enum_error = retained_underlying_type(data.artifact, tag_type)
+			if enum_error != .None {return enum_error}
 		} else {
 			class, class_error := retained_value_class(data.artifact, tag_type)
 			if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
@@ -120,6 +123,8 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	body := part
 	values := make([dynamic]Exact_ID, 0, 0, input.scratch)
 	defer delete(values)
+	enum_cases := make([dynamic]Symbol_ID, 0, 0, input.scratch)
+	defer delete(enum_cases)
 	have_default := false
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
@@ -157,11 +162,45 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 					if len(values) == max(int) {return .Too_Large}
 					if reserve(&values, len(values) + 1) != nil {return .Allocation_Failed}
 					append(&values, converted.exact)
+					if enum_type != 0 && !partial && converted.symbol != 0 {
+						if len(enum_cases) == max(int) {return .Too_Large}
+						if reserve(&enum_cases, len(enum_cases) + 1) != nil {return .Allocation_Failed}
+						append(&enum_cases, converted.symbol)
+					}
 				}
 				value, value_error = syntax.next_sibling(input.tree, value)
 			}
 		}
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
+	}
+	if enum_type != 0 && !partial {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return artifact_error}
+		info := artifact.types[int(enum_type) - 1]
+		member_count := 0
+		for value in artifact.enum_values {
+			if value.owner != enum_type {continue}
+			if value.symbol == 0 || u64(value.symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+			member := artifact.symbols[int(value.symbol) - 1]
+			if member.scope != info.members || member.kind != .Constant {return retained_uncovered_node(input, report)}
+			member_count += 1
+			found := false
+			for symbol in enum_cases {if symbol == value.symbol {found = true; break}}
+			if !found {return retained_uncovered_node(input, report)}
+		}
+		if member_count == 0 || u64(member_count) != u64(info.enum_next_index) {
+			return retained_uncovered_node(input, report)
+		}
+		scope_count := 0
+		for member in artifact.symbols {
+			if member.scope == info.members {scope_count += 1}
+		}
+		if scope_count != member_count {return retained_uncovered_node(input, report)}
+		if !have_default && input.enclosing_procedure != 0 {
+			result_count, result_error := proc_result_count(data.artifact, input.enclosing_procedure)
+			if result_error != .None {return result_error}
+			if result_count != 0 {return retained_uncovered_node(input, report)}
+		}
 	}
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}

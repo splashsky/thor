@@ -5342,7 +5342,11 @@ Value switches check an optional initializer in a new switch scope and check a
 present selector through the expression dispatcher; an omitted selector has
 boolean type. Supported selectors have boolean, integer, floating-point, or
 ordinary string type. `#partial` value switches also accept a complete proven
-enum selector. Case values, including implicit selectors, are checked and assigned to that type before
+enum selector. A non-partial enum switch is covered when every named enum
+member is selected directly by a constant case, no blank values are omitted
+from the retained member list, and duplicate cases are absent. A result-bearing
+procedure also requires a default case for termination analysis. Case values,
+including implicit selectors, are checked and assigned to that type before
 case bodies are checked in their own lexical scopes. Exact constant values are
 compared after conversion so duplicate cases, duplicate defaults, incompatible
 case assignments and unsupported comparisons fail closed instead of silently

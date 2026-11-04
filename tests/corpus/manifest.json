@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_exhaustive_enum_switch",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_exhaustive_enum_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_implicit_switch",
       "category": "expression_acceptance",
       "path": "cases/m3expr_implicit_switch",

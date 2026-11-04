@@ -63,10 +63,14 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				{"#partial switch (e) {case .C:}", .None},
 				{"#partial switch e {case e:; case .A:}", .None},
 				{"#partial switch e {case .A:; case (.A):}", .Uncovered_Construct},
+				{"switch e {case .A, (.B):; case .C:}", .None},
+				{"switch e {case .A, .B, .C:; case:}", .None},
+				{"switch e {case .A, e, .C:; case:}", .Uncovered_Construct},
+				{"switch e {case .A, .A, .C:; case:}", .Uncovered_Construct},
 				{"switch e {case .A:; case:}", .Uncovered_Construct},
 			}) {
 				prefix := "package p\nf :: proc() {"
-				suffix := "}\nprovider :: proc(e: enum {A, B, C}) {}\n"
+				suffix := "}\nprovider :: proc(e: enum {A, B, C}) -> int {return 1}\n"
 				text := make([]u8, len(prefix) + len(example.body) + len(suffix))
 				defer delete(text)
 				at := copy(text, prefix)
@@ -128,6 +132,20 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
 				                example.body, got, example.expected, report.first_kind, report.first)
 				testing.expect_value(t, sink.message_count, 0)
+				if example.body == "switch e {case .A, (.B):; case .C:}" ||
+				   example.body == "switch e {case .A, .B, .C:; case:}" {
+					input.enclosing_procedure = signature
+					got_with_result := semantic.check_retained_statement(input, &report)
+					expected_with_result := semantic.Error.None
+					if example.body == "switch e {case .A, (.B):; case .C:}" {expected_with_result = .Uncovered_Construct}
+					testing.expect_value(t, got_with_result, expected_with_result)
+					input.enclosing_procedure = 0
+					enum_info, enum_info_error := semantic.type_info(artifact, enum_type)
+					if !testing.expect_value(t, enum_info_error, semantic.Error.None) {return}
+					_, stale_error := semantic.artifact_symbol(artifact, "Extra", enum_info.members, .Constant, enum_type, false, {})
+					if !testing.expect_value(t, stale_error, semantic.Error.None) {return}
+					testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+				}
 			}
 		}
 		if !testing.expect(t, block != 0) {return}
