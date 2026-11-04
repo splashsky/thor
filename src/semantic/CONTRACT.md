@@ -2650,6 +2650,10 @@ Unrepresented domains fail closed.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.
+`type_proc_parameter_count` and `type_proc_return_count` count the ordered
+parameter and result symbols of a complete retained procedure, including blank
+names. A represented non-procedure reports the reference error and recovers
+with zero; incomplete or legacy signatures fail closed.
 The retained `type_bit_set_underlying_type` intrinsic returns an explicit
 bit-set backing type unchanged, or the unsigned basic type matching the
 target-layout extent of an inferred backing. Non-type and non-bit-set inputs

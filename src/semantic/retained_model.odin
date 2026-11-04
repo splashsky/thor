@@ -164,6 +164,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Pairwise_Add,
 	Intrinsic_SIMD_Pairwise_Sub,
 	Intrinsic_Mem_Zero_Volatile,
+	Intrinsic_Type_Proc_Parameter_Count,
+	Intrinsic_Type_Proc_Return_Count,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

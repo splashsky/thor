@@ -122,6 +122,8 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter_Frequency), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enumerated_Array), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Union), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Count), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Count), retained_builtin_query},
 }
 
 @(require_results)

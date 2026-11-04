@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_type_proc_counts",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_proc_counts",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_type_proc_count_bad",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_proc_count_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a procedure type for 'type_proc_parameter_count'"
+    },
+    {
       "id": "m3builtin_memory_zero_volatile",
       "category": "call_checking",
       "path": "cases/m3builtin_memory_zero_volatile",

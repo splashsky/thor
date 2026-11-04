@@ -8,6 +8,8 @@ retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
 	return id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enumerated_Array) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Union) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Count) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Count) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like) ||
 	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned) ||
@@ -27,6 +29,8 @@ retained_builtin_type_query_name :: proc "contextless" (id: Builtin_ID) -> strin
 	case .Intrinsic_Type_Is_Array: return "type_is_array"
 	case .Intrinsic_Type_Is_Enumerated_Array: return "type_is_enumerated_array"
 	case .Intrinsic_Type_Is_Union: return "type_is_union"
+	case .Intrinsic_Type_Proc_Parameter_Count: return "type_proc_parameter_count"
+	case .Intrinsic_Type_Proc_Return_Count: return "type_proc_return_count"
 	case .Intrinsic_Type_Struct_Field_Count: return "type_struct_field_count"
 	case .Intrinsic_Type_Is_Internally_Pointer_Like: return "type_is_internally_pointer_like"
 	case .Intrinsic_Type_Is_Unsigned: return "type_is_unsigned"
@@ -48,6 +52,8 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	name := retained_builtin_type_query_name(id)
 	if name == "" {return {}, .Invalid_Value}
 	struct_count := id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count)
+	proc_count := id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Count) ||
+	              id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Count)
 	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Builtin ||
 	   operand.mode == .Procedure_Group || operand.mode == .Generic_Record || operand.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
@@ -66,7 +72,7 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 	}
-	if operand.mode != .Type || struct_count && info.kind != .Struct {
+	if operand.mode != .Type || struct_count && info.kind != .Struct || proc_count && info.kind != .Proc {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		argument_node, node_error := syntax.node(input.tree, argument)
 		if node_error != .None || argument_node.span.end < argument_node.span.start ||
@@ -76,7 +82,7 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		spelling := ""
 		buffer: []u8
 		defer if buffer != nil {delete(buffer, input.scratch)}
-		if !struct_count {
+		if !struct_count && !proc_count {
 			buffer = make([]u8, max(1, int(argument_node.span.end - argument_node.span.start)), input.scratch)
 			if buffer == nil {return {}, .Allocation_Failed}
 			spelling_error: Error
@@ -87,19 +93,32 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		text := make([]u8, 128 + len(spelling), input.scratch)
 		if text == nil {return {}, .Allocation_Failed}
 		defer delete(text, input.scratch)
-		prefix := "Expected a struct type for '" if struct_count else "Expected a type for '"
+		prefix := "Expected a struct type for '" if struct_count else "Expected a procedure type for '" if proc_count else "Expected a type for '"
 		at := copy(text, prefix)
 		at += copy(text[at:], name)
 		at += copy(text[at:], "'")
-		if !struct_count {
+		if !struct_count && !proc_count {
 			at += copy(text[at:], ", got '")
 			at += copy(text[at:], spelling)
 			at += copy(text[at:], "'")
 		}
 		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = operand.provenance.span, message = string(text[:at])}
 		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
-		if struct_count {return retained_builtin_integer(input, node, 0)}
+		if struct_count || proc_count {return retained_builtin_integer(input, node, 0)}
 		return retained_builtin_boolean(input, node, false)
+	}
+	if proc_count {
+		if !info.retained_proc || info.retained_proc_invalid {return {}, retained_uncovered_builtin(input, id, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		scope := info.params if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Count) else info.results
+		count: u64
+		for symbol in artifact.symbols {
+			if symbol.scope != scope {continue}
+			if symbol.kind != .Variable || symbol.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+			count += 1
+		}
+		return retained_builtin_integer(input, node, count)
 	}
 	if struct_count {
 		if !info.retained_struct || info.retained_soa {return {}, retained_uncovered_builtin(input, id, report)}

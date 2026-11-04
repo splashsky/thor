@@ -4,6 +4,46 @@ import "../diagnostic"
 import "../source"
 import "core:testing"
 
+// Reference: m3builtin_type_proc_counts and m3builtin_type_proc_count_bad.
+@(test)
+retained_builtin_type_proc_counts_check_complete_signatures :: proc(t: ^testing.T) {
+	for kind in ([?]Builtin_Kind{.Intrinsic_Type_Proc_Parameter_Count, .Intrinsic_Type_Proc_Return_Count}) {
+		for valid in ([2]bool{true, false}) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
+			data := (^Retained_Checker_Data)(f.checker)
+			integer, _ := retained_typed_basic(f.artifact, .I32)
+			params, _ := artifact_scope(f.artifact, 0, .Block)
+			results, _ := artifact_scope(f.artifact, 0, .Block)
+			_ = retained_proc_add(f.artifact, params, results, false, "x", integer, {})
+			_ = retained_proc_add(f.artifact, params, results, false, "_", integer, {})
+			_ = retained_proc_add(f.artifact, params, results, true, "r", integer, {})
+			signature, _ := retained_proc_type(f.artifact, params, results, "contextless")
+			type := signature if valid else integer
+			_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = type})
+			input := retained_builtin_test_input(&f)
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			report: Uncovered_Report
+			result, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+			if testing.expect_value(t, error, Error.None) {
+				expected := "2" if valid && kind == .Intrinsic_Type_Proc_Parameter_Count else "1" if valid else "0"
+				testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+				testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, expected)
+				if valid {
+					testing.expect_value(t, sink.message_count, 0)
+				} else if testing.expect_value(t, sink.message_count, 1) {
+					expected_message := "Expected a procedure type for 'type_proc_parameter_count'" if kind == .Intrinsic_Type_Proc_Parameter_Count else "Expected a procedure type for 'type_proc_return_count'"
+					testing.expect_value(t, messages[0].message, expected_message)
+				}
+			}
+			retained_builtin_test_destroy(&f)
+		}
+	}
+}
+
 // Reference: m3builtin_intrinsic_type_predicates.
 @(test)
 retained_builtin_type_queries_fold_represented_types :: proc(t: ^testing.T) {
