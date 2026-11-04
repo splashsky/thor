@@ -3836,10 +3836,12 @@ error, and a deferred block hides targets outside it while retaining nested
 targets. Labeled and type-switch cases remain uncovered. Checking does not
 retain control-flow or lowering evidence.
 A scalar-boolean `or_return` statement also accepts a boolean final procedure
-result, allowing conversion among boolean types. Multiple results must be named.
+result, allowing conversion among boolean types. Multiple results must be named;
+otherwise it reports the reference's named-results error at the expression.
 Other result conversions and value-producing optional returns remain uncovered.
 In a defer, these boolean-result forms report the defer error at the expression;
-the missing-result error takes precedence for void procedures.
+the missing-result error for void procedures and the unnamed-results error
+take precedence.
 A value produces the reference's
 unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate

@@ -986,7 +986,8 @@ blocks remain uncovered.
 Scalar-boolean `or_return` statements check a boolean final procedure result,
 including named multiple results and conversions between boolean types.
 In defers, those forms report the deferred-exit error; void procedures report
-the missing-result finding first.
+the missing-result finding first. An unnamed multiple-result signature ending
+in a boolean reports the named-results finding before any deferred-exit error.
 Scalar-boolean deferred branches report the defer error independently of any
 missing-target error. Deferred blocks hide enclosing loop/switch targets, but
 targets nested within the block remain visible.

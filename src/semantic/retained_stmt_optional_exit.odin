@@ -108,11 +108,19 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 			if last == 0 {named = result.name_len != 0}
 			last = result.type
 		}
-		if last == 0 || count > 1 && !named {return retained_expr_uncovered(input, report)}
+		if last == 0 {return retained_expr_uncovered(input, report)}
 		last_class, last_error := retained_value_class(data.artifact, last)
 		if last_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 		if last_error != .None {return {}, last_error}
 		if last_class != .Bool {return retained_expr_uncovered(input, report)}
+		if count > 1 && !named {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = node.span,
+				message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return",
+			}); diagnostic_error != .None {return {}, diagnostic_error}
+			return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+		}
 		if in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{

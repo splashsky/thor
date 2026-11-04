@@ -18,11 +18,12 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		{.Bool, .Bool, true, false, false, false, false, .None, ""},
 		{.B32, .Bool, false, false, false, false, false, .None, ""},
 		{.Bool, .B8, false, true, true, false, false, .None, ""},
-		{.Bool, .Bool, false, true, false, false, false, .Uncovered_Construct, ""},
+		{.Bool, .Bool, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 		{.Bool, .Int, false, false, false, false, false, .Uncovered_Construct, ""},
 		{.Bool, .Bool, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
 		{.Bool, .Bool, false, false, false, true, true, .None, "'or_return' requires the current procedure to have at least one return value"},
 		{.Bool, .Int, false, false, false, true, false, .Uncovered_Construct, ""},
+		{.Bool, .Bool, false, true, false, true, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 	}) {
 		text := "b or_return"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -86,7 +87,7 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "b", kind, operand)
 		if !testing.expect_value(t, add_error, Error.None) {return}
 		messages: [2]diagnostic.Message
-		buffer: [192]u8
+		buffer: [256]u8
 		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = statement, snapshot = snapshot,
