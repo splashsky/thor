@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_aggregate_align_boolean",
+      "category": "type_rejection",
+      "path": "cases/m3_aggregate_align_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#align must be an integer"
+    },
+    {
+      "id": "m3_union_align_fraction",
+      "category": "type_rejection",
+      "path": "cases/m3_union_align_fraction",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#align must be an integer"
+    },
+    {
       "id": "m3_aggregate_align_nonpower",
       "category": "type_rejection",
       "path": "cases/m3_aggregate_align_nonpower",

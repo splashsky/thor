@@ -263,11 +263,28 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 		}
 		exact := data.values[int(operand.exact) - 1].value
 		class, class_error := retained_value_class(data.artifact, operand.type)
-		if class_error == .Invalid_Kind || class_error == .Invalid_Type ||
-		   class_error == .None && (class != .Integer || exact.kind != .Integer) {
-			return 0, retained_uncovered_node(argument_input, report)
+		integer_type := class_error == .None && class == .Integer
+		if class_error == .Invalid_Kind {
+			path: [65]Type_ID
+			if !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
+				return 0, retained_uncovered_node(argument_input, report)
+			}
+		} else if class_error != .None {
+			return 0, class_error
 		}
-		if class_error != .None {return 0, class_error}
+		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error == .None && basic.untyped != .Invalid {integer_type = true}
+		if basic_error != .None && basic_error != .Invalid_Kind {return 0, basic_error}
+		if !integer_type || exact.kind != .Integer {
+			if input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
+			part, part_error := syntax.node(input.tree, argument)
+			if part_error != .None {return 0, .Invalid_Value}
+			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM074", severity = .Error, primary = part.span, message = "#align must be an integer",
+			})
+			if record_error != .None {return 0, record_error}
+			return 0, .None
+		}
 		text := exact.components[0].text
 		raw, number_error := const_to_integer(text, true, 64, input.description, input.scratch)
 		if number_error == .Overflow || number_error == .Invalid_Value {

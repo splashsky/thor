@@ -659,6 +659,8 @@ uncovered.
 Aggregate alignments that are proven one-limb integers but are not positive
 powers of two report the reference diagnostic and recover without an alignment
 override. The recovered aggregate is not a proven valid type.
+Proven constant alignment operands of noninteger type or exact value report
+the reference integer diagnostic and likewise recover an unproven aggregate.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
