@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_reflection_nested_no_rtti",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_reflection_nested_no_rtti",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64"],
+      "diagnostic_contains": "'typeid_of' has been disallowed"
+    },
+    {
       "id": "m3generics_record_where",
       "category": "polymorphic_records",
       "path": "cases/m3generics_record_where",

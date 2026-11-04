@@ -1607,7 +1607,7 @@ resolved procedure type; if a retention owner is supplied, the checker records
 its runtime-support edge. Missing, unresolved, or non-procedure helpers fail closed.
 The retained `type_info_of` and `typeid_of` handlers check arity before their
 disabled-RTTI diagnostic, and report it before checking the argument when the
-current scope is known not to be the runtime package scope. The diagnostic
+enclosing package is known and differs from the injected runtime package. The diagnostic
 uses the canonical builtin name even through an alias. Runtime package scope,
 unknown package identity, and RTTI-enabled reflection fail closed: retention
 alone does not represent the queried type or runtime address for lowering.

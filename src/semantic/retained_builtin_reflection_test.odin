@@ -79,3 +79,36 @@ retained_builtin_reflection_other_contexts_fail_closed :: proc(t: ^testing.T) {
 	testing.expect_value(t, unknown_error, Error.Uncovered_Construct)
 	testing.expect_value(t, sink.message_count, 0)
 }
+
+@(test)
+retained_builtin_reflection_checks_enclosing_package_identity :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+	runtime, _ := artifact_scope(f.artifact, 0, .Package)
+	runtime_file, _ := artifact_scope(f.artifact, runtime, .File)
+	runtime_block, _ := artifact_scope(f.artifact, runtime_file, .Block)
+	user_file, _ := artifact_scope(f.artifact, f.scope, .File)
+	user_block, _ := artifact_scope(f.artifact, user_file, .Block)
+	input := retained_builtin_test_input(&f)
+	input.runtime_scope, input.scope, input.options.no_rtti = runtime, runtime_block, true
+	messages: [2]diagnostic.Message
+	text: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	entries: [2]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	_, runtime_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Typeid_Of), &report)
+	testing.expect_value(t, runtime_error, Error.Uncovered_Construct)
+	input.scope = user_block
+	input.runtime_scope = 0
+	_, unknown_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Typeid_Of), &report)
+	testing.expect_value(t, unknown_error, Error.Uncovered_Construct)
+	testing.expect_value(t, sink.message_count, 0)
+	input.runtime_scope = runtime
+	result, result_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Typeid_Of), &report)
+	if testing.expect_value(t, result_error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		testing.expect_value(t, sink.message_count, 1)
+	}
+}
