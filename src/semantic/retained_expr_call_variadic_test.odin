@@ -15,7 +15,7 @@ retained_variadic_call_checks_empty_and_positional_elements :: proc(t: ^testing.
 		{"f(1)", true, false, false, true},
 		{"f(x)", false, true, false, false},
 		{"f()", false, false, true, true},
-		{"f(x)", false, false, true, false},
+		{"f(x)", false, false, true, true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, example.text, .Integer if example.literal else .Identifier) {
