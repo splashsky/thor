@@ -76,13 +76,41 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 			if member == earlier {return {}, .Uncovered_Construct}
 		}
 		operand, operand_error := retained_resolved_entity(input.checker, member)
-		if operand_error == .Unresolved {return {}, .Uncovered_Construct}
+		if operand_error == .Unresolved {
+			template, generic, generic_error := retained_generic_group_template(input, member)
+			if generic_error != .None {return {}, generic_error}
+			if !generic {return {}, .Uncovered_Construct}
+			for earlier in members[:index] {
+				_, earlier_error := retained_resolved_entity(input.checker, earlier)
+				if earlier_error == .None {continue}
+				if earlier_error != .Unresolved {return {}, earlier_error}
+				previous, known, previous_error := retained_generic_group_template(input, earlier)
+				if previous_error != .None {return {}, previous_error}
+				if !known {return {}, .Uncovered_Construct}
+				if previous.count != template.count || previous.polymorphic_index != template.polymorphic_index {continue}
+				different := false
+				for parameter in 0..<template.count {
+					if parameter == template.polymorphic_index {continue}
+					equal, equal_error := types_equal(data.artifact, template.parameters[parameter], previous.parameters[parameter])
+					if equal_error != .None {return {}, equal_error}
+					if !equal {different = true; break}
+				}
+				if !different {return {}, .Uncovered_Construct}
+			}
+			continue
+		}
 		if operand_error != .None {return {}, operand_error}
 		if operand.mode != .Value || artifact.symbols[int(member) - 1].kind != .Procedure {return {}, .Uncovered_Construct}
 		signature, signature_error := retained_generic_group_signature(input, operand.type)
 		if signature_error != .None {return {}, signature_error}
 		for earlier in members[:index] {
 			previous, previous_error := retained_resolved_entity(input.checker, earlier)
+			if previous_error == .Unresolved {
+				_, generic, generic_error := retained_generic_group_template(input, earlier)
+				if generic_error != .None {return {}, generic_error}
+				if generic {continue}
+				return {}, .Uncovered_Construct
+			}
 			if previous_error != .None {return {}, previous_error}
 			previous_signature, previous_signature_error := retained_generic_group_signature(input, previous.type)
 			if previous_signature_error != .None {return {}, previous_signature_error}

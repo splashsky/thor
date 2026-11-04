@@ -194,6 +194,13 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if select_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if select_error != .None {return {}, select_error}
 		if selected.mode == .Invalid {return selected, .None}
+		if selected.type == 0 {
+			prepared, selected_generic, prepare_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance, selected.symbol)
+			if prepare_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+			if prepare_error != .None {return {}, prepare_error}
+			if !selected_generic {return retained_expr_uncovered(input, report)}
+			selected = prepared
+		}
 		if dependency_error := retained_reference_dependency(input, selected.symbol, callee_node.span); dependency_error != .None {
 			return {}, dependency_error
 		}

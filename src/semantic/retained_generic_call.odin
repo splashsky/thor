@@ -109,7 +109,7 @@ retained_generic_call_positional_argument :: proc(input: Retained_Check_Input, f
 }
 
 @(private="package", require_results)
-retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call) -> (Retained_Operand, bool, Error) {
+retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0)) -> (Retained_Operand, bool, Error) {
 	callee, node, shape_error := retained_builtin_unparen(input.tree, callee_id)
 	if shape_error != .None {return {}, false, shape_error}
 	if node.kind != .Identifier_Expression {return {}, false, .None}
@@ -119,9 +119,13 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	lookup := input
 	lookup.node = callee
 	name := view.text[int(node.span.start):int(node.span.end)]
-	owner, lookup_error := retained_lookup_checked(lookup, name, report)
-	if lookup_error == .Unresolved {return {}, false, .None}
-	if lookup_error != .None {return {}, false, lookup_error}
+	owner := forced_owner
+	if owner == 0 {
+		lookup_error: Error
+		owner, lookup_error = retained_lookup_checked(lookup, name, report)
+		if lookup_error == .Unresolved {return {}, false, .None}
+		if lookup_error != .None {return {}, false, lookup_error}
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	kind, kind_error := symbol_kind(data.artifact, owner)
 	if kind_error != .None {return {}, false, kind_error}

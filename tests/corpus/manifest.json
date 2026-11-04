@@ -66341,6 +66341,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_group_poly_mixed",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_poly_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_variadic_bound_mismatch",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_variadic_bound_mismatch",

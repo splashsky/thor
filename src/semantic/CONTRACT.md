@@ -5590,6 +5590,12 @@ lookup cannot be authenticated.
 After earlier arguments deduce its element type, a final variadic parameter
 whose syntax introduces no new polymorphic name accepts zero or more positional
 arguments; ordinary variadic call checking validates each actual argument.
+Procedure groups can contain a narrowly proven template with one unconstrained
+type parameter and otherwise scalar parameters. Each candidate is deduced and
+scored in an isolated checker and artifact; an unconstrained template receives
+the reference's score adjustment of -2. Only the winner is prepared in the
+caller and checked through ordinary call and instance-body handling. Generic
+ties and generic no-match listings remain uncovered.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.

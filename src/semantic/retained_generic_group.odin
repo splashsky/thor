@@ -115,6 +115,29 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			argument := input
 			argument.node, argument.expected_type = member_id, 0
 			argument.diagnostics = nil
+			name, name_error := retained_generic_syntax_identifier(argument, member_id)
+			if name_error != .None {return {}, name_error}
+			symbol, lookup_error := retained_lookup_checked(argument, name, report)
+			if lookup_error != .None && lookup_error != .Unresolved {return {}, lookup_error}
+			if lookup_error == .None {
+				checker := (^Retained_Checker_Data)(input.checker)
+				kind, kind_error := symbol_kind(checker.artifact, symbol)
+				if kind_error != .None {return {}, kind_error}
+				if kind == .Procedure {
+					_, resolved_error := retained_resolved_entity(input.checker, symbol)
+					if resolved_error == .Unresolved {
+						_, generic, generic_error := retained_generic_group_template(argument, symbol)
+						if generic_error != .None {return {}, generic_error}
+						if generic {
+							if reserve(&members, len(members) + 1) != nil {return {}, .Allocation_Failed}
+							append(&members, symbol)
+							entry, entry_error = syntax.next_sibling(input.tree, entry)
+							if entry_error != .None {return {}, .Invalid_Value}
+							continue
+						}
+					} else if resolved_error != .None {return {}, resolved_error}
+				}
+			}
 			operand, operand_error := check_retained_expression(argument, report)
 			if operand_error != .None {return {}, operand_error}
 			#partial switch operand.mode {

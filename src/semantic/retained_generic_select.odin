@@ -23,16 +23,29 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		}
 		count += 1
 		member, member_error := retained_resolved_entity(input.checker, entry.member)
-		if member_error == .Unresolved {return {}, .Uncovered_Construct}
-		if member_error != .None {return {}, member_error}
-		if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
-		matched, score, trial_error := retained_generic_group_trial(input, member.type, first)
+		matched := false
+		score: i64
+		trial_error: Error
+		if member_error == .Unresolved {
+			member = {mode = .Value, symbol = entry.member}
+			matched, score, trial_error = retained_generic_group_trial_template(input, entry.member, callee_id, args)
+		} else {
+			if member_error != .None {return {}, member_error}
+			if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
+			matched, score, trial_error = retained_generic_group_trial(input, member.type, first)
+		}
 		if trial_error != .None {return {}, trial_error}
 		if !matched {continue}
 		if len(ranks) == max(int) {return {}, .Too_Large}
 		if append(&ranks, {member, score}) != 1 {return {}, .Allocation_Failed}
 	}
 	if count > 1 && len(ranks) == 0 {
+		for entry in artifact.group_members {
+			if entry.group != callee.symbol {continue}
+			_, error := retained_resolved_entity(input.checker, entry.member)
+			if error == .Unresolved {return {}, .Uncovered_Construct}
+			if error != .None {return {}, error}
+		}
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
 	if len(ranks) == 0 {return {}, .Uncovered_Construct}
@@ -42,6 +55,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		tied_count += 1
 	}
 	if tied_count > 1 {
+		for rank in ranks[:tied_count] {if rank.member.type == 0 {return {}, .Uncovered_Construct}}
 		tied_members := make([]Retained_Operand, tied_count, input.scratch)
 		if tied_members == nil {return {}, .Allocation_Failed}
 		defer delete(tied_members, input.scratch)

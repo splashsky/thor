@@ -2040,6 +2040,14 @@ passed.
 
 ## Generics
 
+Groups can publish simple templates with one unconstrained type parameter and
+scalar parameters. Trial deduction and ranking use forked artifacts, subtract
+two for an unconstrained generic, and prepare only the winning instance in the
+caller. The reference passed `m3generics_group_poly_mixed`
+(`artifacts\corpus\20261104T140822Z-3d778a5b`); the distinct production
+candidate failed (`artifacts\corpus\20261104T140905Z-e357a0ab`). Generic
+tie and no-match listings remain uncovered.
+
 A final `..T` parameter can receive zero or multiple positional arguments when
 an earlier parameter already deduced `T`. Normal call checking validates the
 remaining arguments, and repeated calls reuse the same instance. Reference case
