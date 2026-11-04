@@ -55,8 +55,9 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		}
 		if fallback_error != .None {return {}, fallback_error}
 	}
-	equal, equal_error := types_equal(data.artifact, fallback.type, result_type)
-	if equal_error != .None {return {}, equal_error}
-	if !equal {return retained_expr_uncovered(input, report)}
+	assignable, assign_error := retained_is_assignable_to(input, fallback, result_type, true)
+	if assign_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if assign_error != .None {return {}, assign_error}
+	if !assignable {return retained_expr_uncovered(input, report)}
 	return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }

@@ -8,15 +8,18 @@ import "core:testing"
 // Reference: m3expr_or_else_pair and or_else_pair_implicit_enum_clean.
 @(test)
 retained_or_else_boolean_pair :: proc(t: ^testing.T) {
-	for example in ([?]struct {status_boolean, fallback_boolean, fallback_constant, fallback_call, fallback_enum, covered: bool, status_nilable: int}{
-		{true, false, false, false, false, true, 0},
-		{true, false, true, false, false, true, 0},
-		{true, false, false, false, true, true, 0},
-		{false, false, false, false, false, false, 0},
-		{true, true, false, false, false, false, 0},
-		{true, false, false, true, false, false, 0},
-		{false, false, false, false, false, true, 1},
-		{false, false, false, false, false, true, 2},
+	for example in ([?]struct {status_boolean, fallback_boolean, fallback_constant, fallback_call, fallback_enum, covered: bool, status_nilable, assignment: int}{
+		{true, false, false, false, false, true, 0, 0},
+		{true, false, true, false, false, true, 0, 0},
+		{true, false, false, false, true, true, 0, 0},
+		{false, false, false, false, false, false, 0, 0},
+		{true, true, false, false, false, false, 0, 0},
+		{true, false, false, true, false, false, 0, 0},
+		{false, false, false, false, false, true, 1, 0},
+		{false, false, false, false, false, true, 2, 0},
+		{true, false, false, false, false, true, 0, 1},
+		{true, false, false, false, false, true, 0, 2},
+		{true, false, false, false, false, false, 0, 3},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -86,6 +89,15 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 		integer, _ := retained_typed_basic(f.artifact, .Int)
 		boolean, _ := retained_typed_basic(f.artifact, .Bool)
 		result_type := integer
+		fallback_type := boolean if example.fallback_boolean else integer
+		if example.assignment == 1 || example.assignment == 3 {
+			rawptr, _ := retained_typed_basic(f.artifact, .Rawptr)
+			pointer, _ := artifact_pointer(f.artifact, integer)
+			result_type, fallback_type = rawptr, pointer
+			if example.assignment == 3 {result_type, fallback_type = pointer, rawptr}
+		} else if example.assignment == 2 {
+			result_type, _ = artifact_array(f.artifact, integer, 3)
+		}
 		if example.fallback_enum {
 			members, _ := artifact_scope(f.artifact, f.scope, .Block)
 			enum_type, _ := retained_enum_type(f.artifact, members, integer, target.windows_amd64())
@@ -118,7 +130,7 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			exact, _ := retained_store_exact(data, 0, exact_test_int("7"))
 			_, _ = retained_universe_add(data, "x", .Constant, {mode = .Constant, type = untyped, exact = exact})
 		} else {
-			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = boolean if example.fallback_boolean else integer})
+			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = fallback_type})
 		}
 		input := retained_builtin_test_input(&f)
 		report: Uncovered_Report

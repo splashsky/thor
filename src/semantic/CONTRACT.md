@@ -2677,8 +2677,9 @@ on tuple-valued operands rather than treating them as single values.
 `or_else` supports checked optional operands with a success value and boolean
 or nil-comparable failure status, including a two-result value or map index, using the success
 type as the fallback hint and producing a value of that type. Supported
-fallbacks have the same type after representable untyped conversion; calls in
-the fallback remain uncovered because associated deferred procedures are not represented.
+fallbacks pass the retained assignment proof after representable untyped
+conversion, including pointer-to-`rawptr` and scalar array broadcasts; calls
+in the fallback remain uncovered because associated deferred procedures are not represented.
 Other tuple arities, optional values, unproved status types, diverging fallbacks,
 and mismatched or unsupported conversions remain uncovered.
 Type assertions diagnose constant or untyped operands before resolving the
