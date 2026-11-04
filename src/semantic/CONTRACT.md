@@ -5006,7 +5006,9 @@ binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error)` unifies an
 authenticated pattern from the input tree with one artifact-owned argument
 type. The caller must authenticate declaration scope and header, and separately
 check type obligations, argument conversion and diagnostics. The present
-covered patterns are type variables and arrays with a polymorphic count;
+covered patterns include type variables and fixed arrays whose counts are
+polymorphic, previously bound, or independently constant. Previously bound
+type names and independently resolved proven types compare by identity;
 parentheses are transparent. New bindings append in source order. On mismatch
 or error neither the caller's binding prefix nor count changes; insufficient
 capacity returns `Too_Small`. It borrows inputs for the call and scratch for

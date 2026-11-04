@@ -2056,6 +2056,56 @@
       "flags": []
     },
     {
+      "id": "m3generics_syntax_array_reuse",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_reuse",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_syntax_array_reuse_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_reuse_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_syntax_array_reuse_conflict",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_syntax_array_reuse_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot assign value"
+     },
+     {
+      "id": "m3generics_syntax_array_reuse_conflict_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_syntax_array_reuse_conflict_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot assign value"
+     },
+     {
+      "id": "m3generics_syntax_array_concrete",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_concrete",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_syntax_array_concrete_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_concrete_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
       "id": "m3generics_proc_where_count",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_proc_where_count",

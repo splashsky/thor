@@ -1490,6 +1490,9 @@ point spans, matching the reference's token-position diagnostics.
  Procedure `where` conditions evaluate in a scope populated by the instance
  bindings, stopping at the first false condition and retaining the caller
  location (`m3generics_proc_where_count_false` and its wrapped form).
+ Fixed array patterns can reuse an earlier count and type binding or resolve
+ a concrete element type (`m3generics_syntax_array_reuse` and
+ `m3generics_syntax_array_concrete`).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained
