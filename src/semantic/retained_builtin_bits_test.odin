@@ -1,7 +1,9 @@
 package semantic
 
 import "../syntax"
+import "../source"
 import "../target"
+import "../diagnostic"
 import "core:testing"
 
 // Reference: m3builtin_bit_count.
@@ -33,6 +35,41 @@ retained_builtin_bit_counts_fold_with_selected_width :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.provenance, syntax.Node_Ref{2, {1, 0, 4}})
 			if testing.expect(t, result.exact != 0) {
 				testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, example.expected)
+			}
+
+			// Reference: m3builtin_bit_count_bad_scalar and m3builtin_bit_count_bad_simd.
+			@(test)
+			retained_builtin_bit_counts_report_float_types :: proc(t: ^testing.T) {
+				for simd in ([2]bool{false, true}) {
+					f: Retained_Builtin_Test
+					if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+					data := (^Retained_Checker_Data)(f.checker)
+					type, _ := retained_typed_basic(f.artifact, .F32)
+					if simd {type, _ = retained_simd_type(f.artifact, type, 4)}
+					_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = type})
+					entries: [1]Builtin_Uncovered
+					report := Uncovered_Report{builtins = entries[:]}
+					input := retained_builtin_test_input(&f)
+					kind := Builtin_Kind.Intrinsic_Reverse_Bits if simd else Builtin_Kind.Intrinsic_Count_Ones
+					_, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+					messages: [1]diagnostic.Message
+					text: [256]u8
+					sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+					input.diagnostics = &sink
+					result, checked := check_retained_builtin(input, Builtin_ID(kind), &report)
+					testing.expect_value(t, checked, Error.None)
+					testing.expect_value(t, result.mode, Addressing_Mode.Value)
+					testing.expect_value(t, result.type, type)
+					if testing.expect_value(t, sink.message_count, 1) {
+						expected := "#simd values passed to 'reverse_bits' must have an element of an integer-like type (integer, boolean, enum, bit_set), got #simd[4]f32" if simd else
+						            "Values passed to 'count_ones' must be an integer-like type (integer, boolean, enum, bit_set), got f32"
+						testing.expect_value(t, messages[0].message, expected)
+						testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+						testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+					}
+					retained_builtin_test_destroy(&f)
+				}
 			}
 		}
 		retained_builtin_test_destroy(&f)

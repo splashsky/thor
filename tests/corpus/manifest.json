@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3builtin_bit_count_bad_scalar",
+      "category": "call_checking",
+      "path": "cases/m3builtin_bit_count_bad_scalar",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Values passed to 'count_ones' must be an integer-like type (integer, boolean, enum, bit_set), got f32"
+    },
+    {
+      "id": "m3builtin_bit_count_bad_simd",
+      "category": "call_checking",
+      "path": "cases/m3builtin_bit_count_bad_simd",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#simd values passed to 'reverse_bits' must have an element of an integer-like type (integer, boolean, enum, bit_set), got #simd[4]f32"
+    },
+    {
       "id": "m3builtin_bit_count_simd",
       "category": "type_acceptance",
       "path": "cases/m3builtin_bit_count_simd",

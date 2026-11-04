@@ -1,5 +1,8 @@
 package semantic
 
+import "core:mem"
+
+import "../diagnostic"
 import "../syntax"
 import "../target"
 
@@ -32,6 +35,7 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		class, class_error := retained_value_class(data.artifact, info.elem_a)
 		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if class_error != .None {return {}, class_error}
+		if class == .Float {return retained_builtin_bit_type_error(input, id, report, node, operand, true)}
 		if class != .Integer && class != .Bool || operand.mode == .Constant {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
@@ -40,6 +44,7 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
+	if class == .Float {return retained_builtin_bit_type_error(input, id, report, node, operand, false)}
 	if class != .Integer && class != .Bool {return {}, retained_uncovered_builtin(input, id, report)}
 	type, default_error := retained_default_type(data.artifact, operand.type)
 	if default_error != .None {return {}, default_error}
@@ -47,6 +52,7 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	if operand.mode != .Constant || class != .Integer || id == Builtin_ID(Builtin_Kind.Intrinsic_Reverse_Bits) {
 		return result, .None
 	}
+
 	converted, convert_error := retained_convert_to_typed(nested, operand, type)
 	if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
 	   convert_error == .Overflow || convert_error == .Truncates {
@@ -95,4 +101,41 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	if error != .None {return {}, error}
 	result.mode = .Constant
 	return result, .None
+}
+
+@(private="package")
+retained_builtin_bit_type_error :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand, simd: bool) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	name := ""
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Count_Ones: name = "count_ones"
+	case .Intrinsic_Count_Zeros: name = "count_zeros"
+	case .Intrinsic_Count_Leading_Zeros: name = "count_leading_zeros"
+	case .Intrinsic_Count_Trailing_Zeros: name = "count_trailing_zeros"
+	case .Intrinsic_Count_Leading_Ones: name = "count_leading_ones"
+	case .Intrinsic_Count_Trailing_Ones: name = "count_trailing_ones"
+	case .Intrinsic_Reverse_Bits: name = "reverse_bits"
+	case: return {}, .Invalid_Value
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	type_name, rendered := render_member_type(data.artifact, operand.type, input.description, mem.dynamic_arena_allocator(&arena))
+	if !rendered {return {}, retained_uncovered_builtin(input, id, report)}
+	if len(type_name) > max(int) - 256 {return {}, .Too_Large}
+	buffer := make([]u8, len(type_name) + 256, input.scratch)
+	if buffer == nil {return {}, .Allocation_Failed}
+	defer delete(buffer, input.scratch)
+	at := copy(buffer, "#simd values passed to '" if simd else "Values passed to '")
+	at += copy(buffer[at:], name)
+	at += copy(buffer[at:], "' must have an element of an integer-like type (integer, boolean, enum, bit_set), got " if simd else
+	                           "' must be an integer-like type (integer, boolean, enum, bit_set), got ")
+	at += copy(buffer[at:], type_name)
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM013", severity = .Error, primary = operand.provenance.span, message = string(buffer[:at]),
+	}); error != .None {return {}, error}
+	type, error := retained_default_type(data.artifact, operand.type)
+	if error != .None {return {}, error}
+	return Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}, .None
 }

@@ -1024,6 +1024,12 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Floating scalar and SIMD bit-count operands now report their reference
+integer-like type diagnostic with checked value recovery. Reference passed
+2/2 (`artifacts\corpus\20261104T115141Z-9203bd60`); the distinct production
+candidate passed 0/2 (`artifacts\corpus\20261104T115428Z-22728665`).
+Focused semantic tests and `python tools\check.py` passed.
+
 Bit counts and reverse bits now preserve represented SIMD integer/boolean
 vector types. Reference passed 1/1
 (`artifacts\corpus\20261104T114945Z-20563f47`), while the distinct production

@@ -2348,8 +2348,10 @@ selected target's 1-, 2-, 4-, 8-, or 16-byte width, using the reference's
 magnitude interpretation for negative constants. Reverse bits and boolean
 values remain runtime values. Nonconstant represented SIMD operands with
 integer or boolean elements return the original vector type. SIMD constants,
-enums, bit sets, invalid operand diagnostics and unsupported conversions
-remain uncovered.
+enums, bit sets and unsupported conversions remain uncovered. Scalar floating
+operands and SIMD floating elements report the reference's integer-like type
+diagnostic at the operand and preserve its value-type recovery; other operand
+diagnostics remain uncovered.
 These append-only builtin IDs require declaration binding by the intrinsics
 universe owner before selector calls reach the checker.
 The retained `simd_add` intrinsic checks its first operand before checking both
