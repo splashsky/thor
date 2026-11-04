@@ -4830,9 +4830,10 @@ A supported labeled statement binds its label in a scope enclosing only its
 attached target, so it shadows outer names there but not afterward. The live
 body records each label's symbol and target; repeated names in the same
 procedure receive the reference duplicate-label diagnostic at the later name.
-Labeled branches resolve through the same checked lexical
-lookup, require an enclosing associated target, and fail closed for absent,
-shadowed, invalid or unsupported targets. When a resolved target is inside a
+Labeled branches resolve through the same checked lexical lookup and require an
+enclosing associated target. A resolved non-label or a continue to a non-loop
+label reports the reference diagnostic at the name; absent or unsupported
+targets fail closed. When a resolved target is inside a
 defer, the branch records the reference's labeled-defer diagnostic at the
 label. A labeled branch followed by a statement reports unreachable code
 before its target diagnostics, including inside deferred blocks. A labeled break records

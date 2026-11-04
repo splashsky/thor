@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_labeled_nonlabel",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_labeled_nonlabel",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'value' is not a label"
+    },
+    {
+      "id": "m3stmt_continue_nonloop_label",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_continue_nonloop_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Label 'outer' can only be used with 'break'"
+    },
+    {
       "id": "m3stmt_labeled_defer_flow",
       "category": "control_directive_error",
       "path": "cases/m3stmt_labeled_defer_flow",

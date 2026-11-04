@@ -94,6 +94,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {outer: for {}; {outer: for {break outer}}}\n", "Duplicate label with the name 'outer'", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() {outer: for {}}; outer: for {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {outer: for {_ = outer}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; break x}\n", "'x' is not a label", 1, .None},
+		{"package p\nmain :: proc() {x := 1; break x; _ = x}\n", "Statements after this 'break' are never executed", 2, .None},
+		{"package p\nmain :: proc() {x := 1; defer break x}\n", "'x' is not a label", 1, .None},
+		{"package p\nmain :: proc() {outer: switch {case: continue outer}}\n", "Label 'outer' can only be used with 'break'", 1, .None},
+		{"package p\nmain :: proc() {outer: {continue outer; _ = 1}}\n", "Statements after this 'continue' are never executed", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: {for {continue outer}}}}\n", "Label 'outer' can only be used with 'break'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {defer break outer}}\n", "A labelled 'break' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {defer continue outer}}\n", "A labelled 'continue' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {defer {break outer; _ = 1}}}\n", "Statements after this 'break' are never executed", 2, .None},
@@ -203,7 +209,35 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 				}
 			}
 			if example.count == 2 && example.message == "Statements after this 'break' are never executed" {
-				testing.expect_value(t, messages[1].message, "A labelled 'break' cannot be used within a 'defer'")
+				if example.text == "package p\nmain :: proc() {x := 1; break x; _ = x}\n" {
+					testing.expect_value(t, messages[1].message, "'x' is not a label")
+				} else {
+					testing.expect_value(t, messages[1].message, "A labelled 'break' cannot be used within a 'defer'")
+				}
+			}
+			label_finding := -1
+			if example.message == "'x' is not a label" ||
+			   example.message == "Label 'outer' can only be used with 'break'" {
+				label_finding = 0
+			} else if example.text == "package p\nmain :: proc() {x := 1; break x; _ = x}\n" {
+				label_finding = 1
+			} else if example.text == "package p\nmain :: proc() {outer: {continue outer; _ = 1}}\n" {
+				label_finding = 1
+				testing.expect_value(t, messages[1].message, "Label 'outer' can only be used with 'break'")
+			}
+			if label_finding >= 0 {
+				for node, i in nodes {
+					if node.kind != .Branch_Statement {continue}
+					operator, operator_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, operator_error, syntax.Error.None) || operator == 0 {break}
+					name, name_error := syntax.next_sibling(tree, operator)
+					if !testing.expect_value(t, name_error, syntax.Error.None) || name == 0 {break}
+					name_node, name_node_error := syntax.node(tree, name)
+					if testing.expect_value(t, name_node_error, syntax.Error.None) {
+						testing.expect_value(t, messages[label_finding].primary, name_node.span)
+					}
+					break
+				}
 			}
 			if example.message == "Duplicate label with the name 'outer'" {
 				last := syntax.Node_ID(0)

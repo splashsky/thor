@@ -59,12 +59,15 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 	for entry in body.labels {
 		if entry.symbol == symbol {target = entry.target; break}
 	}
-	if target == 0 {return retained_uncovered_node(input, report)}
+	if target == 0 {
+		data := (^Retained_Checker_Data)(input.checker)
+		kind, kind_error := symbol_kind(data.artifact, symbol)
+		if kind_error != .None {return kind_error}
+		if kind == .Label {return retained_uncovered_node(input, report)}
+		return retained_labeled_branch_error(input, report, label_node.span, "'", name, "' is not a label")
+	}
 	target_node, target_error := syntax.node(input.tree, target)
 	if target_error != .None {return .Invalid_Value}
-	if continuation && target_node.kind != .For_Statement && target_node.kind != .Range_For_Statement {
-		return retained_uncovered_node(input, report)
-	}
 	branch, branch_error := syntax.node(input.tree, input.node)
 	if branch_error != .None {return .Invalid_Value}
 	found := false
@@ -76,6 +79,9 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 		parent = ancestor.parent
 	}
 	if !found {return retained_uncovered_node(input, report)}
+	if continuation && target_node.kind != .For_Statement && target_node.kind != .Range_For_Statement {
+		return retained_labeled_branch_error(input, report, label_node.span, "Label '", name, "' can only be used with 'break'")
+	}
 	for parent := branch.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)
 		if ancestor_error != .None {return .Invalid_Value}
@@ -100,4 +106,19 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 		})
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_labeled_branch_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, prefix, name, suffix: string) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], suffix)
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM021", severity = .Error, primary = span, message = string(message[:at]),
+	})
 }
