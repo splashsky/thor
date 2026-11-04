@@ -35,6 +35,66 @@ retained_constant_string_indices_match_reference :: proc(t: ^testing.T) {
 		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 	}
+
+	// Reference: m3expr_map_index_runtime.
+	@(test)
+	retained_map_indices_check_key_and_preserve_optional_mode :: proc(t: ^testing.T) {
+		text := "package p\nf :: proc(m: map[int]int, p: ^map[int]int, key: int, other: i8) {\n _ = m[key]\n _ = (m)[(key)]\n _ = p[key]\n _ = m[1]\n _ = m[true]\n _ = m[other]\n}\n"
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		scope, _ := semantic.artifact_scope(artifact, pkg, .Block)
+		description := default_check_description()
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+		int_symbol, _ := semantic.lookup_name(artifact, scope, "int")
+		integer, _ := semantic.symbol_type(artifact, int_symbol)
+		i8_symbol, _ := semantic.lookup_name(artifact, scope, "i8")
+		i8_type, _ := semantic.symbol_type(artifact, i8_symbol)
+		map_type, _ := semantic.artifact_map(artifact, integer, integer)
+		pointer, _ := semantic.artifact_pointer(artifact, map_type)
+		for entry in ([?]struct {name: string, type: semantic.Type_ID}{{"m", map_type}, {"p", pointer}, {"key", integer}, {"other", i8_type}}) {
+			symbol, _ := semantic.artifact_symbol(artifact, entry.name, scope, .Variable, entry.type, false, {})
+			if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Variable), semantic.Error.None) {return}
+		}
+		view, _ := source.view(bundle.snapshot)
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
+			description = description, scratch = context.allocator,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		}
+		found := 0
+		for node, i in nodes {
+			if node.kind != .Index_Expression {continue}
+			spelling := view.text[int(node.span.start):int(node.span.end)]
+			input.node = syntax.Node_ID(i + 1)
+			report: semantic.Uncovered_Report
+			value, error := semantic.check_retained_expression(input, &report)
+			switch spelling {
+			case "m[key]", "(m)[(key)]", "p[key]", "m[1]":
+				if !testing.expect_value(t, error, semantic.Error.None) {return}
+				testing.expect_value(t, value.mode, semantic.Addressing_Mode.Map_Index)
+				testing.expect_value(t, value.type, integer)
+				testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})
+			case "m[true]", "m[other]":
+				testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			case: continue
+			}
+			found += 1
+		}
+		testing.expect_value(t, found, 6)
+	}
 	found := 0
 	for node, i in nodes {
 		spelling := view.text[int(node.span.start):int(node.span.end)]

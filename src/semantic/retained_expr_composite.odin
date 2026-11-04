@@ -30,7 +30,7 @@ retained_composite_type_supported :: proc(artifact: Artifact, type: Type_ID) -> 
 }
 
 @(private="package", require_results)
-retained_composite_element :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, element: syntax.Node_ID, type: Type_ID) -> (Retained_Operand, Error) {
+retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, element: syntax.Node_ID, type: Type_ID) -> (Retained_Operand, Error) {
 	element_input := input
 	element_input.node, element_input.expected_type = element, type
 	value, error := check_retained_expression(element_input, report)
@@ -116,7 +116,7 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	}
 	has_runtime := false
 	for current := element; current != 0; {
-		value, value_error := retained_composite_element(input, report, current, info.elem_a)
+		value, value_error := retained_checked_same_type_value(input, report, current, info.elem_a)
 		if value_error != .None {return {}, value_error}
 		if value.mode != .Constant {has_runtime = true}
 		current, element_error = syntax.next_sibling(input.tree, current)

@@ -61,7 +61,7 @@ retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Un
 	if all_or_none && count != len(fields) {return retained_expr_uncovered(input, report)}
 	has_runtime := false
 	for entry in entries[:count] {
-		value, value_error := retained_composite_element(input, report, entry.value, fields[entry.field])
+		value, value_error := retained_checked_same_type_value(input, report, entry.value, fields[entry.field])
 		if value_error != .None {return {}, value_error}
 		if value.mode != .Constant {has_runtime = true}
 	}
@@ -130,7 +130,7 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 			element, element_error := syntax.node(input.tree, current)
 			if element_error != .None {return {}, .Invalid_Value}
 			if element.kind != .Literal_Expression {return retained_expr_uncovered(input, report)}
-			_, value_error := retained_composite_element(input, report, current, field_type)
+			_, value_error := retained_checked_same_type_value(input, report, current, field_type)
 			if value_error != .None {return {}, value_error}
 			current, first_error = syntax.next_sibling(input.tree, current)
 			if first_error != .None {return {}, .Invalid_Value}
@@ -165,7 +165,7 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 	has_runtime := false
 	current := first
 	for field_type in fields {
-		value, value_error := retained_composite_element(input, report, current, field_type)
+		value, value_error := retained_checked_same_type_value(input, report, current, field_type)
 		if value_error != .None {return {}, value_error}
 		if value.mode != .Constant {has_runtime = true}
 		current, first_error = syntax.next_sibling(input.tree, current)

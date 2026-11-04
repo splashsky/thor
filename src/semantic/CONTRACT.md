@@ -2491,6 +2491,12 @@ slice and dynamic-array elements are variables, while string elements are
 values. Known constant indices must be nonnegative and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
+Runtime map indexing accepts a value or variable map, including a pointer to a
+map, when the map type and key validity are proven. The key is checked with
+the declared key type as its hint and must have the identical type after
+covered untyped conversion. It returns a `Map_Index` operand of the map value
+type with the whole index expression as provenance. Unsupported key conversions
+remain uncovered.
 Runtime slicing of these types returns a value; arrays must be addressable or
 accessed through a pointer. Successful known bounds must be nonnegative,
 ordered, and within a fixed array where applicable. Other runtime slice forms

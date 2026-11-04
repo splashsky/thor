@@ -48,6 +48,18 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		info, info_error = type_info(data.artifact, type)
 		if info_error != .None {return {}, info_error}
 	}
+	if info.kind == .Map {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
+		supported, support_error := retained_map_key_covered(data.artifact, info.elem_a, input.description)
+		if support_error != .None {return {}, support_error}
+		if !supported {return retained_expr_uncovered(input, report)}
+		_, key_error := retained_checked_same_type_value(input, report, index_id, info.elem_a)
+		if key_error != .None {return {}, key_error}
+		return {mode = .Map_Index, type = info.elem_b, provenance = {input.node, node.span}}, .None
+	}
 	result_type: Type_ID
 	basic_result := target.Basic_Kind.Invalid
 	mode := Addressing_Mode.Variable
