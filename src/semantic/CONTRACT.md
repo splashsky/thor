@@ -2999,7 +2999,10 @@ value or variable with a retained, non-variadic contextless, C or Odin
 procedure type can be called with the exact number of positional and named
 arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
-arguments must have the identical type after representable untyped conversion.
+arguments must have the identical type after representable untyped conversion,
+except that pointer and multipointer values may be assigned to non-distinct
+`rawptr` parameters. This applies to fixed and variadic elements and expanded
+tuple elements without boxing.
 Unknown and duplicate names are diagnosed at their whole named argument after
 all argument expressions check without findings; duplicate values receive the
 parameter hint but are not converted. A missing parameter is reported first.

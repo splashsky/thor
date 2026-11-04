@@ -17,7 +17,23 @@ retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int)
 retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID, any_int: bool) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	equal, error := types_equal(checker.artifact, value.type, destination)
-	if error != .None || equal || !any_int {return equal, error}
+	if error != .None || equal {return equal, error}
+	source, underlying_error := retained_underlying_type(checker.artifact, value.type)
+	if underlying_error == .Invalid_Kind || underlying_error == .Unresolved {return false, .None}
+	if underlying_error != .None {return false, underlying_error}
+	source_info, source_info_error := type_info(checker.artifact, source)
+	if source_info_error != .None {return false, source_info_error}
+	if source_info.kind == .Pointer || source_info.kind == .Multi_Pointer {
+		target, target_error := type_identity(checker.artifact, destination)
+		if target_error != .None {return false, target_error}
+		target_info, target_info_error := type_info(checker.artifact, target)
+		if target_info_error != .None {return false, target_info_error}
+		if target_info.kind == .Raw_Pointer ||
+		   target_info.kind == .Basic && target_info.basic.typed == .Rawptr {
+			return retained_is_assignable_to(input, value, destination, false)
+		}
+	}
+	if !any_int {return false, .None}
 	target, target_error := retained_underlying_type(checker.artifact, destination)
 	if target_error != .None {return false, target_error}
 	info, info_error := type_info(checker.artifact, target)

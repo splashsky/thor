@@ -438,6 +438,14 @@
       "diagnostic_contains": "multiple default clauses"
     },
     {
+      "id": "m3expr_call_pointer_rawptr",
+      "category": "call_checking",
+      "path": "cases/m3expr_call_pointer_rawptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_c_vararg_named",
       "category": "call_checking",
       "path": "cases/m3expr_c_vararg_named",

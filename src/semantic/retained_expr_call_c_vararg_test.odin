@@ -152,9 +152,14 @@ retained_c_vararg_reports_checked_spread :: proc(t: ^testing.T) {
 	}
 }
 
-// Reference: m3expr_c_vararg_values.
+// Reference: m3expr_c_vararg_values and m3expr_call_pointer_rawptr.
 @(test)
 retained_c_vararg_expands_tuple :: proc(t: ^testing.T) {
+	for pointer_args in ([2]bool{false, true}) {retained_c_vararg_tuple_example(t, pointer_args)}
+}
+
+@(private="package")
+retained_c_vararg_tuple_example :: proc(t: ^testing.T, pointer_args: bool) {
 	f: Retained_Builtin_Test
 	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 	defer retained_builtin_test_destroy(&f)
@@ -181,15 +186,20 @@ retained_c_vararg_expands_tuple :: proc(t: ^testing.T) {
 	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
 	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
 	integer, _ := retained_typed_basic(f.artifact, .Int)
-	slice, _ := artifact_slice(f.artifact, integer)
+	parameter_type, result_type := integer, integer
+	if pointer_args {
+		parameter_type, _ = retained_typed_basic(f.artifact, .Rawptr)
+		result_type, _ = artifact_pointer(f.artifact, integer)
+	}
+	slice, _ := artifact_slice(f.artifact, parameter_type)
 	params, _ := artifact_scope(f.artifact, f.scope, .Block)
 	results, _ := artifact_scope(f.artifact, f.scope, .Block)
-	_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+	_ = retained_proc_add(f.artifact, params, results, false, "n", parameter_type, {})
 	_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
 	procedure, _ := retained_proc_type(f.artifact, params, results, "cdecl", 1, true)
 	inner_params, _ := artifact_scope(f.artifact, f.scope, .Block)
 	inner_results, _ := artifact_scope(f.artifact, f.scope, .Block)
-	for _ in 0..<3 {_ = retained_proc_add(f.artifact, inner_params, inner_results, true, "", integer, {})}
+	for _ in 0..<3 {_ = retained_proc_add(f.artifact, inner_params, inner_results, true, "", result_type, {})}
 	inner, _ := retained_proc_type(f.artifact, inner_params, inner_results, "contextless")
 	data := (^Retained_Checker_Data)(f.checker)
 	_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
