@@ -231,6 +231,10 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch 1 {case: case: case:}}\n", "multiple default clauses", 2, .None},
 		{"package p\nmain :: proc() {switch 1 {case ((1)): case (1): case +1:}}\n", "Duplicate case '1'", 2, .None},
+		{"package p\nmain :: proc() {fallthrough}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
+		{"package p\nmain :: proc() {switch 1 {case: fallthrough; _ = 1}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
+		{"package p\nmain :: proc() {switch 1 {case: if 1 == 1 {fallthrough}}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
+		{"package p\nmain :: proc() {switch 1 {case: fallthrough}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#reverse for value in \"a\" {_ = value; break}}\n", "", 0, .None},
@@ -531,6 +535,17 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 				}
 				testing.expect_value(t, messages[0].primary.start, u64(54))
 				testing.expect_value(t, messages[1].primary.start, u64(63))
+			}
+			if example.message == "'fallthrough' statement in illegal position, expected at the end of a 'case' block" {
+				for node, i in nodes {
+					if node.kind != .Branch_Statement {continue}
+					branch_op, branch_op_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, branch_op_error, syntax.Error.None) {return}
+					branch_node, branch_node_error := syntax.node(tree, branch_op)
+					if !testing.expect_value(t, branch_node_error, syntax.Error.None) {return}
+					testing.expect_value(t, messages[0].primary.start, branch_node.span.start)
+					testing.expect_value(t, messages[0].primary.end, branch_node.span.start)
+				}
 			}
 			if example.message == "A labelled 'break' cannot be used within a 'defer'" ||
 			   example.message == "A labelled 'continue' cannot be used within a 'defer'" {

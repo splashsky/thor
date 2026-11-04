@@ -14,6 +14,12 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	token, token_error := syntax.token(input.tree, node.tokens.start)
 	if token_error != .None || token.span != node.span {return .Invalid_Value}
+	if token.kind == .Kw_Fallthrough {
+		extra, extra_error := syntax.next_sibling(input.tree, operator)
+		if extra_error != .None {return .Invalid_Value}
+		if extra != 0 {return retained_uncovered_node(input, report)}
+		return retained_stmt_fallthrough(input, report, token)
+	}
 	if token.kind != .Kw_Break && token.kind != .Kw_Continue {return retained_uncovered_node(input, report)}
 	label, label_error := syntax.next_sibling(input.tree, operator)
 	if label_error != .None {return .Invalid_Value}
@@ -32,6 +38,65 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM010", severity = .Error,
 		primary = {token.span.file, token.span.start, token.span.start}, message = message,
+	})
+}
+
+@(private="package")
+retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, token: syntax.Token) -> Error {
+	if input.enclosing_procedure == 0 {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	result_count, result_error := proc_result_count(data.artifact, input.enclosing_procedure)
+	if result_error != .None {return result_error}
+	if result_count != 0 {return retained_uncovered_node(input, report)}
+	current := input.node
+	illegal := false
+	for {
+		node, node_error := syntax.node(input.tree, current)
+		if node_error != .None || node.parent == 0 {return retained_uncovered_node(input, report)}
+		parent, parent_error := syntax.node(input.tree, node.parent)
+		if parent_error != .None {return .Invalid_Value}
+		boundary := false
+		#partial switch parent.kind {
+		case .Block_Statement, .Case_Body:
+			for next, next_error := syntax.next_sibling(input.tree, current); next != 0; {
+				if next_error != .None {return .Invalid_Value}
+				sibling, sibling_error := syntax.node(input.tree, next)
+				if sibling_error != .None {return .Invalid_Value}
+				if sibling.kind != .Empty_Statement {illegal = true}
+				next, next_error = syntax.next_sibling(input.tree, next)
+			}
+			if parent.kind == .Case_Body {
+				clause, clause_error := syntax.node(input.tree, parent.parent)
+				if clause_error != .None || clause.kind != .Case_Clause {return .Invalid_Value}
+				body, body_error := syntax.node(input.tree, clause.parent)
+				if body_error != .None || body.kind != .Switch_Body {return .Invalid_Value}
+				switch_node, switch_error := syntax.node(input.tree, body.parent)
+				if switch_error != .None {return .Invalid_Value}
+				if switch_node.kind != .Switch_Statement {return retained_uncovered_node(input, report)}
+				if !illegal {return retained_uncovered_node(input, report)}
+				boundary = true
+			}
+		case .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .If_Statement,
+		     .Defer_Statement, .Do_Body:
+			illegal = true
+		case .Region:
+			owner, owner_error := syntax.node(input.tree, parent.parent)
+			if owner_error != .None || owner.kind != .Procedure_Expression || node.kind != .Block_Statement {
+				return retained_uncovered_node(input, report)
+			}
+		case .Procedure_Expression:
+			illegal = true
+			boundary = true
+		case:
+			return retained_uncovered_node(input, report)
+		}
+		if boundary {break}
+		current = node.parent
+	}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
+		message = "'fallthrough' statement in illegal position, expected at the end of a 'case' block",
 	})
 }
 

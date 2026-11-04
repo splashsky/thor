@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_illegal_fallthrough",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_illegal_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'fallthrough' statement in illegal position, expected at the end of a 'case' block"
+    },
+    {
       "id": "m3stmt_switch_duplicate_values",
       "category": "body_rejection",
       "path": "cases/m3stmt_switch_duplicate_values",

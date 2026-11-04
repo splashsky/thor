@@ -5350,7 +5350,11 @@ termination targets while retaining nested ordinary loop or switch targets;
 its header is outside that boundary. Labeled branches can still reach an
 associated enclosing target. A missing target reports the reference finding at the keyword point
 when a sink is supplied. Labeled branches, unresolved inline loops and type
-switch targets, and fallthrough remain uncovered. A checked break records its
+switch targets remain uncovered. In void procedures, a `fallthrough` proven to
+be outside a case or followed by a nonempty statement in its case/block chain,
+or nested under an ordinary conditional, loop, or defer, reports the illegal
+position finding at its keyword point. Valid positions, result-bearing
+procedures, type switches and unproven wrappers remain uncovered. A checked break records its
 reference termination target in the call-scoped flow collector when active;
 this may differ from its valid branch target across a defer, and does not
 publish lowering evidence.
