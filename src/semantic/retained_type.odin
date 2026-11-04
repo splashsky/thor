@@ -878,15 +878,17 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if fields_node_error != .None {return 0, .Invalid_Value}
 			nil_policy := Nil_Policy.Tagged
 			alignment: u64
+			align_argument: syntax.Node_ID
 			invalid_aggregate := false
 			if fields_node.kind == .Aggregate_Tag_List {
 				before := 0
 				if input.diagnostics != nil {before = input.diagnostics.message_count}
-				policy, align, tag_error := retained_union_tags(input, fields, report)
+				policy, align, argument, tag_error := retained_union_tags(input, fields, report)
 				if tag_error != .None {return 0, tag_error}
 				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
 				nil_policy = policy
 				alignment = align
+				align_argument = argument
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
 				if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
 				fields_node, fields_node_error = syntax.node(input.tree, fields)
@@ -907,6 +909,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if invalid_nil {
 					diagnostic_error := retained_union_no_nil_diagnostic(input, current, operator, true, report)
 					if diagnostic_error != .None {return 0, diagnostic_error}
+				}
+				if alignment != 0 {
+					diagnostic_error := retained_union_empty_alignment_diagnostic(input, align_argument, report)
+					if diagnostic_error != .None {return 0, diagnostic_error}
+					alignment = 0
+					invalid_aggregate = true
 				}
 				result, scope_error = retained_union_type(data.artifact, members, nil_policy, alignment, input.description, invalid_nil)
 				if scope_error == .Invalid_Value || scope_error == .Invalid_Kind || scope_error == .Invalid_Type {

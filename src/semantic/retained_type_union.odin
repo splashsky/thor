@@ -90,6 +90,19 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 }
 
 @(private="package", require_results)
+retained_union_empty_alignment_diagnostic :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = argument
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	part, part_error := syntax.node(input.tree, argument)
+	if part_error != .None {return .Invalid_Value}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM076", severity = .Error, primary = part.span,
+		message = "An empty union cannot have a custom alignment",
+	})
+}
+
+@(private="package", require_results)
 retained_union_no_nil_diagnostic :: proc(input: Retained_Check_Input, node, operator: syntax.Node_ID, empty: bool, report: ^Uncovered_Report) -> Error {
 	uncovered := input
 	uncovered.node = node

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_union_empty_alignment",
+      "category": "type_rejection",
+      "path": "cases/m3_union_empty_alignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "An empty union cannot have a custom alignment"
+    },
+    {
+      "id": "m3_union_empty_no_nil_alignment",
+      "category": "type_rejection",
+      "path": "cases/m3_union_empty_no_nil_alignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "An empty union cannot have a custom alignment"
+    },
+    {
       "id": "m3_aggregate_align_too_large",
       "category": "type_rejection",
       "path": "cases/m3_aggregate_align_too_large",

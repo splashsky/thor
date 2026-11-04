@@ -1,10 +1,84 @@
 package semantic
 
 import "../diagnostic"
+import "../literal"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
+
+@(test)
+retained_empty_no_nil_union_rejects_alignment :: proc(t: ^testing.T) {
+	text := "union #no_nil #align(4) {}"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Union, span = {1, 0, 5}},
+		{kind = .Hash, span = {1, 6, 7}},
+		{kind = .Identifier, span = {1, 7, 13}},
+		{kind = .Hash, span = {1, 14, 15}},
+		{kind = .Identifier, span = {1, 15, 20}},
+		{kind = .Open_Paren, span = {1, 20, 21}},
+		{kind = .Integer, span = {1, 21, 22}},
+		{kind = .Close_Paren, span = {1, 22, 23}},
+		{kind = .Open_Brace, span = {1, 24, 25}},
+		{kind = .Close_Brace, span = {1, 25, 26}},
+		{kind = .EOF, span = {1, 26, 26}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 26}, tokens = {0, 11}},
+		{kind = .Union_Type, parent = 1, span = {1, 0, 26}, tokens = {0, 10}},
+		{kind = .Operator, parent = 2, span = {1, 0, 5}, tokens = {0, 1}},
+		{kind = .Aggregate_Tag_List, parent = 2, span = {1, 6, 23}, tokens = {1, 8}},
+		{kind = .Aggregate_Tag, parent = 4, span = {1, 6, 13}, tokens = {1, 3}},
+		{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {1, 2}},
+		{kind = .Name, parent = 5, span = {1, 7, 13}, tokens = {2, 3}},
+		{kind = .Aggregate_Tag, parent = 4, span = {1, 14, 23}, tokens = {3, 8}},
+		{kind = .Operator, parent = 8, span = {1, 14, 15}, tokens = {3, 4}},
+		{kind = .Name, parent = 8, span = {1, 15, 20}, tokens = {4, 5}},
+		{kind = .Parenthesized_Expression, parent = 8, span = {1, 20, 23}, tokens = {5, 8}},
+		{kind = .Literal_Expression, parent = 11, span = {1, 21, 22}, tokens = {6, 7}},
+		{kind = .Field_List, parent = 2, span = {1, 24, 26}, tokens = {8, 10}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	digits := [?]u8{4}
+	number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+		number_reader = {user_data = &number, decode = retained_literal_test_operand_number},
+	}
+	report: Uncovered_Report
+	_, no_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [160]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, resolved)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.retained_union_align, u64(0))
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5})
+		testing.expect_value(t, messages[0].message, "A union with #no_nil must have at least 2 variants")
+		testing.expect_value(t, messages[1].primary, source.Span{1, 20, 23})
+		testing.expect_value(t, messages[1].message, "An empty union cannot have a custom alignment")
+	}
+}
 
 @(test)
 retained_union_no_nil_requires_two_variants :: proc(t: ^testing.T) {
