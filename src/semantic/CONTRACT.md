@@ -2872,6 +2872,10 @@ from their written declaration or type expression.
 Positional slice composites with the same supported element types use the same element
 checks and produce a runtime slice operand when any element is nonconstant;
 empty and wholly constant slices remain uncovered.
+Proven enum-based bit-set composites similarly check positional values against
+their enum element type, including implicit selectors, and produce a runtime
+value only when an element is nonconstant. Range-based sets, keyed elements,
+constant-only literals and failed conversions remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 

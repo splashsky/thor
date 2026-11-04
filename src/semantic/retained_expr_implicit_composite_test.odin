@@ -5,13 +5,14 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_implicit_composite.
+// Reference: m3expr_implicit_composite and m3expr_implicit_bit_set_elements.
 @(test)
 retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 	for example in ([?]struct {kind: int, complete, constant: bool}{
 		{0, true, false}, {1, true, false}, {2, true, false}, {3, true, false},
 		{0, false, false}, {1, false, false}, {2, false, false}, {3, false, false},
 		{0, true, true}, {1, true, true}, {2, true, true}, {3, true, true},
+		{4, true, false}, {4, true, true},
 	}) {
 		keyed := example.kind == 1
 		spelling := "{e=.A,n=x}" if keyed else "{.A,x}"
@@ -89,8 +90,10 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 			second_type = integer
 		} else if example.kind == 2 {
 			hint, _ = artifact_array(artifact, named, 2)
-		} else {
+		} else if example.kind == 3 {
 			hint, _ = artifact_slice(artifact, named)
+		} else {
+			hint, _ = retained_enum_bit_set(artifact, named, 0, description, context.allocator)
 		}
 		data := (^Retained_Checker_Data)(checker)
 		value := Retained_Operand{mode = .Variable, type = second_type}

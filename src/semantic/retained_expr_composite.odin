@@ -96,8 +96,15 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}
 	is_array := info.kind == .Array
-	if !is_array && info.kind != .Slice || is_array && info.count == 0 {
+	is_enum_set := info.kind == .Bit_Set && info.retained_bit_set && !info.retained_bit_set_range
+	if !is_array && info.kind != .Slice && !is_enum_set || is_array && info.count == 0 {
 		return retained_expr_uncovered(input, report)
+	}
+	if is_enum_set {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
 	}
 	supported, support_error := retained_composite_type_supported(data.artifact, info.elem_a)
 	if support_error != .None {return {}, support_error}
