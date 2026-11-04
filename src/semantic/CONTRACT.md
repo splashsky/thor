@@ -5789,7 +5789,11 @@ single-parameter positional call with an untyped Boolean constant reports the
 ordinary reference conversion error at the argument. Other nonconstant or
 mismatched values remain uncovered. `where` evaluation binds
 integer value arguments as constants and renders their type and exact value in
-false-condition definitions. Positional or named calls may omit a
+false-condition definitions. Repeated failures at the same procedure condition
+append each condition, definition list, and caller location to the existing
+finding in call order, without consuming another error budget slot. If the
+diagnostic sink lacks space for the combined notes, the existing finding is
+unchanged and the call returns `.Exhausted`. Positional or named calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;
 signature preparation checks that default after earlier arguments establish
 the necessary bindings. Other omitted generic defaults remain uncovered.

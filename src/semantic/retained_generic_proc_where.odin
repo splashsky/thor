@@ -19,8 +19,11 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	if input.diagnostics.message_count < 0 || input.diagnostics.message_count > len(input.diagnostics.messages) {
 		return .Invalid_Value
 	}
-	for previous in input.diagnostics.messages[:input.diagnostics.message_count] {
-		if previous.code == "SEM060" && previous.primary == node.span {return retained_uncovered_node(input, report)}
+	previous_index := -1
+	for previous, index in input.diagnostics.messages[:input.diagnostics.message_count] {
+		if previous.code != "SEM060" || previous.primary != node.span {continue}
+		if previous_index >= 0 {return retained_uncovered_node(input, report)}
+		previous_index = index
 	}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
@@ -111,6 +114,37 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	n += copy(location[n:], suffix)
 	notes[count] = string(location[:n])
 	count += 1
+	if previous_index >= 0 {
+		sink := input.diagnostics
+		previous := &sink.messages[previous_index]
+		if previous.message != string(message) {return retained_uncovered_node(input, report)}
+		if sink.note_count < 0 || sink.note_count > len(sink.notes) ||
+		   sink.text_count < 0 || sink.text_count > len(sink.text) {return .Invalid_Value}
+		if len(previous.notes) > max(int) - count - 1 ||
+		   len(previous.notes) + count + 1 > len(sink.notes) - sink.note_count {return .Exhausted}
+		condition_note := make([]u8, length + 1, scratch)
+		if condition_note == nil {return .Allocation_Failed}
+		condition_note[0] = '\t'
+		copy(condition_note[1:], spelling[:length])
+		remaining := len(sink.text) - sink.text_count
+		if !retained_diagnostic_fits(&remaining, string(condition_note)) {return .Exhausted}
+		for note in notes[:count] {
+			if !retained_diagnostic_fits(&remaining, note) {return .Exhausted}
+		}
+		start := sink.note_count
+		for note in previous.notes {
+			sink.notes[sink.note_count] = note
+			sink.note_count += 1
+		}
+		sink.notes[sink.note_count] = retained_diagnostic_copy(sink, string(condition_note))
+		sink.note_count += 1
+		for note in notes[:count] {
+			sink.notes[sink.note_count] = retained_diagnostic_copy(sink, note)
+			sink.note_count += 1
+		}
+		previous.notes = sink.notes[start:sink.note_count]
+		return .None
+	}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM060", severity = .Error, primary = node.span,
 		message = string(message), notes = notes[:count],

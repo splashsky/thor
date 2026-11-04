@@ -464,7 +464,7 @@ retained_generic_private_where_evaluates_bindings :: proc(t: ^testing.T) {
 		{"N", {1, 1, 2}, .Count, 0, 2, {}}, {"T", {1, 4, 5}, .Type, integer, 0, {}},
 	}
 	messages: [2]diagnostic.Message
-	notes: [8]string
+	notes: [32]string
 	storage: [1024]u8
 	sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
 	input := retained_generic_syntax_test_input(fixture)
@@ -488,6 +488,24 @@ retained_generic_private_where_evaluates_bindings :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].notes[3], "\t\tT :: i32;")
 			testing.expect_value(t, messages[0].notes[4], "input.odin(1:1) at caller location")
 		}
+	}
+	bindings[0].count = 4
+	before_notes, before_text := sink.note_count, sink.text_count
+	sink.notes = notes[:before_notes]
+	_, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, {1, 3, 4}, &report)
+	testing.expect_value(t, error, Error.Exhausted)
+	testing.expect_value(t, sink.note_count, before_notes)
+	testing.expect_value(t, sink.text_count, before_text)
+	testing.expect_value(t, len(messages[0].notes), 5)
+	sink.notes = notes[:]
+	valid, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, {1, 3, 4}, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, !valid)
+	if testing.expect_value(t, sink.message_count, 1) && testing.expect_value(t, len(messages[0].notes), 11) {
+		testing.expect_value(t, messages[0].notes[5], "\tN < 3")
+		testing.expect_value(t, messages[0].notes[8], "\t\tN :: 4;")
+		testing.expect_value(t, messages[0].notes[9], "\t\tT :: i32;")
+		testing.expect_value(t, messages[0].notes[10], "input.odin(1:4) at caller location")
 	}
 	input.diagnostics = nil
 	_, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
