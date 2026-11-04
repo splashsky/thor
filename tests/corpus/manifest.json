@@ -1,6 +1,65 @@
 {
   "cases": [
     {
+      "id": "m3generics_type_equality",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_type_equality",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_type_equality_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_type_equality_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_call_where_false",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_where_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false:"
+    },
+    {
+      "id": "m3generics_call_where_false_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_where_false_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false:"
+    },
+    {
+      "id": "m3generics_call_instance",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_call_instance",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_call_instance_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_call_instance_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_call_instance_diagnostic",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_instance_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'int' in return statement"
+    },
+    {
       "id": "m3generics_body_count",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_body_count",

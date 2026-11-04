@@ -86,6 +86,28 @@ retained_spread_call_argument :: proc(input: Retained_Check_Input, id: syntax.No
 
 @(private="package")
 retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	instance: Retained_Generic_Call
+	defer if instance.binding_storage != nil {delete(instance.binding_storage, input.scratch)}
+	defer if instance.values != nil {delete(instance.values, input.scratch)}
+	start := 0
+	if input.diagnostics != nil {start = input.diagnostics.message_count}
+	result, error := retained_expr_call_inner(input, report, &instance)
+	if error != .None || instance.owner == 0 || !retained_call_diagnostics_clean(input, start) {
+		return result, error
+	}
+	valid, finish_error := retained_generic_call_finish(input, &instance, report)
+	if finish_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+	if finish_error != .None {return {}, finish_error}
+	if !valid {
+		node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return {}, .Invalid_Value}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	return result, .None
+}
+
+@(private="package")
+retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, instance: ^Retained_Generic_Call) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	diagnostic_start := 0
@@ -154,8 +176,13 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	callee_input := input
 	callee_input.node = callee_id
 	callee_input.expected_type = 0
-	callee, check_error := check_retained_expression(callee_input, report)
+	callee, generic, check_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance)
+	if check_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if check_error != .None {return {}, check_error}
+	if !generic {
+		callee, check_error = check_retained_expression(callee_input, report)
+		if check_error != .None {return {}, check_error}
+	}
 	if callee.mode == .Generic_Record {
 		record, recognized, record_error := retained_generic_record_call(input, report, callee, callee_id, args_id)
 		if record_error != .None || recognized {return record, record_error}

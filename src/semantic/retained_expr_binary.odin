@@ -185,6 +185,24 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if left.mode == .Invalid || right.mode == .Invalid {
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	if left.mode == .Type && right.mode == .Type && is_comparison &&
+	   (comparison == .Equal || comparison == .Not_Equal) {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, left.type, &path, 0) ||
+		   !retained_type_proven(artifact, right.type, &path, 0) {
+			return retained_expr_uncovered(input, report)
+		}
+		equal, equal_error := types_equal(data.artifact, left.type, right.type)
+		if equal_error != .None {return {}, equal_error}
+		result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+		if type_error != .None {return {}, type_error}
+		value := equal if comparison == .Equal else !equal
+		exact, exact_error := retained_store_exact(data, 0, exact_bool(value))
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = result_type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group || left.mode == .Generic_Record ||
 	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group || right.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)

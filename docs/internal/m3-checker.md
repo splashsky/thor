@@ -1861,6 +1861,20 @@ passed.
 
 ## Generics
 
+ Direct calls to registered polymorphic procedures infer type arguments in a
+ fork, construct and check a concrete signature, evaluate the instance's
+ `where` conditions, and check its body once per template and binding key
+ (`m3generics_call_instance`, `m3generics_call_instance_diagnostic`, and
+ `m3generics_call_where_false`). Type comparisons in constraints fold using
+ proven type identity (`m3generics_type_equality`).
+ Deferred whole-program diagnostic ordering and package-scope completeness
+ remain separate proof obligations.
+ The seven group cases that mismatched in the earlier production comparison
+ all stop at `Foreign_Block_Declaration` in the retained-program probe, before
+ group dispatch (`build\generics-group-harness`). The focused group tests
+ separately exercise the three wrapped diagnostic forms, overflow selection,
+ and constructed `#any_int` signatures; they do not prove source `#any_int`
+ declaration preparation.
  Empty calls that match no proven scalar group member produce the reference
  candidate list using authenticated declaration locations
  (`m3generics_group_no_arguments` and its wrapped form).
