@@ -503,7 +503,7 @@ graph_retained_opaque_assembly_is_uncovered :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_census_metadata :: proc(description: target.Description, flags: ^[10]semantic.Retained_Universe_Flag_Value) -> semantic.Retained_Universe_Metadata {
+graph_retained_census_metadata :: proc(description: target.Description, flags: ^[10]semantic.Retained_Universe_Flag_Value, policy := semantic.Retained_Universe_Metadata{}) -> semantic.Retained_Universe_Metadata {
 	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
 		!(description.operating_system == "darwin" && description.architecture == "amd64")
 	flags^ = {
@@ -513,11 +513,21 @@ graph_retained_census_metadata :: proc(description: target.Description, flags: ^
 	}
 	subsystem := semantic.Retained_Windows_Subsystem.Unknown
 	if description.operating_system == "windows" {subsystem = .Console}
-	return {
+	metadata := semantic.Retained_Universe_Metadata{
 		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
 		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
 		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
 	}
+	for selected in policy.flags {
+		for &flag in flags {
+			if flag.flag == selected.flag {flag.value = selected.value; break}
+		}
+	}
+	if len(policy.flags) != 0 {
+		metadata.nil_allocator_known, metadata.nil_allocator = policy.nil_allocator_known, policy.nil_allocator
+		metadata.panic_allocator_known, metadata.panic_allocator = policy.panic_allocator_known, policy.panic_allocator
+	}
+	return metadata
 }
 
 @(private="package", require_results)
@@ -1207,7 +1217,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
-	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-asm" {
+	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1236,6 +1246,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-metadata/a.odin":
 		text = "package p\nwhen ODIN_VENDOR == \"selected\" { A :: 1 } else { A :: Missing }\nwhen (ODIN_COMPILE_TIMESTAMP == 123) { B :: 2 } else { B :: Missing }\n"
 	case "/retained-metadata/b.odin":
+		text = "package p\n"
+	case "/retained-policy/a.odin":
+		text = "package p\nimport i \"base:intrinsics\"\nwhen ODIN_DEBUG { A :: 1 } else { A :: Missing }\nwhen ODIN_DEFAULT_TO_NIL_ALLOCATOR { B :: 1 } else { B :: Missing }\nwhen !ODIN_DEFAULT_TO_PANIC_ALLOCATOR { C :: 1 } else { C :: Missing }\nwhen __ODIN_LLVM_F16_SUPPORTED { D :: 1 } else { D :: Missing }\nE :: i.Fast_Math_Flag\n"
+	case "/retained-policy/b.odin":
 		text = "package p\n"
 	case "/retained-unknown/a.odin":
 		text = "package p\nwhen Unknown { Selected :: 2 } else { Ignored :: 3 }\n"
@@ -1679,6 +1693,52 @@ graph_retained_uses_injected_universe_metadata :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_universe_policy_enabled, m3decl_allocator_nil, m3decl_universe_f16 and m3decl_intrinsics_fast_math.
+@(test)
+graph_retained_census_composes_selected_policy :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-policy", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && graph.finding_count == 0) {return}
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	bits: [vet_end + 15]u8
+	for &value in bits {value = '0'}
+	bits[vet_end + 8], bits[vet_end + 13] = '1', '1'
+	policy_flags: [5]semantic.Retained_Universe_Flag_Value
+	_, _, policy, ok := graph_retained_options(string(bits[:]), &policy_flags)
+	if !testing.expect(t, ok) {return}
+	flags: [10]semantic.Retained_Universe_Flag_Value
+	metadata := graph_retained_census_metadata(default_check_description(), &flags, policy)
+	for mode in 0..<3 {
+		messages: [8]diagnostic.Message
+		text: [4096]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		report: semantic.Uncovered_Report
+		empty := semantic.Retained_Universe_Metadata{}
+		supplied := &metadata
+		if mode == 0 {supplied = &empty}
+		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, nil, false, supplied, mode == 2)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		switch mode {
+		case 0:
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.When)
+		case 1:
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.whens, 4)
+		case 2:
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.whens, 4)
+			testing.expect_value(t, result.resolved, 5)
+			testing.expect_value(t, sink.message_count, 0)
+		}
+	}
+}
+
 @(test)
 graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
@@ -2005,16 +2065,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
 		census_flags: [10]semantic.Retained_Universe_Flag_Value
-		census_metadata := graph_retained_census_metadata(description, &census_flags)
-		for selected in metadata.flags {
-			for &flag in census_flags {
-				if flag.flag == selected.flag {flag.value = selected.value; break}
-			}
-		}
-		if len(metadata.flags) != 0 {
-			census_metadata.nil_allocator_known, census_metadata.nil_allocator = metadata.nil_allocator_known, metadata.nil_allocator
-			census_metadata.panic_allocator_known, census_metadata.panic_allocator = metadata.panic_allocator_known, metadata.panic_allocator
-		}
+		census_metadata := graph_retained_census_metadata(description, &census_flags, metadata)
 		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true)
 		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
