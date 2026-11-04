@@ -684,6 +684,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_scalar_selector_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_scalar_selector_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'value' of type 'int' has no field 'foo'",
+      "diagnostic_position": {"offset": 48, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_import_value",
       "category": "expression_rejection",
       "path": "cases/m3expr_import_value",
@@ -931,6 +942,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_call_missing_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_call_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Parameter 'value' of type 'int' is missing in procedure call",
+      "diagnostic_position": {"offset": 82, "line": 4, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_simd_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_simd_selector",
@@ -969,6 +991,14 @@
       "id": "m3expr_procedure_signature",
       "category": "expressions",
       "path": "cases/m3expr_procedure_signature",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_procedure_signature_wrapped",
+      "category": "expressions",
+      "path": "cases/m3expr_procedure_signature_wrapped",
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
