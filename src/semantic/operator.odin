@@ -2567,8 +2567,8 @@ group_default_text :: proc(data: ^Artifact_Data, param: Symbol_ID) -> (string, b
 // pointers, multi-pointers, and maps recursively, unions as
 // brace lists in symbol order, and nominal types by their first
 // type-name in symbol order, with aliases resolved through identity.
-// Anything else fails, as do unreadable storage, overfull
-// unions, and nesting past the depth guard. Scratch-owned,
+// Anything else fails, as do unreadable storage and nesting
+// past the depth guard. Scratch-owned,
 // living as long as the caller's diagnostics.
 @(require_results)
 render_member_type :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
@@ -3005,45 +3005,50 @@ render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allo
 }
 
 // Renders one union type as a brace list in symbol order:
-// `union {A, B}`. Overfull variant lists and missing or
-// unrenderable variants fail closed.
+// `union {A, B}`. Missing or unrenderable variants fail closed.
 @(private="package", require_results)
 render_member_union :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
 	}
-	variants: [32]string
 	count := 0
 	for symbol in data.symbols {
-		if symbol.scope != info.members {
-			continue
-		}
-		if count >= len(variants) || symbol.type == 0 {
-			return "", false
-		}
+		if symbol.scope != info.members {continue}
+		if symbol.type == 0 {return "", false}
+		count += 1
+	}
+	variants := make([]string, count, scratch)
+	if count != 0 && variants == nil {return "", false}
+	index := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.members {continue}
 		spelling, spelling_ok := render_member_depth(artifact, symbol.type, description, scratch, depth + 1)
 		if !spelling_ok {
 			return "", false
 		}
-		variants[count] = spelling
-		count += 1
+		variants[index] = spelling
+		index += 1
 	}
 	policy := ""
 	if info.retained_union {
 		if info.retained_union_nil == .No_Nil {policy = " #no_nil"}
 		if info.retained_union_nil == .Shared_Nil {policy = " #shared_nil"}
 	}
-	need := len("union {") + len("}") + len(policy)
+	need := len("union {}") + len(policy)
 	align_digits: [24]u8
 	align_text := ""
 	if info.retained_union && info.retained_union_align != 0 {
 		align_text = render_u64(info.retained_union_align, align_digits[:])
 		if align_text == "" {return "", false}
+		if need > max(int) - len(" #align ") ||
+		   len(align_text) > max(int) - need - len(" #align ") {return "", false}
 		need += len(" #align ") + len(align_text)
 	}
-	for i in 0..<count {
-		need += len(variants[i]) + 2
+	for spelling, i in variants {
+		separator := 2 if i > 0 else 0
+		if need > max(int) - separator || len(spelling) > max(int) - need - separator {return "", false}
+		need += separator + len(spelling)
 	}
 	out := make([]u8, need, scratch)
 	if out == nil {
