@@ -249,6 +249,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, 2}}\n", "Expected 1 return values, got 2", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> (x: proc(), y: proc()) {return 1, 2, 3}}\n", "Expected 2 return values, got 3", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> (x: proc(), y: proc(), z: proc()) {return 1, 2}}\n", "Expected 3 return values, got 2", 1, .None},
+		{"package p\nf :: proc(x: $T) -> (T, T) {_ = x; return 1}\n", "Expected 2 return values, got 1 (untyped integer)", 1, .None},
+		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {return x}\n", "Expected 2 return values, got 1 (int)", 1, .None},
+		{"package p\nf :: proc(x: $T) -> (a: T, b: T) {_ = x; return}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, missing}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
@@ -479,6 +482,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		   example.text == "package p\nf :: proc(x: $T) where T == int {_ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (T, T) {_ = x; return 1}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> (a: T, b: T) {_ = x; return}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {#reverse for value in \"a\" {_, _ = value, x}}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {#partial switch x {case: return x}}\n" ||
 		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b := pair(); _ = a; _ = b; _ = x}\n" ||
@@ -547,23 +553,27 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 						testing.expect_value(t, message.labels[0].span.start, u64(43))
 						testing.expect_value(t, message.labels[0].span.end, u64(44))
 					}
-					if example.message == "No return values expected" ||
-					   example.message == "Expected 1 return values, got 2" ||
-					   example.message == "Expected 2 return values, got 3" ||
-					   example.message == "Expected 3 return values, got 2" {
-						start, end: u64
-						switch example.message {
-						case "No return values expected": start, end = 33, 34
-						case "Expected 1 return values, got 2": start, end = 48, 59
-						case "Expected 2 return values, got 3": start, end = 64, 78
-						case "Expected 3 return values, got 2": start, end = 75, 86
-						}
-						testing.expect_value(t, messages[0].primary.start, start)
-						testing.expect_value(t, messages[0].primary.end, end)
-					}
 				}
 				testing.expect_value(t, messages[0].primary.start, u64(54))
 				testing.expect_value(t, messages[1].primary.start, u64(63))
+			}
+			if example.message == "No return values expected" ||
+			   example.message == "Expected 1 return values, got 2" ||
+			   example.message == "Expected 2 return values, got 3" ||
+			   example.message == "Expected 3 return values, got 2" ||
+			   example.message == "Expected 2 return values, got 1 (untyped integer)" ||
+			   example.message == "Expected 2 return values, got 1 (int)" {
+				start, end: u64
+				switch example.message {
+				case "No return values expected": start, end = 33, 34
+				case "Expected 1 return values, got 2": start, end = 48, 59
+				case "Expected 2 return values, got 3": start, end = 64, 78
+				case "Expected 3 return values, got 2": start, end = 75, 86
+				case "Expected 2 return values, got 1 (untyped integer)": start, end = 45, 53
+				case "Expected 2 return values, got 1 (int)": start, end = 44, 52
+				}
+				testing.expect_value(t, messages[0].primary.start, start)
+				testing.expect_value(t, messages[0].primary.end, end)
 			}
 			if example.message == "'fallthrough' statement in illegal position, expected at the end of a 'case' block" {
 				for node, i in nodes {

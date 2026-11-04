@@ -5588,8 +5588,10 @@ the count diagnostic covers the return statement; void signatures instead
 diagnose at the first expression. Lists containing diagnostics, tuple or
 optional values, or other unproven operands remain uncovered. A single call
 can supply a result tuple when its arity and each element type exactly match
-the signature. Other call results, optional values and other nonempty arity
-mismatches report uncovered. Block traversal checks returns in nested blocks
+the signature. A single basic scalar in a multiple-result signature reports
+the expected count, actual count and exact basic type at the return statement.
+Unrenderable scalar types, other call results, optional values and other
+nonempty arity mismatches report uncovered. Block traversal checks returns in nested blocks
 and reports statements after a direct return as described above; procedure
 completion is checked by the body entry.
 

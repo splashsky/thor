@@ -122,10 +122,40 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 	nested.node, nested.expected_type = expression, first_type
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
-	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
+	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
+		return retained_uncovered_node(nested, report)
+	}
 	actual_count, actual_error := tuple_count(data.artifact, operand.type)
-	if actual_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+	if actual_error == .Invalid_Kind {
+		if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+		basic, basic_error := retained_basic_info(data.artifact, operand.type)
+		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if basic_error != .None {return basic_error}
+		if basic.untyped == .Uninit {return retained_uncovered_node(nested, report)}
+		spelling := retained_basic_spelling(basic)
+		if spelling == "" {return retained_uncovered_node(nested, report)}
+		statement, statement_error := syntax.node(input.tree, input.node)
+		if statement_error != .None {return .Invalid_Value}
+		digits: [20]u8
+		at := len(digits)
+		count := result_count
+		for count > 0 {
+			at -= 1
+			digits[at] = u8('0') + u8(count % 10)
+			count /= 10
+		}
+		message: [128]u8
+		size := copy(message[:], "Expected ")
+		size += copy(message[size:], digits[at:])
+		size += copy(message[size:], " return values, got 1 (")
+		size += copy(message[size:], spelling)
+		size += copy(message[size:], ")")
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = statement.span, message = string(message[:size]),
+		})
+	}
 	if actual_error != .None {return actual_error}
+	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
 	if actual_count != expected_count {return retained_uncovered_node(input, report)}
 	for i in 0..<expected_count {
 		actual, element_error := tuple_element(data.artifact, operand.type, i)
