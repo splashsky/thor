@@ -104,6 +104,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 			}
 			input.diagnostics = nil
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+			if example.text == "package p\nmain :: proc() {1}\n" {
+				empty_sink: semantic.Retained_Diagnostic_Sink
+				input.diagnostics = &empty_sink
+				testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Exhausted)
+			}
 		}
 		if example.text == ordered_source && testing.expect_value(t, sink.message_count, 2) {
 			testing.expect_value(t, messages[0].message, "Expression is not used: '1'")
