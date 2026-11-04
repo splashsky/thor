@@ -2679,6 +2679,9 @@ or nil-comparable failure status, including a two-result value or map index, usi
 type as the fallback hint and producing a value of that type. Supported
 fallbacks pass the retained assignment proof, including nilability, exact
 constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
+Conversions boxing a fallback in `any` remain uncovered when a retention
+owner or no-RTTI policy is present; their type-information dependencies and
+policy are not represented by this check.
 Uninitialized fallback values and calls in the fallback remain uncovered;
 associated deferred procedures are not represented.
 Other tuple arities, optional values, unproved status types, diverging fallbacks,

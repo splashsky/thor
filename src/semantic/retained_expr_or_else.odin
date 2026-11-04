@@ -76,5 +76,23 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if assign_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if assign_error != .None {return {}, assign_error}
 	if !assignable {return retained_expr_uncovered(input, report)}
+	if (input.retention_owner != 0 || input.options.no_rtti) &&
+	   !(basic_error == .None && basic.untyped == .Nil) {
+		target_type := result_type
+		for {
+			equal, equal_error := types_equal(data.artifact, fallback.type, target_type)
+			if equal_error != .None {return {}, equal_error}
+			if equal {break}
+			underlying, underlying_error := retained_underlying_type(data.artifact, target_type)
+			if underlying_error != .None {return {}, underlying_error}
+			info, info_error := type_info(data.artifact, underlying)
+			if info_error != .None {return {}, info_error}
+			if info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any {
+				return retained_expr_uncovered(input, report)
+			}
+			if info.kind != .Array && info.kind != .Matrix {break}
+			target_type = info.elem_a
+		}
+	}
 	return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }

@@ -28,6 +28,11 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 		{true, false, true, false, false, false, 0, 9},
 		{true, false, true, false, false, true, 0, 10},
 		{true, false, false, false, false, false, 0, 11},
+		{true, false, true, false, false, false, 0, 12},
+		{true, false, false, false, false, true, 0, 13},
+		{true, false, true, false, false, false, 0, 14},
+		{true, false, true, false, false, false, 0, 15},
+		{true, false, false, false, false, true, 0, 16},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -111,8 +116,13 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			result_type, _ = artifact_array(f.artifact, integer, 3)
 		} else if example.assignment == 7 {
 			result_type, _ = retained_typed_basic(f.artifact, .U8)
-		} else if example.assignment == 10 {
+		} else if example.assignment == 10 || example.assignment == 12 || example.assignment == 13 ||
+		          example.assignment == 15 || example.assignment == 16 {
 			result_type, _ = retained_typed_basic(f.artifact, .Any)
+			if example.assignment == 13 || example.assignment == 16 {fallback_type = result_type}
+		} else if example.assignment == 14 {
+			any_type, _ := retained_typed_basic(f.artifact, .Any)
+			result_type, _ = artifact_array(f.artifact, any_type, 3)
 		}
 		if example.assignment == 4 || example.assignment == 6 {fallback_type, _ = retained_untyped_basic(f.artifact, .Nil)}
 		if example.assignment == 11 {fallback_type, _ = retained_untyped_basic(f.artifact, .Uninit)}
@@ -146,7 +156,8 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 		if example.fallback_constant {
 			untyped, _ := retained_untyped_basic(f.artifact, .Integer)
 			exact, _ := retained_store_exact(data, 0, exact_test_int("256" if example.assignment == 7 else "7"))
-			if example.assignment == 8 || example.assignment == 9 || example.assignment == 10 {
+			if example.assignment == 8 || example.assignment == 9 || example.assignment == 10 ||
+			   example.assignment == 12 || example.assignment == 14 || example.assignment == 15 {
 				untyped, _ = retained_untyped_basic(f.artifact, .Bool)
 				exact, _ = retained_store_exact(data, 0, exact_bool(false))
 			}
@@ -155,6 +166,10 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = fallback_type})
 		}
 		input := retained_builtin_test_input(&f)
+		if example.assignment >= 12 && example.assignment <= 14 {
+			input.retention_owner, _ = artifact_symbol(f.artifact, "owner", f.scope, .Procedure, 0, false, {})
+		}
+		if example.assignment == 15 || example.assignment == 16 {input.options.no_rtti = true}
 		report: Uncovered_Report
 		value, error := check_retained_expression(input, &report)
 		if example.covered {
