@@ -5682,6 +5682,9 @@ A single basic scalar in a multiple-result signature reports
 the expected count, actual count and exact basic type at the return statement.
 A proven package- or file-defined nominal scalar likewise uses its defining
 name; generic instances, local or unproved nominal names remain uncovered.
+Arrays, slices, dynamic arrays, ordinary and multi-pointers and maps with
+represented basic leaves use the structural type spelling; nested nominal
+leaves remain uncovered rather than guessing their spelling.
 When a single returned call supplies a represented tuple with an incorrect
 arity, including for a single-result procedure, the count is the tuple's
 element count and the diagnostic covers the return statement.

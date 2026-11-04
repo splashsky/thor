@@ -167,29 +167,34 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 			if identity_error != .None {return identity_error}
 			info, info_error := type_info(data.artifact, identity)
 			if info_error != .None {return info_error}
-			if info.kind != .Distinct && info.kind != .Struct && info.kind != .Enum && info.kind != .Union {
-				return retained_uncovered_node(nested, report)
-			}
-			_, instance_error := retained_generic_instance_state(data.artifact, identity)
-			if instance_error == .None {return retained_uncovered_node(nested, report)}
-			if instance_error != .Unresolved {return instance_error}
 			path: [65]Type_ID
 			if !retained_type_proven((^Artifact_Data)(data.artifact), identity, &path, 0) {
 				return retained_uncovered_node(nested, report)
 			}
-			nominal, rendered := render_member_nominal(data.artifact, identity, scratch)
-			if !rendered {return retained_uncovered_node(nested, report)}
-			named := false
-			artifact := (^Artifact_Data)(data.artifact)
-			for symbol in artifact.symbols {
-				if symbol.kind != .Type_Name || symbol.type != identity || symbol.alias ||
-				   symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) ||
-				   member_name(artifact, symbol) != nominal {continue}
-				scope := artifact.scopes[int(symbol.scope) - 1]
-				if scope.kind == .Package || scope.kind == .File {named = true; break}
+			if info.kind == .Distinct || info.kind == .Struct || info.kind == .Enum || info.kind == .Union {
+				_, instance_error := retained_generic_instance_state(data.artifact, identity)
+				if instance_error == .None {return retained_uncovered_node(nested, report)}
+				if instance_error != .Unresolved {return instance_error}
+				nominal, rendered := render_member_nominal(data.artifact, identity, scratch)
+				if !rendered {return retained_uncovered_node(nested, report)}
+				named := false
+				artifact := (^Artifact_Data)(data.artifact)
+				for symbol in artifact.symbols {
+					if symbol.kind != .Type_Name || symbol.type != identity || symbol.alias ||
+					   symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) ||
+					   member_name(artifact, symbol) != nominal {continue}
+					scope := artifact.scopes[int(symbol.scope) - 1]
+					if scope.kind == .Package || scope.kind == .File {named = true; break}
+				}
+				if !named {return retained_uncovered_node(nested, report)}
+				spelling = nominal
+			} else if retained_return_structural_type(data.artifact, identity, 0) {
+				structural, rendered := render_member_type(data.artifact, identity, input.description, scratch)
+				if !rendered {return retained_uncovered_node(nested, report)}
+				spelling = structural
+			} else {
+				return retained_uncovered_node(nested, report)
 			}
-			if !named {return retained_uncovered_node(nested, report)}
-			spelling = nominal
 		} else {
 			if basic_error != .None {return basic_error}
 			if basic.untyped == .Uninit {return retained_uncovered_node(nested, report)}
@@ -241,6 +246,27 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 		if assignment_error != .None {return assignment_error}
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_return_structural_type :: proc(artifact: Artifact, id: Type_ID, depth: int) -> bool {
+	if depth >= 32 {return false}
+	identity, identity_error := type_identity(artifact, id)
+	if identity_error != .None {return false}
+	info, info_error := type_info(artifact, identity)
+	if info_error != .None {return false}
+	#partial switch info.kind {
+	case .Basic:
+		return info.basic.untyped == .Invalid && info.basic.typed != .Invalid
+	case .Boolean, .Integer, .Float, .String, .CString, .Raw_Pointer, .Any, .Typeid:
+		return retained_legacy_basic(info) != .Invalid
+	case .Array, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array, .Pointer, .Multi_Pointer:
+		return retained_return_structural_type(artifact, info.elem_a, depth + 1)
+	case .Map:
+		return retained_return_structural_type(artifact, info.elem_a, depth + 1) &&
+		       retained_return_structural_type(artifact, info.elem_b, depth + 1)
+	}
+	return false
 }
 
 @(private="package")
