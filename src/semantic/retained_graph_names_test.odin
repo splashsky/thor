@@ -1,5 +1,7 @@
 package semantic
 
+import "../diagnostic"
+import "../source"
 import "core:testing"
 
 @(private="package")
@@ -58,6 +60,46 @@ retained_names_initial_index_matches_full_validation :: proc(t: ^testing.T) {
 		retained_name_index_destroy(&index)
 		destroy_artifact(&artifact)
 	}
+}
+
+@(test)
+retained_names_lazy_findings_preserve_held_limit :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input", "a b a b", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	scope := lookup_scope(t, artifact, 0, .Package)
+	for item in ([?]struct {name: string, start: u64}{
+		{"a", 0}, {"b", 2}, {"a", 4}, {"b", 6},
+	}) {
+		_, error := artifact_symbol(artifact, item.name, scope, .Constant, 0, false, {1, item.start, item.start + 1})
+		if !testing.expect_value(t, error, Error.None) {return}
+	}
+	index: Retained_Name_Index
+	defer retained_name_index_destroy(&index)
+	testing.expect_value(t, retained_name_index_init(&index, artifact, context.allocator), Error.None)
+	_, probe_error := retained_name_index_initial_validate(&index, artifact, nil, nil, nil)
+	testing.expect_value(t, probe_error, Error.Exhausted)
+	storage: lookup_case
+	notes: [8]string
+	sink := Retained_Diagnostic_Sink{
+		messages = storage.messages[:], labels = storage.labels[:], text = storage.text[:],
+		notes = notes[:], error_limit = 1,
+	}
+	files := [?]Retained_Declaration_File{{file = 1, snapshot = snapshot}}
+	result, error := retained_program_name_findings(artifact, &sink, files[:], 8, 512, context.allocator)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Names)
+	testing.expect_value(t, result.first, source.Span{1, 4, 4})
+	testing.expect_value(t, sink.message_count, 1)
+	testing.expect_value(t, sink.error_count, 2)
+	testing.expect(t, sink.budget_stopped)
+	testing.expect_value(t, sink.messages[0].severity, diagnostic.Severity.Error)
+	testing.expect_value(t, sink.messages[0].message, "Redeclaration of 'a' in this scope")
+	testing.expect_value(t, len(sink.messages[0].labels), 1)
+	testing.expect_value(t, sink.messages[0].labels[0].span, source.Span{1, 0, 1})
 }
 
 @(test)

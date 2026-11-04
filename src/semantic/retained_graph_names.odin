@@ -98,6 +98,30 @@ retained_name_index_initial_validate :: proc(
 }
 
 @(private="package", require_results)
+retained_program_name_findings :: proc(
+	artifact: Artifact, sink: ^Retained_Diagnostic_Sink, files: []Retained_Declaration_File,
+	capacity, text_capacity: int, allocator: mem.Allocator,
+) -> (Retained_Program_Result, Error) {
+	messages := make([]diagnostic.Message, capacity, allocator)
+	labels := make([]diagnostic.Label, capacity, allocator)
+	text := make([]u8, text_capacity, allocator)
+	defer {
+		if messages != nil {delete(messages, allocator)}
+		if labels != nil {delete(labels, allocator)}
+		if text != nil {delete(text, allocator)}
+	}
+	if len(messages) != capacity || len(labels) != capacity || len(text) != text_capacity {
+		return {}, .Allocation_Failed
+	}
+	count, error := validate_names(artifact, messages, labels, text)
+	if error != .None {return {}, error}
+	if count == 0 {return {}, .Invalid_Value}
+	held_error := retained_program_release_held(sink, messages[:count])
+	if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
+	return retained_program_recorded(.Names, .Name, sink, files)
+}
+
+@(private="package", require_results)
 retained_name_index_grow :: proc(index: ^Retained_Name_Index, data: ^Artifact_Data) -> Error {
 	capacity := len(index.slots)
 	for len(data.symbols) > capacity / 2 {

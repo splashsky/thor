@@ -450,9 +450,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	labels := make([]diagnostic.Label, capacity, input.scratch)
 	notes := make([]string, capacity, input.scratch)
 	text := make([]u8, text_capacity, input.scratch)
-	name_messages := make([]diagnostic.Message, capacity, input.scratch)
-	name_labels := make([]diagnostic.Label, capacity, input.scratch)
-	name_text := make([]u8, text_capacity, input.scratch)
 	contexts := make([]Retained_Declaration_File, len(input.files), input.scratch)
 	bodies := make([]Retained_Program_Body, capacity, input.scratch)
 	defer {
@@ -460,15 +457,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if labels != nil {delete(labels, input.scratch)}
 		if notes != nil {delete(notes, input.scratch)}
 		if text != nil {delete(text, input.scratch)}
-		if name_messages != nil {delete(name_messages, input.scratch)}
-		if name_labels != nil {delete(name_labels, input.scratch)}
-		if name_text != nil {delete(name_text, input.scratch)}
 		if contexts != nil {delete(contexts, input.scratch)}
 		if bodies != nil {delete(bodies, input.scratch)}
 	}
 	if len(messages) != capacity || len(labels) != capacity || len(notes) != capacity ||
-	   len(text) != text_capacity || len(name_messages) != capacity ||
-	   len(name_labels) != capacity || len(name_text) != text_capacity ||
+	   len(text) != text_capacity ||
 	   len(contexts) != len(input.files) || len(bodies) != capacity {return {}, .Allocation_Failed}
 	for file, index in input.files {
 		view, view_error := source.view(file.snapshot)
@@ -491,13 +484,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	if index_error := retained_name_index_init(&name_index, artifact, input.scratch); index_error != .None {
 		return {}, index_error
 	}
-	count, name_error := retained_name_index_initial_validate(&name_index, artifact, name_messages, name_labels, name_text)
-	if name_error != .None {return {}, name_error}
-	if count != 0 {
-		held_error := retained_program_release_held(&sink, name_messages[:count])
-		if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
-		return retained_program_recorded(.Names, .Name, &sink, contexts)
+	count, name_error := retained_name_index_initial_validate(&name_index, artifact, nil, nil, nil)
+	if name_error == .Exhausted {
+		return retained_program_name_findings(artifact, &sink, contexts, capacity, text_capacity, input.scratch)
 	}
+	if name_error != .None {return {}, name_error}
+	if count != 0 {return {}, .Invalid_Value}
 	builtins: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = builtins[:]}
 	package_order := make([]int, input.package_count, input.scratch)
@@ -591,13 +583,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				if registration_error != .None {return {}, registration_error}
 				if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-				count, name_error = retained_name_index_validate(&name_index, artifact, name_messages, name_labels, name_text)
-				if name_error != .None {return {}, name_error}
-				if count != 0 {
-					held_error := retained_program_release_held(&sink, name_messages[:count])
-					if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
-					return retained_program_recorded(.Names, .Name, &sink, contexts)
+				count, name_error = retained_name_index_validate(&name_index, artifact, nil, nil, nil)
+				if name_error == .Exhausted {
+					return retained_program_name_findings(artifact, &sink, contexts, capacity, text_capacity, input.scratch)
 				}
+				if name_error != .None {return {}, name_error}
+				if count != 0 {return {}, .Invalid_Value}
 				entry.complete = true
 				remaining -= 1
 				progress = true
@@ -643,13 +634,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		}
 		if registration_error != .None {return {}, registration_error}
 		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-		count, name_error = retained_name_index_validate(&name_index, artifact, name_messages, name_labels, name_text)
-		if name_error != .None {return {}, name_error}
-		if count != 0 {
-			held_error := retained_program_release_held(&sink, name_messages[:count])
-			if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
-			return retained_program_recorded(.Names, .Name, &sink, contexts)
+		count, name_error = retained_name_index_validate(&name_index, artifact, nil, nil, nil)
+		if name_error == .Exhausted {
+			return retained_program_name_findings(artifact, &sink, contexts, capacity, text_capacity, input.scratch)
 		}
+		if name_error != .None {return {}, name_error}
+		if count != 0 {return {}, .Invalid_Value}
 	}
 	for block in foreign_pending.blocks[:foreign_pending.block_count] {
 		index := -1
