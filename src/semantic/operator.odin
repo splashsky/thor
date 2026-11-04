@@ -2275,27 +2275,34 @@ side_is_proc_value :: proc(artifact: Artifact, side: Side) -> bool {
 // suffix for void, one bare type for a single result, or a
 // parenthesized list for several. Result names never render. Member
 // types come from the parameter/result scopes in symbol order;
-// anything beyond booleans, integers, floats, and strings, or any
-// unreadable scope or pool text, fails closed to the domain_name
-// fallback. The `c` convention normalizes to `cdecl` and `odin`
+// unreadable types, scopes or pool text fail closed. The `c`
+// convention normalizes to `cdecl` and `odin`
 // stays omitted per reference probes; other conventions render
 // verbatim with their stored quoting stripped.
 @(private="package", require_results)
 render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
-	params: [32]Type_ID
-	param_count, param_ok := proc_source_members(artifact, info.params, params[:])
-	if !param_ok {
-		return "", false
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return "", false}
+	param_count, result_count := 0, 0
+	for symbol in data.symbols {
+		if symbol.scope == info.params {
+			if symbol.type == 0 {return "", false}
+			param_count += 1
+		}
+		if symbol.scope == info.results {
+			if symbol.type == 0 {return "", false}
+			result_count += 1
+		}
 	}
-	results: [32]Type_ID
-	result_count, result_ok := proc_source_members(artifact, info.results, results[:])
-	if !result_ok {
-		return "", false
-	}
-	param_names: [32]string
-	for i in 0..<param_count {
-		parameter := params[i]
-		variadic := info.retained_proc && info.retained_proc_variadic && i == int(info.retained_proc_variadic_index)
+	param_names := make([]string, param_count, scratch)
+	if param_count != 0 && param_names == nil {return "", false}
+	result_names := make([]string, result_count, scratch)
+	if result_count != 0 && result_names == nil {return "", false}
+	param_index := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.params {continue}
+		parameter := symbol.type
+		variadic := info.retained_proc && info.retained_proc_variadic && param_index == int(info.retained_proc_variadic_index)
 		if variadic {
 			parameter_info, parameter_error := type_info(artifact, parameter)
 			if parameter_error != .None || parameter_info.kind != .Slice {return "", false}
@@ -2315,38 +2322,46 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: tar
 			at += copy(text[at:], name)
 			name = string(text[:at])
 		}
-		param_names[i] = name
+		param_names[param_index] = name
+		param_index += 1
 	}
-	result_names: [32]string
-	for i in 0..<result_count {
-		name, name_ok := proc_source_param(artifact, results[i], description, scratch, depth + 1)
+	result_index := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.results {continue}
+		name, name_ok := proc_source_param(artifact, symbol.type, description, scratch, depth + 1)
 		if !name_ok {
 			return "", false
 		}
-		result_names[i] = name
+		result_names[result_index] = name
+		result_index += 1
 	}
 	head, head_ok := proc_source_head(artifact, info, scratch)
 	if !head_ok {
 		return "", false
 	}
-	need := len(head) + 1
-	for i in 0..<param_count {
-		need += len(param_names[i]) + 2
+	if len(head) > max(int) - 2 {return "", false}
+	need := len(head) + 2
+	for name, i in param_names {
+		separator := 2 if i > 0 else 0
+		if need > max(int) - separator || len(name) > max(int) - need - separator {return "", false}
+		need += separator + len(name)
 	}
-	need += 1
-	tail := 0
 	if info.retained_proc && info.retained_proc_diverging {
-		tail = 5
+		if need > max(int) - len(" -> !") {return "", false}
+		need += len(" -> !")
 	} else if result_count == 1 {
-		tail = 4 + len(result_names[0])
+		if need > max(int) - len(" -> ") || len(result_names[0]) > max(int) - need - len(" -> ") {return "", false}
+		need += len(" -> ") + len(result_names[0])
 	} else if result_count > 1 {
-		tail = 5
-		for i in 0..<result_count {
-			tail += len(result_names[i]) + 2
+		if need > max(int) - len(" -> ()") {return "", false}
+		need += len(" -> ()")
+		for name, i in result_names {
+			separator := 2 if i > 0 else 0
+			if need > max(int) - separator || len(name) > max(int) - need - separator {return "", false}
+			need += separator + len(name)
 		}
-		tail += 1
 	}
-	out := make([]u8, need + tail, scratch)
+	out := make([]u8, need, scratch)
 	if out == nil {
 		return "", false
 	}
@@ -3049,28 +3064,6 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 	}
 	at += copy(out[at:], "}")
 	return string(out[:at]), true
-}
-
-// Collects one procedure scope's member types in symbol order. Zero
-// member types and overfull scopes fail closed.
-@(private="package", require_results)
-proc_source_members :: proc(artifact: Artifact, scope: Scope_ID, out: []Type_ID) -> (int, bool) {
-	data, data_error := artifact_data(artifact)
-	if data_error != .None {
-		return 0, false
-	}
-	count := 0
-	for symbol in data.symbols {
-		if symbol.scope != scope {
-			continue
-		}
-		if count >= len(out) || symbol.type == 0 {
-			return 0, false
-		}
-		out[count] = symbol.type
-		count += 1
-	}
-	return count, true
 }
 
 // Names one procedure signature element type. Only the scalar

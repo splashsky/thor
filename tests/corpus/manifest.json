@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3_type_render_long_procedure",
+      "category": "type_rejection",
+      "path": "cases/m3_type_render_long_procedure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "of type 'proc(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int)'",
+      "diagnostic_position": {"offset": 45, "line": 4, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_simd_shift",
       "category": "type_acceptance",
       "path": "cases/m3builtin_simd_shift",

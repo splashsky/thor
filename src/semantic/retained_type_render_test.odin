@@ -81,6 +81,38 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 		testing.expect(t, ok)
 		testing.expect_value(t, spelling, example.spelling)
 	}
+
+	// Reference: m3_type_render_long_procedure.
+	@(test)
+	retained_type_long_procedure_diagnostic_spelling :: proc(t: ^testing.T) {
+		storage: [8192]u8
+		arena: mem.Arena
+		mem.arena_init(&arena, storage[:])
+		scratch := mem.arena_allocator(&arena)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		integer, integer_error := retained_typed_basic(artifact, .Int)
+		if !testing.expect_value(t, integer_error, Error.None) {return}
+		elements :: "int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int"
+		for results in ([?]bool{false, true}) {
+			params, _ := artifact_scope(artifact, 0, .Block)
+			result_scope, _ := artifact_scope(artifact, 0, .Block)
+			for _ in 0..<33 {
+				add_error := retained_proc_add(artifact, params, result_scope, results, "", integer, {})
+				if !testing.expect_value(t, add_error, Error.None) {return}
+			}
+			procedure, procedure_error := retained_proc_type(artifact, params, result_scope, "")
+			if !testing.expect_value(t, procedure_error, Error.None) {return}
+			rendered, ok := render_member_type(artifact, procedure, target.windows_amd64(), scratch)
+			testing.expect(t, ok)
+			if results {
+				testing.expect_value(t, rendered, "proc() -> (" + elements + ")")
+			} else {
+				testing.expect_value(t, rendered, "proc(" + elements + ")")
+			}
+		}
+	}
 	data := (^Artifact_Data)(artifact)
 	data.types[int(negative_set) - 1].elem_b = negative_set
 	_, recursive_ok := render_member_type(artifact, negative_set, description, scratch)

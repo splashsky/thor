@@ -175,6 +175,8 @@ Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so
 earlier parameter names shadow enclosing type names in later annotations.
+Diagnostic type rendering retains all parameter and result types in order,
+including signatures longer than the previous fixed member buffer.
 Typed assignment proves a recursive procedure signature from either its
 named wrapper or its underlying procedure handle when the cycle passes through
 a reserved named type. Anonymous cycles remain uncovered. Declaration
