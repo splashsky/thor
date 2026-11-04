@@ -64,23 +64,33 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 	if symbol == 0 {return false, .None}
 	if u64(symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
 	is_universe := true
+	is_import := false
 	declaration := Retained_Declaration{}
 	declaration_index := -1
 	if _, universe_error := retained_universe_operand(input.checker, symbol); universe_error != .None {
 		if universe_error != .Unresolved {return false, universe_error}
 		is_universe = false
 		binding := artifact.symbols[int(symbol) - 1]
-		if binding.kind != .Constant || (binding.scope != pkg && binding.scope != input.scope) {return false, .None}
-		found := false
-		for entry, index in checker.declarations {
-			if entry.collected.symbol != symbol {continue}
-			if found || entry.variable || entry.declaring_scope != entry.file_scope {return false, .None}
-			declaration, declaration_index, found = entry, index, true
-		}
-		if !found || declaration.state == .Failed || declaration.state == .Resolving ||
-		   (declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch &&
-		    (declaration.conditional_epoch == 0 || !declaration.conditional_clean)) {
-			return false, .None
+		if binding.kind == .Import_Name && binding.scope == input.scope {
+			is_import = true
+			for other, i in artifact.symbols {
+				if Symbol_ID(i + 1) != symbol && other.scope == input.scope && member_name(artifact, other) == name {
+					return false, .None
+				}
+			}
+		} else {
+			if binding.kind != .Constant || (binding.scope != pkg && binding.scope != input.scope) {return false, .None}
+			found := false
+			for entry, index in checker.declarations {
+				if entry.collected.symbol != symbol {continue}
+				if found || entry.variable || entry.declaring_scope != entry.file_scope {return false, .None}
+				declaration, declaration_index, found = entry, index, true
+			}
+			if !found || declaration.state == .Failed || declaration.state == .Resolving ||
+			   (declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch &&
+			    (declaration.conditional_epoch == 0 || !declaration.conditional_clean)) {
+				return false, .None
+			}
 		}
 	}
 	for edge in artifact.usings {
@@ -189,7 +199,7 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 										hidden = private_value
 									}
 									if !hidden {
-										if is_universe || file.file != declaration.collected.file ||
+										if is_universe || is_import || file.file != declaration.collected.file ||
 										   id != declaration.collected.declaration ||
 										   item.span != artifact.symbols[int(symbol) - 1].span || matched_declaration {
 											return false, .None
@@ -246,13 +256,15 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 			}
 		}
 	}
-	if !current_seen || file_count == 0 || (!is_universe && !matched_declaration) {return false, .None}
+	if !current_seen || file_count == 0 ||
+	   (!is_universe && !is_import && !matched_declaration) ||
+	   (is_import && !seen[int(symbol) - 1]) {return false, .None}
 	actual_files := 0
 	for entry in artifact.scopes {
 		if entry.kind == .File && entry.parent == pkg {actual_files += 1}
 	}
 	if actual_files != file_count {return false, .None}
-	if !is_universe && declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch {
+	if !is_universe && !is_import && declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch {
 		checker.declarations[declaration_index].state = .Unresolved
 		checker.declarations[declaration_index].conditional_epoch = 0
 		checker.declarations[declaration_index].conditional_clean = false

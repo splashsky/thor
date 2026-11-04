@@ -487,9 +487,12 @@ otherwise leave this implementation field false and `conditional_epoch` zero.
 The guard applies at actual
 identifier, selector-base and type-name lookups, not to the written shape of
 an expression; directive keys that are data are not lookups. Each guarded lookup
-currently succeeds for an unshadowed universe entity or an unconditionally
-collected, registered constant whose initializer's actual lookups also pass the
-guard. Every relevant source is scanned for possible shadowing. A constant
+currently succeeds for an unshadowed universe entity, an unconditionally
+collected, registered constant whose initializer's actual lookups also pass
+the guard, or an authenticated direct file import with a resolved target and
+no competing file binding. Every relevant source is scanned for possible
+shadowing. An imported member still requires its own normal entity checks.
+A constant
 declaration in another file is excluded from that scan only when its explicit
 or file-default visibility is proven file-private; an explicit package-private
 attribute overrides the file default. Unknown visibility remains a possible

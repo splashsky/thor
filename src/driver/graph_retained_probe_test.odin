@@ -1100,6 +1100,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
 	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
+	   path != "/retained-import-when" && path != "/retained-import-when-shadow" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
@@ -1149,6 +1150,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-intrinsic-fast/a.odin", "/retained-intrinsic-fast-unknown/a.odin":
 		text = "package p\nimport i \"base:intrinsics\"\nX :: i.Fast_Math_Flag\nY :: (i.Fast_Math_Flags)\n"
 	case "/retained-intrinsic-fast/b.odin", "/retained-intrinsic-fast-unknown/b.odin":
+		text = "package p\n"
+	case "/retained-import-when/a.odin":
+		text = "package p\nimport i \"base:intrinsics\"\nwhen i.type_is_integer(int) { X :: 1 }\n"
+	case "/retained-import-when-shadow/a.odin":
+		text = "package p\nimport i \"base:intrinsics\"\nwhen i.type_is_integer(int) { X :: 1 }\nwhen false { i :: 1 }\n"
+	case "/retained-import-when/b.odin", "/retained-import-when-shadow/b.odin":
 		text = "package p\n"
 	case "/retained-builtin/a.odin":
 		text = "package p\nimport b \"base:builtin\"\nX :: 1\n"
@@ -1319,7 +1326,7 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-intrinsic-atomic", "/retained-intrinsic-fast", "/retained-intrinsic-fast-unknown", "/retained-builtin", "/retained-builtin-missing", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-intrinsic-atomic", "/retained-intrinsic-fast", "/retained-intrinsic-fast-unknown", "/retained-import-when", "/retained-import-when-shadow", "/retained-builtin", "/retained-builtin-missing", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -1400,6 +1407,13 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.resolved, 2)
 		case "/retained-intrinsic-fast-unknown":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.resolved, 0)
+		case "/retained-import-when":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.whens, 1)
+			testing.expect_value(t, result.resolved, 1)
+		case "/retained-import-when-shadow":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.When)
 			testing.expect_value(t, result.resolved, 0)
 		case "/retained-builtin":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
