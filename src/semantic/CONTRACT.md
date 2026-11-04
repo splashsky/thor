@@ -5071,7 +5071,8 @@ Active mutable declarations are checked in source order in the enclosing scope,
 and inactive branches introduce no bindings. The selected branch is recorded in
 the call-scoped flow collector so termination uses the checked selection rather
 than reevaluating after later declarations. Unproven selection and binding
-effects fail closed.
+effects fail closed. Checking directives around a body `when` carry their
+checking policy into conditional selection as well as the selected statements.
 
 With no file tags or vet/style options, body `using` on literal-only expression
 lists records the reference's disabled-feature diagnostic and note without

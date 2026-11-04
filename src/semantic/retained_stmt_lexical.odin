@@ -58,7 +58,7 @@ retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Sco
 	proven := true
 	if preparing {
 		proof_error: Error
-		proven, proof_error = retained_body_when_preparation_safe(input.tree, node, 0)
+		proven, proof_error = retained_body_when_preparation_safe(input, node, 0)
 		if proof_error != .None {return proof_error}
 	} else if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
 		bindings, proof_error := retained_body_lexical_items_proven(input, scope, node)
@@ -159,7 +159,7 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 				if match_error != .None || !matched {return false, match_error}
 			}
 		case .When_Statement:
-			proven, when_error := retained_body_when_bindings_proven(input, scope, child)
+			proven, when_error := retained_body_when_bindings_proven(input, scope, statement)
 			if when_error != .None || !proven {return false, when_error}
 		case:
 			return false, .None

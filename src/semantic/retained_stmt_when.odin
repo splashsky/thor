@@ -3,22 +3,32 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_body_when_preparation_safe :: proc(tree: syntax.Tree, block: syntax.Node_ID, depth: int) -> (bool, Error) {
+retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: syntax.Node_ID, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .None}
+	tree := input.tree
 	child, child_error := syntax.first_child(tree, block)
 	if child_error != .None {return false, .Invalid_Value}
 	for child != 0 {
 		node, node_error := syntax.node(tree, child)
 		if node_error != .None {return false, .Invalid_Value}
+		statement := child
+		for node.kind == .Checking_Statement {
+			_, inner, inner_error := retained_checking_statement_parts(tree, input.snapshot, statement)
+			if inner_error == .Uncovered_Construct {return false, .None}
+			if inner_error != .None {return false, inner_error}
+			statement = inner
+			node, node_error = syntax.node(tree, statement)
+			if node_error != .None {return false, .Invalid_Value}
+		}
 		#partial switch node.kind {
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
-		     .For_Statement, .Range_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
 		case .Local_Declaration:
-			_, _, _, known, error := retained_body_local_binding(tree, child)
+			_, _, _, known, error := retained_body_local_binding(tree, statement)
 			if error != .None || !known {return false, error}
 		case .When_Statement:
-			safe, nested_error := retained_body_when_alternative_safe(tree, child, depth + 1)
+			safe, nested_error := retained_body_when_alternative_safe(input, statement, depth + 1)
 			if nested_error != .None || !safe {return false, nested_error}
 		case:
 			return false, .None
@@ -30,8 +40,9 @@ retained_body_when_preparation_safe :: proc(tree: syntax.Tree, block: syntax.Nod
 }
 
 @(private="package", require_results)
-retained_body_when_alternative_safe :: proc(tree: syntax.Tree, statement: syntax.Node_ID, depth: int) -> (bool, Error) {
+retained_body_when_alternative_safe :: proc(input: Retained_Check_Input, statement: syntax.Node_ID, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .None}
+	tree := input.tree
 	operator, error := syntax.first_child(tree, statement)
 	if error != .None || operator == 0 {return false, .Invalid_Value}
 	condition, condition_error := syntax.next_sibling(tree, operator)
@@ -40,7 +51,7 @@ retained_body_when_alternative_safe :: proc(tree: syntax.Tree, statement: syntax
 	if branch_error != .None || branch == 0 {return false, .Invalid_Value}
 	branch_node, node_error := syntax.node(tree, branch)
 	if node_error != .None || branch_node.kind != .Block_Statement {return false, .Invalid_Value}
-	safe, safe_error := retained_body_when_preparation_safe(tree, branch, depth + 1)
+	safe, safe_error := retained_body_when_preparation_safe(input, branch, depth + 1)
 	if safe_error != .None || !safe {return false, safe_error}
 	alternative, alternative_error := syntax.next_sibling(tree, branch)
 	if alternative_error != .None {return false, .Invalid_Value}
@@ -49,9 +60,9 @@ retained_body_when_alternative_safe :: proc(tree: syntax.Tree, statement: syntax
 	if next_error != .None || next == 0 {return false, .Invalid_Value}
 	next_node, next_node_error := syntax.node(tree, next)
 	if next_node_error != .None {return false, .Invalid_Value}
-	if next_node.kind == .When_Statement {return retained_body_when_alternative_safe(tree, next, depth + 1)}
+	if next_node.kind == .When_Statement {return retained_body_when_alternative_safe(input, next, depth + 1)}
 	if next_node.kind != .Block_Statement {return false, .None}
-	return retained_body_when_preparation_safe(tree, next, depth + 1)
+	return retained_body_when_preparation_safe(input, next, depth + 1)
 }
 
 @(private="package", require_results)

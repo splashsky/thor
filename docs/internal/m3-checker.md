@@ -1355,6 +1355,10 @@ Inactive branches introduce no declarations. The reference accepted both
 failed both comparisons because this retained body path is not yet a production
 driver path: it reports the forward-selected constant as undeclared. Raw
 comparison evidence is in `artifacts\corpus\20261104T095955Z-36beb0b7`.
+After integration n, checking directives around `when` preserve their policy
+during precollection. Reference accepted `m3stmt_checking_when_constants`;
+the distinct candidate still rejected it. Raw evidence is in
+`artifacts\corpus\20261104T101314Z-9d413d8a`.
 
 Empty statements and blocks containing only empty, nested-block, expression, or
 if statements now have retained handlers. Blocks allocate nested artifact scopes and

@@ -32,11 +32,10 @@ retained_checking_statement_parts :: proc(tree: syntax.Tree, snapshot: source.Sn
 	return "", 0, .Uncovered_Construct
 }
 
-@(private="package")
-retained_stmt_checking :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+@(private="package", require_results)
+retained_checking_statement_inner :: proc(input: Retained_Check_Input) -> (Retained_Check_Input, Error) {
 	name, body, error := retained_checking_statement_parts(input.tree, input.snapshot, input.node)
-	if error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
-	if error != .None {return error}
+	if error != .None {return {}, error}
 	nested := input
 	nested.node = body
 	switch name {
@@ -45,5 +44,13 @@ retained_stmt_checking :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	case "type_assert": nested.checking_policy.no_type_assert = false
 	case "no_type_assert": nested.checking_policy.no_type_assert = true
 	}
+	return nested, .None
+}
+
+@(private="package")
+retained_stmt_checking :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	nested, error := retained_checking_statement_inner(input)
+	if error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+	if error != .None {return error}
 	return check_retained_statement(nested, report)
 }

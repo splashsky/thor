@@ -166,9 +166,17 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 	for child != 0 {
 		node, node_error := syntax.node(input.tree, child)
 		if node_error != .None {return .Invalid_Value}
+		nested := input
+		nested.scope, nested.node = scope, child
+		for node.kind == .Checking_Statement {
+			inner, inner_error := retained_checking_statement_inner(nested)
+			if inner_error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+			if inner_error != .None {return inner_error}
+			nested = inner
+			node, node_error = syntax.node(input.tree, nested.node)
+			if node_error != .None {return .Invalid_Value}
+		}
 		if node.kind == .When_Statement {
-			nested := input
-			nested.scope, nested.node = scope, child
 			if error := retained_body_prepare_when(nested, report, depth + 1); error != .None {return error}
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)
