@@ -2734,7 +2734,10 @@ accept operands of the same complete retained enum type, folding constants
 through exact comparison and yielding an untyped boolean. If exactly one
 comparison operand is a direct or parenthesized implicit selector, its hint
 is inferred from the opposite complete enum operand, which is checked first
-when the implicit selector is on the left. An unhinted runtime conditional
+when the implicit selector is on the left. Equality and inequality also infer
+from an opposite proven comparable union value when the resolved enum is a
+direct, unique union variant; nested variants and non-comparable unions fail
+closed. An unhinted runtime conditional
 similarly infers a single implicit enum branch from its opposite branch.
 An explicit matching enum hint allows both conditional branches to use it.
 Constant enum membership in a constant retained enum-element bit set folds

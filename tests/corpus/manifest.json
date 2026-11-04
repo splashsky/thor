@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3expr_implicit_union_noncomparable",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_union_noncomparable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "is not simply comparable"
+    },
+    {
+      "id": "m3expr_implicit_union_comparison",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_implicit_union_comparison",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_foreign_require_index_cast",
       "category": "checker_expressions",
       "path": "cases/m3expr_foreign_require_index_cast",

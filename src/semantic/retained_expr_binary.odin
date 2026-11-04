@@ -159,12 +159,46 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if other_error != .None {return {}, other_error}
 		is_enum, enum_error := retained_complete_enum_operand(data.artifact, other)
 		if enum_error != .None {return {}, enum_error}
-		if !is_enum {return retained_expr_uncovered(input, report)}
+		union_members := Scope_ID(0)
+		if !is_enum {
+			if (comparison != .Equal && comparison != .Not_Equal) ||
+			   (other.mode != .Value && other.mode != .Variable) || other.type == 0 {
+				return retained_expr_uncovered(input, report)
+			}
+			base, base_error := retained_underlying_type(data.artifact, other.type)
+			if base_error != .None {return {}, base_error}
+			union_info, union_error := type_info(data.artifact, base)
+			if union_error != .None {return {}, union_error}
+			if union_info.kind != .Union || !union_info.retained_union || union_info.members == 0 {
+				return retained_expr_uncovered(input, report)
+			}
+			comparable, comparable_error := retained_type_comparable(data.artifact, other.type)
+			if comparable_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+			if comparable_error != .None {return {}, comparable_error}
+			if !comparable {return retained_expr_uncovered(input, report)}
+			union_members = union_info.members
+		}
 		implicit_input := input
 		implicit_input.node = left_id if left_implicit else right_id
 		implicit_input.expected_type = other.type
 		implicit, implicit_error := check_retained_expression(implicit_input, report)
 		if implicit_error != .None {return {}, implicit_error}
+		if union_members != 0 {
+			if implicit.mode != .Constant || implicit.type == 0 {return retained_expr_uncovered(input, report)}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			matches := 0
+			for variant in artifact.symbols {
+				if variant.scope != union_members {continue}
+				equal, equal_error := types_equal(data.artifact, variant.type, implicit.type)
+				if equal_error != .None {return {}, equal_error}
+				if equal {matches += 1}
+			}
+			if matches != 1 {return retained_expr_uncovered(input, report)}
+			result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+			if type_error != .None {return {}, type_error}
+			return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+		}
 		if left_implicit {left, right = implicit, other} else {left, right = other, implicit}
 	} else {
 		left_input := input

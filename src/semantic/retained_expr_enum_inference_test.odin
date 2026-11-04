@@ -6,22 +6,27 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_implicit_context and m3expr_enum_comparison.
+// Reference: m3expr_implicit_context, m3expr_enum_comparison and m3expr_implicit_union_comparison.
 @(test)
 retained_enum_comparison_infers_implicit_selector :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		text: string,
 		operator: type_of((syntax.Token{}).kind),
-		implicit_left, expected, runtime: bool,
+		implicit_left, expected, runtime, union_value, noncomparable, nested: bool,
 	}{
-		{"x == .A", .Equal, false, false, false},
-		{".A == x", .Equal, true, false, false},
-		{"x != .A", .Not_Equal, false, true, false},
-		{".A <= x", .Less_Equal, true, true, false},
-		{"x <= .A", .Less_Equal, false, false, false},
-		{".A >= x", .Greater_Equal, true, false, false},
-		{"x >= .A", .Greater_Equal, false, true, false},
-		{".A == x", .Equal, true, false, true},
+		{"x == .A", .Equal, false, false, false, false, false, false},
+		{".A == x", .Equal, true, false, false, false, false, false},
+		{"x != .A", .Not_Equal, false, true, false, false, false, false},
+		{".A <= x", .Less_Equal, true, true, false, false, false, false},
+		{"x <= .A", .Less_Equal, false, false, false, false, false, false},
+		{".A >= x", .Greater_Equal, true, false, false, false, false, false},
+		{"x >= .A", .Greater_Equal, false, true, false, false, false, false},
+		{".A == x", .Equal, true, false, true, false, false, false},
+		{"x == .A", .Equal, false, false, true, true, false, false},
+		{".A != x", .Not_Equal, true, false, true, true, false, false},
+		{"x <= .A", .Less_Equal, false, false, true, true, false, false},
+		{"x == .A", .Equal, false, false, true, true, true, false},
+		{"x == .A", .Equal, false, false, true, true, false, true},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -91,6 +96,23 @@ retained_enum_comparison_infers_implicit_selector :: proc(t: ^testing.T) {
 			kind = .Variable
 			operand.mode, operand.exact = .Variable, 0
 		}
+		if example.union_value {
+			union_members, _ := artifact_scope(artifact, scope, .Block)
+			if !testing.expect_value(t, retained_union_add(artifact, union_members, named, {}), Error.None) {return}
+			variant := base
+			if example.noncomparable {variant, _ = artifact_slice(artifact, base)}
+			if !testing.expect_value(t, retained_union_add(artifact, union_members, variant, {}), Error.None) {return}
+			union_type, union_error := retained_union_type(artifact, union_members)
+			if !testing.expect_value(t, union_error, Error.None) {return}
+			if example.nested {
+				outer_members, _ := artifact_scope(artifact, scope, .Block)
+				if !testing.expect_value(t, retained_union_add(artifact, outer_members, union_type, {}), Error.None) {return}
+				if !testing.expect_value(t, retained_union_add(artifact, outer_members, base, {}), Error.None) {return}
+				union_type, union_error = retained_union_type(artifact, outer_members)
+				if !testing.expect_value(t, union_error, Error.None) {return}
+			}
+			operand.type = union_type
+		}
 		_, binding_error := retained_universe_add(data, "x", kind, operand)
 		if !testing.expect_value(t, binding_error, Error.None) {return}
 		messages: [2]diagnostic.Message
@@ -105,6 +127,10 @@ retained_enum_comparison_infers_implicit_selector :: proc(t: ^testing.T) {
 		input.retention_owner = owner
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
+		if example.union_value && (example.noncomparable || example.nested || example.operator == .Less_Equal) {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			continue
+		}
 		if !testing.expect_value(t, error, Error.None) {return}
 		dependency_count, dependency_error := retention_dependency_count(artifact)
 		testing.expect_value(t, dependency_error, Error.None)
