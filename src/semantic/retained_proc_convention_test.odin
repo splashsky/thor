@@ -4,7 +4,67 @@ import "../literal"
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:testing"
+
+@(test)
+retained_procedure_reports_target_incompatible_convention :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, message: string, convention_end: u64}{
+		{`proc "std"()`, `Invalid procedure calling convention "stdcall" for target architecture, expected either i386 or amd64, got arm64`, 10},
+		{`proc "win64"()`, `Invalid procedure calling convention "win64" for target architecture, expected amd64, got arm64`, 12},
+	}) {
+		snapshot, source_error := source.create_snapshot(1, "input", example.text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		end := u64(len(example.text))
+		tokens := [?]syntax.Token{
+			{kind = .Kw_Proc, span = {1, 0, 4}},
+			{kind = .String, span = {1, 5, example.convention_end}},
+			{kind = .Open_Paren, span = {1, example.convention_end, end - 1}},
+			{kind = .Close_Paren, span = {1, end - 1, end}},
+			{kind = .EOF, span = {1, end, end}},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, end}, tokens = {0, 5}},
+			{kind = .Procedure_Type, parent = 1, span = {1, 0, end}, tokens = {0, 4}},
+			{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+			{kind = .Calling_Convention, parent = 2, span = {1, 5, example.convention_end}, tokens = {1, 2}},
+			{kind = .Parameter_List, parent = 2, span = {1, example.convention_end, end}, tokens = {2, 4}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {source.destroy_snapshot(&snapshot); return}
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {syntax.destroy_tree(&tree); source.destroy_snapshot(&snapshot); return}
+		scope, _ := artifact_scope(artifact, 0, .File)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {destroy_artifact(&artifact); syntax.destroy_tree(&tree); source.destroy_snapshot(&snapshot); return}
+		description := target.windows_amd64()
+		description.operating_system, description.architecture = "linux", "arm64"
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		_, no_sink := retained_resolve_type(input, &report)
+		testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+		messages: [2]diagnostic.Message
+		storage: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+		input.diagnostics = &sink
+		procedure, error := retained_resolve_type(input, &report)
+		if testing.expect_value(t, error, Error.None) {
+			path: [65]Type_ID
+			testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, end})
+				testing.expect_value(t, messages[0].message, example.message)
+			}
+		}
+		destroy_retained_checker(&checker)
+		destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		source.destroy_snapshot(&snapshot)
+	}
+}
 
 @(private="package")
 retained_convention_test_text :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Text_Result, bool, Error) {

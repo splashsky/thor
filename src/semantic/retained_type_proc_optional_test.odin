@@ -80,6 +80,11 @@ retained_optional_procedure_reports_one_count :: proc(t: ^testing.T, allocator_o
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].message, "A procedure type with the #optional_ok tag requires 2 return values, got 1")
 	}
+	sink.message_count, sink.text_count, sink.error_count = 0, 0, 0
+	invalid_count, count_error = retained_proc_optional_count(input, 2, 4, 6, .Boolean, &report, true)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect(t, invalid_count)
+	testing.expect_value(t, sink.message_count, 0)
 }
 
 @(test)

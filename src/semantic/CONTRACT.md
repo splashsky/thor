@@ -1478,6 +1478,9 @@ provenance or a missing sink leaves the signature uncovered.
 Together the two optional tags report their reference conflict when the result
 count is two; an invalid count takes precedence at the same signature location.
 The boolean second-result rule still applies and recovery is unproven.
+Target-incompatible written calling conventions report the reference
+architecture diagnostic at the signature; it takes precedence over optional
+tag diagnostics at the same location. Recovery remains unproven.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly

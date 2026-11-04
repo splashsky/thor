@@ -808,8 +808,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			part_node, part_node_error := syntax.node(input.tree, part)
 			if part_node_error != .None {return 0, .Invalid_Value}
 			convention := ""
+			invalid_convention := false
 			if part_node.kind == .Calling_Convention {
 				written_convention, convention_error := retained_proc_written_convention(input, part, report)
+				if convention_error == .Invalid_Kind {
+					invalid_convention = true
+					convention_error = .None
+				}
 				if convention_error != .None {return 0, convention_error}
 				convention = written_convention
 				part, part_error = syntax.next_sibling(input.tree, part)
@@ -878,12 +883,18 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 			}
-			invalid_optional, optional_error := retained_proc_optional_count(input, current, part, result_list, optional, report)
+			if invalid_convention {
+				convention_error := retained_proc_target_convention_diagnostic(input, current, part, result_list, convention, report)
+				if convention_error != .None {return 0, convention_error}
+			}
+			invalid_optional, optional_error := retained_proc_optional_count(input, current, part, result_list, optional, report, invalid_convention)
 			if optional_error != .None {return 0, optional_error}
 			if invalid_optional {optional = .None}
 			if optional == .Both {
-				conflict_error := retained_proc_optional_conflict(input, current, result_list, report)
-				if conflict_error != .None {return 0, conflict_error}
+				if !invalid_convention {
+					conflict_error := retained_proc_optional_conflict(input, current, result_list, report)
+					if conflict_error != .None {return 0, conflict_error}
+				}
 				invalid_optional = true
 				optional = .Boolean
 			}
@@ -910,7 +921,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if first == 0 {
 				result, params_error = retained_proc_type(data.artifact, params, results, convention, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type)
-				if params_error == .None && invalid_optional {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_proc_invalid = true}
+				if params_error == .None && (invalid_optional || invalid_convention) {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_proc_invalid = true}
 				if optional != .None &&
 				   (params_error == .Invalid_Value || params_error == .Invalid_Type ||
 				    params_error == .Invalid_Kind || params_error == .Uncovered_Construct ||
@@ -924,7 +935,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			signature_part, type_error := retained_proc_part_type(input, first, in_results, report)
 			if type_error != .None {return 0, type_error}
-			invalid_names := invalid_optional
+			invalid_names := invalid_optional || invalid_convention
 			if in_results {
 				before := 0
 				if input.diagnostics != nil {before = input.diagnostics.message_count}

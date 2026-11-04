@@ -107,7 +107,7 @@ retained_proc_using_validate :: proc(input: Retained_Check_Input, procedure: syn
 }
 
 @(private="package", require_results)
-retained_proc_optional_count :: proc(input: Retained_Check_Input, procedure, params, results: syntax.Node_ID, optional: Retained_Proc_Optional, report: ^Uncovered_Report) -> (bool, Error) {
+retained_proc_optional_count :: proc(input: Retained_Check_Input, procedure, params, results: syntax.Node_ID, optional: Retained_Proc_Optional, report: ^Uncovered_Report, suppress := false) -> (bool, Error) {
 	if optional == .None {return false, .None}
 	count := 0
 	if results != 0 {
@@ -142,6 +142,7 @@ retained_proc_optional_count :: proc(input: Retained_Check_Input, procedure, par
 		}
 	}
 	if count == 2 {return false, .None}
+	if suppress {return true, .None}
 	uncovered := input
 	uncovered.node = procedure
 	if input.diagnostics == nil {return false, retained_uncovered_node(uncovered, report)}

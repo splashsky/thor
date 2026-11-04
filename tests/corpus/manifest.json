@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3_proc_convention_arm64_std",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_convention_arm64_std",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-target:linux_arm64", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid procedure calling convention \"stdcall\" for target architecture, expected either i386 or amd64, got arm64",
+      "diagnostic_position": {"offset": 21, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_proc_convention_arm64_win64",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_convention_arm64_win64",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-target:linux_arm64", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid procedure calling convention \"win64\" for target architecture, expected amd64, got arm64",
+      "diagnostic_position": {"offset": 21, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_proc_optional_conflict",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_optional_conflict",
