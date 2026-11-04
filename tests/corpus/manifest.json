@@ -536,7 +536,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Duplicate variant type 'Second'",
-      "diagnostic_position": {"offset": 113, "line": 5, "column": 25},
+      "diagnostic_position": {"offset": 109, "line": 5, "column": 25},
       "diagnostic_severity": "error"
     },
     {
@@ -555,7 +555,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "One of the procedures is diverging while the other isn't",
-      "diagnostic_position": {"offset": 124, "line": 9, "column": 6},
+      "diagnostic_position": {"offset": 116, "line": 9, "column": 6},
       "diagnostic_severity": "error"
     },
     {
