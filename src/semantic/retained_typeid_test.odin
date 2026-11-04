@@ -50,4 +50,55 @@ retained_typeid_canonical_values :: proc(t: ^testing.T) {
 		testing.expect_value(t, mask_error, Error.None)
 		testing.expect_value(t, masked, example.value & 0x7fffffffffffffff)
 	}
+
+	// Reference: m3_typeid_aggregates and m3_typeid_aggregates_wrapped.
+	@(test)
+	retained_typeid_aggregate_values :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		description := target.windows_amd64()
+		integer, _ := retained_typed_basic(artifact, .Int)
+		byte_type, _ := retained_typed_basic(artifact, .U8)
+		string_type, _ := retained_typed_basic(artifact, .String)
+		default_members, _ := artifact_scope(artifact, 0, .Block)
+		default_enum, _ := retained_enum_type(artifact, default_members, integer, description)
+		_, _ = retained_enum_add(artifact, default_enum, 0, "A", exact_test_int("0"), false, {}, description, context.allocator)
+		_, _ = retained_enum_add(artifact, default_enum, 0, "B", exact_test_int("1"), false, {}, description, context.allocator)
+		_ = retained_enum_finish(artifact, default_enum)
+		byte_members, _ := artifact_scope(artifact, 0, .Block)
+		byte_enum, _ := retained_enum_type(artifact, byte_members, byte_type, description)
+		_, _ = retained_enum_add(artifact, byte_enum, 0, "A", exact_test_int("1"), false, {}, description, context.allocator)
+		_, _ = retained_enum_add(artifact, byte_enum, 0, "B", exact_test_int("3"), false, {}, description, context.allocator)
+		_ = retained_enum_finish(artifact, byte_enum)
+		named, _ := artifact_distinct(artifact, byte_enum)
+		_ = retained_typeid_bind_name(artifact, named, "main::E")
+		union_members, _ := artifact_scope(artifact, 0, .Block)
+		_ = retained_union_add(artifact, union_members, integer, {})
+		_ = retained_union_add(artifact, union_members, string_type, {})
+		union_type, _ := retained_union_type(artifact, union_members)
+		no_nil_members, _ := artifact_scope(artifact, 0, .Block)
+		_ = retained_union_add(artifact, no_nil_members, integer, {})
+		_ = retained_union_add(artifact, no_nil_members, string_type, {})
+		no_nil, _ := retained_union_type(artifact, no_nil_members, .No_Nil)
+		range_set, _ := retained_range_bit_set(artifact, integer, 0, 0, 7, description)
+		enum_set, _ := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
+		sparse, _ := retained_enumerated_array(artifact, byte_type, named, context.allocator, true)
+		fields := [?]Retained_Bit_Field{{name = "a", type = byte_type, bits = 1}}
+		bit_field_type, _ := retained_bit_field_type(artifact, byte_type, fields[:], description)
+		for example in ([?]struct {type: Type_ID, value: u64}{
+			{default_enum, 5485490454973486435},
+			{byte_enum, 13609382249883784178},
+			{union_type, 13697806900140550434},
+			{no_nil, 18211195212916426595},
+			{range_set, 10947902793286977477},
+			{enum_set, 8677602885925542754},
+			{sparse, 15707554869451873848},
+			{bit_field_type, 12563749198306705617},
+		}) {
+			value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value, example.value)
+		}
+	}
 }

@@ -44,6 +44,15 @@ retained_typeid_number :: proc(buffer: ^[dynamic]u8, value: u64) -> Error {
 }
 
 @(private="package", require_results)
+retained_typeid_signed :: proc(buffer: ^[dynamic]u8, value: i64) -> Error {
+	if value < 0 {
+		if error := retained_typeid_append(buffer, "-"); error != .None {return error}
+		return retained_typeid_number(buffer, u64(-(value + 1)) + 1)
+	}
+	return retained_typeid_number(buffer, u64(value))
+}
+
+@(private="package", require_results)
 retained_typeid_parameters :: proc(data: ^Artifact_Data, scope: Scope_ID, info: Type_Info, results: bool, buffer: ^[dynamic]u8, depth: int) -> Error {
 	if error := retained_typeid_append(buffer, "("); error != .None {return error}
 	count := 0
@@ -117,6 +126,99 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 		if error := retained_typeid_write(data, info.elem_a, buffer, depth + 1); error != .None {return error}
 		if error := retained_typeid_append(buffer, "]"); error != .None {return error}
 		return retained_typeid_write(data, info.elem_b, buffer, depth + 1)
+	case .Enumerated_Array:
+		if info.retained_enum_array_sparse {
+			if error := retained_typeid_append(buffer, "#sparse"); error != .None {return error}
+		}
+		if error := retained_typeid_append(buffer, "["); error != .None {return error}
+		if error := retained_typeid_write(data, info.elem_b, buffer, depth + 1); error != .None {return error}
+		if error := retained_typeid_append(buffer, "]"); error != .None {return error}
+		return retained_typeid_write(data, info.elem_a, buffer, depth + 1)
+	case .Enum:
+		if !info.retained_enum || !info.enum_complete {return .Uncovered_Construct}
+		if error := retained_typeid_append(buffer, "enum "); error != .None {return error}
+		if error := retained_typeid_write(data, info.elem_a, buffer, depth + 1); error != .None {return error}
+		if error := retained_typeid_append(buffer, " {"); error != .None {return error}
+		first := true
+		for member in data.enum_values {
+			if member.owner != canonical {continue}
+			if member.symbol == 0 || u64(member.symbol) > u64(len(data.symbols)) ||
+			   member.value == 0 || u64(member.value) > u64(len(data.constants)) {return .Dangling_Reference}
+			symbol := data.symbols[int(member.symbol) - 1]
+			value := data.constants[int(member.value) - 1]
+			if value.kind != .Integer ||
+			   u64(value.text_off) + u64(value.text_len) > u64(len(data.pool)) {return .Dangling_Reference}
+			if !first {
+				if error := retained_typeid_append(buffer, ","); error != .None {return error}
+			}
+			first = false
+			if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
+			if error := retained_typeid_append(buffer, "="); error != .None {return error}
+			if error := retained_typeid_append(buffer, pool_text(data, value.text_off, value.text_len)); error != .None {return error}
+		}
+		return retained_typeid_append(buffer, "}")
+	case .Union:
+		if !info.retained_union {return .Uncovered_Construct}
+		if error := retained_typeid_append(buffer, "union"); error != .None {return error}
+		if info.retained_union_nil == .No_Nil {
+			if error := retained_typeid_append(buffer, "#no_nil"); error != .None {return error}
+		} else if info.retained_union_nil == .Shared_Nil {
+			if error := retained_typeid_append(buffer, "#shared_nil"); error != .None {return error}
+		}
+		if info.retained_union_align != 0 {
+			if error := retained_typeid_append(buffer, "#align("); error != .None {return error}
+			if error := retained_typeid_number(buffer, info.retained_union_align); error != .None {return error}
+			if error := retained_typeid_append(buffer, ")"); error != .None {return error}
+		}
+		if error := retained_typeid_append(buffer, "{"); error != .None {return error}
+		first := true
+		for symbol in data.symbols {
+			if symbol.scope != info.members {continue}
+			if !first {
+				if error := retained_typeid_append(buffer, ","); error != .None {return error}
+			}
+			first = false
+			if error := retained_typeid_write(data, symbol.type, buffer, depth + 1); error != .None {return error}
+		}
+		return retained_typeid_append(buffer, "}")
+	case .Bit_Set:
+		if !info.retained_bit_set {return .Uncovered_Construct}
+		if error := retained_typeid_append(buffer, "bit_set["); error != .None {return error}
+		if info.retained_bit_set_range {
+			if error := retained_typeid_signed(buffer, info.retained_bit_set_lower); error != .None {return error}
+			if error := retained_typeid_append(buffer, "..="); error != .None {return error}
+			if error := retained_typeid_write(data, info.elem_a, buffer, depth + 1); error != .None {return error}
+			if error := retained_typeid_append(buffer, "("); error != .None {return error}
+			if error := retained_typeid_signed(buffer, info.retained_bit_set_upper); error != .None {return error}
+			if error := retained_typeid_append(buffer, ")"); error != .None {return error}
+		} else {
+			if error := retained_typeid_write(data, info.elem_a, buffer, depth + 1); error != .None {return error}
+		}
+		if info.elem_b != 0 {
+			if error := retained_typeid_append(buffer, ";"); error != .None {return error}
+			if error := retained_typeid_write(data, info.elem_b, buffer, depth + 1); error != .None {return error}
+		}
+		return retained_typeid_append(buffer, "]")
+	case .Bit_Field:
+		if error := retained_typeid_append(buffer, "bit_field"); error != .None {return error}
+		if error := retained_typeid_write(data, info.elem_a, buffer, depth + 1); error != .None {return error}
+		if error := retained_typeid_append(buffer, " {"); error != .None {return error}
+		first := true
+		for field in data.bit_fields {
+			if field.owner != canonical {continue}
+			if field.symbol == 0 || u64(field.symbol) > u64(len(data.symbols)) {return .Dangling_Reference}
+			symbol := data.symbols[int(field.symbol) - 1]
+			if !first {
+				if error := retained_typeid_append(buffer, ","); error != .None {return error}
+			}
+			first = false
+			if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
+			if error := retained_typeid_append(buffer, ":"); error != .None {return error}
+			if error := retained_typeid_write(data, symbol.type, buffer, depth + 1); error != .None {return error}
+			if error := retained_typeid_append(buffer, "|"); error != .None {return error}
+			if error := retained_typeid_number(buffer, u64(field.bits)); error != .None {return error}
+		}
+		return retained_typeid_append(buffer, " }")
 	case .Proc:
 		if !info.retained_proc {return .Uncovered_Construct}
 		if info.retained_proc_optional {return .Uncovered_Construct}

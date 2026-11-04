@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_aggregates",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_aggregates",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "5485490454973486435\n13609382249883784178\n13697806900140550434\n18211195212916426595\n10947902793286977477\n8677602885925542754\n15707554869451873848\n12563749198306705617\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_aggregates_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_aggregates_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "5485490454973486435\n13609382249883784178\n13697806900140550434\n18211195212916426595\n10947902793286977477\n8677602885925542754\n15707554869451873848\n12563749198306705617\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3stmt_lexical_signature_bindings",
       "category": "checker_statements",
       "path": "cases/m3stmt_lexical_signature_bindings",
