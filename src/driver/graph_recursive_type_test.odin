@@ -55,8 +55,20 @@ retained_recursive_struct_test :: proc(t: ^testing.T, text: string, field_kind: 
 	field_type, _ := semantic.symbol_type(artifact, field)
 	indirect, _ := semantic.type_info(artifact, field_type)
 	testing.expect_value(t, indirect.kind, field_kind)
-	recursive_elem := indirect.elem_b if field_kind == .Map else indirect.elem_a
-	testing.expect_value(t, recursive_elem, first.type)
+	if field_kind == .Proc {
+		params, results: [1]semantic.Type_ID
+		param_count, param_error := semantic.proc_param_types(artifact, field_type, params[:])
+		result_count, result_error := semantic.proc_result_types(artifact, field_type, results[:])
+		testing.expect_value(t, param_error, semantic.Error.None)
+		testing.expect_value(t, result_error, semantic.Error.None)
+		testing.expect_value(t, param_count, 1)
+		testing.expect_value(t, result_count, 1)
+		testing.expect_value(t, params[0], first.type)
+		testing.expect_value(t, results[0], first.type)
+	} else {
+		recursive_elem := indirect.elem_b if field_kind == .Map else indirect.elem_a
+		testing.expect_value(t, recursive_elem, first.type)
+	}
 	size, _, size_error := semantic.type_extent(artifact, first.type, input.description)
 	testing.expect_value(t, size_error, semantic.Error.None)
 	testing.expect_value(t, size, expected_size)
@@ -94,4 +106,11 @@ retained_recursive_struct_multi_pointer :: proc(t: ^testing.T) {
 retained_recursive_struct_dynamic_array :: proc(t: ^testing.T) {
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: [dynamic]Node}\n", .Dynamic_Array, 40)
 	retained_recursive_struct_test(t, "package p\nNode :: (struct{next: ([dynamic](Node))})\n", .Dynamic_Array, 40)
+}
+
+@(test)
+retained_recursive_struct_procedure_signature :: proc(t: ^testing.T) {
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: proc(x: Node) -> Node}\n", .Proc, 8)
+	retained_recursive_struct_test(t, "package p\nNode :: (struct{next: (proc(x: (Node)) -> (Node))})\n", .Proc, 8)
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: proc(x: Node, bad: Missing) -> Node}\n", .Invalid, 0)
 }
