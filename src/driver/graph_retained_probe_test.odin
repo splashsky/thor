@@ -232,7 +232,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 
 @(private="package", require_results)
 graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}) -> (semantic.Retained_Program_Result, semantic.Error) {
-	if graph == nil || graph.tool_failure || graph.finding_count != 0 || graph.root_files == 0 ||
+	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
 	   graph.link_count < 0 || graph.link_count > len(graph.links) ||
@@ -349,6 +349,73 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 }
 
 @(private="package", require_results)
+graph_retained_has_error :: proc(graph: ^Package_Graph) -> bool {
+	for finding in graph.findings[:graph.finding_count] {
+		if finding.message.severity == .Error {return true}
+	}
+	return false
+}
+
+@(private="package", require_results)
+graph_retained_has_source_error :: proc(graph: ^Package_Graph) -> bool {
+	for finding in graph.findings[:graph.finding_count] {
+		if finding.message.severity != .Error || finding.snapshot == nil {continue}
+		for file in graph.files[:graph.file_count] {
+			unit := file.unit
+			if unit.snapshot != finding.snapshot || !unit.parse_phase {continue}
+			for message in unit.messages[:unit.finding_count] {
+				if message.severity == .Error && message.code == finding.message.code &&
+				   message.primary.start == finding.message.primary.start {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+@(private="package", require_results)
+graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: bool) -> bool {
+	if graph.tool_failure || !graph_retained_has_error(graph) || !package_sort_findings(graph) {return false}
+	records := make([]diagnostic.Reference_Record, graph.finding_count, context.allocator)
+	if len(records) != graph.finding_count {return false}
+	defer delete(records)
+	for finding, index in graph.findings[:graph.finding_count] {
+		records[index] = {finding.message, finding.snapshot, finding.eof_point}
+	}
+	size := 0
+	if json {
+		error: diagnostic.Render_Error
+		size, error = diagnostic.measure_reference_json(records)
+		if error != .None {return false}
+	} else {
+		for record in records {
+			length, error := diagnostic.measure_reference_text(record.message, record.snapshot, record.eof_point, false)
+			if error != .None || length > max(int) - size {return false}
+			size += length
+		}
+	}
+	if size > max(int) - 37 {return false}
+	bytes := make([]u8, 37 + size, context.allocator)
+	if len(bytes) != 37 + size {return false}
+	defer delete(bytes)
+	bytes[0], bytes[29] = 3, 1
+	if json {
+		written, error := diagnostic.render_reference_json(records, bytes[37:])
+		if error != .None || written != size {return false}
+	} else {
+		offset := 37
+		for record in records {
+			written, error := diagnostic.render_reference_text(record.message, record.snapshot, record.eof_point, false, bytes[offset:])
+			if error != .None || written > len(bytes) - offset {return false}
+			offset += written
+		}
+		if offset != len(bytes) {return false}
+	}
+	return os.write_entire_file(path, bytes) == nil
+}
+
+@(private="package", require_results)
 graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status: u8, result: semantic.Retained_Program_Result, code := "") -> bool {
 	name := ""
 	if result.first.file != 0 {
@@ -389,7 +456,7 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 @(private="package", require_results)
 graph_retained_graph_failure :: proc(graph: ^Package_Graph) -> (u8, semantic.Retained_Program_Result, string) {
 	if graph.tool_failure {return 2, {}, ""}
-	if graph.finding_count != 0 {
+	if graph_retained_has_error(graph) {
 		finding := graph.findings[0]
 		result := semantic.Retained_Program_Result{first = finding.message.primary, first_kind = .Invalid}
 		code := finding.message.code
@@ -417,7 +484,7 @@ graph_retained_graph_failure :: proc(graph: ^Package_Graph) -> (u8, semantic.Ret
 }
 
 @(test)
-graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testing.T) {
+graph_retained_source_errors_stop_before_checking :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input.odin", "bad", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -434,6 +501,10 @@ graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testin
 		packages = packages[:], package_count = 1, files = files[:], file_count = 1,
 		findings = findings[:], finding_count = 1, root_files = 1, budget = &budget,
 	}
+	testing.expect(t, graph_retained_has_source_error(&graph))
+	findings[0].message.severity = .Warning
+	testing.expect(t, !graph_retained_has_source_error(&graph) && !graph_retained_has_error(&graph))
+	findings[0].message.severity = .Error
 	status, result, code := graph_retained_graph_failure(&graph)
 	testing.expect_value(t, status, u8(4))
 	testing.expect_value(t, result.first, message.primary)
@@ -441,6 +512,30 @@ graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testin
 	findings[0].snapshot = nil
 	status, _, _ = graph_retained_graph_failure(&graph)
 	testing.expect_value(t, status, u8(1))
+	testing.expect(t, !graph_retained_has_source_error(&graph) && graph_retained_has_error(&graph))
+}
+
+@(test)
+graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && graph.finding_count == 0 && graph.file_count > 0) {return}
+	snapshot := graph.files[0].unit.snapshot
+	view, view_error := source.view(snapshot)
+	if !testing.expect_value(t, view_error, source.Error.None) {return}
+	graph_add_finding(&graph, diagnostic.Message{code = "PAR091", severity = .Warning, primary = {view.file, 0, 0}, message = "warning"}, snapshot)
+	if !testing.expect(t, graph.finding_count == 1) {return}
+	status, _, _ := graph_retained_graph_failure(&graph)
+	testing.expect_value(t, status, u8(0))
+	_, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, graph.finding_count, 1)
 }
 
 @(private="package", require_results)
@@ -1819,7 +1914,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, string_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -1829,6 +1924,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		output_size, output_error := environment.read("THOR_M3_OUTPUT", output_storage[:])
 		option_size, option_error := environment.read("THOR_M3_OPTIONS", option_storage[:])
 		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
+		json_size, json_error := environment.read("THOR_M3_JSON_ERRORS", json_storage[:])
 		string_size, string_error := environment.read("THOR_M3_STRING_OPTIONS", string_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
@@ -1893,6 +1989,11 @@ when #config(THOR_M3_COVERAGE, false) {
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}
 		if output_error == .None && output_size > 0 {
 			output := string(output_storage[:output_size])
+			if !graph.tool_failure && graph_retained_has_source_error(&graph) {
+				if !testing.expect(t, json_error == .None && json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
+				testing.expect(t, graph_retained_write_errors(output, &graph, json_storage[0] == '1'))
+				return
+			}
 			status, failure, code := graph_retained_graph_failure(&graph)
 			if status != 0 {
 				testing.expect(t, graph_retained_write_result(output, &graph, status, failure, code))

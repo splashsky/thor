@@ -3775,6 +3775,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3compose_warning_before_check",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_warning_before_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing_name"
+    },
+    {
+      "id": "m3compose_warning_before_parse_error",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_warning_before_parse_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error:"
+    },
+    {
       "id": "m3builtin_simd_shift",
       "category": "type_acceptance",
       "path": "cases/m3builtin_simd_shift",

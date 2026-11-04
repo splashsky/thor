@@ -150,13 +150,16 @@ node count. A graph-owned file-reader context is live through the program call,
 then destroys its cache; it forwards the source-file and collection path
 semantics documented for `Retained_Check_Input.file_reader`.
 Its optional binary output
-contains the program result or an explicit graph-finding/tool-failure status;
-it never converts either into a successful compilation or invokes a compiler.
-Graph findings remain uncovered; source-phase provenance alone does not prove
-the reference parser's recovery or the completeness of its diagnostic stream.
-For instrumentation only, a finding matching a source owner's parser, lexer or
-literal code and source position reports that code as its first stop; it is
-still uncovered and does not attest diagnostic equivalence.
+contains the program result, rendered source-phase errors or an explicit
+graph-finding/tool-failure status; it never converts any of these into a
+successful compilation or invokes a compiler. A source-phase error stops
+checking, and source and graph findings collected so far are sorted, merged
+and rendered in the requested text or JSON format. This is the candidate's
+output, not an assertion of parser parity: the coverage harness compares
+status and streams with the reference and reports matches or mismatches.
+Warnings alone do not stop the program check. They remain attached to the
+graph while semantic checking proceeds; because semantic results remain
+uncovered, they do not produce a partial checked output.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`

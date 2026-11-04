@@ -1929,9 +1929,10 @@ reference fingerprint under `build\`; unsupported checking options are
 uncovered and process/graph failures are separately counted as tool failures.
 Its checked-result comparison requires exact exit status and diagnostic streams
 apart from documented path normalization. The program entry itself never emits
-a checked-result record. Graph findings remain uncovered: knowing that every
-finding came from a completed source parse does not establish that the parser
-followed the reference's recovery or emitted every reference diagnostic.
+a checked-result record. A source-phase error instead produces the candidate's
+complete early-exit output for comparison; coverage classifies it as a match
+or mismatch rather than asserting parser equivalence. Warnings alone continue
+to semantic checking, where an uncovered result stays uncovered.
 The owner breakdown assigns collection events to declaration checking and
 resolved builtin events to builtins. Other events remain assigned to compose
 until their producing subcheck is authenticated; this is an instrumentation
@@ -1968,10 +1969,9 @@ retains foreign/file statement scope inside an unroll body nested in a
 procedure's foreign conditional. In `label_name_group`, `label_name_number`,
 and `label_name_selector`, label dispatch recognizes only a bare identifier
 before the colon and misparses expression-shaped labels. Correcting those
-parser rules would alter the production driver, so the development probe now
-fails closed for graph findings instead of claiming parser provenance proves
-equivalence. This invalidates the historical covered counts above; their
-records remain useful as measurements of the former unsound policy only.
+parser rules would alter the production driver. The development probe later
+temporarily marked these findings uncovered; coverage now compares early
+source errors as candidate outputs without claiming parser equivalence.
 
 After adding definition, custom-attribute and source-location option transport,
 a serial rerun of the 85 configuration stops and 11 tool failures is retained
@@ -2078,16 +2078,21 @@ are accepted by the reference but rejected by the production parser; the three
 label examples produce different error positions or diagnostics. A broader
 comparison of the 47 observed graph findings matched those fixtures, but
 corpus agreement does not establish a general parser or graph-diagnostic
-equivalence proof. The source and graph findings remain uncovered. Publishing
-every production finding would recreate covered mismatches, and suppressing
-only the five examples or particular source shapes would not be a general
-rule. This requires reference-compatible parsing and recovery, or an
-independently justified completeness proof, before these findings can
-authorize retained results.
+equivalence proof. These five cases are reported as covered mismatches, not
+silently treated as matching reference diagnostics.
 For example, `label_name_group` reaches the reference checker, which reports
 an invalid label name and an undeclared name; the production parser instead
 reports two syntax errors at different offsets. `unroll_foreign_procedure`
 exits 0 in the reference but exits 1 with production syntax errors.
+
+The new LF fixtures `m3compose_warning_before_check` and
+`m3compose_warning_before_parse_error` passed their reference expectations
+(`artifacts\corpus\20261104T091443Z-5eac94c0`). In the first, the reference
+emits the checker error at byte 30 before the earlier-produced parse warning
+at byte 60. In the second, it emits a parse warning at byte 26 and parse error
+at byte 59, without checking the undeclared name in the body. The development
+probe keeps warnings while continuing the checker; because semantic results
+remain uncovered, it cannot yet publish the combined warning/checker stream.
 
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it

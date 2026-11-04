@@ -273,7 +273,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
                THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
                THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
-               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit)
+               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
+               THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
     if string_options:
         options_file = output / "records" / f"{case['id']}-options.bin"
         options_file.write_bytes(string_options)
