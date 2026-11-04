@@ -11,6 +11,9 @@ retained_enum_switch_uses_complete_enum_cases :: proc(t: ^testing.T) {
 		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case .A:}}\n", .None},
 		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case:}}\n", .None},
 		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A:}}\n", .Uncovered_Construct},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A, .B:}}\n", .None},
+		{"package p\nE :: enum {A = 1, B = 1, C = 2}\nmain :: proc() {switch x {case .A, .C:}}\n", .None},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case:}}\n", .Uncovered_Construct},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)

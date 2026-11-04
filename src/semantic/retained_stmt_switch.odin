@@ -5,6 +5,12 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+Retained_Switch_Seen_Case :: struct {
+	value: Exact_ID,
+	span: source.Span,
+}
+
+@(private="package")
 retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	partial, partial_error := retained_statement_has_directive(input, "partial")
 	if partial_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
@@ -121,8 +127,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	extra, extra_error := syntax.next_sibling(input.tree, part)
 	if extra_error != .None || extra != 0 {return .Invalid_Value}
 	body := part
-	Seen_Case :: struct {value: Exact_ID, span: source.Span}
-	values := make([dynamic]Seen_Case, 0, 0, input.scratch)
+	values := make([dynamic]Retained_Switch_Seen_Case, 0, 0, input.scratch)
 	defer delete(values)
 	enum_cases := make([dynamic]Symbol_ID, 0, 0, input.scratch)
 	defer delete(enum_cases)
@@ -206,7 +211,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 					if !duplicate {
 						if len(values) == max(int) {return .Too_Large}
 						if reserve(&values, len(values) + 1) != nil {return .Allocation_Failed}
-						append(&values, Seen_Case{converted.exact, shown_node.span})
+						append(&values, Retained_Switch_Seen_Case{converted.exact, shown_node.span})
 					}
 					if enum_type != 0 && !partial && converted.symbol != 0 {
 						if len(enum_cases) == max(int) {return .Too_Large}
@@ -220,28 +225,11 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
 	if enum_type != 0 && !partial {
-		artifact, artifact_error := artifact_data(data.artifact)
-		if artifact_error != .None {return artifact_error}
-		info := artifact.types[int(enum_type) - 1]
-		member_count := 0
-		for value in artifact.enum_values {
-			if value.owner != enum_type {continue}
-			if value.symbol == 0 || u64(value.symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
-			member := artifact.symbols[int(value.symbol) - 1]
-			if member.scope != info.members || member.kind != .Constant {return retained_uncovered_node(input, report)}
-			member_count += 1
-			found := false
-			for symbol in enum_cases {if symbol == value.symbol {found = true; break}}
-			if !found {return retained_uncovered_node(input, report)}
-		}
-		if member_count == 0 || u64(member_count) != u64(info.enum_next_index) {
-			return retained_uncovered_node(input, report)
-		}
-		scope_count := 0
-		for member in artifact.symbols {
-			if member.scope == info.members {scope_count += 1}
-		}
-		if scope_count != member_count {return retained_uncovered_node(input, report)}
+		missing, missing_error := retained_switch_missing_enum_cases(input, enum_type, values[:], enum_cases[:])
+		if missing_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+		if missing_error != .None {return missing_error}
+		defer delete(missing)
+		if len(missing) != 0 {return retained_uncovered_node(input, report)}
 	}
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
@@ -272,6 +260,57 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_switch_missing_enum_cases :: proc(input: Retained_Check_Input, enum_type: Type_ID, cases: []Retained_Switch_Seen_Case, symbols: []Symbol_ID) -> ([dynamic]Symbol_ID, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if enum_type == 0 || u64(enum_type) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+	info := artifact.types[int(enum_type) - 1]
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return {}, .Uncovered_Construct}
+	missing := make([dynamic]Symbol_ID, 0, 0, input.scratch)
+	member_count := 0
+	for row in artifact.enum_values {
+		if row.owner != enum_type {continue}
+		if row.symbol == 0 || u64(row.symbol) > u64(len(artifact.symbols)) {delete(missing); return {}, .Invalid_Symbol}
+		member := artifact.symbols[int(row.symbol) - 1]
+		if member.scope != info.members || member.kind != .Constant {delete(missing); return {}, .Uncovered_Construct}
+		member_count += 1
+		value, value_error := retained_enum_member_exact(input.checker, enum_type, row.symbol)
+		if value_error != .None {delete(missing); return {}, value_error}
+		if value == 0 || u64(value) > u64(len(checker.values)) {delete(missing); return {}, .Invalid_Value}
+		covered := false
+		for symbol in symbols {if symbol == row.symbol {covered = true; break}}
+		for seen in cases {
+			if covered {break}
+			if seen.value == 0 || u64(seen.value) > u64(len(checker.values)) {
+				delete(missing)
+				return {}, .Invalid_Value
+			}
+			equal, equal_error := exact_compare(.Equal, checker.values[int(value) - 1].value,
+			                                    checker.values[int(seen.value) - 1].value, input.scratch)
+			if equal_error == .Invalid_Value || equal_error == .Invalid_Kind {
+				delete(missing)
+				return {}, .Uncovered_Construct
+			}
+			if equal_error != .None {delete(missing); return {}, equal_error}
+			if equal {covered = true; break}
+		}
+		if !covered {
+			if len(missing) == max(int) {delete(missing); return {}, .Too_Large}
+			if reserve(&missing, len(missing) + 1) != nil {delete(missing); return {}, .Allocation_Failed}
+			append(&missing, row.symbol)
+		}
+	}
+	if member_count == 0 || u64(member_count) != u64(info.enum_next_index) {delete(missing); return {}, .Uncovered_Construct}
+	scope_count := 0
+	for member in artifact.symbols {
+		if member.scope == info.members {scope_count += 1}
+	}
+	if scope_count != member_count {delete(missing); return {}, .Uncovered_Construct}
+	return missing, .None
 }
 
 @(private="package", require_results)
