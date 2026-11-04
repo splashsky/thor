@@ -22,10 +22,35 @@ retained_deduce_polymorphic_argument :: proc(artifact: Artifact, pattern, argume
 			if !retained_type_proven(data, inferred[index], &path, 0) {return false, .Uncovered_Construct}
 		}
 	}
-	if data.types[int(pattern) - 1].kind != .Poly {return false, .Uncovered_Construct}
+	return retained_generic_deduce_type(artifact, data, pattern, argument, variables, inferred, 0)
+}
+
+@(private="package", require_results)
+retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, pattern, argument: Type_ID, variables: []Type_ID, inferred: []Type_ID, depth: int) -> (bool, Error) {
+	if depth >= 64 {return false, .Uncovered_Construct}
+	pattern_id, pattern_error := type_identity(artifact, pattern)
+	if pattern_error != .None {return false, pattern_error}
+	info := data.types[int(pattern_id) - 1]
+	#partial switch info.kind {
+	case .Pointer, .Multi_Pointer, .Slice:
+		path: [65]Type_ID
+		if !retained_type_proven(data, argument, &path, 0) {return false, .Uncovered_Construct}
+		argument_id, argument_error := type_identity(artifact, argument)
+		if argument_error != .None {return false, argument_error}
+		actual := data.types[int(argument_id) - 1]
+		if info.kind == .Slice {
+			if actual.kind != .Slice {return false, .None}
+		} else if actual.kind != .Pointer && actual.kind != .Multi_Pointer {
+			return false, .None
+		}
+		return retained_generic_deduce_type(artifact, data, info.elem_a, actual.elem_a, variables, inferred, depth + 1)
+	case .Poly:
+	case:
+		return false, .Uncovered_Construct
+	}
 	index := -1
 	for variable, i in variables {
-		if variable == pattern {index = i; break}
+		if variable == pattern_id {index = i; break}
 	}
 	if index < 0 {return false, .Uncovered_Construct}
 	basic, basic_error := retained_basic_info(artifact, argument)

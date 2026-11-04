@@ -1505,6 +1505,22 @@
       "flags": []
     },
     {
+      "id": "m3generics_deduce_nested",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_nested",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_deduce_nested_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_deduce_nested_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_header_duplicate_type_wrapped",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_header_duplicate_type_wrapped",

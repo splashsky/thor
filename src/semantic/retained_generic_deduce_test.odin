@@ -36,3 +36,29 @@ retained_generic_deduction_defaults_and_preserves_first_binding :: proc(t: ^test
 	_, parent_error := type_info(artifact, original_binding)
 	testing.expect_value(t, parent_error, Error.Invalid_Type)
 }
+
+// Reference: m3generics_deduce_nested and its wrapped form.
+@(test)
+retained_generic_deduction_matches_pointer_and_slice_shapes :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	variable, _ := artifact_poly(artifact, "T")
+	integer, _ := retained_typed_basic(artifact, .I16)
+	pattern_slice, _ := artifact_slice(artifact, variable)
+	pattern, _ := artifact_pointer(artifact, pattern_slice)
+	actual_slice, _ := artifact_slice(artifact, integer)
+	actual, _ := artifact_multi_pointer(artifact, actual_slice)
+	variables := [?]Type_ID{variable}
+	inferred: [1]Type_ID
+	matched, infer_error := retained_deduce_polymorphic_argument(artifact, pattern, actual, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	testing.expect_value(t, inferred[0], integer)
+	inferred[0] = 0
+	distinct_slice, _ := artifact_distinct(artifact, actual_slice)
+	matched, infer_error = retained_deduce_polymorphic_argument(artifact, pattern_slice, distinct_slice, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, false)
+	testing.expect_value(t, inferred[0], Type_ID(0))
+}

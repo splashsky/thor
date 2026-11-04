@@ -1441,6 +1441,8 @@ untyped arguments and retains the first inferred binding
 (`m3generics_deduce_default` and its wrapped form). A trial that allocates
 types runs in an artifact fork; its handles do not escape the trial. Deduction
 alone does not prove conversion, a substituted signature, or an instance body.
+Pointer and slice patterns recurse through their element types; a distinct
+slice does not match an ordinary slice pattern (`m3generics_deduce_nested`).
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;
