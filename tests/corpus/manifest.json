@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_tuple_assignable",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_tuple_assignable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_return_mixed_tuple",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_return_mixed_tuple",

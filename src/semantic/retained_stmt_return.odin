@@ -197,9 +197,11 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 		if element_error != .None {return element_error}
 		expected, expected_element_error := tuple_element(data.artifact, result_type, i)
 		if expected_element_error != .None {return expected_element_error}
-		equal, equal_error := types_equal(data.artifact, actual, expected)
-		if equal_error != .None {return equal_error}
-		if !equal {return retained_uncovered_node(nested, report)}
+		value := operand
+		value.type, value.exact, value.symbol, value.builtin = actual, 0, 0, 0
+		nested.expected_type = expected
+		_, assignment_error := retained_check_assignment(nested, value, expected, "return statement", false, report)
+		if assignment_error != .None {return assignment_error}
 	}
 	return .None
 }

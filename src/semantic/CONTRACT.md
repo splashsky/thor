@@ -5600,12 +5600,12 @@ is checked against a single result through the assignment checker, or reports
 that no values are expected for a void signature. An equal-length list of two
 or more scalar expressions is checked against the ordered result tuple: all
 expressions are checked before assignments are checked in order. For a
-nonempty mismatched list of at least two independently checked scalar values,
+nonempty mismatched list of independently checked scalar or tuple values,
 the count diagnostic covers the return statement; void signatures instead
-diagnose at the first expression. Lists containing diagnostics, tuple or
-optional values, or other unproven operands remain uncovered. A single call
-can supply a result tuple when its arity and each element type exactly match
-the signature. A single basic scalar in a multiple-result signature reports
+diagnose at the first expression. Unproven operands and mismatched lists with
+expression diagnostics remain uncovered. A single call can supply a result
+tuple when its arity matches and each element is assignable to its destination.
+A single basic scalar in a multiple-result signature reports
 the expected count, actual count and exact basic type at the return statement.
 When a single returned call supplies a represented tuple with an incorrect
 arity, including for a single-result procedure, the count is the tuple's
