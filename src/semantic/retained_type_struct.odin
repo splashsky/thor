@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -177,6 +178,7 @@ retained_struct_raw_extent :: proc "contextless" (data: ^Artifact_Data, info: Ty
 retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union, all_or_none, simple: bool, alignment: u64, error: Error) {
 	tag, tag_error := syntax.first_child(input.tree, tags)
 	if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
+	align_tag := syntax.Node_ID(0)
 	for tag != 0 {
 		spelling, has_argument, name_error := retained_aggregate_tag_name(input, tag)
 		if name_error != .None {return false, false, false, false, 0, name_error}
@@ -196,20 +198,42 @@ retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, 
 			if simple || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
 			simple = true
 		case "align":
-			if alignment != 0 || !has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			value, align_error := retained_aggregate_alignment(input, tag, report)
-			if align_error != .None {return false, false, false, false, 0, align_error}
-			alignment = value
+			if align_tag != 0 || !has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
+			align_tag = tag
 		case:
 			return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
 		}
 		tag, tag_error = syntax.next_sibling(input.tree, tag)
 		if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
 	}
-	if packed && alignment != 0 || raw_union && all_or_none {
+	if raw_union && all_or_none {
 		uncovered := input
 		uncovered.node = tags
 		return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
+	}
+	if align_tag != 0 {
+		if packed {
+			uncovered := input
+			uncovered.node = align_tag
+			if input.diagnostics == nil {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
+			hash, hash_error := syntax.first_child(input.tree, align_tag)
+			name, name_error := syntax.next_sibling(input.tree, hash)
+			argument, argument_error := syntax.next_sibling(input.tree, name)
+			if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {
+				return false, false, false, false, 0, .Invalid_Value
+			}
+			part, part_error := syntax.node(input.tree, argument)
+			if part_error != .None {return false, false, false, false, 0, .Invalid_Value}
+			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM068", severity = .Error, primary = part.span,
+				message = "'#align' cannot be applied with '#packed'",
+			})
+			if record_error != .None {return false, false, false, false, 0, record_error}
+		} else {
+			value, align_error := retained_aggregate_alignment(input, align_tag, report)
+			if align_error != .None {return false, false, false, false, 0, align_error}
+			alignment = value
+		}
 	}
 	return packed, raw_union, all_or_none, simple, alignment, .None
 }

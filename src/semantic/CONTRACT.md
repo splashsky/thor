@@ -614,6 +614,9 @@ Missing diagnostic storage or an unproven backing remains uncovered.
 For checked range bit sets, a proven non-integer backing reports its written
 type and recovers an unproven bit-set shape. Missing diagnostic storage or an
 unproven backing remains uncovered.
+An `#align` on a packed struct reports the conflict at its argument without
+evaluating that argument and recovers the packed struct without alignment.
+Missing diagnostic storage remains uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

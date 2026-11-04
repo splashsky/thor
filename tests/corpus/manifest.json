@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_struct_packed_align",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_struct_packed_align",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#align' cannot be applied with '#packed'"
+    },
+    {
+      "id": "m3_retained_struct_packed_align_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_struct_packed_align_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#align' cannot be applied with '#packed'"
+    },
+    {
       "id": "m3_retained_bit_set_invalid_backing",
       "category": "type_rejection",
       "path": "cases/m3_retained_bit_set_invalid_backing",

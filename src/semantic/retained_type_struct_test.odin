@@ -1,10 +1,90 @@
 package semantic
 
+import "../diagnostic"
 import "../literal"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
+
+// Reference: m3_retained_struct_packed_align.
+@(test)
+retained_packed_struct_ignores_conflicting_alignment_expression :: proc(t: ^testing.T) {
+	text := "struct #packed #align(missing) {a:u8}"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Struct, span = {1, 0, 6}, origin = 0},
+		{kind = .Hash, span = {1, 7, 8}, origin = 1},
+		{kind = .Identifier, span = {1, 8, 14}, origin = 2},
+		{kind = .Hash, span = {1, 15, 16}, origin = 3},
+		{kind = .Identifier, span = {1, 16, 21}, origin = 4},
+		{kind = .Open_Paren, span = {1, 21, 22}, origin = 5},
+		{kind = .Identifier, span = {1, 22, 29}, origin = 6},
+		{kind = .Close_Paren, span = {1, 29, 30}, origin = 7},
+		{kind = .Open_Brace, span = {1, 31, 32}, origin = 8},
+		{kind = .Identifier, span = {1, 32, 33}, origin = 9},
+		{kind = .Colon, span = {1, 33, 34}, origin = 10},
+		{kind = .Identifier, span = {1, 34, 36}, origin = 11},
+		{kind = .Close_Brace, span = {1, 36, 37}, origin = 12},
+		{kind = .EOF, span = {1, 37, 37}, origin = 13},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 37}, tokens = {0, 14}},
+		{kind = .Struct_Type, parent = 1, span = {1, 0, 37}, tokens = {0, 13}},
+		{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+		{kind = .Aggregate_Tag_List, parent = 2, span = {1, 7, 30}, tokens = {1, 8}},
+		{kind = .Aggregate_Tag, parent = 4, span = {1, 7, 14}, tokens = {1, 3}},
+		{kind = .Operator, parent = 5, span = {1, 7, 8}, tokens = {1, 2}},
+		{kind = .Name, parent = 5, span = {1, 8, 14}, tokens = {2, 3}},
+		{kind = .Aggregate_Tag, parent = 4, span = {1, 15, 30}, tokens = {3, 8}},
+		{kind = .Operator, parent = 8, span = {1, 15, 16}, tokens = {3, 4}},
+		{kind = .Name, parent = 8, span = {1, 16, 21}, tokens = {4, 5}},
+		{kind = .Parenthesized_Expression, parent = 8, span = {1, 21, 30}, tokens = {5, 8}},
+		{kind = .Identifier_Expression, parent = 11, span = {1, 22, 29}, tokens = {6, 7}},
+		{kind = .Field_List, parent = 2, span = {1, 31, 37}, tokens = {8, 13}},
+		{kind = .Field_Declaration, parent = 13, span = {1, 32, 36}, tokens = {9, 12}},
+		{kind = .Name_List, parent = 14, span = {1, 32, 33}, tokens = {9, 10}},
+		{kind = .Name, parent = 15, span = {1, 32, 33}, tokens = {9, 10}},
+		{kind = .Operator, parent = 14, span = {1, 33, 34}, tokens = {10, 11}},
+		{kind = .Identifier_Expression, parent = 14, span = {1, 34, 36}, tokens = {11, 12}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	scope, _ := artifact_scope(artifact, universe, .File)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, resolved)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect(t, info.retained_struct_packed)
+	testing.expect_value(t, info.retained_struct_align, u64(0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 21, 30})
+		testing.expect_value(t, messages[0].message, "'#align' cannot be applied with '#packed'")
+	}
+}
 
 @(test)
 retained_type_resolves_packed_raw_struct :: proc(t: ^testing.T) {
