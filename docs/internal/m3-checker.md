@@ -1067,7 +1067,11 @@ The reference was `dev-2026-10-nightly:84bc3fc`, SHA-256
 The retained checker now reports represented `#panic` arity and nonconstant
 string-argument findings, preserving first-operand warning and error-budget
 order. Constant-string panics with attested ignore policy return a diverging
-no-value operand; normal reporting remains uncovered. Ignored-panic and
+no-value operand. With normal reporting and proven package/file context,
+single-line byte strings produce their reference diagnostic, including NUL
+truncation; procedure-context and multiline reporting remain uncovered.
+These reporting cases passed 4/4 on the reference
+(`artifacts\corpus\20261104T101753Z-226e87c0`). Ignored-panic and
 unreachable-statement reference cases passed 4/4
 (`artifacts\corpus\20261104T101507Z-1dddb886`). Reference argument and ordering
 cases passed 6/6 (`artifacts\corpus\20261104T090644Z-7d32995a`); a distinct

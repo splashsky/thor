@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3directive_panic_constant",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: reference message",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
+      "id": "m3directive_panic_constant_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_constant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: reference message",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
+      "id": "m3directive_panic_nul",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_nul",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: first",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
+      "id": "m3directive_panic_nul_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_nul_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time panic: first",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
       "id": "m3directive_panic_ignored_unreachable",
       "category": "control_directives",
       "path": "cases/m3directive_panic_ignored_unreachable",

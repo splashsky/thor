@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 
 @(private="package")
@@ -23,6 +24,31 @@ retained_expr_panic :: proc(input: Retained_Check_Input, arguments: syntax.Node_
 		return retained_assert_invalid_argument(input, report, node, argument, "string")
 	}
 	if input.panic_policy == .Ignore {
+		return {mode = .No_Value, diverges = true, provenance = {input.node, node.span}}, .None
+	}
+	if input.panic_policy == .Report {
+		outside, outside_error := retained_proven_outside_procedure(input, node)
+		if outside_error != .None {return {}, outside_error}
+		if !outside || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+		value := data.values[int(operand.exact) - 1].value
+		if value.kind != .String || len(value.string_value) > int(max(i32)) {
+			return retained_expr_uncovered(input, report)
+		}
+		length := len(value.string_value)
+		for byte, i in value.string_value {
+			if byte == 0 {length = i; break}
+			if byte == '\r' || byte == '\n' {return retained_expr_uncovered(input, report)}
+		}
+		prefix := "Compile time panic: "
+		if length > max(int) - len(prefix) {return {}, .Too_Large}
+		text := make([]u8, len(prefix) + length, input.scratch)
+		if text == nil {return {}, .Allocation_Failed}
+		defer delete(text, input.scratch)
+		at := copy(text, prefix)
+		at += copy(text[at:], value.string_value[:length])
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(text[:at])}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
 		return {mode = .No_Value, diverges = true, provenance = {input.node, node.span}}, .None
 	}
 	return retained_expr_uncovered(input, report)

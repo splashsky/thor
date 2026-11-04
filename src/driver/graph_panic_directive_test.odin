@@ -120,6 +120,64 @@ retained_panic_checks_arguments_in_order :: proc(t: ^testing.T) {
 						for node, i in nodes {
 							if node.kind == .Procedure_Expression {procedure = syntax.Node_ID(i + 1); break}
 						}
+
+						// Reference: m3directive_panic_constant and m3directive_panic_nul.
+						@(test)
+						retained_package_panic_reports_constant_text :: proc(t: ^testing.T) {
+							text := "package p\nx :: #panic(\"reference message\")\n" +
+								"y :: #panic((\"reference message\"))\n" +
+								"z :: #panic(\"first\\x00last\")\n" +
+								"n :: #panic(\"first\\nlast\")\n"
+							bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+							                     inspect_package = true, file_id = 1, keep_parsed = true)
+							defer check_free(&bundle)
+							if !testing.expect(t, bundle.front_parsed != nil) {return}
+							nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+							tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+							if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+							defer syntax.destroy_tree(&tree)
+							artifact, artifact_error := semantic.create_artifact(context.allocator)
+							if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+							defer semantic.destroy_artifact(&artifact)
+							checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+							if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+							defer semantic.destroy_retained_checker(&checker)
+							universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+							pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+							file, _ := semantic.artifact_scope(artifact, pkg, .File)
+							description := default_check_description()
+							if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+							messages: [1]diagnostic.Message
+							storage: [256]u8
+							sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+							input := semantic.Retained_Check_Input{
+								checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+								description = description, scratch = context.allocator, diagnostics = &sink, panic_policy = .Report,
+								text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+							}
+							found := 0
+							for node, i in nodes {
+								if node.kind != .Call_Expression {continue}
+								input.node = syntax.Node_ID(i + 1)
+								sink = {messages = messages[:], text = storage[:]}
+								report: semantic.Uncovered_Report
+								value, error := semantic.check_retained_expression(input, &report)
+								if found == 3 {
+									testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+									testing.expect_value(t, sink.message_count, 0)
+								} else if testing.expect_value(t, error, semantic.Error.None) &&
+								          testing.expect_value(t, sink.message_count, 1) {
+									expected := "Compile time panic: reference message" if found < 2 else "Compile time panic: first"
+									testing.expect_value(t, messages[0].message, expected)
+									testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+									testing.expect_value(t, messages[0].primary, node.span)
+									testing.expect_value(t, value.mode, semantic.Addressing_Mode.No_Value)
+									testing.expect(t, value.diverges)
+								}
+								found += 1
+							}
+							testing.expect_value(t, found, 4)
+						}
 						if !testing.expect(t, procedure != 0) {return}
 						artifact, artifact_error := semantic.create_artifact(context.allocator)
 						if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}

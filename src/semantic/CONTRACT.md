@@ -2531,8 +2531,11 @@ diagnostic. `Retained_Panic_Policy` is explicit selected-build evidence:
 `Unknown` attests nothing, `Ignore` attests ignored compile-time panics and
 `Report` attests normal reporting. `panic_policy` is copied from program to
 nested check inputs. Under `Ignore`, a constant-string panic returns a
-diverging no-value operand; its following-statement checks remain active.
-Unknown policy and normal reporting currently fail closed for constant strings.
+diverging no-value operand; its following-statement checks remain active. Under `Report`,
+when file or package scope and source ancestry prove no enclosing procedure,
+a constant byte string without a newline reports its text at the call; a NUL
+ends the reported text. Procedure-context reporting, multiline text, unknown
+policy and unsupported string representations fail closed.
 `#partial` composites delegate ordinary array, slice and struct values to the
 same expression checks, preserving their type, mode and dependencies and using
 the directive's provenance. Enumerated arrays and other results fail closed.
