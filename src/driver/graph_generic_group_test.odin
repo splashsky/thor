@@ -25,6 +25,10 @@ retained_generic_group_reports_proven_invalid_members :: proc(t: ^testing.T) {
 		"package p\nf :: (proc{true, 1})\n",
 		"package p\nf :: proc{len, 1}\n",
 		"package p\nf :: (proc{len, 1})\n",
+		"package p\nf :: proc{int where false, int where true, 1}\n",
+		"package p\nf :: (proc{int where false, int where true, 1})\n",
+		"package p\nf :: proc{int where false}\n",
+		"package p\nf :: (proc{int where false})\n",
 	}) {
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
@@ -73,7 +77,7 @@ retained_generic_group_reports_proven_invalid_members :: proc(t: ^testing.T) {
 		input.diagnostics = nil
 		_, without_sink := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
 		testing.expect_value(t, without_sink, semantic.Error.Uncovered_Construct)
-		if index < 3 || index == 6 || index == 7 || index >= 10 {
+		if index < 3 || index == 6 || index == 7 || index >= 10 && index < 18 {
 			short_messages: [1]diagnostic.Message
 			short_text: [1024]u8
 			short_sink := semantic.Retained_Diagnostic_Sink{messages = short_messages[:], text = short_text[:]}
@@ -91,7 +95,12 @@ retained_generic_group_reports_proven_invalid_members :: proc(t: ^testing.T) {
 		}
 		input.diagnostics = &sink
 		value, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
-		if index >= 3 && index <= 5 || index == 8 || index == 9 {
+		if index == 4 {
+			testing.expect_value(t, error, semantic.Error.None)
+			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid)
+			testing.expect_value(t, sink.message_count, 1)
+			testing.expect_value(t, messages[0].message, "Expected a procedure entity")
+		} else if index >= 3 && index <= 5 || index == 8 || index == 9 || index >= 18 {
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, sink.message_count, 0)
 		} else if testing.expect_value(t, error, semantic.Error.None) &&

@@ -1524,6 +1524,10 @@ or unresolved entry remain uncovered until complete candidate selection is prove
 Declaration attributes are independently checked before publishing membership
 errors: an unknown attribute can precede them in the reference
 (`m3generics_group_attributed_error` and its wrapped form).
+Boolean constant `where` conditions on individual entries are checked before
+membership: false entries are omitted and true entries retain the underlying
+member's diagnostic position (`m3generics_group_where` and its wrapped form).
+Nonconstant or otherwise unproven conditions remain uncovered.
 
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained

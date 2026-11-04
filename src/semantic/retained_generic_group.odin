@@ -50,8 +50,50 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	findings := make([dynamic]Retained_Generic_Group_Finding, 0, 0, input.scratch)
 	defer delete(findings)
 	for entry != 0 {
-		member, member_error := syntax.node(input.tree, entry)
+		member_id := entry
+		member, member_error := syntax.node(input.tree, member_id)
 		if member_error != .None {return {}, .Invalid_Value}
+		if member.kind == .Binary_Expression {
+			left, left_error := syntax.first_child(input.tree, entry)
+			if left_error != .None || left == 0 {return {}, .Invalid_Value}
+			where_operator, where_operator_error := syntax.next_sibling(input.tree, left)
+			if where_operator_error != .None || where_operator == 0 {return {}, .Invalid_Value}
+			condition, condition_error := syntax.next_sibling(input.tree, where_operator)
+			if condition_error != .None || condition == 0 {return {}, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, condition)
+			where_node, where_node_error := syntax.node(input.tree, where_operator)
+			if after_error != .None || after != 0 || where_node_error != .None ||
+			   where_node.kind != .Operator || u64(where_node.tokens.end) != u64(where_node.tokens.start) + 1 {
+				return {}, .Invalid_Value
+			}
+			where_token, where_token_error := syntax.token(input.tree, where_node.tokens.start)
+			if where_token_error != .None || where_token.span != where_node.span {return {}, .Invalid_Value}
+			if where_token.kind != .Kw_Where {
+				uncovered := input
+				uncovered.node = entry
+				return retained_expr_uncovered(uncovered, report)
+			}
+			condition_input := input
+			condition_input.node, condition_input.expected_type, condition_input.diagnostics = condition, 0, nil
+			value, value_error := check_retained_expression(condition_input, report)
+			if value_error != .None {return {}, value_error}
+			data := (^Retained_Checker_Data)(input.checker)
+			if value.mode != .Constant || value.type == 0 || value.exact == 0 ||
+			   u64(value.exact) > u64(len(data.values)) {return retained_expr_uncovered(condition_input, report)}
+			class, class_error := retained_value_class(data.artifact, value.type)
+			if class_error == .Invalid_Kind {return retained_expr_uncovered(condition_input, report)}
+			if class_error != .None {return {}, class_error}
+			exact := data.values[int(value.exact) - 1].value
+			if class != .Bool || exact.kind != .Bool {return retained_expr_uncovered(condition_input, report)}
+			if !exact.boolean {
+				entry, entry_error = syntax.next_sibling(input.tree, entry)
+				if entry_error != .None {return {}, .Invalid_Value}
+				continue
+			}
+			member_id = left
+			member, member_error = syntax.node(input.tree, member_id)
+			if member_error != .None {return {}, .Invalid_Value}
+		}
 		message := ""
 		#partial switch member.kind {
 		case .Literal_Expression:
@@ -64,7 +106,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			message = "Expected a valid entity name in procedure group, got procedure literal"
 		case .Identifier_Expression:
 			argument := input
-			argument.node, argument.expected_type = entry, 0
+			argument.node, argument.expected_type = member_id, 0
 			argument.diagnostics = nil
 			operand, operand_error := check_retained_expression(argument, report)
 			if operand_error != .None {return {}, operand_error}
@@ -95,7 +137,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			}
 		case:
 			uncovered := input
-			uncovered.node = entry
+			uncovered.node = member_id
 			return retained_expr_uncovered(uncovered, report)
 		}
 		if len(findings) == max(int) {return {}, .Too_Large}
@@ -104,6 +146,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		entry, entry_error = syntax.next_sibling(input.tree, entry)
 		if entry_error != .None {return {}, .Invalid_Value}
 	}
+	if len(findings) == 0 {return retained_expr_uncovered(input, report)}
 	sink := input.diagnostics
 	if sink.message_count < 0 || sink.message_count > len(sink.messages) ||
 	   sink.label_count < 0 || sink.label_count > len(sink.labels) ||

@@ -1471,6 +1471,24 @@
       "diagnostic_contains": "Expected a procedure entity"
     },
     {
+      "id": "m3generics_group_where",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_where",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Expected a procedure entity"
+    },
+    {
+      "id": "m3generics_group_where_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_where_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Expected a procedure entity"
+    },
+    {
       "id": "m3generics_group_invalid_members_wrapped",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_invalid_members_wrapped",
