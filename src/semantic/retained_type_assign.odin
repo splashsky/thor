@@ -73,6 +73,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		return info.elem_b == 0 || retained_type_proven(data, info.elem_b, path, next)
 	case .Bit_Field:
 		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) ||
+		   !retained_bit_field_backing_proven(data, info.elem_a) ||
 		   !retained_type_proven(data, info.elem_a, path, next) {return false}
 		for symbol, index in data.symbols {
 			if symbol.scope != info.members {continue}

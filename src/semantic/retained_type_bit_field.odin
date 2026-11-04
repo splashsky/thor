@@ -28,6 +28,29 @@ Retained_Bit_Field_Endian :: enum {
 }
 
 @(private="package", require_results)
+retained_bit_field_backing_proven :: proc "contextless" (data: ^Artifact_Data, backing: Type_ID) -> bool {
+	current := backing
+	array_allowed := true
+	for _ in 0..=len(data.types) {
+		id, valid := canonical_id(data, current)
+		if !valid {return false}
+		info := data.types[int(id) - 1]
+		if info.kind == .Distinct {
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Array && array_allowed {
+			current = info.elem_a
+			array_allowed = false
+			continue
+		}
+		kind := retained_legacy_basic(info)
+		return kind >= .I8 && kind <= .Uintptr || kind >= .I16le && kind <= .U128be
+	}
+	return false
+}
+
+@(private="package", require_results)
 retained_bit_field_scalar :: proc(artifact: Artifact, type: Type_ID, allow_enum, allow_bool: bool) -> (target.Basic_Kind, Error) {
 	base, error := retained_underlying_type(artifact, type)
 	if error != .None {return .Invalid, error}

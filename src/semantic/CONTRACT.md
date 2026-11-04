@@ -608,6 +608,9 @@ Source enum blanks advance the exact next value and ordinal but are not scope
 members. Internally constructed enum fields can explicitly retain their names,
 including `_`, as members; this distinction comes from the declaration data,
 not the spelling of a source field. Blank selector names remain unresolved.
+Bit-field resolution diagnoses a proven invalid backing before examining its
+fields, then retains an unproven empty bit-field shape with that backing.
+Missing diagnostic storage or an unproven backing remains uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

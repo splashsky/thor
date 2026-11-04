@@ -1,11 +1,34 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
 @(private="package", require_results)
 retained_bit_field_fields :: proc(input: Retained_Check_Input, fields: syntax.Node_ID, backing: Type_ID, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	if !retained_bit_field_backing_proven(artifact, backing) {
+		path: [65]Type_ID
+		if input.diagnostics == nil || !retained_type_proven(artifact, backing, &path, 0) {
+			return 0, retained_uncovered_node(input, report)
+		}
+		operator, operator_error := syntax.first_child(input.tree, input.node)
+		if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+		backing_node, backing_error := syntax.next_sibling(input.tree, operator)
+		if backing_error != .None || backing_node == 0 {return 0, .Invalid_Value}
+		part, part_error := syntax.node(input.tree, backing_node)
+		if part_error != .None {return 0, .Invalid_Value}
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM066", severity = .Error, primary = part.span,
+			message = "Backing type for a bit_field must be an integer or an array of an integer",
+		})
+		if record_error != .None {return 0, record_error}
+		members, scope_error := artifact_scope(checker.artifact, 0, .Block)
+		if scope_error != .None {return 0, scope_error}
+		return append_type(artifact, Type_Info{kind = .Bit_Field, elem_a = backing, members = members})
+	}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return 0, .Invalid_Value}
 	scope, scope_error := artifact_scope(checker.artifact, input.scope, .Block)

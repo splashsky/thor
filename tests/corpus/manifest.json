@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_bit_field_backing_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_field_backing_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Backing type for a bit_field must be an integer or an array of an integer"
+    },
+    {
+      "id": "m3_retained_bit_field_backing_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_bit_field_backing_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Backing type for a bit_field must be an integer or an array of an integer"
+    },
+    {
       "id": "m3_retained_builtin_enum_blank",
       "category": "type_acceptance",
       "path": "cases/m3_retained_builtin_enum_blank",
