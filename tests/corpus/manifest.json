@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_length_composites",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_length_composites",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_atomic_explicit_arity",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_explicit_arity",

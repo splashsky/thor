@@ -624,6 +624,10 @@ UTF-8 and UTF-16 string lengths, and target-dependent extents are stored as
 checker-owned exact integers. Runtime lengths and capacities retain the
 reference's contextual `int`/`uint` behavior. Arity diagnostics name the
 written callee, so builtin aliases are not replaced with the canonical name.
+Lengths and capacities of SIMD vectors and fixed SOA forms, sparse or ordinary
+enumerated-array lengths, and fixed-capacity dynamic-array capacities fold to
+constants. Fixed-capacity dynamic-array and SOA-slice lengths and dynamic SOA
+lengths and capacities are runtime values.
 Library-source frequency sampling for `base:runtime` and `core:fmt` found
 234 `len`, 163 `size_of`, 30 `align_of`, and 14 `cap` calls. After builtin
 call routing was integrated, the `core:fmt` graph probe visited 27 packages

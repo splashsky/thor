@@ -270,6 +270,56 @@ retained_builtin_length_handles_utf16_runtime_and_indirection :: proc(t: ^testin
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.mode, Addressing_Mode.Value)
 		}
+
+		// Reference: m3builtin_length_composites.
+		@(test)
+		retained_builtin_length_handles_composite_forms :: proc(t: ^testing.T) {
+			f: Retained_Builtin_Test
+			defer retained_builtin_test_destroy(&f)
+			if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+			input := retained_builtin_test_input(&f)
+			node, _ := syntax.node(f.tree, input.node)
+			data := (^Retained_Checker_Data)(f.checker)
+			element, _ := retained_typed_basic(f.artifact, .U8)
+			simd, _ := retained_simd_type(f.artifact, element, 4)
+			fixed_dynamic, _ := retained_fixed_dynamic_array(f.artifact, element, 7)
+			enum_members, _ := artifact_scope(f.artifact, 0, .Block)
+			index, _ := retained_enum_type(f.artifact, enum_members, element, input.description)
+			_, _ = retained_enum_add(f.artifact, index, 0, "A", exact_test_int("2"), false, {}, input.description, context.allocator)
+			_, _ = retained_enum_add(f.artifact, index, 0, "B", exact_test_int("5"), false, {}, input.description, context.allocator)
+			_ = retained_enum_finish(f.artifact, index)
+			enum_array, _ := retained_enumerated_array(f.artifact, element, index, context.allocator, true)
+			members, _ := artifact_scope(f.artifact, 0, .Block)
+			_, _ = artifact_symbol(f.artifact, "x", members, .Variable, element, false, {})
+			point, _ := retained_struct_type(f.artifact, members)
+			soa_fixed, _ := retained_soa_type(f.artifact, point, 5, false, context.allocator)
+			soa_slice, _ := retained_soa_type(f.artifact, point, 0, true, context.allocator)
+			soa_dynamic, _ := retained_soa_type(f.artifact, point, 0, false, context.allocator, true, point)
+			for example in ([?]struct {kind: Builtin_Kind, type: Type_ID, want: string}{
+				{.Len, simd, "4"}, {.Cap, simd, "4"}, {.Len, enum_array, "4"},
+				{.Cap, fixed_dynamic, "7"}, {.Len, soa_fixed, "5"}, {.Cap, soa_fixed, "5"},
+			}) {
+				report: Uncovered_Report
+				result, error := retained_builtin_length(input, Builtin_ID(example.kind), &report, node, {mode = .Type, type = example.type})
+				if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+					testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, example.want)
+				}
+			}
+			for example in ([?]struct {kind: Builtin_Kind, type: Type_ID}{
+				{.Len, fixed_dynamic}, {.Len, soa_slice}, {.Len, soa_dynamic}, {.Cap, soa_dynamic},
+			}) {
+				report: Uncovered_Report
+				result, error := retained_builtin_length(input, Builtin_ID(example.kind), &report, node, {mode = .Variable, type = example.type})
+				if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Value)
+				}
+				entries: [1]Builtin_Uncovered
+				report = {builtins = entries[:]}
+				_, type_error := retained_builtin_length(input, Builtin_ID(example.kind), &report, node, {mode = .Type, type = example.type})
+				testing.expect_value(t, type_error, Error.Uncovered_Construct)
+			}
+		}
 	}
 	uncovered: [2]Builtin_Uncovered
 	report.builtins = uncovered[:]

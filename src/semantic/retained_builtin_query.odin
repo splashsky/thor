@@ -318,8 +318,13 @@ retained_builtin_length :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		info, info_error = type_info(data.artifact, underlying)
 		if info_error != .None {return {}, info_error}
 	}
-	if info.kind == .Array {return retained_builtin_integer(input, node, info.count)}
 	is_len := id == Builtin_ID(Builtin_Kind.Len)
+	if info.kind == .Array || info.kind == .SIMD ||
+	   info.kind == .Enumerated_Array && is_len ||
+	   info.kind == .Fixed_Dynamic_Array && !is_len ||
+	   info.kind == .Struct && info.retained_soa && !info.retained_soa_slice && !info.retained_soa_dynamic {
+		return retained_builtin_integer(input, node, info.count)
+	}
 	basic := retained_legacy_basic(info)
 	is_string := info.kind == .Basic && info.basic.untyped == .String ||
 		basic == .String || basic == .String16 || basic == .CString || basic == .CString16
@@ -336,8 +341,10 @@ retained_builtin_length :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		}
 		return retained_builtin_integer(input, node, u64(length))
 	}
-	runtime := is_len && (is_string || info.kind == .Slice) ||
-		info.kind == .Dynamic_Array || info.kind == .Map
+	runtime := is_len && (is_string || info.kind == .Slice || info.kind == .Fixed_Dynamic_Array ||
+	                      info.kind == .Struct && info.retained_soa && info.retained_soa_slice) ||
+		info.kind == .Dynamic_Array || info.kind == .Map ||
+		info.kind == .Struct && info.retained_soa && info.retained_soa_dynamic
 	if runtime && operand.mode != .Type {
 		if is_len && (basic == .CString || basic == .CString16) {
 			helper_kind := Retained_Runtime_Entity.CString_Len
