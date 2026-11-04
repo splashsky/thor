@@ -726,8 +726,8 @@ The total events were 26740 for runtime and 152468 for fmt in both inventories.
 
 `retained_check_procedure_body` verifies the real declaration and prepared
 signature before entering a procedure and block scope. Its initial coverage is
-restricted to no-parameter, void procedures with no-op bodies or expression
-errors; it does not publish checked-body or lowering evidence.
+restricted to no-parameter, void procedures with no-op bodies, a final bare
+return, or expression errors; it does not publish checked-body or lowering evidence.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result

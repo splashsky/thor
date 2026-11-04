@@ -10,6 +10,13 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
+	owner_type, owner_error := symbol_type(data.artifact, input.retention_owner)
+	if owner_error != .None {return owner_error}
+	if owner_type != 0 {
+		equal, equal_error := types_equal(data.artifact, owner_type, signature)
+		if equal_error != .None {return equal_error}
+		if !equal {return retained_uncovered_node(input, report)}
+	}
 	_, parameter_error := proc_param_types(data.artifact, signature, nil)
 	if parameter_error == .Too_Large {return retained_uncovered_node(input, report)}
 	if parameter_error != .None {return parameter_error}
@@ -18,10 +25,23 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if result_count != 0 {return retained_uncovered_node(input, report)}
 	first, first_error := syntax.first_child(input.tree, body)
 	if first_error != .None {return .Invalid_Value}
+	returned := false
 	for current := first; current != 0; {
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
-		if node.kind != .Empty_Statement && node.kind != .Expression_Statement {
+		if returned && node.kind != .Empty_Statement {
+			nested := input
+			nested.node = current
+			return retained_uncovered_node(nested, report)
+		}
+		if node.kind == .Return_Statement {
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return .Invalid_Value}
+			value, value_error := syntax.next_sibling(input.tree, operator)
+			if value_error != .None {return .Invalid_Value}
+			if value != 0 {return retained_uncovered_node(input, report)}
+			returned = true
+		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement {
 			nested := input
 			nested.node = current
 			return retained_uncovered_node(nested, report)

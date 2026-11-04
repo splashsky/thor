@@ -9,6 +9,9 @@ import "core:testing"
 retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, error: semantic.Error}{
 		{"package p\nmain :: proc() {}\n", "", .None},
+		{"package p\nmain :: proc() {return}\n", "", .None},
+		{"package p\nmain :: proc() {return; _ = 1}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {return 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {1}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {_ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {missing()}\n", "", .Uncovered_Construct},
@@ -70,6 +73,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 			input.diagnostics = nil
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.None)
 			files[0].scope = universe
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+			files[0].scope = file
+			wrong_type, wrong_type_error := semantic.artifact_integer(artifact, true, 64)
+			if !testing.expect_value(t, wrong_type_error, semantic.Error.None) {return}
+			if !testing.expect_value(t, semantic.artifact_assign_symbol_type(artifact, declarations[0].symbol, wrong_type), semantic.Error.None) {return}
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
 		}
 		input.retention_owner = 0

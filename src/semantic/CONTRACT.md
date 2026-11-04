@@ -3202,11 +3202,13 @@ declaring file scope, `input.retention_owner` is its registered procedure
 symbol, and `declaration_files` must contain the matching live tree and
 snapshot. `enclosing_procedure` must be zero on entry. The checker prepares
 and verifies the source-associated signature before inspecting the body.
+If the owner already has a type, it must equal that prepared signature.
 Currently it covers only fixed, untagged procedures with no parameters or
-results, with vet/style options and file tags absent. Empty statements are
-no-ops; an expression statement is checked only when it records a new error
-in the supplied diagnostic sink. Other statements, signatures, and policies
-return `Uncovered_Construct`. Context availability is not inferred.
+results, with vet/style options and file tags absent. Empty statements and a
+final bare return are no-ops; an expression statement is checked only when it
+records a new error in the supplied diagnostic sink. Other statements,
+signatures, and policies return `Uncovered_Construct`. Context availability
+is not inferred.
 
 The call borrows the tree, snapshot, declaration files, report and diagnostic
 buffers for its duration. Signature types and procedure/body scopes belong to
