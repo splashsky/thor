@@ -183,8 +183,8 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if left.mode == .Invalid || right.mode == .Invalid {
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group ||
-	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group {
+	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group || left.mode == .Generic_Record ||
+	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group || right.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
 	if is_comparison {

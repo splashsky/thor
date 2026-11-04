@@ -174,7 +174,9 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	if operand.mode == .Invalid {
 		return retained_expr_uncovered(input, report)
 	}
-	if operand.mode == .Type || operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
+	if operand.mode == .Type || operand.mode == .No_Value || operand.mode == .Generic_Record {
+		return retained_expr_uncovered(input, report)
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}

@@ -46,7 +46,7 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 		if check_error != .None {return check_error}
 		if operand.mode != .Invalid {
 			if operand.mode == .Type || operand.mode == .No_Value || operand.mode == .Builtin ||
-			   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+			   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
 			class, class_error := retained_value_class(data.artifact, operand.type)
 			if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
 			if class_error != .None {return class_error}

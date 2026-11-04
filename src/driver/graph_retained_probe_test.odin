@@ -778,8 +778,12 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				entry.resolution_attempted += 1
 				entry.resolution_attempted_kinds[int(kind)] += 1
 			}
-			_, resolve_error := semantic.retained_resolve_declaration(input, declaration.symbol, report)
+			operand, resolve_error := semantic.retained_resolve_declaration(input, declaration.symbol, report)
 			if resolve_error != .None {result.first, result.first_kind = node.span, node.kind; return result, resolve_error}
+			if operand.mode == .Generic_Record {
+				result.first, result.first_kind = node.span, node.kind
+				return result, .Uncovered_Construct
+			}
 			if diagnostics.message_count != 0 {
 				result.first, result.first_kind = diagnostics.messages[0].primary, node.kind
 				return result, .Uncovered_Construct
@@ -894,7 +898,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
-	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" {
+	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
+	   path != "/retained-generic" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -972,6 +977,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\ntyped :: proc(x: int) {}\n"
 	case "/retained-using/b.odin":
 		text = "package p\nusing item: int\n"
+	case "/retained-generic/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {field: Unknown}\n"
+	case "/retained-generic/b.odin":
+		text = "package p\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -1085,7 +1094,7 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -1113,6 +1122,9 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		testing.expectf(t, error == .Uncovered_Construct, "graph %s returned %v", path, error)
 		testing.expectf(t, result.pending_collection_complete, "graph %s did not complete pending collection", path)
 		switch path {
+		case "/retained-generic":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.resolved, 0)
 		case "/retained":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect(t, !coverage[0].plain_bindings_proven)

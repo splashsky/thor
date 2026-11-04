@@ -539,10 +539,16 @@ handles, including the composite and basic categories. It is a vocabulary,
 not a constructor, layout, identity comparison, or a claim that the older
 `Type_Kind` represents every category. `Retained_Operand` carries an
 `Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
-ID, a stable builtin ID, and a node reference. Zero IDs denote absent information.
+ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
+`Addressing_Mode.Generic_Record` has a nonzero artifact-scoped
+`generic_record_owner` identifying the original collected definition; its
+`type` and `exact` are zero. It establishes a supported template header only:
+it is neither a complete declaration nor a checked instance. Consumers must
+not count it as a checked declaration, use it as an ordinary value or type, or
+enter lowering on its evidence. Other modes have zero generic record owner.
 
 `retained_optional_split(checker: Retained_Checker, tree: syntax.Tree, child:
 Retained_Operand) -> (success, failure: Type_ID, error: Error)` returns
@@ -4100,11 +4106,15 @@ the previously recorded prefix valid. No I/O occurs, cancellation is between
 calls, and results are deterministic for the same ordered inputs and artifact
 state.
 
-The package-private `retained_generic_record_call(input, report, callee_id,
-args_id)` recognizes a direct identifier naming a collected top-level struct or
-union declaration with one or more ordinary `typeid` parameters. It reports whether that
-declaration shape was recognized; unrecognized callees continue through the
-ordinary call checker. Recognized declarations must have no attributes,
+The package-private `retained_generic_record_call(input, report, callee,
+callee_id, args_id)` consumes a semantically resolved `Generic_Record` callee.
+The operand is produced by declaration resolution only after checking a
+collected top-level struct or union template header with one or more consistently
+named ordinary or `$` `typeid` parameters; it does not establish that the full
+declaration has been checked. The call checks each concrete instance. Callee
+parentheses and wrapped type arguments are handled by the ordinary expression
+and type resolvers, and the declaration type-shape resolver handles transparent
+definition wrappers. Recognized declarations must have no attributes,
 constraints, tags or defaults. Field types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
@@ -4116,8 +4126,8 @@ instance, returns the artifact-owned nominal type on success, and reuses an
 equal completed key. In-progress instances never count as completed calls.
 It borrows the syntax trees and snapshots for the call, stores no source
 references in the artifact, and otherwise follows the allocation and failure
-rules of the instance identity seam. It does not resolve a general declaration
-operand, prove a procedure body or enable legacy artifact publication.
+rules of the instance identity seam. It does not prove a procedure body,
+check uninstantiated record fields, or enable legacy artifact publication.
 The artifact owns synthetic parameter symbols; the checker owns the registry
 that identifies them. They are not source declaration dependencies. Real
 field-type references retain their source dependencies under the generic

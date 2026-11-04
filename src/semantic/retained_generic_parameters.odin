@@ -21,6 +21,7 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 	part, part_error := syntax.first_child(input.tree, list)
 	if part_error != .None {return nil, .Invalid_Value}
 	if part == 0 {return nil, retained_uncovered_node(input, report)}
+	name_style := 0
 	for part != 0 {
 		part_node, part_node_error := syntax.node(input.tree, part)
 		if part_node_error != .None {return nil, .Invalid_Value}
@@ -66,7 +67,27 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			name_node, name_node_error := syntax.node(input.tree, name)
 			if name_node_error != .None || name_node.span.end < name_node.span.start ||
 			   name_node.span.end > u64(len(view.text)) {return nil, .Invalid_Value}
-			if name_node.kind != .Name {return nil, retained_uncovered_node(input, report)}
+			style := 1
+			if name_node.kind == .Polymorphic_Name {
+				style = 2
+				operator, operator_error := syntax.first_child(input.tree, name)
+				if operator_error != .None || operator == 0 {return nil, .Invalid_Value}
+				operator_node, operator_node_error := syntax.node(input.tree, operator)
+				actual, actual_error := syntax.next_sibling(input.tree, operator)
+				if operator_node_error != .None || operator_node.kind != .Operator || actual_error != .None || actual == 0 ||
+				   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return nil, .Invalid_Value}
+				token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+				after_actual, after_actual_error := syntax.next_sibling(input.tree, actual)
+				if token_error != .None || token.kind != .Dollar || token.span != operator_node.span ||
+				   after_actual_error != .None || after_actual != 0 {return nil, .Invalid_Value}
+				name_node, name_node_error = syntax.node(input.tree, actual)
+				if name_node_error != .None || name_node.span.end < name_node.span.start ||
+				   name_node.span.end > u64(len(view.text)) {return nil, .Invalid_Value}
+			}
+			if name_node.kind != .Name || name_style != 0 && name_style != style {
+				return nil, retained_uncovered_node(input, report)
+			}
+			name_style = style
 			text := view.text[int(name_node.span.start):int(name_node.span.end)]
 			if text == "" || text == "_" || text == "typeid" {return nil, retained_uncovered_node(input, report)}
 			for previous in items {

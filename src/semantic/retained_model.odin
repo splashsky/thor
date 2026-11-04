@@ -38,6 +38,7 @@ Addressing_Mode :: enum {
 	Type,
 	Builtin,
 	Procedure_Group,
+	Generic_Record,
 	Map_Index,
 	Optional_Ok,
 	Optional_Ok_Pointer,
@@ -117,4 +118,5 @@ Retained_Operand :: struct {
 	exact: Exact_ID,
 	symbol: Symbol_ID,
 	builtin: Builtin_ID,
+	generic_record_owner: Symbol_ID,
 }

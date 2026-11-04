@@ -273,6 +273,22 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	}
 	value, value_node_error := syntax.node(declaration_input.tree, value_node)
 	if value_node_error != .None {return {}, .Invalid_Value}
+	type_root, _, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)
+	if shape_error != .None {return {}, shape_error}
+	type_shape, type_shape_error := syntax.node(declaration_input.tree, type_root)
+	if type_shape_error != .None {return {}, .Invalid_Value}
+	if type_node == 0 && (type_shape.kind == .Struct_Type || type_shape.kind == .Union_Type) &&
+	   artifact.symbols[int(symbol) - 1].kind == .Constant {
+		record, recognized, record_error := retained_generic_record_declaration(declaration_input, symbol, report)
+		if record_error != .None {return {}, record_error}
+		if recognized {
+			delete(record.parameters)
+			operand := Retained_Operand{mode = .Generic_Record, symbol = symbol, generic_record_owner = symbol}
+			data.declarations[index].operand = operand
+			data.declarations[index].state = .Resolved
+			return operand, .None
+		}
+	}
 	if type_node == 0 && value.kind == .Enum_Type &&
 	   artifact.symbols[int(symbol) - 1].kind == .Constant {
 		return retained_resolve_named_enum_declaration(declaration_input, index, value_node, report)

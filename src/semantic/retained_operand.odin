@@ -236,7 +236,7 @@ retained_convert_to_typed :: proc(input: Retained_Check_Input, operand: Retained
 	if input.checker == nil {return {}, .Invalid_Value}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Type ||
-	   operand.mode == .Builtin || operand.mode == .Procedure_Group ||
+	   operand.mode == .Builtin || operand.mode == .Procedure_Group || operand.mode == .Generic_Record ||
 	   operand.type == 0 || destination == 0 {return {}, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
 	_, destination_error := type_info(data.artifact, destination)
@@ -313,7 +313,7 @@ retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained
 	_, destination_error := type_info(artifact, destination)
 	if destination_error != .None {return false, destination_error}
 	if operand.mode == .Invalid || operand.mode == .Builtin || operand.mode == .No_Value {return false, .None}
-	if operand.mode == .Type || operand.mode == .Procedure_Group {return false, .Invalid_Kind}
+	if operand.mode == .Type || operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return false, .Invalid_Kind}
 	same, same_error := types_equal(artifact, operand.type, destination)
 	if same_error != .None {return false, same_error}
 	if same {return true, .None}
@@ -415,7 +415,7 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return {}, input_error}
 	if operand.mode == .Invalid {return operand, .None}
-	if operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin || operand.mode == .Procedure_Group {
+	if operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin || operand.mode == .Procedure_Group || operand.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)

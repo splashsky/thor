@@ -249,7 +249,7 @@ retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^U
 		if check_error != .None {return check_error}
 		if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer ||
 		   operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin ||
-		   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+		   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
 		if operand.mode != .Invalid {
 			base, base_error := retained_underlying_type(data.artifact, operand.type)
 			if base_error != .None {return base_error}

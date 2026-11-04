@@ -33,7 +33,7 @@ retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	if name == "" {return {}, .Invalid_Value}
 	struct_count := id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count)
 	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Builtin ||
-	   operand.mode == .Procedure_Group || operand.type == 0 {
+	   operand.mode == .Procedure_Group || operand.mode == .Generic_Record || operand.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	direct, direct_error := type_info(data.artifact, operand.type)

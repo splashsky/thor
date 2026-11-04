@@ -84,7 +84,7 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 	condition_input.node, condition_input.expected_type = condition, 0
 	cond, cond_error := check_retained_expression(condition_input, report)
 	if cond_error != .None {return {}, cond_error}
-	if cond.mode == .Type || cond.mode == .No_Value || cond.mode == .Builtin || cond.mode == .Procedure_Group {
+	if cond.mode == .Type || cond.mode == .No_Value || cond.mode == .Builtin || cond.mode == .Procedure_Group || cond.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -164,8 +164,8 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if left.mode == .Invalid || right.mode == .Invalid {
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group ||
-	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group {
+	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group || left.mode == .Generic_Record ||
+	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group || right.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
 	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)

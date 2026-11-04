@@ -37,7 +37,7 @@ retained_builtin_type_field :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	field, field_error := check_retained_expression(nested, report)
 	if field_error != .None {return {}, field_error}
 	if field.mode == .Invalid || field.mode == .No_Value || field.mode == .Builtin ||
-	   field.mode == .Type || field.mode == .Procedure_Group || field.type == 0 {
+	   field.mode == .Type || field.mode == .Procedure_Group || field.mode == .Generic_Record || field.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	field_type, field_type_error := retained_underlying_type(data.artifact, field.type)

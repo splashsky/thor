@@ -109,7 +109,7 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	if result_count == 0 {
 		if operand.mode == .Type || operand.mode == .No_Value || operand.mode == .Builtin ||
-		   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+		   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		expression_node, node_error := syntax.node(input.tree, expression)
 		if node_error != .None {return .Invalid_Value}
@@ -187,7 +187,7 @@ retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncove
 		if check_error != .None {return check_error}
 		if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer ||
 		   operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin ||
-		   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+		   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
 		if operand.mode != .Invalid {
 			base, base_error := retained_underlying_type(data.artifact, operand.type)
 			if base_error != .None {return base_error}

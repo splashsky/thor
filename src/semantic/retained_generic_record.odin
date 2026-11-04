@@ -1,6 +1,5 @@
 package semantic
 
-import "../source"
 import "../syntax"
 
 @(private="package")
@@ -36,19 +35,8 @@ retained_generic_record_scalar_argument :: proc(artifact: Artifact, type: Type_I
 }
 
 @(private="package", require_results)
-retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Generic_Record, bool, Error) {
-	node, error := syntax.node(input.tree, callee)
-	if error != .None {return {}, false, .Invalid_Value}
-	if node.kind != .Identifier_Expression {return {}, false, .None}
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
-		return {}, false, .Invalid_Value
-	}
+retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Generic_Record, bool, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
-	name := view.text[int(node.span.start):int(node.span.end)]
-	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
-	if lookup_error == .Unresolved {return {}, false, .None}
-	if lookup_error != .None {return {}, false, lookup_error}
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, false, kind_error}
 	if kind != .Constant {return {}, false, .None}
@@ -84,6 +72,9 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if list_node.kind != .Expression_List {return {}, false, .None}
 	root, root_error := syntax.first_child(file.tree, list)
 	if root_error != .None || root == 0 {return {}, false, .Invalid_Value}
+	shaped_root, _, root_shape_error := retained_decl_type_shape(file.tree, root)
+	if root_shape_error != .None {return {}, false, root_shape_error}
+	root = shaped_root
 	root_node, root_node_error := syntax.node(file.tree, root)
 	if root_node_error != .None {return {}, false, .Invalid_Value}
 	if root_node.kind != .Struct_Type && root_node.kind != .Union_Type {return {}, false, .None}
@@ -110,11 +101,13 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if declaration.parent != 1 || entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
 		return {}, true, retained_uncovered_node(declaration_input, report)
 	}
-	if entry.state != .Unresolved {return {}, true, retained_uncovered_node(declaration_input, report)}
+	if entry.state != .Resolving && entry.state != .Resolved {return {}, true, retained_uncovered_node(declaration_input, report)}
 	type_node := syntax.Node_ID(0)
 	value, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, true, value_error}
-	if value != root || type_node != 0 {return {}, true, retained_uncovered_node(declaration_input, report)}
+	inner, _, shape_error := retained_decl_type_shape(file.tree, value)
+	if shape_error != .None {return {}, true, shape_error}
+	if inner != root || type_node != 0 {return {}, true, retained_uncovered_node(declaration_input, report)}
 	fields, fields_error := syntax.next_sibling(file.tree, parameters)
 	if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
 	fields_node, fields_node_error := syntax.node(file.tree, fields)
@@ -129,8 +122,9 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 }
 
 @(private="package", require_results)
-retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, callee_id, args_id: syntax.Node_ID) -> (Retained_Operand, bool, Error) {
-	record, recognized, error := retained_generic_record_declaration(input, callee_id, report)
+retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, callee: Retained_Operand, callee_id, args_id: syntax.Node_ID) -> (Retained_Operand, bool, Error) {
+	if callee.mode != .Generic_Record || callee.generic_record_owner == 0 {return {}, false, .None}
+	record, recognized, error := retained_generic_record_declaration(input, callee.generic_record_owner, report)
 	if error != .None || !recognized {return {}, recognized, error}
 	defer delete(record.parameters)
 	argument, argument_error := syntax.first_child(input.tree, args_id)

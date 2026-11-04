@@ -1154,12 +1154,24 @@ must establish the actual record declaration, argument bindings, conversions,
 constraints and completed base; the key table alone checks none of them.
 Unsupported exact kinds fail closed.
 
-Direct calls of a collected, unattributed struct or union with ordinary
-`typeid` parameters can now check field types in an instance-local scope for
-typed scalar arguments and their completed aliases or distinct types.
-The call and type paths share the artifact key; unsupported headers, fields,
-argument forms and in-progress recursive calls remain uncovered. This narrow
-path does not establish a general template declaration operand.
+Collected, unattributed struct or union declarations with ordinary or `$`
+`typeid` parameters produce a template operand after their supported header is
+checked. This operand does not establish the declaration's field obligations;
+whole-graph checking must remain uncovered on it. Ordinary callee expression
+checking dispatches that operand to the generic call path, including transparent
+callee parentheses. Type arguments and parenthesized definitions use the
+ordinary type and declaration-shape resolvers. Each new instance checks its field
+types in a scope binding typed scalar arguments or their completed aliases or
+distinct types. Unsupported headers, fields, argument forms and in-progress
+recursive calls remain uncovered.
+
+The pinned reference distinguishes `T: typeid` from `T: (typeid)` in a record
+parameter list: the former accepts `Box(i32)` as a type parameter, while the
+latter treats the parameter as a constant and rejects that argument with
+`Expected a constant value for this polymorphic type argument`. Conversely,
+`(Box)((i32))` and `Box(i32)` are equivalent calls. The current parameter
+classification preserves that reference distinction; it does not treat the
+uncovered constant-parameter case as a checked rejection.
 
 The current artifact publication gate rejects retained-only type kinds and
 retained-marked aggregates. A key table containing such an instance therefore

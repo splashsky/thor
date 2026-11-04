@@ -22,7 +22,7 @@ retained_builtin_compress :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 		operand, error := check_retained_expression(nested, report)
 		if error != .None {return {}, error}
 		if operand.type == 0 || operand.mode == .Invalid || operand.mode == .Type ||
-		   operand.mode == .No_Value || operand.mode == .Builtin || operand.mode == .Procedure_Group {
+		   operand.mode == .No_Value || operand.mode == .Builtin || operand.mode == .Procedure_Group || operand.mode == .Generic_Record {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		base, base_error := retained_underlying_type(data.artifact, operand.type)

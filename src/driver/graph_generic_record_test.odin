@@ -7,7 +7,7 @@ import "core:testing"
 // Reference: m3generics_record_type_parameter.
 @(test)
 retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nBox :: struct(T: typeid) {value: T}\nx :: Box(i32)\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\nBox :: struct(T: typeid) {value: T}\nx :: Box(i32)\na :: Box + true\nb :: (Box) + true\nAlias :: Box\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
@@ -15,8 +15,14 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
 	call := syntax.Node_ID(0)
+	binaries: [2]syntax.Node_ID
+	binary_count := 0
 	for node, i in nodes {
 		if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}
+		if node.kind == .Binary_Expression && binary_count < len(binaries) {
+			binaries[binary_count] = syntax.Node_ID(i + 1)
+			binary_count += 1
+		}
 	}
 	if !testing.expect(t, call != 0) {return}
 	artifact, _ := semantic.create_artifact(context.allocator)
@@ -27,10 +33,11 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
-	declarations: [2]semantic.Collected_Declaration
+	declarations: [5]semantic.Collected_Declaration
 	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 5) {return}
 	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[4]), semantic.Error.None)
 	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot,
@@ -43,6 +50,14 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	again, again_error := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, again_error, semantic.Error.None)
 	testing.expect_value(t, again.type, value.type)
+	testing.expect_value(t, binary_count, 2)
+	for binary in binaries {
+		input.node = binary
+		_, unsupported := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, unsupported, semantic.Error.Uncovered_Construct)
+	}
+	_, alias_error := semantic.retained_resolve_declaration(input, declarations[4].symbol, &report)
+	testing.expect_value(t, alias_error, semantic.Error.Uncovered_Construct)
 }
 
 // Reference: m3generics_record_nested_fields.
@@ -98,8 +113,8 @@ retained_generic_record_resolves_field_types_and_dependencies :: proc(t: ^testin
 	count, count_error := semantic.retention_dependency_count(artifact)
 	testing.expect_value(t, count_error, semantic.Error.None)
 	if testing.expect_value(t, count, 2) {
-		field_dependency, _ := semantic.retention_dependency_at(artifact, 0)
-		call_dependency, _ := semantic.retention_dependency_at(artifact, 1)
+		call_dependency, _ := semantic.retention_dependency_at(artifact, 0)
+		field_dependency, _ := semantic.retention_dependency_at(artifact, 1)
 		testing.expect_value(t, field_dependency.owner, declarations[0].symbol)
 		testing.expect_value(t, field_dependency.symbol, named)
 		testing.expect_value(t, call_dependency.owner, declarations[1].symbol)
@@ -160,9 +175,15 @@ retained_generic_union_checks_instantiated_variants :: proc(t: ^testing.T) {
 // Reference: m3generics_record_multiple_types.
 @(test)
 retained_generic_record_orders_type_parameters :: proc(t: ^testing.T) {
-	for grouped in ([?]bool{true, false}) {
-		text := "package p\nPair :: struct(T, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: Pair(i32, u64)\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n" if grouped else
-		        "package p\nPair :: struct(T: typeid, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: Pair(i32, u64)\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+	for style in ([?]int{0, 1, 2, 3}) {
+		text := "package p\nPair :: struct(T, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: (Pair when true else Pair)((i32), (u64))\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+		if style == 1 {
+			text = "package p\nPair :: struct(T: typeid, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: (auto_cast Pair)((i32), (u64))\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+		} else if style == 2 {
+			text = "package p\nPair :: (struct($T: typeid, $U: typeid) {first: T, second: U})\nx :: Pair(i32, u64)\ny :: (Pair)((i32), (u64))\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+		} else if style == 3 {
+			text = "package p\nPair :: struct(T, U: (typeid)) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: (Pair)((i32), (u64))\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+		}
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
 		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
@@ -194,18 +215,26 @@ retained_generic_record_orders_type_parameters :: proc(t: ^testing.T) {
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 			}
 			report: semantic.Uncovered_Report
-			results: [3]semantic.Retained_Operand
-			for i in 0..<3 {
-				input.node = calls[i]
-				value, error := semantic.check_retained_expression(input, &report)
-				testing.expect_value(t, error, semantic.Error.None)
-				results[i] = value
+			if style == 3 {
+				for call in calls {
+					input.node = call
+					_, unsupported := semantic.check_retained_expression(input, &report)
+					testing.expect_value(t, unsupported, semantic.Error.Uncovered_Construct)
+				}
+			} else {
+				results: [3]semantic.Retained_Operand
+				for i in 0..<3 {
+					input.node = calls[i]
+					value, error := semantic.check_retained_expression(input, &report)
+					testing.expect_value(t, error, semantic.Error.None)
+					results[i] = value
+				}
+				testing.expect(t, results[0].type != 0 && results[0].type == results[1].type)
+				testing.expect(t, results[0].type != results[2].type)
+				input.node = calls[3]
+				_, missing_error := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, missing_error, semantic.Error.Uncovered_Construct)
 			}
-			testing.expect(t, results[0].type != 0 && results[0].type == results[1].type)
-			testing.expect(t, results[0].type != results[2].type)
-			input.node = calls[3]
-			_, missing_error := semantic.check_retained_expression(input, &report)
-			testing.expect_value(t, missing_error, semantic.Error.Uncovered_Construct)
 		}
 		semantic.destroy_retained_checker(&checker)
 		semantic.destroy_artifact(&artifact)

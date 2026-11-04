@@ -7,7 +7,7 @@ import "../target"
 @(private="package")
 retained_builtin_bit_set_underlying :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {
 	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Builtin ||
-	   operand.mode == .Procedure_Group || operand.type == 0 {
+	   operand.mode == .Procedure_Group || operand.mode == .Generic_Record || operand.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
