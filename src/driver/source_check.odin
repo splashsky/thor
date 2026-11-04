@@ -18,6 +18,7 @@ Check_Bundle :: struct {
 	parse_notes:   []string,
 	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
+	unpublished_literal: source.Span,
 	check_labels:  []diagnostic.Label,
 	check_notes:   []string,
 	check_pool:    []u8,
@@ -358,7 +359,9 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
 	parse_errors := outlined.has_errors || lexical.has_errors || normalized.has_errors
 	literal_owner := parsed if !parse_errors else nil
-	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], digits, literals, literal_owner, messages[:discharge_base])
+	unpublished_literal: source.Span
+	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], digits, literals, literal_owner, messages[:discharge_base], &unpublished_literal)
+	if !parse_errors {bundle.unpublished_literal = unpublished_literal}
 	result.has_errors = result.has_errors || parse_errors
 	if !result.api_ok || result.capacity_exceeded {
 		bundle.tool_failure = "parse"

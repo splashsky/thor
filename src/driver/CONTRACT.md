@@ -164,6 +164,11 @@ When an error-free unit is incomplete because the unit producer retains an
 opaque assembly group or body, the development adapter reports its first
 retained node as uncovered rather than treating it as a probe failure. It
 does not check or authorize that unit.
+If the unit's only errors are imaginary literal-value failures which the
+source phase did not publish, the development adapter reports the first such
+literal as uncovered. It does not reinterpret or suppress the failure, transfer
+the incomplete unit, or produce a source rejection. Parse errors and literal
+decoder API failures are not classified as this uncovered case.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`

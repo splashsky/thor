@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3compose_imaginary_magnitude",
+      "category": "constant_evaluation",
+      "path": "cases/m3compose_imaginary_magnitude",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_imaginary_magnitude_wrapped",
+      "category": "constant_evaluation",
+      "path": "cases/m3compose_imaginary_magnitude_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_using_parameters",
       "category": "checker_statements",
       "path": "cases/m3stmt_using_parameters",

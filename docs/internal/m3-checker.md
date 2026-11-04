@@ -2233,3 +2233,23 @@ for `unroll_foreign_procedure`, `unroll_checked_foreign`, `label_name_group`,
 tool failure rather than a complete compilation or intended rejection. Raw
 records are in `artifacts\corpus\20261104T101949Z-09704e6c`. No failure is
 counted as a valid source rejection.
+
+The source unit now retains the first unpublished imaginary literal failure
+only when every unit literal error is of that class, parsing completed without
+errors, and no literal decoder API failed. The development adapter reports
+that span as an uncovered `Literal_Expression` without transferring the unit or
+changing production checking. A decoder error mixed with another failure
+does not receive this classification; published source errors still use the
+early-error path and decoder API failures remain tool failures. This
+classification does not establish a numeric value or a source rejection.
+
+The bare and parenthesized fixtures `m3compose_imaginary_magnitude` and
+`m3compose_imaginary_magnitude_wrapped` pass reference checking (2/2,
+`artifacts\corpus\20261104T102952Z-6cdb15eb`). The production candidate
+comparison is 0/2 because both still hit the old checker tool failure
+(`artifacts\corpus\20261104T102952Z-44604660`). The 18-case development
+retest in `build\m3compose-literal-targets` has no probe failures: the
+two former imaginary probe failures and two new fixtures stop at
+`Literal_Expression`, nine assembly cases stop at their opaque regions,
+and five additional retry cases reach the foreign block. The reference's
+exact imaginary magnitude behavior remains a literal/checker obligation.

@@ -2,6 +2,8 @@ package driver
 
 import "../syntax"
 import "../diagnostic"
+import "../lexer"
+import "../source"
 import "core:mem"
 import "core:testing"
 
@@ -111,6 +113,30 @@ whole_file_literal_failures_are_reported :: proc(t: ^testing.T) {
 		testing.expect_value(t, bundle.messages[0].code, "LIT003")
 		testing.expect_value(t, bundle.messages[0].message, "Syntax Error: Invalid string literal")
 	}
+}
+
+@(test)
+whole_file_unpublished_literal_does_not_mask_decoder_failure :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "1e+i 9", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	raw := [?]lexer.Token{
+		{kind = .Imaginary, span = {1, 0, 4}},
+		{kind = .Integer, span = {2, 5, 6}},
+	}
+	tokens := [?]syntax.Token{
+		{kind = .Imaginary, span = raw[0].span, origin = 0},
+		{kind = .Integer, span = raw[1].span, origin = 1},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .Literal_Expression, tokens = {0, 1}},
+		{kind = .Literal_Expression, tokens = {1, 2}},
+	}
+	digits, text: [16]u8
+	unpublished := source.Span{1, 1, 2}
+	result := unit_file(snapshot, tokens[:], raw[:], nodes[:], digits[:], text[:], nil, unpublished_literal = &unpublished)
+	testing.expect(t, result.has_errors && result.complete)
+	testing.expect_value(t, unpublished, source.Span{})
 }
 
 @(test)

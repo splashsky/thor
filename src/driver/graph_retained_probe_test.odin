@@ -247,6 +247,9 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		if len(file.unit.imports) > max(int) - import_capacity {return {}, .Too_Large}
 		import_capacity += len(file.unit.imports)
 		if file.unit.excluded {continue}
+		if file.unit.has_errors && file.unit.unpublished_literal.file != 0 {
+			return {stage = .Completeness, first = file.unit.unpublished_literal, first_kind = .Literal_Expression}, .Uncovered_Construct
+		}
 		if !file.unit.complete && !file.unit.has_errors {
 			for node in file.unit.outline_copy {
 				if node.kind == .Asm_Group || node.kind == .Asm_Body_Region {
@@ -500,6 +503,32 @@ graph_retained_opaque_assembly_is_uncovered :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	testing.expect(t, result.first_kind == .Asm_Group || result.first_kind == .Asm_Body_Region)
 	testing.expect(t, result.first.file != 0)
+}
+
+// Reference: m3compose_imaginary_magnitude and m3compose_imaginary_magnitude_wrapped.
+@(test)
+graph_retained_unpublished_literal_is_uncovered :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-imaginary", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	testing.expect_value(t, result.first_kind, syntax.Kind.Literal_Expression)
+	index := int(result.first.file) - 1
+	if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+	view, view_error := source.view(graph.files[index].unit.snapshot)
+	if !testing.expect_value(t, view_error, source.Error.None) {return}
+	if !testing.expect(t, result.first.start < result.first.end && result.first.end <= u64(len(view.text))) {return}
+	testing.expect_value(t, view.text[result.first.start:result.first.end], "1e+i")
+	graph.files[index].unit.unpublished_literal = {}
+	_, unproved := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, unproved, semantic.Error.Invalid_Value)
 }
 
 @(private="package", require_results)
@@ -1217,7 +1246,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
-	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" {
+	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" &&
+	   path != "/retained-imaginary" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1238,6 +1268,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
 	case "/retained-asm/b.odin":
+		text = "package p\n"
+	case "/retained-imaginary/a.odin":
+		text = "package p\nvalue :: 1e+i\n"
+	case "/retained-imaginary/b.odin":
 		text = "package p\n"
 	case "/retained/a.odin":
 		text = "package p\nwhen 1 == 1 { Selected :: later } else { Ignored :: Missing }\n"
