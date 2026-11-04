@@ -66341,6 +66341,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_group_poly_only",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_poly_only",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_group_poly_ambiguous",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_poly_ambiguous",

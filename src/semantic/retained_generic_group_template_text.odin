@@ -8,8 +8,8 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 	types: [16]string
 	need := len("proc()")
 	for i in 0..<template.count {
-		if i == template.polymorphic_index {
-			types[i] = template.polymorphic_name
+		if template.polymorphic_names[i] != "" {
+			types[i] = template.polymorphic_names[i]
 			need += 1
 		} else {
 			ok: bool
@@ -23,8 +23,8 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 	}
 	result := ""
 	if template.has_result {
-		if template.result_polymorphic {
-			result = template.polymorphic_name
+		if template.result_polymorphic != "" {
+			result = template.result_polymorphic
 		} else {
 			ok: bool
 			result, ok = render_member_type(artifact, template.result, input.description, scratch)
@@ -40,7 +40,7 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 		if i != 0 {at += copy(buffer[at:], ", ")}
 		at += copy(buffer[at:], template.names[i])
 		at += copy(buffer[at:], ": ")
-		if i == template.polymorphic_index {at += copy(buffer[at:], "$")}
+		if template.polymorphic_names[i] != "" {at += copy(buffer[at:], "$")}
 		at += copy(buffer[at:], types[i])
 	}
 	at += copy(buffer[at:], ")")

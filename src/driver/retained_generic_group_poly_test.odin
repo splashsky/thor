@@ -8,16 +8,20 @@ import "core:testing"
 // Reference: m3generics_group_poly_no_match and m3generics_group_poly_ambiguous.
 @(test)
 retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, message: string, notes: [6]string, count: int}{
+	for example in ([?]struct {text, message: string, notes: [6]string, count: int, accepted: bool}{
 		{
 			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
 			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
-			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6,
+			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6, false,
 		},
 		{
 			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(3, 3)}\n",
 			"Ambiguous procedure group call 'g' that match with the given arguments",
-			{"\tGiven argument types:", "\t • untyped integer", "\t • untyped integer", "\ta :: proc(int, int) -> bool at main.odin(2:1)", "\tb :: proc(int, int) -> int at main.odin(3:1)", ""}, 5,
+			{"\tGiven argument types:", "\t • untyped integer", "\t • untyped integer", "\ta :: proc(int, int) -> bool at main.odin(2:1)", "\tb :: proc(int, int) -> int at main.odin(3:1)", ""}, 5, false,
+		},
+		{
+			"package main\na :: proc(x: $T, y: $U) -> T {return x}\nb :: proc(x: $V, y: int) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
+			"", {}, 0, true,
 		},
 	}) {
 	text := example.text
@@ -38,6 +42,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	runtime, _ := semantic.artifact_scope(artifact, 0, .Package)
+	members, _ := semantic.artifact_scope(artifact, 0, .Block)
+	context_type, _ := semantic.artifact_struct(artifact, members)
+	_, _ = semantic.artifact_symbol(artifact, "Context", runtime, .Type_Name, context_type, false, {})
 	declarations: [4]semantic.Collected_Declaration
 	reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
 	number_reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
@@ -64,15 +72,22 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 		source_location_files = locations[:], diagnostics = &sink, number_reader = number_reader, text_reader = reader,
+		runtime_scope = runtime, context_availability = .Available,
 	}
 	report: semantic.Uncovered_Report
 	input.node = declarations[2].declaration
 	_, group_error := semantic.retained_resolve_declaration(input, declarations[2].symbol, &report)
 	testing.expectf(t, group_error == .None, "group: %v %v", group_error, report.first_kind)
 	for node, index in nodes {if node.kind == .Call_Expression {input.node = syntax.Node_ID(index + 1); break}}
-	_, error := semantic.check_retained_expression(input, &report)
+	value, error := semantic.check_retained_expression(input, &report)
 	testing.expectf(t, error == .None, "call: %v %v", error, report.first_kind)
-	if testing.expect_value(t, sink.message_count, 1) {
+	if example.accepted {
+		testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
+		equal, equal_error := semantic.types_equal(artifact, value.type, boolean)
+		testing.expect_value(t, equal_error, semantic.Error.None)
+		testing.expect(t, equal)
+		testing.expect_value(t, sink.message_count, 0)
+	} else if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].message, example.message)
 		if testing.expect_value(t, len(messages[0].notes), example.count) {
 			for i in 0..<example.count {testing.expect_value(t, messages[0].notes[i], example.notes[i])}

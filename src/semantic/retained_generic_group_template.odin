@@ -8,10 +8,9 @@ Retained_Generic_Group_Template :: struct {
 	parameters: [16]Type_ID,
 	names: [16]string,
 	count: int,
-	polymorphic_index: int,
-	polymorphic_name: string,
+	polymorphic_names: [16]string,
 	result: Type_ID,
-	result_polymorphic: bool,
+	result_polymorphic: string,
 	has_result: bool,
 }
 
@@ -120,10 +119,10 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 	parameters_node, parameters_node_error := syntax.node(definition.tree, parameters)
 	if parameters_node_error != .None {return {}, false, .Invalid_Value}
 	if parameters_node.kind != .Parameter_List {return {}, false, .None}
-	template := Retained_Generic_Group_Template{polymorphic_index = -1}
+	template: Retained_Generic_Group_Template
 	names: [16]string
 	type_names: [16]string
-	poly_name := ""
+	poly_count := 0
 	part, part_error := syntax.first_child(definition.tree, parameters)
 	if part_error != .None {return {}, false, .Invalid_Value}
 	for part != 0 {
@@ -156,10 +155,11 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		type_id, type_info, type_shape_error := retained_builtin_unparen(definition.tree, info.type_node)
 		if type_shape_error != .None {return {}, false, type_shape_error}
 		if type_info.kind == .Polymorphic_Type {
-			if template.polymorphic_index >= 0 {return {}, false, .None}
 			name, _, poly_error := retained_generic_syntax_name(definition, type_id)
 			if poly_error != .None {return {}, false, poly_error}
-			poly_name, template.polymorphic_name, template.polymorphic_index = name, name, template.count
+			for earlier in template.polymorphic_names[:template.count] {if earlier == name {return {}, false, .None}}
+			template.polymorphic_names[template.count] = name
+			poly_count += 1
 		} else {
 			if type_info.kind != .Identifier_Expression {return {}, false, .None}
 			type_name, type_name_error := retained_generic_syntax_identifier(definition, type_id)
@@ -174,11 +174,14 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return {}, false, .Invalid_Value}
 	}
-	if template.polymorphic_index < 0 {return {}, false, .None}
-	for name in names[:template.count] {if name == poly_name {return {}, false, .None}}
+	if poly_count == 0 {return {}, false, .None}
+	for poly_name in template.polymorphic_names[:template.count] {
+		if poly_name == "" {continue}
+		for name in names[:template.count] {if name == poly_name {return {}, false, .None}}
+	}
 	for type_name in type_names[:template.count] {
 		if type_name == "" {continue}
-		if type_name == poly_name {return {}, false, .None}
+		for poly_name in template.polymorphic_names[:template.count] {if type_name == poly_name {return {}, false, .None}}
 		for name in names[:template.count] {if name == type_name {return {}, false, .None}}
 	}
 	after, after_error := syntax.next_sibling(definition.tree, parameters)
@@ -206,8 +209,10 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		name, name_error := retained_generic_syntax_identifier(definition, result)
 		if name_error != .None {return {}, false, name_error}
 		template.has_result = true
-		template.result_polymorphic = name == poly_name
-		if name != poly_name {
+		for poly_name in template.polymorphic_names[:template.count] {
+			if name == poly_name {template.result_polymorphic = name; break}
+		}
+		if template.result_polymorphic == "" {
 			for parameter_name in names[:template.count] {if parameter_name == name {return {}, false, .None}}
 			type, known, type_error := retained_generic_group_basic_type(definition, result)
 			if type_error != .None {return {}, false, type_error}

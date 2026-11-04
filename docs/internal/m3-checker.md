@@ -2040,7 +2040,7 @@ passed.
 
 ## Generics
 
-Groups can publish simple templates with one unconstrained type parameter and
+Groups can publish simple templates with independent unconstrained type parameters and
 scalar parameters. Trial deduction and ranking use forked artifacts, subtract
 two for an unconstrained generic, and prepare only the winning instance in the
 caller. The reference passed `m3generics_group_poly_mixed`
@@ -2053,6 +2053,9 @@ comparison failed (`artifacts\corpus\20261104T142008Z-ce7f1246`). A public
 retained-input test checks the complete listing and its order.
 The ambiguity reference case passed (`artifacts\corpus\20261104T142414Z-48a5232d`);
 the distinct production comparison failed (`artifacts\corpus\20261104T142543Z-702e31ff`).
+The generic-only group with two independent type parameters passed the
+reference (`artifacts\corpus\20261104T142732Z-9fde7ac8`), while the distinct
+production comparison failed (`artifacts\corpus\20261104T142842Z-a80b8da6`).
 
 A final `..T` parameter can receive zero or multiple positional arguments when
 an earlier parameter already deduced `T`. Normal call checking validates the

@@ -5590,8 +5590,8 @@ lookup cannot be authenticated.
 After earlier arguments deduce its element type, a final variadic parameter
 whose syntax introduces no new polymorphic name accepts zero or more positional
 arguments; ordinary variadic call checking validates each actual argument.
-Procedure groups can contain a narrowly proven template with one unconstrained
-type parameter and otherwise scalar parameters. Each candidate is deduced and
+Procedure groups can contain narrowly proven templates with independent
+unconstrained type parameters and otherwise scalar parameters. Each candidate is deduced and
 scored in an isolated checker and artifact; an unconstrained template receives
 the reference's score adjustment of -2. Only the winner is prepared in the
 caller and checked through ordinary call and instance-body handling. When all

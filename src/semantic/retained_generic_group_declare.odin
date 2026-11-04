@@ -87,10 +87,12 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 				previous, known, previous_error := retained_generic_group_template(input, earlier)
 				if previous_error != .None {return {}, previous_error}
 				if !known {return {}, .Uncovered_Construct}
-				if previous.count != template.count || previous.polymorphic_index != template.polymorphic_index {continue}
+				if previous.count != template.count {continue}
 				different := false
 				for parameter in 0..<template.count {
-					if parameter == template.polymorphic_index {continue}
+					polymorphic := template.polymorphic_names[parameter] != ""
+					if polymorphic != (previous.polymorphic_names[parameter] != "") {different = true; break}
+					if polymorphic {continue}
 					equal, equal_error := types_equal(data.artifact, template.parameters[parameter], previous.parameters[parameter])
 					if equal_error != .None {return {}, equal_error}
 					if !equal {different = true; break}
