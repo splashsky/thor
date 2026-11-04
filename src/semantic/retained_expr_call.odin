@@ -106,6 +106,15 @@ retained_fixed_call_argument_matches :: proc(input: Retained_Check_Input, value:
 		if assign_error == .Invalid_Kind {return false, .None}
 		return assignable, assign_error
 	}
+	if source_info.kind == .Basic && target_info.kind == .Basic &&
+	   source_info.basic.untyped == .Invalid && target_info.basic.untyped == .Invalid {
+		#partial switch target_info.basic.typed {
+		case .Complex32, .Complex64, .Complex128, .Quaternion64, .Quaternion128, .Quaternion256:
+			assignable, assign_error := retained_is_assignable_to(input, value, destination, false)
+			if assign_error == .Invalid_Kind {return false, .None}
+			return assignable, assign_error
+		}
+	}
 	return false, .None
 }
 

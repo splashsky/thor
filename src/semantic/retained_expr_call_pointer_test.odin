@@ -5,14 +5,16 @@ import "../source"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_call_pointer_rawptr and m3expr_call_pointer_multipointer.
+// Reference: m3expr_call_pointer_rawptr, m3expr_call_pointer_multipointer, m3expr_call_float_complex.
 @(test)
-retained_call_accepts_pointers_to_rawptr :: proc(t: ^testing.T) {
-	for example in ([?]struct {named, variadic, c_vararg, multipointer, wrong, cross, reverse, wrapped, mismatch: bool}{
+retained_call_accepts_proven_conversions :: proc(t: ^testing.T) {
+	for example in ([?]struct {named, variadic, c_vararg, multipointer, wrong, cross, reverse, wrapped, mismatch, numeric: bool}{
 		{}, {named = true}, {variadic = true}, {c_vararg = true, variadic = true},
 		{multipointer = true}, {wrong = true},
 		{cross = true}, {cross = true, reverse = true}, {cross = true, named = true, wrapped = true},
 		{cross = true, variadic = true}, {cross = true, mismatch = true},
+		{numeric = true}, {numeric = true, named = true, wrapped = true},
+		{numeric = true, variadic = true}, {numeric = true, mismatch = true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f(x)", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -59,6 +61,14 @@ retained_call_accepts_pointers_to_rawptr :: proc(t: ^testing.T) {
 				parameter_type, _ = artifact_multi_pointer(f.artifact, element)
 			}
 			if example.wrapped {parameter_type, _ = artifact_distinct(f.artifact, parameter_type)}
+		}
+		if example.numeric {
+			pointer, _ = retained_typed_basic(f.artifact, .F64 if example.mismatch else .F32)
+			parameter_type, _ = retained_typed_basic(f.artifact, .Complex64)
+			if example.wrapped {
+				pointer, _ = artifact_distinct(f.artifact, pointer)
+				parameter_type, _ = artifact_distinct(f.artifact, parameter_type)
+			}
 		}
 		if example.variadic {parameter_type, _ = artifact_slice(f.artifact, parameter_type)}
 		_ = retained_proc_add(f.artifact, params, results, false, "n", parameter_type, {})

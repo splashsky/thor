@@ -3005,7 +3005,8 @@ except that pointer and multipointer values may be assigned to non-distinct
 tuple elements without boxing. A proven single-pointer or multipointer value
 may also bind the opposite pointer kind when their element types are identical,
 including distinct pointer wrappers, for resolved non-polymorphic calls. Group
-trial ranking remains separate. An untyped `nil` value also converts to a
+trial ranking remains separate. Matching-width typed floats also bind complex
+and quaternion parameters, including distinct numeric wrappers. An untyped `nil` value also converts to a
 proven nilable parameter type, including named and variadic arguments; other
 nil conversions fail closed.
 Unknown and duplicate names are diagnosed at their whole named argument after
