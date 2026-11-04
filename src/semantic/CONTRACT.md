@@ -5504,7 +5504,11 @@ of boolean, integer, or float basic type are decided. Typed exact matches use
 reference distance zero; representable untyped constants of the same family
 use distance one for their default type and two for another type; representable
 cross-family numeric constants use distance three. A unique winner is rechecked through ordinary
-call checking and recorded as a retention dependency. A mismatch among these
+call checking and recorded as a retention dependency. A proven typed integer
+conversion permitted by `#any_int` uses distance ten, below an exact match.
+Procedure-group publication and trials accept the checked `#any_int` policy;
+preparation of a source procedure declaration remains a separate obligation.
+A mismatch among these
 typed scalar types eliminates a candidate. When at least two proven members
 all reject a positional scalar argument list, dispatch emits the reference
 no-match finding with unhinted argument types and qualified, aligned candidates,

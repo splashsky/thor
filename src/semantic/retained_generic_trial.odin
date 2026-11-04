@@ -106,7 +106,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 	for feature in artifact.proc_target_features {
 		if feature.procedure == base {return false, 0, .Uncovered_Construct}
 	}
-	supported, signature_error := retained_call_signature_supported(trial, info.params, info.results)
+	supported, signature_error := retained_call_signature_supported(trial, info.params, info.results, true)
 	if signature_error != .None {return false, 0, signature_error}
 	if !supported {return false, 0, .Uncovered_Construct}
 	path: [65]Type_ID
@@ -177,7 +177,17 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		}
 		equal, equal_error := types_equal(fork, value.type, parameter.type)
 		if equal_error != .None {return false, 0, equal_error}
-		if !equal {return false, 0, .None}
+		if !equal {
+			matched, match_error := retained_call_argument_matches(trial, value, parameter.type, parameter.any_int)
+			if match_error != .None {return false, 0, match_error}
+			if !matched {return false, 0, .None}
+			if score > max(i64) - 201 {return false, 0, .Too_Large}
+			score += 201
+			next, next_error := syntax.next_sibling(input.tree, argument)
+			if next_error != .None {return false, 0, .Invalid_Value}
+			argument = next
+			continue
+		}
 		if score > max(i64) - 301 {return false, 0, .Too_Large}
 		score += 301
 		next, next_error := syntax.next_sibling(input.tree, argument)

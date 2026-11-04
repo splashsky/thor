@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_any_int",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_any_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_group_any_int_wrapped",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_any_int_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_group_arity_no_match",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_arity_no_match",

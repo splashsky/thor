@@ -13,7 +13,7 @@ retained_generic_group_signature :: proc(input: Retained_Check_Input, signature:
 	for feature in data.proc_target_features {
 		if feature.procedure == base {return {}, .Uncovered_Construct}
 	}
-	supported, signature_error := retained_call_signature_supported(input, info.params, info.results)
+	supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true)
 	if signature_error != .None {return {}, signature_error}
 	if !supported {return {}, .Uncovered_Construct}
 	path: [65]Type_ID
