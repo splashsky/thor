@@ -2490,7 +2490,9 @@ the child's operand and contextual input while changing provenance to their
 own node; errors and uncovered child events propagate unchanged. Numeric,
 text, and rune literal expressions produce constant operands with checker-owned
 exact values and artifact-owned untyped identities; contextual hints do not
-by themselves convert the literal. If creating its type fails, a decoded value
+by themselves convert the literal. A decoded invalid imaginary magnitude
+produces an invalid exact component on its specified axis, preserving the
+reference's non-reflexive comparison behavior. If creating its type fails, a decoded value
 may remain owned by the checker until destruction. Undefined literals report
 an uncovered construct through expression dispatch.
 

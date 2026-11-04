@@ -18,7 +18,6 @@ Check_Bundle :: struct {
 	parse_notes:   []string,
 	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
-	unpublished_literal: source.Span,
 	check_labels:  []diagnostic.Label,
 	check_notes:   []string,
 	check_pool:    []u8,
@@ -129,7 +128,7 @@ parser_reserved_name :: proc(snapshot: source.Snapshot, token: lexer.Token, allo
 }
 
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil, warnings_as_errors := false, options: Check_Options = {}) -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil, warnings_as_errors := false, options: Check_Options = {}, retain_invalid_imaginary := false) -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
 	snapshot, snapshot_error := source.create_snapshot(file_id, name, text, allocator)
 	if snapshot_error != .None {
@@ -359,9 +358,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
 	parse_errors := outlined.has_errors || lexical.has_errors || normalized.has_errors
 	literal_owner := parsed if !parse_errors else nil
-	unpublished_literal: source.Span
-	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], digits, literals, literal_owner, messages[:discharge_base], &unpublished_literal)
-	if !parse_errors {bundle.unpublished_literal = unpublished_literal}
+	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], digits, literals, literal_owner, messages[:discharge_base], retain_invalid_imaginary)
 	result.has_errors = result.has_errors || parse_errors
 	if !result.api_ok || result.capacity_exceeded {
 		bundle.tool_failure = "parse"

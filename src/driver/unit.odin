@@ -73,16 +73,14 @@ Unit_State :: struct {
 	text_pool: []u8,
 	result: Unit_Result,
 	stop: bool,
-	unpublished_literal: source.Span,
-	unpublished_count: int,
-	decode_failed: bool,
+	retain_invalid_imaginary: bool,
 }
 
 @(private="package")
-unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message, publish := true) {
+unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message) {
 	state.result.has_errors = true
 	state.result.literal_errors += 1
-	if !publish || finding.code != "LIT001" && finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
+	if finding.code != "LIT001" && finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
 	state.result.literal_findings += 1
 }
 
@@ -99,15 +97,15 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 		}
 		if error != .None {
 			state.result.has_errors = true
-			state.decode_failed = true
 			return
 		}
 		if decoded.has_errors {
-			if kind == .Imaginary {
-				if state.unpublished_count == 0 {state.unpublished_literal = token.span}
-				state.unpublished_count += 1
-			}
-			unit_literal_finding(state, decoded.diagnostic, kind != .Imaginary)
+			unit_literal_finding(state, decoded.diagnostic)
+			return
+		}
+		if decoded.number.kind == .Invalid_Imaginary_Magnitude && !state.retain_invalid_imaginary {
+			state.result.has_errors = true
+			state.result.literal_errors += 1
 			return
 		}
 		state.digit_used += decoded.byte_count
@@ -121,7 +119,6 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 		}
 		if error != .None {
 			state.result.has_errors = true
-			state.decode_failed = true
 			return
 		}
 		if decoded.has_errors {
@@ -158,12 +155,12 @@ unit_literals :: proc(state: ^Unit_State, nodes: []syntax.Node) {
 }
 
 @(private="package", require_results)
-unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, digit_pool, text_pool: []u8, parsed: Parsed_Unit, lexical: []diagnostic.Message = nil, unpublished_literal: ^source.Span = nil) -> Unit_Result {
-	if unpublished_literal != nil {unpublished_literal^ = {}}
+unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, digit_pool, text_pool: []u8, parsed: Parsed_Unit, lexical: []diagnostic.Message = nil, retain_invalid_imaginary := false) -> Unit_Result {
 	if parsed != nil && !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
 	state := Unit_State{
 		snapshot = snapshot, tokens = tokens, raw = raw,
 		digit_pool = digit_pool, text_pool = text_pool, lexical = lexical,
+		retain_invalid_imaginary = retain_invalid_imaginary,
 	}
 	unit_literals(&state, nodes)
 	for node in nodes {
@@ -174,10 +171,6 @@ unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: 
 	}
 	state.result.api_ok = true
 	state.result.complete = !state.stop && state.result.regions_opaque == 0
-	if unpublished_literal != nil && state.result.complete && !state.decode_failed &&
-	   state.unpublished_count > 0 && state.unpublished_count == state.result.literal_errors {
-		unpublished_literal^ = state.unpublished_literal
-	}
 	if parsed != nil {(^Parsed_Unit_Data)(parsed).ready = state.result.complete && !state.result.has_errors}
 	return state.result
 }

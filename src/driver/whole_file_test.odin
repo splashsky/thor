@@ -116,7 +116,7 @@ whole_file_literal_failures_are_reported :: proc(t: ^testing.T) {
 }
 
 @(test)
-whole_file_unpublished_literal_does_not_mask_decoder_failure :: proc(t: ^testing.T) {
+whole_file_invalid_imaginary_does_not_mask_decoder_failure :: proc(t: ^testing.T) {
 	snapshot, error := source.create_snapshot(1, "input", "1e+i 9", context.allocator)
 	if !testing.expect_value(t, error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -133,10 +133,12 @@ whole_file_unpublished_literal_does_not_mask_decoder_failure :: proc(t: ^testing
 		{kind = .Literal_Expression, tokens = {1, 2}},
 	}
 	digits, text: [16]u8
-	unpublished := source.Span{1, 1, 2}
-	result := unit_file(snapshot, tokens[:], raw[:], nodes[:], digits[:], text[:], nil, unpublished_literal = &unpublished)
+	result := unit_file(snapshot, tokens[:], raw[:], nodes[:], digits[:], text[:], nil, retain_invalid_imaginary = true)
 	testing.expect(t, result.has_errors && result.complete)
-	testing.expect_value(t, unpublished, source.Span{})
+	testing.expect_value(t, result.literals_decoded, 1)
+	legacy := unit_file(snapshot, tokens[:], raw[:], nodes[:1], digits[:], text[:], nil)
+	testing.expect(t, legacy.has_errors && legacy.complete)
+	testing.expect_value(t, legacy.literals_decoded, 0)
 }
 
 @(test)

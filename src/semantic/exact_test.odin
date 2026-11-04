@@ -26,8 +26,10 @@ exact_numbers_keep_radix_and_decimal_value :: proc(t: ^testing.T) {
 @(test)
 exact_imaginary_comparison_keeps_invalid_components :: proc(t: ^testing.T) {
 	scratch := context.allocator
+	buffer: [32]u8
 	for axis in ([?]literal.Imaginary_Axis{.I, .J, .K}) {
-		invalid := exact_imaginary(axis, {})
+		invalid, conversion_error := exact_number({kind = .Invalid_Imaginary_Magnitude, imaginary = axis}, false, buffer[:], scratch)
+		testing.expect_value(t, conversion_error, Error.None)
 		equal, equal_error := exact_compare(.Equal, invalid, invalid, scratch)
 		unequal, unequal_error := exact_compare(.Not_Equal, invalid, invalid, scratch)
 		testing.expect_value(t, equal_error, Error.None)
@@ -39,6 +41,10 @@ exact_imaginary_comparison_keeps_invalid_components :: proc(t: ^testing.T) {
 		testing.expect_value(t, equal_error, Error.None)
 		testing.expect_value(t, equal, true)
 	}
+	_, invalid_axis := exact_number({kind = .Invalid_Imaginary_Magnitude}, false, buffer[:], scratch)
+	testing.expect_value(t, invalid_axis, Error.Invalid_Value)
+	_, invalid_parts := exact_number({kind = .Invalid_Imaginary_Magnitude, imaginary = .I, digits = []u8{1}}, false, buffer[:], scratch)
+	testing.expect_value(t, invalid_parts, Error.Invalid_Value)
 }
 
 // Reference: m3exact_exponent_limit and m3exact_fraction_exponent_limit.

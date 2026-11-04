@@ -2429,3 +2429,19 @@ The reference remains `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 The 45-option subset remains 31 matches and 14 uncovered; the five parser
 cases all reach the foreign-block stop, not completed semantic diagnostics.
+
+The reference accepts imaginary literals whose scanned magnitude has a missing
+exponent, including signed and fractional forms. Its exact value keeps an
+invalid component on the selected axis, which compares unequal to itself;
+ordinary malformed integer tokens still report syntax errors. The literal
+decoder now represents this component explicitly, and the retained exact
+consumer preserves it. Only the opt-in retained path transfers such units;
+the production path keeps its prior failure behavior. This supersedes the
+unpublished-literal classification described above.
+
+The four imaginary regression fixtures pass reference checking (4/4,
+`artifacts\corpus\20261104T105749Z-ff1e6969`). The distinct production
+comparison remains 0/4 with the previous checker tool failure
+(`artifacts\corpus\20261104T105830Z-24b40a84`). The opt-in retest
+(`build\m3compose-imaginary-coverage`) has zero probe failures and all four
+now reach the foreign-block first stop; this is not semantic completion.

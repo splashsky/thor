@@ -131,6 +131,13 @@ exact_number :: proc(number: literal.Number, has_decimal_point: bool, out: []u8,
 		width, payload, error := const_bits_from_hex(number.digits)
 		if error != .None {return {}, error}
 		scalar = {kind = .Float, float = exact_bit_float(width, payload)}
+	case .Invalid_Imaginary_Magnitude:
+		if (number.imaginary != .I && number.imaginary != .J && number.imaginary != .K) ||
+		   number.base != 0 || number.fraction_digits != 0 || number.exponent_negative ||
+		   len(number.digits) != 0 || len(number.exponent_digits) != 0 {
+			return {}, .Invalid_Value
+		}
+		return exact_imaginary(number.imaginary, {}), .None
 	}
 	if number.imaginary != .None {
 		return exact_imaginary(number.imaginary, scalar), .None

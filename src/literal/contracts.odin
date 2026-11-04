@@ -20,6 +20,7 @@ Number_Kind :: enum {
 	Integer,
 	Decimal,
 	Bit_Pattern,
+	Invalid_Imaginary_Magnitude,
 }
 
 Imaginary_Axis :: enum {

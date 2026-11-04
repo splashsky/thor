@@ -85,6 +85,36 @@ decimal_scales_and_imaginary_axes_remain_target_independent :: proc(t: ^testing.
 	check_number(t, "3k", 10, .Integer, three[:], axis = .K)
 }
 
+// Reference: m3compose_imaginary_magnitude and m3compose_imaginary_magnitude_wrapped.
+@(test)
+invalid_imaginary_magnitudes_preserve_axis_and_output :: proc(t: ^testing.T) {
+	for item in ([?]struct {text: string, axis: Imaginary_Axis}{
+		{"1e+i", .I}, {"1e-j", .J}, {"1.2e+k", .K}, {"1e_i", .I},
+	}) {
+		snapshot, creation_error := source.create_snapshot(1, "input", item.text, context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {return}
+		tokens: [8]lexer.Token
+		messages: [8]diagnostic.Message
+		lexical, lex_error := lexer.scan(snapshot, tokens[:], messages[:])
+		if !testing.expect(t, lex_error == .None && !lexical.has_errors && tokens[0].kind == .Imaginary) {
+			source.destroy_snapshot(&snapshot)
+			return
+		}
+		buffer := [?]u8{11, 22, 33, 44}
+		measured, measure_error := measure_number(snapshot, tokens[0])
+		decoded, decode_error := decode_number(snapshot, tokens[0], buffer[:])
+		testing.expect(t, measure_error == .None && decode_error == .None && !measured.has_errors && !decoded.has_errors)
+		testing.expect_value(t, decoded.number.kind, Number_Kind.Invalid_Imaginary_Magnitude)
+		testing.expect_value(t, decoded.number.imaginary, item.axis)
+		testing.expect_value(t, decoded.byte_count, 0)
+		testing.expect_value(t, len(decoded.number.digits) + len(decoded.number.exponent_digits), 0)
+		testing.expect_value(t, buffer, ([4]u8{11, 22, 33, 44}))
+		source.destroy_snapshot(&snapshot)
+	}
+	one := [?]u8{1}
+	check_number(t, "1e+1i", 10, .Decimal, one[:], exponent = one[:], axis = .I)
+}
+
 @(test)
 large_coefficients_and_exponents_do_not_pass_through_host_numbers :: proc(t: ^testing.T) {
 	text: [513]u8

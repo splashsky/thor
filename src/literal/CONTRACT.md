@@ -10,7 +10,8 @@ rounding. No compiler, language, or version identity is embedded.
 - `Error` distinguishes success, invalid source/token, and insufficient capacity.
 - `Text_Result` carries exact `byte_count`, `rune_value` (only for rune tokens),
   `has_errors`, and one structured value diagnostic when needed.
-- `Number_Kind` distinguishes integers, decimals, and float bit patterns.
+- `Number_Kind` distinguishes integers, decimals, float bit patterns, and an
+  invalid imaginary magnitude retained as an exact component.
   `Imaginary_Axis` represents no suffix or the i/j/k axis.
 - `Number` carries `base`, most-significant-first numeric `digits` (values 0..15,
   not ASCII), `fraction_digits`, `exponent_negative`, decimal `exponent_digits`,
@@ -36,7 +37,10 @@ report a point at the first non-whitespace byte on the offending line,
 distinguishing insufficient indentation from a differing spaces/tabs prefix.
 Integer and float value errors report a point at the input token start, with
 wording selected from the token kind and written decimal point or negative
-exponent. Imaginary magnitude failures retain the complete input token span.
+exponent. A lexically valid imaginary token whose magnitude cannot be decoded
+returns `Invalid_Imaginary_Magnitude` and its axis, without a finding.
+That descriptor has zero base, byte count and fraction/exponent fields and
+empty digit slices; measurement and decoding leave output storage untouched.
 The driver must check both
 outcomes before using a value.
 
@@ -66,7 +70,8 @@ represent `C * 10^(E - fraction_digits)`, with coefficient C from returned digit
 and arbitrary-length signed decimal exponent E (empty means zero). Unary sign is
 grammar. Imaginary axis is separate from magnitude. Bit patterns retain exactly
 4/8/16 hexadecimal digits for later target-aware interpretation. Separators are
-omitted from output; every required digit run must be nonempty and fit its base.
+omitted from output; every required digit run in a valid magnitude must be
+nonempty and fit its base.
 Nothing rounds through a host float or is constrained to a host integer. The
 semantic layer still applies reference constant precision and target policies;
 successful spelling decoding alone does not establish a valid typed value.

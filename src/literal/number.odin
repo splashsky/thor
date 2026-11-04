@@ -77,11 +77,12 @@ number_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []
 		result.has_errors = true
 	}
 	if result.has_errors {
-		result.number = {}
 		if token.kind == .Imaginary {
-			result.diagnostic = issue(token, "LIT001", "The numeric literal contains missing or invalid digits.", "Use digits valid for its base and provide digits for every exponent.")
+			axis := result.number.imaginary
+			result = {number = {kind = .Invalid_Imaginary_Magnitude, imaginary = axis}}
 			return result, .None
 		}
+		result.number = {}
 		message := "Syntax Error: Invalid integer literal"
 		if token.kind == .Float {
 			for c in text {
@@ -114,6 +115,7 @@ decode_number :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u
 	if error != .None || required.has_errors {
 		return required, error
 	}
+	if required.number.kind == .Invalid_Imaginary_Magnitude {return required, .None}
 	if len(output) < required.byte_count {
 		return required, .Insufficient_Buffer
 	}

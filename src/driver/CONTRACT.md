@@ -165,11 +165,6 @@ When an error-free unit is incomplete because the unit producer retains an
 opaque assembly group or body, the development adapter reports its first
 retained node as uncovered rather than treating it as a probe failure. It
 does not check or authorize that unit.
-If the unit's only errors are imaginary literal-value failures which the
-source phase did not publish, the development adapter reports the first such
-literal as uncovered. It does not reinterpret or suppress the failure, transfer
-the incomplete unit, or produce a source rejection. Parse errors and literal
-decoder API failures are not classified as this uncovered case.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
@@ -1626,10 +1621,13 @@ compiler host. Direct `check_unit` calls reject an invalid description with
 The driver walks retained literal leaves, decodes values using authentic raw
 origins and caller-owned scratch, and publishes integer, float, text and
 multiline literal findings separately from file grammar findings. Invalid
-imaginary magnitudes retain their separate checking obligation without publishing
+imaginary magnitudes are retained as invalid exact components without publishing
 an integer or float finding. When literal findings are present, source-phase
 findings are stably ordered by byte position before checking. Unpublished value errors do not
 authorize semantic success. Import path validation remains package policy.
+The development retained-program probe transfers invalid imaginary components
+to semantic checking; the production checking path preserves its existing
+failure behavior.
 `Asm_Body_Region` and `Asm_Group` nodes remain counted checking obligations
 and prevent a complete unit. No assembler is invoked.
 
