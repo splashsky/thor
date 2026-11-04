@@ -5584,6 +5584,8 @@ the reference error over the switch and then continues checking its clauses.
 the original type and do not cover union variants. Repeated `nil` cases report
 the reference finding with a label at the first `nil` expression, after any
 exhaustiveness finding. `nil` for a no-nil union remains uncovered.
+An ordinary single pointer to an `any` or represented union tag is implicitly
+dereferenced for case matching and binding types; deeper pointers remain uncovered.
 Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

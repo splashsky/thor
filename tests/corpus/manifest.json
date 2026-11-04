@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_pointer_tag",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_pointer_tag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_type_switch_duplicate_nil",
       "category": "checker_statements",
       "path": "cases/m3stmt_type_switch_duplicate_nil",

@@ -87,11 +87,18 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	operand, operand_error := check_retained_expression(nested, report)
 	if operand_error != .None {return operand_error}
 	if operand.mode != .Value && operand.mode != .Variable {return retained_uncovered_node(nested, report)}
-	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	value_type := operand.type
+	base, base_error := retained_underlying_type(data.artifact, value_type)
 	if base_error != .None {return base_error}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	info := artifact.types[int(base) - 1]
+	if info.kind == .Pointer {
+		value_type = info.elem_a
+		base, base_error = retained_underlying_type(data.artifact, value_type)
+		if base_error != .None {return base_error}
+		info = artifact.types[int(base) - 1]
+	}
 	any_tag := info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any
 	if any_tag && partial {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
@@ -126,7 +133,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		if clause_error != .None {return .Invalid_Value}
 		values, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
 		if roles_error != .None {return roles_error}
-		binding_type := operand.type
+		binding_type := value_type
 		if values == 0 {
 			if have_default {return retained_uncovered_node(input, report)}
 			have_default = true
@@ -155,7 +162,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 						append(&findings, {clause = clause, value = value, previous_nil = first_nil})
 					}
 					count += 1
-					binding_type = operand.type
+					binding_type = value_type
 					value, value_error = syntax.next_sibling(input.tree, value)
 					continue
 				}
@@ -180,7 +187,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 					variants[match].seen = true
 				}
 				count += 1
-				if count == 1 && match >= 0 {binding_type = case_operand.type} else {binding_type = operand.type}
+				if count == 1 && match >= 0 {binding_type = case_operand.type} else {binding_type = value_type}
 				value, value_error = syntax.next_sibling(input.tree, value)
 			}
 		}

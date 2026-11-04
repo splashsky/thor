@@ -15,6 +15,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil, int: _ = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1; case nil: _ = v}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
@@ -47,6 +48,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				{"package p\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case nil, int: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case bool: _ = !v; case: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case (nil):; case nil:}}\n", "'nil' case has already been handled previously", 1},
 				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'", 1},
 				{"package p\nmain :: proc() {#partial switch v in x {case int:; case (int):}}\n", "#partial switch statement may only be used with a union", 2},
@@ -77,6 +79,10 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
 				any_type, type_error := semantic.symbol_type(artifact, any_symbol)
 				if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+				if example.text == "package p\nmain :: proc() {switch v in x {case bool: _ = !v; case: _ = v}}\n" {
+					any_type, type_error = semantic.artifact_pointer(artifact, any_type)
+					if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+				}
 				variable, variable_error := semantic.artifact_symbol(artifact, "x", scope, .Variable, any_type, false, {})
 				if !testing.expect_value(t, variable_error, semantic.Error.None) ||
 				   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, variable, .Variable), semantic.Error.None) {return}
@@ -143,7 +149,13 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		union_operand, union_error := semantic.check_retained_expression(input, &report)
 		if !testing.expect_value(t, union_error, semantic.Error.None) ||
 		   !testing.expect_value(t, union_operand.mode, semantic.Addressing_Mode.Type) {return}
-		symbol, symbol_error := semantic.artifact_symbol(artifact, "x", scope, .Variable, union_operand.type, false, {})
+		x_type := union_operand.type
+		if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1; case nil: _ = v}}\n" {
+			pointer, type_error := semantic.artifact_pointer(artifact, x_type)
+			if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+			x_type = pointer
+		}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, "x", scope, .Variable, x_type, false, {})
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
 		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Variable), semantic.Error.None) {return}
 		input.node = statement
