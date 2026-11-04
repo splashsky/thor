@@ -560,6 +560,15 @@ are recorded in `build\m3-decl-path-probe\results.json`. A WebAssembly
 `system:` basename without a slash does not. These results constrain the
 driver's target-aware path producer; they do not prove the library exists.
 
+The graph probe now produces those facts for the validated target, resolving
+ordinary relative and configured collection paths through the platform
+canonicalization capability and preserving `system:`'s special resolution.
+After binding nine additional implicit foreign libraries, fmt and demo both
+reach the foreign-block `when` at `core/sys/windows/user32.odin:210:2`;
+runtime still reaches its first file-level `when`. Counts and raw streams are
+in `build\m3-decl-path-*.stderr`. Attributes, libraries, conditional bodies,
+and their declarations remain independent checking obligations.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

@@ -405,6 +405,15 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	result.files = order_count
 	result.direct_imports, result.links = direct_imports, graph.link_count
 	if order_count == 0 {return result, .Invalid_Value}
+	foreign_paths := make([]semantic.Retained_Foreign_Import_Path, node_count, allocator)
+	defer delete(foreign_paths, allocator)
+	if len(foreign_paths) != node_count {return result, .Allocation_Failed}
+	foreign_path_count := 0
+	for file_index in order[:order_count] {
+		count, path_error := graph_resolve_foreign_paths(graph, file_index, retained[file_index].tree, description, foreign_paths[foreign_path_count:])
+		foreign_path_count += count
+		if path_error != .None {return result, path_error}
+	}
 	bindings_incomplete := false
 	binding_first: source.Span
 	binding_first_kind := syntax.Kind.Invalid
@@ -414,6 +423,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		collected, collect_error := semantic.collect_retained_pending_file_declarations(
 			artifact, packages[file.package_index], files[file_index], file.unit.snapshot,
 			owner.tree, owner.declarations, {user_data = &file.unit, decode = graph_decode_text_literal},
+			foreign_paths[:foreign_path_count],
 		)
 		owner.count = collected.count
 		result.declarations += collected.count
@@ -464,6 +474,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						checker = checker, tree = owner.tree, scope = files[file_index], node = declaration.declaration,
 						snapshot = file.unit.snapshot, description = description, options = graph.options,
 						scratch = allocator, diagnostics = &signature_sink, declaration_files = contexts[:context_count],
+						foreign_import_paths = foreign_paths[:foreign_path_count],
 						retention_owner = declaration.symbol,
 						number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 						text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
@@ -629,6 +640,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			checker = checker, tree = owner.tree, scope = files[file_index], snapshot = file.unit.snapshot,
 			description = description, options = graph.options, scratch = allocator,
 			diagnostics = diagnostics, declaration_files = contexts[:context_count],
+			foreign_import_paths = foreign_paths[:foreign_path_count],
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 		}
@@ -676,6 +688,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				checker = checker, tree = retained[file_index].tree, scope = files[file_index], node = 1,
 				snapshot = file.unit.snapshot, description = description, options = graph.options,
 				scratch = allocator, declaration_files = contexts[:context_count],
+				foreign_import_paths = foreign_paths[:foreign_path_count],
 			}
 			proven, proof_error := semantic.retained_package_bindings_complete(input)
 			if proof_error != .None {return result, proof_error}
@@ -705,6 +718,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				checker = checker, tree = owner.tree, scope = files[file_index], node = declaration.declaration,
 				snapshot = file.unit.snapshot, description = description, options = graph.options, scratch = allocator,
 				diagnostics = diagnostics, declaration_files = contexts[:context_count],
+				foreign_import_paths = foreign_paths[:foreign_path_count],
 				number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 			}
@@ -789,6 +803,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 					checker = checker, tree = owner.tree, scope = files[file_index], node = expression,
 					snapshot = file.unit.snapshot, description = description, options = graph.options,
 					scratch = allocator, diagnostics = diagnostics, declaration_files = contexts[:context_count],
+					foreign_import_paths = foreign_paths[:foreign_path_count],
 					number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 					text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 				}

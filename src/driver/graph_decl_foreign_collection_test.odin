@@ -1,7 +1,9 @@
 package driver
 
 import "../semantic"
+import "../source"
 import "../syntax"
+import "../platform"
 import "core:testing"
 
 @(test)
@@ -111,6 +113,69 @@ retained_implicit_foreign_import_requires_resolved_path :: proc(t: ^testing.T) {
 	input.foreign_import_paths = nil
 	complete, complete_error = semantic.retained_package_bindings_complete(input)
 	testing.expect(t, complete_error == .None && !complete)
+}
+
+@(test)
+graph_foreign_paths_resolve_per_declaration_and_target :: proc(t: ^testing.T) {
+	text := "package p\nforeign import \"system:a.lib\"\nforeign import {\"system:skip.lib\"}\nforeign import \"dir/b.lib\"\nforeign import \"extra:dir/c.lib\"\nforeign import \"system:d\\x5fe.lib\"\nforeign import named \"system:explicit.lib\"\n"
+	bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	graph := graph_create(graph_test_fs(), context.allocator)
+	graph.packages = make([]Graph_Package, 1)
+	graph.packages[0] = {path = "/project", name = "p"}
+	graph.package_count = 1
+	graph.files = make([]Graph_File, 1)
+	graph.files[0] = {unit = bundle, package_index = 0}
+	graph.file_count = 1
+	graph.collections = make([]Search_Collection, 1)
+	graph.collections[0] = {name = "extra", dir = "/libraries"}
+	graph.collection_count = 1
+	defer graph_free(&graph)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	paths: [8]semantic.Retained_Foreign_Import_Path
+	count, error := graph_resolve_foreign_paths(&graph, 0, tree, default_check_description(), paths[:])
+	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 4) {return}
+	for expected, i in ([?]string{"a.lib", "/project/dir/b.lib", "/libraries/dir/c.lib", "d_e.lib"}) {
+		testing.expect_value(t, paths[i].path, expected)
+		testing.expect_value(t, paths[i].file, source.File_ID(1))
+		node, node_error := syntax.node(tree, paths[i].declaration)
+		testing.expect(t, node_error == .None && node.kind == .Foreign_Import_Declaration)
+	}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [8]semantic.Collected_Declaration
+	collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, paths[:count])
+	testing.expect(t, collect_error == .None && collected.count == 5 && collected.binding_uncovered == 1)
+	for name in ([?]string{"a", "b", "c", "d_e", "named"}) {
+		_, lookup_error := semantic.lookup_name(artifact, file, name)
+		testing.expect_value(t, lookup_error, semantic.Error.None)
+	}
+	_, skipped_error := semantic.lookup_name(artifact, file, "skip")
+	testing.expect_value(t, skipped_error, semantic.Error.Unresolved)
+	graph.fs.canonicalize = graph_foreign_test_canonical
+	count, error = graph_resolve_foreign_paths(&graph, 0, tree, default_check_description(), paths[:])
+	testing.expect(t, error == .None && count == 3)
+	if count == 3 {
+		testing.expect_value(t, paths[0].path, "a.lib")
+		testing.expect_value(t, paths[1].path, "/libraries/dir/c.lib")
+		testing.expect_value(t, paths[2].path, "d_e.lib")
+	}
+	unknown_target := default_check_description()
+	unknown_target.architecture = "wasm32"
+	count, error = graph_resolve_foreign_paths(&graph, 0, tree, unknown_target, paths[:])
+	testing.expect(t, error == .None && count == 0)
+}
+
+@(private="package")
+graph_foreign_test_canonical :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
+	if path == "/project/dir/b.lib" {return 0, .Invalid_Path}
+	return graph_test_canonical(path, out)
 }
 
 // Reference: m3decl_foreign_block_bindings.

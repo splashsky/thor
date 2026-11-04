@@ -82,14 +82,28 @@ closed rather than publishing an unverified binding. An explicit alias does not
 depend on the directory name.
 This composition borrows the graph and scope arrays for the call and does not
 perform selector, unused-import, or compilation checks.
+The retained graph adapter also decodes single-literal implicit foreign paths
+from their original tokens. For a validated supported target, it resolves
+`system:` paths without filesystem lookup and resolves relative or configured
+collection paths against the importing package or collection root, using the
+injected canonicalization capability. Check-mode path resolution does not
+assert library existence. It supplies semantic with file/node-keyed path
+facts; explicit names, multiple paths, unsupported targets or spellings, and
+unresolved paths produce no such fact. Canonicalization failures leave that
+declaration uncovered without suppressing other declarations. The graph owns
+the copied path strings until destruction; output records borrow them, and
+snapshots, trees and target selection must remain unchanged while consumed.
+Path scratch and record buffers use caller/graph allocators. Capacity and
+allocation failures return an error with the produced prefix; cancellation is
+between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
 package scopes. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 For census only, it can advance past pending collection when all uncovered
-items have complete *pending bindings*: foreign blocks and explicitly named
-foreign libraries still retain their uncovered library, attribute and checking
+items have complete *pending bindings*: foreign blocks and resolved
+foreign-library names still retain their uncovered library, attribute and checking
 obligations, and file expressions still require checking. Deferred imports
 and conditional branches remain separate stages. In census mode, attributed
 file imports also bind after graph path resolution; their attributes remain
