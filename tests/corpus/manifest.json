@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_range_runtime",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_range_runtime",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Interval expressions must be constant"
+    },
+    {
+      "id": "m3directive_unroll_range_runtime_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_range_runtime_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Interval expressions must be constant"
+    },
+    {
       "id": "m3directive_unroll_range_invalid",
       "category": "unroll_error",
       "path": "cases/m3directive_unroll_range_invalid",

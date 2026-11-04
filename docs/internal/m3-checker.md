@@ -990,6 +990,10 @@ The unroll range entry now applies the shared constant range checker before
 remaining uncovered. Its invalid interval fixtures passed 2/2 on the reference
 (`artifacts\corpus\20261104T091339Z-e03d4642`); the old production candidate
 passed 0/2 (`artifacts\corpus\20261104T091404Z-8e8debc1`).
+Represented nonconstant range endpoints now report the reference's interval
+constant requirement after endpoint type checking. Their reference cases passed
+2/2 (`artifacts\corpus\20261104T091614Z-50bef065`); the old candidate passed
+0/2 (`artifacts\corpus\20261104T091642Z-edce9d3b`).
 
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively

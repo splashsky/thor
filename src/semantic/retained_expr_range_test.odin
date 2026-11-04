@@ -111,14 +111,15 @@ retained_range_checks_endpoints_and_operator :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		result, error := retained_check_range(input, &report, true, example.constants)
-		if example.invalid_bounds {
+		if example.invalid_bounds || example.runtime_left && example.constants {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.lower.mode, Addressing_Mode.Invalid)
 			testing.expect_value(t, result.upper.mode, Addressing_Mode.Invalid)
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 				testing.expect_value(t, messages[0].primary, source.Span{1, 1, 1})
-				testing.expect_value(t, messages[0].message, "Invalid interval range")
+				message := "Invalid interval range" if example.invalid_bounds else "Interval expressions must be constant"
+				testing.expect_value(t, messages[0].message, message)
 			}
 			input.diagnostics = nil
 			_, missing_sink := retained_check_range(input, &report, true, example.constants)

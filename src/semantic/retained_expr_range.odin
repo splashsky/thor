@@ -55,9 +55,6 @@ retained_check_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	upper_tuple, upper_tuple_error := retained_operand_is_tuple(data.artifact, upper)
 	if upper_tuple_error != .None {return {}, upper_tuple_error}
 	if upper_tuple {return {}, retained_uncovered_node(input, report)}
-	if require_constants && (lower.mode != .Constant || upper.mode != .Constant) {
-		return {}, retained_uncovered_node(input, report)
-	}
 	lower_basic, lower_basic_error := retained_basic_info(data.artifact, lower.type)
 	upper_basic, upper_basic_error := retained_basic_info(data.artifact, upper.type)
 	if lower_basic_error != .None && lower_basic_error != .Invalid_Kind {return {}, lower_basic_error}
@@ -108,6 +105,17 @@ retained_check_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if class != .Integer && class != .Float {
 			return {}, retained_uncovered_node(input, report)
 		}
+	}
+	if require_constants && (lower.mode != .Constant || upper.mode != .Constant) {
+		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		point := operator_node.span
+		point.end = point.start
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = point,
+			message = "Interval expressions must be constant",
+		})
+		if record_error != .None {return {}, record_error}
+		return {}, .None
 	}
 	if lower.mode == .Constant && upper.mode == .Constant {
 		if lower.exact == 0 || upper.exact == 0 ||

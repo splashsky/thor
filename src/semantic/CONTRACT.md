@@ -1534,8 +1534,9 @@ including distinct types, and matching complete enums are covered. Constant
 endpoints must satisfy `<` for half-open or `<=` for closed ranges.
 Invalid constant bounds record `Invalid interval range` at the operator's
 starting point and return a zeroed range with both operand modes invalid;
-without a diagnostic
-sink they fail closed, and diagnostic-buffer failures propagate. Consumers
+when constant endpoints are required, proven runtime endpoints instead record
+`Interval expressions must be constant` there after type checking. Without a
+diagnostic sink these findings fail closed, and diagnostic-buffer failures propagate. Consumers
 must check operand modes before using a successful result.
 `is_for_loop` distinguishes the reference's interval contexts, but the
 covered numeric and enum types are valid in both; pointer intervals remain
@@ -1764,8 +1765,8 @@ The retained `#unroll` statement checks the argument count before the first
 argument, then named-argument syntax and the first value in reference emission
 order. It records supported non-constant, non-integer, below-one and
 above-1024 amount findings with their original spans. With no amount or a
-valid amount, it checks represented constant range endpoints and records
-their interval-order diagnostics. Unsupported expression rendering and
+valid amount, it checks represented range endpoints and records interval-order
+or runtime-endpoint diagnostics. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Iteration,
 body, later findings and success are not established by this check: it returns
 `Uncovered_Construct` after any recorded findings. Sink and allocation
