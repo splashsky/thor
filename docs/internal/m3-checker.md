@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`#caller_expression()` now returns a string-typed value outside parameter
+defaults; a single non-identifier argument records the reference diagnostic.
+Identifier and parameter-default resolution remain uncovered. Reference cases
+passed 4/4 (`artifacts\corpus\20261104T110254Z-a9b039a4`).
+
 `#reverse` applied to a checked enum type reports its reference diagnostic,
 then remains uncovered for subsequent checks. The listed
 `control_directive_reverse_enum` and two minimal cases passed 3/3 on the

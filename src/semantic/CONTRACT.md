@@ -2574,7 +2574,11 @@ reference error at the hash token and return an invalid operand. They allocate m
 only for the call; a missing sink fails closed and recording failures propagate.
 Standalone `#caller_expression` outside a parameter declaration records its
 reference error at the hash and returns a string-typed value; parameter-default
-contexts and a missing sink fail closed.
+contexts and a missing sink fail closed. Outside a parameter declaration, a
+zero-argument `#caller_expression()` returns a string-typed value, and one
+non-identifier argument records the reference error at that argument and
+returns the same value. Identifier arguments, multiple arguments and
+parameter-default calls fail closed.
 `Retained_Check_Input.source_location_policy` explicitly supplies the selected
 reference's source-location mode; its zero `Unknown` value never assumes a
 default. `source_location_files` borrows a mapping from snapshot file IDs to the

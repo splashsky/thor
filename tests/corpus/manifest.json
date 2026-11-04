@@ -420,6 +420,44 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_caller_expression_call",
+      "category": "basic_directives",
+      "path": "cases/m3directive_caller_expression_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"]
+    },
+    {
+      "id": "m3directive_caller_expression_call_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_caller_expression_call_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"]
+    },
+    {
+      "id": "m3directive_caller_expression_invalid",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_caller_expression_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "'#caller_expression' expected an identifier",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 51, "line": 3, "column": 28}
+    },
+    {
+      "id": "m3directive_caller_expression_invalid_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_caller_expression_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "'#caller_expression' expected an identifier",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 51, "line": 3, "column": 28}
+    },
+    {
       "id": "m3directive_reverse_enum",
       "category": "control_directive_error",
       "path": "cases/m3directive_reverse_enum",

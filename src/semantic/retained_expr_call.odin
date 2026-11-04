@@ -143,6 +143,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if directive == "panic" {
 			return retained_expr_panic(input, args_id, report)
 		}
+		if directive == "caller_expression" {
+			return retained_caller_expression_call(input, report, node, args_id)
+		}
 		if directive == "load" || directive == "load_hash" || directive == "load_directory" || directive == "exists" || directive == "hash" {
 			return retained_file_directive(input, report, node, args_id, directive)
 		}

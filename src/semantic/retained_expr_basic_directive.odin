@@ -5,6 +5,33 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+retained_caller_expression_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, arguments: syntax.Node_ID) -> (Retained_Operand, Error) {
+	for parent := node.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return {}, .Invalid_Value}
+		if ancestor.kind == .Parameter_Declaration {return retained_expr_uncovered(input, report)}
+		if ancestor.kind == .Procedure_Expression {break}
+		parent = ancestor.parent
+	}
+	first, first_error := syntax.first_child(input.tree, arguments)
+	if first_error != .None {return {}, .Invalid_Value}
+	if first != 0 {
+		next, next_error := syntax.next_sibling(input.tree, first)
+		argument, argument_error := syntax.node(input.tree, first)
+		if next_error != .None || argument_error != .None {return {}, .Invalid_Value}
+		if next != 0 || argument.kind == .Identifier_Expression {return retained_expr_uncovered(input, report)}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = argument.span,
+		                              message = "'#caller_expression' expected an identifier"}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_typed_basic(data.artifact, .String)
+	if type_error != .None {return {}, type_error}
+	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_basic_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
