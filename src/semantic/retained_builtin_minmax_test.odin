@@ -245,6 +245,36 @@ retained_builtin_minmax_rejects_nonordered_type_before_arity :: proc(t: ^testing
 	}
 }
 
+// Reference: m3builtin_min_string_type and m3builtin_max_string_type_arity_wrapped.
+@(test)
+retained_builtin_minmax_string_type_checks_arity_first :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, basic: target.Basic_Kind, count: int, is_distinct: bool, message: string}{
+		{.Min, .String, 1, false, "Invalid type for 'min', got string"},
+		{.Max, .CString16, 1, false, "Invalid type for 'max', got cstring16"},
+		{.Max, .CString, 3, true, "If 'max' gets a type, only 1 arguments is allowed, got 3"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		type, _ := retained_typed_basic(f.artifact, example.basic)
+		if example.is_distinct {type, _ = artifact_distinct(f.artifact, type)}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		node, _ := syntax.node(input.tree, input.node)
+		report: Uncovered_Report
+		result, error := retained_builtin_type_limit(input, Builtin_ID(example.kind), &report, node, type, example.count)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 8})
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

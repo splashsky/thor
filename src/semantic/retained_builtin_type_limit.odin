@@ -45,7 +45,8 @@ retained_builtin_type_limit :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		destination, error = retained_exact_destination(input.description, basic.typed)
 		if error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if error != .None {return {}, error}
-		if destination.kind != .Int && destination.kind != .Uint && destination.kind != .Rune && destination.kind != .Float {
+		if destination.kind != .Int && destination.kind != .Uint && destination.kind != .Rune &&
+		   destination.kind != .Float && destination.kind != .String && destination.kind != .String16 {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 	}
@@ -60,6 +61,24 @@ retained_builtin_type_limit :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		at += copy(buffer[at:], name)
 		at += copy(buffer[at:], "' gets a type, only 1 arguments is allowed, got ")
 		at += copy(buffer[at:], number)
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = string(buffer[:at])}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+			return {}, diagnostic_error
+		}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if destination.kind == .String || destination.kind == .String16 {
+		original, original_error := retained_basic_info(data.artifact, type)
+		if original_error != .None || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		domain := retained_basic_spelling(original)
+		if domain == "" {return {}, retained_uncovered_builtin(input, id, report)}
+		name := "min" if !is_max else "max"
+		buffer: [192]u8
+		at := copy(buffer[:], "Invalid type for '")
+		at += copy(buffer[at:], name)
+		at += copy(buffer[at:], "', got ")
+		if len(domain) > len(buffer) - at {return {}, retained_uncovered_builtin(input, id, report)}
+		at += copy(buffer[at:], domain)
 		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = string(buffer[:at])}
 		if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
 			return {}, diagnostic_error

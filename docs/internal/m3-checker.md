@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Single string type arguments to `min` and `max` report the reference invalid
+type diagnostic after checking type-form arity. Bare and parenthesized
+reference cases passed (`artifacts\corpus\20261104T122823Z-b5b10b4b`);
+focused retained tests and `python tools\check.py` passed. A freshly built
+distinct production candidate passed 0/2
+(`artifacts\corpus\20261104T122919Z-2b44a4d4`).
+
 `min` and `max` report nonordered basic type operands before checking type-form
 arity. Bare and parenthesized reference cases passed
 (`artifacts\corpus\20261104T122601Z-3a095b60`); focused retained tests and

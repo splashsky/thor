@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3builtin_min_string_type",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_min_string_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid type for 'min', got string"
+    },
+    {
+      "id": "m3builtin_max_string_type_arity_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_max_string_type_arity_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "If 'max' gets a type, only 1 arguments is allowed, got 2"
+    },
+    {
       "id": "m3builtin_min_type_nonordered",
       "category": "type_rejection",
       "path": "cases/m3builtin_min_type_nonordered",
