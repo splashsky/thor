@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3expr_cast_identity",
+      "category": "expressions",
+      "path": "cases/m3expr_cast_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_cast_identity_vet",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_cast_identity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-vet-cast"],
+      "diagnostic_contains": "Unneeded cast"
+    },
+    {
       "id": "m3decl_named_enum_forward",
       "category": "checker_constants",
       "path": "cases/m3decl_named_enum_forward",

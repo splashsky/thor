@@ -149,7 +149,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return {}, check_error}
 		if operand.mode != .Invalid && input.expected_type != 0 {
-			operand, check_error = retained_cast_untyped_constant(input, report, operand, input.expected_type)
+			operand, check_error = retained_cast_value(input, report, operand, input.expected_type, false)
 			if check_error != .None {return {}, check_error}
 		}
 		operand.provenance = {input.node, node.span}

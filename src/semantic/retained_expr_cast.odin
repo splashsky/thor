@@ -57,6 +57,44 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 }
 
 @(private="package")
+retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, explicit: bool) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	if operand.type != 0 && (operand.mode == .Constant || operand.mode == .Value || operand.mode == .Variable) {
+		basic, basic_error := retained_basic_info(data.artifact, operand.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+		if basic_error == .None && basic.typed != .Invalid {
+			class, class_error := retained_value_class(data.artifact, operand.type)
+			if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+			if class_error == .None && (class == .Bool || class == .Integer || class == .Float) {
+				equal, equal_error := types_equal(data.artifact, operand.type, destination)
+				if equal_error != .None {return {}, equal_error}
+				if equal {
+					if explicit {
+						if .Cast in input.options.vet {return retained_expr_uncovered(input, report)}
+						child, child_error := syntax.first_child(input.tree, 1)
+						if child_error != .None {return {}, .Invalid_Value}
+						for child != 0 {
+							node, node_error := syntax.node(input.tree, child)
+							if node_error != .None {return {}, .Invalid_Value}
+							if node.kind == .File_Tag {return retained_expr_uncovered(input, report)}
+							child, child_error = syntax.next_sibling(input.tree, child)
+							if child_error != .None {return {}, .Invalid_Value}
+						}
+					}
+					result := operand
+					result.type, result.symbol, result.builtin = destination, 0, 0
+					if result.mode != .Constant {
+						result.mode, result.exact = .Value, 0
+					}
+					return result, .None
+				}
+			}
+		}
+	}
+	return retained_cast_untyped_constant(input, report, operand, destination)
+}
+
+@(private="package")
 retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -108,7 +146,7 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		operand.provenance = {input.node, node.span}
 		return operand, .None
 	}
-	result, cast_error := retained_cast_untyped_constant(input, report, operand, destination)
+	result, cast_error := retained_cast_value(input, report, operand, destination, true)
 	if cast_error != .None {return {}, cast_error}
 	result.provenance = {input.node, node.span}
 	return result, .None

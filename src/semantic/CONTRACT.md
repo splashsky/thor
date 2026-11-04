@@ -1419,8 +1419,14 @@ uncovered.
 
 Explicit `cast` resolves its type first and passes it as a hint to the operand.
 Representable untyped basic numeric and boolean constants convert through the
-exact engine into the requested basic type. `auto_cast` preserves its checked
-operand without a hint; with a hint it supports the same constant conversions.
+exact engine into the requested basic type. Identity casts on typed basic boolean,
+integer, and float operands preserve constants and yield non-addressable runtime
+values. Explicit identity casts fail closed when cast vetting is requested or the
+file has a tag that could alter vetting. `auto_cast` preserves its checked operand
+without a hint; with a hint it supports the same constant and identity conversions,
+but does not perform explicit-cast vetting.
+The package-private `retained_cast_value` borrows its inputs for the call and
+returns a converted operand or uncovered when its rules or vet policy are unknown.
 The package-private `retained_cast_untyped_constant` borrows its inputs for
 the call, allocates converted values in checker-owned storage, and reports
 unsupported or unrepresentable conversions as uncovered rather than emitting
