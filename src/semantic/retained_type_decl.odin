@@ -130,7 +130,15 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 		return data.declarations[index].operand, .None
 	}
 	if retained_type_cycle_starts(data, index) {
-		if input.diagnostics == nil || input.diagnostics.message_count != before {
+		has_emitted_cycle := false
+		for cycle in data.type_cycles {
+			if !cycle.emitted {continue}
+			for member in cycle.path {
+				if member == index {has_emitted_cycle = true; break}
+			}
+			if has_emitted_cycle {break}
+		}
+		if input.diagnostics == nil || input.diagnostics.message_count != before && !has_emitted_cycle {
 			return {}, retained_uncovered_node(type_input, report)
 		}
 		return retained_type_cycle_emit(type_input, index, report)

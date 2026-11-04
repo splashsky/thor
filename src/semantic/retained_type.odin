@@ -632,7 +632,20 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 									}
 									data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
 								}
+							} else if resolved.mode == .Invalid && retained_type_cycle_includes(data, entry_index) {
+								if recovery_type == 0 {
+									recovery_type, resolve_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})
+									if resolve_error != .None {return 0, resolve_error}
+								}
+								result = recovery_type
 							}
+						} else if entry.state == .Failed && retained_type_cycle_includes(data, entry_index) {
+							if recovery_type == 0 {
+								recovery_error: Error
+								recovery_type, recovery_error = append_type((^Artifact_Data)(data.artifact), Type_Info{kind = .Invalid})
+								if recovery_error != .None {return 0, recovery_error}
+							}
+							result = recovery_type
 						}
 						break
 					}

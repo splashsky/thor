@@ -18,6 +18,7 @@ Retained_Type_Cycle :: struct {
 	path: []int,
 	node: syntax.Node_ID,
 	span: source.Span,
+	emitted: bool,
 }
 
 @(private="package", require_results)
@@ -79,7 +80,7 @@ retained_type_cycle_record :: proc(data: ^Retained_Checker_Data, head: int, node
 		delete(path, data.allocator)
 		return .Allocation_Failed
 	}
-	append(&data.type_cycles, Retained_Type_Cycle{path, node, span})
+	append(&data.type_cycles, Retained_Type_Cycle{path, node, span, false})
 	return .None
 }
 
@@ -92,24 +93,34 @@ retained_type_cycle_emit :: proc(input: Retained_Check_Input, head: int, report:
 		if len(cycle.path) != 0 && cycle.path[0] == head {first = i; break}
 	}
 	if first < 0 {return {}, .Invalid_Value}
-	path := data.type_cycles[first].path
-	for cycle in data.type_cycles {
-		overlap := false
-		for member in cycle.path {
-			for index in path {
-				if member == index {overlap = true; break}
+	connected := make([]bool, len(data.type_cycles), input.scratch)
+	if connected == nil {return {}, .Allocation_Failed}
+	defer delete(connected, input.scratch)
+	connected[first] = true
+	for changed := true; changed; {
+		changed = false
+		for cycle, i in data.type_cycles {
+			if connected[i] {continue}
+			for previous, j in data.type_cycles {
+				if !connected[j] {continue}
+				for member in cycle.path {
+					for old in previous.path {
+						if member == old {connected[i], changed = true, true; break}
+					}
+					if connected[i] {break}
+				}
+				if connected[i] {break}
 			}
-			if overlap {break}
 		}
-		if !overlap {continue}
-		if cycle.path[0] != head {return {}, retained_uncovered_node(input, report)}
 	}
-	for cycle in data.type_cycles {
-		if len(cycle.path) == 0 || cycle.path[0] != head {continue}
+	for cycle, cycle_index in data.type_cycles {
+		if !connected[cycle_index] {continue}
 		for index in cycle.path {
 			if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
 			entry := data.declarations[index]
-			if entry.state != .Resolving && entry.state != .Constructed {return {}, retained_uncovered_node(input, report)}
+			if entry.state != .Resolving && entry.state != .Constructed && entry.state != .Failed {
+				return {}, retained_uncovered_node(input, report)
+			}
 			found := false
 			for file in input.declaration_files {
 				if file.file != entry.collected.file {continue}
@@ -128,11 +139,14 @@ retained_type_cycle_emit :: proc(input: Retained_Check_Input, head: int, report:
 		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
 		sink.error_count, sink.budget_stopped = error_count, budget_stopped
 	}
-	for occurrence in data.type_cycles {
-		if len(occurrence.path) == 0 || occurrence.path[0] != head {continue}
+	for occurrence, i in data.type_cycles {
+		if !connected[i] || occurrence.emitted {continue}
 		error := retained_type_cycle_lines(input, occurrence.path, occurrence.span)
 		if error == .Diagnostic_Limit {complete = true}
 		if error != .None {return {}, error}
+	}
+	for &occurrence, i in data.type_cycles {
+		if connected[i] {occurrence.emitted = true}
 	}
 	for occurrence in data.type_cycles {
 		if len(occurrence.path) == 0 || occurrence.path[0] != head {continue}

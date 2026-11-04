@@ -244,7 +244,32 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 
 @(require_results)
 retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
-	return retained_resolve_declaration_internal(input, symbol, report, false)
+	if _, input_error := retained_check_node(input, report); input_error != .None {return {}, input_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	emitted := make([]bool, len(data.type_cycles), input.scratch)
+	if len(data.type_cycles) != 0 && emitted == nil {return {}, .Allocation_Failed}
+	defer delete(emitted, input.scratch)
+	for cycle, i in data.type_cycles {emitted[i] = cycle.emitted}
+	snapshot := Retained_Diagnostic_Sink{}
+	if input.diagnostics != nil {snapshot = input.diagnostics^}
+	operand, error := retained_resolve_declaration_internal(input, symbol, report, false)
+	if error != .None {
+		changed := false
+		for &cycle, i in data.type_cycles {
+			previous := emitted[i] if i < len(emitted) else false
+			if cycle.emitted != previous {changed = true}
+			cycle.emitted = previous
+		}
+		if changed && input.diagnostics != nil && error != .Diagnostic_Limit {
+			input.diagnostics.message_count = snapshot.message_count
+			input.diagnostics.label_count = snapshot.label_count
+			input.diagnostics.note_count = snapshot.note_count
+			input.diagnostics.text_count = snapshot.text_count
+			input.diagnostics.error_count = snapshot.error_count
+			input.diagnostics.budget_stopped = snapshot.budget_stopped
+		}
+	}
+	return operand, error
 }
 
 @(private="package", require_results)

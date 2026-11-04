@@ -5,39 +5,78 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
-@(test)
-retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, count: int, names: [3]u64, refs: [2]u64, fail_closed: bool}{
-		{"package p\nA :: struct{b: B}\nB :: struct{a: A}\n", 2, {10, 28, 0}, {43, 0}, false},
-		{"package p\nA :: (struct{b: (B)})\nB :: (struct{a: (A)})\n", 2, {10, 32, 0}, {49, 0}, false},
-		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A}\n", 3, {10, 28, 46}, {61, 0}, false},
-		{"package p\nA :: struct{b: B}\nB :: struct{a: A, again: A}\n", 2, {10, 28, 0}, {43, 53}, false},
-		{"package p\nA :: union{A}\n", 1, {10, 0, 0}, {21, 0}, false},
-		{"package p\nA :: union{A, int}\n", 1, {10, 0, 0}, {21, 0}, false},
-		{"package p\nA :: union{[2]A, int}\n", 1, {10, 0, 0}, {24, 0}, false},
-		{"package p\nA :: (union{(A), int})\n", 1, {10, 0, 0}, {23, 0}, false},
-		{"package p\nA :: union{A, A, int}\n", 1, {10, 0, 0}, {21, 24}, false},
-		{"package p\nA :: (union{(A), ((A)), int})\n", 1, {10, 0, 0}, {23, 29}, false},
-		{"package p\nA :: union{[2]A, [3]A, int}\n", 1, {10, 0, 0}, {24, 30}, false},
-		{"package p\nA :: union{A, Missing}\n", 1, {}, {}, true},
-		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A, b: B}\n", 3, {}, {}, true},
-	}) {
-		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
-		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
-		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
-		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
-		if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
-		artifact, _ := semantic.create_artifact(context.allocator)
-		checker, _ := semantic.create_retained_checker(artifact, context.allocator)
-		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
-		testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
-		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
-		file, _ := semantic.artifact_scope(artifact, pkg, .File)
-		declarations: [3]semantic.Collected_Declaration
-		collected, collect_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, example.count) {return}
-		for declaration in declarations[:example.count] {
-			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
+		@(test)
+		retained_distinct_head_cycle_event_order :: proc(t: ^testing.T) {
+			retained_distinct_head_cycle_example(t, "package p\nA :: struct{b:B}\nB :: struct{c:C}\nC :: struct{a:A,b:B}\n", 27, 58, 62)
+			retained_distinct_head_cycle_example(t, "package p\nA :: struct{b:B,c:C}\nB :: struct{c:C}\nC :: struct{a:A,b:B}\n", 31, 62, 66)
+		}
+
+		@(private="package")
+		retained_distinct_head_cycle_example :: proc(t: ^testing.T, text: string, b, first, second: u64) {
+			bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+			defer check_free(&bundle)
+			if !testing.expect(t, bundle.front_parsed != nil) {return}
+			nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+			tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := semantic.create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+			defer semantic.destroy_artifact(&artifact)
+			checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+			defer semantic.destroy_retained_checker(&checker)
+			universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+			testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+			pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+			file, _ := semantic.artifact_scope(artifact, pkg, .File)
+			declarations: [3]semantic.Collected_Declaration
+			collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+			if !testing.expect(t, collection_error == .None && collected.count == len(declarations)) {return}
+			for declaration in declarations {
+				testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
+			}
+			files := [?]semantic.Retained_Declaration_File{{
+				file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+				number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			}}
+			messages: [20]diagnostic.Message
+			storage: [2048]u8
+			sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = 9}
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+				number_reader = {user_data = &bundle, decode = graph_decode_number_literal}, diagnostics = &sink,
+			}
+			report: semantic.Uncovered_Report
+			_, limit_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			testing.expect_value(t, limit_error, semantic.Error.Diagnostic_Limit)
+			testing.expect_value(t, sink.message_count, 9)
+			testing.expect_value(t, sink.error_count, 10)
+			testing.expect_value(t, messages[8].message, "'A' is not a type")
+			sink = {messages = messages[:], text = storage[:]}
+			operand, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Invalid)
+			if !testing.expect_value(t, sink.message_count, 16) {return}
+			testing.expect_value(t, messages[0].message, "Illegal declaration cycle of `A`")
+			testing.expect_value(t, messages[3].message, "\tB refers to")
+			testing.expect_value(t, messages[5].message, "\tC refers to")
+			testing.expect_value(t, messages[7].message, "\tA")
+			testing.expect_value(t, messages[8].message, "'A' is not a type")
+			testing.expect_value(t, messages[8].primary.start, first)
+			testing.expect_value(t, messages[9].message, "Illegal declaration cycle of `B`")
+			testing.expect_value(t, messages[9].primary.start, b)
+			testing.expect_value(t, messages[12].message, "\tC refers to")
+			testing.expect_value(t, messages[14].message, "\tB")
+			testing.expect_value(t, messages[15].message, "'B' is not a type")
+			testing.expect_value(t, messages[15].primary.start, second)
+			for declaration in declarations {
+				again, again_error := semantic.retained_resolve_declaration(input, declaration.symbol, &report)
+				testing.expect_value(t, again_error, semantic.Error.None)
+				testing.expect_value(t, again.mode, semantic.Addressing_Mode.Invalid)
+			}
+			testing.expect_value(t, sink.message_count, 16)
 		}
 
 		@(test)
@@ -176,6 +215,40 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 				testing.expect_value(t, again.mode, semantic.Addressing_Mode.Invalid)
 			}
 			testing.expect_value(t, sink.message_count, 14)
+		}
+
+@(test)
+retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
+	for example in ([?]struct {text: string, count: int, names: [3]u64, refs: [2]u64, fail_closed: bool}{
+		{"package p\nA :: struct{b: B}\nB :: struct{a: A}\n", 2, {10, 28, 0}, {43, 0}, false},
+		{"package p\nA :: (struct{b: (B)})\nB :: (struct{a: (A)})\n", 2, {10, 32, 0}, {49, 0}, false},
+		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A}\n", 3, {10, 28, 46}, {61, 0}, false},
+		{"package p\nA :: struct{b: B}\nB :: struct{a: A, again: A}\n", 2, {10, 28, 0}, {43, 53}, false},
+		{"package p\nA :: union{A}\n", 1, {10, 0, 0}, {21, 0}, false},
+		{"package p\nA :: union{A, int}\n", 1, {10, 0, 0}, {21, 0}, false},
+		{"package p\nA :: union{[2]A, int}\n", 1, {10, 0, 0}, {24, 0}, false},
+		{"package p\nA :: (union{(A), int})\n", 1, {10, 0, 0}, {23, 0}, false},
+		{"package p\nA :: union{A, A, int}\n", 1, {10, 0, 0}, {21, 24}, false},
+		{"package p\nA :: (union{(A), ((A)), int})\n", 1, {10, 0, 0}, {23, 29}, false},
+		{"package p\nA :: union{[2]A, [3]A, int}\n", 1, {10, 0, 0}, {24, 30}, false},
+		{"package p\nA :: union{A, Missing}\n", 1, {}, {}, true},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+		artifact, _ := semantic.create_artifact(context.allocator)
+		checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [3]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, example.count) {return}
+		for declaration in declarations[:example.count] {
+			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
 		}
 		files := [?]semantic.Retained_Declaration_File{{
 			file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,

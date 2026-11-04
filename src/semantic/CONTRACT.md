@@ -1424,9 +1424,9 @@ required-bit count representable in signed 64 bits report that count at the
 original element span; larger unsupported counts remain uncovered.
 A proven direct cycle through named declarations records its header, both
 type-path entries per declaration, closing entry and invalid type use in
-reference emission order. Same-head overlapping paths are recorded separately;
-publication sorts and merges their findings. Intersecting paths with different
-heads and declarations with unproven independent obligations remain uncovered.
+reference emission order. Overlapping paths are recorded separately and their
+connected findings are emitted in discovery order; publication sorts and
+merges them. Declarations with unproven independent obligations remain uncovered.
 An inline self-cycle uses an invalid recovery type immediately, so array
 variants containing it can still be compared and duplicate variants report the
 reference spelling and previous location after the corresponding cycle events.
