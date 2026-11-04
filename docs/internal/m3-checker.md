@@ -483,6 +483,7 @@ b: u8 | 5}` and `Outer :: struct {h: u8, using bits: Bits}`, the pinned
 reference accepts both offset queries for `a` but aborts in `types.cpp` for
 `offset_of(Outer, b)` and `offset_of_by_string(Outer, "b")`; that crash is not
 a rejection oracle.
+The abort reproducers and raw reference results are in `build\m3builtin-bit-field-reference-abort\`.
 `conj` covers represented scalar constants and runtime complex/quaternion
 values, including arrays and matrices; other domains remain uncovered.
 `complex` covers numeric constant components and consistent runtime floating
@@ -492,9 +493,10 @@ conversions remain uncovered.
 components, duplicate-field and arity diagnostics; positional and mixed
 forms and other diagnostics remain uncovered.
 `compress_values` covers single represented values, homogeneous inferred
-arrays and matching contextual arrays with represented assignments. Tuples,
-heterogeneous inferred structs, contextual structs, `any` element conversions
-and other diagnostics remain uncovered.
+arrays and matching contextual arrays with represented assignments, including
+flattened tuple operands. Tuple-first and heterogeneous inferred results produce
+structs with ordered `v0`, `v1`, ... fields. Contextual structs, `any` element
+conversions and other diagnostics remain uncovered.
 `expand_values` covers nonempty arrays and represented structs for ordinary
 identifier callees, producing tuples for multiple fields or elements. Empty
 aggregates remain uncovered. The package-private checked-callee entry can also
@@ -508,6 +510,9 @@ diagnostics; scalar broadcasts, mismatches and other diagnostics remain
 uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
+`atomic_load` covers ordinary pointers to represented atomic basic and
+pointer-like types, with non-pointer and struct-pointee diagnostics. Its
+atomic read must remain an effect when graph composition and lowering consume it.
 `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` cover represented
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.

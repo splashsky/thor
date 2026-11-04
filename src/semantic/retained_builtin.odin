@@ -56,6 +56,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load), retained_builtin_query},
 }
 
 @(require_results)

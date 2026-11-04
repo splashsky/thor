@@ -1174,12 +1174,15 @@ diagnostics; mixed naming styles, positional forms, and other unrepresented
 diagnostics fail closed.
 The retained `compress_values` handler checks the first operand before checking
 all operands in source order. A single represented value preserves its mode,
-type and exact handle with call provenance. Multiple non-tuple values form an
-artifact-owned array when their types are identical, defaulting an untyped
-element type, or preserve a matching contextual array type when all values are
-assignable to its element. Zero arguments report arity using the written callee.
-Tuple values, heterogeneous inferred results, contextual structs, `any` element
-conversions and unrepresented diagnostics fail closed.
+type and exact handle with call provenance. Multiple values, including elements
+of represented tuple operands, preserve a matching contextual array type when
+all values are assignable to its element. With a scalar first operand,
+identical value types instead form an artifact-owned array, defaulting an
+untyped element type. Other represented inferred results form an artifact-owned
+struct with fields `v0`, `v1`, and so on in value order and defaulted field
+types. Zero arguments report arity using the written callee. Empty or singleton
+tuples, contextual structs, `any` element conversions and unrepresented
+diagnostics fail closed.
 The retained `expand_values` handler returns a value operand of the element
 type for a one-element fixed array or the sole field type of a represented
 one-field struct, including distinct wrappers. Larger arrays produce an
@@ -1204,6 +1207,10 @@ ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and
 returns no value. Non-pointers report at the first operand; tuple operands and
 unrepresented assignment diagnostics fail closed.
+The retained `atomic_load` checks an ordinary pointer to a represented atomic
+basic or pointer-like type and returns a value with the original pointee type.
+Represented non-pointers and struct pointees are diagnosed; other unrepresented
+atomic domains fail closed. The caller must retain the atomic read as an effect.
 The retained `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` intrinsics
 check the destination twice, then any source and the byte count. Ordinary,
 multi- and raw pointers and integer byte counts produce no value. Represented

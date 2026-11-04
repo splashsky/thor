@@ -1,6 +1,31 @@
 {
   "cases": [
     {
+      "id": "m3builtin_compress_tuple",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_compress_tuple",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_atomic_load",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_atomic_load",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_atomic_load_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_atomic_load_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Only an integer, floating-point, boolean, or pointer can be used as an atomic for 'atomic_load'"
+    },
+    {
       "id": "m3builtin_offset_promoted_bit_field",
       "category": "type_acceptance",
       "path": "cases/m3builtin_offset_promoted_bit_field",
