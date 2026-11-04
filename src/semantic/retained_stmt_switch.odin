@@ -196,11 +196,6 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if member.scope == info.members {scope_count += 1}
 		}
 		if scope_count != member_count {return retained_uncovered_node(input, report)}
-		if !have_default && input.enclosing_procedure != 0 {
-			result_count, result_error := proc_result_count(data.artifact, input.enclosing_procedure)
-			if result_error != .None {return result_error}
-			if result_count != 0 {return retained_uncovered_node(input, report)}
-		}
 	}
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}

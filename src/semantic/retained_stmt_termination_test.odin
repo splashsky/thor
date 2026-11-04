@@ -58,6 +58,36 @@ retained_when_termination_uses_checked_selection :: proc(t: ^testing.T) {
 	testing.expect(t, !terminates)
 }
 
+// Reference: m3expr_exhaustive_enum_return_error.
+@(test)
+retained_switch_without_default_does_not_terminate :: proc(t: ^testing.T) {
+	spec := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Expression_List, 6},
+		{.Identifier_Expression, 8}, {.Operator, 6}, {.Case_Body, 6},
+		{.Return_Statement, 11}, {.Operator, 12},
+	}
+	snapshot, tree, valid := retained_flow_test_tree(spec[:])
+	if !testing.expect(t, valid) {return}
+	defer source.destroy_snapshot(&snapshot)
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Procedure)
+	flow := Retained_Control_Flow_Data{complete = true}
+	input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 3,
+	                              snapshot = snapshot, scratch = context.allocator,
+	                              control_flow = Retained_Control_Flow(&flow)}
+	report: Uncovered_Report
+	terminates, error := retained_statement_terminates(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, !terminates)
+}
+
 @(private="package", require_results)
 retained_flow_test_tree :: proc(spec: []Retained_Flow_Test_Node) -> (source.Snapshot, syntax.Tree, bool) {
 	nodes: [32]syntax.Node

@@ -136,9 +136,7 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				   example.body == "switch e {case .A, .B, .C:; case:}" {
 					input.enclosing_procedure = signature
 					got_with_result := semantic.check_retained_statement(input, &report)
-					expected_with_result := semantic.Error.None
-					if example.body == "switch e {case .A, (.B):; case .C:}" {expected_with_result = .Uncovered_Construct}
-					testing.expect_value(t, got_with_result, expected_with_result)
+					testing.expect_value(t, got_with_result, semantic.Error.None)
 					input.enclosing_procedure = 0
 					enum_info, enum_info_error := semantic.type_info(artifact, enum_type)
 					if !testing.expect_value(t, enum_info_error, semantic.Error.None) {return}
