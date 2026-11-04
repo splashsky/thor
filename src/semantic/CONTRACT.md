@@ -4101,8 +4101,8 @@ calls, and results are deterministic for the same ordered inputs and artifact
 state.
 
 The package-private `retained_generic_record_call(input, report, callee_id,
-args_id)` recognizes a direct identifier naming a collected top-level struct
-declaration with one ordinary `typeid` parameter. It reports whether that
+args_id)` recognizes a direct identifier naming a collected top-level struct or
+union declaration with one ordinary `typeid` parameter. It reports whether that
 declaration shape was recognized; unrecognized callees continue through the
 ordinary call checker. Recognized declarations must have no attributes,
 constraints, tags or defaults. Field types are checked in an instance-local

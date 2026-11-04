@@ -7,6 +7,7 @@ import "../syntax"
 Retained_Generic_Record :: struct {
 	input: Retained_Check_Input,
 	owner: Symbol_ID,
+	kind: syntax.Kind,
 	fields: syntax.Node_ID,
 	parameter: string,
 	parameter_span: source.Span,
@@ -86,15 +87,16 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if root_error != .None || root == 0 {return {}, false, .Invalid_Value}
 	root_node, root_node_error := syntax.node(file.tree, root)
 	if root_node_error != .None {return {}, false, .Invalid_Value}
-	if root_node.kind != .Struct_Type {return {}, false, .None}
+	if root_node.kind != .Struct_Type && root_node.kind != .Union_Type {return {}, false, .None}
 	operator, operator_error := syntax.first_child(file.tree, root)
 	if operator_error != .None || operator == 0 {return {}, false, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(file.tree, operator)
 	if operator_node_error != .None || operator_node.kind != .Operator ||
 	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return {}, false, .Invalid_Value}
 	operator_token, operator_token_error := syntax.token(file.tree, operator_node.tokens.start)
-	if operator_token_error != .None || operator_token.kind != .Kw_Struct ||
-	   operator_token.span != operator_node.span {return {}, false, .Invalid_Value}
+	if operator_token_error != .None || operator_token.span != operator_node.span ||
+	   root_node.kind == .Struct_Type && operator_token.kind != .Kw_Struct ||
+	   root_node.kind == .Union_Type && operator_token.kind != .Kw_Union {return {}, false, .Invalid_Value}
 	parameters, parameters_error := syntax.next_sibling(file.tree, operator)
 	if parameters_error != .None || parameters == 0 {return {}, false, .Invalid_Value}
 	parameters_node, parameters_node_error := syntax.node(file.tree, parameters)
@@ -184,7 +186,7 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if fields_node.kind != .Field_List || after_fields != 0 {
 		return {}, true, retained_uncovered_node(declaration_input, report)
 	}
-	return {declaration_input, symbol, fields, parameter_text, parameter_node.span}, true, .None
+	return {declaration_input, symbol, root_node.kind, fields, parameter_text, parameter_node.span}, true, .None
 }
 
 @(private="package", require_results)
@@ -241,18 +243,42 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	field_input := record.input
 	field_input.scope = bindings
 	for current := field; current != 0; {
-		type_node, field_type_error := retained_struct_field_type(field_input, current, report)
-		if field_type_error != .None {return {}, true, field_type_error}
+		type_node := current
+		if record.kind == .Struct_Type {
+			field_type_error: Error
+			type_node, field_type_error = retained_struct_field_type(field_input, current, report)
+			if field_type_error != .None {return {}, true, field_type_error}
+		}
 		field_input.node = type_node
 		value_type, value_type_error := retained_resolve_type(field_input, report)
 		if value_type_error != .None {return {}, true, value_type_error}
-		if add_error := retained_struct_add_field(field_input, current, members, value_type, report); add_error != .None {
-			return {}, true, add_error
+		if record.kind == .Struct_Type {
+			if add_error := retained_struct_add_field(field_input, current, members, value_type, report); add_error != .None {
+				return {}, true, add_error
+			}
+		} else {
+			variant, variant_error := syntax.node(record.input.tree, current)
+			if variant_error != .None {return {}, true, .Invalid_Value}
+			add_error := retained_union_add(data.artifact, members, value_type, variant.span)
+			if add_error == .Invalid_Value || add_error == .Invalid_Type || add_error == .Dangling_Reference {
+				return {}, true, retained_uncovered_node(field_input, report)
+			}
+			if add_error != .None {return {}, true, add_error}
 		}
 		current, field_error = syntax.next_sibling(record.input.tree, current)
 		if field_error != .None {return {}, true, .Invalid_Value}
 	}
-	base, base_error := retained_struct_finish(field_input, record.input.node, members, false, false, false, false, 0, report)
+	base: Type_ID
+	base_error: Error
+	if record.kind == .Struct_Type {
+		base, base_error = retained_struct_finish(field_input, record.input.node, members, false, false, false, false, 0, report)
+	} else {
+		base, base_error = retained_union_type(data.artifact, members, .Tagged, 0, input.description)
+		if base_error == .Invalid_Value || base_error == .Invalid_Kind || base_error == .Invalid_Type ||
+		   base_error == .Dangling_Reference || base_error == .Overflow {
+			return {}, true, retained_uncovered_node(record.input, report)
+		}
+	}
 	if base_error != .None {return {}, true, base_error}
 	_, _, extent_error := type_extent(data.artifact, base, input.description)
 	if extent_error != .None {return {}, true, retained_uncovered_node(record.input, report)}
