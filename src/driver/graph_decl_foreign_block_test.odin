@@ -42,7 +42,7 @@ retained_foreign_block_checks_empty_selected_members :: proc(t: ^testing.T) {
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, declaration_files = files[:],
 		text_reader = reader, diagnostics = &sink, description = default_check_description(),
-		scratch = context.allocator, conditional_sources_complete = true,
+		scratch = context.allocator,
 	}
 	report: semantic.Uncovered_Report
 	input.node = blocks[0].block.id

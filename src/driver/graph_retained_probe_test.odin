@@ -1031,7 +1031,6 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			diagnostics = diagnostics, declaration_files = contexts[:context_count],
 			foreign_import_paths = foreign_paths[:foreign_path_count],
 			panic_policy = panic_policy,
-			conditional_sources_complete = true,
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 		}

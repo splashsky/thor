@@ -38,19 +38,18 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 
 	// Reference: m3decl_when_universe_binding and m3decl_when_shadow_cycle.
 	retained_when_universe_names_require_complete_unshadowed_sources :: proc(t: ^testing.T) {
-		for example, index in ([?]struct {text: string, attested, selected, extra_scope: bool}{
-			{"package p\nwhen ODIN_OS == .Windows && ODIN_ARCH == .amd64 { selected :: 1 } else { wrong :: 1 }\n", true, true, false},
-			{"package p\nT :: struct { ODIN_OS: int }\nwhen (ODIN_OS) == (.Windows) { selected :: 1 } else { wrong :: 1 }\n", true, true, false},
-			{"package p\nwhen #config(FEATURE, true) { selected :: 1 }\n", true, true, false},
-			{"package p\nwhen (#config((FEATURE), (true))) { selected :: 1 }\n", true, true, false},
-			{"package p\nwhen !ODIN_BEDROCK { selected :: 1 }\n", true, true, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", false, false, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", true, false, true},
-			{"package p\nwhen ODIN_OS == .Windows { ODIN_OS :: false }\n", true, false, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 } else { ODIN_OS :: false }\n", true, false, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nODIN_OS :: false\n", true, false, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nwhen 1 == 2 { using x: Unknown }\n", true, false, false},
-			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nwhen 1 == 2 { foreign import \"system:example.lib\" }\n", true, false, false},
+		for example, index in ([?]struct {text: string, selected, extra_scope: bool}{
+			{"package p\nwhen ODIN_OS == .Windows && ODIN_ARCH == .amd64 { selected :: 1 } else { wrong :: 1 }\n", true, false},
+			{"package p\nT :: struct { ODIN_OS: int }\nwhen (ODIN_OS) == (.Windows) { selected :: 1 } else { wrong :: 1 }\n", true, false},
+			{"package p\nwhen #config(FEATURE, true) { selected :: 1 }\n", true, false},
+			{"package p\nwhen (#config((FEATURE), (true))) { selected :: 1 }\n", true, false},
+			{"package p\nwhen !ODIN_BEDROCK { selected :: 1 }\n", true, false},
+			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", false, true},
+			{"package p\nwhen ODIN_OS == .Windows { ODIN_OS :: false }\n", false, false},
+			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 } else { ODIN_OS :: false }\n", false, false},
+			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nODIN_OS :: false\n", false, false},
+			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nwhen 1 == 2 { using x: Unknown }\n", false, false},
+			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\nwhen 1 == 2 { foreign import \"system:example.lib\" }\n", false, false},
 		}) {
 			bundle := check_text("target.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 			defer check_free(&bundle)
@@ -80,7 +79,6 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-				conditional_sources_complete = example.attested,
 			}
 
 			retained_when_universe_names_scan_sibling_files :: proc(t: ^testing.T) {
@@ -119,7 +117,7 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 				input := semantic.Retained_Check_Input{
 					checker = checker, tree = trees[0], scope = files[0].scope, node = collected.first.id,
 					snapshot = first.snapshot, description = default_check_description(), scratch = context.allocator,
-					declaration_files = files[:], conditional_sources_complete = true,
+					declaration_files = files[:],
 				}
 				report: semantic.Uncovered_Report
 				count, error := semantic.retained_collect_when(input, declarations[:], &report)

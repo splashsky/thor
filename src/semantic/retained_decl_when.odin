@@ -50,7 +50,6 @@ retained_when_other_file_private_value :: proc(file: Retained_Declaration_File, 
 
 @(private="package", require_results)
 retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, symbol: Symbol_ID) -> (bool, Error) {
-	if !input.conditional_sources_complete {return false, .None}
 	if input.conditional_epoch == 0 {return false, .None}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)

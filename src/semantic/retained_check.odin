@@ -80,7 +80,6 @@ Retained_Check_Input :: struct {
 	typeid_source_paths_proven: bool,
 	default_target_features: bool,
 	foreign_import_paths: []Retained_Foreign_Import_Path,
-	conditional_sources_complete: bool,
 	conditional_lookup_guard: bool,
 	conditional_epoch: u64,
 	control_flow: Retained_Control_Flow,

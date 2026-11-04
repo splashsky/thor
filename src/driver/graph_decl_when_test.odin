@@ -148,8 +148,7 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = initial.first.id, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-				conditional_sources_complete = true,
-			}
+				}
 			report: semantic.Uncovered_Report
 			count, pending_count, error := semantic.retained_collect_when_pending(input, declarations[:], nil, &report)
 			testing.expect(t, error == .Exhausted && count == 0 && pending_count == 0)

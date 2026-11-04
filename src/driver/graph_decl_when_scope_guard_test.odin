@@ -6,7 +6,7 @@ import "core:testing"
 
 @(test)
 retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^testing.T) {
-	for example in ([?]struct {attested, covered: bool}{
+	for example in ([?]struct {has_files, covered: bool}{
 		{false, false},
 		{true, true},
 	}) {
@@ -35,9 +35,9 @@ retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
-			description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-			conditional_sources_complete = example.attested,
+			description = default_check_description(), scratch = context.allocator,
 		}
+		if example.has_files {input.declaration_files = files[:]}
 
 		@(test)
 		retained_when_import_resolves_collected_target :: proc(t: ^testing.T) {
@@ -81,8 +81,7 @@ retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = when_node, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-				conditional_sources_complete = true,
-			}
+				}
 			report: semantic.Uncovered_Report
 			active: [1]semantic.Collected_Declaration
 			count, error := semantic.retained_collect_when(input, active[:], &report)

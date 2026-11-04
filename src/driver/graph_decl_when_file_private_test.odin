@@ -60,7 +60,7 @@ retained_when_ignores_other_file_private_names :: proc(t: ^testing.T) {
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = trees[0], scope = files[0].scope, node = when_node, snapshot = first.snapshot,
 			description = default_check_description(), scratch = context.allocator,
-			text_reader = files[0].text_reader, declaration_files = files[:], conditional_sources_complete = true,
+			text_reader = files[0].text_reader, declaration_files = files[:],
 		}
 		report: semantic.Uncovered_Report
 		active: [1]semantic.Collected_Declaration

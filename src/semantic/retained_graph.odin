@@ -98,7 +98,6 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		foreign_import_paths = input.foreign_import_paths,
 		source_location_policy = input.source_location_policy,
 		source_location_files = input.source_location_files,
-		conditional_sources_complete = true,
 		package_inventory = input.package_inventory,
 		panic_policy = input.panic_policy,
 	}

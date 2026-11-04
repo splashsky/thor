@@ -33,7 +33,7 @@ retained_foreign_when_collects_active_members :: proc(t: ^testing.T) {
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, text_reader = reader,
 		description = default_check_description(), scratch = context.allocator,
-		declaration_files = files[:], conditional_sources_complete = true,
+		declaration_files = files[:],
 	}
 	report: semantic.Uncovered_Report
 	attempted := 0

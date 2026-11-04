@@ -733,9 +733,8 @@ to the separate package conditional guard; that guard applies when lookup
 reaches package, file or universe bindings while conditions are selected.
 Imported members still require normal checking in the target package.
 
-To establish this evidence the caller sets
-`Retained_Check_Input.conditional_sources_complete` only after loading the
-complete selected graph and collecting all unconditional bindings and imports,
+To establish this evidence the caller loads the complete selected graph and
+collects all unconditional bindings and imports,
 including authoritative implicit names and targets. `declaration_files`
 contains every selected file, its clean complete tree and snapshot, and its
 corresponding artifact file scope. Foreign path facts, target and graph
@@ -4681,9 +4680,9 @@ registered. If no condition advances, or a nested selection remains
 uncovered after collection has begun, the call stops uncovered. This does not
 implement the reference's cyclic global-when search or authorize diagnostics
 for an absent conditional name.
-The constructor supplies conditional-source completeness internally after
-collection and import binding; standalone conditional collection retains its
-separate caller-supplied attestation. The call retains
+The constructor establishes conditional-source completeness after collection
+and import binding; standalone conditional collection requires the caller to
+supply the complete selected graph and collected bindings. The call retains
 pending IDs in owned per-file buffers, merges them with direct file statements
 in source/preorder order, and checks them while the input trees remain live.
 Inactive statements are not checked. Insufficient capacity propagates

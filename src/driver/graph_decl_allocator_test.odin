@@ -45,7 +45,7 @@ retained_when_allocator_modes_use_injected_constants :: proc(t: ^testing.T) {
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator,
-				declaration_files = files[:], conditional_sources_complete = true,
+				declaration_files = files[:],
 			}
 			report: semantic.Uncovered_Report
 			active: [1]semantic.Collected_Declaration

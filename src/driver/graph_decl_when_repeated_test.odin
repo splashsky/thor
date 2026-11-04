@@ -50,7 +50,7 @@ retained_when_rechecks_cached_dependencies :: proc(t: ^testing.T) {
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = when_node, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator, diagnostics = &sink,
-			declaration_files = files[:], conditional_sources_complete = true,
+			declaration_files = files[:],
 		}
 		report: semantic.Uncovered_Report
 		active: [2]semantic.Collected_Declaration

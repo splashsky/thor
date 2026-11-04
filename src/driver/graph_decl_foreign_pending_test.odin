@@ -37,7 +37,7 @@ retained_pending_foreign_import_selection :: proc(t: ^testing.T) {
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = syntax.Node_ID(i + 1),
 				snapshot = bundle.snapshot, description = default_check_description(),
-				scratch = context.allocator, conditional_sources_complete = true, declaration_files = files[:],
+				scratch = context.allocator, declaration_files = files[:],
 			}
 			report: semantic.Uncovered_Report
 			count, _, when_error := semantic.retained_collect_when_pending_foreign(input, declarations[:], nil, &pending, &report)
@@ -90,7 +90,7 @@ retained_pending_foreign_tracks_selected_blocks_and_members :: proc(t: ^testing.
 	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, declaration_files = files[:],
-		description = default_check_description(), scratch = context.allocator, conditional_sources_complete = true,
+		description = default_check_description(), scratch = context.allocator,
 	}
 	report: semantic.Uncovered_Report
 	input.node = pending.whens[0].conditional.id
