@@ -37,9 +37,8 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 	}
 
 	// Reference: m3decl_when_universe_binding and m3decl_when_shadow_cycle.
-	@(test)
 	retained_when_universe_names_require_complete_unshadowed_sources :: proc(t: ^testing.T) {
-		for example in ([?]struct {text: string, attested, selected, extra_scope: bool}{
+		for example, index in ([?]struct {text: string, attested, selected, extra_scope: bool}{
 			{"package p\nwhen ODIN_OS == .Windows && ODIN_ARCH == .amd64 { selected :: 1 } else { wrong :: 1 }\n", true, true, false},
 			{"package p\nT :: struct { ODIN_OS: int }\nwhen (ODIN_OS) == (.Windows) { selected :: 1 } else { wrong :: 1 }\n", true, true, false},
 			{"package p\nwhen #config(FEATURE, true) { selected :: 1 }\n", true, true, false},
@@ -84,7 +83,6 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 				conditional_sources_complete = example.attested,
 			}
 
-			@(test)
 			retained_when_universe_names_scan_sibling_files :: proc(t: ^testing.T) {
 				first := check_text("first.odin", "package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 				second := check_text("second.odin", "package p\nwhen false { ODIN_OS :: false }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
@@ -127,6 +125,7 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 				count, error := semantic.retained_collect_when(input, declarations[:], &report)
 				testing.expect(t, error == .Uncovered_Construct && count == 0)
 			}
+			if index == 0 {retained_when_universe_names_scan_sibling_files(t)}
 			declarations: [1]semantic.Collected_Declaration
 			report: semantic.Uncovered_Report
 			count, error := semantic.retained_collect_when(input, declarations[:], &report)
@@ -140,6 +139,7 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 			}
 		}
 	}
+	retained_when_universe_names_require_complete_unshadowed_sources(t)
 	declarations: [1]semantic.Collected_Declaration
 	report: semantic.Uncovered_Report
 	count, error := semantic.retained_collect_when(input, declarations[:], &report)

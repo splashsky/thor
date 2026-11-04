@@ -91,7 +91,7 @@ retained_when_collects_only_active_declarations :: proc(t: ^testing.T) {
 // Reference: m3decl_when_shadow_cycle.
 @(test)
 retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
-	for text in ([?]string{
+	for text, index in ([?]string{
 		"package p\nwhen true { true :: false }\n",
 		"package p\nFLAG :: true\nwhen FLAG { selected :: 1 } else { selected :: 2 }\n",
 	}) {
@@ -122,7 +122,6 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 		}
 
 		// Reference: m3decl_when_pending_statements.
-		@(test)
 		retained_when_returns_active_pending_statements :: proc(t: ^testing.T) {
 			text := "package p\nwhen ODIN_OS == .Windows {\n#assert(true)\nchosen :: 1\nwhen (ODIN_OS) == (.Windows) { #assert(true)\ninner :: 2 }\n#assert(true)\n} else { #assert(false)\ninactive :: 3 }\n"
 			bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
@@ -171,6 +170,7 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 			_, legacy_error := semantic.retained_collect_when(input, declarations[:], &report)
 			testing.expect_value(t, legacy_error, semantic.Error.Uncovered_Construct)
 		}
+		if index == 0 {retained_when_returns_active_pending_statements(t)}
 		report: semantic.Uncovered_Report
 		count, error := semantic.retained_collect_when(input, declarations[:], &report)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
