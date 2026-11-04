@@ -44,15 +44,26 @@ class RetainedCoverageTests(unittest.TestCase):
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
-        self.assertEqual((bits[-8:-3], unsupported), ("10100", []))
+        self.assertEqual((bits[17:22], unsupported), ("10100", []))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"])
         self.assertEqual(unsupported, ["-integer-division-by-zero:zero"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-source-code-locations:filename"])
-        self.assertEqual((bits[-3:], unsupported), ("010", []))
+        self.assertEqual((bits[22:25], unsupported), ("010", []))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-source-code-locations:none", "-source-code-locations:normal"])
         self.assertEqual(unsupported, ["-source-code-locations:normal"])
+
+    def test_selected_universe_policy_options_are_forwarded(self):
+        flags = ["-debug", "--disable-assert", "-no-bounds-check", "-no-type-assert",
+                 "-foreign-error-procedures", "-default-to-nil-allocator"]
+        bits, _, _, unsupported = retained_coverage.checking_options(flags)
+        self.assertEqual((bits[-7:], unsupported), ("1111110", []))
+        bits, _, _, unsupported = retained_coverage.checking_options(["-default-to-panic-allocator"])
+        self.assertEqual((bits[-7:], unsupported), ("0000001", []))
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-default-to-nil-allocator", "-default-to-panic-allocator", "--debug", "-debug"])
+        self.assertEqual(unsupported, ["-default-to-panic-allocator", "-debug"])
 
     def test_string_options_preserve_values_and_reject_unproven_flags(self):
         _, _, data, unsupported = retained_coverage.checking_options(

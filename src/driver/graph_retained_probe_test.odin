@@ -231,7 +231,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -340,7 +340,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
 		foreign_import_paths = foreign_paths[:foreign_count],
-		options = graph.options, source_location_policy = location,
+		options = graph.options, universe_metadata = metadata, source_location_policy = location,
 		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
 	})
 }
@@ -441,6 +441,24 @@ graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testin
 }
 
 @(private="package", require_results)
+graph_retained_census_metadata :: proc(description: target.Description, flags: ^[10]semantic.Retained_Universe_Flag_Value) -> semantic.Retained_Universe_Metadata {
+	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
+		!(description.operating_system == "darwin" && description.architecture == "amd64")
+	flags^ = {
+		{.Debug, false}, {.Disable_Assert, false}, {.No_Bounds_Check, false}, {.No_Type_Assert, false},
+		{.No_CRT, false}, {.Use_Separate_Modules, true}, {.Test, false},
+		{.Foreign_Error_Procedures, false}, {.Valgrind_Support, false}, {.LLVM_F16_Supported, f16_supported},
+	}
+	subsystem := semantic.Retained_Windows_Subsystem.Unknown
+	if description.operating_system == "windows" {subsystem = .Console}
+	return {
+		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
+		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
+		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
+	}
+}
+
+@(private="package", require_results)
 graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
@@ -496,20 +514,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	defer semantic.destroy_retained_checker(&checker)
 	universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return result, universe_error}
-	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
-		!(description.operating_system == "darwin" && description.architecture == "amd64")
-	flags := [?]semantic.Retained_Universe_Flag_Value{
-		{.Debug, false}, {.Disable_Assert, false}, {.No_Bounds_Check, false}, {.No_Type_Assert, false},
-		{.No_CRT, false}, {.Use_Separate_Modules, true}, {.Test, false},
-		{.Foreign_Error_Procedures, false}, {.Valgrind_Support, false}, {.LLVM_F16_Supported, f16_supported},
-	}
-	subsystem := semantic.Retained_Windows_Subsystem.Unknown
-	if description.operating_system == "windows" {subsystem = .Console}
-	metadata := semantic.Retained_Universe_Metadata{
-		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
-		subtarget = .Default, error_pos_style = .Default, optimization = .Minimal, windows_subsystem = subsystem,
-		flags = flags[:], sanitizer_known = true, minimum_os_known = true,
-	}
+	flags: [10]semantic.Retained_Universe_Flag_Value
+	metadata := graph_retained_census_metadata(description, &flags)
 	if supplied_universe != nil {metadata = supplied_universe^}
 	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, metadata); init_error != .None {
 		return result, init_error
@@ -1631,13 +1637,13 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 }
 
 @(private="package", require_results)
-graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, bool) {
+graph_retained_options :: proc(encoded: string, flags: ^[5]semantic.Retained_Universe_Flag_Value) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, semantic.Retained_Universe_Metadata, bool) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
-	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 {
-		return {}, .Unknown, false
+	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 && len(encoded) != vet_end + 15 {
+		return {}, .Unknown, {}, false
 	}
 	for value in encoded {
-		if value != '0' && value != '1' {return {}, .Unknown, false}
+		if value != '0' && value != '1' {return {}, .Unknown, {}, false}
 	}
 	options := semantic.Check_Options{
 		no_entry_point = encoded[0] == '1', strict_style = encoded[1] == '1',
@@ -1653,19 +1659,31 @@ graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, sema
 		options.no_rtti = encoded[vet_end] == '1'
 		for value, index in encoded[vet_end + 1:vet_end + 5] {
 			if value == '0' {continue}
-			if options.integer_division_by_zero != .Unspecified {return {}, .Unknown, false}
+			if options.integer_division_by_zero != .Unspecified {return {}, .Unknown, {}, false}
 			options.integer_division_by_zero = semantic.Integer_Division_By_Zero(index + 1)
 		}
 	}
 	location := semantic.Retained_Source_Location_Policy.Unknown
-	if len(encoded) == vet_end + 8 {
-		for value, index in encoded[vet_end + 5:] {
+	if len(encoded) >= vet_end + 8 {
+		for value, index in encoded[vet_end + 5:vet_end + 8] {
 			if value == '0' {continue}
-			if location != .Unknown {return {}, .Unknown, false}
+			if location != .Unknown {return {}, .Unknown, {}, false}
 			location = semantic.Retained_Source_Location_Policy(index + 1)
 		}
 	}
-	return options, location, true
+	metadata: semantic.Retained_Universe_Metadata
+	if len(encoded) == vet_end + 15 {
+		policy := encoded[vet_end + 8:]
+		if flags == nil || policy[5] == '1' && policy[6] == '1' {return {}, .Unknown, {}, false}
+		flag_names := [?]semantic.Retained_Universe_Flag{.Debug, .Disable_Assert, .No_Bounds_Check, .No_Type_Assert, .Foreign_Error_Procedures}
+		for flag, index in flag_names {
+			flags[index] = {flag, policy[index] == '1'}
+		}
+		metadata.flags = flags[:]
+		metadata.nil_allocator_known, metadata.panic_allocator_known = true, true
+		metadata.nil_allocator, metadata.panic_allocator = policy[5] == '1', policy[6] == '1'
+	}
+	return options, location, metadata, true
 }
 
 @(private="package", require_results)
@@ -1761,17 +1779,38 @@ graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
 	bits[4 + int(semantic.Vet_Flag.Unused_Imports)] = '1'
 	bits[vet_end], bits[vet_end + 2] = '1', '1'
 	bits[vet_end + 6] = '1'
-	options, location, ok := graph_retained_options(string(bits[:]))
+	flags: [5]semantic.Retained_Universe_Flag_Value
+	options, location, metadata, ok := graph_retained_options(string(bits[:]), &flags)
 	testing.expect(t, ok && options.no_entry_point && options.warnings_as_errors)
 	testing.expect(t, .Style in options.vet && .Unused_Imports in options.vet)
 	testing.expect(t, .Unused_Variables not_in options.vet && .Cast not_in options.vet)
 	testing.expect(t, options.no_rtti && options.integer_division_by_zero == .Zero)
 	testing.expect_value(t, location, semantic.Retained_Source_Location_Policy.Filename)
+	testing.expect(t, len(metadata.flags) == 0 && !metadata.nil_allocator_known)
 	bits[vet_end + 1] = '1'
-	_, _, duplicate := graph_retained_options(string(bits[:]))
+	_, _, _, duplicate := graph_retained_options(string(bits[:]), &flags)
 	testing.expect(t, !duplicate)
-	_, _, invalid := graph_retained_options("001x")
+	_, _, _, invalid := graph_retained_options("001x", &flags)
 	testing.expect(t, !invalid)
+}
+
+@(test)
+graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	bits: [vet_end + 15]u8
+	for &value in bits {value = '0'}
+	bits[vet_end + 8], bits[vet_end + 10], bits[vet_end + 12], bits[vet_end + 13] = '1', '1', '1', '1'
+	flags: [5]semantic.Retained_Universe_Flag_Value
+	_, _, metadata, ok := graph_retained_options(string(bits[:]), &flags)
+	if !testing.expect(t, ok && len(metadata.flags) == 5) {return}
+	testing.expect(t, metadata.flags[0].flag == .Debug && metadata.flags[0].value)
+	testing.expect(t, metadata.flags[1].flag == .Disable_Assert && !metadata.flags[1].value)
+	testing.expect(t, metadata.flags[2].flag == .No_Bounds_Check && metadata.flags[2].value)
+	testing.expect(t, metadata.flags[4].flag == .Foreign_Error_Procedures && metadata.flags[4].value)
+	testing.expect(t, metadata.nil_allocator_known && metadata.nil_allocator && metadata.panic_allocator_known && !metadata.panic_allocator)
+	bits[vet_end + 14] = '1'
+	_, _, _, valid := graph_retained_options(string(bits[:]), &flags)
+	testing.expect(t, !valid)
 }
 
 when #config(THOR_M3_COVERAGE, false) {
@@ -1810,12 +1849,15 @@ when #config(THOR_M3_COVERAGE, false) {
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
 		location := semantic.Retained_Source_Location_Policy.Unknown
+		metadata: semantic.Retained_Universe_Metadata
+		policy_flags: [5]semantic.Retained_Universe_Flag_Value
 		if option_error == .None {
-			options, selected_location, options_ok := graph_retained_options(string(option_storage[:option_size]))
+			options, selected_location, selected_metadata, options_ok := graph_retained_options(string(option_storage[:option_size]), &policy_flags)
 			if !testing.expect(t, options_ok) {return}
 			graph.options = options
 			graph.warnings_as_errors = options.warnings_as_errors
 			location = selected_location
+			metadata = selected_metadata
 		}
 		if string_error == .None {
 			if !testing.expect(t, string_size > 0) {return}
@@ -1853,13 +1895,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_result(output, &graph, status, failure, code))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location)
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
@@ -1889,7 +1931,18 @@ when #config(THOR_M3_COVERAGE, false) {
 		                      len(coverage) == graph.package_count) {return}
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
-		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, fast_math_known = true)
+		census_flags: [10]semantic.Retained_Universe_Flag_Value
+		census_metadata := graph_retained_census_metadata(description, &census_flags)
+		for selected in metadata.flags {
+			for &flag in census_flags {
+				if flag.flag == selected.flag {flag.value = selected.value; break}
+			}
+		}
+		if len(metadata.flags) != 0 {
+			census_metadata.nil_allocator_known, census_metadata.nil_allocator = metadata.nil_allocator_known, metadata.nil_allocator
+			census_metadata.panic_allocator_known, census_metadata.panic_allocator = metadata.panic_allocator_known, metadata.panic_allocator
+		}
+		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true)
 		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)

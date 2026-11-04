@@ -109,19 +109,18 @@ allocation failures return an error with the produced prefix; cancellation is
 between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
-package scopes. Its graph selection supports only non-bedrock, default
-allocator, executable build, default subtarget and Windows subsystem, minimum OS version,
-optimization mode and diagnostic style,
-unsanitized and default check-policy modes and selected target f16 capability
-and passes those explicit values to universe initialization; it
-does not infer them from the host. An optional caller-supplied universe
-metadata record replaces those defaults for a probe; its string slices and
-other inputs are borrowed only during initialization, which copies their
-values. Missing build identity and timestamp values remain unbound. Its
-development invocation attests the pinned reference's fast-math intrinsic
-types, but other intrinsic entities remain separately unchecked. Its
-syntactic dispatch inventory includes inactive branches and is not a
-semantic-checking result. An uncovered dispatch remains a
+package scopes. Its census selects non-bedrock, executable build, default
+subtarget and Windows subsystem, minimum OS version, optimization mode and
+diagnostic style, unsanitized mode, and selected-target f16 capability, with
+default allocator and check policies unless explicitly supplied; it does not
+infer them from the host. One optional caller-supplied universe metadata record
+replaces these defaults, with strings and other inputs borrowed only during
+initialization, which copies their values. The development invocation constructs
+that complete record from census defaults and selected policy overrides;
+missing build identity and timestamp remain unbound. It attests the pinned
+reference's fast-math intrinsic types, but other intrinsic entities remain
+separately unchecked. Its syntactic dispatch inventory includes inactive branches
+and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 For census only, it can advance past pending collection when all uncovered
 items have complete *pending bindings*: foreign blocks and resolved
@@ -164,6 +163,10 @@ integer-division modes to graph loading and semantic checking. It also passes
 explicit normal, filename, and none
 source-location modes to the program entry; it does not invent the exact
 reference path mapping needed for normal or filename file/directory values.
+For check-mode invocations it passes explicit debug, disabled assertion,
+bounds/type-assert check, foreign-error-procedure, and default allocator
+policies as `Retained_Universe_Metadata`, including known false values when
+these flags are absent. It rejects conflicting allocator flags.
 Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target

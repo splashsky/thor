@@ -30,6 +30,10 @@ VET_INDIVIDUAL = {f"-vet-{name}": (name,) for name in VET_FLAGS
                   if name not in {"unused-procedures", "deprecated", "explicit-allocators"}}
 DIVISION_MODES = ("trap", "zero", "self", "all-bits")
 LOCATION_MODES = ("normal", "filename", "none")
+UNIVERSE_POLICY_FLAGS = (
+    "-debug", "-disable-assert", "-no-bounds-check", "-no-type-assert",
+    "-foreign-error-procedures", "-default-to-nil-allocator", "-default-to-panic-allocator",
+)
 
 
 def positive_error_limit(value: str) -> int | None:
@@ -85,6 +89,13 @@ def checking_options(flags: list[str], target_os: str | None = None,
             continue
         if word == "-no-rtti":
             enabled.add(word)
+            continue
+        if word in UNIVERSE_POLICY_FLAGS:
+            if (word == "-default-to-nil-allocator" and "-default-to-panic-allocator" in enabled or
+                    word == "-default-to-panic-allocator" and "-default-to-nil-allocator" in enabled):
+                unsupported.append(flag)
+            else:
+                enabled.add(word)
             continue
         if word == "-vet-unused-procedures":
             unused_procedures_flag = flag
@@ -174,6 +185,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     bits += "1" if "-no-rtti" in enabled else "0"
     bits += "".join("1" if mode == division else "0" for mode in DIVISION_MODES)
     bits += "".join("1" if mode == location else "0" for mode in LOCATION_MODES)
+    bits += "".join("1" if flag in enabled else "0" for flag in UNIVERSE_POLICY_FLAGS)
     return bits, limit, bytes(string_options), unsupported
 
 
