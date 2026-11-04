@@ -54,6 +54,20 @@ retained_runtime_entities_use_only_explicit_package :: proc(t: ^testing.T) {
 	found_abs, abs_error := retained_runtime_entity(input, .Abs_Complex64)
 	testing.expect_value(t, abs_error, Error.None)
 	testing.expect_value(t, found_abs, abs)
+	for example in ([?]struct {name: string, identity: Retained_Runtime_Entity}{
+		{"cstring_len", .CString_Len},
+		{"cstring16_len", .CString16_Len},
+	}) {
+		_, _ = artifact_symbol(artifact, example.name, other, .Procedure, 0, false, {})
+		_, missing_runtime := retained_runtime_entity(input, example.identity)
+		testing.expect_value(t, missing_runtime, Error.Unresolved)
+		symbol, _ := artifact_symbol(artifact, example.name, runtime, .Procedure, 0, false, {})
+		actual, lookup_error := retained_runtime_entity(input, example.identity)
+		testing.expect_value(t, lookup_error, Error.None)
+		testing.expect_value(t, actual, symbol)
+		_, not_type := retained_runtime_type(input, example.identity)
+		testing.expect_value(t, not_type, Error.Invalid_Kind)
+	}
 	_, missing := retained_runtime_entity(input, .Type_Info_Union)
 	testing.expect_value(t, missing, Error.Unresolved)
 	_, bad_identity := retained_runtime_entity(input, .Invalid)

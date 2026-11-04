@@ -57,6 +57,8 @@ Retained_Runtime_Entity :: enum {
 	Abs_Quaternion64,
 	Abs_Quaternion128,
 	Abs_Quaternion256,
+	CString_Len,
+	CString16_Len,
 }
 
 @(private="package")
@@ -116,6 +118,8 @@ RETAINED_RUNTIME_NAMES :: [Retained_Runtime_Entity]string{
 	.Abs_Quaternion64 = "abs_quaternion64",
 	.Abs_Quaternion128 = "abs_quaternion128",
 	.Abs_Quaternion256 = "abs_quaternion256",
+	.CString_Len = "cstring_len",
+	.CString16_Len = "cstring16_len",
 }
 
 @(private="package", require_results)

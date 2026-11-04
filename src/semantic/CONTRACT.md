@@ -566,7 +566,8 @@ available. It must remain consistent throughout nested checks and belong to the
 same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
 scope, including the runtime `Context`, `Allocator`, and `Allocator_Error` types, never an import, ancestor or
-same-named package. Missing scope or
+same-named package. The procedure identities include `cstring_len` and
+`cstring16_len`, used for runtime C-string length dependencies. Missing scope or
 declaration returns `Unresolved`; duplicates and inappropriate kinds fail
 closed. `retained_runtime_type` returns a resolved type-name symbol's existing
 type; unresolved declaration types return `Unresolved`, not a guessed type.
