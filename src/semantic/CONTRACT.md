@@ -841,6 +841,13 @@ Consumers must check the expression's error result, diagnostic state, `No_Value`
 provenance, and must not fabricate or alter the operand. False does not prove
 that a call returns. This flag is control-flow evidence only: it does not
 record evaluation, runtime effects, a checked body, lowering or liveness.
+`call_falls_through` is true only on an unchanged, successfully checked
+ordinary no-value procedure call whose signature is not divergent, or its
+transparent parenthesized form, and only if checking added no errors. It means
+the reference treats that call as fallthrough for return-path analysis, not
+that the callee actually returns. Consumers must verify the error, diagnostic
+state, mode and provenance; false proves nothing. It is mutually exclusive
+with `diverges` and does not authorize removal of effects.
 `optional_exit_statement` is true only on an unchanged, checked optional-exit
 expression or a transparently parenthesized one; it proves that the successful
 value may be discarded in statement position and that the reference does not
@@ -4759,8 +4766,8 @@ added during its checking, and both the call-scoped flow collector and
 diagnostic sink are present. It reports the reference's unreachable-statement
 diagnostic at that statement if executable statements follow; compile-time
 constant declarations are not executable statements. A `defer` statement
-does not inherit its child's termination. Calls and exits whose termination
-is not proven fail closed. A proven
+does not inherit its child's termination. Calls without either checked flow
+classification and exits whose termination is not proven fail closed. A proven
 fallthrough reports the reference's missing-return finding at the closing
 brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
 prevents the body entry from applying this result-bearing check. This is
@@ -4904,6 +4911,9 @@ Expression statements check simple identifier, literal, parenthesized and unary
 spellings through the expression dispatcher. Boolean-status optional exits,
 including transparently parenthesized ones, are checked through the same
 dispatcher and carry statement-discard evidence on their resulting operands.
+Successfully checked ordinary no-value calls with explicit fallthrough evidence
+fall through; the statement requires a diagnostic sink and no new finding
+during the call.
 Optional branches with a boolean
 status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop

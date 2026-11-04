@@ -95,8 +95,17 @@ retained_diverging_statement_records_flow_and_unreachable :: proc(t: ^testing.T)
 			report: Uncovered_Report
 			error := check_retained_statement(input, &report)
 			if !diverging {
-				testing.expect_value(t, error, Error.Uncovered_Construct)
-				testing.expect_value(t, len(flow.statements), 0)
+				testing.expect_value(t, error, Error.None)
+				testing.expect_value(t, sink.message_count, 0)
+				testing.expect_value(t, len(flow.statements), 2)
+				flow.complete = true
+				input.node = 3
+				terminates, termination_error := retained_statement_terminates(input, &report)
+				testing.expect_value(t, termination_error, Error.None)
+				testing.expect(t, !terminates)
+				flow.complete = false
+				input.diagnostics = nil
+				testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 				continue
 			}
 			testing.expect_value(t, error, Error.None)

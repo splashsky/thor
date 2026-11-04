@@ -271,9 +271,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if info.retained_proc_variadic {
 		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node, info.retained_proc_c_vararg, callee.symbol)
 		if call_error != .None {return {}, call_error}
-		if info.retained_proc_diverging && result.mode == .No_Value &&
-		   retained_call_diagnostics_clean(input, diagnostic_start) {
-			result.diverges = true
+		if result.mode == .No_Value && retained_call_diagnostics_clean(input, diagnostic_start) {
+			result.diverges = info.retained_proc_diverging
+			result.call_falls_through = !info.retained_proc_diverging
 		}
 		return result, .None
 	}
@@ -283,9 +283,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if seen_named || count < parameter_count {
 		result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
 		if partial_error != .None {return {}, partial_error}
-		if info.retained_proc_diverging && result.mode == .No_Value &&
-		   retained_call_diagnostics_clean(input, diagnostic_start) {
-			result.diverges = true
+		if result.mode == .No_Value && retained_call_diagnostics_clean(input, diagnostic_start) {
+			result.diverges = info.retained_proc_diverging
+			result.call_falls_through = !info.retained_proc_diverging
 		}
 		return result, .None
 	}
@@ -337,6 +337,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		return {
 			mode = .No_Value, provenance = {input.node, node.span},
 			diverges = info.retained_proc_diverging && retained_call_diagnostics_clean(input, diagnostic_start),
+			call_falls_through = !info.retained_proc_diverging && retained_call_diagnostics_clean(input, diagnostic_start),
 		}, .None
 	}
 	if info.retained_proc_diverging {return retained_expr_uncovered(input, report)}
