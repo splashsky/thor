@@ -140,6 +140,41 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 						name := [3]u8{'a', u8('0' + i / 10), u8('0' + i % 10)}
 						if !testing.expect_value(t, retained_proc_add(artifact, params, results, false, string(name[:]), integer, {}), Error.None) {return}
 					}
+
+					// Reference: m3_type_render_deep_arrays.
+					@(test)
+					retained_type_deep_constructor_spelling :: proc(t: ^testing.T) {
+						storage: [8192]u8
+						arena: mem.Arena
+						mem.arena_init(&arena, storage[:])
+						scratch := mem.arena_allocator(&arena)
+						artifact, artifact_error := create_artifact(context.allocator)
+						if !testing.expect_value(t, artifact_error, Error.None) {return}
+						defer destroy_artifact(&artifact)
+						floating, _ := retained_typed_basic(artifact, .F32)
+						type, vector_error := retained_simd_type(artifact, floating, 4)
+						if !testing.expect_value(t, vector_error, Error.None) {return}
+						for _ in 0..<40 {
+							next, array_error := artifact_array(artifact, type, 1)
+							if !testing.expect_value(t, array_error, Error.None) {return}
+							type = next
+						}
+						expected :: "[1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1]#simd[4]f32"
+						rendered, ok := render_member_type(artifact, type, target.windows_amd64(), scratch)
+						testing.expect(t, ok)
+						testing.expect_value(t, rendered, expected)
+						pointer, _ := artifact_pointer(artifact, type)
+						slice, _ := artifact_slice(artifact, pointer)
+						mixed, mixed_ok := render_member_type(artifact, slice, target.windows_amd64(), scratch)
+						testing.expect(t, mixed_ok)
+						testing.expect_value(t, mixed, "[]^" + expected)
+						data := (^Artifact_Data)(artifact)
+						original_element := data.types[int(type) - 1].elem_a
+						data.types[int(type) - 1].elem_a = type
+						_, invalid_ok := render_member_type(artifact, slice, target.windows_amd64(), scratch)
+						testing.expect(t, !invalid_ok)
+						data.types[int(type) - 1].elem_a = original_element
+					}
 					procedure, procedure_error := retained_proc_type(artifact, params, results, "")
 					if !testing.expect_value(t, procedure_error, Error.None) {return}
 					rendered, ok := render_group_signature(artifact, procedure, target.windows_amd64(), scratch)

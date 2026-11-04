@@ -201,6 +201,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3_type_render_deep_arrays",
+      "category": "type_rejection",
+      "path": "cases/m3_type_render_deep_arrays",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'value' of type '[1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1]#simd[4]f32'",
+      "diagnostic_position": {"offset": 176, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_type_render_long_group",
       "category": "type_rejection",
       "path": "cases/m3_type_render_long_group",

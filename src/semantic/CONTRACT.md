@@ -3040,7 +3040,9 @@ in declaration order, and union spellings render every variant in declaration
 order, without fixed member-count limits. `render_group_signature` likewise
 renders each parameter and result in order without a fixed count limit.
 Intermediate spellings and the result use caller scratch, and allocation failure
-returns false.
+returns false. Contiguous pointer, slice, array, SIMD and matrix constructors
+render iteratively with no fixed chain-length limit; invalid references fail
+closed. Other recursive type shapes retain a diagnostic depth guard.
 `render_deref_type` renders one
 dereference-operand type for the `Cannot dereference` diagnostic:
 unions keep their nominal name instead of expanding, procedures

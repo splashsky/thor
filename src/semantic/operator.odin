@@ -2685,29 +2685,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "cstring", true
 	case .Typeid:
 		return "typeid", true
-	case .Array, .SIMD, .Fixed_Dynamic_Array:
-		digits: [24]u8
-		count_text := render_u64(info.count, digits[:])
-		if len(count_text) == 0 {
-			return "", false
-		}
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {
-			return "", false
-		}
-		prefix := "["
-		if info.kind == .SIMD {prefix = "#simd["}
-		if info.kind == .Fixed_Dynamic_Array {prefix = "[dynamic; "}
-		if len(element) > max(int) - len(prefix) - len(count_text) - 1 {return "", false}
-		out := make([]u8, len(prefix) + 1 + len(count_text) + len(element), scratch)
-		if out == nil {
-			return "", false
-		}
-		at := copy(out, prefix)
-		at += copy(out[at:], count_text)
-		at += copy(out[at:], "]")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
+	case .Array, .SIMD, .Fixed_Dynamic_Array, .Dynamic_Array, .Slice,
+	     .Pointer, .SOA_Pointer, .Multi_Pointer, .Matrix:
+		return retained_render_linear_type(artifact, canonical, description, scratch, depth)
 	case .Enumerated_Array:
 		index, index_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
 		if !index_ok {return "", false}
@@ -2725,58 +2705,6 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return string(out[:at]), true
 	case .Bit_Field:
 		return render_member_bit_field(artifact, canonical, info, description, scratch, depth)
-	case .Dynamic_Array:
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok || len(element) > max(int) - len("[dynamic]") {return "", false}
-		out := make([]u8, len("[dynamic]") + len(element), scratch)
-		if out == nil {return "", false}
-		at := copy(out, "[dynamic]")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
-	case .Slice:
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {
-			return "", false
-		}
-		out := make([]u8, 2 + len(element), scratch)
-		if out == nil {
-			return "", false
-		}
-		at := copy(out, "[]")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
-	case .Pointer:
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {
-			return "", false
-		}
-		out := make([]u8, 1 + len(element), scratch)
-		if out == nil {
-			return "", false
-		}
-		out[0] = '^'
-		copy(out[1:], element)
-		return string(out[:]), true
-	case .SOA_Pointer:
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok || len(element) > max(int) - len("#soa ^") {return "", false}
-		out := make([]u8, len("#soa ^") + len(element), scratch)
-		if out == nil {return "", false}
-		at := copy(out, "#soa ^")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
-	case .Multi_Pointer:
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {
-			return "", false
-		}
-		out := make([]u8, len("[^]") + len(element), scratch)
-		if out == nil {
-			return "", false
-		}
-		at := copy(out, "[^]")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
 	case .Map:
 		key, key_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
 		if !key_ok {
@@ -2794,35 +2722,6 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		at += copy(out[at:], key)
 		at += copy(out[at:], "]")
 		at += copy(out[at:], value)
-		return string(out[:at]), true
-	case .Matrix:
-		row_digits: [24]u8
-		row_text := render_u64(info.rows, row_digits[:])
-		if len(row_text) == 0 {
-			return "", false
-		}
-		col_digits: [24]u8
-		col_text := render_u64(info.cols, col_digits[:])
-		if len(col_text) == 0 {
-			return "", false
-		}
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {
-			return "", false
-		}
-		prefix := "matrix["
-		if info.matrix_row_major {prefix = "#row_major matrix["}
-		if len(element) > max(int) - len(prefix) - len(row_text) - len(col_text) - 3 {return "", false}
-		out := make([]u8, len(prefix) + 3 + len(row_text) + len(col_text) + len(element), scratch)
-		if out == nil {
-			return "", false
-		}
-		at := copy(out, prefix)
-		at += copy(out[at:], row_text)
-		at += copy(out[at:], ", ")
-		at += copy(out[at:], col_text)
-		at += copy(out[at:], "]")
-		at += copy(out[at:], element)
 		return string(out[:at]), true
 	case .Struct, .Distinct, .Enum, .Proc:
 		if info.kind == .Struct && info.retained_soa {
