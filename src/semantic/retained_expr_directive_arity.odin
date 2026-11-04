@@ -4,7 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, arguments: syntax.Node_ID, name: string, want: u64) -> (bool, Retained_Operand, Error) {
+retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, arguments: syntax.Node_ID, name: string, minimum, maximum: u64) -> (bool, Retained_Operand, Error) {
 	first, first_error := syntax.first_child(input.tree, arguments)
 	if first_error != .None {return false, {}, .Invalid_Value}
 	count: u64
@@ -15,7 +15,7 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if next_error != .None {return false, {}, .Invalid_Value}
 		argument = next
 	}
-	if count == want {return false, {}, .None}
+	if count >= minimum && count <= maximum {return false, {}, .None}
 	if input.diagnostics == nil {return true, {}, retained_uncovered_node(input, report)}
 	digits: [32]u8
 	number := render_u64(count, digits[:])
@@ -23,7 +23,11 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 	at := copy(buffer[:], "'#")
 	at += copy(buffer[at:], name)
 	at += copy(buffer[at:], "' expects ")
-	at += copy(buffer[at:], "1 argument, got " if want == 1 else "2 arguments, got ")
+	if minimum != maximum {
+		at += copy(buffer[at:], "either 1 or 2 arguments, got ")
+	} else {
+		at += copy(buffer[at:], "1 argument, got " if minimum == 1 else "2 arguments, got ")
+	}
 	at += copy(buffer[at:], number)
 	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(buffer[:at])}
 	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return true, {}, error}

@@ -52,9 +52,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			return {}, .Invalid_Value
 		}
 		directive := view.text[int(name.span.start):int(name.span.end)]
-		if directive == "config" || directive == "defined" {
-			want := u64(2) if directive == "config" else u64(1)
-			handled, operand, arity_error := retained_directive_arity(input, report, node, args_id, directive, want)
+		if directive == "config" || directive == "defined" || directive == "assert" {
+			minimum := u64(2) if directive == "config" else u64(1)
+			maximum := u64(2) if directive == "assert" else minimum
+			handled, operand, arity_error := retained_directive_arity(input, report, node, args_id, directive, minimum, maximum)
 			if handled || arity_error != .None {return operand, arity_error}
 		}
 		if directive == "config" {

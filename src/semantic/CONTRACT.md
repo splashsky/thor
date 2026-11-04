@@ -2041,7 +2041,7 @@ expression checker's exact-value, allocation and diagnostic lifetimes.
 
 Call dispatch routes a direct `#config` directive by its parsed name to
 `retained_decl_config`, including when whitespace follows `#`. For `#config`
-and `#defined`, it diagnoses incorrect argument counts at the call before
+`#defined`, and `#assert`, it diagnoses incorrect argument counts at the call before
 checking arguments; a missing sink fails closed. Correct-arity `#defined`
 remains uncovered without complete scope and definition-usage evidence.
 The package-private
@@ -2049,7 +2049,7 @@ The package-private
 constant boolean true, optionally followed by a string literal (including a
 parenthesized literal). It checks the condition without a type hint and returns
 a checker-owned exact boolean with an artifact-owned untyped bool type and call
-provenance. False or nonconstant conditions, other messages and arities fail
+provenance. False or nonconstant conditions and other messages fail
 closed rather than omit their required diagnostics. It borrows the input tree
 and snapshot during the call, uses the expression checker's allocation and
 diagnostic behavior, and is cancellable between calls. Other direct directive

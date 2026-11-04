@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_assert_arity",
+      "category": "checker_directives",
+      "path": "cases/m3expr_assert_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 0",
+      "diagnostic_position": {"offset": 34, "line": 3, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_directive_arity",
       "category": "checker_directives",
       "path": "cases/m3expr_directive_arity",
