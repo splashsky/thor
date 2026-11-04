@@ -7,10 +7,16 @@ import "core:testing"
 
 @(test)
 retained_procedure_body_checks_tuple_return_counts :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, message: string, start, end: u64}{
-		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T) {_ = x; return pair()}\n", "Expected 3 return values, got 2", 87, 100},
-		{"package p\nf :: proc(x: $T, triple: proc \"contextless\" () -> (T, T, T)) -> (T, T) {_ = x; return triple()}\n", "Expected 2 return values, got 3", 89, 104},
-		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> T {_ = x; return (pair())}\n", "Expected 1 return values, got 2", 79, 94},
+	for example in ([?]struct {text, message: string, start, end: u64, count: int}{
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T) {_ = x; return pair()}\n", "Expected 3 return values, got 2", 87, 100, 1},
+		{"package p\nf :: proc(x: $T, triple: proc \"contextless\" () -> (T, T, T)) -> (T, T) {_ = x; return triple()}\n", "Expected 2 return values, got 3", 89, 104, 1},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> T {_ = x; return (pair())}\n", "Expected 1 return values, got 2", 79, 94, 1},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T) {return x, pair()}\n", "", 0, 0, 0},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T) {return (pair()), x}\n", "", 0, 0, 0},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T) {return x, pair()}\n", "Expected 2 return values, got 3", 0, 0, 1},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T) {return pair(), x}\n", "Expected 2 return values, got 3", 0, 0, 1},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T, T) {return (pair()), x}\n", "Expected 4 return values, got 3", 0, 0, 1},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {return (pair()), x}\n", "No return values expected", 74, 82, 1},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -61,10 +67,16 @@ retained_procedure_body_checks_tuple_return_counts :: proc(t: ^testing.T) {
 		report: semantic.Uncovered_Report
 		got := semantic.retained_check_procedure_body(input, &report)
 		if !testing.expectf(t, got == .None, "%q: got %v, first %v at %v", example.text, got, report.first_kind, report.first) {continue}
-		if testing.expect_value(t, sink.message_count, 1) {
+		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
-			testing.expect_value(t, messages[0].primary.start, example.start)
-			testing.expect_value(t, messages[0].primary.end, example.end)
+			if example.start != 0 {
+				testing.expect_value(t, messages[0].primary.start, example.start)
+				testing.expect_value(t, messages[0].primary.end, example.end)
+			} else {
+				for node in nodes {
+					if node.kind == .Return_Statement {testing.expect_value(t, messages[0].primary, node.span); break}
+				}
+			}
 		}
 	}
 }

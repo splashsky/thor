@@ -1752,6 +1752,8 @@ Single basic scalar returns in multiple-result procedures report the count
 and scalar type, including named-result signatures.
 Single tuple returns report their expanded arity at the return statement,
 including when the procedure declares one result.
+Tuple-valued and scalar expressions in one return list expand in source order
+before arity and per-result checking.
 The single missing-enum finding has its reference location-only text rendering.
 Missing union type-switch variants are diagnosed before repeated cases.
 Unmatched basic type cases are diagnosed in case order after exhaustiveness;

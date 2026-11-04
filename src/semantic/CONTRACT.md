@@ -5610,6 +5610,8 @@ the expected count, actual count and exact basic type at the return statement.
 When a single returned call supplies a represented tuple with an incorrect
 arity, including for a single-result procedure, the count is the tuple's
 element count and the diagnostic covers the return statement.
+Lists expand represented tuple-valued expressions in order alongside scalar
+expressions before checking total arity and assigning each result.
 Unrenderable scalar types, other call results, optional values and other
 nonempty arity mismatches report uncovered. Block traversal checks returns in nested blocks
 and reports statements after a direct return as described above; procedure

@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_mixed_tuple",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_return_mixed_tuple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 2 return values, got 3"
+    },
+    {
       "id": "m3stmt_return_tuple_to_single",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_return_tuple_to_single",

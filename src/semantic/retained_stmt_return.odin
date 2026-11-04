@@ -206,109 +206,101 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 
 @(private="package")
 retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count: int) -> Error {
-	count := 0
-	for expression := first; expression != 0; {
-		count += 1
-		next, next_error := syntax.next_sibling(input.tree, expression)
-		if next_error != .None {return .Invalid_Value}
-		expression = next
-	}
-	if count != result_count {
-		return retained_stmt_return_count_mismatch(input, report, first, result_count, count)
-	}
-	if result_count < 2 {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	result_type, result_error := procedure_result_type(data.artifact, input.enclosing_procedure)
-	if result_error != .None {return result_error}
-	tuple_size, tuple_error := tuple_count(data.artifact, result_type)
-	if tuple_error != .None {return tuple_error}
-	if tuple_size != result_count {return .Invalid_Type}
-	operands := make([]Retained_Operand, count, input.scratch)
-	if operands == nil {return .Allocation_Failed}
-	defer delete(operands, input.scratch)
-	nested := input
-	expression := first
-	for i in 0..<count {
-		destination, destination_error := tuple_element(data.artifact, result_type, i)
-		if destination_error != .None {return destination_error}
-		nested.node, nested.expected_type = expression, destination
-		operand, check_error := check_retained_expression(nested, report)
-		if check_error != .None {return check_error}
-		if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer ||
-		   operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin ||
-		   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
-		if operand.mode != .Invalid {
-			base, base_error := retained_underlying_type(data.artifact, operand.type)
-			if base_error != .None {return base_error}
-			_, operand_tuple_error := tuple_count(data.artifact, base)
-			if operand_tuple_error == .None {return retained_uncovered_node(nested, report)}
-			if operand_tuple_error != .Invalid_Kind {return operand_tuple_error}
-		}
-		operands[i] = operand
-		next, next_error := syntax.next_sibling(input.tree, expression)
-		if next_error != .None {return .Invalid_Value}
-		expression = next
-	}
-	expression = first
-	for i in 0..<count {
-		destination, destination_error := tuple_element(data.artifact, result_type, i)
-		if destination_error != .None {return destination_error}
-		nested.node, nested.expected_type = expression, destination
-		_, assignment_error := retained_check_assignment(nested, operands[i], destination, "return statement", false, report)
-		if assignment_error != .None {return assignment_error}
-		next, next_error := syntax.next_sibling(input.tree, expression)
-		if next_error != .None {return .Invalid_Value}
-		expression = next
-	}
-	return .None
-}
-
-@(private="package")
-retained_stmt_return_count_mismatch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count, count: int) -> Error {
-	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	result_type := Type_ID(0)
 	if result_count > 0 {
 		result_error: Error
 		result_type, result_error = procedure_result_type(data.artifact, input.enclosing_procedure)
 		if result_error != .None {return result_error}
+		if result_count > 1 {
+			tuple_size, tuple_error := tuple_count(data.artifact, result_type)
+			if tuple_error != .None {return tuple_error}
+			if tuple_size != result_count {return .Invalid_Type}
+		}
+	}
+	operands := make([dynamic]struct {value: Retained_Operand, node: syntax.Node_ID}, 0, 0, input.scratch)
+	defer delete(operands)
+	previous_messages, previous_errors := 0, 0
+	previous_stopped := false
+	if input.diagnostics != nil {
+		previous_messages = input.diagnostics.message_count
+		previous_errors = input.diagnostics.error_count
+		previous_stopped = input.diagnostics.budget_stopped
 	}
 	nested := input
 	expression := first
-	for index in 0..<count {
+	mismatch_unproven := false
+	for expression != 0 {
 		nested.node, nested.expected_type = expression, 0
-		if index < result_count {
+		if len(operands) < result_count {
 			if result_count == 1 {
 				nested.expected_type = result_type
 			} else {
-				element, element_error := tuple_element(data.artifact, result_type, index)
-				if element_error != .None {return element_error}
-				nested.expected_type = element
+				destination, destination_error := tuple_element(data.artifact, result_type, len(operands))
+				if destination_error != .None {return destination_error}
+				nested.expected_type = destination
 			}
 		}
-		previous_messages := input.diagnostics.message_count
-		previous_errors := input.diagnostics.error_count
-		previous_stopped := input.diagnostics.budget_stopped
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return check_error}
+		if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer ||
+		   operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin ||
+		   operand.mode == .Procedure_Group || operand.mode == .Generic_Record {return retained_uncovered_node(nested, report)}
+		count := 0
+		if operand.mode == .Invalid {
+			mismatch_unproven = true
+		} else {
+			if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
+				mismatch_unproven = true
+			}
+			base, base_error := retained_underlying_type(data.artifact, operand.type)
+			if base_error != .None {return base_error}
+			tuple_count_value, operand_tuple_error := tuple_count(data.artifact, base)
+			if operand_tuple_error == .None {
+				if operand.mode != .Value || tuple_count_value == 0 {return retained_uncovered_node(nested, report)}
+				count = tuple_count_value
+			} else if operand_tuple_error != .Invalid_Kind {
+				return operand_tuple_error
+			}
+		}
+		if count == 0 {
+			if len(operands) == max(int) {return .Too_Large}
+			if append(&operands, {operand, expression}) != 1 {return .Allocation_Failed}
+		} else {
+			for i in 0..<count {
+				element, element_error := tuple_element(data.artifact, operand.type, i)
+				if element_error != .None {return element_error}
+				value := operand
+				value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
+				if len(operands) == max(int) {return .Too_Large}
+				if append(&operands, {value, expression}) != 1 {return .Allocation_Failed}
+			}
+		}
+		next, next_error := syntax.next_sibling(input.tree, expression)
+		if next_error != .None {return .Invalid_Value}
+		expression = next
+	}
+	if len(operands) != result_count {
+		if input.diagnostics == nil || mismatch_unproven {return retained_uncovered_node(input, report)}
 		if input.diagnostics.message_count != previous_messages ||
 		   input.diagnostics.error_count != previous_errors ||
 		   input.diagnostics.budget_stopped != previous_stopped {
 			return retained_uncovered_node(nested, report)
 		}
-		if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
-			return retained_uncovered_node(nested, report)
-		}
-		base, base_error := retained_underlying_type(data.artifact, operand.type)
-		if base_error != .None {return base_error}
-		_, tuple_error := tuple_count(data.artifact, base)
-		if tuple_error == .None {return retained_uncovered_node(nested, report)}
-		if tuple_error != .Invalid_Kind {return tuple_error}
-		next, next_error := syntax.next_sibling(input.tree, expression)
-		if next_error != .None {return .Invalid_Value}
-		expression = next
+		return retained_stmt_return_count_diagnostic(input, report, first, result_count, len(operands))
 	}
-	return retained_stmt_return_count_diagnostic(input, report, first, result_count, count)
+	for operand, i in operands {
+		destination := result_type
+		if result_count > 1 {
+			destination_error: Error
+			destination, destination_error = tuple_element(data.artifact, result_type, i)
+			if destination_error != .None {return destination_error}
+		}
+		nested.node, nested.expected_type = operand.node, destination
+		_, assignment_error := retained_check_assignment(nested, operand.value, destination, "return statement", false, report)
+		if assignment_error != .None {return assignment_error}
+	}
+	return .None
 }
 
 @(private="package")
