@@ -1603,10 +1603,10 @@ Constructed pointer types belong to the semantic artifact. Input lifetimes,
 allocation, determinism, cancellation and failure follow the dispatch contract.
 The retained `type_of` handler returns the original type identity for values
 of covered typed basic and composite types, including distinct wrappers.
-Composite types are covered only when their contained types are represented
-concrete basics, supported composites, or ordinary structs of those types.
+Non-basic types must pass the shared concrete-type proof, including for
+complete enums, recursive named types, and procedure signatures.
 Untyped basic values report that their type cannot be determined at the
-argument. Type operands, recursive or polymorphic composites, tuples and
+argument. Type operands, polymorphic composites, tuples and
 other unrepresented domains fail closed. Its result has type addressing mode
 and no exact or symbol handle.
 The retained `real`, `imag`, `jmag`, and `kmag` handlers extract components

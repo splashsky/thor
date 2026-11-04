@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_type_of_proven",
+      "category": "type_directives",
+      "path": "cases/m3builtin_type_of_proven",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_address_bit_field",
       "category": "checker_expressions",
       "path": "cases/m3expr_address_bit_field",

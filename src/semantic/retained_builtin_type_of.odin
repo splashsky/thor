@@ -13,7 +13,10 @@ retained_builtin_type_of :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	data := (^Retained_Checker_Data)(input.checker)
 	basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
 	if basic_error == .Invalid_Kind {
-		if !retained_builtin_type_of_concrete(data.artifact, operand.type, 0) {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		return Retained_Operand{mode = .Type, type = operand.type, provenance = {input.node, node.span}}, .None
@@ -34,33 +37,4 @@ retained_builtin_type_of :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	return Retained_Operand{mode = .Type, type = operand.type, provenance = {input.node, node.span}}, .None
-}
-
-@(private="package")
-retained_builtin_type_of_concrete :: proc(artifact: Artifact, type: Type_ID, depth: int) -> bool {
-	if depth > 64 {return false}
-	info, error := type_info(artifact, type)
-	if error != .None {return false}
-	#partial switch info.kind {
-	case .Basic:
-		return info.basic.untyped == .Invalid
-	case .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array,
-	     .Dynamic_Array, .Fixed_Dynamic_Array, .Matrix, .SIMD:
-		return retained_builtin_type_of_concrete(artifact, info.elem_a, depth + 1)
-	case .Map:
-		return retained_builtin_type_of_concrete(artifact, info.elem_a, depth + 1) &&
-		       retained_builtin_type_of_concrete(artifact, info.elem_b, depth + 1)
-	case .Struct:
-		if !info.retained_struct || info.retained_soa {return false}
-		data, data_error := artifact_data(artifact)
-		if data_error != .None {return false}
-		for field in data.symbols {
-			if field.scope != info.members {continue}
-			if field.kind != .Variable || !retained_builtin_type_of_concrete(artifact, field.type, depth + 1) {
-				return false
-			}
-		}
-		return true
-	case: return false
-	}
 }

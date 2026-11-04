@@ -802,8 +802,9 @@ Checked addressable variables produce pointer values, while bit-field members
 and other unrepresented addressability cases fail closed. `raw_data` handles the represented slice, dynamic-array,
 typed-string, and pointer-to-array/matrix domains without defaulting untyped
 strings. Pointer domains include enumerated arrays, SIMD vectors, and
-fixed-capacity dynamic arrays. `type_of` preserves represented typed basic and composite identities
-and reports untyped basic values. Passing a type directly triggers expression
+fixed-capacity dynamic arrays. `type_of` preserves proven typed identities,
+including complete enums, recursive named types and procedure signatures, and
+reports untyped basic values. Passing a type directly triggers expression
 checking before the type query in the reference; this remains uncovered. Other builtin IDs and
 unrepresented domains continue to fail closed. The production driver still
 uses the previous checker.
