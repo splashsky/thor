@@ -2630,14 +2630,15 @@ resolution, resolved type entities retain their type, and intrinsic entities
 retain their builtin ID. Successful operands use the whole selector as
 provenance. After complete collection of the target package, a missing member
 with at most one close spelling records the reference diagnostic at the whole
-selector, with the single suggestion if present.
+selector, with the single suggestion if present. A known private member instead
+reports that it is not exported.
 The caller must supply a fully collected package scope, including active
 conditional declarations and imports. At least one target file scope must
 appear in `declaration_files`, distinguishing source-backed packages from
 virtual packages with partial inventories; this is not itself a completeness
 proof. Collection-time guarded lookups, builtin and intrinsic packages, using
 edges in the target scope, non-ASCII names, multiple suggestions and absent
-diagnostic sinks remain uncovered. Private members also remain uncovered.
+diagnostic sinks remain uncovered.
 The retained type resolver accepts a selector at any nested type position by
 checking it through the expression dispatcher; only a type-valued result supplies
 the artifact-owned type handle. Other results remain uncovered. Selector lookup

@@ -58,10 +58,12 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if target_error != .None {return {}, target_error}
 	symbol, exported, member_lookup_error := lookup_package_member(data.artifact, target_scope, member_name)
 	if member_lookup_error == .Unresolved {
-		return retained_missing_package_selector(input, report, node, target_scope, base_name, member_name)
+		return retained_package_selector_error(input, report, node, target_scope, base_name, member_name, false)
 	}
 	if member_lookup_error != .None {return {}, member_lookup_error}
-	if !exported {return retained_expr_uncovered(input, report)}
+	if !exported {
+		return retained_package_selector_error(input, report, node, target_scope, base_name, member_name, true)
+	}
 	value, intrinsic_error := retained_intrinsics_operand(input.checker, symbol)
 	if intrinsic_error == .None {
 		value.provenance = {input.node, node.span}
@@ -106,7 +108,7 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 }
 
 @(private="package")
-retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, scope: Scope_ID, base, member: string) -> (Retained_Operand, Error) {
+retained_package_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, scope: Scope_ID, base, member: string, private: bool) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil || input.conditional_lookup_guard {return retained_expr_uncovered(input, report)}
 	checker := (^Retained_Checker_Data)(input.checker)
 	if scope == checker.builtin_package_scope || scope == checker.intrinsics_scope {
@@ -130,19 +132,22 @@ retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^
 	scratch := mem.dynamic_arena_allocator(&arena)
 	for byte in member {if byte >= 128 {return retained_expr_uncovered(input, report)}}
 	suggestion := ""
-	for symbol in data.symbols {
-		if symbol.scope != scope || symbol.kind == .Import_Name {continue}
-		name := member_name(data, symbol)
-		if name == "" || name == "_" {continue}
-		for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
-		distance, ok := offset_field_distance(member, name, scratch)
-		if !ok {return {}, .Allocation_Failed}
-		if distance <= 2 {
-			if suggestion != "" {return retained_expr_uncovered(input, report)}
-			suggestion = name
+	if !private {
+		for symbol in data.symbols {
+			if symbol.scope != scope || symbol.kind == .Import_Name {continue}
+			name := member_name(data, symbol)
+			if name == "" || name == "_" {continue}
+			for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+			distance, ok := offset_field_distance(member, name, scratch)
+			if !ok {return {}, .Allocation_Failed}
+			if distance <= 2 {
+				if suggestion != "" {return retained_expr_uncovered(input, report)}
+				suggestion = name
+			}
 		}
 	}
 	middle := "' is not declared by '"
+	if private {middle = "' is not exported by '"}
 	fixed := 2 + len(middle)
 	if len(member) > max(int) - fixed || len(base) > max(int) - fixed - len(member) {return {}, .Too_Large}
 	message := make([]u8, fixed + len(member) + len(base), input.scratch)

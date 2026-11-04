@@ -6,22 +6,29 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_import_missing_member and m3expr_import_member_suggestion.
+// Reference: m3expr_import_missing_member, m3expr_import_member_suggestion
+// and m3expr_import_private_member.
 @(test)
 retained_missing_imported_package_member :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", "d.Unknown", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "d.Unknown d.hidden", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
 	tokens := [?]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}, origin = 1},
-		{kind = .Identifier, span = {1, 2, 9}, origin = 2}, {kind = .EOF, span = {1, 9, 9}, origin = 3},
+		{kind = .Identifier, span = {1, 2, 9}, origin = 2}, {kind = .Identifier, span = {1, 10, 11}, origin = 3},
+		{kind = .Dot, span = {1, 11, 12}, origin = 4}, {kind = .Identifier, span = {1, 12, 18}, origin = 5},
+		{kind = .EOF, span = {1, 18, 18}, origin = 6},
 	}
 	nodes := [?]syntax.Node{
-		{kind = .File, span = {1, 0, 9}, tokens = {0, 4}},
+		{kind = .File, span = {1, 0, 18}, tokens = {0, 7}},
 		{kind = .Selector_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 3}},
 		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
 		{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
 		{kind = .Name, parent = 2, span = {1, 2, 9}, tokens = {2, 3}},
+		{kind = .Selector_Expression, parent = 1, span = {1, 10, 18}, tokens = {3, 6}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 10, 11}, tokens = {3, 4}},
+		{kind = .Operator, parent = 6, span = {1, 11, 12}, tokens = {4, 5}},
+		{kind = .Name, parent = 6, span = {1, 12, 18}, tokens = {5, 6}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -38,6 +45,7 @@ retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	target_file, _ := artifact_scope(artifact, target_pkg, .File)
 	contexts := [?]Retained_Declaration_File{{file = 1, scope = target_file, tree = tree, snapshot = snapshot}}
 	_, _ = artifact_symbol(artifact, "Present", target_pkg, .Constant, 0, false, {})
+	_, _ = artifact_symbol(artifact, "hidden", target_pkg, .Constant, 0, true, {})
 	_, import_error := collect_retained_import(checker, file, target_pkg, "d", {1, 0, 1})
 	if !testing.expect_value(t, import_error, Error.None) {return}
 	messages: [1]diagnostic.Message
@@ -65,9 +73,20 @@ retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	input.diagnostics = &sink
 	sink.message_count, sink.text_count = 0, 0
+	input.node = 6
+	value, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 10, 18})
+		testing.expect_value(t, messages[0].message, "'hidden' is not exported by 'd'")
+		testing.expect_value(t, len(messages[0].notes), 0)
+	}
+	input.node = 2
+	sink.message_count, sink.text_count = 0, 0
 	input.conditional_lookup_guard = true
 	node, _ := syntax.node(tree, input.node)
-	_, error = retained_missing_package_selector(input, &report, node, target_pkg, "d", "Unknown")
+	_, error = retained_package_selector_error(input, &report, node, target_pkg, "d", "Unknown", false)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	input.conditional_lookup_guard = false
 	other, _ := artifact_scope(artifact, 0, .Package)
@@ -106,7 +125,7 @@ retained_missing_imported_package_member :: proc(t: ^testing.T) {
 	intrinsics, _ := artifact_scope(artifact, universe, .Package)
 	testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics), Error.None)
 	for virtual in ([?]Scope_ID{builtin, intrinsics}) {
-		_, error = retained_missing_package_selector(input, &report, node, virtual, "d", "Unknown")
+		_, error = retained_package_selector_error(input, &report, node, virtual, "d", "Unknown", false)
 		testing.expect_value(t, error, Error.Uncovered_Construct)
 	}
 }
