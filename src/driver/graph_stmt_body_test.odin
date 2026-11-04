@@ -16,6 +16,10 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {{1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {{_ = 1}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{return}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {{defer x := _}}\n", "You cannot defer a declaration", .None},
+		{"package p\nmain :: proc() {defer 1}\n", "Expression is not used: '1'", .None},
+		{"package p\nmain :: proc() {defer _ = 1}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case:}; return}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", .Uncovered_Construct},
@@ -73,7 +77,14 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			for node in nodes {
-				if node.kind == .Expression_Statement {testing.expect_value(t, messages[0].primary, node.span); break}
+				if example.message == "You cannot defer a declaration" && node.kind == .Defer_Statement {
+					testing.expect_value(t, messages[0].primary.start, node.span.start)
+					testing.expect_value(t, messages[0].primary.end, node.span.start)
+					break
+				} else if example.message != "You cannot defer a declaration" && node.kind == .Expression_Statement {
+					testing.expect_value(t, messages[0].primary, node.span)
+					break
+				}
 			}
 			input.diagnostics = nil
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)

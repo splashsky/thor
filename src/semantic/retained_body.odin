@@ -42,7 +42,8 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 			if value != 0 {return retained_uncovered_node(input, report)}
 			returned = true
 		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement &&
-		          node.kind != .Switch_Statement && node.kind != .Block_Statement {
+		          node.kind != .Switch_Statement && node.kind != .Block_Statement &&
+		          node.kind != .Defer_Statement {
 			nested := input
 			nested.node = current
 			return retained_uncovered_node(nested, report)
@@ -95,7 +96,18 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 		return .None
 	case .Empty_Statement, .Switch_Statement:
 		return check_retained_statement(input, report)
-	case .Expression_Statement:
+	case .Expression_Statement, .Defer_Statement:
+		if node.kind == .Defer_Statement {
+			operator, operator_error := syntax.first_child(input.tree, input.node)
+			if operator_error != .None || operator == 0 {return .Invalid_Value}
+			child, child_error := syntax.next_sibling(input.tree, operator)
+			if child_error != .None || child == 0 {return .Invalid_Value}
+			deferred, deferred_error := syntax.node(input.tree, child)
+			if deferred_error != .None {return .Invalid_Value}
+			if deferred.kind != .Expression_Statement && deferred.kind != .Local_Declaration {
+				return retained_uncovered_node(input, report)
+			}
+		}
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		before := input.diagnostics.message_count
 		if error := check_retained_statement(input, report); error != .None {return error}

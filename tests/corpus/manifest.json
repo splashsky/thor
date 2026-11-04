@@ -215,6 +215,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_body_defer_nested",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_defer_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "You cannot defer a declaration",
+      "diagnostic_position": {"offset": 33, "line": 5, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_nested_blocks",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_nested_blocks",
