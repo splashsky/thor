@@ -5,19 +5,22 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_type_argument :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, argument: syntax.Node_ID) -> (Type_ID, Error) {
+retained_builtin_expression_or_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, argument: syntax.Node_ID) -> (Retained_Operand, Error) {
 	node, node_error := syntax.node(input.tree, argument)
-	if node_error != .None {return 0, .Invalid_Value}
+	if node_error != .None {return {}, .Invalid_Value}
+	_, unwrapped, unparen_error := retained_builtin_unparen(input.tree, argument)
+	if unparen_error != .None {return {}, unparen_error}
 	nested := input
 	nested.node, nested.expected_type = argument, 0
-	operand: Retained_Operand
-	error: Error
-	if retained_is_expression(node.kind) {
-		operand, error = check_retained_expression(nested, report)
-	} else {
-		operand.type, error = retained_resolve_type(nested, report)
-		operand.mode = .Type
-	}
+	if retained_is_expression(unwrapped.kind) {return check_retained_expression(nested, report)}
+	type, error := retained_resolve_type(nested, report)
+	if error != .None {return {}, error}
+	return {mode = .Type, type = type, provenance = {argument, node.span}}, .None
+}
+
+@(private="package")
+retained_builtin_type_argument :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, argument: syntax.Node_ID) -> (Type_ID, Error) {
+	operand, error := retained_builtin_expression_or_type(input, report, argument)
 	if error != .None {return 0, error}
 	if operand.mode != .Type || operand.type == 0 {return 0, retained_uncovered_builtin(input, id, report)}
 	return operand.type, .None
@@ -243,17 +246,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if token_error != .None {return {}, .Invalid_Value}
 		if token.kind == .And {return {}, retained_uncovered_builtin(input, id, report)}
 	}
-	nested := input
-	nested.node = first
-	nested.expected_type = 0
-	operand: Retained_Operand
-	if retained_is_expression(arg_node.kind) {
-		operand, error = check_retained_expression(nested, report)
-	} else {
-		type: Type_ID
-		type, error = retained_resolve_type(nested, report)
-		operand = {mode = .Type, type = type, provenance = {first, arg_node.span}}
-	}
+	operand, operand_error := retained_builtin_expression_or_type(input, report, first)
+	error = operand_error
 	if error != .None {return {}, error}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) {
 		return retained_builtin_bit_set_underlying(input, id, report, node, operand)

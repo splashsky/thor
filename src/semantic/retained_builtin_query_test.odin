@@ -77,6 +77,59 @@ retained_builtin_test_input :: proc(f: ^Retained_Builtin_Test) -> Retained_Check
 	}
 }
 
+// Reference: m3builtin_wrapped_type_syntax.
+@(test)
+retained_builtin_queries_accept_parenthesized_type_syntax :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+	syntax.destroy_tree(&f.tree)
+	source.destroy_snapshot(&f.snapshot)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "L((^x))", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	f.snapshot = snapshot
+	tokens := [8]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = .Open_Paren, span = {1, 2, 3}, origin = 2}, {kind = .Xor, span = {1, 3, 4}, origin = 3},
+		{kind = .Identifier, span = {1, 4, 5}, origin = 4}, {kind = .Close_Paren, span = {1, 5, 6}, origin = 5},
+		{kind = .Close_Paren, span = {1, 6, 7}, origin = 6}, {kind = .EOF, span = {1, 7, 7}, origin = 7},
+	}
+	nodes := [8]syntax.Node{
+		{kind = .File, span = {1, 0, 7}, tokens = {0, 8}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 7}, tokens = {0, 7}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 7}, tokens = {1, 7}},
+		{kind = .Parenthesized_Expression, parent = 4, span = {1, 2, 6}, tokens = {2, 6}},
+		{kind = .Pointer_Type, parent = 5, span = {1, 3, 5}, tokens = {3, 5}},
+		{kind = .Operator, parent = 6, span = {1, 3, 4}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 4, 5}, tokens = {4, 5}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	f.tree = tree
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	f.scope = universe
+	data := (^Retained_Checker_Data)(f.checker)
+	integer, _ := retained_typed_basic(f.artifact, .I32)
+	_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = integer})
+	entries: [4]Builtin_Uncovered
+	report := Uncovered_Report{builtins = entries[:]}
+	input := retained_builtin_test_input(&f)
+	type, type_error := retained_builtin_type_argument(input, Builtin_ID(Builtin_Kind.Offset_Of), &report, 5)
+	if testing.expect_value(t, type_error, Error.None) {
+		info, info_error := type_info(f.artifact, type)
+		testing.expect_value(t, info_error, Error.None)
+		testing.expect_value(t, info.kind, Type_Kind.Pointer)
+		testing.expect_value(t, info.elem_a, integer)
+	}
+	result, result_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Size_Of), &report)
+	if testing.expect_value(t, result_error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+		testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "8")
+	}
+}
+
 // Reference: m3builtin_queries.
 @(test)
 retained_builtin_queries_fold_array_and_layout :: proc(t: ^testing.T) {

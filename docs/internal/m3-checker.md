@@ -839,6 +839,7 @@ Missing-field diagnostics use the general structural type
 renderer, including its abbreviation of structures over 16 fields; unsupported
 type domains and unrenderable diagnostics remain uncovered.
 Both offset builtins also accept checked type-valued expressions as type inputs.
+Wrapped type syntax is resolved as a type in these and the query builtins.
 Disabled-RTTI reflection diagnostics require a known enclosing package distinct
 from the injected runtime package, including from nested scopes.
 `abs` covers represented basic integer and floating values, runtime

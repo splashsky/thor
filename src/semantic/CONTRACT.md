@@ -1410,8 +1410,9 @@ classify the kinds dispatched by their respective entries.
 The retained `len`, `cap`, `size_of`, and `align_of` handlers check argument
 count before evaluating arguments and use the written callee for supported
 arity diagnostics. Their single argument is checked without an expected-type
-hint, as an expression or a type. Fixed-array lengths and capacities, including
-through one pointer, are untyped integer constants; SIMD and fixed SOA
+hint, as an expression or a type; parenthesized type syntax is resolved through
+the type checker. Fixed-array lengths and capacities, including through one
+pointer, are untyped integer constants; SIMD and fixed SOA
 lengths and capacities, enumerated-array lengths, and fixed-capacity dynamic
 array capacities are likewise untyped integer constants. Constant string lengths
 count UTF-8 bytes or UTF-16 code units through the exact-value representation.

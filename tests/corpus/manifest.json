@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_wrapped_type_syntax",
+      "category": "type_directives",
+      "path": "cases/m3builtin_wrapped_type_syntax",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_reflection_nested_no_rtti",
       "category": "type_rejection",
       "path": "cases/m3builtin_reflection_nested_no_rtti",
