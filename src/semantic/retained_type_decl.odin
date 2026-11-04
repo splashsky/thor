@@ -125,6 +125,9 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	base, type_error := retained_resolve_type(type_input, report)
 	if type_error != .None {return {}, type_error}
+	if data.declarations[index].state == .Failed {
+		return data.declarations[index].operand, .None
+	}
 	if input.diagnostics != nil && input.diagnostics.message_count != before {
 		operand := Retained_Operand{mode = .Invalid, provenance = {root, node.span}}
 		data.declarations[index].operand = operand

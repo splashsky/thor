@@ -65021,6 +65021,59 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_type_cycle_direct",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_direct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `Node`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_direct_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_direct_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `Node`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_array",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `Node`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_zero_array",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_zero_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `Node`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_multiple",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'Node' is not a type"
+    },
+    {
       "id": "m3_type_forward_non_type",
       "category": "type_rejection",
       "path": "cases/m3_type_forward_non_type",

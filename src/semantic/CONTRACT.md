@@ -70,6 +70,15 @@ artifact allocator; failure leaves the artifact writable. Publication is not
 a source diagnostic or a substitute for declaration-cycle checking. Calls are
 deterministic and cancellation is between calls. Forking preserves reservations.
 
+For a registered named struct, declaration checking can diagnose self-cycles
+through represented struct fields and fixed arrays after checking all fields.
+The reservation is used only while constructing those fields and remains
+incomplete when the declaration fails; it is never bound as a completed type.
+Other unproven constructors or field obligations remain uncovered. Diagnostic
+buffer exhaustion rolls back the cycle findings and their budget counts; a
+diagnostic limit retains its emitted prefix. Without a diagnostic sink, the
+cycle remains uncovered.
+
 For a declaration RHS, `retained_decl_type_shape(tree, expression)` returns
 the innermost type-expression node and whether it defines a nominal type. It
 unwraps top-level parentheses, `#type`, and `distinct`; direct struct, union,

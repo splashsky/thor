@@ -59,11 +59,23 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 	if view_error != .None {return 0, .Invalid_Value}
 	frames := make([dynamic]Retained_Type_Frame, 0, 0, input.scratch)
 	defer delete(frames)
+	cycles := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
+	defer delete(cycles)
+	diagnostics_before := 0
+	if input.diagnostics != nil {diagnostics_before = input.diagnostics.message_count}
 	current := input.node
 	result := Type_ID(0)
 	for {
 		if result != 0 {
-			if len(frames) == 0 {return result, .None}
+			if len(frames) == 0 {
+				if len(cycles) != 0 {
+					if input.diagnostics.message_count != diagnostics_before {
+						return 0, retained_uncovered_node(input, report)
+					}
+					return 0, retained_struct_self_cycle(original, cycles[:], report)
+				}
+				return result, .None
+			}
 			frame := &frames[len(frames) - 1]
 			if frame.kind == .Map_Type && frame.key == 0 {
 				frame.key = result
@@ -458,12 +470,25 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					for entry in data.declarations {
 						if entry.collected.symbol != symbol {continue}
 						if symbol == input.retention_owner && entry.state == .Resolving && entry.named_struct_owner != 0 {
+							inline := true
+							supported_inline := true
 							for frame in frames {
 								if frame.kind == .Pointer_Type || frame.kind == .Slice_Type ||
 								   frame.kind == .Map_Type && frame.key != 0 {
 									result = entry.named_struct_owner
 									break
 								}
+								#partial switch frame.kind {
+								case .Multi_Pointer_Type, .Dynamic_Array_Type, .Map_Type, .Procedure_Type:
+									inline = false
+								case .Struct_Type, .Array_Type:
+								case: supported_inline = false
+								}
+							}
+							if result == 0 && inline && supported_inline && len(frames) != 0 {
+								if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
+								if append(&cycles, current) != 1 {return 0, .Allocation_Failed}
+								result = entry.named_struct_owner
 							}
 						} else if entry.state == .Unresolved {
 							resolved, resolve_error := retained_resolve_declaration(guard_input, symbol, report)

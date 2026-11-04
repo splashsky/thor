@@ -30,6 +30,49 @@ retained_cycle_message :: proc(sink: ^Retained_Diagnostic_Sink, scratch: mem.All
 }
 
 @(private="package", require_results)
+retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil || len(nodes) == 0 {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	index := -1
+	for entry, i in data.declarations {
+		if entry.collected.symbol == input.retention_owner {index = i; break}
+	}
+	if index < 0 || data.declarations[index].state != .Resolving ||
+	   data.declarations[index].named_struct_owner == 0 {return .Invalid_Value}
+	name, name_error := symbol_name(data.artifact, input.retention_owner)
+	span, span_error := symbol_span(data.artifact, input.retention_owner)
+	if name_error != .None {return name_error}
+	if span_error != .None {return span_error}
+	span.end = span.start
+	sink := input.diagnostics
+	message_count, label_count, note_count, text_count := sink.message_count, sink.label_count, sink.note_count, sink.text_count
+	error_count, budget_stopped := sink.error_count, sink.budget_stopped
+	complete := false
+	defer if !complete {
+		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
+		sink.error_count, sink.budget_stopped = error_count, budget_stopped
+	}
+	prefix, suffix := "Illegal declaration cycle of `", "`"
+	if len(nodes) > 1 {prefix, suffix = "\t", " refers to"}
+	error := retained_cycle_message(sink, input.scratch, span, prefix, name, suffix)
+	if error == .Diagnostic_Limit {complete = true}
+	if error != .None {return error}
+	first := syntax.Node{}
+	for id, i in nodes {
+		node, node_error := syntax.node(input.tree, id)
+		if node_error != .None {return .Invalid_Value}
+		if i == 0 {first = node}
+		error = retained_cycle_message(sink, input.scratch, node.span, "'", name, "' is not a type")
+		if error == .Diagnostic_Limit {complete = true}
+		if error != .None {return error}
+	}
+	data.declarations[index].operand = {mode = .Invalid, provenance = {nodes[0], first.span}}
+	data.declarations[index].state = .Failed
+	complete = true
+	return .None
+}
+
+@(private="package", require_results)
 retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
