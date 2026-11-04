@@ -114,6 +114,7 @@ retained_wrapped_call_preserves_checked_termination :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
 	testing.expect_value(t, result.diverges, true)
+	testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unreachable)
 	callee_snapshot, callee_source_error := source.create_snapshot(3, "input", "(u)()", context.allocator)
 	if !testing.expect_value(t, callee_source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&callee_snapshot)

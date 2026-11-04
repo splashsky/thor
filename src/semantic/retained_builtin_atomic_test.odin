@@ -67,6 +67,7 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 				if example.valid {
 					if testing.expect_value(t, error, Error.None) {
 						testing.expect_value(t, result.mode, Addressing_Mode.Value)
+						testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Atomic_Read_Modify_Write)
 						testing.expect_value(t, result.type, element)
 					}
 				} else {
@@ -178,6 +179,7 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 		if testing.expect_value(t, error, Error.None) {
 			if example.invalid_struct || example.nonpointer {
 				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
 				if testing.expect_value(t, sink.message_count, 1) {
 					message := "Expected a pointer for 'atomic_load'" if example.nonpointer else "Only an integer, floating-point, boolean, or pointer can be used as an atomic for 'atomic_load'"
 					testing.expect_value(t, messages[0].message, message)
@@ -186,6 +188,7 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 				}
 			} else {
 				testing.expect_value(t, result.mode, Addressing_Mode.Value)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Atomic_Load)
 				testing.expect_value(t, result.type, element)
 				testing.expect_value(t, sink.message_count, 0)
 			}

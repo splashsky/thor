@@ -120,6 +120,7 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 				if valid[success][failure] {
 					if !testing.expectf(t, error == .None, "%s/%s: %v at %v", orders[success], orders[failure], error, report.first_kind) {return}
 					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Optional_Ok)
+					testing.expect_value(t, result.intrinsic_effect, semantic.Retained_Intrinsic_Effect.Atomic_Read_Modify_Write)
 					equal, equal_error := semantic.types_equal(artifact, result.type, element)
 					testing.expect_value(t, equal_error, semantic.Error.None)
 					testing.expect(t, equal)
@@ -127,6 +128,7 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 				} else {
 					testing.expect_value(t, error, semantic.Error.None)
 					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Optional_Ok)
+					testing.expect_value(t, result.intrinsic_effect, semantic.Retained_Intrinsic_Effect.Unknown)
 					if !testing.expect_value(t, sink.message_count, 1) {return}
 					expected: [256]u8
 					n := copy(expected[:], "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .")

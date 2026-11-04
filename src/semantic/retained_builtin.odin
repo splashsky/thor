@@ -86,7 +86,24 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	if error != .None {return {}, error}
 	if id == 0 {return {}, .Invalid_Value}
 	for entry in RETAINED_BUILTINS {
-		if entry.id == id {return entry.handler(input, id, report, callee_checked)}
+		if entry.id != id {continue}
+		diagnostic_start := 0
+		if input.diagnostics != nil {diagnostic_start = input.diagnostics.message_count}
+		operand, handler_error := entry.handler(input, id, report, callee_checked)
+		if handler_error == .None && operand.mode != .Invalid && retained_call_diagnostics_clean(input, diagnostic_start) {
+			#partial switch Builtin_Kind(id) {
+			case .Intrinsic_Atomic_Load: operand.intrinsic_effect = .Atomic_Load
+			case .Intrinsic_Atomic_Exchange_Explicit, .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit:
+				operand.intrinsic_effect = .Atomic_Read_Modify_Write
+			case .Intrinsic_Mem_Copy, .Intrinsic_Mem_Copy_Non_Overlapping: operand.intrinsic_effect = .Memory_Copy
+			case .Intrinsic_Mem_Zero: operand.intrinsic_effect = .Memory_Zero
+			case .Intrinsic_Unaligned_Load: operand.intrinsic_effect = .Unaligned_Load
+			case .Intrinsic_Unaligned_Store: operand.intrinsic_effect = .Unaligned_Store
+			case .Intrinsic_Trap: operand.intrinsic_effect = .Trap
+			case .Unreachable: operand.intrinsic_effect = .Unreachable
+			}
+		}
+		return operand, handler_error
 	}
 	return {}, retained_uncovered_builtin(input, id, report)
 }

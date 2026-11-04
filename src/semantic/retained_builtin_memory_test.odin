@@ -53,7 +53,9 @@ retained_builtin_memory_copy_checks_operands :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.mode, want)
 			if example.message == "" {
 				testing.expect_value(t, sink.message_count, 0)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Memory_Copy)
 			} else if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
 				testing.expect_value(t, messages[0].message, example.message)
 				testing.expect_value(t, messages[0].primary, example.span)
 			}
@@ -135,7 +137,9 @@ retained_builtin_memory_zero_checks_operands :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.mode, want)
 			if example.message == "" {
 				testing.expect_value(t, sink.message_count, 0)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Memory_Zero)
 			} else if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
 				testing.expect_value(t, messages[0].message, example.message)
 				testing.expect_value(t, messages[0].primary, example.span)
 			}

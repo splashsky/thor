@@ -34,10 +34,12 @@ retained_builtin_unaligned_checks_pointer_and_value :: proc(t: ^testing.T) {
 		if testing.expect_value(t, error, Error.None) {
 			if example.pointer {
 				testing.expect_value(t, result.mode, Addressing_Mode.No_Value if store else Addressing_Mode.Value)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unaligned_Store if store else Retained_Intrinsic_Effect.Unaligned_Load)
 				if !store {testing.expect_value(t, result.type, element)}
 				testing.expect_value(t, sink.message_count, 0)
 			} else {
 				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
 				if testing.expect_value(t, sink.message_count, 1) {
 					message := "Expected a pointer for 'unaligned_store'" if store else "Expected a pointer for 'unaligned_load'"
 					testing.expect_value(t, messages[0].message, message)

@@ -112,6 +112,18 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Is_Package_Imported,
 }
 
+Retained_Intrinsic_Effect :: enum u8 {
+	Unknown,
+	Atomic_Load,
+	Atomic_Read_Modify_Write,
+	Memory_Copy,
+	Memory_Zero,
+	Unaligned_Load,
+	Unaligned_Store,
+	Trap,
+	Unreachable,
+}
+
 Retained_Operand :: struct {
 	mode: Addressing_Mode,
 	type: Type_ID,
@@ -119,6 +131,7 @@ Retained_Operand :: struct {
 	exact: Exact_ID,
 	symbol: Symbol_ID,
 	builtin: Builtin_ID,
+	intrinsic_effect: Retained_Intrinsic_Effect,
 	generic_record_owner: Symbol_ID,
 	diverges: bool,
 	call_falls_through: bool,

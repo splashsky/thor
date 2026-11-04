@@ -1024,6 +1024,13 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Checked operands now retain direct intrinsic-operation classifications for
+atomic operations, memory copies and zeroing, unaligned accesses, and
+trap/unreachable. Unknown is not purity and nested effects are not aggregated;
+future IR and reachability consumers must preserve evaluation independently.
+Focused tests include diagnostic recovery and transparent wrapping;
+`python tools\check.py` passed.
+
 Nonconstant and wrong-type atomic orders now emit the reference diagnostic
 with the checked type and the appropriate compare-exchange ordering role.
 The two cases passed reference checking (2/2,
