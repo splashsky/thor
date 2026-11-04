@@ -1618,9 +1618,12 @@ exact values, diagnostics, target-dependent lowering and retention.
 `retained_record_pointer_subtype(artifact, source, destination, description)`
 proves the reference's first depth-first `using` subtype path for a pointer to
 a retained struct converting to a pointer to an embedded struct. It covers
-only by-value struct carriers; pointer carriers, SOA, unproven types and cycles
-fail closed. The selected path uses the original field symbols and records the
-target-dependent total byte offset. A match returns an artifact-scoped nonzero
+by-value struct carriers and a final field whose pointer type is identical to
+the destination. A pointer field before the final step, SOA, unproven types
+and cycles fail closed. The selected path uses the original field symbols and
+records the target-dependent total byte offset; `load_pointer` says whether the
+final field's pointer value must be loaded rather than its address used.
+A match returns an artifact-scoped nonzero
 handle; no match returns zero and false without recording anything. Matching
 does not imply that expression checking or lowering has retained the
 conversion. Scopes must be completed and have collision-free promoted names.
@@ -1630,7 +1633,7 @@ leaves the recorded prefix valid on failure.
 `retained_pointer_subtype_info` and `retained_pointer_subtype_step` read copied
 metadata and individual outermost-to-innermost symbol handles from that
 artifact-owned record. They require the same target layout and recheck the
-selected path and byte offset against the current artifact, failing closed if
+selected path, byte offset and final load against the current artifact, failing closed if
 it has changed. Handles survive an artifact fork with the same numeric values
 but belong to their respective artifact. These queries allocate nothing,
 retain no input, and permit cancellation between calls.

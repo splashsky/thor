@@ -90,10 +90,17 @@ Struct and short-array `using` fields preserve the promotion path and identity f
 pointer-crossing flag to selector and builtin checking. Decoded field tags are
 artifact-owned, participate in structural identity, and are copied into SOA
 generated fields. Other field and layout tags remain separate work.
-Pointer-to-struct subtype selection can retain a target-specific byte adjustment
-and field-symbol path in the artifact for by-value `using` chains. It follows
-the reference's first depth-first match, fails closed for pointer carriers and
-cycles, and revalidates the path when read. Expression acceptance still needs
+Pointer-to-struct subtype selection can retain a target-specific byte adjustment,
+field-symbol path and final pointer-load policy in the artifact. It covers
+by-value `using` chains and an identical destination pointer as their final
+field. It follows the reference's first depth-first match, fails closed for
+intermediate pointer carriers and cycles, and revalidates the path when read.
+On the pinned reference and target, the
+`m3_type_using_subtype_pointer_field` runtime case also demonstrates that an
+intermediate pointer carrier produces the outer pointer rather than the
+nested field's address. Do not infer the lowering of that case from the
+direct terminal-pointer rule.
+Expression acceptance still needs
 to retain the selected conversion with the checked call or assignment;
 procedure-parameter compatibility has a separate zero-offset rule.
 Procedure identity includes its signature and relevant convention and flags.

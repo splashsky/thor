@@ -11,6 +11,7 @@ Retained_Pointer_Subtype :: struct {
 	layout: target.Layout,
 	offset: u64,
 	count: int,
+	load_pointer: bool,
 	path: [64]Symbol_ID,
 }
 
@@ -19,6 +20,7 @@ Retained_Pointer_Subtype_Info :: struct {
 	source, destination: Type_ID,
 	offset: u64,
 	count: int,
+	load_pointer: bool,
 }
 
 @(private="package")
@@ -81,14 +83,33 @@ retained_find_pointer_subtype :: proc(artifact: Artifact, source, destination: T
 		field_base, field_error := retained_underlying_type(artifact, symbol.type)
 		if field_error != .None {return {}, false, field_error}
 		field := data.types[int(field_base) - 1]
-		if field.kind == .Pointer || field.kind == .SOA_Pointer {return {}, false, .Uncovered_Construct}
-		if field.kind != .Struct {continue}
-		if field.retained_soa || field.members != scope {return {}, false, .Uncovered_Construct}
+		load_pointer := field.kind == .Pointer
+		if field.kind == .SOA_Pointer {return {}, false, .Uncovered_Construct}
+		if load_pointer {
+			equal, equal_error := types_equal(artifact, symbol.type, destination)
+			if equal_error != .None {return {}, false, equal_error}
+			if !equal {return {}, false, .Uncovered_Construct}
+			pointee, pointee_error := retained_underlying_type(artifact, field.elem_a)
+			if pointee_error != .None {return {}, false, pointee_error}
+			pointed := data.types[int(pointee) - 1]
+			if pointed.kind != .Struct || pointed.retained_soa || pointed.members != scope {
+				return {}, false, .Uncovered_Construct
+			}
+		} else {
+			if field.kind != .Struct {continue}
+			if field.retained_soa || field.members != scope {return {}, false, .Uncovered_Construct}
+		}
 		at, offset_error := field_offset(artifact, frame.type, symbol_id, description)
 		if offset_error != .None {return {}, false, offset_error}
 		offset, addition_error := add_checked(frame.offset, at)
 		if addition_error != .None {return {}, false, addition_error}
 		result.path[depth - 1] = symbol_id
+		if load_pointer {
+			result.count = depth
+			result.offset = offset
+			result.load_pointer = true
+			return result, true, .None
+		}
 		equal, equal_error := types_equal(artifact, symbol.type, to.elem_a)
 		if equal_error != .None {return {}, false, equal_error}
 		if equal {
@@ -132,11 +153,12 @@ retained_pointer_subtype_info :: proc(artifact: Artifact, id: Retained_Pointer_S
 	if record.layout != description.layout {return {}, .Invalid_Kind}
 	current, found, find_error := retained_find_pointer_subtype(artifact, record.source, record.destination, description)
 	if find_error != .None {return {}, find_error}
-	if !found || current.count != record.count || current.offset != record.offset {return {}, .Uncovered_Construct}
+	if !found || current.count != record.count || current.offset != record.offset ||
+	   current.load_pointer != record.load_pointer {return {}, .Uncovered_Construct}
 	for i in 0..<record.count {
 		if current.path[i] != record.path[i] {return {}, .Uncovered_Construct}
 	}
-	return {record.source, record.destination, record.offset, record.count}, .None
+	return {record.source, record.destination, record.offset, record.count, record.load_pointer}, .None
 }
 
 @(private="package", require_results)
