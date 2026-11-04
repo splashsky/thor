@@ -1735,6 +1735,49 @@ association, check the body or attributes, resolve the declaration, or prove
 control flow, completion or lowering. The caller owns those obligations and
 must not use this result as evidence of a complete declaration.
 
+The package-private `retained_register_procedure_body_scope(input, body_scope,
+report)` associates the direct procedure above with its newly created root body
+scope. The caller creates a `.Procedure` scope under the input file scope and
+then a `.Block` under that procedure consecutively, with no intervening artifact
+allocations or bindings, and calls immediately with the original input. The
+operation verifies their kinds, parents, freshness, absence of symbols, using
+edges and type ownership, and repeats direct signature preparation. It returns
+the freshly prepared signature and real body node; the body checker must use
+that returned signature, not a structurally equal earlier one, as its enclosing
+procedure. It stores the association only after every check succeeds. Repeating
+the identical registration returns the same signature and body; attempting to
+associate the scope with a different owner, file, expression, tree, snapshot
+or enclosing procedure is uncovered. Each checker owns its association table,
+which is destroyed with the checker; the immutable tree and source snapshot
+are borrowed and must remain alive until that destruction. All handles and IDs
+must belong to the checker's artifact and source tree. Allocation uses the
+checker and artifact allocators; failures propagate without publishing an
+association, although signature preparation may leave unused artifact entries.
+After such failure the caller abandons the new scopes. There is no I/O or
+internal cancellation; equivalent initial state and inputs have deterministic
+results.
+
+The package-private `retained_prepare_nested_procedure(input, report)` accepts
+only a procedure expression directly in the value list of a local declaration
+directly in an associated root procedure body. Its scope, enclosing signature,
+owner, tree and snapshot must exactly match that association. It prepares the
+same limited syntax and basic-name signature as above and returns the
+artifact-owned signature, real body node, and a new `.Nested` scope parented
+to the associated body scope. Repeated preparation of the same expression in
+that scope returns the same triple. Lookup past this boundary hides outer
+procedure variables and labels while retaining visible outer constants and
+package/file bindings; a local recursive constant is not hidden merely for
+being outside the nested body. The signature's parameter and result scopes are
+not installed into the new lexical scope. Callers must separately establish
+parameter bindings, declaration timing, body-scope provenance, and capture
+diagnostics before checking a body. Other lexical blocks, deeper procedures,
+attributed declarations and all unproved forms remain uncovered. Failure
+publishes no nested association but may leave unused artifact allocations.
+Checker, tree and snapshot lifetimes, allocator and determinism rules above
+apply. These associations prove only source/scope identity and a capture
+boundary: they do not prove declaration completeness, checked values or bodies,
+control flow, liveness, retention, recursion validity or authorization to lower.
+
 `retained_prepare_scope_independent_procedure` takes the same inputs except
 that `input.node` is the registered declaration node. It validates the owner
 association and permits only direct procedure values with an empty parameter

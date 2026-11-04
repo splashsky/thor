@@ -102,7 +102,14 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
+	return retained_prepare_procedure_literal_signature(input, report)
+}
 
+@(private="package", require_results)
+retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_ID, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return 0, 0, error}
+	if node.kind != .Procedure_Expression {return 0, 0, retained_uncovered_node(input, report)}
 	signature, signature_error := syntax.first_child(input.tree, input.node)
 	if signature_error != .None || signature == 0 {return 0, 0, .Invalid_Value}
 	signature_node, signature_node_error := syntax.node(input.tree, signature)

@@ -59411,6 +59411,25 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_nested_procedure_shadow_lookup",
+      "category": "name_resolution",
+      "path": "cases/m3_nested_procedure_shadow_lookup",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_nested_procedure_capture_reject",
+      "category": "name_resolution",
+      "path": "cases/m3_nested_procedure_capture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: value",
+      "diagnostic_position": {"offset": 75, "line": 4, "column": 33},
+      "diagnostic_severity": "error"
+     },
+     {
       "id": "m3_type_deep_map_identity",
       "category": "type_checking",
       "path": "cases/m3_type_deep_map_identity",
