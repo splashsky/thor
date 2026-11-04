@@ -5852,6 +5852,11 @@ occurs within a call.
 report: ^Uncovered_Report) -> (bool, Error)` optionally reports one proven
 polymorphic parameter redeclaration or an `#any_int` parameter whose type is a
 polymorphic type parameter on the registered procedure in its declaring file.
+For a single direct `$` result name not present among the parameters, with a
+proven empty infinite-loop body and otherwise proven header, it also reports
+the reference's undeclared-polymorphic-return diagnostic at the result name.
+An already-declared result name needs a previous-location note and remains
+uncovered by this path.
 A true result means the finding was recorded in the supplied
 diagnostic sink. False does not establish that the header is valid; unsupported
 types, results, defaults, attributes, and multiple findings remain for the

@@ -1,0 +1,74 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
+@(private="package", require_results)
+retained_generic_return_error :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+	node, node_error := syntax.node(input.tree, id)
+	if node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Polymorphic_Type {return false, .None}
+	operator, operator_error := syntax.first_child(input.tree, id)
+	if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	name, name_error := syntax.next_sibling(input.tree, operator)
+	if operator_node_error != .None || name_error != .None || name == 0 {return false, .Invalid_Value}
+	name_node, name_node_error := syntax.node(input.tree, name)
+	after, after_error := syntax.next_sibling(input.tree, name)
+	view, view_error := source.view(input.snapshot)
+	if name_node_error != .None || after_error != .None || view_error != .None ||
+	   operator_node.kind != .Operator || name_node.kind != .Name ||
+	   source.validate_span(input.snapshot, name_node.span) != .None ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {
+		return false, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if token_error != .None || token.kind != .Dollar || token.span != operator_node.span {return false, .Invalid_Value}
+	if after != 0 {return false, .None}
+	text := view.text[int(name_node.span.start):int(name_node.span.end)]
+	if text == "" || text == "_" {return false, .None}
+	for previous in header.names {
+		if previous.name == text {return false, .None}
+	}
+	if input.diagnostics == nil {return false, .None}
+	prefix, suffix := "Undeclared polymorphic parameter '", "' in return type"
+	if len(text) > max(int) - len(prefix) - len(suffix) {return false, .Too_Large}
+	message := make([]u8, len(prefix) + len(text) + len(suffix), input.scratch)
+	if message == nil {return false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], text)
+	copy(message[at:], suffix)
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = name_node.span, message = string(message),
+	})
+	return error == .None, error
+}
+
+@(private="package", require_results)
+retained_generic_return_empty_loop :: proc(tree: syntax.Tree, block: syntax.Node_ID) -> (bool, Error) {
+	loop, loop_error := syntax.first_child(tree, block)
+	if loop_error != .None {return false, .Invalid_Value}
+	if loop == 0 {return false, .None}
+	loop_node, node_error := syntax.node(tree, loop)
+	after_loop, after_error := syntax.next_sibling(tree, loop)
+	if node_error != .None || after_error != .None {return false, .Invalid_Value}
+	if loop_node.kind != .For_Statement || after_loop != 0 {return false, .None}
+	operator, operator_error := syntax.first_child(tree, loop)
+	if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(tree, operator)
+	body, body_error := syntax.next_sibling(tree, operator)
+	if operator_node_error != .None || body_error != .None || body == 0 {return false, .Invalid_Value}
+	body_node, body_node_error := syntax.node(tree, body)
+	after_body, after_body_error := syntax.next_sibling(tree, body)
+	if body_node_error != .None || after_body_error != .None {return false, .Invalid_Value}
+	if operator_node.kind != .Operator || body_node.kind != .Block_Statement || after_body != 0 ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return false, .None}
+	token, token_error := syntax.token(tree, operator_node.tokens.start)
+	if token_error != .None {return false, .Invalid_Value}
+	if token.kind != .Kw_For || token.span != operator_node.span {return false, .None}
+	child, child_error := syntax.first_child(tree, body)
+	if child_error != .None {return false, .Invalid_Value}
+	return child == 0, .None
+}

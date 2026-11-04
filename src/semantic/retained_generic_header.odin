@@ -204,6 +204,7 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 	after_body, after_body_error := syntax.next_sibling(declaration_input.tree, body)
 	if body_node_error != .None || after_body_error != .None {return false, .Invalid_Value}
 	if after_body != 0 {return false, .None}
+	body_block := body
 	if body_node.kind == .Region {
 		block, block_error := syntax.first_child(declaration_input.tree, body)
 		if block_error != .None || block == 0 {return false, .Invalid_Value}
@@ -211,6 +212,7 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		body_node, body_node_error = syntax.node(declaration_input.tree, block)
 		if after_block_error != .None || body_node_error != .None {return false, .Invalid_Value}
 		if after_block != 0 {return false, .None}
+		body_block = block
 	}
 	if body_node.kind != .Block_Statement {return false, .None}
 	operator, operator_error := syntax.first_child(declaration_input.tree, signature)
@@ -226,7 +228,22 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 	parameters_node, parameters_node_error := syntax.node(declaration_input.tree, parameters)
 	after_parameters, after_parameters_error := syntax.next_sibling(declaration_input.tree, parameters)
 	if parameters_node_error != .None || after_parameters_error != .None {return false, .Invalid_Value}
-	if parameters_node.kind != .Parameter_List || after_parameters != 0 {return false, .None}
+	if parameters_node.kind != .Parameter_List {return false, .None}
+	result := syntax.Node_ID(0)
+	if after_parameters != 0 {
+		arrow, arrow_error := syntax.node(declaration_input.tree, after_parameters)
+		if arrow_error != .None {return false, .Invalid_Value}
+		if arrow.kind != .Operator || u64(arrow.tokens.end) != u64(arrow.tokens.start) + 1 {return false, .None}
+		token, token_error := syntax.token(declaration_input.tree, arrow.tokens.start)
+		if token_error != .None {return false, .Invalid_Value}
+		if token.kind != .Arrow || token.span != arrow.span {return false, .None}
+		result, parameters_error = syntax.next_sibling(declaration_input.tree, after_parameters)
+		if parameters_error != .None || result == 0 {return false, .Invalid_Value}
+		result_node, result_error := syntax.node(declaration_input.tree, result)
+		after_result, after_result_error := syntax.next_sibling(declaration_input.tree, result)
+		if result_error != .None || after_result_error != .None {return false, .Invalid_Value}
+		if result_node.kind != .Result_List || after_result != 0 {return false, .None}
+	}
 	header := Retained_Generic_Header{}
 	defer delete(header.names)
 	part, part_error := syntax.first_child(declaration_input.tree, parameters)
@@ -323,6 +340,18 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		}
 		part, part_error = syntax.next_sibling(declaration_input.tree, part)
 		if part_error != .None {return false, .Invalid_Value}
+	}
+	if result != 0 {
+		if header.duplicate_count != 0 || header.any_int_count != 0 {return false, .None}
+		empty_loop, loop_error := retained_generic_return_empty_loop(declaration_input.tree, body_block)
+		if loop_error != .None {return false, loop_error}
+		if !empty_loop {return false, .None}
+		result_type, result_type_error := syntax.first_child(declaration_input.tree, result)
+		if result_type_error != .None || result_type == 0 {return false, .Invalid_Value}
+		after_value, after_value_error := syntax.next_sibling(declaration_input.tree, result_type)
+		if after_value_error != .None {return false, .Invalid_Value}
+		if after_value != 0 {return false, .None}
+		return retained_generic_return_error(declaration_input, result_type, &header)
 	}
 	if header.polymorphic && header.duplicate_count == 0 && header.any_int_count == 1 && input.diagnostics != nil {
 		prefix := "A parameter with '#any_int' must be an integer, got $"
