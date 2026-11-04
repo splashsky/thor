@@ -37,83 +37,6 @@ retained_config_rejects_nonconstant_default_before_override :: proc(t: ^testing.
 			count = 10
 		}
 
-		// Reference: m3decl_config_invalid_name.
-		@(test)
-		retained_config_rejects_invalid_name_before_default :: proc(t: ^testing.T) {
-			for example in ([?]struct {text, name, finding: string, token: type_of((syntax.Token{}).kind), wrapped: bool}{
-				{"#config(123, missing)", "123", "'#config' expects an identifier, got basic literal", .Integer, false},
-				{"#config((123), missing)", "123", "'#config' expects an identifier, got basic literal", .Integer, true},
-				{"#config(context, missing)", "context", "'#config' expects an identifier, got implicit", .Kw_Context, false},
-				{"#config((typeid), missing)", "typeid", "'#config' expects an identifier, got typeid", .Kw_Typeid, true},
-			}) {
-				snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
-				if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
-				defer source.destroy_snapshot(&snapshot)
-				end := u64(len(example.text))
-				start := u64(8)
-				count := 8
-				tokens: [10]syntax.Token
-				tokens[0] = {kind = .Hash, span = {1, 0, 1}}
-				tokens[1] = {kind = .Identifier, span = {1, 1, 7}, origin = 1}
-				tokens[2] = {kind = .Open_Paren, span = {1, 7, 8}, origin = 2}
-				if example.wrapped {
-					tokens[3] = {kind = .Open_Paren, span = {1, 8, 9}, origin = 3}
-					start, count = 9, 10
-				}
-				name_index := 4 if example.wrapped else 3
-				name_end := start + u64(len(example.name))
-				tokens[name_index] = {kind = example.token, span = {1, start, name_end}, origin = type_of((syntax.Token{}).origin)(name_index)}
-				if example.wrapped {tokens[5] = {kind = .Close_Paren, span = {1, name_end, name_end + 1}, origin = 5}}
-				comma := count - 4
-				tokens[comma] = {kind = .Comma, span = {1, end - 10, end - 9}, origin = type_of((syntax.Token{}).origin)(comma)}
-				tokens[count - 3] = {kind = .Identifier, span = {1, end - 8, end - 1}, origin = type_of((syntax.Token{}).origin)(count - 3)}
-				tokens[count - 2] = {kind = .Close_Paren, span = {1, end - 1, end}, origin = type_of((syntax.Token{}).origin)(count - 2)}
-				tokens[count - 1] = {kind = .EOF, span = {1, end, end}, origin = type_of((syntax.Token{}).origin)(count - 1)}
-				nodes: [9]syntax.Node
-				nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count)}}
-				nodes[1] = {kind = .Call_Expression, parent = 1, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count - 1)}}
-				nodes[2] = {kind = .Basic_Directive, parent = 2, span = {1, 0, 7}, tokens = {0, 2}}
-				nodes[3] = {kind = .Operator, parent = 3, span = {1, 0, 1}, tokens = {0, 1}}
-				nodes[4] = {kind = .Name, parent = 3, span = {1, 1, 7}, tokens = {1, 2}}
-				nodes[5] = {kind = .Argument_List, parent = 2, span = {1, 7, end}, tokens = {2, syntax.Token_Index(count - 1)}}
-				kind := syntax.Kind.Identifier_Expression
-				if example.token == .Integer {kind = .Literal_Expression}
-				node_count := 8
-				if example.wrapped {
-					nodes[6] = {kind = .Parenthesized_Expression, parent = 6, span = {1, 8, name_end + 1}, tokens = {3, 6}}
-					nodes[7] = {kind = kind, parent = 7, span = {1, start, name_end}, tokens = {4, 5}}
-					node_count = 9
-				} else {
-					nodes[6] = {kind = kind, parent = 6, span = {1, start, name_end}, tokens = {3, 4}}
-				}
-				nodes[node_count - 1] = {kind = .Identifier_Expression, parent = 6, span = {1, end - 8, end - 1}, tokens = {syntax.Token_Index(count - 3), syntax.Token_Index(count - 2)}}
-				tree, tree_error := syntax.create_tree(snapshot, tokens[:count], nodes[:node_count], context.allocator)
-				if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-				defer syntax.destroy_tree(&tree)
-				artifact, artifact_error := create_artifact(context.allocator)
-				if !testing.expect_value(t, artifact_error, Error.None) {return}
-				defer destroy_artifact(&artifact)
-				checker, checker_error := create_retained_checker(artifact, context.allocator)
-				if !testing.expect_value(t, checker_error, Error.None) {return}
-				defer destroy_retained_checker(&checker)
-				scope, _ := artifact_scope(artifact, 0, .Package)
-				messages: [1]diagnostic.Message
-				buffer: [192]u8
-				sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
-				input := Retained_Check_Input{
-					checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-					diagnostics = &sink, scratch = context.allocator,
-				}
-				report: Uncovered_Report
-				operand, error := check_retained_expression(input, &report)
-				testing.expect_value(t, error, Error.None)
-				testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
-				if testing.expect_value(t, sink.message_count, 1) {
-					testing.expect_value(t, messages[0].message, example.finding)
-					testing.expect_value(t, messages[0].primary, source.Span{1, 0, end})
-				}
-			}
-		}
 		value_index := 6 if wrapped else 5
 		tokens[value_index] = {kind = .Identifier, span = {1, value_start, value_start + 1}, origin = type_of((syntax.Token{}).origin)(value_index)}
 		if wrapped {tokens[7] = {kind = .Close_Paren, span = {1, 19, 20}, origin = 7}}
@@ -267,6 +190,84 @@ retained_config_uses_default_and_defined_value :: proc(t: ^testing.T) {
 			testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.String)
 			testing.expect_value(t, value.string_value, example.text)
 		case: testing.expect(t, false)
+		}
+	}
+}
+
+// Reference: m3decl_config_invalid_name.
+@(test)
+retained_config_rejects_invalid_name_before_default :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, name, finding: string, token: type_of((syntax.Token{}).kind), wrapped: bool}{
+		{"#config(123, missing)", "123", "'#config' expects an identifier, got basic literal", .Integer, false},
+		{"#config((123), missing)", "123", "'#config' expects an identifier, got basic literal", .Integer, true},
+		{"#config(context, missing)", "context", "'#config' expects an identifier, got implicit", .Kw_Context, false},
+		{"#config((typeid), missing)", "typeid", "'#config' expects an identifier, got typeid", .Kw_Typeid, true},
+	}) {
+		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		end := u64(len(example.text))
+		start := u64(8)
+		count := 8
+		tokens: [10]syntax.Token
+		tokens[0] = {kind = .Hash, span = {1, 0, 1}}
+		tokens[1] = {kind = .Identifier, span = {1, 1, 7}, origin = 1}
+		tokens[2] = {kind = .Open_Paren, span = {1, 7, 8}, origin = 2}
+		if example.wrapped {
+			tokens[3] = {kind = .Open_Paren, span = {1, 8, 9}, origin = 3}
+			start, count = 9, 10
+		}
+		name_index := 4 if example.wrapped else 3
+		name_end := start + u64(len(example.name))
+		tokens[name_index] = {kind = example.token, span = {1, start, name_end}, origin = type_of((syntax.Token{}).origin)(name_index)}
+		if example.wrapped {tokens[5] = {kind = .Close_Paren, span = {1, name_end, name_end + 1}, origin = 5}}
+		comma := count - 4
+		tokens[comma] = {kind = .Comma, span = {1, end - 10, end - 9}, origin = type_of((syntax.Token{}).origin)(comma)}
+		tokens[count - 3] = {kind = .Identifier, span = {1, end - 8, end - 1}, origin = type_of((syntax.Token{}).origin)(count - 3)}
+		tokens[count - 2] = {kind = .Close_Paren, span = {1, end - 1, end}, origin = type_of((syntax.Token{}).origin)(count - 2)}
+		tokens[count - 1] = {kind = .EOF, span = {1, end, end}, origin = type_of((syntax.Token{}).origin)(count - 1)}
+		nodes: [9]syntax.Node
+		nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count)}}
+		nodes[1] = {kind = .Call_Expression, parent = 1, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count - 1)}}
+		nodes[2] = {kind = .Basic_Directive, parent = 2, span = {1, 0, 7}, tokens = {0, 2}}
+		nodes[3] = {kind = .Operator, parent = 3, span = {1, 0, 1}, tokens = {0, 1}}
+		nodes[4] = {kind = .Name, parent = 3, span = {1, 1, 7}, tokens = {1, 2}}
+		nodes[5] = {kind = .Argument_List, parent = 2, span = {1, 7, end}, tokens = {2, syntax.Token_Index(count - 1)}}
+		kind := syntax.Kind.Identifier_Expression
+		if example.token == .Integer {kind = .Literal_Expression}
+		node_count := 8
+		if example.wrapped {
+			nodes[6] = {kind = .Parenthesized_Expression, parent = 6, span = {1, 8, name_end + 1}, tokens = {3, 6}}
+			nodes[7] = {kind = kind, parent = 7, span = {1, start, name_end}, tokens = {4, 5}}
+			node_count = 9
+		} else {
+			nodes[6] = {kind = kind, parent = 6, span = {1, start, name_end}, tokens = {3, 4}}
+		}
+		nodes[node_count - 1] = {kind = .Identifier_Expression, parent = 6, span = {1, end - 8, end - 1}, tokens = {syntax.Token_Index(count - 3), syntax.Token_Index(count - 2)}}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:count], nodes[:node_count], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		scope, _ := artifact_scope(artifact, 0, .Package)
+		messages: [1]diagnostic.Message
+		buffer: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			diagnostics = &sink, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		operand, error := check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.finding)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, end})
 		}
 	}
 }
