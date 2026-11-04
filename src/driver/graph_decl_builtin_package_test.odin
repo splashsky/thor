@@ -91,7 +91,7 @@ retained_program_binds_virtual_builtin_import :: proc(t: ^testing.T) {
 	if !testing.expect(t, imports[0].declaration != 0) {return}
 	input := semantic.Retained_Program_Input{
 		package_count = 1, files = files[:], imports = imports[:], description = default_check_description(),
-		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		options = {no_entry_point = true}, scratch = context.allocator,
 	}
 	result, error := semantic.retained_check_program(input)
 	testing.expect(t, error == .Uncovered_Construct && result.stage == .Completeness)

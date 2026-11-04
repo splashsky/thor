@@ -50,7 +50,7 @@ retained_program_authenticates_attributed_imports :: proc(t: ^testing.T) {
 		result, error := semantic.retained_check_program({
 			package_count = 1, files = files[:], imports = imports[:count],
 			description = default_check_description(), options = {no_entry_point = true},
-			conditional_sources_complete = true, scratch = context.allocator,
+			scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.stage, "%q: got %v at %v", example.text, result.stage, result.first_kind)

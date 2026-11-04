@@ -154,7 +154,7 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 		}}
 		result, error := semantic.retained_check_program({
 			package_count = 1, files = files[:], description = default_check_description(),
-			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+			options = {no_entry_point = true}, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Directives)
@@ -211,7 +211,7 @@ retained_program_collects_runtime_builtin_declarations :: proc(t: ^testing.T) {
 		result, error := semantic.retained_check_program({
 			package_count = 2, initial_package = 0, runtime_package = 1, files = files[:],
 			description = default_check_description(), options = {no_entry_point = true},
-			conditional_sources_complete = true, scratch = context.allocator,
+			scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		expected := semantic.Retained_Program_Stage.Names if example.names else .When
@@ -246,7 +246,7 @@ retained_program_defers_forward_when_conditions :: proc(t: ^testing.T) {
 		}}
 		result, error := semantic.retained_check_program({
 			package_count = 1, files = files[:], description = default_check_description(),
-			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+			options = {no_entry_point = true}, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		expected := semantic.Retained_Program_Stage.When if example.deferred else .Completeness
@@ -286,7 +286,7 @@ retained_program_defers_when_across_package_files :: proc(t: ^testing.T) {
 	}
 	result, error := semantic.retained_check_program({
 		package_count = 1, files = files[:], description = default_check_description(),
-		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		options = {no_entry_point = true}, scratch = context.allocator,
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
@@ -311,7 +311,7 @@ retained_program_selected_statements_require_capacity :: proc(t: ^testing.T) {
 	}}
 	input := semantic.Retained_Program_Input{
 		package_count = 1, files = files[:], description = default_check_description(),
-		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		options = {no_entry_point = true}, scratch = context.allocator,
 	}
 	_, error := semantic.retained_check_program(input)
 	testing.expect_value(t, error, semantic.Error.Exhausted)

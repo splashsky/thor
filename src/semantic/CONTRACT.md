@@ -4605,8 +4605,10 @@ must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
 
 `retained_check_program(input: Retained_Program_Input) ->
-(Retained_Program_Result, Error)` borrows a dependency-ordered selection of files
-and their immutable snapshots and trees for the duration of the call. Package
+(Retained_Program_Result, Error)` borrows the complete dependency-ordered selected
+graph of files and their immutable snapshots and trees for the duration of the call.
+The caller authenticates that selection against the graph; an incomplete selection
+does not authorize the result. Package
 indices are zero-based and less than `package_count`; each file supplies
 nonnegative declaration capacity in records and statement capacity in node
 IDs, literal readers, and the same authentic whole-file tree and source
@@ -4679,16 +4681,15 @@ registered. If no condition advances, or a nested selection remains
 uncovered after collection has begun, the call stops uncovered. This does not
 implement the reference's cyclic global-when search or authorize diagnostics
 for an absent conditional name.
-`conditional_sources_complete` is the
-caller's graph and import provenance attestation described for conditional
-collection above; false leaves guarded lookups uncovered. The call retains
+The constructor supplies conditional-source completeness internally after
+collection and import binding; standalone conditional collection retains its
+separate caller-supplied attestation. The call retains
 pending IDs in owned per-file buffers, merges them with direct file statements
 in source/preorder order, and checks them while the input trees remain live.
 Inactive statements are not checked. Insufficient capacity propagates
 `Exhausted` and never authorizes a result. An emitted finding without the whole-program ordering proof, an
 uncovered conditional, or insufficient binding evidence remains uncovered at
-its corresponding stage. The graph and import attestations come from
-`conditional_sources_complete` only after collection and import binding.
+its corresponding stage.
 Known bindings resolve after collection. The initialized universe and virtual
 intrinsics package remain incomplete, so name misses do not establish that a
 source name is undeclared.

@@ -38,7 +38,6 @@ Retained_Program_Input :: struct {
 	file_reader: Retained_File_Reader,
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
-	conditional_sources_complete: bool,
 	package_inventory: Retained_Package_Inventory,
 	error_limit: int,
 	scratch: mem.Allocator,
@@ -99,7 +98,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		foreign_import_paths = input.foreign_import_paths,
 		source_location_policy = input.source_location_policy,
 		source_location_files = input.source_location_files,
-		conditional_sources_complete = input.conditional_sources_complete,
+		conditional_sources_complete = true,
 		package_inventory = input.package_inventory,
 		panic_policy = input.panic_policy,
 	}

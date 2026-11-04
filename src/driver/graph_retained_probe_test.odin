@@ -359,7 +359,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		foreign_import_paths = foreign_paths[:foreign_count],
 		options = graph.options, universe_metadata = metadata, source_location_policy = location,
 		file_reader = {user_data = &reader, read = graph_file_read},
-		conditional_sources_complete = true, error_limit = limit, scratch = allocator,
+		error_limit = limit, scratch = allocator,
 		panic_policy = panic_policy,
 	})
 }
