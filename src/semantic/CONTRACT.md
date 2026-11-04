@@ -3208,9 +3208,10 @@ results, with vet/style options and file tags absent. Empty statements and a
 final bare return are no-ops; an expression statement is checked only when it
 records a new error in the supplied diagnostic sink. A headerless switch with
 a sole default clause is checked when its case contains only empty statements
-or expression statements recording errors; other switches fail closed. Other
-statements, signatures, and policies return `Uncovered_Construct`. Context
-availability is not inferred.
+or expression statements recording errors. Nested blocks may contain only
+such switches, empty statements, expression errors and further nested blocks;
+returns within them and other statements fail closed. Other signatures and
+policies return `Uncovered_Construct`. Context availability is not inferred.
 
 The call borrows the tree, snapshot, declaration files, report and diagnostic
 buffers for its duration. Signature types and procedure/body scopes belong to

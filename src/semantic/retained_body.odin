@@ -42,7 +42,7 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 			if value != 0 {return retained_uncovered_node(input, report)}
 			returned = true
 		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement &&
-		          node.kind != .Switch_Statement {
+		          node.kind != .Switch_Statement && node.kind != .Block_Statement {
 			nested := input
 			nested.node = current
 			return retained_uncovered_node(nested, report)
@@ -61,24 +61,51 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
 		nested.node = current
-		before := 0
-		if node.kind == .Expression_Statement {
-			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-			before = input.diagnostics.message_count
-		}
-		if error := check_retained_statement(nested, report); error != .None {return error}
-		if node.kind == .Expression_Statement {
-			after := input.diagnostics.message_count
-			if before < 0 || after < before || after > len(input.diagnostics.messages) {return .Invalid_Value}
-			has_error := false
-			for message in input.diagnostics.messages[before:after] {
-				if message.severity == .Error {has_error = true; break}
-			}
-			if !has_error {return retained_uncovered_node(nested, report)}
+		if node.kind == .Return_Statement {
+			if error := check_retained_statement(nested, report); error != .None {return error}
+		} else {
+			if error := retained_body_check_no_effect_statement(nested, report); error != .None {return error}
 		}
 		next, next_error := syntax.next_sibling(input.tree, current)
 		if next_error != .None {return .Invalid_Value}
 		current = next
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return .Invalid_Value}
+	#partial switch node.kind {
+	case .Block_Statement:
+		data := (^Retained_Checker_Data)(input.checker)
+		scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+		if scope_error != .None {return scope_error}
+		nested := input
+		nested.scope, nested.expected_type = scope, 0
+		child, child_error := syntax.first_child(input.tree, input.node)
+		if child_error != .None {return .Invalid_Value}
+		for child != 0 {
+			nested.node = child
+			if error := retained_body_check_no_effect_statement(nested, report); error != .None {return error}
+			child, child_error = syntax.next_sibling(input.tree, child)
+			if child_error != .None {return .Invalid_Value}
+		}
+		return .None
+	case .Empty_Statement, .Switch_Statement:
+		return check_retained_statement(input, report)
+	case .Expression_Statement:
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		before := input.diagnostics.message_count
+		if error := check_retained_statement(input, report); error != .None {return error}
+		after := input.diagnostics.message_count
+		if before < 0 || after < before || after > len(input.diagnostics.messages) {return .Invalid_Value}
+		for message in input.diagnostics.messages[before:after] {
+			if message.severity == .Error {return .None}
+		}
+		return retained_uncovered_node(input, report)
+	case:
+		return retained_uncovered_node(input, report)
+	}
 }
