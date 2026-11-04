@@ -1876,6 +1876,10 @@ passed.
  (`m3generics_syntax_matrix_conflict`).
  SIMD patterns similarly bind a concrete lane count and element, and never
  mistake an ordinary fixed array for a vector (`m3generics_syntax_simd`).
+ A `$T/[]$E` specialization deduces `E` from the underlying slice while
+ preserving the actual distinct type for `T`; a plain slice pattern does not
+ erase that identity (`m3generics_syntax_specialized_slice` and
+ `m3generics_syntax_plain_distinct_slice`).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained

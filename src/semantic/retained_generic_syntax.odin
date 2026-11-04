@@ -18,7 +18,7 @@ Retained_Polymorphic_Syntax_Binding :: struct {
 }
 
 @(private="package", require_results)
-retained_generic_syntax_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (string, source.Span, Error) {
+retained_generic_syntax_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID, allow_specialization := false) -> (string, source.Span, Error) {
 	node, error := syntax.node(input.tree, id)
 	if error != .None || node.kind != .Polymorphic_Type {return "", {}, .Invalid_Value}
 	marker, marker_error := syntax.first_child(input.tree, id)
@@ -36,7 +36,7 @@ retained_generic_syntax_name :: proc(input: Retained_Check_Input, id: syntax.Nod
 	   name_node.span.end > u64(len(view.text)) {return "", {}, .Invalid_Value}
 	token, token_error := syntax.token(input.tree, marker_node.tokens.start)
 	if token_error != .None || token.kind != .Dollar || token.span != marker_node.span {return "", {}, .Invalid_Value}
-	if after != 0 {return "", {}, .Uncovered_Construct}
+	if after != 0 && !allow_specialization {return "", {}, .Uncovered_Construct}
 	text := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if text == "" || text == "_" {return "", {}, .Uncovered_Construct}
 	return text, name_node.span, .None
@@ -136,12 +136,45 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		}
 		if array_kind == .SIMD {return false, .Uncovered_Construct}
 	case .Polymorphic_Type:
-		name, span, name_error := retained_generic_syntax_name(input, id)
+		name, span, name_error := retained_generic_syntax_name(input, id, true)
 		if name_error != .None {return false, name_error}
 		actual, actual_error := retained_default_type(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, actual, &path, 0) {return false, .Uncovered_Construct}
+		marker, _ := syntax.first_child(input.tree, id)
+		name_id, _ := syntax.next_sibling(input.tree, marker)
+		slash, slash_error := syntax.next_sibling(input.tree, name_id)
+		if slash_error != .None {return false, .Invalid_Value}
+		if slash != 0 {
+			slash_node, slash_node_error := syntax.node(input.tree, slash)
+			specialization, specialization_error := syntax.next_sibling(input.tree, slash)
+			if slash_node_error != .None || slash_node.kind != .Operator ||
+			   u64(slash_node.tokens.end) != u64(slash_node.tokens.start) + 1 ||
+			   specialization_error != .None || specialization == 0 {return false, .Invalid_Value}
+			token, token_error := syntax.token(input.tree, slash_node.tokens.start)
+			after, after_error := syntax.next_sibling(input.tree, specialization)
+			if token_error != .None || token.kind != .Divide || token.span != slash_node.span ||
+			   after_error != .None || after != 0 {return false, .Invalid_Value}
+			shape_id := specialization
+			shape: syntax.Node
+			for _ in 0..<64 {
+				current_shape, shape_error := syntax.node(input.tree, shape_id)
+				if shape_error != .None {return false, .Invalid_Value}
+				shape = current_shape
+				if shape.kind != .Parenthesized_Expression && shape.kind != .Type_Region {break}
+				child, child_error := syntax.first_child(input.tree, shape_id)
+				if child_error != .None || child == 0 {return false, .Invalid_Value}
+				after_child, after_child_error := syntax.next_sibling(input.tree, child)
+				if after_child_error != .None || after_child != 0 {return false, .Invalid_Value}
+				shape_id = child
+			}
+			if shape.kind != .Slice_Type {return false, .Uncovered_Construct}
+			base, base_error := retained_underlying_type(data.artifact, actual)
+			if base_error != .None {return false, base_error}
+			matched, match_error := retained_generic_syntax_match(input, specialization, base, bindings, count, report, depth + 1)
+			if match_error != .None || !matched {return matched, match_error}
+		}
 		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Type, actual, 0})
 	case .Identifier_Expression:
 		name, name_error := retained_generic_syntax_identifier(input, id)
@@ -172,6 +205,25 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		if info.kind != array_kind {return false, .Uncovered_Construct}
 		matched, binding_error := retained_generic_syntax_count(input, dimension, info.count, bindings, count, report)
 		if binding_error != .None || !matched {return matched, binding_error}
+		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
+	case .Slice_Type:
+		parameters, parameters_error := syntax.first_child(input.tree, id)
+		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		marker, marker_error := syntax.first_child(input.tree, parameters)
+		element, element_error := syntax.next_sibling(input.tree, parameters)
+		if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   marker_error != .None || marker != 0 || element_error != .None || element == 0 {
+			return false, .Invalid_Value
+		}
+		after, after_error := syntax.next_sibling(input.tree, element)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
+		actual, actual_error := type_identity(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		info := artifact.types[int(actual) - 1]
+		if info.kind != .Slice {return false, .Uncovered_Construct}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
 	case .Matrix_Type:
 		operator, operator_error := syntax.first_child(input.tree, id)

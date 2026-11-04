@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3generics_syntax_specialized_slice",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_specialized_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1"
+      ]
+    },
+    {
+      "id": "m3generics_syntax_specialized_slice_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_specialized_slice_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1"
+      ]
+    },
+    {
+      "id": "m3generics_syntax_plain_distinct_slice",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_syntax_plain_distinct_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-thread-count:1",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter: 'V' to '[]$E'"
+    },
+    {
+      "id": "m3generics_syntax_plain_distinct_slice_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_syntax_plain_distinct_slice_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-thread-count:1",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter: 'V' to '[]$E'"
+    },
+    {
       "id": "m3compose_no_rtti_windows_reject",
       "category": "command_line",
       "path": "cases/m3compose_parse_suppresses_held",
