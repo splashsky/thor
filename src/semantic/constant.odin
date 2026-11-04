@@ -200,40 +200,42 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 		}
 		return string(out[:at]), .None
 	}
-	coefficient: big.Int
-	defer big.int_destroy(&coefficient)
-	for digit in digits {
-		if error := map_big_error(big.int_mul_digit(&coefficient, &coefficient, 10, scratch)); error != .None {
-			return "", error
+	coefficient, allocation_error := make([]u8, last - first, scratch)
+	if allocation_error != nil || coefficient == nil {return "", .Allocation_Failed}
+	defer delete(coefficient)
+	copy(coefficient, digits[first:last])
+	divisor, factor := u8(2), u8(5)
+	if final_digit == 5 {divisor, factor = 5, 2}
+	start := 0
+	cancelled: u64
+	for cancelled < power && coefficient[len(coefficient) - 1] % divisor == 0 {
+		carry: u8
+		for i := start; i < len(coefficient); i += 1 {
+			value := carry * 10 + coefficient[i]
+			coefficient[i], carry = value / divisor, value % divisor
 		}
-		if error := map_big_error(big.int_add_digit(&coefficient, &coefficient, big.DIGIT(digit), scratch)); error != .None {
-			return "", error
+		if coefficient[start] == 0 {start += 1}
+		cancelled += 1
+	}
+	at := 0
+	if negative {out[at], at = '-', at + 1}
+	for digit in coefficient[start:] {out[at], at = '0' + digit, at + 1}
+	out[at], at = '/', at + 1
+	begin := at
+	out[at], at = '1', at + 1
+	for _ in 0..<int(cancelled) {
+		carry: u8
+		for i := begin; i < at; i += 1 {
+			product := (out[i] - '0') * factor + carry
+			out[i], carry = '0' + product % 10, product / 10
 		}
+		if carry != 0 {out[at], at = '0' + carry, at + 1}
 	}
-	numerator: big.Int
-	defer big.int_destroy(&numerator)
-	denominator: big.Int
-	defer big.int_destroy(&denominator)
-	denominator_power, magnitude_error := decimal_power(exponent, len(digits), len(out), scratch)
-	if magnitude_error != .None {
-		return "", magnitude_error
+	for i := 0; i < (at - begin) / 2; i += 1 {
+		out[begin + i], out[at - 1 - i] = out[at - 1 - i], out[begin + i]
 	}
-	defer big.int_destroy(&denominator_power)
-	if error := map_big_error(big.int_copy(&numerator, &coefficient, false, scratch)); error != .None {
-		return "", error
-	}
-	if error := map_big_error(big.int_copy(&denominator, &denominator_power, false, scratch)); error != .None {
-		return "", error
-	}
-	if negative {
-		flipped: big.Int
-		defer big.int_destroy(&flipped)
-		if error := map_big_error(big.int_neg(&flipped, &numerator, scratch)); error != .None {
-			return "", error
-		}
-		return emit_rational(&flipped, &denominator, out, scratch)
-	}
-	return emit_rational(&numerator, &denominator, out, scratch)
+	for _ in 0..<int(power - cancelled) {out[at], at = '0', at + 1}
+	return string(out[:at]), .None
 }
 
 @(private="package", require_results)
@@ -269,32 +271,6 @@ saturating_sub :: proc(a, b: i64) -> (i64, bool) {
 		return 0, true
 	}
 	return result, false
-}
-
-// Computes 10^|exponent| with a size guard: the canonical result needs
-// about coefficient digits plus |exponent| characters, so anything beyond
-// the caller's buffer fails closed before allocating the power.
-@(private="package", require_results)
-decimal_power :: proc(exponent: i64, coefficient_digits: int, out_capacity: int, scratch: mem.Allocator) -> (big.Int, Error) {
-	// Big frees through context.allocator, so it must match scratch.
-	context.allocator = scratch
-	magnitude := u64(exponent) if exponent >= 0 else u64(-exponent)
-	if u64(coefficient_digits) + magnitude + 8 > u64(out_capacity) {
-		return {}, .Too_Small
-	}
-	base: big.Int
-	defer big.int_destroy(&base)
-	if error := map_big_error(big.int_add_digit(&base, &base, 10, scratch)); error != .None {
-		return {}, error
-	}
-	power: big.Int
-	if magnitude > u64(max(int)) {
-		return {}, .Too_Small
-	}
-	if error := map_big_error(big.int_pow(&power, &base, int(magnitude), scratch)); error != .None {
-		return {}, error
-	}
-	return power, .None
 }
 
 // Negates any constant.

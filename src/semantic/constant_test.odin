@@ -10,6 +10,46 @@ const_buffer :: struct {
 }
 
 @(test)
+decimal_large_coefficient_scratch_is_bounded :: proc(t: ^testing.T) {
+	digits := [40]u8{1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2}
+	output: [8250]u8
+	tracker: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&tracker, context.allocator)
+	defer mem.tracking_allocator_destroy(&tracker)
+	value, error := const_rational_from_parts(digits[:], 0, true, []u8{8, 1, 9, 2}, false, output[:], mem.tracking_allocator(&tracker))
+	if testing.expect_value(t, error, Error.None) {
+		prefix := "308641972530864197253086419725308641973/25"
+		testing.expect_value(t, value[:len(prefix)], prefix)
+		testing.expect_value(t, len(value), len(prefix) + 8190)
+		for digit in value[len(prefix):] {testing.expect_value(t, digit, rune('0'))}
+	}
+	testing.expectf(t, tracker.peak_memory_allocated <= i64(len(digits)), "scratch peak %d exceeds coefficient digits %d", tracker.peak_memory_allocated, len(digits))
+	testing.expect_value(t, tracker.current_memory_allocated, i64(0))
+}
+
+@(test)
+decimal_large_coefficient_reduction_and_overlap :: proc(t: ^testing.T) {
+	for item in ([?]struct {digits, expected: string}{
+		{"1208925819614629174706176", "-75557863725914323419136/625"},
+		{"9094947017729282379150390625", "-14551915228366851806640625/16"},
+		{"9999999999999999999999999999999999999995", "-1999999999999999999999999999999999999999/2000"},
+		{"1000000000000000000000000000000000000008", "-125000000000000000000000000000000000001/1250"},
+	}) {
+		for offset in 0..<3 {
+			buffer: [128]u8
+			for digit, i in transmute([]u8)item.digits {buffer[i] = digit - '0'}
+			value, error := const_rational_from_parts(buffer[:len(item.digits)], 4, false, nil, true, buffer[offset:], context.allocator)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value, item.expected)
+		}
+		buffer: [128]u8
+		for digit, i in transmute([]u8)item.digits {buffer[i] = digit - '0'}
+		_, error := const_rational_from_parts(buffer[:len(item.digits)], 4, false, nil, false, buffer[:], mem.nil_allocator())
+		testing.expect_value(t, error, Error.Allocation_Failed)
+	}
+}
+
+@(test)
 integers_parse_from_all_bases :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	buffer: const_buffer

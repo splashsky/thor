@@ -300,6 +300,22 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3_large_decimal_coefficient",
+      "category": "type_acceptance",
+      "path": "cases/m3_large_decimal_coefficient",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_large_decimal_coefficient_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_large_decimal_coefficient_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_record_constraint_mismatch",
       "category": "type_rejection",
       "path": "cases/m3_record_constraint_mismatch",
