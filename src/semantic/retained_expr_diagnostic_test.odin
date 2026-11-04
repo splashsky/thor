@@ -54,7 +54,31 @@ retained_diagnostics_exhaustion_preserves_recorded_prefix :: proc(t: ^testing.T)
 		testing.expect_value(t, trial.label_count, before.label_count)
 		testing.expect_value(t, trial.note_count, before.note_count)
 		testing.expect_value(t, trial.text_count, before.text_count)
+		testing.expect_value(t, trial.error_count, before.error_count)
 		testing.expect_value(t, messages[0].message, "first")
+	}
+
+	@(test)
+	retained_diagnostic_budget_uses_emission_order :: proc(t: ^testing.T) {
+		messages: [6]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:], error_limit = 2}
+		warning := diagnostic.Message{"TEST", .Warning, {1, 0, 1}, "warning", nil, nil, ""}
+		error := diagnostic.Message{"TEST", .Error, {1, 1, 2}, "error", nil, nil, ""}
+		testing.expect_value(t, retained_record_diagnostic(&sink, warning), Error.None)
+		testing.expect_value(t, retained_record_diagnostic(&sink, error), Error.None)
+		testing.expect_value(t, retained_record_diagnostic(&sink, warning), Error.None)
+		testing.expect_value(t, retained_record_diagnostic(&sink, error), Error.None)
+		testing.expect_value(t, retained_record_diagnostic(&sink, warning), Error.None)
+		testing.expect_value(t, retained_record_diagnostic(&sink, error), Error.Diagnostic_Limit)
+		testing.expect_value(t, sink.message_count, 5)
+		testing.expect_value(t, sink.error_count, 3)
+		testing.expect(t, sink.budget_stopped)
+		testing.expect_value(t, retained_record_diagnostic(&sink, warning), Error.Diagnostic_Limit)
+		promoted := Retained_Diagnostic_Sink{messages = messages[:], text = text[:], error_limit = 1, warnings_as_errors = true}
+		testing.expect_value(t, retained_record_diagnostic(&promoted, warning), Error.None)
+		testing.expect_value(t, promoted.messages[0].severity, diagnostic.Severity.Error)
+		testing.expect_value(t, retained_record_diagnostic(&promoted, error), Error.Diagnostic_Limit)
 	}
 	testing.expect_value(t, retained_record_diagnostic(&sink, diagnostic.Message{}), Error.Invalid_Value)
 }

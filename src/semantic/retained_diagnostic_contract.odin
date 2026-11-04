@@ -11,4 +11,8 @@ Retained_Diagnostic_Sink :: struct {
 	label_count: int,
 	note_count: int,
 	text_count: int,
+	error_limit: int,
+	error_count: int,
+	budget_stopped: bool,
+	warnings_as_errors: bool,
 }

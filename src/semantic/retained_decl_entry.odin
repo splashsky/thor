@@ -17,15 +17,18 @@ retained_check_missing_entry :: proc(checker: Retained_Checker, package_scope: S
 	if first_token.file == 0 || first_token.end < first_token.start {return .Invalid_Value}
 	if diagnostics == nil {return .Invalid_Value}
 	if diagnostics.message_count < 0 || diagnostics.message_count > len(diagnostics.messages) {return .Invalid_Value}
+	severity, budget_error := retained_diagnostic_prepare(diagnostics, .Error)
+	if budget_error != .None {return budget_error}
 	if diagnostics.message_count == len(diagnostics.messages) {return .Exhausted}
 	point := source.Span{first_token.file, first_token.start, first_token.start}
 	diagnostics.messages[diagnostics.message_count] = diagnostic.Message{
 		code = "SEM038",
-		severity = .Error,
+		severity = severity,
 		primary = point,
 		message = "Undefined entry point procedure 'main'",
 	}
 	diagnostics.message_count += 1
+	retained_diagnostic_committed(diagnostics, severity)
 	return .None
 }
 

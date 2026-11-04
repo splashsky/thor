@@ -17,6 +17,28 @@ retained_diagnostic_copy :: proc(sink: ^Retained_Diagnostic_Sink, value: string)
 }
 
 @(private="package", require_results)
+retained_diagnostic_prepare :: proc(sink: ^Retained_Diagnostic_Sink, severity: diagnostic.Severity) -> (diagnostic.Severity, Error) {
+	if sink == nil || sink.error_limit < 0 || sink.error_count < 0 {return severity, .Invalid_Value}
+	if sink.budget_stopped {return severity, .Diagnostic_Limit}
+	actual := severity
+	if actual == .Warning && sink.warnings_as_errors {actual = .Error}
+	if actual == .Error {
+		if sink.error_count == max(int) {return actual, .Too_Large}
+		if sink.error_limit > 0 && sink.error_count >= sink.error_limit {
+			sink.error_count += 1
+			sink.budget_stopped = true
+			return actual, .Diagnostic_Limit
+		}
+	}
+	return actual, .None
+}
+
+@(private="package")
+retained_diagnostic_committed :: proc(sink: ^Retained_Diagnostic_Sink, severity: diagnostic.Severity) {
+	if severity == .Error {sink.error_count += 1}
+}
+
+@(private="package", require_results)
 retained_record_diagnostic :: proc(sink: ^Retained_Diagnostic_Sink, message: diagnostic.Message) -> Error {
 	if sink == nil || !diagnostic.validate(message) {return .Invalid_Value}
 	if sink.message_count < 0 || sink.message_count > len(sink.messages) ||
@@ -25,6 +47,8 @@ retained_record_diagnostic :: proc(sink: ^Retained_Diagnostic_Sink, message: dia
 	   sink.text_count < 0 || sink.text_count > len(sink.text) {
 		return .Invalid_Value
 	}
+	severity, budget_error := retained_diagnostic_prepare(sink, message.severity)
+	if budget_error != .None {return budget_error}
 	if sink.message_count == len(sink.messages) ||
 	   len(message.labels) > len(sink.labels) - sink.label_count ||
 	   len(message.notes) > len(sink.notes) - sink.note_count {
@@ -43,6 +67,7 @@ retained_record_diagnostic :: proc(sink: ^Retained_Diagnostic_Sink, message: dia
 		if !retained_diagnostic_fits(&remaining, note) {return .Exhausted}
 	}
 	owned := message
+	owned.severity = severity
 	owned.code = retained_diagnostic_copy(sink, message.code)
 	owned.message = retained_diagnostic_copy(sink, message.message)
 	owned.help = retained_diagnostic_copy(sink, message.help)
@@ -60,5 +85,6 @@ retained_record_diagnostic :: proc(sink: ^Retained_Diagnostic_Sink, message: dia
 	owned.notes = sink.notes[note_start:sink.note_count]
 	sink.messages[sink.message_count] = owned
 	sink.message_count += 1
+	retained_diagnostic_committed(sink, severity)
 	return .None
 }

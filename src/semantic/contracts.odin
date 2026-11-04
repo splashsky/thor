@@ -218,4 +218,5 @@ Error :: enum {
 	Too_Small,
 	Negative_Count,
 	Uncovered_Construct,
+	Diagnostic_Limit,
 }

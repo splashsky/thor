@@ -2747,9 +2747,16 @@ The caller initializes all counters to zero and provides exclusive access during
 checking. The package-private `retained_record_diagnostic` validates one finding
 whose input storage must not overlap those buffers and copies its strings,
 labels, and notes into them; the recorded
-messages borrow only sink storage, never the input. Error, warning and
-information severities are preserved; the sink does not promote warnings or
-decide compilation success. Invalid sink state or an
+messages borrow only sink storage, never the input. `error_limit` is a
+nonnegative number of errors (zero means unlimited). `warnings_as_errors`
+promotes warnings before budgeting and recording. `error_count` counts emitted
+errors plus the first error exceeding a positive limit; that first over-limit
+error is not recorded and sets `budget_stopped`. The append returns
+`Diagnostic_Limit`, as do subsequent appends of any severity. Unpromoted
+warnings and information do not consume the limit. The budget is stored by
+value, so copying and restoring the complete sink also rolls it back.
+Reaching the limit does not by itself authorize a source rejection: the caller
+must establish the reference's phase and event ordering. Invalid sink state or an
 invalid finding returns `Invalid_Value`. Insufficient capacity returns
 `Exhausted` without changing the sink or its buffers. The call allocates
 nothing, performs no I/O, is deterministic, and permits cancellation between
