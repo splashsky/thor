@@ -60,7 +60,7 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 	for part != 0 {
 		info, info_error := retained_proc_part_type(input, part, results, report)
 		if info_error != .None {return info_error}
-		if info.variadic || info.c_vararg || info.any_int {return retained_uncovered_node(input, report)}
+		if info.c_vararg || info.any_int {return retained_uncovered_node(input, report)}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return .Invalid_Value}
 	}

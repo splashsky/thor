@@ -4,7 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package", require_results)
-retained_body_has_parameter_using :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
+retained_body_needs_direct_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return false, .Invalid_Value}
 	if node.kind != .Procedure_Expression {return false, .None}
@@ -17,7 +17,7 @@ retained_body_has_parameter_using :: proc(input: Retained_Check_Input, report: ^
 	for part != 0 {
 		info, info_error := retained_proc_part_type(input, part, false, report)
 		if info_error != .None {return false, info_error}
-		if info.using_param {return true, .None}
+		if info.using_param || info.variadic {return true, .None}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return false, .Invalid_Value}
 	}

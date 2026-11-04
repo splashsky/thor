@@ -2167,6 +2167,9 @@ name to that constant rather than a runtime variable. The body check publishes n
 instance-completion evidence and the caller must not
 mark an instance complete until all other obligations are proven. Cancellation
 is between calls, and equal authenticated inputs are deterministic.
+An ordinary non-C variadic parameter is bound in the body as a slice of its
+resolved element type. This includes instances with an authenticated type
+binding; it does not establish that a particular polymorphic call is valid.
 `file_reader` optionally injects reference-compatible file access. Its provider
 and `user_data` remain live for the complete check, including nested checks.
 `read` receives the originating source file ID and decoded path; it resolves

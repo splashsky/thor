@@ -1861,6 +1861,16 @@ passed.
 
 ## Generics
 
+ Non-C variadic parameters bind as slices in concrete and authenticated
+ polymorphic instance bodies. Reference accepts `..$T` with a spread slice,
+ but reports an ambiguous polymorphic variadic call for individual arguments;
+ this body change does not authenticate or implement either call form.
+ `m3generics_variadic_body` and its wrapped form pass reference checking (2/2,
+ `artifacts\corpus\20261104T130402Z-d0868085`); the distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T130430Z-9126d05c`).
+ Concrete body checks using universe names still remain behind package-scope
+ authentication.
+
  Authenticated `$N: $T` instance bodies keep `N` as a compile-time constant;
  signature preparation binds the parameter in its scope without shadowing the
  constant during subsequent type resolution. Nonconstant and type-mismatched

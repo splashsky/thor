@@ -13,9 +13,9 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	signature: Type_ID
 	body: syntax.Node_ID
 	polymorphic_scope := Scope_ID(0)
-	has_using, using_error := retained_body_has_parameter_using(checked, report)
-	if using_error != .None {return using_error}
-	if len(input.polymorphic_bindings) == 0 && !has_using {
+	direct_signature, direct_error := retained_body_needs_direct_signature(checked, report)
+	if direct_error != .None {return direct_error}
+	if len(input.polymorphic_bindings) == 0 && !direct_signature {
 		procedure, procedure_error := retained_prepare_procedure_handle(checked, report)
 		if procedure_error != .None {return procedure_error}
 		info, info_error := retained_procedure_info(data.artifact, procedure)
