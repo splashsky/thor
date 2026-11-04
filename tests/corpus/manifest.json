@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_argument",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll, got 0",
+      "diagnostic_position": {"offset": 43, "line": 4, "column": 13},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_unroll_argument_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll, got 0",
+      "diagnostic_position": {"offset": 43, "line": 4, "column": 13},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_retained_map_slice_key",
       "category": "type_rejection",
       "path": "cases/m3_retained_map_slice_key",

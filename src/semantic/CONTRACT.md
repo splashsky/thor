@@ -1760,6 +1760,14 @@ provenance to the wrapper.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
+The retained `#unroll` statement checks the argument count before the first
+argument, then named-argument syntax and the first value in reference emission
+order. It records supported non-constant, non-integer, below-one and
+above-1024 amount findings with their original spans. Unsupported expression
+rendering and unrepresentable target-int conversions fail closed. Iteration,
+body, later findings and success are not established by this check: it returns
+`Uncovered_Construct` after any recorded findings. Sink and allocation
+failures propagate; source and scratch are borrowed for the call.
 The retained `len`, `cap`, `size_of`, and `align_of` handlers check argument
 count before evaluating arguments and use the written callee for supported
 arity diagnostics. Their single argument is checked without an expected-type
