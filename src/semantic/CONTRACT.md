@@ -2592,8 +2592,10 @@ numeric arrays and complete enum bases follow their element or backing types.
 `simd_reduce_min` and `simd_reduce_max` return the represented SIMD vector's
 integer or floating element type as a runtime value; other cases fail closed.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
-target-compatible byte order and preserves their defaulted type. Scalar
-constant folding and unrepresented domains fail closed.
+target-compatible byte order and preserves their defaulted type. Nonnegative
+scalar constants fold to the reference's double-precision square root while
+preserving their type, including signed zero; negative and NaN constants and
+unrepresented domains fail closed.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.

@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_sqrt_constant_wrapped",
+      "category": "constant_evaluation",
+      "path": "cases/m3builtin_sqrt_constant_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_sqrt_constant",
+      "category": "constant_evaluation",
+      "path": "cases/m3builtin_sqrt_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_bit_set_constant_out_of_bounds",
       "category": "expression_rejection",
       "path": "cases/m3expr_bit_set_constant_out_of_bounds",
