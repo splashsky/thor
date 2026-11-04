@@ -138,6 +138,13 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				return retained_uncovered_node(nested, report)
 			}
 			element, index = info.elem_a, info.elem_b
+		} else if info.kind == .Bit_Set {
+			path: [65]Type_ID
+			if count != 1 || info.elem_a == 0 ||
+			   !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
+				return retained_uncovered_node(nested, report)
+			}
+			element = info.elem_a
 		} else if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 			if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
 			element = info.elem_a
