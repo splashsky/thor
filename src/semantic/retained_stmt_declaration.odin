@@ -29,7 +29,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if name_error != .None || name_node_id == 0 {return .Invalid_Value}
 	next, next_error := syntax.next_sibling(input.tree, name_node_id)
 	if next_error != .None {return .Invalid_Value}
-	if next != 0 {return retained_stmt_tuple_declaration(input, report, names)}
+	if next != 0 {return retained_stmt_multi_declaration(input, report, names)}
 	name_node, node_error := syntax.node(input.tree, name_node_id)
 	if node_error != .None {return .Invalid_Value}
 	if name_node.kind != .Name {return retained_uncovered_node(input, report)}
@@ -181,20 +181,20 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 }
 
 @(private="package")
-Retained_Tuple_Declaration_Binding :: struct {
+Retained_Multi_Declaration_Binding :: struct {
 	name: string,
 	span: source.Span,
 	type: Type_ID,
 }
 
 @(private="package", require_results)
-retained_stmt_tuple_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, names: syntax.Node_ID) -> Error {
+retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, names: syntax.Node_ID) -> Error {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
-	bindings := make([dynamic]Retained_Tuple_Declaration_Binding, 0, 0, input.scratch)
+	bindings := make([dynamic]Retained_Multi_Declaration_Binding, 0, 0, input.scratch)
 	defer delete(bindings)
 	nonblank := false
 	name, name_error := syntax.first_child(input.tree, names)
@@ -223,7 +223,7 @@ retained_stmt_tuple_declaration :: proc(input: Retained_Check_Input, report: ^Un
 				}
 			}
 		}
-		if append(&bindings, Retained_Tuple_Declaration_Binding{name = spelling, span = node.span}) != 1 {
+		if append(&bindings, Retained_Multi_Declaration_Binding{name = spelling, span = node.span}) != 1 {
 			return .Allocation_Failed
 		}
 		name, name_error = syntax.next_sibling(input.tree, name)
@@ -261,28 +261,63 @@ retained_stmt_tuple_declaration :: proc(input: Retained_Check_Input, report: ^Un
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	after, after_error = syntax.next_sibling(input.tree, expression)
 	if after_error != .None {return .Invalid_Value}
-	if after != 0 {return retained_uncovered_node(input, report)}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	nested := input
-	nested.node, nested.expected_type = expression, 0
-	before := 0
-	if input.diagnostics != nil {before = input.diagnostics.message_count}
-	operand, check_error := check_retained_expression(nested, report)
-	if check_error != .None {return check_error}
-	if operand.mode != .Value || operand.diverges || input.diagnostics == nil || input.diagnostics.message_count != before {
-		return retained_uncovered_node(nested, report)
-	}
-	count, count_error := tuple_count(data.artifact, operand.type)
-	if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-	if count_error != .None {return count_error}
-	if count != len(bindings) {return retained_uncovered_node(input, report)}
-	for &binding, index in bindings {
-		element, element_error := tuple_element(data.artifact, operand.type, index)
-		if element_error != .None {return element_error}
-		basic, basic_error := retained_underlying_basic(data.artifact, element)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-		if basic_error != .None {return basic_error}
-		if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
-		binding.type = element
+	nested.expected_type = 0
+	if after == 0 {
+		nested.node = expression
+		before := input.diagnostics.message_count
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if operand.mode != .Value || operand.diverges || input.diagnostics.message_count != before {
+			return retained_uncovered_node(nested, report)
+		}
+		count, count_error := tuple_count(data.artifact, operand.type)
+		if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if count_error != .None {return count_error}
+		if count != len(bindings) {return retained_uncovered_node(input, report)}
+		for &binding, index in bindings {
+			element, element_error := tuple_element(data.artifact, operand.type, index)
+			if element_error != .None {return element_error}
+			basic, basic_error := retained_underlying_basic(data.artifact, element)
+			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+			if basic_error != .None {return basic_error}
+			if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+			binding.type = element
+		}
+	} else {
+		operands := make([dynamic]Retained_Operand, 0, 0, input.scratch)
+		defer delete(operands)
+		nodes := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
+		defer delete(nodes)
+		for expression != 0 {
+			if len(operands) >= len(bindings) {return retained_uncovered_node(input, report)}
+			nested.node = expression
+			before := input.diagnostics.message_count
+			operand, check_error := check_retained_expression(nested, report)
+			if check_error != .None {return check_error}
+			if operand.diverges || input.diagnostics.message_count != before {
+				return retained_uncovered_node(nested, report)
+			}
+			if append(&operands, operand) != 1 || append(&nodes, expression) != 1 {return .Allocation_Failed}
+			expression, expression_error = syntax.next_sibling(input.tree, expression)
+			if expression_error != .None {return .Invalid_Value}
+		}
+		if len(operands) != len(bindings) {return retained_uncovered_node(input, report)}
+		for &binding, index in bindings {
+			nested.node = nodes[index]
+			before := input.diagnostics.message_count
+			assigned, assignment_error := retained_check_assignment(nested, operands[index], 0, "variable declaration", false, report)
+			if assignment_error != .None {return assignment_error}
+			if assigned.mode == .Invalid || input.diagnostics.message_count != before {
+				return retained_uncovered_node(nested, report)
+			}
+			basic, basic_error := retained_underlying_basic(data.artifact, assigned.type)
+			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+			if basic_error != .None {return basic_error}
+			if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+			binding.type = assigned.type
+		}
 	}
 	for binding in bindings {
 		if binding.name == "_" {continue}

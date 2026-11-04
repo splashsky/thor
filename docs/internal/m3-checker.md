@@ -1738,7 +1738,8 @@ inheriting the use site's scope flags.
 ## Statement checkpoint
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
-elements. Arity, duplicate names, all-blank declarations, named-result and
+elements, or initialize from equal-length lists of checked scalar basics.
+Arity, duplicate names, all-blank declarations, named-result and
 `using` collisions, and unproven local-use conditions remain uncovered.
 `m3stmt_tuple_local` passes the reference; the production candidate does not yet
 use this retained body path.

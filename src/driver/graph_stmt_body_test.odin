@@ -219,6 +219,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, count: int, error: semantic.Error}{
 		{"package p\nmain :: proc() {}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, b := 1, 2; _, _ = a, b}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, _ := 1, 2; _ = a}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, b := 1, 2; c, _ := a, b; _, _, _ = a, b, c}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, a := 1, 2; _ = a}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#unroll for i in 0..<3 {_ = i}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll(2) for v, i in ((-2)..=(2)) {_, _ = (v), (i)}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll for in 0..<4 {}}\n", "", 0, .None},
