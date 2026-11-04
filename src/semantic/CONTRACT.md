@@ -661,6 +661,8 @@ powers of two report the reference diagnostic and recover without an alignment
 override. The recovered aggregate is not a proven valid type.
 Proven constant alignment operands of noninteger type or exact value report
 the reference integer diagnostic and likewise recover an unproven aggregate.
+Integer alignment magnitudes of at least 2^28 report the reference oversized
+diagnostic with the full exact decimal value, including beyond signed 64 bits.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

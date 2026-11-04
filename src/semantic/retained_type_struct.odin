@@ -287,19 +287,20 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 		}
 		text := exact.components[0].text
 		raw, number_error := const_to_integer(text, true, 64, input.description, input.scratch)
-		if number_error == .Overflow || number_error == .Invalid_Value {
+		if number_error == .Invalid_Value {
 			return 0, retained_uncovered_node(argument_input, report)
 		}
-		if number_error != .None {return 0, number_error}
+		if number_error != .None && number_error != .Overflow {return 0, number_error}
 		number := i64(raw)
-		if number <= -(1 << 28) || number >= (1 << 28) ||
-		   number > 0 && raw & (raw - 1) == 0 {
+		too_large := number_error == .Overflow || number <= -(1 << 28) || number >= (1 << 28)
+		if !too_large && number > 0 && raw & (raw - 1) == 0 {
 			return 0, retained_uncovered_node(argument_input, report)
 		}
 		if input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
 		part, part_error := syntax.node(input.tree, argument)
 		if part_error != .None {return 0, .Invalid_Value}
-		prefix := "#align must be a power of 2, got "
+		prefix := "#align too large, " if too_large else "#align must be a power of 2, got "
+		code := "SEM075" if too_large else "SEM073"
 		if len(text) > max(int) - len(prefix) {return 0, .Too_Large}
 		message := make([]u8, len(prefix) + len(text), input.scratch)
 		if message == nil {return 0, .Allocation_Failed}
@@ -307,7 +308,7 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 		at := copy(message, prefix)
 		at += copy(message[at:], text)
 		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM073", severity = .Error, primary = part.span, message = string(message[:at]),
+			code = code, severity = .Error, primary = part.span, message = string(message[:at]),
 		})
 		if record_error != .None {return 0, record_error}
 		return 0, .None

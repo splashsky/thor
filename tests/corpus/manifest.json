@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_aggregate_align_too_large",
+      "category": "type_rejection",
+      "path": "cases/m3_aggregate_align_too_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#align too large, 268435456"
+    },
+    {
+      "id": "m3_union_align_huge_negative",
+      "category": "type_rejection",
+      "path": "cases/m3_union_align_huge_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#align too large, -18446744073709551616"
+    },
+    {
       "id": "m3_aggregate_align_boolean",
       "category": "type_rejection",
       "path": "cases/m3_aggregate_align_boolean",
