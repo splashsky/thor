@@ -1338,8 +1338,8 @@ the same as for constants. The checked alias retains the underlying type
 identity and is marked as an alias for type-name rendering. A type-syntax
 identifier can resolve an unresolved registered declaration on demand; only a
 resolved type operand is usable outside type construction. While constructing
-types, an indirect declaration path may use an in-progress named struct's or
-named procedure type's
+types, an indirect declaration path may use an in-progress named struct's,
+union's or procedure type's
 reserved identity, including through other declarations. A constructed
 declaration depending on an incomplete identity is not bound as a type name or
 returned to ordinary callers until its complete type graph is proven. Such
@@ -1353,9 +1353,10 @@ resolving the constructor marks its declaration failed without publishing
 the recovered type as a valid declaration. A named struct can refer to its
 own reserved identity through a pointer, multi-pointer, slice, dynamic array,
 procedure signature or map value. The same indirect constructors can connect
-mutually recursive named structs and procedure types across declarations,
+mutually recursive named structs, unions and procedure types across declarations,
 including paths with inline struct or fixed-array edges. Named procedure types
-may also refer to themselves in their own signatures. Reservations are used only for construction
+may also refer to themselves in their own signatures. Unions may refer to
+themselves through an indirect variant. Reservations are used only for construction
 until the complete graph is proven. Represented inline struct and fixed-array self-cycles
 are diagnosed as described above; other recursive type references remain
 uncovered. Type resolution does not establish
