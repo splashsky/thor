@@ -133,6 +133,13 @@ Selecting an unrepresented member remains uncovered, never a proven absence.
 The scope cannot satisfy the full semantic package-completeness proof.
 The test probe can receive explicit selected-reference atomic-enum evidence;
 without it the intrinsic package does not claim that nominal enum is present.
+The opt-in development test also builds owned retained trees in dependency/file
+order and calls `semantic.retained_check_program` with the selected graph's
+snapshots, literal readers, target and options. Its optional binary output
+contains the program result or an explicit graph-finding/tool-failure status;
+it never converts either into a successful compilation or invokes a compiler.
+It borrows the graph while checking, destroys its trees before returning, and
+writes only to the caller-specified development output path.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding

@@ -7,6 +7,7 @@ import "../source"
 import "../syntax"
 import "../target"
 import "core:mem"
+import "core:os"
 import "core:testing"
 
 @(private="package")
@@ -227,6 +228,75 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 		}
 	}
 	return .None
+}
+
+@(private="package", require_results)
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator) -> (semantic.Retained_Program_Result, semantic.Error) {
+	order := make([]int, graph.package_count, allocator)
+	files := make([]semantic.Retained_Program_File, graph.file_count, allocator)
+	defer {
+		for file in files {
+			if file.tree != nil {
+				tree := file.tree
+				syntax.destroy_tree(&tree)
+			}
+		}
+		if order != nil {delete(order, allocator)}
+		if files != nil {delete(files, allocator)}
+	}
+	if len(order) != graph.package_count || len(files) != graph.file_count {return {}, .Allocation_Failed}
+	if error := graph_retained_package_order(graph, order, allocator); error != .None {return {}, error}
+	count := 0
+	for package_index in order {
+		for file_index := graph.file_count - 1; file_index >= 0; file_index -= 1 {
+			file := &graph.files[file_index]
+			if file.package_index != package_index || file.unit.excluded {continue}
+			unit := &file.unit
+			if unit.front_parsed == nil || !unit.complete || unit.has_errors {return {}, .Invalid_Value}
+			nodes := (^Parsed_Unit_Data)(unit.front_parsed).file_nodes
+			tree, error := syntax.create_tree(unit.snapshot, unit.front_input[:unit.front_input_count], nodes, allocator)
+			if error == .Allocation_Failed {return {}, .Allocation_Failed}
+			if error == .Too_Large {return {}, .Too_Large}
+			if error != .None {return {}, .Invalid_Value}
+			files[count] = {
+				package_index = package_index, snapshot = unit.snapshot, tree = tree,
+				declaration_capacity = len(nodes),
+				number_reader = {user_data = unit, decode = graph_decode_number_literal},
+				text_reader = {user_data = unit, decode = graph_decode_text_literal},
+			}
+			count += 1
+		}
+	}
+	return semantic.retained_check_program({
+		package_count = graph.package_count, files = files[:count], description = description,
+		options = graph.options, scratch = allocator,
+	})
+}
+
+@(private="package", require_results)
+graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status: u8, result: semantic.Retained_Program_Result) -> bool {
+	name := ""
+	if result.first.file != 0 {
+		index := int(result.first.file) - 1
+		if index < 0 || index >= graph.file_count {return false}
+		view, error := source.view(graph.files[index].unit.snapshot)
+		if error != .None {return false}
+		name = view.name
+	}
+	bytes := make([]u8, 24 + len(name), context.allocator)
+	if len(bytes) != 24 + len(name) {return false}
+	defer delete(bytes)
+	bytes[0], bytes[1] = status, u8(result.stage)
+	kind := u16(result.first_kind)
+	bytes[2], bytes[3] = u8(kind & 255), u8(kind >> 8)
+	for i in 0..<8 {
+		bytes[4 + i] = u8((result.first.start >> uint(i * 8)) & 255)
+		bytes[12 + i] = u8((result.first.end >> uint(i * 8)) & 255)
+	}
+	file := u32(result.first.file)
+	for i in 0..<4 {bytes[20 + i] = u8((file >> uint(i * 8)) & 255)}
+	copy(bytes[24:], transmute([]u8)name)
+	return os.write_entire_file(path, bytes) == nil
 }
 
 @(private="package", require_results)
@@ -1351,13 +1421,14 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
 		suffix_size, suffix_error := environment.read("THOR_M3_SUFFIX", suffix_storage[:])
 		os_size, os_error := environment.read("THOR_M3_OS", os_storage[:])
 		arch_size, arch_error := environment.read("THOR_M3_ARCH", arch_storage[:])
+		output_size, output_error := environment.read("THOR_M3_OUTPUT", output_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
@@ -1370,7 +1441,25 @@ when #config(THOR_M3_COVERAGE, false) {
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, string(root_storage[:root_size]), string(input_storage[:input_size]), nil)
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}
+		if output_error == .None && output_size > 0 {
+			output := string(output_storage[:output_size])
+			if graph.tool_failure {
+				testing.expect(t, graph_retained_write_result(output, &graph, 2, {}))
+				return
+			}
+			if graph.finding_count != 0 {
+				first := graph.findings[0].message.primary
+				testing.expect(t, graph_retained_write_result(output, &graph, 1, {first = first, first_kind = .Invalid}))
+				return
+			}
+			result, error := graph_retained_program(&graph, description, context.allocator)
+			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
+			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
+			return
+		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator)
+		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
 			if file.unit.excluded || file.unit.front_parsed == nil {continue}

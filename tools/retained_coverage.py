@@ -1,0 +1,182 @@
+"""Run the opt-in retained-program probe over a corpus case list."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+
+from common import ROOT, ToolError, capture, command, digest, executable, load_config, reference_executable, stream, write_json
+from corpus import fingerprint, load_cases, normalized, read_case_list
+
+
+HEADER = struct.Struct("<BBHQQI")
+NEUTRAL_FLAGS = {"-json-errors", "-thread-count:1"}
+
+
+def syntax_kinds() -> list[str]:
+    text = (ROOT / "src" / "syntax" / "contracts.odin").read_text(encoding="utf-8")
+    match = re.search(r"(?m)^Kind :: enum \{\s*(.*?)^\}", text, re.S)
+    if not match:
+        raise ToolError("Cannot read the syntax kind vocabulary.")
+    names = [name.strip() for name in match.group(1).split(",") if name.strip()]
+    if not names or any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in names):
+        raise ToolError("The syntax kind vocabulary has an unexpected format.")
+    return names
+
+
+def decode_result(data: bytes, kinds: list[str]) -> dict:
+    if len(data) < HEADER.size:
+        raise ToolError("The retained probe returned a truncated record.")
+    status, stage, kind, start, end, file_id = HEADER.unpack_from(data)
+    if status == 3:
+        payload = data[HEADER.size:]
+        if len(payload) < 8:
+            raise ToolError("The retained probe returned truncated checked diagnostics.")
+        exit_code, stdout_len = struct.unpack_from("<iI", payload)
+        if stdout_len > len(payload) - 8:
+            raise ToolError("The retained probe returned an invalid stdout length.")
+        return {"status": "covered", "exit_code": exit_code,
+                "stdout": payload[8:8 + stdout_len], "stderr": payload[8 + stdout_len:]}
+    if status not in (0, 1, 2) or kind >= len(kinds) or end < start:
+        raise ToolError("The retained probe returned an invalid record.")
+    try:
+        path = data[HEADER.size:].decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ToolError("The retained probe returned a non-UTF-8 source path.") from error
+    if bool(file_id) != bool(path):
+        raise ToolError("The retained probe returned inconsistent source identity.")
+    construct = kinds[kind] if status == 0 else ("Graph_Diagnostic" if status == 1 else "Graph_Failure")
+    return {"status": "uncovered", "construct": construct, "stage": stage,
+            "source": path or None, "file": file_id, "start": start, "end": end,
+            "tool_failure": status == 2}
+
+
+def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: Path) -> list[str]:
+    if reference["error"] or reference["exit_code"] not in (0, 1):
+        raise ToolError(f"Reference compilation failed to complete: {reference['error'] or reference['exit_code']}")
+    failures = []
+    if candidate["exit_code"] != reference["exit_code"]:
+        failures.append("exit status differs")
+    for channel in ("stdout", "stderr"):
+        roots = [(source, b"<source>"), (output, b"<output>")]
+        if normalized(candidate[channel], roots) != normalized(stream(reference, channel), roots):
+            failures.append(f"{channel} differs")
+    return failures
+
+
+def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
+             config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
+    record = {"id": case["id"]}
+    unsupported = [flag for flag in case["flags"] if flag not in NEUTRAL_FLAGS]
+    if unsupported:
+        return {**record, "status": "uncovered", "construct": "Checking_Options",
+                "flags": unsupported, "source": None, "tool_failure": False}
+    source = ROOT / "tests" / "corpus" / case["path"]
+    library = source / case["library_root"] if "library_root" in case else root
+    binary = output / "records" / f"{case['id']}.bin"
+    binary.unlink(missing_ok=True)
+    env = os.environ.copy()
+    env.update(config["environment"])
+    env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
+               THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
+               THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary))
+    try:
+        completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
+                                   timeout=config["timeouts"]["compile_seconds"], check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                "tool_failure": True, "detail": str(error)}
+    if completed.returncode != 0 or not binary.is_file():
+        return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                "tool_failure": True, "detail": completed.stderr.decode("utf-8", errors="replace")}
+    try:
+        result = decode_result(binary.read_bytes(), kinds)
+    except ToolError as error:
+        return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                "tool_failure": True, "detail": str(error)}
+    if result["status"] != "covered":
+        return {**record, **result}
+    kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
+    artifact = output / "records" / f"{case['id']}.exe"
+    args = [str(reference)] + command(config["reference"][kind], source=source,
+                                      output=artifact, flags=case["flags"])
+    if "library_root" in case:
+        env["ODIN_ROOT"] = str(library)
+    actual = capture(args, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])
+    write_json(output / "records" / f"{case['id']}-reference.json", actual)
+    try:
+        failures = compare_diagnostics(result, actual, source, output)
+    except ToolError as error:
+        return {**record, "status": "uncovered", "construct": "Reference_Failure",
+                "tool_failure": True, "detail": str(error)}
+    return {**record, "status": "covered_mismatch" if failures else "covered_match", "differences": failures}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--probe", required=True, type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--library-root", required=True, type=Path)
+    parser.add_argument("--target-os", required=True)
+    parser.add_argument("--target-arch", required=True)
+    parser.add_argument("--case-list", type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args()
+    if args.jobs < 1 or args.jobs > 4:
+        raise ToolError("Use between one and four coverage jobs.")
+    output = args.output.resolve()
+    if not output.is_relative_to((ROOT / "build").resolve()):
+        raise ToolError("Coverage output must be inside build.")
+    config = load_config()
+    cases = load_cases(ROOT / "tests" / "corpus" / "manifest.json", config["source_suffix"])
+    if args.case_list:
+        names, _ = read_case_list(args.case_list)
+        selected = set(names)
+        unknown = selected - {case["id"] for case in cases}
+        if unknown:
+            raise ToolError(f"Unknown corpus cases: {', '.join(sorted(unknown))}.")
+        cases = [case for case in cases if case["id"] in selected]
+    probe = executable(args.probe)
+    reference = reference_executable(config, args.reference)
+    kinds = syntax_kinds()
+    (output / "records").mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, **config["environment"]}
+    report = {"manifest_sha256": digest(ROOT / "tests" / "corpus" / "manifest.json"),
+              "probe_sha256": digest(probe), "reference": fingerprint(reference, config["reference"], config, env),
+              "target": {"os": args.target_os, "arch": args.target_arch}, "cases": []}
+    write_json(output / "report.json", report)
+    def run(case: dict) -> dict:
+        return evaluate(case, probe=probe, reference=reference, root=args.library_root.resolve(),
+                        output=output, config=config, kinds=kinds,
+                        target_os=args.target_os, target_arch=args.target_arch)
+    with (output / "cases.jsonl").open("w", encoding="utf-8", newline="\n") as evidence:
+        with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+            for record in executor.map(run, cases):
+                report["cases"].append(record)
+                evidence.write(json.dumps(record, ensure_ascii=False) + "\n")
+                evidence.flush()
+                print(f"{record['id']}: {record['status']} {record.get('construct', '')}", flush=True)
+    report["summary"] = dict(Counter(record["status"] for record in report["cases"]))
+    report["uncovered_constructs"] = dict(Counter(record["construct"] for record in report["cases"]
+                                                  if record["status"] == "uncovered").most_common())
+    report["tool_failures"] = sum(bool(record.get("tool_failure")) for record in report["cases"])
+    write_json(output / "report.json", report)
+    print(json.dumps({key: report[key] for key in ("summary", "uncovered_constructs", "tool_failures")}, indent=2))
+    return 0 if report["tool_failures"] == 0 else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ToolError, ValueError) as error:
+        print(f"retained coverage: {error}", file=sys.stderr)
+        sys.exit(1)
