@@ -35,6 +35,7 @@ Retained_Checker_Data :: struct {
 	procedure_bodies: [dynamic]Retained_Procedure_Body_Scope,
 	nested_procedures: [dynamic]Retained_Nested_Procedure,
 	active_declaration: int,
+	conditional_epoch: u64,
 	used_definitions: [dynamic]int,
 	resolved_entities: [dynamic]Retained_Resolved_Entity,
 }

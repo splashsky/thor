@@ -579,7 +579,7 @@ failed the comparison; raw evidence is
 
 Global `when` evaluation now checks expressions normally and guards actual
 lookups against shadowing declarations in all attested selected package
-sources. Only universe entities can currently satisfy this guard; it does not
+sources. Initially only universe entities satisfied this guard; it does not
 establish general package/file or lexical scope completeness. Config keys are
 data rather than lookups, and bare and parenthesized forms share the same
 checking path. Reference cases `m3decl_when_universe_binding` and
@@ -599,6 +599,17 @@ unknown mode installs no binding. Reference cases `m3decl_bedrock_default`
 and `m3decl_bedrock_flag`, focused tests and `tools\check.py` passed. A
 distinct old-driver candidate failed both comparisons; raw evidence is
 `artifacts\corpus\20261104T061929Z-f23e6a80`.
+
+The conditional lookup guard also accepts registered unconditional constants
+when their transitive lookups satisfy the same source evidence. Each condition
+has its own cache epoch; previously resolved declarations fail closed instead
+of supplying unauthenticated dependencies. Bare and parenthesized forms share
+the rule. Reference case `m3decl_when_package_constants`, focused retained
+tests and `tools\check.py` passed. The old-driver candidate failed comparison,
+recorded in `artifacts\corpus\20261104T063139Z-b0cd8192`. Runtime proceeds
+past `ODIN_CODEPAGE_MAGIC` and next stops at the missing universe entity
+`ODIN_DEFAULT_TO_NIL_ALLOCATOR`; fmt and demo still stop at the foreign-block
+`when`. Streams are under `build\m3-decl-constant-*.stderr`.
 
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.

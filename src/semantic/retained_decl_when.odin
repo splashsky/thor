@@ -25,8 +25,9 @@ retained_when_namespace_item :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (
 }
 
 @(private="package", require_results)
-retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -> (bool, Error) {
+retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -> (bool, Error) {
 	if !input.conditional_sources_complete {return false, .None}
+	if input.conditional_epoch == 0 {return false, .None}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return false, artifact_error}
@@ -39,9 +40,23 @@ retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -
 	symbol, lookup_error := lookup_name(checker.artifact, input.scope, name)
 	if lookup_error == .Unresolved {return false, .None}
 	if lookup_error != .None {return false, lookup_error}
+	is_universe := true
+	declaration := Retained_Declaration{}
 	if _, universe_error := retained_universe_operand(input.checker, symbol); universe_error != .None {
-		if universe_error == .Unresolved {return false, .None}
-		return false, universe_error
+		if universe_error != .Unresolved {return false, universe_error}
+		is_universe = false
+		binding := artifact.symbols[int(symbol) - 1]
+		if binding.kind != .Constant || (binding.scope != pkg && binding.scope != input.scope) {return false, .None}
+		found := false
+		for entry in checker.declarations {
+			if entry.collected.symbol != symbol {continue}
+			if found || entry.variable || entry.declaring_scope != entry.file_scope {return false, .None}
+			declaration, found = entry, true
+		}
+		if !found || declaration.state == .Failed || declaration.state == .Resolving ||
+		   (declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch) {
+			return false, .None
+		}
 	}
 	for edge in artifact.usings {
 		if edge.scope == pkg || edge.scope == input.scope {return false, .None}
@@ -52,6 +67,7 @@ retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -
 	state := Retained_Package_Binding_Check{input, artifact, pkg, seen}
 	current_seen := false
 	file_count := 0
+	matched_declaration := false
 	for file, index in input.declaration_files {
 		if file.scope == 0 || u64(file.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
 		file_scope := artifact.scopes[int(file.scope) - 1]
@@ -140,7 +156,21 @@ retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -
 							if node.kind == .Value_Declaration && item.kind == .Operator {return false, .None}
 							if item.kind == .Name {
 								if item.span.end < item.span.start || item.span.end > u64(len(view.text)) {return false, .Invalid_Value}
-								if view.text[int(item.span.start):int(item.span.end)] == name {return false, .None}
+								if view.text[int(item.span.start):int(item.span.end)] == name {
+									if is_universe || file.file != declaration.collected.file ||
+									   id != declaration.collected.declaration ||
+									   item.span != artifact.symbols[int(symbol) - 1].span || matched_declaration {
+										return false, .None
+									}
+									ancestor := node.parent
+									for ancestor != 0 {
+										parent, parent_error := syntax.node(file.tree, ancestor)
+										if parent_error != .None {return false, .Invalid_Value}
+										if parent.kind == .When_Statement {return false, .None}
+										ancestor = parent.parent
+									}
+									matched_declaration = true
+								}
 							}
 							if item.kind == .Name_List {
 								member, member_error := syntax.first_child(file.tree, part)
@@ -183,7 +213,7 @@ retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -
 			}
 		}
 	}
-	if !current_seen || file_count == 0 {return false, .None}
+	if !current_seen || file_count == 0 || (!is_universe && !matched_declaration) {return false, .None}
 	actual_files := 0
 	for entry in artifact.scopes {
 		if entry.kind == .File && entry.parent == pkg {actual_files += 1}
@@ -194,7 +224,7 @@ retained_when_universe_name :: proc(input: Retained_Check_Input, name: string) -
 @(private="package", require_results)
 retained_when_guard_lookup :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> Error {
 	if !input.conditional_lookup_guard {return .None}
-	proven, error := retained_when_universe_name(input, name)
+	proven, error := retained_when_lookup_proven(input, name)
 	if error != .None {return error}
 	if !proven {return retained_uncovered_node(input, report)}
 	return .None
@@ -253,6 +283,10 @@ retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	condition_input := input
 	condition_input.node, condition_input.expected_type = expression, 0
 	condition_input.conditional_lookup_guard = true
+	checker := (^Retained_Checker_Data)(input.checker)
+	if checker.conditional_epoch == max(u64) {return 0, .Too_Large}
+	checker.conditional_epoch += 1
+	condition_input.conditional_epoch = checker.conditional_epoch
 	operand, check_error := check_retained_expression(condition_input, report)
 	if check_error != .None {return 0, check_error}
 	if operand.mode != .Constant {return 0, retained_uncovered_node(input, report)}

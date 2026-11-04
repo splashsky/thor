@@ -225,6 +225,14 @@
       "flags": ["-target:windows_amd64", "-thread-count:1"]
     },
     {
+      "id": "m3decl_when_package_constants",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_package_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:windows_amd64", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_attributed_empty",
       "category": "checker_declarations",
       "path": "cases/m3decl_foreign_attributed_empty",

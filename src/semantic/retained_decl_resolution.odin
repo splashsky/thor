@@ -34,6 +34,7 @@ Retained_Declaration :: struct {
 	typed: bool,
 	attribute_errors: bool,
 	variable: bool,
+	conditional_epoch: u64,
 }
 
 @(require_results)
@@ -378,5 +379,8 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	operand.symbol = symbol
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Resolved
+	if input.conditional_lookup_guard {
+		data.declarations[index].conditional_epoch = input.conditional_epoch
+	}
 	return operand, .None
 }

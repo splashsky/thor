@@ -47,6 +47,7 @@ Retained_Check_Input :: struct {
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	conditional_sources_complete: bool,
 	conditional_lookup_guard: bool,
+	conditional_epoch: u64,
 }
 
 Builtin_Uncovered :: struct {

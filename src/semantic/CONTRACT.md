@@ -425,13 +425,17 @@ Declaration cycles involving attributes are also uncovered for that reason.
 `retained_collect_when` checks one file-scope `when` node by checking its
 condition as a constant boolean without a contextual type. Its condition
 evaluation enables `Retained_Check_Input.conditional_lookup_guard`; callers
-otherwise leave this implementation field false. The guard applies at actual
+otherwise leave this implementation field false and `conditional_epoch` zero.
+The guard applies at actual
 identifier, selector-base and type-name lookups, not to the written shape of
 an expression; directive keys that are data are not lookups. Each guarded lookup
-currently succeeds only for an unshadowed universe entity, with evidence that
-no source declaration, implicit foreign binding, unbound file import or
-namespace `using` can shadow it. Other bindings and insufficient evidence are
-uncovered. It does not diagnose an absent name or prove a complete scope.
+currently succeeds for an unshadowed universe entity or an unconditionally
+collected, registered constant whose initializer's actual lookups also pass the
+guard. Every relevant source is scanned for possible shadowing. A constant
+cached outside the current condition evaluation is uncovered rather than trusted;
+this avoids reusing unchecked or stale dependency evidence. Other bindings and
+insufficient evidence are uncovered. It does not diagnose an absent name or prove
+a complete scope.
 
 To establish this evidence the caller sets
 `Retained_Check_Input.conditional_sources_complete` only after loading the
