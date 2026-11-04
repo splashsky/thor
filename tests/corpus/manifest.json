@@ -300,6 +300,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3_record_type_arguments",
+      "category": "type_rejection",
+      "path": "cases/m3_record_type_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a type for the argument 'A', got true"
+    },
+    {
+      "id": "m3_record_type_arguments_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_record_type_arguments_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a type for the argument 'B', got (1)"
+    },
+    {
       "id": "m3_named_cast",
       "category": "type_rejection",
       "path": "cases/m3_named_cast",

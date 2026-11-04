@@ -156,6 +156,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	   message.code != "SEM062" && message.code != "SEM063" &&
 	   message.code != "SEM_NAMED_ASSIGNMENT" &&
 	   message.code != "SEM_SCALAR_CAST" &&
+	   message.code != "SEM_RECORD_ARGUMENT" &&
 	   message.code != "SEM_SINGLE_ENUM_SWITCH" {
 		if unix_positions {return .Invalid_Message}
 		snapshots := [1]source.Snapshot{snapshot}
@@ -181,7 +182,8 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	write_text(writer, ": " if unix_positions else ") ")
 	if message.code == "SEM060" || message.code == "SEM061" ||
 	   message.code == "SEM062" || message.code == "SEM063" ||
-	   message.code == "SEM_NAMED_ASSIGNMENT" || message.code == "SEM_SCALAR_CAST" {
+	   message.code == "SEM_NAMED_ASSIGNMENT" || message.code == "SEM_SCALAR_CAST" ||
+	   message.code == "SEM_RECORD_ARGUMENT" {
 		switch message.severity {
 		case .Error: write_text(writer, "Error: ")
 		case .Warning: write_text(writer, "Warning: ")

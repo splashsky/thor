@@ -5929,8 +5929,12 @@ remain uncovered. A floating argument whose implicit conversion changes its
 exact value remains uncovered rather than conflating distinct instances.
 If positional arity differs, `SEM062` reports the reference
 count diagnostic only when every supplied argument checks without a finding;
-other argument errors and unsupported named forms remain uncovered. The call
-checks each concrete instance. Callee
+other argument errors and unsupported named forms remain uncovered. For matching
+arity, all supplied expressions are checked before parameter compatibility.
+Values passed for type parameters produce `SEM_RECORD_ARGUMENT` at each
+argument when its reference spelling is supported; checking continues through
+the other parameters and the call returns an invalid operand. Other unproven
+argument mismatches remain uncovered. The call checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,

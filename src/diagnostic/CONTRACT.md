@@ -98,6 +98,8 @@ message only, without an excerpt or severity prefix, in either semantic mode.
 including any assignment suggestion in its notes.
 `SEM_SCALAR_CAST` likewise uses reference presentation for incompatible scalar
 cast findings.
+`SEM_RECORD_ARGUMENT` uses reference presentation for invalid polymorphic
+record arguments.
 A single-space `SEM060` note represents the
 reference's blank separator: reference text renders a blank line and reference
 JSON renders an empty string.

@@ -129,9 +129,39 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		if argument == 0 {return {}, true, retained_uncovered_node(input, report)}
 		argument_input := input
 		argument_input.node, argument_input.expected_type = argument, parameter.type
+		args[i], error = check_retained_expression(argument_input, report)
+		if error != .None {return {}, true, error}
+		argument, argument_error = syntax.next_sibling(input.tree, argument)
+		if argument_error != .None {return {}, true, .Invalid_Value}
+	}
+	if argument != 0 {return {}, true, retained_uncovered_node(input, report)}
+	argument, argument_error = syntax.first_child(input.tree, args_id)
+	if argument_error != .None {return {}, true, .Invalid_Value}
+	invalid_arguments := false
+	for parameter, i in record.parameters {
+		argument_input := input
+		argument_input.node, argument_input.expected_type = argument, parameter.type
+		operand := args[i]
+		if operand.mode == .Invalid {
+			invalid_arguments = true
+			argument, argument_error = syntax.next_sibling(input.tree, argument)
+			if argument_error != .None {return {}, true, .Invalid_Value}
+			continue
+		}
 		if parameter.type == 0 {
-			argument_type, type_error := retained_resolve_type(argument_input, report)
-			if type_error != .None {return {}, true, type_error}
+			if operand.mode != .Type {
+				if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
+					return {}, true, retained_uncovered_node(argument_input, report)
+				}
+				if finding_error := retained_generic_record_type_argument_error(argument_input, parameter.name, report); finding_error != .None {
+					return {}, true, finding_error
+				}
+				invalid_arguments = true
+				argument, argument_error = syntax.next_sibling(input.tree, argument)
+				if argument_error != .None {return {}, true, .Invalid_Value}
+				continue
+			}
+			argument_type := operand.type
 			artifact, artifact_error := artifact_data(data.artifact)
 			if artifact_error != .None {return {}, true, artifact_error}
 			path: [65]Type_ID
@@ -142,8 +172,6 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			if !obligations_known {return {}, true, retained_uncovered_node(argument_input, report)}
 			args[i] = {mode = .Type, type = argument_type}
 		} else {
-			operand, operand_error := check_retained_expression(argument_input, report)
-			if operand_error != .None {return {}, true, operand_error}
 			if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 {
 				return {}, true, retained_uncovered_node(argument_input, report)
 			}
@@ -172,6 +200,11 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		if argument_error != .None {return {}, true, .Invalid_Value}
 	}
 	if argument != 0 {return {}, true, retained_uncovered_node(input, report)}
+	if invalid_arguments {
+		call_node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return {}, true, .Invalid_Value}
+		return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+	}
 	instance, created, reserve_error := retained_generic_instance_reserve(input.checker, record.owner, args[:], input.scratch)
 	if reserve_error != .None {return {}, true, reserve_error}
 	if names_error := retained_generic_instance_names(input.checker, instance, record.parameters[:]); names_error != .None {
