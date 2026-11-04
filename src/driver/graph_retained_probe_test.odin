@@ -247,6 +247,13 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		if len(file.unit.imports) > max(int) - import_capacity {return {}, .Too_Large}
 		import_capacity += len(file.unit.imports)
 		if file.unit.excluded {continue}
+		if !file.unit.complete && !file.unit.has_errors {
+			for node in file.unit.outline_copy {
+				if node.kind == .Asm_Group || node.kind == .Asm_Body_Region {
+					return {stage = .Completeness, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+				}
+			}
+		}
 		if file.unit.front_parsed == nil || !file.unit.complete || file.unit.has_errors {return {}, .Invalid_Value}
 		for node in (^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes {
 			if node.kind != .Foreign_Import_Declaration {continue}
@@ -476,6 +483,23 @@ graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
 	graph.findings[0].message.severity = .Error
 	_, rejected := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, rejected, semantic.Error.Invalid_Value)
+}
+
+@(test)
+graph_retained_opaque_assembly_is_uncovered :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-asm", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	testing.expect(t, result.first_kind == .Asm_Group || result.first_kind == .Asm_Body_Region)
+	testing.expect(t, result.first.file != 0)
 }
 
 @(private="package", require_results)
@@ -1183,7 +1207,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
-	   path != "/retained-generic" && path != "/retained-metadata" {
+	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-asm" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1201,6 +1225,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
 	text := ""
 	switch path {
+	case "/retained-asm/a.odin":
+		text = "package p\nx :: asm() {}\n"
+	case "/retained-asm/b.odin":
+		text = "package p\n"
 	case "/retained/a.odin":
 		text = "package p\nwhen 1 == 1 { Selected :: later } else { Ignored :: Missing }\n"
 	case "/retained/b.odin":

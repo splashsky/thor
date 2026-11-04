@@ -2142,6 +2142,19 @@ is in the report. The upstream flag registrations are in `main.cpp` lines
 Targeted run `build\m3compose-option-targets` compared all 45 previous option
 stops: 31 matched and 14 remain uncovered, without probe failures.
 
+The 11 prior probe failures have two causes. Nine assembly fixtures make
+`unit_file` mark the assembly group or body opaque, leaving the unit
+incomplete without a source error; the adapter now reports that retained
+node as uncovered instead of a probe failure. Targeted results are in
+`build\m3compose-asm-targets` (eight `Asm_Body_Region`, one `Asm_Group`).
+The other two, `m3exact_complex_arithmetic` and `m3exact_imaginary`, contain
+reference-accepted `1e+i` (also `j`/`k` in the latter). The number decoder
+marks the magnitude invalid, while `unit_decode_leaf` suppresses the
+imaginary finding but still sets `has_errors`, so there is no retained unit
+and no published graph error. Those two remain probe failures pending a
+reference-backed literal/exact-value correction; they must not be relabeled
+as valid source rejection.
+
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it
 reports 0 covered-match, 0 covered-mismatch and 5,304 uncovered, including

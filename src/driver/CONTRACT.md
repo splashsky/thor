@@ -160,6 +160,10 @@ status and streams with the reference and reports matches or mismatches.
 Warnings alone do not stop the program check. They remain attached to the
 graph while semantic checking proceeds; because semantic results remain
 uncovered, they do not produce a partial checked output.
+When an error-free unit is incomplete because the unit producer retains an
+opaque assembly group or body, the development adapter reports its first
+retained node as uncovered rather than treating it as a probe failure. It
+does not check or authorize that unit.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
