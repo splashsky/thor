@@ -190,7 +190,9 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	info, info_error := type_info(data.artifact, type)
 	if info_error != .None {return {}, info_error}
 	indirect := info.kind == .Pointer
+	array_identity := base.type
 	if indirect {
+		array_identity = info.elem_a
 		type, type_error = retained_underlying_type(data.artifact, info.elem_a)
 		if type_error != .None {return {}, type_error}
 		info, info_error = type_info(data.artifact, type)
@@ -209,7 +211,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if info.kind == .Basic && info.basic.typed == .Any && info.basic.untyped == .Invalid {
 		return retained_any_selector(input, report, node, base, indirect, member_name)
 	}
-	if info.kind == .Array {return retained_array_selector(input, report, node, base, info, indirect, member_name)}
+	if info.kind == .Array {return retained_array_selector(input, report, node, base, array_identity, info, indirect, member_name)}
 	if ((info.kind != .Struct || !info.retained_struct) && info.kind != .Bit_Field) || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}

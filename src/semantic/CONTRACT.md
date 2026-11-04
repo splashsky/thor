@@ -2650,8 +2650,14 @@ within bounds and its element type is proven. Aliases and one pointer layer
 are followed; a pointer yields variable addressing, while a direct array
 preserves value, variable or context addressing. The resulting operand has
 the element type, zero symbol (the component is synthetic), and whole-selector
-provenance. Multicomponent swizzles, larger arrays and missing components remain
-uncovered. This checking result does not itself authorize lowering.
+provenance. Two- through four-component swizzles of fixed arrays require all
+components to use the same coordinate or colour naming family and lie in
+bounds. They return swizzle-value or swizzle-variable mode, with an array of
+the selected length; a matching expected array type takes precedence, then
+the original array identity when lengths match. Context operands, invalid
+swizzles and missing components remain uncovered. Swizzle assignment and
+addressability require separate consumer checks and this result does not
+authorize lowering.
 Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are

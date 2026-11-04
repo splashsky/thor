@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_array_swizzles",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_array_swizzles",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_promoted_missing_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_promoted_missing_selector",
