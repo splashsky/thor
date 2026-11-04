@@ -89,3 +89,9 @@ retained_recursive_struct_multi_pointer :: proc(t: ^testing.T) {
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: [^]Node}\n", .Multi_Pointer, 8)
 	retained_recursive_struct_test(t, "package p\nNode :: (struct{next: ([^](Node))})\n", .Multi_Pointer, 8)
 }
+
+@(test)
+retained_recursive_struct_dynamic_array :: proc(t: ^testing.T) {
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: [dynamic]Node}\n", .Dynamic_Array, 40)
+	retained_recursive_struct_test(t, "package p\nNode :: (struct{next: ([dynamic](Node))})\n", .Dynamic_Array, 40)
+}

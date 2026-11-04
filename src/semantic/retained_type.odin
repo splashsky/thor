@@ -474,13 +474,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							supported_inline := true
 							for frame in frames {
 								if frame.kind == .Pointer_Type || frame.kind == .Multi_Pointer_Type ||
-								   frame.kind == .Slice_Type ||
+								   frame.kind == .Slice_Type || frame.kind == .Dynamic_Array_Type ||
 								   frame.kind == .Map_Type && frame.key != 0 {
 									result = entry.named_struct_owner
 									break
 								}
 								#partial switch frame.kind {
-								case .Dynamic_Array_Type, .Map_Type, .Procedure_Type:
+								case .Map_Type, .Procedure_Type:
 									inline = false
 								case .Struct_Type, .Array_Type:
 								case: supported_inline = false
