@@ -4032,3 +4032,21 @@ the artifact allocator owns recorded keys and types. Allocation failure leaves
 the previously recorded prefix valid. No I/O occurs, cancellation is between
 calls, and results are deterministic for the same ordered inputs and artifact
 state.
+
+The package-private `retained_generic_record_call(input, report, callee_id,
+args_id)` recognizes a direct identifier naming a collected top-level struct
+declaration with one ordinary `typeid` parameter. It reports whether that
+declaration shape was recognized; unrecognized callees continue through the
+ordinary call checker. Recognized declarations must have no attributes,
+constraints, tags or defaults, and each covered field must be a named field of
+the parameter type. The declaration's own file and scope supply its header and
+fields; the call's scope supplies its one type argument. Covered arguments are
+typed scalar types and aliases or completed distinct types based on them.
+Other shapes, recursive or incomplete type arguments, and argument mismatches
+remain uncovered. The operation checks and constructs the fields for each new
+instance, returns the artifact-owned nominal type on success, and reuses an
+equal completed key. In-progress instances never count as completed calls.
+It borrows the syntax trees and snapshots for the call, stores no source
+references in the artifact, and otherwise follows the allocation and failure
+rules of the instance identity seam. It does not resolve a general declaration
+operand, prove a procedure body or enable legacy artifact publication.

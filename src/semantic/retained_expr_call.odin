@@ -45,6 +45,8 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		}
 		return retained_expr_uncovered(input, report)
 	}
+	record, recognized, record_error := retained_generic_record_call(input, report, callee_id, args_id)
+	if record_error != .None || recognized {return record, record_error}
 	callee_input := input
 	callee_input.node = callee_id
 	callee_input.expected_type = 0

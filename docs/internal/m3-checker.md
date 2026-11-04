@@ -1080,6 +1080,13 @@ must establish the actual record declaration, argument bindings, conversions,
 constraints and completed base; the key table alone checks none of them.
 Unsupported exact kinds fail closed.
 
+Direct calls of a collected, unattributed struct with one ordinary `typeid`
+parameter can now instantiate named fields whose type is that parameter for
+typed scalar arguments and their completed aliases or distinct types.
+The call and type paths share the artifact key; unsupported headers, fields,
+argument forms and in-progress recursive calls remain uncovered. This narrow
+path does not establish a general template declaration operand.
+
 The current artifact publication gate rejects retained-only type kinds and
 retained-marked aggregates. A key table containing such an instance therefore
 remains usable only in a writable artifact or fork; successful publication

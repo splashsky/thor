@@ -290,6 +290,23 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return 0, .Invalid_Value}
 		#partial switch node.kind {
+		case .Call_Expression:
+			expression_input := input
+			expression_input.node, expression_input.expected_type = current, 0
+			callee, callee_error := syntax.first_child(input.tree, current)
+			if callee_error != .None || callee == 0 {return 0, .Invalid_Value}
+			arguments, arguments_error := syntax.next_sibling(input.tree, callee)
+			if arguments_error != .None || arguments == 0 {return 0, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, arguments)
+			arguments_node, arguments_node_error := syntax.node(input.tree, arguments)
+			if after_error != .None || after != 0 || arguments_node_error != .None ||
+			   arguments_node.kind != .Argument_List {return 0, .Invalid_Value}
+			value, recognized, expression_error := retained_generic_record_call(expression_input, report, callee, arguments)
+			if expression_error != .None {return 0, expression_error}
+			if !recognized || value.mode != .Type || value.type == 0 {
+				return 0, retained_uncovered_node(expression_input, report)
+			}
+			result = value.type
 		case .Identifier_Expression:
 			if node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
 				return 0, .Invalid_Value

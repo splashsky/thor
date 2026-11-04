@@ -1,0 +1,129 @@
+package semantic
+
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+// Reference: m3generics_record_type_parameter.
+@(test)
+retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
+	for valid_field in ([?]bool{true, false}) {
+		text := "Box::struct(T:typeid){value:T}\nBox(int)" if valid_field else "Box::struct(T:typeid){value:X}\nBox(int)"
+		snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		tokens := [?]syntax.Token{
+			{kind = .Identifier, span = {1, 0, 3}, origin = 0},
+			{kind = .Colon, span = {1, 3, 4}, origin = 1},
+			{kind = .Colon, span = {1, 4, 5}, origin = 2},
+			{kind = .Kw_Struct, span = {1, 5, 11}, origin = 3},
+			{kind = .Open_Paren, span = {1, 11, 12}, origin = 4},
+			{kind = .Identifier, span = {1, 12, 13}, origin = 5},
+			{kind = .Colon, span = {1, 13, 14}, origin = 6},
+			{kind = .Identifier, span = {1, 14, 20}, origin = 7},
+			{kind = .Close_Paren, span = {1, 20, 21}, origin = 8},
+			{kind = .Open_Brace, span = {1, 21, 22}, origin = 9},
+			{kind = .Identifier, span = {1, 22, 27}, origin = 10},
+			{kind = .Colon, span = {1, 27, 28}, origin = 11},
+			{kind = .Identifier, span = {1, 28, 29}, origin = 12},
+			{kind = .Close_Brace, span = {1, 29, 30}, origin = 13},
+			{kind = .Identifier, span = {1, 31, 34}, origin = 14},
+			{kind = .Open_Paren, span = {1, 34, 35}, origin = 15},
+			{kind = .Identifier, span = {1, 35, 38}, origin = 16},
+			{kind = .Close_Paren, span = {1, 38, 39}, origin = 17},
+			{kind = .EOF, span = {1, 39, 39}, origin = 18},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 39}, tokens = {0, 19}},
+			{kind = .Value_Declaration, parent = 1, span = {1, 0, 30}, tokens = {0, 14}},
+			{kind = .Name, parent = 2, span = {1, 0, 3}, tokens = {0, 1}},
+			{kind = .Value_Region, parent = 2, span = {1, 5, 30}, tokens = {3, 14}},
+			{kind = .Expression_List, parent = 4, span = {1, 5, 30}, tokens = {3, 14}},
+			{kind = .Struct_Type, parent = 5, span = {1, 5, 30}, tokens = {3, 14}},
+			{kind = .Operator, parent = 6, span = {1, 5, 11}, tokens = {3, 4}},
+			{kind = .Parameter_List, parent = 6, span = {1, 11, 21}, tokens = {4, 9}},
+			{kind = .Parameter_Declaration, parent = 8, span = {1, 12, 20}, tokens = {5, 8}},
+			{kind = .Name_List, parent = 9, span = {1, 12, 13}, tokens = {5, 6}},
+			{kind = .Name, parent = 10, span = {1, 12, 13}, tokens = {5, 6}},
+			{kind = .Operator, parent = 9, span = {1, 13, 14}, tokens = {6, 7}},
+			{kind = .Identifier_Expression, parent = 9, span = {1, 14, 20}, tokens = {7, 8}},
+			{kind = .Field_List, parent = 6, span = {1, 21, 30}, tokens = {9, 14}},
+			{kind = .Field_Declaration, parent = 14, span = {1, 22, 29}, tokens = {10, 13}},
+			{kind = .Name_List, parent = 15, span = {1, 22, 27}, tokens = {10, 11}},
+			{kind = .Name, parent = 16, span = {1, 22, 27}, tokens = {10, 11}},
+			{kind = .Operator, parent = 15, span = {1, 27, 28}, tokens = {11, 12}},
+			{kind = .Identifier_Expression, parent = 15, span = {1, 28, 29}, tokens = {12, 13}},
+			{kind = .Call_Expression, parent = 1, span = {1, 31, 39}, tokens = {14, 18}},
+			{kind = .Identifier_Expression, parent = 20, span = {1, 31, 34}, tokens = {14, 15}},
+			{kind = .Argument_List, parent = 20, span = {1, 34, 39}, tokens = {15, 18}},
+			{kind = .Identifier_Expression, parent = 22, span = {1, 35, 38}, tokens = {16, 17}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {source.destroy_snapshot(&snapshot); return}
+		artifact, _ := create_artifact(context.allocator)
+		checker, _ := create_retained_checker(artifact, context.allocator)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
+		pkg, _ := artifact_scope(artifact, universe, .Package)
+		file, _ := artifact_scope(artifact, pkg, .File)
+		owner, _ := artifact_symbol(artifact, "Box", pkg, .Constant, 0, false, {1, 0, 3})
+		declaration := Collected_Declaration{owner, 1, 2, 0}
+		testing.expect_value(t, retained_register_declaration(checker, file, declaration), Error.None)
+		files := [?]Retained_Declaration_File{{file = 1, scope = file, snapshot = snapshot, tree = tree}}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = 20, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator, declaration_files = files[:],
+		}
+		report: Uncovered_Report
+		declaration_data := (^Retained_Checker_Data)(checker)
+		declaration_data.declarations[0].state = .Resolving
+		_, active_error := check_retained_expression(input, &report)
+		testing.expect_value(t, active_error, Error.Uncovered_Construct)
+		testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
+		declaration_data.declarations[0].state = .Unresolved
+		value, error := check_retained_expression(input, &report)
+		if valid_field {
+			if testing.expect_value(t, error, Error.None) {
+				testing.expect_value(t, value.mode, Addressing_Mode.Type)
+				repeated, repeat_error := retained_resolve_type(input, &report)
+				testing.expect_value(t, repeat_error, Error.None)
+				testing.expect_value(t, repeated, value.type)
+				data := (^Artifact_Data)(artifact)
+				info := data.types[int(value.type) - 1]
+				testing.expect_value(t, info.kind, Type_Kind.Distinct)
+				base := data.types[int(info.elem_a) - 1]
+				member, member_error := lookup_name(artifact, base.members, "value")
+				testing.expect_value(t, member_error, Error.None)
+				int_symbol, _ := lookup_name(artifact, file, "int")
+				integer, _ := symbol_type(artifact, int_symbol)
+				member_type, _ := symbol_type(artifact, member)
+				equal, equal_error := types_equal(artifact, member_type, integer)
+				testing.expect_value(t, equal_error, Error.None)
+				testing.expect(t, equal)
+				local, _ := artifact_scope(artifact, file, .Block)
+				distinct_type, _ := artifact_distinct(artifact, integer)
+				_, _ = artifact_symbol(artifact, "int", local, .Type_Name, distinct_type, false, {})
+				input.scope = local
+				other, other_error := retained_resolve_type(input, &report)
+				testing.expect_value(t, other_error, Error.None)
+				testing.expect(t, other != value.type)
+				incomplete, _ := artifact_reserve_named(artifact)
+				alias, _ := artifact_alias(artifact, incomplete)
+				inner, _ := artifact_scope(artifact, local, .Block)
+				_, _ = artifact_symbol(artifact, "int", inner, .Type_Name, alias, false, {})
+				input.scope = inner
+				before := len(data.generic_instances)
+				_, incomplete_error := retained_resolve_type(input, &report)
+				testing.expect_value(t, incomplete_error, Error.Uncovered_Construct)
+				testing.expect_value(t, len(data.generic_instances), before)
+			}
+		} else {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
+		}
+		destroy_retained_checker(&checker)
+		destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		source.destroy_snapshot(&snapshot)
+	}
+}
