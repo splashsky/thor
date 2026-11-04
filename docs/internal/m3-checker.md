@@ -249,6 +249,7 @@ do not add evidence logs, counts or per-commit narration.
 - Queue: finish deleting the lexical proof (sequential local insertion) with
   reference cases.
 - Notes:
+  - 2026-11-04: Check addressable dynamic array iteration values.
   - 2026-11-04: Check addressable slice iteration values.
   - 2026-11-04: Check addressable map iteration values.
   - 2026-11-04: Resolve branches through type switches.

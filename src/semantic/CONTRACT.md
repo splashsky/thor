@@ -5343,7 +5343,7 @@ binding reports the reference limit at its name and is not introduced. A
 bit-set type operand fails closed. A value pointer to a supported iterable is
 implicitly dereferenced once before classifying it; another pointer layer
 remains uncovered. Iterator bindings are read-only except a map's second
-binding or a slice's first binding marked `&`, which is mutable. Unrepresented
+binding or a slice or dynamic-array's first binding marked `&`, which is mutable. Unrepresented
 addressable binders fail closed. Bindings apply to block and single-statement
 `do` bodies. An initializer is checked in the loop scope before the iteration
 expression, under the same unverified-local-usage
