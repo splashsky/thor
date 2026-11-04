@@ -32,14 +32,14 @@ retained_dispatched_builtins_have_scope_bindings :: proc(t: ^testing.T) {
 
 // Reference: m3decl_intrinsics_known_names.
 @(test)
-retained_intrinsics_unimplemented_names_fail_closed :: proc(t: ^testing.T) {
+retained_intrinsics_distinct_reserved_ids :: proc(t: ^testing.T) {
 	f: Retained_Builtin_Test
 	if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
 	defer retained_builtin_test_destroy(&f)
 	intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
 	if !testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics), Error.None) {return}
 	first: Builtin_ID
-	for name in ([2]string{"debug_trap", "atomic_add"}) {
+	for name in ([2]string{"debug_trap", "objc_ivar_get"}) {
 		symbol, exported, lookup_error := lookup_package_member(f.artifact, intrinsics, name)
 		if !testing.expect(t, lookup_error == .None && exported) {return}
 		operand, operand_error := retained_intrinsics_operand(f.checker, symbol)
