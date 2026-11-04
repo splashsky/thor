@@ -2612,8 +2612,13 @@ types and operand diagnostics fail closed.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
 target-compatible byte order and preserves their defaulted type. Nonnegative
 scalar constants fold to the reference's double-precision square root while
-preserving their type, including signed zero; negative and NaN constants and
-unrepresented domains fail closed.
+preserving their type, including signed zero. For negative nonzero numbers
+and negative infinity, `Retained_Check_Input.sqrt_negative_nan_bits` is an
+optional binary64 quiet-NaN result whose bits the caller must establish for
+every such input under the selected reference's floating environment. Zero
+means unknown and fails closed; a nonzero non-quiet-NaN encoding is invalid.
+The checker does not infer this compiler-host behavior from the target.
+NaN constants and unrepresented domains fail closed.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.

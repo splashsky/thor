@@ -71,3 +71,37 @@ retained_builtin_sqrt_runtime_float_types :: proc(t: ^testing.T) {
 		retained_builtin_test_destroy(&f)
 	}
 }
+
+// Reference: m3builtin_sqrt_negative and its wrapped variant.
+@(test)
+retained_builtin_sqrt_negative_uses_proven_float_environment :: proc(t: ^testing.T) {
+	for bits in ([?]u64{0xbff0000000000000, 0xfff0000000000000}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		type, _ := retained_typed_basic(f.artifact, .F64)
+		exact, _ := retained_store_exact(data, 0, Exact_Value{
+			kind = .Float, components = {{kind = .Float, float = transmute(f64)bits}, {}, {}, {}},
+		})
+		_, _ = retained_universe_add(data, "x", .Constant, {mode = .Constant, type = type, exact = exact})
+		input := retained_builtin_test_input(&f)
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		_, unknown_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Sqrt), &report)
+		testing.expect_value(t, unknown_error, Error.Uncovered_Construct)
+		input.sqrt_negative_nan_bits = 0xfff8000000000000
+		report = Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Sqrt), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+			testing.expect_value(t, result.type, type)
+			if testing.expect(t, result.exact != 0) {
+				testing.expect_value(t, transmute(u64)data.values[int(result.exact) - 1].value.components[0].float, input.sqrt_negative_nan_bits)
+			}
+		}
+		input.sqrt_negative_nan_bits = 0x7ff0000000000000
+		_, invalid_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Sqrt), &report)
+		testing.expect_value(t, invalid_error, Error.Invalid_Value)
+		retained_builtin_test_destroy(&f)
+	}
+}

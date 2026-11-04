@@ -84,7 +84,17 @@ retained_builtin_sqrt :: proc(input: Retained_Check_Input, id: Builtin_ID, repor
 		number, number_error := exact_scalar_float(exact.components[0], input.scratch)
 		if number_error != .None {return {}, number_error}
 		root, valid := retained_sqrt_positive_float(number)
-		if !valid {return {}, retained_uncovered_builtin(input, id, report)}
+		if !valid {
+			bits := transmute(u64)number
+			if bits >> 63 == 0 || bits & 0x7fffffffffffffff > 0x7ff0000000000000 ||
+			   input.sqrt_negative_nan_bits == 0 {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+			if input.sqrt_negative_nan_bits & 0x7ff8000000000000 != 0x7ff8000000000000 {
+				return {}, .Invalid_Value
+			}
+			root = transmute(f64)input.sqrt_negative_nan_bits
+		}
 		result_exact, exact_error := retained_store_exact(data, 0, Exact_Value{
 			kind = .Float, components = {{kind = .Float, float = root}, {}, {}, {}},
 		})

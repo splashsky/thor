@@ -91,6 +91,7 @@ Retained_Check_Input :: struct {
 	conditional_call_tree: syntax.Tree,
 	conditional_call_root: syntax.Node_ID,
 	polymorphic_bindings: []Retained_Polymorphic_Binding,
+	sqrt_negative_nan_bits: u64,
 }
 
 Builtin_Uncovered :: struct {
