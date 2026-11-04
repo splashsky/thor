@@ -458,7 +458,8 @@ source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
 `retained_initialize_intrinsics` installs the `mem_copy`,
 `mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
-`unaligned_store`, `simd_add`, `has_target_feature`, `overflow_add`,
+`unaligned_store`, `simd_add`, `simd_lanes_ne`, `simd_reduce_or`,
+`simd_bit_xor`, `simd_shl`, `simd_shr`, `has_target_feature`, `overflow_add`,
 `overflow_sub`, `overflow_mul`, `type_is_array`, `type_struct_field_count`,
 `type_map_cell_info`, `type_map_info`, `type_is_internally_pointer_like`,
 `type_is_unsigned`, `type_bit_set_underlying_type`, `type_field_type`,

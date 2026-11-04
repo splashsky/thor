@@ -103,6 +103,11 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Exchange_Explicit,
 	Intrinsic_Atomic_Compare_Exchange_Weak_Explicit,
 	Intrinsic_Atomic_Load,
+	Intrinsic_SIMD_Lanes_Ne,
+	Intrinsic_SIMD_Reduce_Or,
+	Intrinsic_SIMD_Bit_Xor,
+	Intrinsic_SIMD_Shl,
+	Intrinsic_SIMD_Shr,
 }
 
 Retained_Operand :: struct {

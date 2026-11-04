@@ -423,6 +423,8 @@ Other build metadata constants require their own explicit inputs.
 entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
 The current coverage inventory is syntactic, so initialization alone does not
 reduce its uncovered counts.
+The SIMD comparison, reduction, bitwise-XOR and shift entities have distinct
+IDs; their calls remain uncovered until a builtin handler is registered.
 Explicitly named foreign libraries are collected into their declaring file,
 or the package when an `export` attribute is present. Their paths and
 attributes remain uncovered and must not be treated as checked.

@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_simd_intrinsic_bindings",
+      "category": "type_acceptance",
+      "path": "cases/m3decl_simd_intrinsic_bindings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_proc_feature_values",
       "category": "attribute_error",
       "path": "cases/m3decl_proc_feature_values",

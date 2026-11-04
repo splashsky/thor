@@ -28,6 +28,11 @@ retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 	for entry in ([?]struct{name: string, builtin: Builtin_Kind}{
 		{"mem_copy", .Intrinsic_Mem_Copy},
 		{"unaligned_store", .Intrinsic_Unaligned_Store},
+		{"simd_lanes_ne", .Intrinsic_SIMD_Lanes_Ne},
+		{"simd_reduce_or", .Intrinsic_SIMD_Reduce_Or},
+		{"simd_bit_xor", .Intrinsic_SIMD_Bit_Xor},
+		{"simd_shl", .Intrinsic_SIMD_Shl},
+		{"simd_shr", .Intrinsic_SIMD_Shr},
 		{"overflow_add", .Intrinsic_Overflow_Add},
 		{"overflow_sub", .Intrinsic_Overflow_Sub},
 		{"overflow_mul", .Intrinsic_Overflow_Mul},
@@ -48,6 +53,7 @@ retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 		_, non_universe := retained_universe_operand(checker, symbol)
 		testing.expect_value(t, non_universe, Error.Unresolved)
 	}
+
 	_, unqualified := lookup_name(artifact, file, "mem_copy")
 	testing.expect_value(t, unqualified, Error.Unresolved)
 	universe_symbol, _ := lookup_name(artifact, universe, "len")
