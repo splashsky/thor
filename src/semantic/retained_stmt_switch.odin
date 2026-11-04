@@ -229,7 +229,11 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if missing_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 		if missing_error != .None {return missing_error}
 		defer delete(missing)
-		if len(missing) != 0 {return retained_uncovered_node(input, report)}
+		if len(missing) != 0 {
+			if record_error := retained_switch_report_missing_enum(input, report, missing[:]); record_error != .None {
+				return record_error
+			}
+		}
 	}
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
@@ -260,6 +264,53 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
 	return .None
+}
+
+@(private="package")
+retained_switch_report_missing_enum :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, missing: []Symbol_ID) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return artifact_error}
+	statement, statement_error := syntax.node(input.tree, input.node)
+	if statement_error != .None || len(missing) == 0 {return .Invalid_Value}
+	size := len("Unhandled switch case: ") + len("\tSuggestion: Was '#partial switch' wanted?")
+	for symbol in missing {
+		if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+		name := artifact.symbols[int(symbol) - 1]
+		if int(name.name_len) > max(int) - size - 1 {return .Too_Large}
+		size += int(name.name_len) + 1
+	}
+	text := make([]u8, size, input.scratch)
+	if text == nil {return .Allocation_Failed}
+	defer delete(text, input.scratch)
+	if len(missing) == 1 {
+		name := artifact.symbols[int(missing[0]) - 1]
+		at := copy(text, "Unhandled switch case: ")
+		at += copy(text[at:], pool_text(artifact, name.name_off, name.name_len))
+		at += copy(text[at:], "\tSuggestion: Was '#partial switch' wanted?")
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error,
+			primary = {statement.span.file, statement.span.start, statement.span.start},
+			message = string(text[:at]),
+		})
+	}
+	notes := make([]string, len(missing) + 1, input.scratch)
+	if notes == nil {return .Allocation_Failed}
+	defer delete(notes, input.scratch)
+	at := 0
+	for symbol, index in missing {
+		name := artifact.symbols[int(symbol) - 1]
+		start := at
+		at += copy(text[at:], "\t")
+		at += copy(text[at:], pool_text(artifact, name.name_off, name.name_len))
+		notes[index] = string(text[start:at])
+	}
+	notes[len(missing)] = "\tSuggestion: Was '#partial switch' wanted?"
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM021", severity = .Error, primary = statement.span,
+		message = "Unhandled switch cases:", notes = notes,
+	})
 }
 
 @(private="package", require_results)

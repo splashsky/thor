@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_missing_enum_cases",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_missing_enum_cases",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unhandled switch cases:"
+    },
+    {
       "id": "m3stmt_exhaustive_enum",
       "category": "checker_statements",
       "path": "cases/m3stmt_exhaustive_enum",

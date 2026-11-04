@@ -5555,9 +5555,11 @@ fail closed instead of silently accepting them.
 Subsequent defaults diagnose at their `case` token and label the first default.
 Vet/style options and file tags must be known. A `#partial` value switch over
 a complete retained enum checks cases using that enum as their expected type.
-A non-partial enum switch is checked only when every declared enum value is
-covered by a constant case; equal-valued enum names share coverage. Other
-enum switches, type switches, and unsupported control flow remain uncovered.
+A non-partial enum switch checks constant-case coverage, with equal-valued
+enum names sharing coverage. Missing names are reported in declaration order;
+a default or dynamic case does not cover an enum member. A single missing name
+reports at the switch start; multiple names are notes on the switch span.
+Type switches and unsupported control flow remain uncovered.
 Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

@@ -7,13 +7,15 @@ import "core:testing"
 
 @(test)
 retained_enum_switch_uses_complete_enum_cases :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, error: semantic.Error}{
-		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case .A:}}\n", .None},
-		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case:}}\n", .None},
-		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A:}}\n", .Uncovered_Construct},
-		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A, .B:}}\n", .None},
-		{"package p\nE :: enum {A = 1, B = 1, C = 2}\nmain :: proc() {switch x {case .A, .C:}}\n", .None},
-		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case:}}\n", .Uncovered_Construct},
+	for example in ([?]struct {text: string, message: string, notes: [3]string}{
+		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case .A:}}\n", "", {}},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {#partial switch x {case:}}\n", "", {}},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A:}}\n", "Unhandled switch case: B\tSuggestion: Was '#partial switch' wanted?", {}},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case .A, .B:}}\n", "", {}},
+		{"package p\nE :: enum {A = 1, B = 1, C = 2}\nmain :: proc() {switch x {case .A, .C:}}\n", "", {}},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case:}}\n", "Unhandled switch cases:", {"\tA", "\tB", "\tSuggestion: Was '#partial switch' wanted?"}},
+		{"package p\nE :: enum {A, B}\nmain :: proc() {switch x {case x:}}\n", "Unhandled switch cases:", {"\tA", "\tB", "\tSuggestion: Was '#partial switch' wanted?"}},
+		{"package p\nE :: enum {A = 1, B = 1, C = 2}\nmain :: proc() {switch x {case .C:}}\n", "Unhandled switch cases:", {"\tA", "\tB", "\tSuggestion: Was '#partial switch' wanted?"}},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -59,8 +61,26 @@ retained_enum_switch_uses_complete_enum_cases :: proc(t: ^testing.T) {
 		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Variable), semantic.Error.None) {return}
 		input.node = statement
 		got := semantic.check_retained_statement(input, &report)
-		testing.expectf(t, got == example.error, "%q: got %v, wanted %v (first %v at %v)",
-		                example.text, got, example.error, report.first_kind, report.first)
-		testing.expect_value(t, sink.message_count, 0)
+		testing.expectf(t, got == .None, "%q: got %v (first %v at %v)",
+		                example.text, got, report.first_kind, report.first)
+		if example.message == "" {
+			testing.expect_value(t, sink.message_count, 0)
+		} else if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			for node in nodes {
+				if node.kind != .Switch_Statement {continue}
+				expected := node.span
+				if example.notes[0] == "" {expected.end = expected.start}
+				testing.expect_value(t, messages[0].primary, expected)
+				break
+			}
+			if example.notes[0] == "" {
+				testing.expect_value(t, len(messages[0].notes), 0)
+			} else if testing.expect_value(t, len(messages[0].notes), len(example.notes)) {
+				for note, i in example.notes {testing.expect_value(t, messages[0].notes[i], note)}
+			}
+			input.diagnostics = nil
+			testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		}
 	}
 }

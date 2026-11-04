@@ -1990,7 +1990,8 @@ duplicate defaults, directives and enum exhaustiveness remain uncovered where
 their diagnostics or semantics are not proven.
 Partial switches over complete retained enums check their case expressions
 and bodies with the enum as the expected case type. Non-partial enum switches
-also check when constant cases cover every represented value, including aliases.
+report missing represented names in declaration order, while equal-valued
+aliases share constant-case coverage.
 Unlabeled break/continue resolve their nearest checked loop or switch target,
 respect defer boundaries, report invalid targets and unreachable statements,
 and record their targets as transient loop and switch termination evidence.
