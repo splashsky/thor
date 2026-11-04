@@ -95,7 +95,9 @@ retained_builtin_offset_of :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	}
 	if selection_error != .None {return {}, selection_error}
 	defer delete(selection.path, input.scratch)
-	if selection.indirect || selection.offset > u64(max(i64)) {return {}, retained_uncovered_builtin(input, id, report)}
+	if selection.indirect || selection.bit_offset != 0 || selection.offset > u64(max(i64)) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	result, result_error := retained_builtin_integer(input, node, selection.offset)
 	if result_error != .None {return {}, result_error}
 	result.type, result_error = retained_typed_basic(data.artifact, .Uintptr)
@@ -143,7 +145,9 @@ retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Built
 	}
 	if selection_error != .None {return {}, selection_error}
 	defer delete(selection.path, input.scratch)
-	if selection.indirect || selection.offset > u64(max(i64)) {return {}, retained_uncovered_builtin(input, id, report)}
+	if selection.indirect || selection.bit_offset != 0 || selection.offset > u64(max(i64)) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	result, result_error := retained_builtin_integer(input, node, selection.offset)
 	if result_error != .None {return {}, result_error}
 	result.type, result_error = retained_typed_basic(data.artifact, .Uintptr)

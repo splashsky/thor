@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_offset_promoted_bit_field",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_offset_promoted_bit_field",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_offset_string_empty",
       "category": "type_rejection",
       "path": "cases/m3builtin_offset_string_empty",

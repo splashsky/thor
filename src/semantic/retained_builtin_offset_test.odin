@@ -164,6 +164,47 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 								testing.expect_value(t, messages[0].primary, expected)
 							}
 						}
+
+						// Reference: m3builtin_offset_promoted_bit_field.
+						@(test)
+						retained_builtin_offsets_promoted_bit_fields :: proc(t: ^testing.T) {
+							for kind in ([?]Builtin_Kind{.Offset_Of, .Offset_Of_By_String}) {
+								for later in ([?]bool{false, true}) {
+									f: Retained_Builtin_Test
+									if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
+									data := (^Retained_Checker_Data)(f.checker)
+									u8_type, _ := retained_typed_basic(f.artifact, .U8)
+									u16_type, _ := retained_typed_basic(f.artifact, .U16)
+									fields := [?]Retained_Bit_Field{{"y", u8_type, 3, {}}, {"z", u8_type, 5, {}}}
+									if later {fields[0].name, fields[1].name = "z", "y"}
+									bits, bit_error := retained_bit_field_type(f.artifact, u16_type, fields[:], target.windows_amd64())
+									if !testing.expect_value(t, bit_error, Error.None) {retained_builtin_test_destroy(&f); return}
+									outer_scope, _ := artifact_scope(f.artifact, 0, .Block)
+									_, _ = artifact_symbol(f.artifact, "pad", outer_scope, .Variable, u8_type, false, {})
+									carrier, _ := artifact_symbol(f.artifact, "bits", outer_scope, .Variable, bits, false, {})
+									if !testing.expect_value(t, retained_struct_add_using(f.artifact, outer_scope, carrier, {}), Error.None) {
+										retained_builtin_test_destroy(&f)
+										return
+									}
+									outer, _ := retained_struct_type(f.artifact, outer_scope)
+									_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = outer})
+									string_type, _ := retained_untyped_basic(f.artifact, .String)
+									exact, _ := retained_store_exact(data, 0, exact_string("y"))
+									_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+									entries: [1]Builtin_Uncovered
+									report := Uncovered_Report{builtins = entries[:]}
+									result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+									if later {
+										testing.expect_value(t, error, Error.Uncovered_Construct)
+										testing.expect_value(t, report.builtin_total, u64(1))
+									} else if testing.expect_value(t, error, Error.None) {
+										testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+										testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "2")
+									}
+									retained_builtin_test_destroy(&f)
+								}
+							}
+						}
 						retained_builtin_test_destroy(&f)
 					}
 				}

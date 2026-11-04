@@ -477,6 +477,12 @@ and other operand domains remain uncovered.
 `offset_of_by_string` covers direct and non-pointer-promoted ordinary struct
 fields with a non-empty constant string and diagnoses represented nonconstant
 or non-string field arguments; other forms fail closed.
+Both offset queries cover a promoted bit-field member at bit offset zero and
+fail closed for nonzero bit offsets. With `Bits :: bit_field u16 {a: u8 | 3,
+b: u8 | 5}` and `Outer :: struct {h: u8, using bits: Bits}`, the pinned
+reference accepts both offset queries for `a` but aborts in `types.cpp` for
+`offset_of(Outer, b)` and `offset_of_by_string(Outer, "b")`; that crash is not
+a rejection oracle.
 `conj` covers represented scalar constants and runtime complex/quaternion
 values, including arrays and matrices; other domains remain uncovered.
 `complex` covers numeric constant components and consistent runtime floating
