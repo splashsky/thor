@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_simd_indices",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_indices",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_simd_indices_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_indices_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_minmax_mixed_mismatch",
       "category": "call_checking",
       "path": "cases/m3builtin_minmax_mixed_mismatch",
