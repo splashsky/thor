@@ -43,6 +43,66 @@ retained_typeid_package_declaration_provenance :: proc(t: ^testing.T) {
 				{kind = .Semicolon, span = {1, 25, 26}}, {kind = .Identifier, span = {1, 26, 27}},
 				{kind = .EOF, span = {1, 27, 27}},
 			}
+
+			// Reference: m3_typeid_canonical and m3_typeid_canonical_wrapped.
+			@(test)
+			retained_generic_record_typeid_uses_checked_arguments :: proc(t: ^testing.T) {
+				text := "package main\nBox"
+				snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+				if !testing.expect_value(t, source_error, source.Error.None) {return}
+				defer source.destroy_snapshot(&snapshot)
+				tokens := [?]syntax.Token{
+					{kind = .Kw_Package, span = {1, 0, 7}},
+					{kind = .Identifier, span = {1, 8, 12}},
+					{kind = .Identifier, span = {1, 13, 16}},
+					{kind = .EOF, span = {1, 16, 16}},
+				}
+				nodes := [?]syntax.Node{
+					{kind = .File, span = {1, 0, 16}, tokens = {0, 4}},
+					{kind = .Package_Clause, parent = 1, span = {1, 0, 12}, tokens = {0, 2}},
+					{kind = .Name, parent = 2, span = {1, 8, 12}, tokens = {1, 2}},
+				}
+				tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+				if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+				defer syntax.destroy_tree(&tree)
+				artifact, artifact_error := create_artifact(context.allocator)
+				if !testing.expect_value(t, artifact_error, Error.None) {return}
+				defer destroy_artifact(&artifact)
+				checker, checker_error := create_retained_checker(artifact, context.allocator)
+				if !testing.expect_value(t, checker_error, Error.None) {return}
+				defer destroy_retained_checker(&checker)
+				pkg, _ := artifact_scope(artifact, 0, .Package)
+				file, _ := artifact_scope(artifact, pkg, .File)
+				owner, _ := artifact_symbol(artifact, "Box", pkg, .Constant, 0, false, {1, 13, 16})
+				integer, _ := retained_typed_basic(artifact, .Int)
+				four, _ := retained_store_exact((^Retained_Checker_Data)(checker), 0, exact_test_int("4"))
+				args := [?]Retained_Operand{{mode = .Type, type = integer}, {mode = .Constant, type = integer, exact = four}}
+				instance, _, reserve_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+				if !testing.expect_value(t, reserve_error, Error.None) {return}
+				fields, _ := artifact_scope(artifact, 0, .Block)
+				base, _ := retained_struct_type(artifact, fields)
+				testing.expect_value(t, retained_generic_instance_complete(artifact, instance, base), Error.None)
+				params := make([dynamic]Retained_Generic_Record_Parameter, 0, 2, context.allocator)
+				defer delete(params)
+				append(&params, Retained_Generic_Record_Parameter{"T", {}, 0})
+				append(&params, Retained_Generic_Record_Parameter{"N", {}, integer})
+				input := Retained_Check_Input{checker = checker, tree = tree, scope = file, snapshot = snapshot, scratch = context.allocator}
+				record := Retained_Generic_Record{input = input, owner = owner, parameters = params}
+				found, bind_error := retained_typeid_bind_generic_record(record, instance, args[:])
+				testing.expect_value(t, bind_error, Error.None)
+				testing.expect(t, found)
+				value, value_error := retained_typeid_value(artifact, instance, false, context.allocator)
+				testing.expect_value(t, value_error, Error.None)
+				testing.expect_value(t, value, u64(6239123549150905343))
+				incomplete, _ := artifact_reserve_named(artifact)
+				args[0].type = incomplete
+				other, _ := artifact_distinct(artifact, integer)
+				found, bind_error = retained_typeid_bind_generic_record(record, other, args[:])
+				testing.expect_value(t, bind_error, Error.None)
+				testing.expect(t, !found)
+				_, value_error = retained_typeid_value(artifact, other, false, context.allocator)
+				testing.expect_value(t, value_error, Error.Uncovered_Construct)
+			}
 			nodes := [?]syntax.Node{
 				{kind = .File, span = {1, 0, 27}, tokens = {0, 14}},
 				{kind = .Package_Clause, parent = 1, span = {1, 0, 12}, tokens = {0, 2}},

@@ -268,6 +268,9 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		return {}, true, complete_error
 	}
 	completed = true
+	if _, name_error := retained_typeid_bind_generic_record(record, instance, args[:]); name_error != .None {
+		return {}, true, name_error
+	}
 	call_node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return {}, true, .Invalid_Value}
 	if dependency_error := retained_reference_dependency(input, record.owner, callee_node.span); dependency_error != .None {

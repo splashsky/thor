@@ -5,6 +5,19 @@ import "../syntax"
 
 @(private="package", require_results)
 retained_typeid_bind_package_declaration :: proc(input: Retained_Check_Input, type: Type_ID, symbol: Symbol_ID) -> (bool, Error) {
+	bytes := make([dynamic]u8, 0, 0, input.scratch)
+	defer delete(bytes)
+	found, name_error := retained_typeid_write_package_declaration(input, symbol, &bytes)
+	if name_error != .None || !found {return false, name_error}
+	checker := (^Retained_Checker_Data)(input.checker)
+	if error := retained_typeid_bind_name(checker.artifact, type, string(bytes[:])); error != .None {
+		return false, error
+	}
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_typeid_write_package_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, bytes: ^[dynamic]u8) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data, artifact_error := artifact_writable(checker.artifact)
 	if artifact_error != .None {return false, artifact_error}
@@ -34,18 +47,59 @@ retained_typeid_bind_package_declaration :: proc(input: Retained_Check_Input, ty
 			package_name := view.text[int(name_node.span.start):int(name_node.span.end)]
 			entity_name := member_name(data, declaration)
 			if entity_name == "" || entity_name == "_" {return false, .Invalid_Value}
-			bytes := make([dynamic]u8, 0, 0, input.scratch)
-			defer delete(bytes)
-			if error := retained_typeid_append(&bytes, package_name); error != .None {return false, error}
-			if error := retained_typeid_append(&bytes, "::"); error != .None {return false, error}
-			if error := retained_typeid_append(&bytes, entity_name); error != .None {return false, error}
-			if error := retained_typeid_bind_name(checker.artifact, type, string(bytes[:])); error != .None {
-				return false, error
-			}
+			if error := retained_typeid_append(bytes, package_name); error != .None {return false, error}
+			if error := retained_typeid_append(bytes, "::"); error != .None {return false, error}
+			if error := retained_typeid_append(bytes, entity_name); error != .None {return false, error}
 			return true, .None
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return false, .Invalid_Value}
 	}
 	return false, .None
+}
+
+@(private="package", require_results)
+retained_typeid_bind_generic_record :: proc(record: Retained_Generic_Record, instance: Type_ID, args: []Retained_Operand) -> (bool, Error) {
+	input := record.input
+	checker := (^Retained_Checker_Data)(input.checker)
+	data, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if len(args) != len(record.parameters) {return false, .Invalid_Value}
+	bytes := make([dynamic]u8, 0, 0, input.scratch)
+	defer delete(bytes)
+	found, name_error := retained_typeid_write_package_declaration(input, record.owner, &bytes)
+	if name_error != .None || !found {return false, name_error}
+	if error := retained_typeid_append(&bytes, "("); error != .None {return false, error}
+	for parameter, i in record.parameters {
+		if i != 0 {
+			if error := retained_typeid_append(&bytes, ","); error != .None {return false, error}
+		}
+		if error := retained_typeid_append(&bytes, parameter.name); error != .None {return false, error}
+		if error := retained_typeid_append(&bytes, ":"); error != .None {return false, error}
+		argument := args[i]
+		if argument.mode == .Type {
+			if parameter.type != 0 {return false, .Invalid_Value}
+			path: [65]Type_ID
+			if !retained_type_proven(data, argument.type, &path, 0) {return false, .None}
+			if error := retained_typeid_append(&bytes, "$"); error != .None {return false, error}
+			write_error := retained_typeid_write(data, argument.type, &bytes, 0)
+			if write_error == .Uncovered_Construct {return false, .None}
+			if write_error != .None {return false, write_error}
+		} else if argument.mode == .Constant {
+			if parameter.type == 0 || argument.exact == 0 || u64(argument.exact) > u64(len(checker.values)) {
+				return false, .Invalid_Value
+			}
+			value := checker.values[int(argument.exact) - 1].value
+			if value.kind != .Integer || value.components[0].kind != .Integer {return false, .None}
+			if error := retained_typeid_append(&bytes, "$$"); error != .None {return false, error}
+			if error := retained_typeid_append(&bytes, value.components[0].text); error != .None {return false, error}
+		} else {
+			return false, .Invalid_Value
+		}
+	}
+	if error := retained_typeid_append(&bytes, ")"); error != .None {return false, error}
+	if error := retained_typeid_bind_name(checker.artifact, instance, string(bytes[:])); error != .None {
+		return false, error
+	}
+	return true, .None
 }

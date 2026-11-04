@@ -1194,6 +1194,9 @@ the same file. It borrows the input tree and snapshot only for the call and
 returns false when those facts do not establish this naming form; lexical and
 private declarations need their own provenance. Named enum resolution binds
 that package provenance for both direct and transparently wrapped declarations.
+Completed generic record instances also bind it from their checked, ordered
+parameter names and arguments when those arguments have proven canonical type
+names or exact integer values; incomplete type arguments do not acquire a name.
 
 The package-private `retained_proc_set_target_features(artifact, procedure,
 required, enabled)` records the exact decoded comma-separated attribute text
