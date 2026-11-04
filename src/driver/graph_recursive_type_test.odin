@@ -83,3 +83,9 @@ retained_recursive_struct_map_value :: proc(t: ^testing.T) {
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: map[int]Node}\n", .Map, 32)
 	retained_recursive_struct_test(t, "package p\nNode :: struct{next: map[Node]int}\n", .Invalid, 0)
 }
+
+@(test)
+retained_recursive_struct_multi_pointer :: proc(t: ^testing.T) {
+	retained_recursive_struct_test(t, "package p\nNode :: struct{next: [^]Node}\n", .Multi_Pointer, 8)
+	retained_recursive_struct_test(t, "package p\nNode :: (struct{next: ([^](Node))})\n", .Multi_Pointer, 8)
+}
