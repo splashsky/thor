@@ -1062,8 +1062,9 @@ source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
 `retained_reference_universe_names(metadata: Retained_Universe_Metadata,
 output: []string) -> (int, Error)` copies the implemented reference profile's
-complete unqualified universe-name inventory into caller-owned slots, using
-only the selected bedrock mode in metadata. An unknown bedrock mode returns
+unqualified basic-type, compiler-builtin and compiler-constant names into
+caller-owned slots, using only the selected bedrock mode in metadata. It does
+not include implicit runtime declarations. An unknown bedrock mode returns
 `Uncovered_Construct` without writing; a contradictory unknown/true mode is
 invalid. A short buffer returns `Too_Small` and the required slot count
 without writing. On success it returns the number of written names, in
@@ -4662,9 +4663,8 @@ uncovered. Nonempty brace lists defer their path checks. Pending records alone
 are not path validation. Missing evidence stops the call at `Imports`.
 Otherwise the call checks collected names, selects file-level and
 recorded foreign conditional declarations and pending active statements,
-registers their resulting names, rechecks names, and invokes the strict
-package/file/universe binding check. After a successful binding proof, it
-checks every retained foreign block before resolving other declarations.
+registers their resulting names, rechecks names, and checks every retained
+foreign block before resolving other declarations.
 `conditional_sources_complete` is the
 caller's graph and import provenance attestation described for conditional
 collection above; false leaves guarded lookups uncovered. The call retains

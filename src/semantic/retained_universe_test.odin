@@ -36,6 +36,54 @@ retained_reference_universe_names_preserve_full_inventory :: proc(t: ^testing.T)
 }
 
 @(test)
+retained_universe_binds_supplied_reference_profile :: proc(t: ^testing.T) {
+	flags := [?]Retained_Universe_Flag_Value{
+		{.Debug, false}, {.Disable_Assert, false}, {.No_Bounds_Check, false},
+		{.No_Type_Assert, false}, {.No_CRT, false}, {.Use_Separate_Modules, false},
+		{.Test, false}, {.Foreign_Error_Procedures, false}, {.Valgrind_Support, false},
+		{.LLVM_F16_Supported, false},
+	}
+	strings := [?]Retained_Universe_String_Value{
+		{.Vendor, "vendor"}, {.Version, "version"}, {.Root, "root"},
+		{.Build_Project_Name, "project"}, {.Microarchitecture, "microarchitecture"},
+		{.Version_Hash, "hash"},
+	}
+	for bedrock in ([2]bool{false, true}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, scope_error := artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, scope_error, Error.None) {return}
+		metadata := Retained_Universe_Metadata{
+			bedrock_known = true, bedrock = bedrock,
+			nil_allocator_known = true, panic_allocator_known = true,
+			build_mode = .Executable, subtarget = .Default, error_pos_style = .Default,
+			optimization = .None, windows_subsystem = .Unknown,
+			flags = flags[:], strings = strings[:], sanitizer_known = true,
+			minimum_os_known = true, compile_timestamp_known = true,
+		}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		count, count_error := retained_reference_universe_names(metadata, nil)
+		if !testing.expect_value(t, count_error, Error.Too_Small) {return}
+		names := make([]string, count, context.allocator)
+		defer delete(names)
+		written, names_error := retained_reference_universe_names(metadata, names)
+		if !testing.expect(t, names_error == .None && written == count) {return}
+		data := (^Retained_Checker_Data)(checker)
+		testing.expect_value(t, len(data.universe), count)
+		for name in names {
+			symbol, lookup_error := lookup_name(artifact, universe, name)
+			if !testing.expectf(t, lookup_error == .None, "missing universe binding %s", name) {continue}
+			_, operand_error := retained_universe_operand(checker, symbol)
+			testing.expect_value(t, operand_error, Error.None)
+		}
+	}
+}
+
+@(test)
 retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)
 	if !testing.expect_value(t, artifact_error, Error.None) {return}

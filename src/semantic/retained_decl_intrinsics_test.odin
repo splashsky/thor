@@ -6,6 +6,31 @@ import "../syntax"
 import "core:testing"
 
 @(test)
+retained_dispatched_builtins_have_scope_bindings :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	intrinsics, _ := artifact_scope(artifact, universe, .Package)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	if !testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics), Error.None) {return}
+	data := (^Retained_Checker_Data)(checker)
+	for entry in RETAINED_BUILTINS {
+		bound := false
+		for binding in data.universe {
+			if binding.operand.mode == .Builtin && binding.operand.builtin == entry.id {bound = true; break}
+		}
+		for binding in data.intrinsics {
+			if binding.builtin == entry.id {bound = true; break}
+		}
+		testing.expectf(t, bound, "builtin dispatch %v has no scope binding", Builtin_Kind(entry.id))
+	}
+}
+
+@(test)
 retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)
 	if !testing.expect_value(t, artifact_error, Error.None) {return}
