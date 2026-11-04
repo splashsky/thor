@@ -1358,8 +1358,16 @@ including paths with inline struct or fixed-array edges. Named procedure types
 may also refer to themselves in their own signatures. Unions may refer to
 themselves through an indirect variant. Reservations are used only for construction
 until the complete graph is proven. Represented inline struct and fixed-array self-cycles
-are diagnosed as described above; other recursive type references remain
-uncovered. Type resolution does not establish
+are diagnosed as described above. A proven single direct cycle through named
+declarations is diagnosed at its head, followed by the other declarations in
+path order and each repeated invalid type use. Overlapping or inconsistent
+cycle paths and declarations with unproven independent obligations remain
+uncovered. Cycle evidence is owned by the checker, retained across retries and
+released with it; a missing sink leaves the cycle uncovered, and exhausted sink
+storage restores the diagnostic prefix before retry. A diagnostic limit retains
+the emitted prefix. Constructed types also require a proven target-specific
+extent before promotion. Other recursive type references remain uncovered.
+Type resolution does not establish
 that the complete graph or procedure bodies were checked or that the artifact
 can be published.
 The resolver checks in the declaring file or lexical scope and with that file's

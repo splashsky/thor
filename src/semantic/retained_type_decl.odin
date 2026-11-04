@@ -1,6 +1,7 @@
 package semantic
 
 import "../syntax"
+import "../target"
 
 @(private="package", require_results)
 retained_decl_type_shape :: proc(tree: syntax.Tree, expression: syntax.Node_ID) -> (syntax.Node_ID, bool, Error) {
@@ -128,6 +129,12 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	if data.declarations[index].state == .Failed {
 		return data.declarations[index].operand, .None
 	}
+	if retained_type_cycle_starts(data, index) {
+		if input.diagnostics == nil || input.diagnostics.message_count != before {
+			return {}, retained_uncovered_node(type_input, report)
+		}
+		return retained_type_cycle_emit(type_input, index, report)
+	}
 	if input.diagnostics != nil && input.diagnostics.message_count != before {
 		operand := Retained_Operand{mode = .Invalid, provenance = {root, node.span}}
 		data.declarations[index].operand = operand
@@ -152,13 +159,20 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Constructed
 	if data.declarations[index].incomplete_type_dependency {
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, result, &path, 0) {
+		if !retained_constructed_type_ready(artifact, result, input.description) {
 			if constructing_type {return operand, .None}
 			return {}, retained_uncovered_node(type_input, report)
 		}
 	}
 	return retained_publish_constructed_type(input, index, report)
+}
+
+@(private="package")
+retained_constructed_type_ready :: proc(data: ^Artifact_Data, type: Type_ID, description: target.Description) -> bool {
+	path: [65]Type_ID
+	if !retained_type_proven(data, type, &path, 0) {return false}
+	_, _, error := type_extent(Artifact(data), type, description)
+	return error == .None
 }
 
 @(private="package", require_results)

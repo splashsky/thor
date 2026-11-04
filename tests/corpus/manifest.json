@@ -65021,6 +65021,46 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_type_cycle_mutual",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_mutual",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_mutual_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_mutual_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_mutual_three",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_mutual_three",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`"
+    },
+    {
+      "id": "m3_type_cycle_mutual_repeated",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_mutual_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'A' is not a type"
+    },
+    {
       "id": "m3_type_self_union",
       "category": "type_acceptance",
       "path": "cases/m3_type_self_union",

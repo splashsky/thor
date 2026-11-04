@@ -1,5 +1,6 @@
 package driver
 
+import "../diagnostic"
 import "../semantic"
 import "../syntax"
 import "core:testing"
@@ -12,6 +13,8 @@ retained_mutual_struct_types :: proc(t: ^testing.T) {
 		{"package p\nA :: struct{b: B}\nB :: struct{a: ^A}\n", false, true, true},
 		{"package p\nA :: (struct{b: (^(B))})\nB :: (struct{a: (A)})\n", true, false, true},
 		{"package p\nA :: struct{b: ^B, bad: Missing}\nB :: struct{a: ^A}\n", true, true, false},
+		{"package p\nA :: struct{b: B, bad: Missing}\nB :: struct{a: A}\n", false, false, false},
+		{"package p\nA :: struct{b: B, self: A}\nB :: struct{a: A}\n", false, false, false},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
@@ -34,9 +37,12 @@ retained_mutual_struct_types :: proc(t: ^testing.T) {
 			file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}}
+		messages: [8]diagnostic.Message
+		storage: [1024]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
-			description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+			description = default_check_description(), scratch = context.allocator, declaration_files = files[:], diagnostics = &sink,
 		}
 		report: semantic.Uncovered_Report
 		first, first_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
@@ -69,6 +75,7 @@ retained_mutual_struct_types :: proc(t: ^testing.T) {
 		} else {
 			testing.expect_value(t, first_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, second_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, sink.message_count, 0)
 			kind, kind_error := semantic.symbol_kind(artifact, declarations[1].symbol)
 			testing.expect_value(t, kind_error, semantic.Error.None)
 			testing.expect_value(t, kind, semantic.Symbol_Kind.Constant)

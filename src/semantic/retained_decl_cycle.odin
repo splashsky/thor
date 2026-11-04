@@ -13,6 +13,147 @@ Retained_Cycle_Entry :: struct {
 	spelling: string,
 }
 
+@(private="package")
+Retained_Type_Cycle :: struct {
+	path: []int,
+	node: syntax.Node_ID,
+	span: source.Span,
+}
+
+@(private="package")
+retained_type_cycle_starts :: proc "contextless" (data: ^Retained_Checker_Data, index: int) -> bool {
+	for cycle in data.type_cycles {
+		if len(cycle.path) != 0 && cycle.path[0] == index {return true}
+	}
+	return false
+}
+
+@(private="package")
+retained_type_cycle_includes :: proc "contextless" (data: ^Retained_Checker_Data, index: int) -> bool {
+	for cycle in data.type_cycles {
+		for member in cycle.path {if member == index {return true}}
+	}
+	return false
+}
+
+@(private="package", require_results)
+retained_type_cycle_record :: proc(data: ^Retained_Checker_Data, head: int, node: syntax.Node_ID, span: source.Span) -> Error {
+	count := 0
+	for cursor := data.active_declaration; ; cursor = data.declarations[cursor - 1].parent {
+		if cursor <= 0 || cursor > len(data.declarations) || count >= len(data.declarations) {return .Invalid_Value}
+		count += 1
+		if cursor == head + 1 {break}
+	}
+	path := make([]int, count, data.allocator)
+	if path == nil {return .Allocation_Failed}
+	cursor := data.active_declaration
+	for i := count - 1; i >= 0; i -= 1 {
+		path[i] = cursor - 1
+		cursor = data.declarations[cursor - 1].parent
+	}
+	for cycle in data.type_cycles {
+		if cycle.node != node || cycle.span != span || len(cycle.path) != len(path) {continue}
+		same := true
+		for index, i in cycle.path {
+			if index != path[i] {same = false; break}
+		}
+		if same {delete(path, data.allocator); return .None}
+	}
+	if data.type_cycles == nil {
+		cycles, allocation_error := make([dynamic]Retained_Type_Cycle, 0, 0, data.allocator)
+		if allocation_error != nil {delete(path, data.allocator); return .Allocation_Failed}
+		data.type_cycles = cycles
+	}
+	if len(data.type_cycles) == max(int) {delete(path, data.allocator); return .Too_Large}
+	if reserve(&data.type_cycles, len(data.type_cycles) + 1) != nil {
+		delete(path, data.allocator)
+		return .Allocation_Failed
+	}
+	append(&data.type_cycles, Retained_Type_Cycle{path, node, span})
+	return .None
+}
+
+@(private="package", require_results)
+retained_type_cycle_emit :: proc(input: Retained_Check_Input, head: int, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	first := -1
+	for cycle, i in data.type_cycles {
+		if len(cycle.path) != 0 && cycle.path[0] == head {first = i; break}
+	}
+	if first < 0 {return {}, .Invalid_Value}
+	path := data.type_cycles[first].path
+	for cycle in data.type_cycles {
+		overlap := false
+		for member in cycle.path {
+			for index in path {
+				if member == index {overlap = true; break}
+			}
+			if overlap {break}
+		}
+		if !overlap {continue}
+		if len(cycle.path) != len(path) {return {}, retained_uncovered_node(input, report)}
+		for index, j in cycle.path {
+			if index != path[j] {return {}, retained_uncovered_node(input, report)}
+		}
+	}
+	cycle := data.type_cycles[first]
+	for index in cycle.path {
+		if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+		entry := data.declarations[index]
+		if entry.state != .Resolving && entry.state != .Constructed {return {}, retained_uncovered_node(input, report)}
+		found := false
+		for file in input.declaration_files {
+			if file.file != entry.collected.file {continue}
+			if found {return {}, .Invalid_Value}
+			found = true
+			if _, node_error := syntax.node(file.tree, entry.value_node); node_error != .None {return {}, .Invalid_Value}
+		}
+		if !found {return {}, retained_uncovered_node(input, report)}
+	}
+	sink := input.diagnostics
+	message_count, label_count, note_count, text_count := sink.message_count, sink.label_count, sink.note_count, sink.text_count
+	error_count, budget_stopped := sink.error_count, sink.budget_stopped
+	complete := false
+	defer if !complete {
+		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
+		sink.error_count, sink.budget_stopped = error_count, budget_stopped
+	}
+	for index, i in cycle.path {
+		symbol := data.declarations[index].collected.symbol
+		name, name_error := symbol_name(data.artifact, symbol)
+		span, span_error := symbol_span(data.artifact, symbol)
+		if name_error != .None {return {}, name_error}
+		if span_error != .None {return {}, span_error}
+		span.end = span.start
+		prefix, suffix := "\t", " refers to"
+		if i == 0 {prefix, suffix = "Illegal declaration cycle of `", "`"}
+		error := retained_cycle_message(sink, input.scratch, span, prefix, name, suffix)
+		if error == .Diagnostic_Limit {complete = true}
+		if error != .None {return {}, error}
+	}
+	name, name_error := symbol_name(data.artifact, data.declarations[head].collected.symbol)
+	if name_error != .None {return {}, name_error}
+	for occurrence in data.type_cycles {
+		if len(occurrence.path) == 0 || occurrence.path[0] != head {continue}
+		error := retained_cycle_message(sink, input.scratch, occurrence.span, "'", name, "' is not a type")
+		if error == .Diagnostic_Limit {complete = true}
+		if error != .None {return {}, error}
+	}
+	for index in cycle.path {
+		entry := data.declarations[index]
+		for file in input.declaration_files {
+			if file.file != entry.collected.file {continue}
+			node, _ := syntax.node(file.tree, entry.value_node)
+			data.declarations[index].operand = {mode = .Invalid, provenance = {entry.value_node, node.span}}
+			data.declarations[index].state = .Failed
+			break
+		}
+	}
+	complete = true
+	return data.declarations[head].operand, .None
+}
+
 @(private="package", require_results)
 retained_cycle_message :: proc(sink: ^Retained_Diagnostic_Sink, scratch: mem.Allocator, span: source.Span, prefix, name, suffix: string) -> Error {
 	if len(name) > max(int) - len(prefix) || len(suffix) > max(int) - len(prefix) - len(name) {

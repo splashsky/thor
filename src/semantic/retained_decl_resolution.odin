@@ -268,8 +268,7 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
 	case .Constructed:
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, entry.operand.type, &path, 0) {
+		if !retained_constructed_type_ready(artifact, entry.operand.type, input.description) {
 			if constructing_type {return entry.operand, .None}
 			return {}, retained_uncovered_node(input, report)
 		}

@@ -60,18 +60,18 @@ retained_type_path_indirection :: proc "contextless" (frames: []Retained_Type_Fr
 }
 
 @(private="package", require_results)
-retained_type_path_reentry :: proc(data: ^Retained_Checker_Data, target: int, frames: []Retained_Type_Frame) -> (bool, Error) {
-	indirect, known := retained_type_path_indirection(frames)
-	if !known {return false, .None}
+retained_type_path_reentry :: proc(data: ^Retained_Checker_Data, target: int, frames: []Retained_Type_Frame) -> (indirect, known: bool, error: Error) {
+	indirect, known = retained_type_path_indirection(frames)
+	if !known {return false, false, .None}
 	cursor := data.active_declaration
 	for steps := 0; cursor != target + 1; steps += 1 {
-		if cursor <= 0 || cursor > len(data.declarations) || steps >= len(data.declarations) {return false, .Invalid_Value}
+		if cursor <= 0 || cursor > len(data.declarations) || steps >= len(data.declarations) {return false, false, .Invalid_Value}
 		entry := data.declarations[cursor - 1]
-		if entry.state != .Resolving || !entry.type_parent_known {return false, .None}
+		if entry.state != .Resolving || !entry.type_parent_known {return false, false, .None}
 		indirect = indirect || entry.type_parent_indirect
 		cursor = entry.parent
 	}
-	return indirect, .None
+	return indirect, true, .None
 }
 
 @(private="package", require_results)
@@ -100,6 +100,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 		if result != 0 {
 			if len(frames) == 0 {
 				if len(cycles) != 0 {
+					if retained_type_cycle_includes(data, data.active_declaration - 1) {
+						return 0, retained_uncovered_node(input, report)
+					}
 					if input.diagnostics.message_count != diagnostics_before {
 						return 0, retained_uncovered_node(input, report)
 					}
@@ -524,11 +527,17 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								result = entry.named_type_owner
 							}
 						} else if entry.state == .Resolving && entry.named_type_owner != 0 {
-							allowed, path_error := retained_type_path_reentry(data, entry_index, frames[:])
+							indirect, known, path_error := retained_type_path_reentry(data, entry_index, frames[:])
 							if path_error != .None {return 0, path_error}
-							if allowed {
+							if known {
 								if data.active_declaration <= 0 || data.active_declaration > len(data.declarations) {
 									return 0, .Invalid_Value
+								}
+								if !indirect {
+									if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
+									if cycle_error := retained_type_cycle_record(data, entry_index, current, node.span); cycle_error != .None {
+										return 0, cycle_error
+									}
 								}
 								data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
 								result = entry.named_type_owner
