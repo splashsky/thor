@@ -66,9 +66,9 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				{"#partial switch e {case .A:; case (.A):}", .Uncovered_Construct},
 				{"switch e {case .A, (.B):; case .C:}", .None},
 				{"switch e {case .A, .B, .C:; case:}", .None},
-				{"switch e {case .A, e, .C:; case:}", .Uncovered_Construct},
+				{"switch e {case .A, e, .C:; case:}", .None},
 				{"switch e {case .A, .A, .C:; case:}", .Uncovered_Construct},
-				{"switch e {case .A:; case:}", .Uncovered_Construct},
+				{"switch e {case .A:; case:}", .None},
 			}) {
 				prefix := "package p\nf :: proc() {"
 				suffix := "}\nprovider :: proc(e: enum {A, B, C}) -> int {return 1}\n"
@@ -109,8 +109,9 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 				files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
 				messages: [4]diagnostic.Message
+				notes: [4]string
 				buffer: [512]u8
-				sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+				sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
 				input := semantic.Retained_Check_Input{
 					checker = checker, tree = tree, scope = file, node = block, snapshot = bundle.snapshot,
 					retention_owner = declarations[0].symbol, declaration_files = files[:],
@@ -132,7 +133,23 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 				got := semantic.check_retained_statement(input, &report)
 				testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
 				                example.body, got, example.expected, report.first_kind, report.first)
-				testing.expect_value(t, sink.message_count, 0)
+				switch example.body {
+				case "switch e {case .A, e, .C:; case:}":
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].message, "Unhandled switch case: B\tSuggestion: Was '#partial switch' wanted?")
+					}
+				case "switch e {case .A:; case:}":
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].message, "Unhandled switch cases:")
+						if testing.expect_value(t, len(messages[0].notes), 3) {
+							testing.expect_value(t, messages[0].notes[0], "\tB")
+							testing.expect_value(t, messages[0].notes[1], "\tC")
+							testing.expect_value(t, messages[0].notes[2], "\tSuggestion: Was '#partial switch' wanted?")
+						}
+					}
+				case:
+					testing.expect_value(t, sink.message_count, 0)
+				}
 				if example.body == "switch e {case .A, (.B):; case .C:}" ||
 				   example.body == "switch e {case .A, .B, .C:; case:}" {
 					input.enclosing_procedure = signature
