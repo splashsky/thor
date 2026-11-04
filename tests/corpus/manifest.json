@@ -14839,6 +14839,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_foreign_import_value_types",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_value_types",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string value, got value of type 'untyped integer'",
+      "diagnostic_position": {"offset": 31, "line": 3, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "foreign_import_number",
       "category": "foreign_error",
       "path": "cases/foreign_import_number",

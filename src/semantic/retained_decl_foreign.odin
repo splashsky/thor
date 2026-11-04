@@ -1,7 +1,89 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
+
+@(require_results)
+retained_check_foreign_import_values :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return false, error}
+	if node.kind != .Foreign_Import_Declaration {return false, .Invalid_Value}
+	list := syntax.Node_ID(0)
+	child, child_error := syntax.first_child(input.tree, input.node)
+	if child_error != .None {return false, .Invalid_Value}
+	for child != 0 {
+		part, part_error := syntax.node(input.tree, child)
+		if part_error != .None {return false, .Invalid_Value}
+		if part.kind == .Foreign_Path_List {
+			if list != 0 {return false, .Invalid_Value}
+			list = child
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return false, .Invalid_Value}
+	}
+	if list == 0 {return false, .Invalid_Value}
+	list_node, list_error := syntax.node(input.tree, list)
+	if list_error != .None {return false, .Invalid_Value}
+	token, token_error := syntax.token(input.tree, list_node.tokens.start)
+	if token_error != .None {return false, .Invalid_Value}
+	if token.kind != .Open_Brace {return false, retained_uncovered_node(input, report)}
+	expression, expression_error := syntax.first_child(input.tree, list)
+	if expression_error != .None {return false, .Invalid_Value}
+	if expression == 0 {return false, retained_uncovered_node(input, report)}
+	sink := input.diagnostics
+	message_count, label_count, note_count, text_count := 0, 0, 0, 0
+	if sink != nil {
+		message_count, label_count, note_count, text_count = sink.message_count, sink.label_count, sink.note_count, sink.text_count
+	}
+	completed := false
+	defer if !completed && sink != nil {
+		sink.message_count, sink.label_count, sink.note_count, sink.text_count = message_count, label_count, note_count, text_count
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	valid := true
+	for expression != 0 {
+		expression_node, node_error := syntax.node(input.tree, expression)
+		if node_error != .None {return false, .Invalid_Value}
+		nested := input
+		nested.node, nested.expected_type = expression, 0
+		before := 0
+		if sink != nil {before = sink.message_count}
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return false, check_error}
+		if sink != nil && sink.message_count != before {return false, retained_uncovered_node(input, report)}
+		if operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
+			return false, retained_uncovered_node(input, report)
+		}
+		value_kind := data.values[int(operand.exact) - 1].value.kind
+		if value_kind != .String && value_kind != .String16 {
+			if sink == nil {return false, retained_uncovered_node(input, report)}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+			defer mem.dynamic_arena_destroy(&arena)
+			type_name, rendered := render_member_type(data.artifact, operand.type, input.description, mem.dynamic_arena_allocator(&arena))
+			if !rendered {return false, retained_uncovered_node(input, report)}
+			prefix := "Expected a constant string value, got value of type '"
+			if len(type_name) > max(int) - len(prefix) - 1 {return false, .Too_Large}
+			buffer := make([]u8, len(prefix) + len(type_name) + 1, input.scratch)
+			if buffer == nil {return false, .Allocation_Failed}
+			at := copy(buffer, prefix)
+			at += copy(buffer[at:], type_name)
+			at += copy(buffer[at:], "'")
+			diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
+				code = "SEM064", severity = .Error, primary = expression_node.span, message = string(buffer[:at]),
+			})
+			delete(buffer, input.scratch)
+			if diagnostic_error != .None {return false, diagnostic_error}
+			valid = false
+		}
+		expression, expression_error = syntax.next_sibling(input.tree, expression)
+		if expression_error != .None {return false, .Invalid_Value}
+	}
+	completed = true
+	return valid, .None
+}
 
 @(private="package", require_results)
 retained_foreign_path_name :: proc(path: string) -> (string, bool) {

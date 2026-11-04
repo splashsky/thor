@@ -279,6 +279,27 @@ This only enumerates a library binding: path validity, attributes and the
 declaration's remaining checks are independent obligations. No path is
 resolved or file existence tested by semantic.
 
+`retained_check_foreign_import_values(input: Retained_Check_Input,
+report: ^Uncovered_Report) -> (bool, Error)` checks only the expression values
+of a brace-list foreign import. `input.node` is its underlying
+`Foreign_Import_Declaration` in the clean tree for `input.snapshot`;
+`input.scope`, declaration files, universe, readers, options, target and
+diagnostic sink must describe the selected checking environment. The caller
+establishes that this import is active and checks its attributes separately.
+It evaluates list entries in source order using retained expression checking.
+Proven constant strings of any retained string width are accepted; proven
+constant nonstrings receive the reference's type diagnostic at each
+expression. Other operand modes, expression failures with diagnostics,
+single-path syntax and missing evidence return `Uncovered_Construct` instead
+of guessing. The boolean is true only when every entry passes this value
+check; false with `None` means diagnostics were recorded. Failure rolls back
+all diagnostics produced by this call, but checker exact values and
+declaration-resolution effects may remain. Inputs and report are borrowed
+for the call; allocations use the checker and supplied scratch allocator.
+Success does not resolve, validate, return or retain link paths, and does not
+validate attributes, the library binding or dependent declarations; these
+are separate obligations. It is not proof of a valid import or compilation.
+
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and namespace `when` statements, including those directly inside
