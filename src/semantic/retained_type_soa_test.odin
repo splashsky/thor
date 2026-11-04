@@ -76,10 +76,8 @@ retained_soa_identity_layout_and_validation :: proc(t: ^testing.T) {
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(12))
 	testing.expect_value(t, alignment, u64(2))
-	for element in ([?]Type_ID{u8_type, fixed}) {
-		_, error = retained_soa_type(artifact, element, 3, false, context.allocator)
-		testing.expect_value(t, error, Error.Invalid_Kind)
-	}
+	_, error = retained_soa_type(artifact, u8_type, 3, false, context.allocator)
+	testing.expect_value(t, error, Error.Invalid_Kind)
 	long_array, _ := artifact_array(artifact, u16_type, 5)
 	_, error = retained_soa_type(artifact, long_array, 3, false, context.allocator)
 	testing.expect_value(t, error, Error.Invalid_Kind)

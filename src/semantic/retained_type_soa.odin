@@ -86,7 +86,7 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 	if base_error != .None {return 0, base_error}
 	info := data.types[int(base) - 1]
 	if info.kind == .Struct {
-		if !info.retained_struct || info.retained_soa {return 0, .Invalid_Kind}
+		if !info.retained_struct {return 0, .Invalid_Kind}
 	} else if info.kind != .Array || info.count > 4 {
 		return 0, .Invalid_Kind
 	}
