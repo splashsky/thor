@@ -292,7 +292,10 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 						return {}, .Invalid_Value
 					}
 					target = link.package_index
-					if !imp.has_alias {name = graph.packages[target].name}
+					if !imp.has_alias {
+						name = search_last_segment(graph.packages[target].path)
+						if !graph_import_implicit_name_supported(name) {target = -1}
+					}
 				}
 				if target == -1 && (imp.path == "base:intrinsics" || imp.path == "core:intrinsics") {
 					intrinsic = true
@@ -307,10 +310,12 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 			count += 1
 		}
 	}
+	limit := 0
+	if graph.budget != nil {limit = graph.budget.limit}
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
-		options = graph.options, scratch = allocator,
+		options = graph.options, error_limit = limit, scratch = allocator,
 	})
 }
 

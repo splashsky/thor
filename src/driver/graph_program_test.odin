@@ -30,7 +30,7 @@ retained_program_checks_selected_when_with_transparent_wrappers :: proc(t: ^test
 
 	@(test)
 	retained_program_checks_library_bodies :: proc(t: ^testing.T) {
-		texts := [?]string{"package lib\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
+		texts := [?]string{"package lib\nvalue: int = 1\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
 		bundles: [2]Check_Bundle
 		trees: [2]syntax.Tree
 		files: [2]semantic.Retained_Program_File

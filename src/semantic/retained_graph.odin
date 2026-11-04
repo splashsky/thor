@@ -29,8 +29,10 @@ Retained_Program_Input :: struct {
 	initial_package, runtime_package: int,
 	files: []Retained_Program_File,
 	imports: []Retained_Program_Import,
+	foreign_import_paths: []Retained_Foreign_Import_Path,
 	description: target.Description,
 	options: Check_Options,
+	error_limit: int,
 	scratch: mem.Allocator,
 }
 
@@ -77,6 +79,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		description = input.description, options = input.options, scratch = input.scratch,
 		diagnostics = sink, declaration_files = contexts, runtime_scope = runtime_scope,
 		number_reader = file.number_reader, text_reader = file.text_reader,
+		foreign_import_paths = input.foreign_import_paths,
 	}
 }
 
@@ -93,7 +96,8 @@ retained_program_uncovered :: proc(stage: Retained_Program_Stage, report: ^Uncov
 retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Program_Result, Error) {
 	if input.package_count <= 0 || len(input.files) == 0 ||
 	   input.initial_package < 0 || input.initial_package >= input.package_count ||
-	   input.runtime_package < 0 || input.runtime_package >= input.package_count {return {}, .Invalid_Value}
+	   input.runtime_package < 0 || input.runtime_package >= input.package_count ||
+	   input.error_limit < 0 {return {}, .Invalid_Value}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	artifact, artifact_error := create_artifact(input.scratch)
 	if artifact_error != .None {return {}, artifact_error}
@@ -134,7 +138,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	for file, index in input.files {
 		owner := &files[index]
 		collected, collection_error := collect_retained_pending_file_declarations(
-			artifact, packages[file.package_index], owner.scope, file.snapshot, file.tree, owner.declarations, file.text_reader,
+			artifact, packages[file.package_index], owner.scope, file.snapshot, file.tree, owner.declarations,
+			file.text_reader, input.foreign_import_paths,
 		)
 		if collection_error != .None {return {}, collection_error}
 		owner.count = collected.count
@@ -156,8 +161,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		for declaration in files[index].declarations[:files[index].count] {
 			kind, kind_error := symbol_kind(artifact, declaration.symbol)
 			if kind_error != .None {return {}, kind_error}
-			if kind == .Constant || kind == .Procedure {
-				if error := retained_register_declaration(checker, files[index].scope, declaration); error != .None {
+			if kind == .Constant || kind == .Procedure || kind == .Variable {
+				if error := retained_register_entity_declaration(checker, files[index].scope, declaration); error != .None {
 					return {}, error
 				}
 			}
@@ -258,10 +263,18 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			number_reader = file.number_reader, text_reader = file.text_reader,
 		}
 	}
+	limit := input.error_limit if input.error_limit > 0 else 36
+	sink := Retained_Diagnostic_Sink{
+		messages = messages, labels = labels, notes = notes, text = text, error_limit = limit,
+		warnings_as_errors = input.options.warnings_as_errors,
+	}
 	count, name_error := validate_names(artifact, name_messages, name_labels, name_text)
 	if name_error != .None {return {}, name_error}
-	if count != 0 {return {stage = .Names, first = name_messages[0].primary, first_kind = .Name}, .Uncovered_Construct}
-	sink := Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
+	if count != 0 {
+		held_error := retained_program_release_held(&sink, name_messages[:count])
+		if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
+		return retained_program_recorded(.Names, .Name, &sink, contexts)
+	}
 	builtins: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = builtins[:]}
 	for file, index in input.files {
@@ -274,18 +287,33 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if node.kind == .When_Statement {
 				check.node = item
 				owner := &files[index]
+				start := owner.count
 				added, when_error := retained_collect_when(check, owner.declarations[owner.count:], &report)
 				owner.count += added
 				if when_error == .Uncovered_Construct {
 					return retained_program_uncovered(.When, &report)
 				}
+				if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, node.kind, &sink, contexts)}
 				if when_error != .None {return {}, when_error}
+				for declaration in owner.declarations[start:owner.count] {
+					kind, kind_error := symbol_kind(artifact, declaration.symbol)
+					if kind_error != .None {return {}, kind_error}
+					if kind == .Constant || kind == .Procedure || kind == .Variable {
+						if error := retained_register_entity_declaration(checker, owner.scope, declaration); error != .None {
+							return {}, error
+						}
+					}
+				}
 				if sink.message_count != 0 {
-					return {stage = .When, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+					return retained_program_recorded(.When, node.kind, &sink, contexts)
 				}
 				count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
 				if name_error != .None {return {}, name_error}
-				if count != 0 {return {stage = .Names, first = name_messages[0].primary, first_kind = .Name}, .Uncovered_Construct}
+				if count != 0 {
+					held_error := retained_program_release_held(&sink, name_messages[:count])
+					if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
+					return retained_program_recorded(.Names, .Name, &sink, contexts)
+				}
 			}
 			item, item_error = syntax.next_sibling(file.tree, item)
 			if item_error != .None {return {}, .Invalid_Value}
@@ -326,45 +354,41 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if reserved_error == .Uncovered_Construct {
 				return {stage = .Resolution, first = node.span, first_kind = node.kind}, reserved_error
 			}
+			if reserved_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 			if reserved_error != .None {return {}, reserved_error}
 			if reserved || sink.message_count != 0 {
 				if sink.message_count == 0 {return {}, .Invalid_Value}
-				return {stage = .Resolution, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+				return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 			}
 			kind, kind_error := symbol_kind(artifact, declaration.symbol)
 			if kind_error != .None {return {}, kind_error}
 			check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
 			check.node, check.retention_owner = declaration.declaration, declaration.symbol
 			if kind == .Procedure {
-				_, body, signature_error := retained_prepare_scope_independent_procedure(check, &report)
+				_, expression, _, signature_error := retained_prepare_entity_procedure(check, declaration.symbol, &report)
 				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+				if signature_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if signature_error != .None {return {}, signature_error}
 				if sink.message_count != 0 {
-					return {stage = .Resolution, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
-				body_node, body_error := syntax.node(file.tree, body)
-				if body_error != .None {return {}, .Invalid_Value}
-				expression := body_node.parent
-				for expression != 0 {
-					parent, parent_error := syntax.node(file.tree, expression)
-					if parent_error != .None {return {}, .Invalid_Value}
-					if parent.kind == .Procedure_Expression {break}
-					expression = parent.parent
+				if expression.id == 0 || expression.span.file != node.span.file || body_count >= len(bodies) {
+					return {}, .Invalid_Value
 				}
-				if expression == 0 || body_count >= len(bodies) {return {}, .Invalid_Value}
-				bodies[body_count] = {index, declaration.symbol, expression}
+				bodies[body_count] = {index, declaration.symbol, expression.id}
 				body_count += 1
-			} else if kind == .Constant {
-				operand, resolve_error := retained_resolve_declaration(check, declaration.symbol, &report)
+			} else if kind == .Constant || kind == .Variable {
+				operand, resolve_error := retained_resolve_entity(check, declaration.symbol, &report)
 				if resolve_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+				if resolve_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if resolve_error == .Unresolved {
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
 				}
 				if resolve_error != .None {return {}, resolve_error}
-				if sink.message_count != 0 || (operand.mode != .Constant && operand.mode != .Type) {
-					first := node.span
-					if sink.message_count != 0 {first = sink.messages[0].primary}
-					return {stage = .Resolution, first = first, first_kind = node.kind}, .Uncovered_Construct
+				valid_mode := operand.mode == .Constant || operand.mode == .Type if kind == .Constant else operand.mode == .Variable
+				if sink.message_count != 0 || !valid_mode {
+					if sink.message_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
+					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
 				}
 			} else {
 				return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
@@ -382,9 +406,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				check.node = item
 				directive_error := check_retained_statement(check, &report)
 				if directive_error == .Uncovered_Construct {return retained_program_uncovered(.Directives, &report)}
+				if directive_error == .Diagnostic_Limit {return retained_program_recorded(.Directives, node.kind, &sink, contexts)}
 				if directive_error != .None {return {}, directive_error}
 				if sink.message_count != 0 {
-					return {stage = .Directives, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+					return retained_program_recorded(.Directives, node.kind, &sink, contexts)
 				}
 			}
 			item, item_error = syntax.next_sibling(file.tree, item)
@@ -396,9 +421,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		check.node, check.retention_owner = body.expression, body.symbol
 		body_error := retained_check_procedure_body(check, &report)
 		if body_error == .Uncovered_Construct {return retained_program_uncovered(.Bodies, &report)}
+		if body_error == .Diagnostic_Limit {return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)}
 		if body_error != .None {return {}, body_error}
 		if sink.message_count != 0 {
-			return {stage = .Bodies, first = sink.messages[0].primary, first_kind = .Procedure_Expression}, .Uncovered_Construct
+			return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)
 		}
 	}
 	for file in input.files {
@@ -406,9 +432,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		first, token_error := syntax.token(file.tree, 0)
 		if token_error != .None {return {}, .Invalid_Value}
 		entry_error := retained_check_missing_entry(checker, packages[input.initial_package], first.span, input.options, &sink)
+		if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Entry, .File, &sink, contexts)}
 		if entry_error != .None {return {}, entry_error}
 		if sink.message_count != 0 {
-			return {stage = .Entry, first = sink.messages[0].primary, first_kind = .File}, .Uncovered_Construct
+			return retained_program_recorded(.Entry, .File, &sink, contexts)
 		}
 		break
 	}

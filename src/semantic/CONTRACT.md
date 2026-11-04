@@ -3871,7 +3871,9 @@ indices are zero-based and less than `package_count`; each file supplies
 declaration capacity in records, literal readers, and the same authentic
 whole-file tree and source required by retained collection. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
-allocator. `imports` supplies each direct
+allocator. `error_limit` is a nonnegative error count; zero selects the
+reference default of 36. Warning promotion follows `options.warnings_as_errors`.
+`imports` supplies each direct
 file import exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these
 against the selected graph and source; intrinsics imports are identified
@@ -3891,15 +3893,26 @@ check. An emitted finding without the whole-program ordering proof, an
 uncovered conditional, or a failed binding enumeration remains uncovered at
 its corresponding stage. Binding enumeration is not a universe or lexical
 scope proof.
-The call then resolves registered constants on demand, prepares procedures,
+The optional `foreign_import_paths` supplies the exact provenance-checked
+foreign-path facts required by retained collection and conditional checking;
+the call borrows them read-only and does not resolve paths.
+The call then resolves registered constants and variables on demand, prepares procedures,
 checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
-Only constant and type operands qualify as resolved constants; a generic
-template operand is not a checked declaration. These subchecks do not prove
+Only constant and type operands qualify as resolved constants and only variable
+operands qualify as resolved variables; a generic template operand is not a
+checked declaration. These subchecks do not prove
 dependency-SCC scheduling, complete scope lookup, checked control flow,
 initialization, liveness or lowering.
+Semantic emission increments the error budget before append and stops on the
+first excess error. Held collection release retains the first budgeted errors
+and all unpromoted warnings, counts all held errors, then stops if over budget.
+For observed findings the call orders by reference byte offset, line, column
+and source path and merges equal positions, preserving the first headline and
+distinct notes. These operations do not make an uncovered run a source
+rejection or prove global reference emission order.
 The first unsupported binding-affecting item in input file order is reported
 with stage `Collection`, syntax kind, and source byte span. A complete
 collection alone is not evidence that the program has been checked: in the
