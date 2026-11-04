@@ -1443,6 +1443,8 @@ types runs in an artifact fork; its handles do not escape the trial. Deduction
 alone does not prove conversion, a substituted signature, or an instance body.
 Pointer and slice patterns recurse through their element types; a distinct
 slice does not match an ordinary slice pattern (`m3generics_deduce_nested`).
+Map key and value inference is atomic; a repeated fresh variable must infer
+identical types (`m3generics_deduce_map_conflict`).
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;

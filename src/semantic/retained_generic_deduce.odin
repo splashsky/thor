@@ -22,28 +22,46 @@ retained_deduce_polymorphic_argument :: proc(artifact: Artifact, pattern, argume
 			if !retained_type_proven(data, inferred[index], &path, 0) {return false, .Uncovered_Construct}
 		}
 	}
-	return retained_generic_deduce_type(artifact, data, pattern, argument, variables, inferred, 0)
+	work: []Type_ID
+	fresh: []bool
+	if len(variables) > 0 {
+		work = make([]Type_ID, len(variables), scratch)
+		if work == nil {return false, .Allocation_Failed}
+		defer delete(work, scratch)
+		fresh = make([]bool, len(variables), scratch)
+		if fresh == nil {return false, .Allocation_Failed}
+		defer delete(fresh, scratch)
+		copy(work, inferred)
+	}
+	matched, match_error := retained_generic_deduce_type(artifact, data, pattern, argument, variables, work, fresh, 0)
+	if match_error == .None && matched {copy(inferred, work)}
+	return matched, match_error
 }
 
 @(private="package", require_results)
-retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, pattern, argument: Type_ID, variables: []Type_ID, inferred: []Type_ID, depth: int) -> (bool, Error) {
+retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, pattern, argument: Type_ID, variables: []Type_ID, inferred: []Type_ID, fresh: []bool, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .Uncovered_Construct}
 	pattern_id, pattern_error := type_identity(artifact, pattern)
 	if pattern_error != .None {return false, pattern_error}
 	info := data.types[int(pattern_id) - 1]
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Slice:
+	case .Pointer, .Multi_Pointer, .Slice, .Map:
 		path: [65]Type_ID
 		if !retained_type_proven(data, argument, &path, 0) {return false, .Uncovered_Construct}
 		argument_id, argument_error := type_identity(artifact, argument)
 		if argument_error != .None {return false, argument_error}
 		actual := data.types[int(argument_id) - 1]
-		if info.kind == .Slice {
+		if info.kind == .Map {
+			if actual.kind != .Map {return false, .None}
+			matched, match_error := retained_generic_deduce_type(artifact, data, info.elem_a, actual.elem_a, variables, inferred, fresh, depth + 1)
+			if !matched || match_error != .None {return matched, match_error}
+			return retained_generic_deduce_type(artifact, data, info.elem_b, actual.elem_b, variables, inferred, fresh, depth + 1)
+		} else if info.kind == .Slice {
 			if actual.kind != .Slice {return false, .None}
 		} else if actual.kind != .Pointer && actual.kind != .Multi_Pointer {
 			return false, .None
 		}
-		return retained_generic_deduce_type(artifact, data, info.elem_a, actual.elem_a, variables, inferred, depth + 1)
+		return retained_generic_deduce_type(artifact, data, info.elem_a, actual.elem_a, variables, inferred, fresh, depth + 1)
 	case .Poly:
 	case:
 		return false, .Uncovered_Construct
@@ -62,6 +80,10 @@ retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, p
 	if actual_error != .None {return false, actual_error}
 	path: [65]Type_ID
 	if !retained_type_proven(data, actual, &path, 0) {return false, .Uncovered_Construct}
-	if inferred[index] == 0 {inferred[index] = actual}
+	if inferred[index] == 0 {
+		inferred[index], fresh[index] = actual, true
+	} else if fresh[index] {
+		return types_equal(artifact, inferred[index], actual)
+	}
 	return true, .None
 }

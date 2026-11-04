@@ -4718,11 +4718,13 @@ same inputs and checker state, and allow cancellation between calls.
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type
-variable, including within nested pointer, multipointer, and slice patterns.
+variable, including within nested pointer, multipointer, slice, and map patterns.
 Variables are unique `Poly` handles and `inferred` has one slot per variable,
 initially zero or a proven type; the two slices must not overlap. Untyped values
-use their default type; the first binding wins. Recognized incompatible
-composite shapes return false without modifying the slots. The caller must separately prove operand and
+use their default type; a binding from an earlier argument remains fixed, and
+repeated new occurrences within one argument must infer identical types.
+Recognized incompatible composite shapes return false without modifying the
+slots. The caller must separately prove operand and
 type obligations, check conversion against the substituted signature, and
 handle unsupported deduction and diagnostics. Nil, uninitialized and
 unrepresented types return `Uncovered_Construct` without changing the slots.

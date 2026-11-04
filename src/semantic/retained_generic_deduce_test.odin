@@ -62,3 +62,30 @@ retained_generic_deduction_matches_pointer_and_slice_shapes :: proc(t: ^testing.
 	testing.expect_value(t, matched, false)
 	testing.expect_value(t, inferred[0], Type_ID(0))
 }
+
+// Reference: m3generics_deduce_map and m3generics_deduce_map_conflict.
+@(test)
+retained_generic_deduction_matches_maps_atomically :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	key, _ := artifact_poly(artifact, "K")
+	value, _ := artifact_poly(artifact, "V")
+	string_type, _ := retained_typed_basic(artifact, .String)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	pattern, _ := artifact_map(artifact, key, value)
+	repeated, _ := artifact_map(artifact, key, key)
+	actual, _ := artifact_map(artifact, string_type, integer)
+	variables := [?]Type_ID{key, value}
+	inferred: [2]Type_ID
+	matched, infer_error := retained_deduce_polymorphic_argument(artifact, repeated, actual, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, false)
+	testing.expect_value(t, inferred[0], Type_ID(0))
+	testing.expect_value(t, inferred[1], Type_ID(0))
+	matched, infer_error = retained_deduce_polymorphic_argument(artifact, pattern, actual, variables[:], inferred[:], context.allocator)
+	testing.expect_value(t, infer_error, Error.None)
+	testing.expect_value(t, matched, true)
+	testing.expect_value(t, inferred[0], string_type)
+	testing.expect_value(t, inferred[1], integer)
+}
