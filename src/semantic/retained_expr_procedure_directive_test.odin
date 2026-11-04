@@ -59,6 +59,17 @@ retained_procedure_directive_uses_authenticated_body :: proc(t: ^testing.T) {
 		retention_owner = owner, declaration_files = files[:], description = description, scratch = context.allocator,
 	}
 	report: Uncovered_Report
+	prepared, expression_ref, body_ref, prepare_error := retained_prepare_entity_procedure(input, owner, &report)
+	if !testing.expect_value(t, prepare_error, Error.None) {return}
+	info, info_error := type_info(artifact, prepared)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.kind, Type_Kind.Proc)
+	testing.expect_value(t, expression_ref, syntax.Node_Ref{6, {1, 3, 21}})
+	testing.expect_value(t, body_ref, syntax.Node_Ref{11, {1, 9, 21}})
+	missing := input
+	missing.declaration_files = nil
+	_, _, _, missing_error := retained_prepare_entity_procedure(missing, owner, &report)
+	testing.expect_value(t, missing_error, Error.Uncovered_Construct)
 	procedure_scope, _ := artifact_scope(artifact, file, .Procedure)
 	body_scope, _ := artifact_scope(artifact, procedure_scope, .Block)
 	signature, body, register_error := retained_register_procedure_body_scope(input, body_scope, &report)

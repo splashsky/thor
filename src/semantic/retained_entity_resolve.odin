@@ -16,6 +16,43 @@ retained_validate_entity_kind :: proc(checker: Retained_Checker, symbol: Symbol_
 }
 
 @(require_results)
+retained_prepare_entity_procedure :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_Ref, syntax.Node_Ref, Error) {
+	_, input_error := retained_check_node(input, report)
+	if input_error != .None {return 0, {}, {}, input_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	kind, kind_error := symbol_kind(data.artifact, symbol)
+	if kind_error != .None {return 0, {}, {}, kind_error}
+	if kind != .Procedure {return 0, {}, {}, .Invalid_Kind}
+	index := -1
+	for entry, i in data.declarations {
+		if entry.collected.symbol == symbol {index = i; break}
+	}
+	if index < 0 {return 0, {}, {}, .Unresolved}
+	entry := data.declarations[index]
+	if entry.variable {return 0, {}, {}, .Invalid_Value}
+	file_index := -1
+	for file, i in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return 0, {}, {}, .Invalid_Value}
+		file_index = i
+	}
+	if file_index < 0 {return 0, {}, {}, retained_uncovered_node(input, report)}
+	declaration_input, context_error := retained_declaration_input(input, entry, input.declaration_files[file_index], report)
+	if context_error != .None {return 0, {}, {}, context_error}
+	type_node := syntax.Node_ID(0)
+	expression, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
+	if value_error != .None {return 0, {}, {}, value_error}
+	if type_node != 0 {return 0, {}, {}, retained_uncovered_node(declaration_input, report)}
+	declaration_input.node = expression
+	signature, body, signature_error := retained_prepare_procedure_signature(declaration_input, report)
+	if signature_error != .None {return 0, {}, {}, signature_error}
+	expression_node, expression_error := syntax.node(declaration_input.tree, expression)
+	body_node, body_error := syntax.node(declaration_input.tree, body)
+	if expression_error != .None || body_error != .None {return 0, {}, {}, .Invalid_Value}
+	return signature, {expression, expression_node.span}, {body, body_node.span}, .None
+}
+
+@(require_results)
 retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return {}, input_error}

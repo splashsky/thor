@@ -794,6 +794,25 @@ bodies or permission to compile. The declaration resolution inputs, state,
 ownership, stable-context requirements, allocation, errors and cancellation
 described above apply equally here. Unregistered entities return `Unresolved`.
 
+`retained_prepare_entity_procedure(input, symbol, report) -> (Type_ID,
+syntax.Node_Ref, syntax.Node_Ref, Error)` locates the registered direct package
+procedure in its declaring file and invokes `retained_prepare_procedure_signature`
+with that file's scope, tree, snapshot and readers. On success it returns the
+prepared signature and the real procedure-expression and body references.
+The caller supplies the same stable declaration-file contexts as entity
+resolution and must not fabricate the registration. Non-procedure symbols
+return `Invalid_Kind`, unregistered procedures return `Unresolved`, and missing
+contexts or unsupported procedure shapes fail closed. The supported signature
+shapes and all signature, ownership, allocation and failure restrictions of
+`retained_prepare_procedure_signature` apply. Preparation does not cache or
+publish a checked entity, validate its body, check its effects, or authorize
+calls or compilation. To check a body separately, the consumer may call
+`retained_check_procedure_body` with the returned expression ID and the
+matching file context and owner, subject to that operation's own restrictions.
+The calls may allocate artifact types even on failure; inputs and node
+references are borrowed and their trees and snapshots must remain live when
+used. There is no I/O, and cancellation is between calls.
+
 `Retained_Check_Input.runtime_scope` is the package scope explicitly selected
 by the driver for the loaded base runtime, or zero when that identity is not
 available. It must remain consistent throughout nested checks and belong to the
