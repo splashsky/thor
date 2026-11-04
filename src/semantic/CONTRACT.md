@@ -3493,7 +3493,10 @@ expression is rooted in a literal through zero or more unary or parenthesized
 expressions and it records a new error in the supplied diagnostic sink. This
 restriction also applies inside defers and default switch cases: the caller's
 scope is not proof that all declarations selected by package `when` statements
-have been collected. Name-dependent statements fail closed before lookup.
+have been collected. As a diagnostic-only exception, an `or_return` expression
+statement with a scope-independent literal/unary/binary operand can report the
+missing procedure result when its checked operand splits to a scalar boolean.
+Name-dependent statements fail closed before lookup.
 A headerless switch with a sole default clause is checked when its case
 contains only empty statements or expression statements recording errors, or
 nested no-effect blocks.
@@ -3619,7 +3622,8 @@ A headerless switch directly inside a block can check its sole default clause
 when vet/style options and file tags are absent. An empty case or a case with
 only empty statements is a no-op. Expression statements are checked only when
 rooted in a literal through unary or parenthesized expressions, and only to
-record their errors in a diagnostic sink; every such statement must add an
+record their errors in a diagnostic sink; the diagnostic-only `or_return`
+exception described above also applies. Every such statement must add an
 error. This avoids name-dependent diagnostics without a complete scope.
 Nested blocks may also contain the restricted no-effect statements
 covered by `retained_check_procedure_body`. Successful effectful statements

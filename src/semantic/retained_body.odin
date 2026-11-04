@@ -140,6 +140,8 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 			if deferred.kind == .Expression_Statement {expression_statement = child}
 		}
 		if expression_statement != 0 {
+			handled, optional_error := retained_body_optional_statement(input, report, expression_statement)
+			if handled || optional_error != .None {return optional_error}
 			covered, covered_error := retained_body_literal_expression_statement(input, expression_statement)
 			if covered_error != .None {return covered_error}
 			if !covered {return retained_uncovered_node(input, report)}
@@ -182,6 +184,60 @@ retained_body_deferred_return :: proc(input: Retained_Check_Input, report: ^Unco
 	nested := input
 	nested.node = return_statement
 	return retained_body_check_diagnostic_statement(nested, report)
+}
+
+@(private="package", require_results)
+retained_body_optional_statement :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, statement: syntax.Node_ID) -> (bool, Error) {
+	list, list_error := syntax.first_child(input.tree, statement)
+	if list_error != .None || list == 0 {return false, .Invalid_Value}
+	list_node, node_error := syntax.node(input.tree, list)
+	next, next_error := syntax.next_sibling(input.tree, list)
+	if node_error != .None || next_error != .None || next != 0 {return false, .Invalid_Value}
+	if list_node.kind != .Expression_List {return false, .None}
+	expression, expression_error := syntax.first_child(input.tree, list)
+	if expression_error != .None || expression == 0 {return false, .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, expression)
+	if next_error != .None || next != 0 {return false, .Invalid_Value}
+	node, expression_node_error := syntax.node(input.tree, expression)
+	if expression_node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Or_Return_Expression {return false, .None}
+	child, child_error := syntax.first_child(input.tree, expression)
+	if child_error != .None || child == 0 {return true, .Invalid_Value}
+	covered, covered_error := retained_body_scope_independent_expression(input.tree, child)
+	if covered_error != .None {return true, covered_error}
+	if !covered {return true, retained_uncovered_node(input, report)}
+	nested := input
+	nested.node = expression
+	_, error := retained_stmt_optional_exit(nested, report)
+	return true, error
+}
+
+@(private="package", require_results)
+retained_body_scope_independent_expression :: proc(tree: syntax.Tree, root: syntax.Node_ID) -> (bool, Error) {
+	current := root
+	for {
+		node, node_error := syntax.node(tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		#partial switch node.kind {
+		case .Literal_Expression, .Parenthesized_Expression, .Unary_Expression, .Binary_Expression, .Operator:
+		case: return false, .None
+		}
+		child, child_error := syntax.first_child(tree, current)
+		if child_error != .None {return false, .Invalid_Value}
+		if child != 0 {
+			current = child
+			continue
+		}
+		for current != root {
+			next, next_error := syntax.next_sibling(tree, current)
+			if next_error != .None {return false, .Invalid_Value}
+			if next != 0 {current = next; break}
+			node, node_error = syntax.node(tree, current)
+			if node_error != .None {return false, .Invalid_Value}
+			current = node.parent
+		}
+		if current == root {return true, .None}
+	}
 }
 
 @(private="package", require_results)

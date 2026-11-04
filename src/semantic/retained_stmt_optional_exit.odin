@@ -1,0 +1,56 @@
+package semantic
+
+import "../diagnostic"
+import "../syntax"
+
+@(private="package")
+retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if node.kind != .Or_Return_Expression || input.enclosing_procedure == 0 {
+		return retained_expr_uncovered(input, report)
+	}
+	found_procedure := false
+	for parent := node.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return {}, .Invalid_Value}
+		if ancestor.kind == .Defer_Statement {return retained_expr_uncovered(input, report)}
+		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
+		parent = ancestor.parent
+	}
+	if !found_procedure {return retained_expr_uncovered(input, report)}
+	child, child_error := syntax.first_child(input.tree, input.node)
+	if child_error != .None || child == 0 {return {}, .Invalid_Value}
+	operator, operator_error := syntax.next_sibling(input.tree, child)
+	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	next, next_error := syntax.next_sibling(input.tree, operator)
+	if operator_node_error != .None || next_error != .None || next != 0 ||
+	   operator_node.kind != .Operator || u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {
+		return {}, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if token_error != .None || token.kind != .Kw_Or_Return || token.span != operator_node.span {
+		return {}, .Invalid_Value
+	}
+	nested := input
+	nested.node = child
+	value, value_error := check_retained_expression(nested, report)
+	if value_error != .None {return {}, value_error}
+	success, failure, split_error := retained_optional_split(input.checker, input.tree, value)
+	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+	if split_error != .None {return {}, split_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	class, class_error := retained_value_class(data.artifact, failure)
+	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if class_error != .None {return {}, class_error}
+	if success != 0 || class != .Bool {return retained_expr_uncovered(input, report)}
+	count, count_error := proc_result_count(data.artifact, input.enclosing_procedure)
+	if count_error != .None {return {}, count_error}
+	if count != 0 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = node.span,
+		message = "'or_return' requires the current procedure to have at least one return value",
+	}); diagnostic_error != .None {return {}, diagnostic_error}
+	return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+}

@@ -862,6 +862,10 @@ unary or parenthesized expressions: a supplied scope does not prove that all
 selected package `when` declarations have been collected. Name-dependent
 statements remain uncovered. The entry does not publish checked-body or
 lowering evidence.
+An `or_return` expression statement with a scope-independent literal/unary/
+binary operand can report the missing procedure result after checking that
+the optional split is a scalar boolean; other optional exit cases remain
+uncovered by this entry.
 Deferred blocks containing one return and otherwise only empty statements
 report the return-in-defer error without checking its operands; other deferred
 blocks remain uncovered.

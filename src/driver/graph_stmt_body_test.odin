@@ -17,6 +17,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {return 1}\n", "No return values expected", .None},
 		{"package p\nmain :: proc() {return 1, 2}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {return missing()}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {(1 == 1) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
+		{"package p\nmain :: proc() {((1 + 2) == 3) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
+		{"package p\nmain :: proc() {(1 + 1) or_return}\n", "", .Uncovered_Construct},
+		{"package p\nwhen true {bool :: 1}\nmain :: proc() {(bool == bool) or_return}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer (1 == 1) or_return}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {return 1; _ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{{}; switch {case:}}; return}\n", "", .None},
 		{"package p\nmain :: proc() {{1}}\n", "Expression is not used: '1'", .None},
@@ -41,6 +46,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {switch {case:}; return}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {switch {case: {if 1 {}}}}\n", "Non-boolean condition in 'if' statement", .None},
+		{"package p\nmain :: proc() {switch {case: (1 == 1) or_return}}\n", "'or_return' requires the current procedure to have at least one return value", .None},
 		{"package p\nmain :: proc() {switch {case: {defer {return}}}}\n", "'return' cannot be used within a defer statement", .None},
 		{"package p\nmain :: proc() {switch {case: {{_ = 1}}}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: {return}}}\n", "", .Uncovered_Construct},
@@ -107,7 +113,8 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		if example.text == shadow_source {testing.expect_value(t, sink.message_count, 0)}
 		if example.text == "package p\nmain :: proc() {defer {return; _ = 1}}\n" ||
 		   example.text == "package p\nmain :: proc() {defer {1; return}}\n" ||
-		   example.text == "package p\nmain :: proc() {defer {return; return}}\n" {
+		   example.text == "package p\nmain :: proc() {defer {return; return}}\n" ||
+		   example.text == "package p\nwhen true {bool :: 1}\nmain :: proc() {(bool == bool) or_return}\n" {
 			testing.expect_value(t, sink.message_count, 0)
 		}
 		if example.text == "package p\nmain :: proc() {return 1, 2}\n" {
@@ -135,6 +142,10 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 				          node.kind == .Return_Statement {
 					testing.expect_value(t, messages[0].primary.start, node.span.start)
 					testing.expect_value(t, messages[0].primary.end, node.span.start)
+					break
+				} else if example.message == "'or_return' requires the current procedure to have at least one return value" &&
+				          node.kind == .Or_Return_Expression {
+					testing.expect_value(t, messages[0].primary, node.span)
 					break
 				} else if (example.message == "Expression is not used: '1'" ||
 				           example.message == "Expression is not used: '(1)'" ||
