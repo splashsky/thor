@@ -147,7 +147,7 @@ retained_procedure_block_checks_final_return :: proc(t: ^testing.T) {
 	for example in ([?]struct {nested, following: bool, error: Error}{
 		{false, false, .None},
 		{false, true, .Uncovered_Construct},
-		{true, false, .Uncovered_Construct},
+		{true, false, .None},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", "{;return;}", context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -196,6 +196,68 @@ retained_procedure_block_checks_final_return :: proc(t: ^testing.T) {
 			testing.expect_value(t, report.node_first[int(syntax.Kind.Return_Statement)], nodes[5].span)
 		} else {
 			testing.expect_value(t, report.node_total, u64(0))
+		}
+	}
+
+	@(test)
+	retained_block_checks_nested_and_deferred_returns :: proc(t: ^testing.T) {
+		for deferred in ([2]bool{false, true}) {
+			snapshot, snapshot_error := source.create_snapshot(1, "input", "return;return", context.allocator)
+			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+			defer source.destroy_snapshot(&snapshot)
+			tokens := [4]syntax.Token{
+				{kind = .Kw_Return, span = {1, 0, 6}},
+				{kind = .Semicolon, span = {1, 6, 7}, origin = 1},
+				{kind = .Kw_Return, span = {1, 7, 13}, origin = 2},
+				{kind = .EOF, span = {1, 13, 13}, origin = 3},
+			}
+			nodes := [8]syntax.Node{
+				{kind = .File, span = {1, 0, 13}, tokens = {0, 4}},
+				{kind = .Procedure_Expression, parent = 1, span = {1, 0, 13}, tokens = {0, 3}},
+				{kind = .Block_Statement, parent = 2, span = {1, 0, 13}, tokens = {0, 3}},
+				{kind = .Block_Statement, parent = 3, span = {1, 0, 13}, tokens = {0, 3}},
+				{kind = .Return_Statement, parent = 4, span = {1, 0, 6}, tokens = {0, 1}},
+				{kind = .Operator, parent = 5, span = {1, 0, 6}, tokens = {0, 1}},
+				{kind = .Return_Statement, parent = 4, span = {1, 7, 13}, tokens = {2, 3}},
+				{kind = .Operator, parent = 7, span = {1, 7, 13}, tokens = {2, 3}},
+			}
+			if deferred {nodes[2].kind = .Defer_Statement}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, Error.None) {return}
+			defer destroy_artifact(&artifact)
+			checker, checker_error := create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, Error.None) {return}
+			defer destroy_retained_checker(&checker)
+			scope, _ := artifact_scope(artifact, 0, .Procedure)
+			params, _ := artifact_scope(artifact, scope, .Block)
+			results, _ := artifact_scope(artifact, scope, .Block)
+			signature, signature_error := retained_proc_type(artifact, params, results, "")
+			if !testing.expect_value(t, signature_error, Error.None) {return}
+			messages: [2]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = scope, node = 4, snapshot = snapshot,
+				enclosing_procedure = signature, diagnostics = &sink, scratch = context.allocator,
+			}
+			report: Uncovered_Report
+			testing.expect_value(t, check_retained_statement(input, &report), Error.None)
+			if deferred {
+				if testing.expect_value(t, sink.message_count, 2) {
+					for message, index in messages {
+						testing.expect_value(t, message.message, "'return' cannot be used within a defer statement")
+						testing.expect_value(t, message.primary, source.Span{1, u64(index * 7), u64(index * 7)})
+					}
+				}
+			} else if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Statements after this 'return' are never executed")
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 6})
+			}
+			input.diagnostics = nil
+			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 		}
 	}
 }

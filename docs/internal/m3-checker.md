@@ -1000,7 +1000,10 @@ Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result
 signatures, or diagnose an unnamed result count; a single scalar result is
 assigned to its declared type. Returns in a defer are rejected before their
-operands are evaluated. Equal-length lists of scalar expressions and a single
+operands are evaluated. General block dispatch checks returns in nested and
+deferred blocks, diagnosing statements after a return outside a defer before
+checking the return and subsequent statements. This does not prove that a
+procedure's paths return. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
 Multiple blank assignment targets can discard a call's matching typed tuple or
 a matching scalar expression list. Lists of registered mutable locals and

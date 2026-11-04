@@ -3818,6 +3818,11 @@ checker first rejects other direct statement kinds as uncovered, before checking
 the block's contents. A block with locals accepts only mutable declarations,
 with no vet flags, strict-style setting, or file tags, so the unimplemented
 constant precollection and scope-exit checks cannot be silently skipped.
+Direct returns are checked in any block. Outside a defer, each return followed
+by another nonempty statement reports the unreachable-statements error at the
+return before checking its operands and subsequent statements. Returns inside a
+defer report their own defer error instead and do not imply unreachable code.
+This does not establish procedure-wide return-path or control-flow evidence.
 
 An if without an initializer or `do` body opens a scope, checks its condition,
 then checks both its block body and any block or nested-if alternative in order.

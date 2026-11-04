@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_block_returns",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_block_returns",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'return' cannot be used within a defer statement",
+      "diagnostic_position": {"offset": 62, "line": 5, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_optional_return_any",
       "category": "checker_statements",
       "path": "cases/m3stmt_optional_return_any",
