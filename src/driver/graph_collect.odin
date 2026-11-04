@@ -69,7 +69,6 @@ graph_foreign_literal :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) ->
 	for child != 0 {
 		node, node_error := syntax.node(tree, child)
 		if node_error != .None {return {}, false, .Invalid_Value}
-		if node.kind == .Name {return {}, false, .None}
 		if node.kind == .Foreign_Path_List {
 			if list != 0 {return {}, false, .Invalid_Value}
 			list = child
@@ -137,8 +136,7 @@ graph_foreign_resolved_path :: proc(graph: ^Package_Graph, file_index: int, deco
 	if has_collection && head == "core" {
 		for prefix in ([?]string{"runtime", "intrinsics", "builtin"}) {
 			if len(rest) >= len(prefix) && rest[:len(prefix)] == prefix {
-				head = "base"
-				break
+				return "", false, .None
 			}
 		}
 	}

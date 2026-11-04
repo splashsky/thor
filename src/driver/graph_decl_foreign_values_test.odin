@@ -19,7 +19,8 @@ retained_foreign_import_expression_values :: proc(t: ^testing.T) {
 		{"package p\nforeign import lib {string16(\"system:example\")}\n", false, .Uncovered_Construct, {}},
 		{"package p\nforeign import lib {cstring(\"system:example\")}\n", false, .Uncovered_Construct, {}},
 		{"package p\nforeign import lib {17, missing}\n", false, .Uncovered_Construct, {}},
-		{"package p\nforeign import lib \"system:example\"\n", false, .Uncovered_Construct, {}},
+		{"package p\nforeign import lib \"system:example\"\n", true, .None, {}},
+		{"package p\nforeign import lib `system:example`\n", true, .None, {}},
 	}) {
 		bundle := check_text("foreign.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)

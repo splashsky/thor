@@ -31,6 +31,23 @@ retained_program_defers_diagnostics_until_foreign_paths_are_proven :: proc(t: ^t
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Imports)
 		testing.expect_value(t, result.first_kind, syntax.Kind.Foreign_Import_Declaration)
+		declaration := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Foreign_Import_Declaration {declaration = syntax.Node_ID(i + 1)}
+		}
+		paths := [?]semantic.Retained_Foreign_Import_Path{{file = 1, declaration = declaration, path = "a"}}
+		proven, proven_error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, scratch = context.allocator, foreign_import_paths = paths[:],
+		})
+		testing.expect_value(t, proven_error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, proven.stage, semantic.Retained_Program_Stage.Names)
+		duplicates := [?]semantic.Retained_Foreign_Import_Path{paths[0], paths[0]}
+		_, duplicate_error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, scratch = context.allocator, foreign_import_paths = duplicates[:],
+		})
+		testing.expect_value(t, duplicate_error, semantic.Error.Invalid_Value)
 	}
 }
 

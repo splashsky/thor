@@ -28,7 +28,9 @@ retained_check_foreign_import_values :: proc(input: Retained_Check_Input, report
 	if list_error != .None {return false, .Invalid_Value}
 	token, token_error := syntax.token(input.tree, list_node.tokens.start)
 	if token_error != .None {return false, .Invalid_Value}
-	if token.kind != .Open_Brace {return false, retained_uncovered_node(input, report)}
+	if token.kind != .Open_Brace && token.kind != .String && token.kind != .Raw_String {
+		return false, retained_uncovered_node(input, report)
+	}
 	expression, expression_error := syntax.first_child(input.tree, list)
 	if expression_error != .None {return false, .Invalid_Value}
 	if expression == 0 {return false, retained_uncovered_node(input, report)}

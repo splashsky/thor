@@ -281,16 +281,16 @@ resolved or file existence tested by semantic.
 
 `retained_check_foreign_import_values(input: Retained_Check_Input,
 report: ^Uncovered_Report) -> (bool, Error)` checks only the expression values
-of a brace-list foreign import. `input.node` is its underlying
+of a single-path or brace-list foreign import. `input.node` is its underlying
 `Foreign_Import_Declaration` in the clean tree for `input.snapshot`;
 `input.scope`, declaration files, universe, readers, options, target and
 diagnostic sink must describe the selected checking environment. The caller
 establishes that this import is active and checks its attributes separately.
-It evaluates list entries in source order using retained expression checking.
+It evaluates entries in source order using retained expression checking.
 Proven constant strings of any retained string width are accepted; proven
 constant nonstrings receive the reference's type diagnostic at each
-expression. Other operand modes, expression failures with diagnostics,
-single-path syntax and missing evidence return `Uncovered_Construct` instead
+expression. Other operand modes, expression failures with diagnostics and
+missing evidence return `Uncovered_Construct` instead
 of guessing. The boolean is true only when every entry passes this value
 check; false with `None` means diagnostics were recorded. Failure rolls back
 all diagnostics produced by this call, but checker exact values and
@@ -4468,10 +4468,11 @@ Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
 and recognized foreign imports. Other uncovered collection events remain
 independent. Resolved direct imports are bound after collection; unprovided or
-unresolved imports remain uncovered. Until early foreign path resolution has
-authoritative evidence, any syntactic foreign import, including one in a
-conditional branch, stops whole-program checking at `Imports` before later
-diagnostics can be published. Pending records alone are not path validation.
+unresolved imports remain uncovered. Every single-path foreign import, including
+one in a conditional branch, requires a matching authoritative resolved-path
+fact before later diagnostics can be published; empty lists also remain
+uncovered. Nonempty brace lists defer their path checks. Pending records alone
+are not path validation. Missing evidence stops the call at `Imports`.
 Otherwise the call checks collected names, selects file-level and
 recorded foreign conditional declarations and pending active statements,
 registers their resulting names, rechecks names, and invokes the strict
@@ -4491,12 +4492,17 @@ No authoritative universe inventory is supplied, so binding completeness
 remains unproved. Subchecks retain `unverified_package_scope`; conditional
 collection alone does not waive that independent lookup guard.
 The optional `foreign_import_paths` supplies the exact provenance-checked
-foreign-path facts required by retained collection and conditional checking;
-the call borrows them read-only and does not resolve paths.
+foreign-path facts required by retained collection, conditional checking and
+early single-path checking, including explicitly named imports; the call
+borrows them read-only and does not resolve paths. Its producer must attest
+that each matching single literal's selected-reference early path setup
+completed without diagnostics, including for unselected `when` branches.
 The call then resolves registered non-foreign constants and variables and procedure signatures on demand,
 queues their authenticated procedure-expression nodes,
 checks deferred file-level statements, checks every prepared body including
-library bodies, and checks for a missing initial entry. It propagates the
+library bodies, and checks for a missing initial entry. Before entry checking,
+any active inventoried foreign import remains uncovered until its deferred
+attributes, list values and full paths have been validated. It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
 For a collection event on a file-level `Region` containing one parsed foreign

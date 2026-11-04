@@ -1011,8 +1011,12 @@ foreign members, scope completeness or bodies have been checked.
 Recognized foreign imports can now be inventoried with their collected binding
 and selected-branch provenance, while legacy collectors continue to report the
 checking obligation as uncovered. Whole-program checking remains conservative:
-it stops before name diagnostics for any syntactic foreign import until early
-path validation is available, even in a conditional branch. Reference probes
+it stops before name diagnostics for a single-path import without authentic
+early resolution evidence, even in a conditional branch. The adapter now
+supplies supported explicit-name literal paths too; deprecated collection
+spellings remain unproved because their parser warning is not transported.
+Nonempty path lists have no early resolution obligation and remain pending for
+later checking. Reference probes
 confirm that a nonexistent relative library passes `check`, constant expression
 lists and the represented attributes are accepted, and invalid attributes,
 nonconstant paths, and duplicate library names are rejected (5/5,

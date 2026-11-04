@@ -154,7 +154,7 @@ retained_implicit_foreign_import_requires_resolved_path :: proc(t: ^testing.T) {
 
 @(test)
 graph_foreign_paths_resolve_per_declaration_and_target :: proc(t: ^testing.T) {
-	text := "package p\nforeign import \"system:a.lib\"\nforeign import {\"system:skip.lib\"}\nforeign import \"dir/b.lib\"\nforeign import \"extra:dir/c.lib\"\nforeign import \"system:d\\x5fe.lib\"\nforeign import named \"system:explicit.lib\"\n"
+	text := "package p\nforeign import \"system:a.lib\"\nforeign import {\"system:skip.lib\"}\nforeign import \"dir/b.lib\"\nforeign import \"extra:dir/c.lib\"\nforeign import \"system:d\\x5fe.lib\"\nforeign import named \"system:explicit.lib\"\nforeign import deprecated \"core:runtime/old.lib\"\n"
 	bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	graph := graph_create(graph_test_fs(), context.allocator)
 	graph.packages = make([]Graph_Package, 1)
@@ -174,8 +174,8 @@ graph_foreign_paths_resolve_per_declaration_and_target :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	paths: [8]semantic.Retained_Foreign_Import_Path
 	count, error := graph_resolve_foreign_paths(&graph, 0, tree, default_check_description(), paths[:])
-	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 4) {return}
-	for expected, i in ([?]string{"a.lib", "/project/dir/b.lib", "/libraries/dir/c.lib", "d_e.lib"}) {
+	if !testing.expect_value(t, error, semantic.Error.None) || !testing.expect_value(t, count, 5) {return}
+	for expected, i in ([?]string{"a.lib", "/project/dir/b.lib", "/libraries/dir/c.lib", "d_e.lib", "explicit.lib"}) {
 		testing.expect_value(t, paths[i].path, expected)
 		testing.expect_value(t, paths[i].file, source.File_ID(1))
 		node, node_error := syntax.node(tree, paths[i].declaration)
@@ -188,8 +188,8 @@ graph_foreign_paths_resolve_per_declaration_and_target :: proc(t: ^testing.T) {
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
 	declarations: [8]semantic.Collected_Declaration
 	collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, paths[:count])
-	testing.expect(t, collect_error == .None && collected.count == 5 && collected.binding_uncovered == 1)
-	for name in ([?]string{"a", "b", "c", "d_e", "named"}) {
+	testing.expect(t, collect_error == .None && collected.count == 6 && collected.binding_uncovered == 1)
+	for name in ([?]string{"a", "b", "c", "d_e", "named", "deprecated"}) {
 		_, lookup_error := semantic.lookup_name(artifact, file, name)
 		testing.expect_value(t, lookup_error, semantic.Error.None)
 	}
@@ -197,11 +197,12 @@ graph_foreign_paths_resolve_per_declaration_and_target :: proc(t: ^testing.T) {
 	testing.expect_value(t, skipped_error, semantic.Error.Unresolved)
 	graph.fs.canonicalize = graph_foreign_test_canonical
 	count, error = graph_resolve_foreign_paths(&graph, 0, tree, default_check_description(), paths[:])
-	testing.expect(t, error == .None && count == 3)
-	if count == 3 {
+	testing.expect(t, error == .None && count == 4)
+	if count == 4 {
 		testing.expect_value(t, paths[0].path, "a.lib")
 		testing.expect_value(t, paths[1].path, "/libraries/dir/c.lib")
 		testing.expect_value(t, paths[2].path, "d_e.lib")
+		testing.expect_value(t, paths[3].path, "explicit.lib")
 	}
 	unknown_target := default_check_description()
 	unknown_target.architecture = "wasm32"

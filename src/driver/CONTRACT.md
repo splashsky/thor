@@ -93,13 +93,14 @@ closed rather than publishing an unverified binding. An explicit alias does not
 depend on the directory name.
 This composition borrows the graph and scope arrays for the call and does not
 perform selector, unused-import, or compilation checks.
-The retained graph adapter also decodes single-literal implicit foreign paths
+The retained graph adapter also decodes single-literal foreign paths, whether
+explicitly or implicitly named,
 from their original tokens. For a validated supported target, it resolves
 `system:` paths without filesystem lookup and resolves relative or configured
 collection paths against the importing package or collection root, using the
 injected canonicalization capability. Check-mode path resolution does not
 assert library existence. It supplies semantic with file/node-keyed path
-facts; explicit names, multiple paths, unsupported targets or spellings, and
+facts; multiple paths, unsupported targets or spellings, and
 unresolved paths produce no such fact. Canonicalization failures leave that
 declaration uncovered without suppressing other declarations. The graph owns
 the copied path strings until destruction; output records borrow them, and
