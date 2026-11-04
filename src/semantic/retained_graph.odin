@@ -128,62 +128,81 @@ retained_program_collection_site :: proc(tree: syntax.Tree, first: syntax.Node_R
 }
 
 @(private="package", require_results)
-retained_program_foreign_capacity :: proc(tree: syntax.Tree, paths: []Retained_Foreign_Import_Path) -> (blocks, whens: int, first_unproven: source.Span, failure: Error) {
+retained_program_foreign_capacity :: proc(tree: syntax.Tree, paths: []Retained_Foreign_Import_Path) -> (blocks, members, whens, imports: int, first_unproven: source.Span, failure: Error) {
 	current := syntax.Node_ID(1)
 	for current != 0 {
 		node, node_error := syntax.node(tree, current)
-		if node_error != .None {return 0, 0, {}, .Invalid_Value}
+		if node_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 		if node.kind == .Foreign_Block_Declaration {
-			if blocks == max(int) {return 0, 0, {}, .Too_Large}
+			if blocks == max(int) {return 0, 0, 0, 0, {}, .Too_Large}
 			blocks += 1
+		} else if node.kind == .Foreign_Value_Declaration {
+			names, names_error := syntax.first_child(tree, current)
+			if names_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
+			if names != 0 {
+				names_node, names_node_error := syntax.node(tree, names)
+				if names_node_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
+				if names_node.kind == .Name_List {
+					name, name_error := syntax.first_child(tree, names)
+					if name_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
+					for name != 0 {
+						if members == max(int) {return 0, 0, 0, 0, {}, .Too_Large}
+						members += 1
+						name, name_error = syntax.next_sibling(tree, name)
+						if name_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
+					}
+				}
+			}
 		} else if node.kind == .When_Statement {
-			if whens == max(int) {return 0, 0, {}, .Too_Large}
+			if whens == max(int) {return 0, 0, 0, 0, {}, .Too_Large}
 			whens += 1
 		} else if node.kind == .Foreign_Import_Declaration {
+			if imports == max(int) {return 0, 0, 0, 0, {}, .Too_Large}
+			imports += 1
 			list := syntax.Node_ID(0)
 			part, part_error := syntax.first_child(tree, current)
-			if part_error != .None {return 0, 0, {}, .Invalid_Value}
+			if part_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			for part != 0 {
 				part_node, part_node_error := syntax.node(tree, part)
-				if part_node_error != .None {return 0, 0, {}, .Invalid_Value}
+				if part_node_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 				if part_node.kind == .Foreign_Path_List {
-					if list != 0 {return 0, 0, {}, .Invalid_Value}
+					if list != 0 {return 0, 0, 0, 0, {}, .Invalid_Value}
 					list = part
 				}
 				part, part_error = syntax.next_sibling(tree, part)
-				if part_error != .None {return 0, 0, {}, .Invalid_Value}
+				if part_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			}
-			if list == 0 {return 0, 0, {}, .Invalid_Value}
+			if list == 0 {return 0, 0, 0, 0, {}, .Invalid_Value}
 			list_node, list_error := syntax.node(tree, list)
-			if list_error != .None {return 0, 0, {}, .Invalid_Value}
+			if list_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			first, token_error := syntax.token(tree, list_node.tokens.start)
 			path, path_error := syntax.first_child(tree, list)
-			if token_error != .None || path_error != .None {return 0, 0, {}, .Invalid_Value}
+			if token_error != .None || path_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			proven := false
 			if first.kind == .Open_Brace {
 				proven = path != 0
 			} else {
 				for entry in paths {
 					if entry.file != node.span.file || entry.declaration != current {continue}
-					if proven || entry.path == "" {return 0, 0, {}, .Invalid_Value}
+					if proven || entry.path == "" {return 0, 0, 0, 0, {}, .Invalid_Value}
 					proven = true
 				}
 			}
 			if !proven && first_unproven.file == 0 {first_unproven = node.span}
 		}
 		child, child_error := syntax.first_child(tree, current)
-		if child_error != .None {return 0, 0, {}, .Invalid_Value}
+		if child_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 		if child != 0 {current = child; continue}
 		for current != 0 {
 			sibling, sibling_error := syntax.next_sibling(tree, current)
-			if sibling_error != .None {return 0, 0, {}, .Invalid_Value}
+			if sibling_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			if sibling != 0 {current = sibling; break}
 			parent, parent_error := syntax.node(tree, current)
-			if parent_error != .None {return 0, 0, {}, .Invalid_Value}
+			if parent_error != .None {return 0, 0, 0, 0, {}, .Invalid_Value}
 			current = parent.parent
 		}
 	}
-	return blocks, whens, first_unproven, .None
+	return blocks, members, whens, imports, first_unproven, .None
 }
 
 @(private="package", require_results)
@@ -264,24 +283,25 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if len(files[index].declarations) != file.declaration_capacity {return {}, .Allocation_Failed}
 		if len(files[index].statements) != file.statement_capacity {return {}, .Allocation_Failed}
 	}
-	foreign_member_capacity, foreign_block_capacity, foreign_when_capacity := 0, 0, 0
+	foreign_member_capacity, foreign_block_capacity, foreign_when_capacity, foreign_import_capacity := 0, 0, 0, 0
 	first_unproven_foreign_path: source.Span
 	for file in input.files {
-		blocks, whens, first_unproven, capacity_error := retained_program_foreign_capacity(file.tree, input.foreign_import_paths)
+		blocks, members, whens, imports, first_unproven, capacity_error := retained_program_foreign_capacity(file.tree, input.foreign_import_paths)
 		if capacity_error != .None {return {}, capacity_error}
 		if first_unproven_foreign_path.file == 0 {first_unproven_foreign_path = first_unproven}
-		if file.declaration_capacity > max(int) - foreign_member_capacity ||
+		if members > max(int) - foreign_member_capacity || imports > max(int) - foreign_import_capacity ||
 		   blocks > max(int) - foreign_block_capacity || whens > max(int) - foreign_when_capacity {
 			return {}, .Too_Large
 		}
-		foreign_member_capacity += file.declaration_capacity
+		foreign_member_capacity += members
 		foreign_block_capacity += blocks
 		foreign_when_capacity += whens
+		foreign_import_capacity += imports
 	}
 	foreign_blocks := make([]Retained_Pending_Foreign_Block, foreign_block_capacity, input.scratch)
 	foreign_members := make([]Retained_Pending_Foreign_Member, foreign_member_capacity, input.scratch)
 	foreign_whens := make([]Retained_Pending_Foreign_When, foreign_when_capacity, input.scratch)
-	foreign_imports := make([]Retained_Pending_Foreign_Import, foreign_member_capacity, input.scratch)
+	foreign_imports := make([]Retained_Pending_Foreign_Import, foreign_import_capacity, input.scratch)
 	defer {
 		if foreign_blocks != nil {delete(foreign_blocks, input.scratch)}
 		if foreign_members != nil {delete(foreign_members, input.scratch)}
@@ -289,7 +309,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if foreign_imports != nil {delete(foreign_imports, input.scratch)}
 	}
 	if len(foreign_blocks) != foreign_block_capacity || len(foreign_members) != foreign_member_capacity ||
-	   len(foreign_whens) != foreign_when_capacity || len(foreign_imports) != foreign_member_capacity {
+	   len(foreign_whens) != foreign_when_capacity || len(foreign_imports) != foreign_import_capacity {
 		return {}, .Allocation_Failed
 	}
 	foreign_pending := Retained_Pending_Foreign{

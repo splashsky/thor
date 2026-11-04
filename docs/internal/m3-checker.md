@@ -430,6 +430,22 @@ still reports `make` undeclared, the forward-conditional case fails in its
 pipeline, and the two intrinsic cases cannot evaluate the requested checking
 options.
 
+After integration r, the same explicitly attested runtime probe still first
+stops at `type_of(ODIN_DEFAULT_CALLING_CONVENTION)`. The unmodified
+post-inventory probe timed out for both `core:fmt` and demo after 120 seconds.
+The 200-case, two-worker census in `build\m3decl-inventory-200\report.json`
+recorded 22 matches; first stops were 161 runtime call expressions, three
+checking options, two names, one assembly body and one foreign block. Ten
+probes timed out; they are tool failures, not rejections. In particular,
+`shared_name_later_const_runtime` imports `core:fmt` and still timed out.
+
+The foreign pending queues now size from foreign syntax occurrences instead of
+the caller's all-node declaration capacity. With the same windows/amd64 runtime
+probe and default policy, one serial measurement of process peak working set
+reported 152.5 MiB before and 145.9 MiB after this change; times were 1.797 and
+2.000 seconds, respectively. These samples do not establish that the earlier
+allocation failure is fixed or that performance generally improves.
+
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion
 passed the pinned reference. Address on Windows and memory and thread on

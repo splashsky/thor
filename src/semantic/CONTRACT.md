@@ -4672,8 +4672,10 @@ indices are zero-based and less than `package_count`; each file supplies
 nonnegative declaration capacity in records and statement capacity in node
 IDs, literal readers, and the same authentic whole-file tree and source
 required by retained collection. Empty foreign blocks and their conditional
-inventory do not consume declaration capacity; the checker allocates their
-inventory from the syntax trees. The caller supplies
+inventory do not consume declaration capacity; the checker sizes foreign
+block, member, conditional and import queues from their syntax occurrences,
+including inactive branches, independently of the caller's declaration
+capacity. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
 allocator. `universe_metadata` is forwarded unchanged to
 `retained_initialize_universe` and has its same selected-invocation evidence,
@@ -4749,9 +4751,9 @@ Inactive statements are not checked. Insufficient capacity propagates
 `Exhausted` and never authorizes a result. An emitted finding without the whole-program ordering proof, an
 uncovered conditional, or insufficient binding evidence remains uncovered at
 its corresponding stage.
-Known bindings resolve after collection. The initialized universe and virtual
-intrinsics package remain incomplete, so name misses do not establish that a
-source name is undeclared.
+Known bindings resolve after collection. The installed reference name
+inventories do not by themselves establish lexical completeness or the members
+of the virtual builtin package; name misses remain uncovered.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection, conditional checking and
 early single-path checking, including explicitly named imports; the call
