@@ -481,9 +481,14 @@ caller-owned `Retained_Pending_Foreign` storage. Its `blocks` records identify
 the file scope and exact foreign block node; its `members` records associate
 each collected member symbol and declaration ordinal with that block; its
 `whens` records identify direct foreign-body conditionals, initially incomplete.
-All output counts start at their supplied values, permitting accumulation
-across files. Other collection events, including unsupported foreign members,
-unsupported visibility and foreign imports, remain in `Collection_Result`;
+If the optional `imports` slice is non-nil, recognized foreign imports are
+recorded there with their originating file scope, exact outer item and collected
+declaration; otherwise they remain uncovered collection events. Its capacity
+and `import_count` use the same caller-owned accumulation rules as the other
+records. Unrecognized or unprovable import names remain uncovered. All output
+counts start at their supplied values, permitting accumulation across files.
+Other collection events, including unsupported foreign members and unsupported
+visibility, remain in `Collection_Result`;
 no pending record validates attributes, signatures, libraries or other checks.
 The existing pending-collection entry does not defer foreign blocks.
 
@@ -500,7 +505,8 @@ file-level conditional are uncovered, and replaying a completed recorded
 conditional is invalid. The caller must process file-level conditionals and
 every newly appended incomplete foreign conditional before using the inventory
 as evidence that selection is complete, register all resulting declarations,
-and discharge every block and member checking obligation; an empty or complete
+and discharge every block, member, and recorded foreign-import checking
+obligation; an empty or complete
 inventory is not proof of a valid compilation. All inventory slices and
 counts belong to the caller, which must not alter generated records or change
 their source, scope, tree, artifact or selected graph while using them. Handles
@@ -4459,10 +4465,14 @@ propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
 
 Collection defers conditional and file-level expression checking and retains
-an authenticated inventory of supported foreign blocks, members and
-conditionals. Other uncovered collection events remain independent. Resolved
-direct imports are bound after collection; unprovided or unresolved imports
-remain uncovered. The call checks collected names, selects file-level and
+an authenticated inventory of supported foreign blocks, members, conditionals
+and recognized foreign imports. Other uncovered collection events remain
+independent. Resolved direct imports are bound after collection; unprovided or
+unresolved imports remain uncovered. Until early foreign path resolution has
+authoritative evidence, any syntactic foreign import, including one in a
+conditional branch, stops whole-program checking at `Imports` before later
+diagnostics can be published. Pending records alone are not path validation.
+Otherwise the call checks collected names, selects file-level and
 recorded foreign conditional declarations and pending active statements,
 registers their resulting names, rechecks names, and invokes the strict
 package/file/universe binding check. After a successful binding proof, it

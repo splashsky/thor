@@ -124,31 +124,33 @@ retained_program_collection_site :: proc(tree: syntax.Tree, first: syntax.Node_R
 }
 
 @(private="package", require_results)
-retained_program_foreign_capacity :: proc(tree: syntax.Tree) -> (blocks, whens: int, failure: Error) {
+retained_program_foreign_capacity :: proc(tree: syntax.Tree) -> (blocks, whens: int, first_import: source.Span, failure: Error) {
 	current := syntax.Node_ID(1)
 	for current != 0 {
 		node, node_error := syntax.node(tree, current)
-		if node_error != .None {return 0, 0, .Invalid_Value}
+		if node_error != .None {return 0, 0, {}, .Invalid_Value}
 		if node.kind == .Foreign_Block_Declaration {
-			if blocks == max(int) {return 0, 0, .Too_Large}
+			if blocks == max(int) {return 0, 0, {}, .Too_Large}
 			blocks += 1
 		} else if node.kind == .When_Statement {
-			if whens == max(int) {return 0, 0, .Too_Large}
+			if whens == max(int) {return 0, 0, {}, .Too_Large}
 			whens += 1
+		} else if node.kind == .Foreign_Import_Declaration && first_import.file == 0 {
+			first_import = node.span
 		}
 		child, child_error := syntax.first_child(tree, current)
-		if child_error != .None {return 0, 0, .Invalid_Value}
+		if child_error != .None {return 0, 0, {}, .Invalid_Value}
 		if child != 0 {current = child; continue}
 		for current != 0 {
 			sibling, sibling_error := syntax.next_sibling(tree, current)
-			if sibling_error != .None {return 0, 0, .Invalid_Value}
+			if sibling_error != .None {return 0, 0, {}, .Invalid_Value}
 			if sibling != 0 {current = sibling; break}
 			parent, parent_error := syntax.node(tree, current)
-			if parent_error != .None {return 0, 0, .Invalid_Value}
+			if parent_error != .None {return 0, 0, {}, .Invalid_Value}
 			current = parent.parent
 		}
 	}
-	return blocks, whens, .None
+	return blocks, whens, first_import, .None
 }
 
 @(require_results)
@@ -199,9 +201,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if len(files[index].statements) != file.statement_capacity {return {}, .Allocation_Failed}
 	}
 	foreign_member_capacity, foreign_block_capacity, foreign_when_capacity := 0, 0, 0
+	first_foreign_import: source.Span
 	for file in input.files {
-		blocks, whens, capacity_error := retained_program_foreign_capacity(file.tree)
+		blocks, whens, first_import, capacity_error := retained_program_foreign_capacity(file.tree)
 		if capacity_error != .None {return {}, capacity_error}
+		if first_foreign_import.file == 0 {first_foreign_import = first_import}
 		if file.declaration_capacity > max(int) - foreign_member_capacity ||
 		   blocks > max(int) - foreign_block_capacity || whens > max(int) - foreign_when_capacity {
 			return {}, .Too_Large
@@ -213,14 +217,20 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	foreign_blocks := make([]Retained_Pending_Foreign_Block, foreign_block_capacity, input.scratch)
 	foreign_members := make([]Retained_Pending_Foreign_Member, foreign_member_capacity, input.scratch)
 	foreign_whens := make([]Retained_Pending_Foreign_When, foreign_when_capacity, input.scratch)
+	foreign_imports := make([]Retained_Pending_Foreign_Import, foreign_member_capacity, input.scratch)
 	defer {
 		if foreign_blocks != nil {delete(foreign_blocks, input.scratch)}
 		if foreign_members != nil {delete(foreign_members, input.scratch)}
 		if foreign_whens != nil {delete(foreign_whens, input.scratch)}
+		if foreign_imports != nil {delete(foreign_imports, input.scratch)}
 	}
 	if len(foreign_blocks) != foreign_block_capacity || len(foreign_members) != foreign_member_capacity ||
-	   len(foreign_whens) != foreign_when_capacity {return {}, .Allocation_Failed}
-	foreign_pending := Retained_Pending_Foreign{blocks = foreign_blocks, members = foreign_members, whens = foreign_whens}
+	   len(foreign_whens) != foreign_when_capacity || len(foreign_imports) != foreign_member_capacity {
+		return {}, .Allocation_Failed
+	}
+	foreign_pending := Retained_Pending_Foreign{
+		blocks = foreign_blocks, members = foreign_members, whens = foreign_whens, imports = foreign_imports,
+	}
 	for file, index in input.files {
 		owner := &files[index]
 		collected, collection_error := collect_retained_pending_file_foreign_declarations(
@@ -306,6 +316,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			item, item_error = syntax.next_sibling(file.tree, item)
 			if item_error != .None {return {}, .Invalid_Value}
 		}
+	}
+	if first_foreign_import.file != 0 {
+		return {
+			stage = .Imports, first = first_foreign_import, first_kind = .Foreign_Import_Declaration,
+		}, .Uncovered_Construct
 	}
 	capacity, text_capacity := 0, 0
 	for file in input.files {
@@ -524,7 +539,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if sink.message_count == 0 {return {}, .Invalid_Value}
 				return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 			}
-			if node.kind == .Foreign_Value_Declaration {continue}
+			if node.kind == .Foreign_Value_Declaration || node.kind == .Foreign_Import_Declaration {continue}
 			kind, kind_error := symbol_kind(artifact, declaration.symbol)
 			if kind_error != .None {return {}, kind_error}
 			check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)

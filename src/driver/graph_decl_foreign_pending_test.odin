@@ -5,6 +5,55 @@ import "../syntax"
 import "core:testing"
 
 @(test)
+retained_pending_foreign_import_selection :: proc(t: ^testing.T) {
+	text := "package p\nwhen true { foreign import selected \"system:a\" } else { foreign import inactive \"system:b\" }\n"
+	bundle := check_text("foreign_pending.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [1]semantic.Collected_Declaration
+	imports: [1]semantic.Retained_Pending_Foreign_Import
+	pending := semantic.Retained_Pending_Foreign{imports = imports[:]}
+	collected, collect_error := semantic.collect_retained_pending_file_foreign_declarations(
+		artifact, pkg, file, bundle.snapshot, tree, declarations[:], &pending,
+	)
+	if !testing.expect(t, collect_error == .None && collected.count == 0 && collected.uncovered == 0) {return}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+	for node, i in nodes {
+		if node.kind == .When_Statement && node.parent == 1 {
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = syntax.Node_ID(i + 1),
+				snapshot = bundle.snapshot, description = default_check_description(),
+				scratch = context.allocator, conditional_sources_complete = true, declaration_files = files[:],
+			}
+			report: semantic.Uncovered_Report
+			count, _, when_error := semantic.retained_collect_when_pending_foreign(input, declarations[:], nil, &pending, &report)
+			if !testing.expect(t, when_error == .None && count == 1 && pending.import_count == 1) {return}
+			testing.expect_value(t, pending.imports[0].declaration, declarations[0])
+			selected, selected_error := semantic.lookup_name(artifact, file, "selected")
+			_, inactive_error := semantic.lookup_name(artifact, file, "inactive")
+			testing.expect(t, selected_error == .None && selected == declarations[0].symbol)
+			testing.expect_value(t, inactive_error, semantic.Error.Unresolved)
+			return
+		}
+	}
+	testing.expect(t, false)
+}
+
+@(test)
 retained_pending_foreign_tracks_selected_blocks_and_members :: proc(t: ^testing.T) {
 	text := "package p\nforeign { a: int; when true { b: int; when false { unused: int } else { nested: int } } }\nforeign {}\nwhen true { foreign { c: int; when true { d: int } } } else { foreign { inactive: int } }\n"
 	bundle := check_text("foreign_pending.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)

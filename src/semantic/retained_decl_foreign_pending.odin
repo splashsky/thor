@@ -18,11 +18,18 @@ Retained_Pending_Foreign_When :: struct {
 	complete: bool,
 }
 
+Retained_Pending_Foreign_Import :: struct {
+	scope: Scope_ID,
+	item: syntax.Node_Ref,
+	declaration: Collected_Declaration,
+}
+
 Retained_Pending_Foreign :: struct {
 	blocks: []Retained_Pending_Foreign_Block,
 	members: []Retained_Pending_Foreign_Member,
 	whens: []Retained_Pending_Foreign_When,
-	block_count, member_count, when_count: int,
+	imports: []Retained_Pending_Foreign_Import,
+	block_count, member_count, when_count, import_count: int,
 }
 
 @(private="package", require_results)
@@ -30,7 +37,8 @@ retained_pending_foreign_valid :: proc(pending: ^Retained_Pending_Foreign) -> bo
 	return pending != nil &&
 		pending.block_count >= 0 && pending.block_count <= len(pending.blocks) &&
 		pending.member_count >= 0 && pending.member_count <= len(pending.members) &&
-		pending.when_count >= 0 && pending.when_count <= len(pending.whens)
+		pending.when_count >= 0 && pending.when_count <= len(pending.whens) &&
+		pending.import_count >= 0 && pending.import_count <= len(pending.imports)
 }
 
 @(private="package", require_results)

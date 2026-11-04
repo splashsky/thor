@@ -1008,6 +1008,16 @@ The final retained whole-program probe first stops for `base:runtime`,
 block. This is a collection-stage first stop, not proof that imports, later
 foreign members, scope completeness or bodies have been checked.
 
+Recognized foreign imports can now be inventoried with their collected binding
+and selected-branch provenance, while legacy collectors continue to report the
+checking obligation as uncovered. Whole-program checking remains conservative:
+it stops before name diagnostics for any syntactic foreign import until early
+path validation is available, even in a conditional branch. Reference probes
+confirm that a nonexistent relative library passes `check`, constant expression
+lists and the represented attributes are accepted, and invalid attributes,
+nonconstant paths, and duplicate library names are rejected (5/5,
+`artifacts\corpus\20261104T114743Z-f7c0e113`). This is not yet a checked import.
+
 ## Builtin checkpoint
 
 Outside a proven procedure, a false constant `#assert` now reports the

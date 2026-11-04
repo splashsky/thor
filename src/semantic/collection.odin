@@ -232,12 +232,21 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			if matched {
 				if name_span.file != view.file {return result, .Invalid_Value}
 				if result.count >= len(declarations) {return result, .Exhausted}
+				if pending_foreign != nil && pending_foreign.imports != nil &&
+				   pending_foreign.import_count == len(pending_foreign.imports) {return result, .Exhausted}
 				scope := package_scope if exported else file_scope
 				symbol, symbol_error := artifact_symbol(artifact, name, scope, .Library_Name, 0, default_private, name_span)
 				if symbol_error != .None {return result, symbol_error}
 				declarations[result.count] = {symbol, view.file, foreign_decl, 0}
+				if pending_foreign != nil && pending_foreign.imports != nil {
+					pending_foreign.imports[pending_foreign.import_count] = {
+						file_scope, {item, node.span}, declarations[result.count],
+					}
+					pending_foreign.import_count += 1
+				} else {
+					record_collection_uncovered(&result, item, node, false)
+				}
 				result.count += 1
-				record_collection_uncovered(&result, item, node, false)
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}
 				continue

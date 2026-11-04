@@ -7,6 +7,43 @@ import "../platform"
 import "core:testing"
 
 @(test)
+retained_pending_foreign_import_records_each_binding :: proc(t: ^testing.T) {
+	text := "package p\nforeign import a \"system:a\"\n@(export) foreign import b {\"system:b\"}\nforeign import {\"system:c\"}\n"
+	bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [3]semantic.Collected_Declaration
+	imports: [2]semantic.Retained_Pending_Foreign_Import
+	pending := semantic.Retained_Pending_Foreign{imports = imports[:]}
+	result, error := semantic.collect_retained_pending_file_foreign_declarations(
+		artifact, pkg, file, bundle.snapshot, tree, declarations[:], &pending,
+	)
+	if !testing.expect(t, error == .None && result.count == 2 && result.binding_uncovered == 1) {return}
+	testing.expect_value(t, result.uncovered, 1)
+	testing.expect_value(t, pending.import_count, 2)
+	for entry, i in imports {
+		testing.expect_value(t, entry.scope, file)
+		testing.expect_value(t, entry.declaration, declarations[i])
+		node, node_error := syntax.node(tree, entry.item.id)
+		testing.expect(t, node_error == .None && node.span == entry.item.span)
+	}
+	other, _ := semantic.artifact_scope(artifact, pkg, .File)
+	_, unexported_error := semantic.lookup_name(artifact, other, "a")
+	exported, exported_error := semantic.lookup_name(artifact, other, "b")
+	testing.expect_value(t, unexported_error, semantic.Error.Unresolved)
+	testing.expect(t, exported_error == .None && exported == declarations[1].symbol)
+}
+
+@(test)
 retained_foreign_import_collection_preserves_visibility_and_uncovered :: proc(t: ^testing.T) {
 	for example in ([?]struct{text: string, count: int, exported: bool, kind: syntax.Kind}{
 		{"package p\nforeign import libc \"system:c\"\n", 1, false, .Region},

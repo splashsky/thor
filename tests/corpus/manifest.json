@@ -16795,6 +16795,49 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_foreign_missing_library",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_missing_library",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_import_constants",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_import_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_import_attributes_invalid",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_attributes_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer value for 'priority_index'"
+    },
+    {
+      "id": "m3decl_foreign_import_nonconstant",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string value, got 'path'"
+    },
+    {
+      "id": "m3decl_foreign_import_duplicate",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'lib'"
+    },
+    {
       "id": "m3decl_foreign_member_library",
       "category": "foreign_declaration",
       "path": "cases/m3decl_foreign_member_library",
