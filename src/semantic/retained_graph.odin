@@ -22,6 +22,7 @@ Retained_Program_Import :: struct {
 	name: string,
 	name_span: source.Span,
 	intrinsics: bool,
+	builtin: bool,
 }
 
 Retained_Program_Input :: struct {
@@ -295,7 +296,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 	}
-	intrinsics := Scope_ID(0)
+	intrinsics, builtin := Scope_ID(0), Scope_ID(0)
 	for imp, index in input.imports {
 		if imp.file_index < 0 || imp.file_index >= len(files) {return {}, .Invalid_Value}
 		file := input.files[imp.file_index]
@@ -312,7 +313,16 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if previous.file_index == imp.file_index && previous.declaration == imp.declaration {return {}, .Invalid_Value}
 		}
 		target_scope: Scope_ID
-		if imp.intrinsics {
+		if imp.intrinsics && imp.builtin {return {}, .Invalid_Value}
+		if imp.builtin {
+			if builtin == 0 {
+				scope_error: Error
+				builtin, scope_error = artifact_scope(artifact, universe, .Package)
+				if scope_error != .None {return {}, scope_error}
+				if error := retained_initialize_builtin_package(checker, builtin); error != .None {return {}, error}
+			}
+			target_scope = builtin
+		} else if imp.intrinsics {
 			if intrinsics == 0 {
 				if input.intrinsics_metadata.target_known && input.intrinsics_metadata.description != input.description {
 					return {}, .Invalid_Value

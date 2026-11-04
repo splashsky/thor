@@ -320,7 +320,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 				imp := unit.imports[import_index]
 				span, span_ok := graph_import_span(unit, import_index)
 				if !span_ok {return {}, .Invalid_Value}
-				target, intrinsic := -1, false
+				target, intrinsic, builtin := -1, false, false
 				name := imp.alias
 				for link in graph.links[:graph.link_count] {
 					if link.file_index != file_index || link.import_index != import_index {continue}
@@ -337,9 +337,13 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 					intrinsic = true
 					if !imp.has_alias {name = "intrinsics"}
 				}
+				if target == -1 && (imp.path == "base:builtin" || imp.path == "core:builtin") {
+					builtin = true
+					if !imp.has_alias {name = "builtin"}
+				}
 				imports[import_count] = {
 					file_index = count, declaration = syntax.Node_ID(node_index + 1), target_package = target,
-					name = name, name_span = span, intrinsics = intrinsic,
+					name = name, name_span = span, intrinsics = intrinsic, builtin = builtin,
 				}
 				import_count += 1
 			}

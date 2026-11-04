@@ -28,6 +28,7 @@ Retained_Checker_Data :: struct {
 	imports: [dynamic]Retained_Import,
 	universe_scope: Scope_ID,
 	universe: [dynamic]Retained_Universe_Binding,
+	builtin_package_scope: Scope_ID,
 	intrinsics_scope: Scope_ID,
 	intrinsics: [dynamic]Retained_Intrinsic_Binding,
 	declarations: [dynamic]Retained_Declaration,

@@ -893,6 +893,18 @@ an error for an invalid/non-import symbol. Both calls borrow inputs for the
 call, retain no external storage, are deterministic, and allow cancellation
 between calls.
 
+`retained_initialize_builtin_package(checker, scope)` initializes an empty
+package scope whose parent is the initialized universe with package-visible
+aliases for the checker's known universe type bindings. Each alias retains the
+same artifact-owned type identity. The caller supplies authoritative evidence
+that this is the selected reference's builtin package; the operation does not
+enumerate or prove all of its members. Constants, procedures and missing types
+remain uncovered, not undeclared. The checker and scope are exclusively
+borrowed during initialization. Alias names and symbols are owned by the
+artifact; no input is retained. The operation allocates, is deterministic,
+allows cancellation between calls, and an error requires discarding the partial
+checker/artifact before retrying.
+
 `Retained_Type_Kind` names the categories of the graph checker's `Type_ID`
 handles, including the composite and basic categories. It is a vocabulary,
 not a constructor, layout, identity comparison, or a claim that the older
@@ -4621,8 +4633,10 @@ selected-reference completeness, contents, and lifetime requirements of
 `imports` supplies each direct file import, including attributed imports,
 exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these
-against the selected graph and source; intrinsics imports are identified
-explicitly and use a separate initialized intrinsic package scope. A direct
+against the selected graph and source; intrinsics and builtin imports are
+identified explicitly and use separate initialized virtual package scopes.
+The builtin package has only the known type aliases described above and does
+not constitute a complete package. A direct
 import without a resolved target is uncovered. Invalid indices, duplicate import
 records, mismatched source spans and invalid trees are errors. The call owns and destroys its
 semantic artifact, checker, scopes, and temporary declaration buffers; it

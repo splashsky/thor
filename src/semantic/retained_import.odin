@@ -11,6 +11,46 @@ Retained_Import :: struct {
 }
 
 @(require_results)
+retained_initialize_builtin_package :: proc(checker: Retained_Checker, scope: Scope_ID) -> Error {
+	if checker == nil {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if data.universe_scope == 0 || scope == 0 || u64(scope) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(scope) - 1].kind != .Package ||
+	   artifact.scopes[int(scope) - 1].parent != data.universe_scope {return .Invalid_Scope}
+	if data.builtin_package_scope != 0 {return .Invalid_Value}
+	for symbol in artifact.symbols {
+		if symbol.scope == scope {return .Invalid_Value}
+	}
+	count, bytes := 0, 0
+	for binding in data.universe {
+		if binding.operand.mode != .Type {continue}
+		if binding.symbol == 0 || u64(binding.symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+		original := artifact.symbols[int(binding.symbol) - 1]
+		if original.scope != data.universe_scope || original.kind != .Type_Name ||
+		   original.type == 0 || original.type != binding.operand.type {return .Invalid_Value}
+		if u64(bytes) + u64(original.name_len) > u64(max(u32)) || count == max(int) {return .Too_Large}
+		count += 1
+		bytes += int(original.name_len)
+	}
+	if u64(len(artifact.symbols)) + u64(count) > u64(max(u32)) ||
+	   u64(len(artifact.pool)) + u64(bytes) > u64(max(u32)) ||
+	   len(artifact.symbols) > max(int) - count || len(artifact.pool) > max(int) - bytes {return .Too_Large}
+	if reserve(&artifact.pool, len(artifact.pool) + bytes) != nil ||
+	   reserve(&artifact.symbols, len(artifact.symbols) + count) != nil {return .Allocation_Failed}
+	data.builtin_package_scope = scope
+	for binding in data.universe {
+		if binding.operand.mode != .Type {continue}
+		original := artifact.symbols[int(binding.symbol) - 1]
+		name := member_name(artifact, original)
+		_, error := artifact_symbol(data.artifact, name, scope, .Type_Name, original.type, false, {})
+		if error != .None {return error}
+	}
+	return .None
+}
+
+@(require_results)
 collect_retained_import :: proc(checker: Retained_Checker, file_scope, target_scope: Scope_ID, name: string, span: source.Span) -> (Symbol_ID, Error) {
 	if checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
