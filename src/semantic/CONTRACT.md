@@ -3002,7 +3002,9 @@ parameters, and may be reordered. Each argument receives its parameter's expecte
 arguments must have the identical type after representable untyped conversion,
 except that pointer and multipointer values may be assigned to non-distinct
 `rawptr` parameters. This applies to fixed and variadic elements and expanded
-tuple elements without boxing.
+tuple elements without boxing. An untyped `nil` value also converts to a
+proven nilable parameter type, including named and variadic arguments; other
+nil conversions fail closed.
 Unknown and duplicate names are diagnosed at their whole named argument after
 all argument expressions check without findings; duplicate values receive the
 parameter hint but are not converted. A missing parameter is reported first.

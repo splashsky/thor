@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_call_nil_arguments",
+      "category": "call_checking",
+      "path": "cases/m3expr_call_nil_arguments",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3_record_pattern_deduction",
       "category": "type_acceptance",
       "path": "cases/m3_record_pattern_deduction",

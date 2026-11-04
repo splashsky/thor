@@ -116,15 +116,11 @@ retained_partial_call :: proc(
 				at += 1
 			}
 		} else {
-			basic, basic_error := retained_basic_info(data.artifact, value.type)
-			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-			if basic_error == .None && basic.untyped != .Invalid {
-				value, value_error = retained_convert_to_typed(input, value, parameters[slot].type)
-				if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
-					return retained_expr_uncovered(input, report)
-				}
-				if value_error != .None {return {}, value_error}
+			value, value_error = retained_convert_call_argument(input, value, parameters[slot].type)
+			if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+				return retained_expr_uncovered(input, report)
 			}
+			if value_error != .None {return {}, value_error}
 			any_int := artifact.symbols[int(parameters[slot].symbol) - 1].any_int
 			equal, equal_error := retained_call_argument_matches(input, value, parameters[slot].type, any_int)
 			if equal_error != .None {return {}, equal_error}

@@ -145,15 +145,11 @@ retained_variadic_call :: proc(
 				}
 			}
 		} else {
-			basic, basic_error := retained_basic_info(checker.artifact, value.type)
-			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-			if basic_error == .None && basic.untyped != .Invalid {
-				value, value_error = retained_convert_to_typed(input, value, expected)
-				if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
-					return retained_expr_uncovered(input, report)
-				}
-				if value_error != .None {return {}, value_error}
+			value, value_error = retained_convert_call_argument(input, value, expected)
+			if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+				return retained_expr_uncovered(input, report)
 			}
+			if value_error != .None {return {}, value_error}
 			any_int := slot != variadic && artifact.symbols[int(parameters[slot].symbol) - 1].any_int
 			equal, equal_error := retained_call_argument_matches(input, value, expected, any_int)
 			if equal_error != .None {return {}, equal_error}

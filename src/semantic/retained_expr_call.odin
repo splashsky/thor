@@ -14,6 +14,29 @@ retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int)
 }
 
 @(private="package")
+retained_convert_call_argument :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID) -> (Retained_Operand, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	basic, basic_error := retained_basic_info(checker.artifact, value.type)
+	if basic_error == .Invalid_Kind {return value, .None}
+	if basic_error != .None {return {}, basic_error}
+	if basic.untyped == .Nil {
+		if value.mode != .Value || value.exact != 0 {return {}, .Invalid_Kind}
+		artifact, artifact_error := artifact_data(checker.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, destination, &path, 0) {return {}, .Invalid_Kind}
+		nilable, nil_error := retained_nilable(checker.artifact, destination)
+		if nil_error != .None {return {}, nil_error}
+		if !nilable {return {}, .Invalid_Kind}
+		converted := value
+		converted.type = destination
+		return converted, .None
+	}
+	if basic.untyped != .Invalid {return retained_convert_to_typed(input, value, destination)}
+	return value, .None
+}
+
+@(private="package")
 retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID, any_int: bool) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	equal, error := types_equal(checker.artifact, value.type, destination)
@@ -387,21 +410,17 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if (value.mode != .Value && value.mode != .Variable && value.mode != .Constant) || value.type == 0 {
 			return retained_expr_uncovered(input, report)
 		}
-		basic, basic_error := retained_basic_info(checker.artifact, value.type)
-		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-		if basic_error == .None && basic.untyped != .Invalid {
-			original_value := value
-			value, value_error = retained_convert_to_typed(input, value, item.type)
-			if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
-				if group_selected {
-					handled, diagnostic_error := retained_generic_bool_conversion(input, item.node, original_value, item.type)
-					if diagnostic_error != .None {return {}, diagnostic_error}
-					if handled {continue}
-				}
-				return retained_expr_uncovered(input, report)
+		original_value := value
+		value, value_error = retained_convert_call_argument(input, value, item.type)
+		if value_error == .Invalid_Kind || value_error == .Invalid_Value || value_error == .Overflow || value_error == .Truncates {
+			if group_selected {
+				handled, diagnostic_error := retained_generic_bool_conversion(input, item.node, original_value, item.type)
+				if diagnostic_error != .None {return {}, diagnostic_error}
+				if handled {continue}
 			}
-			if value_error != .None {return {}, value_error}
+			return retained_expr_uncovered(input, report)
 		}
+		if value_error != .None {return {}, value_error}
 		equal, equal_error := retained_call_argument_matches(input, value, item.type, item.any_int)
 		if equal_error != .None {return {}, equal_error}
 		if !equal {return retained_expr_uncovered(input, report)}
