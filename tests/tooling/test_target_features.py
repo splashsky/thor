@@ -42,22 +42,29 @@ class TargetFeatureDiscoveryTests(unittest.TestCase):
             if args == ("version",):
                 return "reference version sample\n"
             if args[-1] == "-target:?":
-                return "All supported targets:\n\tlinux_arm64\n\twindows_amd64\n"
+                return ("All supported targets:\n\tlinux_arm64\n\tjs_wasm32\n"
+                        "\tfreestanding_amd64_win64\n\twindows_amd64\n")
             if args[-1] == "-microarch:?":
                 return "Possible -microarch values for target amd64 are:\n\n\tbaseline (default)\n"
-            if args[-2] == "-target:windows_amd64":
+            if args[-2] in ("-target:windows_amd64", "-target:freestanding_amd64_win64"):
                 return ("Possible -target-features for target amd64 are:\n\n"
                         "\tsse2 (implied by current microarch baseline)\n\tavx\n")
             if args[-2] == "-target:linux_arm64":
-                return "Possible -target-features for target arm64 are:\n\n\tneon\n"
+                return ("Possible -target-features for target arm64 are:\n\n"
+                        "\tneon (implied by current microarch baseline)\n")
+            if args[-2] == "-target:js_wasm32":
+                return ("Possible -target-features for target wasm32 are:\n\n"
+                        "\tbulk-memory (implied by current microarch baseline)\n")
             self.fail(f"Unexpected reference command: {args!r}")
 
         with patch.object(generator, "run", side_effect=reference), \
              patch.object(generator, "digest", return_value="a" * 64):
             result = generator.generate(Path("reference"), {"reference": {"version_arguments": ["version"]}})
-        self.assertIn('GLOBAL_TARGET_FEATURES :: "avx,neon,sse2"', result)
+        self.assertIn('GLOBAL_TARGET_FEATURES :: "avx,bulk-memory,neon,sse2"', result)
         self.assertIn('WINDOWS_AMD64_TARGET_FEATURES :: "avx,sse2"', result)
         self.assertIn('WINDOWS_AMD64_DEFAULT_FEATURES :: "sse2"', result)
+        self.assertIn('LINUX_ARM64_DEFAULT_FEATURES :: "neon"', result)
+        self.assertIn('JS_WASM32_DEFAULT_FEATURES :: "bulk-memory"', result)
         self.assertIn("// Reference version output: <reference> version sample", result)
         self.assertIn("// Reference binary SHA-256: " + "a" * 64, result)
         self.assertIn('TARGET_FEATURE_REFERENCE_SHA256 :: "' + "a" * 64 + '"', result)

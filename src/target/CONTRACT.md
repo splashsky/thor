@@ -1,11 +1,12 @@
 # target contract
 
 `Byte_Order`, `Description`, `Layout`, `Basic_Layouts`, `Basic_Kind`, and
-`Extent` describe explicit target properties. `windows_amd64` returns the
-configured Windows amd64/MSVC/COFF table, without consulting the host.
-`valid_description` accepts that complete table with validated feature overrides
-and rejects unknown, incomplete, or inconsistent descriptions. The driver
-validates before use.
+`Extent` describe explicit target properties. `windows_amd64`, `linux_arm64`,
+`js_wasm32`, and `freestanding_amd64_win64` return their explicit target tables
+without consulting the host. `valid_description` accepts these complete tables
+with validated target-specific feature overrides and rejects unknown, incomplete,
+or inconsistent descriptions. The driver validates before use; production
+driver requests retain their separately documented target restriction.
 
 Every `Extent.size` and `Extent.align`, and each `Layout` metric, is in bytes.
 An extent has positive size and power-of-two alignment. `word_size` is the
@@ -13,8 +14,8 @@ architecture's machine word in bytes; `pointer_size` and `int_size` are the
 pointer and language `int`/`uint` sizes. `pointer_bits` is in bits and equals
 eight times `pointer_size`. `max_align` is the reference's scalar-alignment
 cap, not a limit on explicit aggregate alignment; `max_simd_align` is the
-alignment cap used for SIMD vectors. For the configured target these are 16
-and 512 bytes respectively. `basic_layout` returns a basic kind's size and
+alignment cap used for SIMD vectors. For Windows amd64 these are 16 and 512
+bytes respectively. `basic_layout` returns a basic kind's size and
 alignment from the supplied table without revalidating it; `.Invalid` and
 out-of-range values return `{0, 0}`.
 Signedness and byte-order variants share the corresponding width's extent,
@@ -49,7 +50,8 @@ sequence of feature names, each optionally preceded by `+` or `-`. The selected
 target inventory validates each nonempty item; unknown names and bare signs
 invalidate the description. Empty items are ignored. Overrides apply in order,
 so the last selection of a feature wins; omitted features retain the selected
-target's default microarchitecture value. The generated inventory records the
+target's default microarchitecture value. The generated inventories include the
+default microarchitecture for each supported target and record the
 same reference version, digest and command as the default list.
 `TARGET_FEATURE_REFERENCE_SHA256` is the generated lowercase hexadecimal
 binary digest for that profile. Comparing it does not itself establish the

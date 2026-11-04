@@ -27,14 +27,25 @@ feature_list_contains :: proc "contextless" (features, name: string) -> bool {
 }
 
 @(private="package")
-feature_overrides_valid :: proc "contextless" (features: string) -> bool {
+feature_profile :: proc "contextless" (base: Description) -> (names, defaults: string, known: bool) {
+	switch base {
+	case windows_amd64(): return WINDOWS_AMD64_TARGET_FEATURES, WINDOWS_AMD64_DEFAULT_FEATURES, true
+	case linux_arm64(): return LINUX_ARM64_TARGET_FEATURES, LINUX_ARM64_DEFAULT_FEATURES, true
+	case js_wasm32(): return JS_WASM32_TARGET_FEATURES, JS_WASM32_DEFAULT_FEATURES, true
+	case freestanding_amd64_win64(): return FREESTANDING_AMD64_WIN64_TARGET_FEATURES, FREESTANDING_AMD64_WIN64_DEFAULT_FEATURES, true
+	}
+	return "", "", false
+}
+
+@(private="package")
+feature_overrides_valid :: proc "contextless" (features, names: string) -> bool {
 	position := 0
 	for {
 		item := next_feature(features, &position)
 		if item == "" {return true}
 		name := item
 		if name[0] == '+' || name[0] == '-' {name = name[1:]}
-		if name == "" || !feature_list_contains(WINDOWS_AMD64_TARGET_FEATURES, name) {return false}
+		if name == "" || !feature_list_contains(names, name) {return false}
 	}
 }
 
@@ -57,6 +68,9 @@ target_feature_valid_globally :: proc "contextless" (features: string) -> (ok: b
 @(require_results)
 target_feature_enabled :: proc "contextless" (description: Description, features: string) -> bool {
 	if !valid_description(description) {return false}
+	base := description
+	base.feature_overrides = ""
+	_, defaults, _ := feature_profile(base)
 	position := 0
 	for {
 		item := next_feature(features, &position)
@@ -68,7 +82,7 @@ target_feature_enabled :: proc "contextless" (description: Description, features
 			name = name[1:]
 		}
 		if name == "" {return false}
-		enabled := feature_list_contains(WINDOWS_AMD64_DEFAULT_FEATURES, name)
+		enabled := feature_list_contains(defaults, name)
 		override_position := 0
 		for {
 			override := next_feature(description.feature_overrides, &override_position)

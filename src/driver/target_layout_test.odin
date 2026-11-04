@@ -57,6 +57,33 @@ target_feature_selected_overrides :: proc(t: ^testing.T) {
 }
 
 @(test)
+alternate_target_reference_layouts_and_features :: proc(t: ^testing.T) {
+	linux := target.linux_arm64()
+	testing.expect(t, target.valid_description(linux))
+	testing.expect_value(t, linux.layout.max_simd_align, 16)
+	testing.expect_value(t, target.basic_layout(linux, .I128), target.Extent{16, 16})
+	testing.expect(t, target.target_feature_enabled(linux, "neon"))
+	linux.feature_overrides = "-neon"
+	testing.expect(t, target.valid_description(linux))
+	testing.expect(t, target.target_feature_enabled(linux, "-neon"))
+	linux.feature_overrides = "+sse2"
+	testing.expect(t, !target.valid_description(linux))
+
+	wasm := target.js_wasm32()
+	testing.expect(t, target.valid_description(wasm))
+	testing.expect_value(t, target.basic_layout(wasm, .I128), target.Extent{16, 8})
+	testing.expect_value(t, target.basic_layout(wasm, .Int), target.Extent{4, 4})
+	testing.expect_value(t, target.basic_layout(wasm, .String), target.Extent{8, 4})
+	testing.expect_value(t, target.basic_layout(wasm, .Any), target.Extent{16, 8})
+	testing.expect(t, target.target_feature_enabled(wasm, "bulk-memory"))
+
+	bedrock := target.freestanding_amd64_win64()
+	testing.expect(t, target.valid_description(bedrock))
+	testing.expect_value(t, bedrock.operating_system, "freestanding")
+	testing.expect(t, target.target_feature_enabled(bedrock, "sse2"))
+}
+
+@(test)
 configured_target_basic_layouts :: proc(t: ^testing.T) {
 	description := target.windows_amd64()
 	testing.expect(t, target.valid_description(description))

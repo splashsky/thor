@@ -2224,6 +2224,30 @@
       "diagnostic_contains": "#partial switch statement can be only used with an enum type"
     },
     {
+      "id": "m3compose_alternate_linux_arm64",
+      "category": "checker",
+      "path": "cases/m3compose_alternate_target",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:linux_arm64", "-thread-count:1"]
+    },
+    {
+      "id": "m3compose_alternate_js_wasm32",
+      "category": "checker",
+      "path": "cases/m3compose_alternate_target",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:js_wasm32", "-thread-count:1"]
+    },
+    {
+      "id": "m3compose_alternate_freestanding",
+      "category": "checker",
+      "path": "cases/m3compose_alternate_target",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:freestanding_amd64_win64", "-no-rtti", "-default-to-nil-allocator", "-thread-count:1"]
+    },
+    {
       "id": "m3compose_asm_group_statement",
       "category": "asm_boundary_error",
       "path": "cases/m3compose_asm_group_statement",

@@ -1632,7 +1632,7 @@ identity bytes, so cleanup is caller buffer reuse.
 
 Request validation checks injected identity and target policy before any
 checking, loading, or lowering. `validate_request` requires display names
-and a well-formed source suffix, a complete validated target description,
+and a well-formed source suffix, a complete validated Windows amd64 target description,
 and a nonempty set of distinct input
 paths, reporting identity, target, and input problems under distinct codes.
 Failures classify as configuration or source; I/O, cancellation, and

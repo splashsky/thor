@@ -42,11 +42,49 @@ windows_amd64 :: proc "contextless" () -> Description {
 }
 
 @(require_results)
+linux_arm64 :: proc "contextless" () -> Description {
+	description := windows_amd64()
+	description.architecture = "arm64"
+	description.operating_system = "linux"
+	description.abi = "aapcs64"
+	description.object_format = "elf"
+	description.layout.max_simd_align = 16
+	return description
+}
+
+@(require_results)
+js_wasm32 :: proc "contextless" () -> Description {
+	description := windows_amd64()
+	description.architecture = "wasm32"
+	description.operating_system = "js"
+	description.abi = "wasm"
+	description.object_format = "wasm"
+	description.pointer_bits = 32
+	description.layout.word_size = 4
+	description.layout.pointer_size = 4
+	description.layout.int_size = 4
+	description.layout.max_align = 8
+	description.layout.basic.integer_128 = {16, 8}
+	description.layout.basic.machine_int = {4, 4}
+	description.layout.basic.pointer = {4, 4}
+	description.layout.basic.string = {8, 4}
+	return description
+}
+
+@(require_results)
+freestanding_amd64_win64 :: proc "contextless" () -> Description {
+	description := windows_amd64()
+	description.operating_system = "freestanding"
+	return description
+}
+
+@(require_results)
 valid_description :: proc "contextless" (description: Description) -> bool {
 	overrides := description.feature_overrides
 	base := description
 	base.feature_overrides = ""
-	return base == windows_amd64() && feature_overrides_valid(overrides)
+	names, _, known := feature_profile(base)
+	return known && feature_overrides_valid(overrides, names)
 }
 
 @(require_results)
