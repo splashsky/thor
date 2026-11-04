@@ -16,7 +16,13 @@ retained_builtin_cstring_len_retains_correct_runtime_helper :: proc(t: ^testing.
 		data := (^Retained_Checker_Data)(f.checker)
 		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = type})
 		runtime, _ := artifact_scope(f.artifact, 0, .Package)
-		helper, _ := artifact_symbol(f.artifact, example.helper, runtime, .Procedure, 0, false, {})
+		params, _ := artifact_scope(f.artifact, 0, .Block)
+		results, _ := artifact_scope(f.artifact, 0, .Block)
+		_, _ = artifact_symbol(f.artifact, "s", params, .Variable, type, false, {})
+		result_type, _ := retained_typed_basic(f.artifact, .Int)
+		_, _ = artifact_symbol(f.artifact, "", results, .Variable, result_type, false, {})
+		proc_type, _ := retained_proc_type(f.artifact, params, results, "contextless")
+		helper, _ := artifact_symbol(f.artifact, example.helper, runtime, .Procedure, proc_type, false, {})
 		owner, _ := artifact_symbol(f.artifact, "caller", f.scope, .Procedure, 0, false, {})
 		input.runtime_scope, input.retention_owner = runtime, owner
 		report: Uncovered_Report
@@ -56,6 +62,7 @@ retained_builtin_cstring_len_requires_resolved_helper :: proc(t: ^testing.T) {
 	type, _ := retained_typed_basic(f.artifact, .CString)
 	data := (^Retained_Checker_Data)(f.checker)
 	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = type})
+	input.retention_owner, _ = artifact_symbol(f.artifact, "caller", f.scope, .Procedure, 0, false, {})
 	entries: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = entries[:]}
 	_, missing := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
@@ -65,4 +72,17 @@ retained_builtin_cstring_len_requires_resolved_helper :: proc(t: ^testing.T) {
 	input.runtime_scope = runtime
 	_, unresolved := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
 	testing.expect_value(t, unresolved, Error.Uncovered_Construct)
+	runtime, _ = artifact_scope(f.artifact, 0, .Package)
+	_, _ = artifact_symbol(f.artifact, "cstring_len", runtime, .Procedure, 0, false, {})
+	input.runtime_scope = runtime
+	_, untyped := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+	testing.expect_value(t, untyped, Error.Uncovered_Construct)
+	runtime, _ = artifact_scope(f.artifact, 0, .Package)
+	_, _ = artifact_symbol(f.artifact, "cstring_len", runtime, .Procedure, type, false, {})
+	input.runtime_scope = runtime
+	_, non_proc := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+	testing.expect_value(t, non_proc, Error.Uncovered_Construct)
+	count, count_error := retention_dependency_count(f.artifact)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, 0)
 }

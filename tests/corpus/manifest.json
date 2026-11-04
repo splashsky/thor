@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_type_field_missing",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_type_field_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'missing' is not a field of type struct {field: i32}"
+    },
+    {
       "id": "m3builtin_abs_runtime_complex",
       "category": "type_acceptance",
       "path": "cases/m3builtin_abs_runtime_complex",

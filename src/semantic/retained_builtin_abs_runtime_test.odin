@@ -16,10 +16,17 @@ retained_builtin_abs_runtime_complex_retains_helper :: proc(t: ^testing.T) {
 		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
 		data := (^Retained_Checker_Data)(f.checker)
 		type, _ := retained_typed_basic(f.artifact, example.kind)
+		argument_type := type
 		if example.named {type, _ = artifact_distinct(f.artifact, type)}
 		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = type})
 		runtime, _ := artifact_scope(f.artifact, 0, .Package)
-		helper, _ := artifact_symbol(f.artifact, example.helper, runtime, .Procedure, 0, false, {})
+		params, _ := artifact_scope(f.artifact, 0, .Block)
+		results, _ := artifact_scope(f.artifact, 0, .Block)
+		_, _ = artifact_symbol(f.artifact, "x", params, .Variable, argument_type, false, {})
+		result_type, _ := retained_typed_basic(f.artifact, example.result)
+		_, _ = artifact_symbol(f.artifact, "", results, .Variable, result_type, false, {})
+		proc_type, _ := retained_proc_type(f.artifact, params, results, "contextless")
+		helper, _ := artifact_symbol(f.artifact, example.helper, runtime, .Procedure, proc_type, false, {})
 		owner, _ := artifact_symbol(f.artifact, "caller", f.scope, .Procedure, 0, false, {})
 		input := retained_builtin_test_input(&f)
 		input.runtime_scope, input.retention_owner = runtime, owner

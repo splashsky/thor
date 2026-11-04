@@ -51,6 +51,71 @@ retained_builtin_type_fields_find_direct_and_promoted_fields :: proc(t: ^testing
 	}
 }
 
+// Reference: m3builtin_intrinsic_type_field_missing.
+@(test)
+retained_builtin_type_field_reports_missing_field :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_simd_test_make(t, &f, 1) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	integer, _ := retained_typed_basic(f.artifact, .I32)
+	members, _ := artifact_scope(f.artifact, 0, .Block)
+	_, _ = artifact_symbol(f.artifact, "field", members, .Variable, integer, false, {})
+	struct_type, _ := retained_struct_type(f.artifact, members)
+	_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = struct_type})
+	string_type, _ := retained_untyped_basic(f.artifact, .String)
+	exact, _ := retained_store_exact(data, 0, exact_string("missing"))
+	_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+	input := retained_builtin_test_input(&f)
+	messages: [1]diagnostic.Message
+	text: [96]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	report: Uncovered_Report
+	result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type), &report)
+	if testing.expect_value(t, error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "'missing' is not a field of type struct {field: i32}")
+			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+		}
+	}
+}
+
+@(test)
+retained_builtin_type_field_missing_complex_shape_fails_closed :: proc(t: ^testing.T) {
+	for large in ([2]bool{false, true}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .I32)
+		members, _ := artifact_scope(f.artifact, 0, .Block)
+		if large {
+			for _ in 0..<17 {_, _ = artifact_symbol(f.artifact, "_", members, .Variable, integer, false, {})}
+		} else {
+			pointer, _ := artifact_pointer(f.artifact, integer)
+			_, _ = artifact_symbol(f.artifact, "field", members, .Variable, pointer, false, {})
+		}
+		struct_type, _ := retained_struct_type(f.artifact, members)
+		_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = struct_type})
+		string_type, _ := retained_untyped_basic(f.artifact, .String)
+		exact, _ := retained_store_exact(data, 0, exact_string("missing"))
+		_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [96]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		_, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type), &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		testing.expect_value(t, sink.message_count, 0)
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_intrinsic_type_field_non_string.
 @(test)
 retained_builtin_type_fields_reject_non_string :: proc(t: ^testing.T) {

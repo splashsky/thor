@@ -334,8 +334,8 @@ the same probe reported 131 uncovered builtin dispatches across 11 IDs. The larg
 were `type_info_of` 78, `max` 13, `typeid_of` 9, and `clamp`,
 `quaternion`, and `unreachable` 7 each. The same context limitations apply.
 
-Runtime C-string lengths retain the appropriate resolved runtime helper; an
-absent or unresolved helper fails closed.
+Runtime C-string lengths retain the appropriate procedure-typed runtime helper;
+an absent, unresolved, or non-procedure helper fails closed.
 `size_of` applied directly to address-of also remains uncovered until its
 warning is recorded. `raw_data` handles the represented slice, dynamic-array,
 typed-string, and pointer-to-array/matrix domains without defaulting untyped
@@ -411,7 +411,8 @@ array backing, and determines inferred unsigned backing from target layout;
 represented non-type and non-bit-set inputs are diagnosed.
 `type_has_field` and `type_field_type` resolve represented ordinary struct
 fields, including promoted pointer fields, and diagnose represented non-string
-field arguments; missing-field diagnostics for the latter remain uncovered.
+field arguments. Missing-field diagnostics use structural type spelling for
+structures of up to 16 typed basic fields; other shapes remain uncovered.
 `abs` covers represented basic integer and floating values, runtime
 complex64/128 and quaternion128/256 magnitudes with runtime-helper retention,
 and rejects basic nonnumeric values. Overflow diagnostics, constant

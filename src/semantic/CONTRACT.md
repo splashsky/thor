@@ -1192,9 +1192,9 @@ Its call remains an observable trap; checking the call is not permission to
 remove it, and graph composition must account for its effect.
 The retained `unreachable` builtin likewise accepts no arguments and returns
 no value. Graph composition must preserve its control-flow semantics.
-Runtime C-string `len` requires the appropriate resolved runtime helper; if a
-retention owner is supplied, the checker records its runtime-support edge.
-Missing or unresolved helper declarations fail closed.
+Runtime C-string `len` requires the appropriate runtime helper symbol with a
+resolved procedure type; if a retention owner is supplied, the checker records
+its runtime-support edge. Missing, unresolved, or non-procedure helpers fail closed.
 The retained `type_info_of` and `typeid_of` handlers check arity before their
 disabled-RTTI diagnostic, and report it before checking the argument when the
 current scope is known not to be the runtime package scope. The diagnostic
@@ -1225,11 +1225,13 @@ The retained `type_has_field` and `type_field_type` intrinsics resolve
 represented ordinary struct fields, including promoted pointer fields.
 `type_has_field` produces an untyped boolean; `type_field_type` produces the
 selected field type. Nonconstant or non-string field arguments are diagnosed.
-Other type domains and missing `type_field_type` diagnostics fail closed.
+Missing fields for structures of at most 16 typed basic fields are diagnosed
+using the structural type spelling; other type domains and unrenderable
+diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Runtime
 complex64/128 and quaternion128/256 values produce their floating component
-type and retain the appropriate resolved runtime helper when an owner is
+type and retain the appropriate procedure-typed runtime helper when an owner is
 supplied. Missing or unresolved helpers fail closed. Typed constant results
 are checked for representability; failures whose diagnostic is not available
 fail closed. Basic nonnumeric values report a diagnostic. Constant complex and
