@@ -153,6 +153,13 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 				return {}, true, retained_uncovered_node(argument_input, report)
 			}
 			if convert_error != .None {return {}, true, convert_error}
+			class, class_error := retained_value_class(data.artifact, parameter.type)
+			if class_error != .None {return {}, true, class_error}
+			if class == .Float {
+				exact, exact_error := retained_generic_float_conversion_exact(argument_input, operand, converted)
+				if exact_error != .None {return {}, true, exact_error}
+				if !exact {return {}, true, retained_uncovered_node(argument_input, report)}
+			}
 			assignable, assignment_error := retained_is_assignable_to(argument_input, converted, parameter.type, false)
 			if assignment_error != .None {return {}, true, assignment_error}
 			same, same_error := types_equal(data.artifact, converted.type, parameter.type)

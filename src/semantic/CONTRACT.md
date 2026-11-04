@@ -5750,10 +5750,12 @@ The operand is produced by declaration resolution only after checking a
 collected top-level struct or union template header with one or more consistently
 named ordinary or `$` parameters; it does not establish that the full
 declaration has been checked. Supported parameters are `typeid`, integer-typed,
-or boolean-typed constants;
+boolean-typed, or floating-point constants;
 the argument must check as a constant assignable to its declared type and is
 converted before instance identity is chosen. Other constant parameter domains
-remain uncovered. If positional arity differs, `SEM062` reports the reference
+remain uncovered. A floating argument whose implicit conversion changes its
+exact value remains uncovered rather than conflating distinct instances.
+If positional arity differs, `SEM062` reports the reference
 count diagnostic only when every supplied argument checks without a finding;
 other argument errors and unsupported named forms remain uncovered. The call
 checks each concrete instance. Callee

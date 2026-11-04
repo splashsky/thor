@@ -66500,6 +66500,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_generic_float_parameters",
+      "category": "type_acceptance",
+      "path": "cases/m3_generic_float_parameters",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_soa_invalid_element_dynamic",
       "category": "type_rejection",
       "path": "cases/m3_soa_invalid_element_dynamic",

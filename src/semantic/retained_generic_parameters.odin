@@ -78,7 +78,7 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			class, class_error := retained_value_class(data.artifact, parameter_type)
 			if class_error == .Invalid_Kind {return nil, retained_uncovered_node(type_input, report)}
 			if class_error != .None {return nil, class_error}
-			if class != .Integer && class != .Bool {return nil, retained_uncovered_node(type_input, report)}
+			if class != .Integer && class != .Bool && class != .Float {return nil, retained_uncovered_node(type_input, report)}
 		}
 		name, name_error := syntax.first_child(input.tree, names)
 		if name_error != .None || name == 0 {return nil, .Invalid_Value}
@@ -123,4 +123,30 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 	}
 	succeeded = true
 	return items, .None
+}
+
+@(private="package", require_results)
+retained_generic_float_conversion_exact :: proc(input: Retained_Check_Input, original, converted: Retained_Operand) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	if original.exact == 0 || converted.exact == 0 ||
+	   u64(original.exact) > u64(len(checker.values)) || u64(converted.exact) > u64(len(checker.values)) {
+		return false, .Invalid_Value
+	}
+	before := checker.values[int(original.exact) - 1].value
+	after := checker.values[int(converted.exact) - 1].value
+	if after.kind != .Float {return false, .None}
+	#partial switch before.kind {
+	case .Float:
+		return before.components[0].float == after.components[0].float, .None
+	case .Integer, .Rational:
+		buffer: [2048]u8
+		text, error := const_float_to_rational(transmute(u64)after.components[0].float, 64, buffer[:], input.scratch)
+		if error == .Invalid_Value {return false, .None}
+		if error != .None {return false, error}
+		comparison, compare_error := const_cmp(before.components[0].text, text, input.scratch)
+		if compare_error != .None {return false, compare_error}
+		return comparison == 0, .None
+	case:
+		return false, .None
+	}
 }
