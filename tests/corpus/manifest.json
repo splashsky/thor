@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_count_list",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_return_count_list",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 2 return values, got 3"
+    },
+    {
       "id": "m3stmt_case_fallthrough",
       "category": "checker_statements",
       "path": "cases/m3stmt_case_fallthrough",

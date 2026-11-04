@@ -237,6 +237,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch 1 {case: fallthrough}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: {fallthrough}; case: _ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: fallthrough; ; case: _ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {return 1, 2}\n", "No return values expected", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, 2}}\n", "Expected 1 return values, got 2", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> (x: proc(), y: proc()) {return 1, 2, 3}}\n", "Expected 2 return values, got 3", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> (x: proc(), y: proc(), z: proc()) {return 1, 2}}\n", "Expected 3 return values, got 2", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, missing}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#reverse for value in \"a\" {_ = value; break}}\n", "", 0, .None},
@@ -533,6 +538,20 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 						testing.expect_value(t, message.labels[0].message, "previous case")
 						testing.expect_value(t, message.labels[0].span.start, u64(43))
 						testing.expect_value(t, message.labels[0].span.end, u64(44))
+					}
+					if example.message == "No return values expected" ||
+					   example.message == "Expected 1 return values, got 2" ||
+					   example.message == "Expected 2 return values, got 3" ||
+					   example.message == "Expected 3 return values, got 2" {
+						start, end: u64
+						switch example.message {
+						case "No return values expected": start, end = 33, 34
+						case "Expected 1 return values, got 2": start, end = 48, 59
+						case "Expected 2 return values, got 3": start, end = 64, 78
+						case "Expected 3 return values, got 2": start, end = 75, 86
+						}
+						testing.expect_value(t, messages[0].primary.start, start)
+						testing.expect_value(t, messages[0].primary.end, end)
 					}
 				}
 				testing.expect_value(t, messages[0].primary.start, u64(54))

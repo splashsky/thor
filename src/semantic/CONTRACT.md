@@ -5565,7 +5565,11 @@ an unnamed result list reports its expected count. One scalar return expression
 is checked against a single result through the assignment checker, or reports
 that no values are expected for a void signature. An equal-length list of two
 or more scalar expressions is checked against the ordered result tuple: all
-expressions are checked before assignments are checked in order. A single call
+expressions are checked before assignments are checked in order. For a
+nonempty mismatched list of at least two independently checked scalar values,
+the count diagnostic covers the return statement; void signatures instead
+diagnose at the first expression. Lists containing diagnostics, tuple or
+optional values, or other unproven operands remain uncovered. A single call
 can supply a result tuple when its arity and each element type exactly match
 the signature. Other call results, optional values and other nonempty arity
 mismatches report uncovered. Block traversal checks returns in nested blocks

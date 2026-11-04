@@ -141,7 +141,6 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 
 @(private="package")
 retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count: int) -> Error {
-	if result_count < 2 {return retained_uncovered_node(input, report)}
 	count := 0
 	for expression := first; expression != 0; {
 		count += 1
@@ -149,7 +148,10 @@ retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncove
 		if next_error != .None {return .Invalid_Value}
 		expression = next
 	}
-	if count != result_count {return retained_uncovered_node(input, report)}
+	if count != result_count {
+		return retained_stmt_return_count_mismatch(input, report, first, result_count, count)
+	}
+	if result_count < 2 {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	result_type, result_error := procedure_result_type(data.artifact, input.enclosing_procedure)
 	if result_error != .None {return result_error}
@@ -194,4 +196,77 @@ retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncove
 		expression = next
 	}
 	return .None
+}
+
+@(private="package")
+retained_stmt_return_count_mismatch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count, count: int) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	result_type := Type_ID(0)
+	if result_count > 0 {
+		result_error: Error
+		result_type, result_error = procedure_result_type(data.artifact, input.enclosing_procedure)
+		if result_error != .None {return result_error}
+	}
+	nested := input
+	expression := first
+	for index in 0..<count {
+		nested.node, nested.expected_type = expression, 0
+		if index < result_count {
+			if result_count == 1 {
+				nested.expected_type = result_type
+			} else {
+				element, element_error := tuple_element(data.artifact, result_type, index)
+				if element_error != .None {return element_error}
+				nested.expected_type = element
+			}
+		}
+		previous_messages := input.diagnostics.message_count
+		previous_errors := input.diagnostics.error_count
+		previous_stopped := input.diagnostics.budget_stopped
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if input.diagnostics.message_count != previous_messages ||
+		   input.diagnostics.error_count != previous_errors ||
+		   input.diagnostics.budget_stopped != previous_stopped {
+			return retained_uncovered_node(nested, report)
+		}
+		if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
+			return retained_uncovered_node(nested, report)
+		}
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return base_error}
+		_, tuple_error := tuple_count(data.artifact, base)
+		if tuple_error == .None {return retained_uncovered_node(nested, report)}
+		if tuple_error != .Invalid_Kind {return tuple_error}
+		next, next_error := syntax.next_sibling(input.tree, expression)
+		if next_error != .None {return .Invalid_Value}
+		expression = next
+	}
+	statement, statement_error := syntax.node(input.tree, input.node)
+	if statement_error != .None {return .Invalid_Value}
+	if result_count == 0 {
+		first_node, node_error := syntax.node(input.tree, first)
+		if node_error != .None {return .Invalid_Value}
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = first_node.span, message = "No return values expected",
+		})
+	}
+	message: [96]u8
+	size := copy(message[:], "Expected ")
+	for number, index in ([2]int{result_count, count}) {
+		digits: [20]u8
+		at := len(digits)
+		remaining := number
+		for remaining > 0 {
+			at -= 1
+			digits[at] = u8('0') + u8(remaining % 10)
+			remaining /= 10
+		}
+		size += copy(message[size:], digits[at:])
+		if index == 0 {size += copy(message[size:], " return values, got ")}
+	}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = statement.span, message = string(message[:size]),
+	})
 }

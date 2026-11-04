@@ -1965,6 +1965,9 @@ operands are evaluated. General block dispatch checks returns in nested and
 deferred blocks, diagnosing statements after a return outside a defer before
 checking the return and subsequent statements. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
+Unequal multi-expression scalar lists report the reference return-count
+diagnostic, including for named results; expression diagnostics and tuple
+expansion still fail closed.
 Multiple blank assignment targets can discard a call's matching typed tuple or
 a matching scalar expression list. Lists of registered mutable locals and
 blanks can receive matching scalar expressions or exactly matching typed tuple
