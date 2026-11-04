@@ -1992,6 +1992,9 @@ Partial switches over complete retained enums check their case expressions
 and bodies with the enum as the expected case type. Non-partial enum switches
 report missing represented names in declaration order, while equal-valued
 aliases share constant-case coverage.
+Union type switches with identifier bindings check exact, distinct case types;
+single-type bodies receive the variant type and multi-type/default bodies
+receive the union type. Partial and exhaustive switches are represented.
 Unlabeled break/continue resolve their nearest checked loop or switch target,
 respect defer boundaries, report invalid targets and unreachable statements,
 and record their targets as transient loop and switch termination evidence.

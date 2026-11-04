@@ -1,3 +1,185 @@
 package semantic
+
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {return retained_uncovered_node(input, report)}
+Retained_Type_Switch_Variant :: struct {
+	type: Type_ID,
+	seen: bool,
+}
+
+@(private="package")
+Retained_Type_Switch_Case :: struct {
+	clause: syntax.Node_ID,
+	binding_type: Type_ID,
+}
+
+@(private="package")
+retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	partial, partial_error := retained_switch_partial_directive(input)
+	if partial_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+	if partial_error != .None {return partial_error}
+	known, known_error := retained_block_local_options_known(input)
+	if known_error != .None {return known_error}
+	if !known {return retained_uncovered_node(input, report)}
+	operator, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	op_node, op_error := syntax.node(input.tree, operator)
+	if op_error != .None || op_node.kind != .Operator || u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {
+		return .Invalid_Value
+	}
+	op_token, token_error := syntax.token(input.tree, op_node.tokens.start)
+	if token_error != .None || op_token.kind != .Kw_Switch {return .Invalid_Value}
+	header, header_error := syntax.next_sibling(input.tree, operator)
+	if header_error != .None || header == 0 {return .Invalid_Value}
+	header_node, header_node_error := syntax.node(input.tree, header)
+	if header_node_error != .None || header_node.kind != .Type_Switch_Clause {return .Invalid_Value}
+	body, body_error := syntax.next_sibling(input.tree, header)
+	if body_error != .None || body == 0 {return .Invalid_Value}
+	body_node, body_node_error := syntax.node(input.tree, body)
+	extra, extra_error := syntax.next_sibling(input.tree, body)
+	if body_node_error != .None || body_node.kind != .Switch_Body || extra_error != .None || extra != 0 {
+		return .Invalid_Value
+	}
+	bindings, bindings_error := syntax.first_child(input.tree, header)
+	if bindings_error != .None || bindings == 0 {return .Invalid_Value}
+	bindings_node, bindings_node_error := syntax.node(input.tree, bindings)
+	if bindings_node_error != .None || bindings_node.kind != .Expression_List {
+		return retained_uncovered_node(input, report)
+	}
+	binding, binding_error := syntax.first_child(input.tree, bindings)
+	if binding_error != .None || binding == 0 {return .Invalid_Value}
+	binding_node, binding_node_error := syntax.node(input.tree, binding)
+	next, next_error := syntax.next_sibling(input.tree, binding)
+	if binding_node_error != .None || next_error != .None {return .Invalid_Value}
+	if binding_node.kind != .Identifier_Expression || next != 0 ||
+	   u64(binding_node.tokens.end) != u64(binding_node.tokens.start) + 1 {
+		return retained_uncovered_node(input, report)
+	}
+	binding_token, binding_token_error := syntax.token(input.tree, binding_node.tokens.start)
+	if binding_token_error != .None || binding_token.kind != .Identifier || binding_token.span != binding_node.span {
+		return .Invalid_Value
+	}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || binding_node.span.end < binding_node.span.start ||
+	   binding_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	name := view.text[int(binding_node.span.start):int(binding_node.span.end)]
+	if name == "" {return .Invalid_Value}
+	in_operator, in_error := syntax.next_sibling(input.tree, bindings)
+	if in_error != .None || in_operator == 0 {return .Invalid_Value}
+	in_node, in_node_error := syntax.node(input.tree, in_operator)
+	if in_node_error != .None || in_node.kind != .Operator ||
+	   u64(in_node.tokens.end) != u64(in_node.tokens.start) + 1 {return .Invalid_Value}
+	in_token, in_token_error := syntax.token(input.tree, in_node.tokens.start)
+	if in_token_error != .None || in_token.kind != .Kw_In {return .Invalid_Value}
+	tag, tag_error := syntax.next_sibling(input.tree, in_operator)
+	if tag_error != .None || tag == 0 {return .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, tag)
+	if next_error != .None || next != 0 {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
+	nested := input
+	nested.scope, nested.node, nested.expected_type = scope, tag, 0
+	operand, operand_error := check_retained_expression(nested, report)
+	if operand_error != .None {return operand_error}
+	if operand.mode != .Value && operand.mode != .Variable {return retained_uncovered_node(nested, report)}
+	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	if base_error != .None {return base_error}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	info := artifact.types[int(base) - 1]
+	if info.kind != .Union || !info.retained_union || info.retained_union_invalid_nil {
+		return retained_uncovered_node(nested, report)
+	}
+	variants := make([dynamic]Retained_Type_Switch_Variant, 0, 0, input.scratch)
+	defer delete(variants)
+	for symbol in artifact.symbols {
+		if symbol.scope != info.members {continue}
+		if symbol.kind != .Variable || member_name(artifact, symbol) != "" {return .Invalid_Value}
+		if len(variants) == max(int) {return .Too_Large}
+		if reserve(&variants, len(variants) + 1) != nil {return .Allocation_Failed}
+		append(&variants, Retained_Type_Switch_Variant{type = symbol.type})
+	}
+	cases := make([dynamic]Retained_Type_Switch_Case, 0, 0, input.scratch)
+	defer delete(cases)
+	have_default := false
+	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
+		if clause_error != .None {return .Invalid_Value}
+		values, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
+		if roles_error != .None {return roles_error}
+		binding_type := operand.type
+		if values == 0 {
+			if have_default {return retained_uncovered_node(input, report)}
+			have_default = true
+		} else {
+			first, first_error := syntax.first_child(input.tree, values)
+			if first_error != .None || first == 0 {return .Invalid_Value}
+			count := 0
+			for value, value_error := first, syntax.Error.None; value != 0; {
+				if value_error != .None {return .Invalid_Value}
+				nested.node, nested.expected_type = value, 0
+				case_operand, case_error := check_retained_expression(nested, report)
+				if case_error != .None {return case_error}
+				if case_operand.mode != .Type {return retained_uncovered_node(nested, report)}
+				match := -1
+				for variant, index in variants {
+					equal, equal_error := types_equal(data.artifact, case_operand.type, variant.type)
+					if equal_error != .None {return equal_error}
+					if equal {match = index; break}
+				}
+				if match < 0 || variants[match].seen {return retained_uncovered_node(nested, report)}
+				variants[match].seen = true
+				count += 1
+				if count == 1 {binding_type = case_operand.type} else {binding_type = operand.type}
+				value, value_error = syntax.next_sibling(input.tree, value)
+			}
+		}
+		if len(cases) == max(int) {return .Too_Large}
+		if reserve(&cases, len(cases) + 1) != nil {return .Allocation_Failed}
+		append(&cases, Retained_Type_Switch_Case{clause, binding_type})
+		clause, clause_error = syntax.next_sibling(input.tree, clause)
+	}
+	if !partial {
+		for variant in variants {
+			if !variant.seen {return retained_uncovered_node(input, report)}
+		}
+	}
+	for entry in cases {
+		_, statements, roles_error := retained_stmt_switch_clause(input.tree, entry.clause)
+		if roles_error != .None {return roles_error}
+		if statements == 0 {continue}
+		case_scope, case_scope_error := artifact_scope(data.artifact, scope, .Block)
+		if case_scope_error != .None {return case_scope_error}
+		if name != "_" {
+			symbol, symbol_error := artifact_symbol(data.artifact, name, case_scope, .Variable, entry.binding_type, false, binding_node.span)
+			if symbol_error != .None {return symbol_error}
+			if register_error := retained_register_lexical_operand(input.checker, symbol, .Value); register_error != .None {
+				return register_error
+			}
+		}
+		if proof_error := retained_body_prepare_lexical_scope(input, case_scope, statements, report); proof_error != .None {
+			return proof_error
+		}
+		case_input := nested
+		case_input.scope, case_input.node, case_input.expected_type = case_scope, statements, 0
+		first, first_error := syntax.first_child(input.tree, statements)
+		if first_error != .None {return .Invalid_Value}
+		count := 0
+		for current := first; current != 0; {
+			statement, statement_error := syntax.node(input.tree, current)
+			if statement_error != .None {return .Invalid_Value}
+			constant, constant_error := retained_body_constant_statement(case_input, current)
+			if constant_error != .None {return constant_error}
+			if statement.kind != .Empty_Statement && !constant {count += 1}
+			current, statement_error = syntax.next_sibling(input.tree, current)
+			if statement_error != .None {return .Invalid_Value}
+		}
+		if check_error := retained_check_statement_sequence(case_input, report, first, count); check_error != .None {
+			return check_error
+		}
+	}
+	return .None
+}

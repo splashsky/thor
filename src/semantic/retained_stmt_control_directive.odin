@@ -38,7 +38,7 @@ retained_control_directive_scoped :: proc(input: Retained_Check_Input, id: synta
 		if node_error != .None {return 0, false, .Invalid_Value}
 		if node.kind != .Checking_Statement {
 			if name == "reverse" && node.kind != .Range_For_Statement ||
-			   name == "partial" && node.kind != .Switch_Statement {
+			   name == "partial" && node.kind != .Switch_Statement && node.kind != .Type_Switch_Statement {
 				return 0, false, .None
 			}
 			break

@@ -237,6 +237,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch 1 {case: fallthrough}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: {fallthrough}; case: _ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: fallthrough; ; case: _ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): _ = v; case proc() -> proc(): _ = v}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {#partial switch v in x {case proc(): _ = v}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {return 1, 2}\n", "No return values expected", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, 2}}\n", "Expected 1 return values, got 2", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> (x: proc(), y: proc()) {return 1, 2, 3}}\n", "Expected 2 return values, got 3", 1, .None},

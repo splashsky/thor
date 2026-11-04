@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_union_type_switch",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_union_type_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_missing_enum_cases",
       "category": "body_rejection",
       "path": "cases/m3stmt_missing_enum_cases",
