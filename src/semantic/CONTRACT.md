@@ -282,6 +282,46 @@ Input trees, options, report, diagnostic buffers and scratch are borrowed for
 the call; temporary name storage uses scratch, and the diagnostic sink owns
 copied finding text. The operation retains nothing, performs no I/O, is
 deterministic for identical input, and supports cancellation between calls.
+
+`retained_check_procedure_feature_attributes` checks all groups of the
+file-root attributed declaration identified by `input.node` and
+`input.retention_owner`. The owner must be its registered single-name,
+direct procedure declaration, with the matching file scope, tree and snapshot
+in `declaration_files`. Only `require_target_feature` and
+`enable_target_feature` are accepted; any other attribute, named value, or
+non-literal expression is uncovered. String, numeric and rune literals are
+evaluated using the injected decoders and exact-value engine; other literal
+forms remain uncovered.
+The supplied literal decoders must decode tokens from that file; a missing
+decoder for a value needed by this operation is uncovered.
+Missing or non-string values, duplicate names, nonempty conflicting values,
+and globally invalid feature names produce reference-shaped errors in order.
+The result is valid only when the error is `None` and the returned boolean is
+true. Its `required` and `enabled` are checker-owned `Exact_ID` string handles,
+not artifact IDs; they remain valid only until the checker is destroyed.
+Zero means absent or empty. `disabled` reports an unmet requirement; it does
+not itself update an entity. Consumers must preserve that state and copy
+decoded feature bytes into the declaration's fresh direct procedure type
+before exposing it or destroying the checker. They must separately enforce
+selected-architecture validity, call-site requirements and other procedure
+semantics.
+
+`Retained_Target_Feature_Mode.Default` and `.Default_Strict` are caller proofs
+that the validated target uses its default microarchitecture and feature set,
+without overrides, with strict-target-features disabled and enabled
+respectively. `.Unknown` makes any nonempty feature uncovered. A strict mode
+rewrites a nonempty enabled feature to required after conflict checking.
+Features are globally validated before default enablement is queried; no host
+policy is inferred. Diagnostics are owned by the supplied sink; a missing sink
+when an error is needed reports uncovered. All sink counts are restored on
+uncovered, capacity, validation, or allocation failure. Expressions may append
+checker-owned exact values and types even on failure. Trees, file records, sink,
+report and scratch are borrowed for the synchronous call; temporary allocations
+use scratch and are released, while exact values use checker storage. The
+operation performs no I/O, is deterministic for equal inputs, cannot be
+cancelled during a call, and permits cancellation between calls. It checks
+neither procedure signatures nor bodies and does not authorize compilation.
+
 The retained collector may register additional attributed declarations without
 claiming their attributes are checked. When an attributed constant is registered,
 single-name resolution checks these attributes after its initializer; other

@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3decl_proc_feature_values",
+      "category": "attribute_error",
+      "path": "cases/m3decl_proc_feature_values",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a string value for 'require_target_feature'",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_proc_feature_nul",
+      "category": "attribute_error",
+      "path": "cases/m3decl_proc_feature_nul",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Required target feature 'bad' is not a valid target feature",
+      "diagnostic_position": {"offset": 58, "line": 3, "column": 41},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_proc_target_features",
+      "category": "checker_constants",
+      "path": "cases/m3decl_proc_target_features",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_proc_invalid_features",
+      "category": "attribute_error",
+      "path": "cases/m3decl_proc_invalid_features",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Required target feature 'not_a_feature' is not a valid target feature",
+      "diagnostic_position": {"offset": 60, "line": 3, "column": 43},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_proc_conflicting_features",
+      "category": "attribute_error",
+      "path": "cases/m3decl_proc_conflicting_features",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure cannot have both @(require_target_feature=\"...\") and @(enable_target_feature=\"...\")",
+      "diagnostic_position": {"offset": 90, "line": 3, "column": 73},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_when_shadow_cycle",
       "category": "checker_constants",
       "path": "cases/m3decl_when_shadow_cycle",

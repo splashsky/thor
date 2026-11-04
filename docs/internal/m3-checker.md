@@ -432,6 +432,14 @@ library resolution, attribute validation, and declaration checking are complete.
 Constant `tag` attributes accept covered constant string expressions and
 diagnose missing or non-string constant values; uncovered and nonconstant
 expressions remain uncovered.
+`retained_check_procedure_feature_attributes` checks direct file-root procedures
+with only literal target-feature attributes. It validates feature names
+globally and, with an explicit default-target proof, reports an unmet required
+feature as disabled rather than a declaration error. Strict mode turns enabled
+features into requirements. Mixed attributes, named expressions, unknown
+target flags and feature overrides remain uncovered. Its checker-owned exact
+handles must be consumed by the artifact-copying procedure-feature seam; they
+do not establish signature, body, call or compilation correctness.
 
 ## Builtin checkpoint
 
