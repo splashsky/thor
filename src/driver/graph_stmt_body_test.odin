@@ -42,6 +42,8 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {missing()}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc(value: int) {}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() -> int {}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() -> ! {}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc \"c\"() {}\n", "", .Uncovered_Construct},
 		{"#+vet unused-variables\npackage p\nmain :: proc() {}\n", "", .Uncovered_Construct},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
