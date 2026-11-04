@@ -2206,3 +2206,30 @@ and probe SHA-256 is
 | `Source_Diagnostic:LIT006` | compose | 4 |
 | `Source_Diagnostic:LEX007` | compose | 3 |
 | `Source_Diagnostic:LIT001` | compose | 3 |
+
+After rebasing onto integration n (`bd19419a`), the complete 5,413-case
+development coverage run with both probes yielded 653 covered matches, zero
+covered mismatches, and 4,760 uncovered cases. First stops were
+`Foreign_Block_Declaration` (4,735), `Checking_Options` (14),
+`Asm_Body_Region` (8), `Asm_Group` (1), and `Probe_Failure` (2). The tool
+failures remain `m3exact_complex_arithmetic` and `m3exact_imaginary`, both
+involving `1e+i`; the retained-type owner confirmed literal decoding is outside
+that ownership and the reproducer needs the literal owner. The 45 previously
+blocked option cases now include 31 exact argument-rejection matches and 14
+still-uncovered option selections. The five prior parser mismatches now reach
+the foreign-block stop; this is not semantic diagnostic coverage. The complete
+report and per-case raw records are in `build\m3compose-n-all`, with reference
+`dev-2026-10-nightly:84bc3fc` and SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+The manifest SHA-256 is
+`d673f5aa68a48dfbf93701eb7635f222c84a8343c887c672d3bec4830e04321f`;
+the graph and argument probe SHA-256 digests are
+`5f34f3741ce4ef380c0e44b8db405e1710f2378e70b550999ffec466df736b42` and
+`b0beeebe52eb3ecefbc986444e04077de13e895ecc13af53675c6f46d77035a1`.
+
+The distinct production candidate built after this rebase still compares 0/5
+for `unroll_foreign_procedure`, `unroll_checked_foreign`, `label_name_group`,
+`label_name_number`, and `label_name_selector`: each reaches the old checker's
+tool failure rather than a complete compilation or intended rejection. Raw
+records are in `artifacts\corpus\20261104T101949Z-09704e6c`. No failure is
+counted as a valid source rejection.
