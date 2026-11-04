@@ -43,6 +43,12 @@ retained_program_collection_fails_closed :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.stage, Retained_Program_Stage.Collection)
 	testing.expect_value(t, result.first_kind, syntax.Kind.Region)
 	testing.expect_value(t, result.first, source.Span{1, 0, 2})
+	input.universe_metadata = {bedrock = true}
+	_, invalid_metadata := retained_check_program(input)
+	testing.expect_value(t, invalid_metadata, Error.Invalid_Value)
+	input.universe_metadata = {bedrock_known = true, bedrock = true}
+	_, known_metadata := retained_check_program(input)
+	testing.expect_value(t, known_metadata, Error.Uncovered_Construct)
 	input.files[0].package_index = 1
 	_, invalid := retained_check_program(input)
 	testing.expect_value(t, invalid, Error.Invalid_Value)

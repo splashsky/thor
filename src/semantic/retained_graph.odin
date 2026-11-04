@@ -32,6 +32,7 @@ Retained_Program_Input :: struct {
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	description: target.Description,
 	options: Check_Options,
+	universe_metadata: Retained_Universe_Metadata,
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
 	conditional_sources_complete: bool,
@@ -134,7 +135,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	defer destroy_retained_checker(&checker)
 	universe, universe_error := artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return {}, universe_error}
-	if error := retained_initialize_universe(checker, universe, input.description, input.options); error != .None {
+	if error := retained_initialize_universe(checker, universe, input.description, input.options, input.universe_metadata); error != .None {
 		return {}, error
 	}
 	packages := make([]Scope_ID, input.package_count, input.scratch)

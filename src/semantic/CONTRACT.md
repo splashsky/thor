@@ -4308,7 +4308,10 @@ nonnegative declaration capacity in records and statement capacity in node
 IDs, literal readers, and the same authentic whole-file tree and source
 required by retained collection. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
-allocator. `error_limit` is a nonnegative error count; zero selects the
+allocator. `universe_metadata` is forwarded unchanged to
+`retained_initialize_universe` and has its same selected-invocation evidence,
+borrowing, and failure requirements; omitted values remain unknown.
+`error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
 `source_location_policy` and `source_location_files` are borrowed unchanged
 by every subcheck and have the explicit reference-mode, file/path provenance,
