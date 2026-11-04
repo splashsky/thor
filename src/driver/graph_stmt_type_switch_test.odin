@@ -13,6 +13,8 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch _ in x {case int:; case bool:}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil, int: _ = v}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
@@ -43,6 +45,8 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 			for example in ([?]struct {text, message: string, count: int}{
 				{"package p\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v; case: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case nil, int: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'", 1},
 				{"package p\nmain :: proc() {#partial switch v in x {case int:; case (int):}}\n", "#partial switch statement may only be used with a union", 2},
 			}) {

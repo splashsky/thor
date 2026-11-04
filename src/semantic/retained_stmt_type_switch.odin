@@ -121,6 +121,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	findings := make([dynamic]struct {clause, value: syntax.Node_ID, unknown: Type_ID}, 0, 0, input.scratch)
 	defer delete(findings)
 	have_default := false
+	have_nil := false
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
 		values, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
@@ -138,7 +139,20 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 				nested.node, nested.expected_type = value, 0
 				case_operand, case_error := check_retained_expression(nested, report)
 				if case_error != .None {return case_error}
-				if case_operand.mode != .Type {return retained_uncovered_node(nested, report)}
+				if case_operand.mode != .Type {
+					if case_operand.mode != .Value {return retained_uncovered_node(nested, report)}
+					basic, basic_error := retained_basic_info(data.artifact, case_operand.type)
+					if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+					if basic_error != .None {return basic_error}
+					if basic.untyped != .Nil || have_nil || !any_tag && info.retained_union_nil == .No_Nil {
+						return retained_uncovered_node(nested, report)
+					}
+					have_nil = true
+					count += 1
+					binding_type = operand.type
+					value, value_error = syntax.next_sibling(input.tree, value)
+					continue
+				}
 				match := -1
 				for variant, index in variants {
 					equal, equal_error := types_equal(data.artifact, case_operand.type, variant.type)

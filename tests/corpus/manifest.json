@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_nil",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_partial_any_type_switch",
       "category": "control_directive_error",
       "path": "cases/m3stmt_partial_any_type_switch",
