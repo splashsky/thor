@@ -23,7 +23,7 @@ retained_typeid_optional_procedure_values :: proc(t: ^testing.T) {
 		expected_error := allocator_error if example.policy == .Allocator_Error else Type_ID(0)
 		type, type_error := retained_proc_type(artifact, params, results, "", optional = example.policy, allocator_error_type = expected_error)
 		testing.expect_value(t, type_error, Error.None)
-		value, error := retained_typeid_value(artifact, type, false, context.allocator)
+		value, error := retained_typeid_value(artifact, type, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
 	}

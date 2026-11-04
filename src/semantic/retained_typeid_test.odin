@@ -11,8 +11,10 @@ retained_typeid_canonical_values :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	integer, _ := retained_typed_basic(artifact, .Int)
 	i32_type, _ := retained_typed_basic(artifact, .I32)
+	_, encoding_error := retained_typeid_value(artifact, integer, .Unknown, false, context.allocator)
+	testing.expect_value(t, encoding_error, Error.Uncovered_Construct)
 	named, _ := artifact_distinct(artifact, integer)
-	_, unbound_error := retained_typeid_value(artifact, named, false, context.allocator)
+	_, unbound_error := retained_typeid_value(artifact, named, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, unbound_error, Error.Uncovered_Construct)
 	testing.expect_value(t, retained_typeid_bind_name(artifact, named, "main::Named"), Error.None)
 	testing.expect_value(t, retained_typeid_bind_name(artifact, named, "main::Named"), Error.None)
@@ -43,10 +45,10 @@ retained_typeid_canonical_values :: proc(t: ^testing.T) {
 		{pointer, 10065861285051620499},
 		{procedure, 8361410662692934698},
 	}) {
-		value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+		value, error := retained_typeid_value(artifact, example.type, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
-		masked, mask_error := retained_typeid_value(artifact, example.type, true, context.allocator)
+		masked, mask_error := retained_typeid_value(artifact, example.type, .Canonical_SipHash24, true, context.allocator)
 		testing.expect_value(t, mask_error, Error.None)
 		testing.expect_value(t, masked, example.value & 0x7fffffffffffffff)
 	}
@@ -98,7 +100,7 @@ retained_typeid_aggregate_values :: proc(t: ^testing.T) {
 		{sparse, 15707554869451873848},
 		{bit_field_type, 12563749198306705617},
 	}) {
-		value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+		value, error := retained_typeid_value(artifact, example.type, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
 	}
@@ -150,7 +152,7 @@ retained_typeid_soa_procedure_and_tuple_values :: proc(t: ^testing.T) {
 		{parameters, 11457153177738376139},
 		{results, 9599215207293187735},
 	}) {
-		value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+		value, error := retained_typeid_value(artifact, example.type, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
 	}
@@ -181,11 +183,11 @@ retained_typeid_field_metadata_values :: proc(t: ^testing.T) {
 		field, _ := artifact_symbol(artifact, "x", fields, .Variable, integer, false, {})
 		testing.expect_value(t, retained_field_tag_set(artifact, field, example.tag), Error.None)
 		type, _ := retained_struct_type(artifact, fields)
-		value, error := retained_typeid_value(artifact, type, false, context.allocator)
+		value, error := retained_typeid_value(artifact, type, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
 	}
-	value, error := retained_typeid_value(artifact, using_type, false, context.allocator)
+	value, error := retained_typeid_value(artifact, using_type, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, value, u64(17834251776173952573))
 }

@@ -48,7 +48,7 @@ retained_typeid_package_declaration_provenance :: proc(t: ^testing.T) {
 		found, bind_error := retained_typeid_bind_package_declaration(input, named, symbol)
 		testing.expect_value(t, bind_error, Error.None)
 		testing.expect(t, found)
-		value, value_error := retained_typeid_value(artifact, named, false, context.allocator)
+		value, value_error := retained_typeid_value(artifact, named, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, value_error, Error.None)
 		testing.expect_value(t, value, example.value)
 		private, _ := artifact_symbol(artifact, "E", file_scope, .Constant, 0, true, {1, name_end + 1, name_end + 2})
@@ -56,7 +56,7 @@ retained_typeid_package_declaration_provenance :: proc(t: ^testing.T) {
 		found, bind_error = retained_typeid_bind_package_declaration(input, unknown, private)
 		testing.expect_value(t, bind_error, Error.None)
 		testing.expect(t, !found)
-		_, value_error = retained_typeid_value(artifact, unknown, false, context.allocator)
+		_, value_error = retained_typeid_value(artifact, unknown, .Canonical_SipHash24, false, context.allocator)
 		testing.expect_value(t, value_error, Error.Uncovered_Construct)
 	}
 }
@@ -121,7 +121,7 @@ retained_wrapped_named_enum_preserves_typeid_provenance :: proc(t: ^testing.T) {
 	operand, error := retained_resolve_declaration(input, symbol, &report)
 	if !testing.expect_value(t, error, Error.None) {return}
 	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
-	value, value_error := retained_typeid_value(artifact, operand.type, false, context.allocator)
+	value, value_error := retained_typeid_value(artifact, operand.type, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, value_error, Error.None)
 	testing.expect_value(t, value, u64(14079016571532950362))
 }
@@ -173,7 +173,7 @@ retained_generic_record_typeid_uses_checked_arguments :: proc(t: ^testing.T) {
 	found, bind_error := retained_typeid_bind_generic_record(record, instance, args[:])
 	testing.expect_value(t, bind_error, Error.None)
 	testing.expect(t, found)
-	value, value_error := retained_typeid_value(artifact, instance, false, context.allocator)
+	value, value_error := retained_typeid_value(artifact, instance, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, value_error, Error.None)
 	testing.expect_value(t, value, u64(6239123549150905343))
 	incomplete, _ := artifact_reserve_named(artifact)
@@ -182,6 +182,6 @@ retained_generic_record_typeid_uses_checked_arguments :: proc(t: ^testing.T) {
 	found, bind_error = retained_typeid_bind_generic_record(record, other, args[:])
 	testing.expect_value(t, bind_error, Error.None)
 	testing.expect(t, !found)
-	_, value_error = retained_typeid_value(artifact, other, false, context.allocator)
+	_, value_error = retained_typeid_value(artifact, other, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, value_error, Error.Uncovered_Construct)
 }

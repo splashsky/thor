@@ -67,7 +67,7 @@ retained_private_named_enum_preserves_typeid_provenance :: proc(t: ^testing.T) {
 	operand, error := retained_resolve_declaration(input, symbol, &report)
 	if !testing.expect_value(t, error, Error.None) {return}
 	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
-	value, value_error := retained_typeid_value(artifact, operand.type, false, context.allocator)
+	value, value_error := retained_typeid_value(artifact, operand.type, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, value_error, Error.None)
 	testing.expect_value(t, value, u64(4488276861041147968))
 }

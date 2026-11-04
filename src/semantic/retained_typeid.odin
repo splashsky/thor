@@ -376,12 +376,19 @@ retained_typeid_hash :: proc "contextless" (text: []u8, webkit: bool) -> u64 {
 	return value if value != 0 else 1
 }
 
+@(private="package")
+Retained_Typeid_Encoding :: enum {
+	Unknown,
+	Canonical_SipHash24,
+}
+
 @(private="package", require_results)
-retained_typeid_value :: proc(artifact: Artifact, type: Type_ID, webkit: bool, scratch: mem.Allocator) -> (u64, Error) {
+retained_typeid_value :: proc(artifact: Artifact, type: Type_ID, encoding: Retained_Typeid_Encoding, webkit: bool, scratch: mem.Allocator) -> (u64, Error) {
 	data, error := artifact_data(artifact)
 	if error != .None {return 0, error}
 	if scratch.procedure == nil {return 0, .Invalid_Allocator}
 	if _, identity_error := type_identity(artifact, type); identity_error != .None {return 0, identity_error}
+	if encoding != .Canonical_SipHash24 {return 0, .Uncovered_Construct}
 	path: [65]Type_ID
 	if !retained_type_proven(data, type, &path, 0) {return 0, .Uncovered_Construct}
 	buffer := make([dynamic]u8, 0, 0, scratch)

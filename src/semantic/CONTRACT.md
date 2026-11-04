@@ -1179,10 +1179,13 @@ deterministic and cancellation is between calls.
 canonical entity name to one nominal type; the caller must supply the exact
 reference-canonical package, lexical, file and specialization provenance for the
 selected build. Repeating the same binding is harmless; a conflicting binding
-fails. `retained_typeid_value(artifact, type, webkit, scratch)` computes the
-numeric typeid using the pinned reference's canonicalization and hash rules
-from complete retained type data and an explicit WebKit switch workaround
-flag. Callers must establish that the selected compiler uses those same rules.
+fails. `retained_typeid_value(artifact, type, encoding, webkit, scratch)` computes
+the numeric typeid from complete retained type data, an explicitly attested
+encoding, and an explicit WebKit switch workaround flag. The only supported
+`Retained_Typeid_Encoding` is `Canonical_SipHash24`, the pinned reference's
+canonicalization and hash rules including its fixed hash parameters; callers
+must establish that the selected compiler uses those same rules. `Unknown` or
+any other encoding fails closed.
 It borrows the artifact for the call,
 allocates canonicalization scratch from the supplied allocator, and retains no
 scratch or cache. It fails closed for missing name provenance or unrepresented

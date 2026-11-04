@@ -23,7 +23,7 @@ retained_array_count_proof_fails_closed_in_composites :: proc(t: ^testing.T) {
 	testing.expect(t, !retained_type_proven(data, large, &path, 0))
 	testing.expect(t, !retained_type_proven(data, pointer, &path, 0))
 	testing.expect(t, !retained_type_proven(data, fixed, &path, 0))
-	_, typeid_error := retained_typeid_value(artifact, large, false, context.allocator)
+	_, typeid_error := retained_typeid_value(artifact, large, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, typeid_error, Error.Uncovered_Construct)
 }
 

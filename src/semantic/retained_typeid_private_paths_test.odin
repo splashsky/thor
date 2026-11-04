@@ -52,7 +52,7 @@ retained_private_typeid_requires_authoritative_source_path :: proc(t: ^testing.T
 	found, error = retained_typeid_bind_package_declaration(input, named, symbol)
 	testing.expect_value(t, error, Error.None)
 	testing.expect(t, found)
-	value, value_error := retained_typeid_value(artifact, named, false, context.allocator)
+	value, value_error := retained_typeid_value(artifact, named, .Canonical_SipHash24, false, context.allocator)
 	testing.expect_value(t, value_error, Error.None)
 	testing.expect_value(t, value, u64(9437325520569527809))
 }
