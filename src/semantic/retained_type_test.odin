@@ -193,6 +193,56 @@ retained_type_resolves_nested_maps_and_rejects_unchecked_keys :: proc(t: ^testin
 	testing.expect(t, equal)
 	testing.expect_value(t, report.node_total, u64(0))
 
+	byte, _ := retained_typed_basic(artifact, .U8)
+	enum_members, _ := artifact_scope(artifact, 0, .Block)
+	enum_type, enum_error := retained_enum_type(artifact, enum_members, byte, input.description)
+	if !testing.expect_value(t, enum_error, Error.None) {return}
+	testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+	record_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", record_members, .Variable, integer, false, {})
+	record, _ := retained_struct_type(artifact, record_members)
+	bad_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", bad_members, .Variable, slice, false, {})
+	bad_record, _ := retained_struct_type(artifact, bad_members)
+	fields := [?]Retained_Bit_Field{{"x", byte, 1, {}}}
+	bit_field_type, bit_field_error := retained_bit_field_type(artifact, byte, fields[:], input.description)
+	if !testing.expect_value(t, bit_field_error, Error.None) {return}
+	array, _ := artifact_array(artifact, integer, 2)
+	empty_array, _ := artifact_array(artifact, integer, 0)
+	string_type, _ := retained_typed_basic(artifact, .String)
+	variants := [?]Type_ID{integer, string_type}
+	union_type, union_error := retained_test_union(artifact, variants[:])
+	if !testing.expect_value(t, union_error, Error.None) {return}
+	bad_variants := [?]Type_ID{integer, slice}
+	bad_union, bad_union_error := retained_test_union(artifact, bad_variants[:])
+	if !testing.expect_value(t, bad_union_error, Error.None) {return}
+	floating, _ := retained_typed_basic(artifact, .F32)
+	raw_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", raw_members, .Variable, floating, false, {})
+	bad_raw, bad_raw_error := retained_struct_type(artifact, raw_members, raw_union = true)
+	if !testing.expect_value(t, bad_raw_error, Error.None) {return}
+	for example in ([?]struct {key: Type_ID, covered: bool}{
+		{enum_type, true}, {record, true}, {bit_field_type, true}, {array, true}, {union_type, true},
+		{bad_record, false}, {empty_array, false}, {bad_union, false}, {bad_raw, false},
+	}) {
+		key_file, _ := artifact_scope(artifact, pkg, .File)
+		_, _ = artifact_symbol(artifact, "K", key_file, .Type_Name, example.key, false, {1, 4, 5})
+		key_input := input
+		key_input.scope = key_file
+		key_report: Uncovered_Report
+		_, key_error := retained_resolve_type(key_input, &key_report)
+		if example.covered {
+			testing.expect_value(t, key_error, Error.None)
+		} else {
+			testing.expect_value(t, key_error, Error.Uncovered_Construct)
+		}
+	}
+	incompatible := input.description
+	incompatible.layout.basic.integer_32.align = 2
+	covered, key_error := retained_map_key_covered(artifact, enum_type, incompatible)
+	testing.expect_value(t, key_error, Error.None)
+	testing.expect(t, !covered)
+
 	bad_file, _ := artifact_scope(artifact, pkg, .File)
 	_, _ = artifact_symbol(artifact, "K", bad_file, .Type_Name, slice, false, {1, 4, 5})
 	input.scope = bad_file

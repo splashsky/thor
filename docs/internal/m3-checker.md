@@ -121,6 +121,8 @@ bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
 queries consume the driver-supplied `target.Description` and its basic layout
 table. Composite layout belongs to semantic checking; queries cannot infer
 target policy from the host or silently guess it.
+Composite map keys use the retained comparability rule and must have a proven
+nonzero extent on that supplied target; missing evidence remains uncovered.
 
 Retained enum construction owns member names and canonical exact integers in
 the artifact. Named wrappers provide nominal member types; anonymous enum

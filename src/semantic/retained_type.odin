@@ -2,6 +2,7 @@ package semantic
 
 import "../source"
 import "../syntax"
+import "../target"
 
 @(private="package")
 Retained_Type_Frame :: struct {
@@ -273,7 +274,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				}
 				result, error = retained_struct_finish(input, frame.node, frame.members, frame.packed, frame.raw_union, frame.all_or_none, frame.simple, frame.alignment, report)
 			case .Map_Type:
-				covered, key_error := retained_map_key_covered(data.artifact, frame.key)
+				covered, key_error := retained_map_key_covered(data.artifact, frame.key, input.description)
 				if key_error != .None {return 0, key_error}
 				if !covered {
 					uncovered := input
@@ -864,7 +865,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 }
 
 @(private="package", require_results)
-retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID) -> (bool, Error) {
+retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID, description: target.Description) -> (bool, Error) {
 	data, error := artifact_data(artifact)
 	if error != .None {return false, error}
 	current := id
@@ -882,7 +883,16 @@ retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID) -> (bool, Erro
 			if info.elem_a == 0 {return false, .None}
 			current = info.elem_a
 		case:
-			return false, .None
+			comparable, comparable_error := retained_type_comparable(artifact, canonical)
+			if comparable_error == .Uncovered_Construct {return false, .None}
+			if comparable_error != .None || !comparable {return false, comparable_error}
+			size, _, extent_error := type_extent(artifact, canonical, description)
+			if extent_error == .Invalid_Kind || extent_error == .Invalid_Type ||
+			   extent_error == .Overflow || extent_error == .Dangling_Reference {
+				return false, .None
+			}
+			if extent_error != .None {return false, extent_error}
+			return size != 0, .None
 		}
 	}
 	return false, .Invalid_Type

@@ -1250,6 +1250,10 @@ Their identity is structural in that element and distinct from slice identity.
 Legacy publication rejects retained dynamic arrays. Composite layout uses
 the supplied target's integer and pointer sizes for slices, dynamic arrays,
 and maps; scalar and procedure extents use the target's basic layout table.
+For represented composite map keys, resolution requires a proven comparable
+type and a nonzero extent under the supplied target layout. Incomparable,
+zero-sized, incomplete or layout-unavailable keys remain uncovered rather than
+being accepted or diagnosed by this resolver.
 
 `retained_fixed_dynamic_array` constructs `Type_Kind.Fixed_Dynamic_Array` from
 an existing element type and capacity in 0..max(i64). It borrows the artifact

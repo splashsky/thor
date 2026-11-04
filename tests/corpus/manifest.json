@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_map_composite_keys",
+      "category": "type_acceptance",
+      "path": "cases/m3_map_composite_keys",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_wrapped_type_syntax",
       "category": "type_directives",
       "path": "cases/m3builtin_wrapped_type_syntax",
