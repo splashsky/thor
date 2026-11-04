@@ -454,15 +454,21 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					type_error: Error
 					result, type_error = symbol_type(data.artifact, symbol)
 					if type_error != .None {return 0, type_error}
-				} else if kind == .Constant && symbol == input.retention_owner {
+				} else if kind == .Constant {
 					for entry in data.declarations {
-						if entry.collected.symbol != symbol || entry.state != .Resolving || entry.named_struct_owner == 0 {continue}
-						for frame in frames {
-							if frame.kind == .Pointer_Type || frame.kind == .Slice_Type ||
-							   frame.kind == .Map_Type && frame.key != 0 {
-								result = entry.named_struct_owner
-								break
+						if entry.collected.symbol != symbol {continue}
+						if symbol == input.retention_owner && entry.state == .Resolving && entry.named_struct_owner != 0 {
+							for frame in frames {
+								if frame.kind == .Pointer_Type || frame.kind == .Slice_Type ||
+								   frame.kind == .Map_Type && frame.key != 0 {
+									result = entry.named_struct_owner
+									break
+								}
 							}
+						} else if entry.state == .Unresolved {
+							resolved, resolve_error := retained_resolve_declaration(guard_input, symbol, report)
+							if resolve_error != .None {return 0, resolve_error}
+							if resolved.mode == .Type {result = resolved.type}
 						}
 						break
 					}

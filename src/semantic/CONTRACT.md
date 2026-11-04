@@ -1227,17 +1227,18 @@ and its matching type becomes a transparent type alias, except `any` and
 uncovered. A registered forward alias may recursively resolve another
 registered identifier declaration; cycle and stable-binding requirements are
 the same as for constants. The checked alias retains the underlying type
-identity and is marked as an alias for type-name rendering. Forward references
-in type syntax remain uncovered until the referenced declaration has been
-resolved and promoted to a type-name. Direct single-name package/file type
+identity and is marked as an alias for type-name rendering. A type-syntax
+identifier can resolve an unresolved registered declaration on demand; only a
+resolved type operand is usable as a type. References to another declaration
+that is already resolving remain uncovered. Direct single-name package/file type
 constructors also resolve through the type checker. Struct, union, procedure,
 bit-field and explicit `distinct` definitions receive fresh nominal identities;
 other constructors are transparent aliases. A diagnostic emitted while
 resolving the constructor marks its declaration failed without publishing
 the recovered type as a valid declaration. A named struct can refer to its
 own reserved identity through a pointer, slice or map value; the reservation is
-private until the complete definition is resolved. Other recursive and unresolved
-forward type references remain uncovered. Type resolution does not establish
+private until the complete definition is resolved. Other recursive type
+references remain uncovered. Type resolution does not establish
 that the complete graph or procedure bodies were checked or that the artifact
 can be published.
 The resolver checks in the declaring file or lexical scope and with that file's

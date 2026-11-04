@@ -64366,6 +64366,31 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_type_forward_non_type",
+      "category": "type_rejection",
+      "path": "cases/m3_type_forward_non_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'B' used as a type when not a type"
+    },
+    {
+      "id": "m3_type_forward_field",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_forward_field",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_forward_field_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_forward_field_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_proc_deferred_body",
       "category": "procedure_acceptance",
       "path": "cases/m3_proc_deferred_body",
