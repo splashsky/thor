@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_nominal_count",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_return_nominal_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 2 return values, got 1 (D)"
+    },
+    {
       "id": "m3expr_bit_set_constant_out_of_bounds",
       "category": "expression_rejection",
       "path": "cases/m3expr_bit_set_constant_out_of_bounds",

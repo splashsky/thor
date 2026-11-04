@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
@@ -155,11 +156,45 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 	actual_count, actual_error := tuple_count(data.artifact, operand.type)
 	if actual_error == .Invalid_Kind {
 		if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		scratch := mem.dynamic_arena_allocator(&arena)
 		basic, basic_error := retained_basic_info(data.artifact, operand.type)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-		if basic_error != .None {return basic_error}
-		if basic.untyped == .Uninit {return retained_uncovered_node(nested, report)}
-		spelling := retained_basic_spelling(basic)
+		spelling := ""
+		if basic_error == .Invalid_Kind {
+			identity, identity_error := type_identity(data.artifact, operand.type)
+			if identity_error != .None {return identity_error}
+			info, info_error := type_info(data.artifact, identity)
+			if info_error != .None {return info_error}
+			if info.kind != .Distinct && info.kind != .Struct && info.kind != .Enum && info.kind != .Union {
+				return retained_uncovered_node(nested, report)
+			}
+			_, instance_error := retained_generic_instance_state(data.artifact, identity)
+			if instance_error == .None {return retained_uncovered_node(nested, report)}
+			if instance_error != .Unresolved {return instance_error}
+			path: [65]Type_ID
+			if !retained_type_proven((^Artifact_Data)(data.artifact), identity, &path, 0) {
+				return retained_uncovered_node(nested, report)
+			}
+			nominal, rendered := render_member_nominal(data.artifact, identity, scratch)
+			if !rendered {return retained_uncovered_node(nested, report)}
+			named := false
+			artifact := (^Artifact_Data)(data.artifact)
+			for symbol in artifact.symbols {
+				if symbol.kind != .Type_Name || symbol.type != identity || symbol.alias ||
+				   symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) ||
+				   member_name(artifact, symbol) != nominal {continue}
+				scope := artifact.scopes[int(symbol.scope) - 1]
+				if scope.kind == .Package || scope.kind == .File {named = true; break}
+			}
+			if !named {return retained_uncovered_node(nested, report)}
+			spelling = nominal
+		} else {
+			if basic_error != .None {return basic_error}
+			if basic.untyped == .Uninit {return retained_uncovered_node(nested, report)}
+			spelling = retained_basic_spelling(basic)
+		}
 		if spelling == "" {return retained_uncovered_node(nested, report)}
 		statement, statement_error := syntax.node(input.tree, input.node)
 		if statement_error != .None {return .Invalid_Value}
@@ -171,8 +206,10 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 			digits[at] = u8('0') + u8(count % 10)
 			count /= 10
 		}
-		message: [128]u8
-		size := copy(message[:], "Expected ")
+		if len(spelling) > max(int) - 96 {return .Too_Large}
+		message := make([]u8, 96 + len(spelling), scratch)
+		if message == nil {return .Allocation_Failed}
+		size := copy(message, "Expected ")
 		size += copy(message[size:], digits[at:])
 		size += copy(message[size:], " return values, got 1 (")
 		size += copy(message[size:], spelling)

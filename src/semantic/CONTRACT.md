@@ -5680,6 +5680,8 @@ expression diagnostics remain uncovered. A single call can supply a result
 tuple when its arity matches and each element is assignable to its destination.
 A single basic scalar in a multiple-result signature reports
 the expected count, actual count and exact basic type at the return statement.
+A proven package- or file-defined nominal scalar likewise uses its defining
+name; generic instances, local or unproved nominal names remain uncovered.
 When a single returned call supplies a represented tuple with an incorrect
 arity, including for a single-result procedure, the count is the tuple's
 element count and the diagnostic covers the return statement.
