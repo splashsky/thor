@@ -132,7 +132,11 @@ write_reference_json_finding :: proc(writer: ^Writer, record: Reference_Record) 
 	}
 	for note in message.notes {
 		write_text(writer, ",\n\t\t\t\t")
-		json_string(writer, note, false)
+		if message.code == "SEM060" && note == " " {
+			json_string(writer, "", false)
+		} else {
+			json_string(writer, note, false)
+		}
 	}
 	prefix := "\tSuggestion: #"
 	if len(message.help) >= len(prefix) && message.help[:len(prefix)] == prefix {

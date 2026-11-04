@@ -1251,9 +1251,13 @@ converted to their declared type before keying the instance; their checker-owned
 synthetic bindings can be used in field types such as `[N]T`. Equal converted
 values reuse the instance independently of argument spelling. A new record
 instance checks each `where` expression in source order after binding and before
-fields. Constant true conditions permit the instance; false, nonconstant, or
-unsupported conditions remain uncovered until their complete reference
-diagnostics can be produced.
+fields. Constant true conditions permit the instance. For a false condition with
+renderable operands, `m3generics_record_where_false` confirms the structured,
+text and JSON finding, including the record keyword as caller location;
+`m3generics_record_where_order` confirms definition order through hash collisions
+and growth. Multiple failures at the same condition remain uncovered because the
+reference combines distinct failures into one finding and suppresses duplicate
+instances. Nonconstant or unsupported conditions also remain uncovered.
 
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained

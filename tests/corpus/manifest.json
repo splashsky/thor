@@ -194,6 +194,24 @@
       "diagnostic_contains": "'typeid_of' has been disallowed"
     },
     {
+      "id": "m3generics_record_where_false",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_where_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "'where' clause evaluated to false:"
+    },
+    {
+      "id": "m3generics_record_where_order",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_where_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "'where' clause evaluated to false:"
+    },
+    {
       "id": "m3generics_procedure_value_identity",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_procedure_value_identity",

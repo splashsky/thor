@@ -1,6 +1,7 @@
 package driver
 
 import "../semantic"
+import "../diagnostic"
 import "../syntax"
 import "core:testing"
 
@@ -58,6 +59,145 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	}
 	_, alias_error := semantic.retained_resolve_declaration(input, declarations[4].symbol, &report)
 	testing.expect_value(t, alias_error, semantic.Error.Uncovered_Construct)
+}
+
+// Reference: m3generics_record_where_false.
+@(test)
+retained_generic_record_reports_false_constraints :: proc(t: ^testing.T) {
+	text := "package p\nBare :: struct(T: typeid, N: i8) where N>0 {value: T}\nWrapped :: struct(T: typeid, N: i8) where (N > 0) {value: T}\na :: Bare(i32, -1)\nb :: (Wrapped)(i32, (-1))\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	calls: [2]syntax.Node_ID
+	count := 0
+	for node, i in nodes {
+		if node.kind == .Call_Expression && count < len(calls) {
+			calls[count] = syntax.Node_ID(i + 1)
+			count += 1
+		}
+	}
+	if !testing.expect_value(t, count, 2) {return}
+	artifact, _ := semantic.create_artifact(context.allocator)
+	defer semantic.destroy_artifact(&artifact)
+	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [4]semantic.Collected_Declaration
+	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 4) {return}
+	for i in 0..<2 {
+		testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[i]), semantic.Error.None)
+	}
+	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
+	messages: [2]diagnostic.Message
+	notes: [16]string
+	storage: [4096]u8
+	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot, number_reader = reader,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		diagnostics = &sink,
+	}
+	report: semantic.Uncovered_Report
+	input.node = calls[0]
+	sink.notes = notes[:0]
+	_, exhausted := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, exhausted, semantic.Error.Exhausted)
+	testing.expect_value(t, sink.message_count, 0)
+	testing.expect_value(t, sink.note_count, 0)
+	testing.expect_value(t, sink.text_count, 0)
+	sink.notes = notes[:]
+	for call in calls {
+		input.node = call
+		value, error := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, error, semantic.Error.None)
+		testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid)
+	}
+	if !testing.expect_value(t, sink.message_count, 2) {return}
+	testing.expect_value(t, messages[0].message, "'where' clause evaluated to false:\n\tN > 0")
+	testing.expect_value(t, messages[1].message, "'where' clause evaluated to false:\n\t(N > 0)")
+	for message, i in messages {
+		if !testing.expect_value(t, len(message.notes), 5) {return}
+		testing.expect_value(t, message.notes[0], " ")
+		testing.expect_value(t, message.notes[1], "\tWith the following definitions:")
+		testing.expect_value(t, message.notes[2], "\t\tN : i8 : -1;")
+		testing.expect_value(t, message.notes[3], "\t\tT :: i32;")
+		expected_location := "input.odin(2:9) at caller location" if i == 0 else "input.odin(3:12) at caller location"
+		testing.expect_value(t, message.notes[4], expected_location)
+	}
+	output: [4096]u8
+	size, render_error := diagnostic.render_reference_text(messages[0], bundle.snapshot, false, true, output[:])
+	testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+	expected := "input.odin(2:40) Error: 'where' clause evaluated to false: \n\tN > 0 \n\tBare :: struct(T: typeid, N: i8) where N>0 {value: T} \n\t                                       ^~^ \n \n\tWith the following definitions: \n\t\tN : i8 : -1; \n\t\tT :: i32; \ninput.odin(2:9) at caller location \n"
+	testing.expect_value(t, string(output[:size]), expected)
+	records := [?]diagnostic.Reference_Record{{messages[0], bundle.snapshot, false}}
+	size, render_error = diagnostic.render_reference_json(records[:], output[:])
+	testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+	expected_json := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"input.odin\",\n\t\t\t\t\"offset\": 49,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 40,\n\t\t\t\t\"end_column\": 43\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"'where' clause evaluated to false:\",\n\t\t\t\t\"\\tN > 0\",\n\t\t\t\t\"\",\n\t\t\t\t\"\\tWith the following definitions:\",\n\t\t\t\t\"\\t\\tN : i8 : -1;\",\n\t\t\t\t\"\\t\\tT :: i32;\",\n\t\t\t\t\"input.odin(2:9) at caller location\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(output[:size]), expected_json)
+	input.node = calls[0]
+	_, repeated_error := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, repeated_error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, sink.message_count, 2)
+}
+
+// Reference: m3generics_record_where_order.
+@(test)
+retained_generic_record_orders_false_constraint_definitions :: proc(t: ^testing.T) {
+	text := "package p\nBox :: struct(Z, A, T, N, Aa, B, Q, I, J, K, L, M, O, P, R: int) where false {value: int}\nx :: Box(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15)\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	call := syntax.Node_ID(0)
+	for node, i in nodes {if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}}
+	if !testing.expect(t, call != 0) {return}
+	artifact, _ := semantic.create_artifact(context.allocator)
+	defer semantic.destroy_artifact(&artifact)
+	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [2]semantic.Collected_Declaration
+	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
+	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
+	messages: [1]diagnostic.Message
+	notes: [20]string
+	storage: [4096]u8
+	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot, number_reader = reader,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		diagnostics = &sink,
+	}
+	report: semantic.Uncovered_Report
+	value, error := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid)
+	if !testing.expect_value(t, sink.message_count, 1) || !testing.expect_value(t, len(messages[0].notes), 18) {return}
+	expected := [?]string{
+		"\t\tT : int : 3;", "\t\tI : int : 8;", "\t\tB : int : 6;", "\t\tK : int : 10;",
+		"\t\tL : int : 11;", "\t\tA : int : 2;", "\t\tZ : int : 1;", "\t\tP : int : 14;",
+		"\t\tN : int : 4;", "\t\tR : int : 15;", "\t\tAa : int : 5;", "\t\tM : int : 12;",
+		"\t\tQ : int : 7;", "\t\tJ : int : 9;", "\t\tO : int : 13;",
+	}
+	for note, i in expected {testing.expect_value(t, messages[0].notes[i + 2], note)}
 }
 
 // Reference: m3generics_record_constant_parameter and m3generics_record_where.

@@ -212,8 +212,12 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	if record.constraint != 0 {
 		where_input := record.input
 		where_input.scope = bindings
-		if where_error := retained_generic_record_where(where_input, record.constraint, report); where_error != .None {
-			return {}, true, where_error
+		valid, where_error := retained_generic_record_where(where_input, record.constraint, report, record.parameters[:], args[:])
+		if where_error != .None {return {}, true, where_error}
+		if !valid {
+			call_node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return {}, true, .Invalid_Value}
+			return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 		}
 	}
 	members, member_error := artifact_scope(data.artifact, bindings, .Block)

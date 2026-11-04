@@ -151,7 +151,7 @@ reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes
 @(private="package")
 write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> Render_Error {
 	if !validate(message) {return .Invalid_Message}
-	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" {
+	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" && message.code != "SEM060" {
 		snapshots := [1]source.Snapshot{snapshot}
 		return write_message(writer, message, snapshots[:])
 	}
@@ -173,8 +173,23 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	write_text(writer, ":")
 	write_number(writer, position.column - 1 if eof_point else position.column)
 	write_text(writer, ") ")
-	write_text(writer, message.message)
-	write_text(writer, " \n")
+	if message.code == "SEM060" {
+		switch message.severity {
+		case .Error: write_text(writer, "Error: ")
+		case .Warning: write_text(writer, "Warning: ")
+		case .Info: write_text(writer, "Info: ")
+		}
+		start := 0
+		for i := 0; i <= len(message.message); i += 1 {
+			if i < len(message.message) && message.message[i] != '\n' {continue}
+			write_text(writer, message.message[start:i])
+			write_text(writer, " \n")
+			start = i + 1
+		}
+	} else {
+		write_text(writer, message.message)
+		write_text(writer, " \n")
+	}
 	if (message.code == "PAR090" || message.code == "PAR091") && message.severity == .Warning {
 		if message.code == "PAR090" && message.help != "" {
 			write_text(writer, message.help)
@@ -202,6 +217,10 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line)
 	}
 	for note in message.notes {
+		if message.code == "SEM060" && note == " " {
+			write_text(writer, " \n")
+			continue
+		}
 		write_text(writer, note)
 		write_text(writer, " \n")
 	}

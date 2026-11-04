@@ -4332,9 +4332,12 @@ and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,
 parameter specializations, tags or defaults. An optional `where` expression
 list is checked in source order after instance parameters are bound and before
-fields are checked. Every condition must be a checked constant boolean true;
-false, nonconstant and unsupported conditions remain uncovered, not valid
-rejections. Field types are checked in an instance-local
+fields are checked. A checked constant boolean false produces the reference
+`SEM060` finding when its expression and bound definitions can be rendered;
+the finding carries the declaration-site caller location and no instance is
+completed. A second failure at the same condition in one diagnostic sink remains
+uncovered until combined reference findings are proven. Nonconstant,
+nonboolean, and unsupported conditions remain uncovered. Field types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
 positional type arguments. Covered arguments are
