@@ -1021,6 +1021,13 @@ Dynamic and fixed-capacity dynamic arrays also use a required explicit factor.
 Their reference cases passed 2/2 (`artifacts\corpus\20261104T094507Z-5feba540`);
 the old production candidate passed 0/2
 (`artifacts\corpus\20261104T094837Z-035420ea`).
+Nonempty constant UTF-8/UTF-16 strings use encoded byte/code-unit depth and
+rune bindings. UTF-8 cases passed 4/4 on the reference
+(`artifacts\corpus\20261104T095135Z-71830e8b`), UTF-16 cases passed 4/4
+(`artifacts\corpus\20261104T095207Z-b0078707`), and the old production
+candidate passed 0/8 (`artifacts\corpus\20261104T095321Z-35e1f899`).
+UTF-16 parsed-source checking remains blocked by incomplete universe lookup;
+the represented operand path is directly tested.
 `intrinsics.is_package_imported` now consumes an explicitly attested complete
 selected-package-name inventory; missing evidence remains uncovered. Reference
 cases passed 4/4 (`artifacts\corpus\20261104T093949Z-21fcbcdf`); the old

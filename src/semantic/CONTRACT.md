@@ -1974,7 +1974,10 @@ length, or the explicit unroll amount when supplied, for the depth; array
 elements are the loop value type. Slice and dynamic-array values, including
 fixed-capacity dynamic arrays, require an explicit amount, which determines
 the depth. Empty arrays and runtime-length containers without an amount and
-unrepresented iterables fail closed. Normal declaration, control-flow and
+unrepresented iterables fail closed. Nonempty constant strings without an
+amount bind runes and use their encoded byte count (UTF-8) or code-unit count
+(UTF-16) for depth. Empty strings, nonconstant strings and strings with an
+amount fail closed. Normal declaration, control-flow and
 diagnostic obligations still apply. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.

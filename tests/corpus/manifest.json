@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_string16",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_string16",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_string16_wrapped",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_string16_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_string16_depth",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_string16_depth",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)"
+    },
+    {
+      "id": "m3directive_unroll_string16_depth_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_string16_depth_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)"
+    },
+    {
+      "id": "m3directive_unroll_string",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_string_wrapped",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_string_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_string_depth",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_string_depth",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)"
+    },
+    {
+      "id": "m3directive_unroll_string_depth_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_string_depth_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)"
+    },
+    {
       "id": "m3directive_unroll_dynamic",
       "category": "unroll_loops",
       "path": "cases/m3directive_unroll_dynamic",

@@ -173,6 +173,27 @@ retained_unroll_iterable :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if base_error != .None {return 0, 0, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return 0, 0, info_error}
+	basic, basic_error := retained_basic_info(data.artifact, operand.type)
+	if basic_error != .None && basic_error != .Invalid_Kind {return 0, 0, basic_error}
+	if basic_error == .None && (basic.untyped == .String || basic.typed == .String || basic.typed == .String16) {
+		if operand.mode != .Constant || amount != 0 {return 0, 0, retained_uncovered_node(input, report)}
+		if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return 0, 0, .Invalid_Constant}
+		exact := data.values[int(operand.exact) - 1].value
+		length: int
+		if exact.kind == .String {
+			length = len(exact.string_value)
+		} else if exact.kind == .String16 {
+			length_error: Error
+			length, length_error = exact_string16_len(exact)
+			if length_error != .None {return 0, 0, length_error}
+		} else {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
+		if length == 0 {return 0, 0, retained_uncovered_node(input, report)}
+		rune_type, rune_error := retained_typed_basic(data.artifact, .Rune)
+		if rune_error != .None {return 0, 0, rune_error}
+		return rune_type, i64(length), .None
+	}
 	if info.elem_a == 0 {return 0, 0, retained_uncovered_node(input, report)}
 	if (info.kind == .Slice || info.kind == .Array || info.kind == .Dynamic_Array ||
 	    info.kind == .Fixed_Dynamic_Array) && amount > 0 {

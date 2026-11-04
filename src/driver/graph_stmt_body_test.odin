@@ -20,6 +20,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {#unroll for i in 0..<2 {#unroll for j in 0..<512 {_, _ = i, j}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (512 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#unroll for i in ((0)..<(2)) {#unroll for j in ((0)..<(512)) {_, _ = (i), (j)}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (512 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {#unroll for i, i in 0..<1024 {_ = i}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {#unroll for value, index in \"aé\" {_, _ = value, index}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for value, index in ((\"é\")) {_, _ = (value), (index)}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in 0..<512 {#unroll for value in \"é\" {_, _ = i, value}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if (1 == 1) {_ = 1} else {_ = 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
@@ -123,6 +126,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			retention_owner = declarations[0].symbol, declaration_files = files[:],
 			description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 		}
 		report: semantic.Uncovered_Report
 		got := semantic.retained_check_procedure_body(input, &report)
