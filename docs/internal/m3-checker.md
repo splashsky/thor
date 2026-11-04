@@ -1289,8 +1289,13 @@ whole-graph checking must remain uncovered on it. Ordinary callee expression
 checking dispatches that operand to the generic call path, including transparent
 callee parentheses. Type arguments and parenthesized definitions use the
 ordinary type and declaration-shape resolvers. Each new instance checks its field
-types in a scope binding typed scalar arguments or their completed aliases or
-distinct types. Unsupported headers, fields and argument forms remain uncovered.
+types in a scope binding proven-complete type arguments whose other represented
+type obligations can be established, and converted integer constants.
+Composite arguments include slices and procedure types, with ordinary
+type identity governing record-instance reuse (`m3generics_record_composite_argument`
+and `m3generics_record_procedure_argument`). Oversized arrays remain uncovered
+even behind pointers (`m3generics_record_oversized_argument` and its wrapped
+pair). Unsupported headers, fields and argument forms remain uncovered.
 Recursive value layouts require cycle proof. A resolving key may supply its
 reserved handle during field construction, allowing self and mutual pointer
 recursion (`m3generics_record_recursive`,

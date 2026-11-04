@@ -4502,11 +4502,12 @@ uncovered until combined reference findings are proven. Nonconstant,
 nonboolean, and unsupported conditions remain uncovered. Field types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
-positional type arguments. Covered arguments are
-typed scalar types and aliases or completed distinct types based on them, or
-integer constants for integer parameters.
-Other shapes, recursive or incomplete type arguments, and argument mismatches
-remain uncovered. The operation checks and constructs the fields for each new
+positional type arguments. A type argument is covered only when its retained
+type and all referenced types are proven complete and its represented type
+obligations can be validated, including bounds of nested arrays. This includes
+represented slices and procedure types. Integer parameters require typed,
+converted constants. Unproven type arguments and argument mismatches remain uncovered. The operation
+checks and constructs the fields for each new
 instance, returns the artifact-owned nominal type on success, and reuses an
 equal completed key only when its referenced retained types are proven complete.
 During reentrant field resolution an in-progress key supplies its reserved

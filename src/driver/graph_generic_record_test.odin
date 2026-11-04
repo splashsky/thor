@@ -8,24 +8,28 @@ import "core:testing"
 // Reference: m3generics_record_type_parameter.
 @(test)
 retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nBox :: struct(T: typeid) {value: T}\nx :: Box(i32)\na :: Box + true\nb :: (Box) + true\nAlias :: Box\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\nBox :: struct(T: typeid) {value: T}\nx :: Box(i32)\na :: Box + true\nb :: (Box) + true\nAlias :: Box\nbad :: Box(^[268435456]u8)\nwrapped :: (Box)((^[268435456]u8))\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
 	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
-	call := syntax.Node_ID(0)
+	calls: [3]syntax.Node_ID
+	call_count := 0
 	binaries: [2]syntax.Node_ID
 	binary_count := 0
 	for node, i in nodes {
-		if node.kind == .Call_Expression {call = syntax.Node_ID(i + 1)}
+		if node.kind == .Call_Expression && call_count < len(calls) {
+			calls[call_count] = syntax.Node_ID(i + 1)
+			call_count += 1
+		}
 		if node.kind == .Binary_Expression && binary_count < len(binaries) {
 			binaries[binary_count] = syntax.Node_ID(i + 1)
 			binary_count += 1
 		}
 	}
-	if !testing.expect(t, call != 0) {return}
+	if !testing.expect_value(t, call_count, len(calls)) {return}
 	artifact, _ := semantic.create_artifact(context.allocator)
 	defer semantic.destroy_artifact(&artifact)
 	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
@@ -34,15 +38,16 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
-	declarations: [5]semantic.Collected_Declaration
+	declarations: [7]semantic.Collected_Declaration
 	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 5) {return}
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 7) {return}
 	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
 	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[4]), semantic.Error.None)
-	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
 	input := semantic.Retained_Check_Input{
-		checker = checker, tree = tree, scope = file, node = call, snapshot = bundle.snapshot,
-		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		checker = checker, tree = tree, scope = file, node = calls[0], snapshot = bundle.snapshot,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:], number_reader = reader,
 	}
 	report: semantic.Uncovered_Report
 	value, error := semantic.check_retained_expression(input, &report)
@@ -51,6 +56,11 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	again, again_error := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, again_error, semantic.Error.None)
 	testing.expect_value(t, again.type, value.type)
+	for call in calls[1:] {
+		input.node = call
+		_, oversized_error := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, oversized_error, semantic.Error.Uncovered_Construct)
+	}
 	testing.expect_value(t, binary_count, 2)
 	for binary in binaries {
 		input.node = binary
@@ -62,7 +72,7 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 }
 
 @(private="package")
-retained_generic_recursive_record_test :: proc(t: ^testing.T, text: string, header_length: int, is_union: bool) {
+retained_generic_recursive_record_test :: proc(t: ^testing.T, text: string, header_length: int, is_union: bool, expected_size: u64 = 16) {
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -121,7 +131,7 @@ retained_generic_recursive_record_test :: proc(t: ^testing.T, text: string, head
 	testing.expect_value(t, pointer.elem_a, first.type)
 	size, _, size_error := semantic.type_extent(artifact, first.type, input.description)
 	testing.expect_value(t, size_error, semantic.Error.None)
-	testing.expect_value(t, size, u64(16))
+	testing.expect_value(t, size, expected_size)
 }
 
 // Reference: m3generics_record_recursive.
@@ -129,6 +139,20 @@ retained_generic_recursive_record_test :: proc(t: ^testing.T, text: string, head
 retained_generic_record_reuses_recursive_pointer_instance :: proc(t: ^testing.T) {
 	header :: "package p\nNode :: struct(T: typeid) {value: T, next: ^Node(T)}\n"
 	retained_generic_recursive_record_test(t, header + "a :: Node(int)\nb :: (Node)((int))\n", len(header), false)
+}
+
+// Reference: m3generics_record_composite_argument.
+@(test)
+retained_generic_record_reuses_composite_argument_instance :: proc(t: ^testing.T) {
+	header :: "package p\nNode :: struct(T: typeid) {value: T, next: ^Node(T)}\n"
+	retained_generic_recursive_record_test(t, header + "a :: Node([]int)\nb :: (Node)(([]int))\n", len(header), false, 24)
+}
+
+// Reference: m3generics_record_procedure_argument.
+@(test)
+retained_generic_record_reuses_procedure_argument_instance :: proc(t: ^testing.T) {
+	header :: "package p\nNode :: struct(T: typeid) {value: T, next: ^Node(T)}\n"
+	retained_generic_recursive_record_test(t, header + "a :: Node(proc(first: int))\nb :: (Node)((proc(second: int)))\n", len(header), false)
 }
 
 // Reference: m3generics_union_recursive.
@@ -147,6 +171,8 @@ retained_generic_record_reports_value_cycles :: proc(t: ^testing.T) {
 		"package p\nBad :: struct(T: typeid) {value: [0]Bad(T)}\na :: Bad(int)\n",
 		"package p\nBad :: union(T: typeid) {T, Bad(T)}\na :: Bad(int)\n",
 		"package p\nBad :: union(T: typeid) {T, (Bad)((T))}\na :: (Bad)((int))\n",
+		"package p\nBad :: struct(T: typeid) {value: Bad(T)}\na :: Bad([]int)\n",
+		"package p\nBad :: struct(T: typeid) {value: (Bad)((T))}\na :: (Bad)(([]int))\n",
 		"package p\nBad :: struct(T: typeid) {value: Bad(T), huge: [268435456]u8}\na :: Bad(int)\n",
 		"package p\nBad :: struct(T: typeid) {value: Bad(T), huge: ^[268435456]u8}\na :: Bad(int)\n",
 	}) {
@@ -181,13 +207,14 @@ retained_generic_record_reports_value_cycles :: proc(t: ^testing.T) {
 			sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 			input.diagnostics = &sink
 			value, diagnosed := semantic.check_retained_expression(input, &report)
-			if index >= 5 {
+			if index >= 7 {
 				testing.expect_value(t, diagnosed, semantic.Error.Uncovered_Construct)
 				testing.expect_value(t, sink.message_count, 0)
 			} else if testing.expect_value(t, diagnosed, semantic.Error.None) &&
 			          testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid) &&
 			          testing.expect_value(t, sink.message_count, 1) {
 				expected := "Illegal type declaration cycle of `Bad($T=int, $N=-1)`" if index < 2 else "Illegal type declaration cycle of `Bad($T=int)`"
+				if index >= 5 {expected = "Illegal type declaration cycle of `Bad($T=[]int)`"}
 				testing.expect_value(t, messages[0].message, expected)
 				testing.expect_value(t, messages[0].primary.start, u64(17))
 				testing.expect_value(t, messages[0].primary.end, u64(17))

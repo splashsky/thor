@@ -828,6 +828,58 @@
       "diagnostic_contains": "Illegal type declaration cycle"
     },
     {
+      "id": "m3generics_record_composite_argument",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_composite_argument",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3generics_record_procedure_argument",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_procedure_argument",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3generics_cycle_composite",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_composite",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle of `Bad($T=[]int)`"
+    },
+    {
+      "id": "m3generics_cycle_composite_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_composite_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle of `Bad($T=[]int)`"
+    },
+    {
+      "id": "m3generics_record_oversized_argument",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_oversized_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Array count too large, 268435456"
+    },
+    {
+      "id": "m3generics_record_oversized_argument_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_record_oversized_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Array count too large, 268435456"
+    },
+    {
       "id": "m3generics_cycle_order",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_cycle_order",

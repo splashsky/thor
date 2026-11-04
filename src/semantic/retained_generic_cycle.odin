@@ -7,7 +7,7 @@ import "core:mem"
 
 @(private="package", require_results)
 retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact_Data, current, instance: Type_ID, path: ^[65]Type_ID, depth: int, layout := true) -> (bool, bool) {
-	if current == instance {return layout, true}
+	if instance != 0 && current == instance {return layout, true}
 	if current == 0 || u64(current) > u64(len(data.types)) || depth >= len(path) {return false, false}
 	for previous in path[:depth] {if previous == current {return false, false}}
 	path[depth] = current
@@ -34,6 +34,18 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		_, key_known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
 		_, value_known := retained_generic_self_cycle(input, data, info.elem_b, instance, path, depth + 1, false)
 		return false, key_known && value_known
+	case .Proc:
+		if !info.retained_proc || info.params == 0 || info.results == 0 ||
+		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {
+			return false, false
+		}
+		for member in data.symbols {
+			if member.scope != info.params && member.scope != info.results {continue}
+			if member.kind != .Variable {return false, false}
+			_, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, false)
+			if !known {return false, false}
+		}
+		return false, true
 	case .Struct, .Union:
 		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {return false, false}
 		cycle := false

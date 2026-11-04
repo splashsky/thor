@@ -13,29 +13,6 @@ Retained_Generic_Record :: struct {
 }
 
 @(private="package", require_results)
-retained_generic_record_scalar_argument :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
-	data, error := artifact_data(artifact)
-	if error != .None {return false, error}
-	current := type
-	for _ in 0..=len(data.types) {
-		if current == 0 || u64(current) > u64(len(data.types)) {return false, .Invalid_Type}
-		info := data.types[int(current) - 1]
-		#partial switch info.kind {
-		case .Alias, .Distinct:
-			if info.elem_a == 0 {return false, .None}
-			current = info.elem_a
-		case .Basic:
-			return info.basic.typed != .Invalid && info.basic.untyped == .Invalid, .None
-		case .Boolean, .Integer, .Float, .String, .CString, .Typeid, .Any, .Raw_Pointer:
-			return true, .None
-		case:
-			return false, .None
-		}
-	}
-	return false, .None
-}
-
-@(private="package", require_results)
 retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Generic_Record, bool, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	kind, kind_error := symbol_kind(data.artifact, symbol)
@@ -153,9 +130,14 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		if parameter.type == 0 {
 			argument_type, type_error := retained_resolve_type(argument_input, report)
 			if type_error != .None {return {}, true, type_error}
-			covered, covered_error := retained_generic_record_scalar_argument(data.artifact, argument_type)
-			if covered_error != .None {return {}, true, covered_error}
-			if !covered {return {}, true, retained_uncovered_node(argument_input, report)}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, true, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, argument_type, &path, 0) {
+				return {}, true, retained_uncovered_node(argument_input, report)
+			}
+			_, obligations_known := retained_generic_self_cycle(argument_input, artifact, argument_type, 0, &path, 0, false)
+			if !obligations_known {return {}, true, retained_uncovered_node(argument_input, report)}
 			args[i] = {mode = .Type, type = argument_type}
 		} else {
 			operand, operand_error := check_retained_expression(argument_input, report)
