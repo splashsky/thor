@@ -46,6 +46,7 @@ retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if input.enclosing_procedure == 0 {return retained_uncovered_node(input, report)}
 	current := input.node
 	illegal := false
+	in_defer := false
 	for {
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None || node.parent == 0 {return retained_uncovered_node(input, report)}
@@ -68,7 +69,18 @@ retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovere
 				if body_error != .None || body.kind != .Switch_Body {return .Invalid_Value}
 				switch_node, switch_error := syntax.node(input.tree, body.parent)
 				if switch_error != .None {return .Invalid_Value}
-				if switch_node.kind != .Switch_Statement {return retained_uncovered_node(input, report)}
+				if switch_node.kind == .Type_Switch_Statement {
+					if !in_defer {
+						if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+						return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+							code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
+							message = "'fallthrough' statement not allowed within a type switch statement",
+						})
+					}
+					illegal = true
+				} else if switch_node.kind != .Switch_Statement {
+					return retained_uncovered_node(input, report)
+				}
 				if !illegal {
 					if input.lexical_body == nil || input.control_flow == nil {
 						return retained_uncovered_node(input, report)
@@ -77,9 +89,10 @@ retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovere
 				}
 				boundary = true
 			}
-		case .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .If_Statement,
-		     .Defer_Statement, .Do_Body:
+		case .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .If_Statement, .Do_Body:
 			illegal = true
+		case .Defer_Statement:
+			illegal, in_defer = true, true
 		case .Region:
 			owner, owner_error := syntax.node(input.tree, parent.parent)
 			if owner_error != .None || owner.kind != .Procedure_Expression || node.kind != .Block_Statement {

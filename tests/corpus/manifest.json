@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_fallthrough",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_type_switch_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'fallthrough' statement not allowed within a type switch statement"
+    },
+    {
       "id": "m3stmt_type_switch_generic_duplicate",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_type_switch_generic_duplicate",

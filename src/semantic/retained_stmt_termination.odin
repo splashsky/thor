@@ -113,7 +113,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 			if target == input.node {return false, .None}
 		}
 		return true, .None
-	case .Switch_Statement:
+	case .Switch_Statement, .Type_Switch_Statement:
 		return retained_switch_terminates(input, report)
 	case .Branch_Statement:
 		operator, operator_error := syntax.first_child(input.tree, input.node)

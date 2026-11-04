@@ -5409,7 +5409,11 @@ plain blocks is accepted with active body and flow evidence. For checked
 result-bearing bodies, a terminal `fallthrough` contributes termination
 evidence even when its placement was diagnosed; a later nonempty statement
 or a nonterminating enclosing conditional still determines completion.
-Type switches and unproven wrappers remain uncovered. A checked break records its
+Within a type-switch case it instead reports the type-switch-specific
+diagnostic, except across a nested defer where the ordinary illegal-position
+finding takes precedence. Checked value and type switches require a default
+and terminating case bodies to contribute termination. Unproven wrappers remain
+uncovered. A checked break records its
 reference termination target in the call-scoped flow collector when active;
 this may differ from its valid branch target across a defer, and does not
 publish lowering evidence.

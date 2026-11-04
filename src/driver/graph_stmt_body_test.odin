@@ -283,6 +283,13 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {_ = proc() -> proc() {fallthrough; _ = 1}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 2, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {switch 1 {case 1: if 1 == 1 {fallthrough}; case: return proc(){}}}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 2, .None},
 		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): _ = v; case proc() -> proc(): _ = v}}}\n", "", 0, .None},
+		{"package p\n\nmain :: proc() {\n\t_ = proc(x: union {proc(), proc() -> proc()}) {\n\t\tswitch v in x {\n\t\tcase proc(): fallthrough\n\t\tcase proc() -> proc(): _ = v\n\t\t}\n\t}\n\t_ = proc(x: union {proc(), proc() -> proc()}) -> proc() {\n\t\tswitch v in x {\n\t\tcase proc(): fallthrough\n\t\tcase proc() -> proc(): _ = v; return proc() {}\n\t\t}\n\t}\n}\n", "'fallthrough' statement not allowed within a type switch statement", 3, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): fallthrough; case proc() -> proc(): _ = v}}}\n", "'fallthrough' statement not allowed within a type switch statement", 1, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): for {fallthrough}; _ = v; case proc() -> proc(): _ = v}}}\n", "'fallthrough' statement not allowed within a type switch statement", 1, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): defer fallthrough; _ = v; case proc() -> proc(): _ = v}}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): switch 1 {case: fallthrough}; _ = v; case proc() -> proc(): _ = v}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) -> proc() {switch v in x {case proc(): fallthrough; case proc() -> proc(): _ = v; return proc(){}}}}\n", "'fallthrough' statement not allowed within a type switch statement", 2, .None},
+		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) -> proc() {#partial switch v in x {case proc(): _ = v; return proc(){}; case: _ = v; return proc(){}}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {#partial switch v in x {case proc(): _ = v}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {return 1, 2}\n", "No return values expected", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {return 1, 2}}\n", "Expected 1 return values, got 2", 1, .None},
@@ -589,6 +596,21 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			if example.message == "Undeclared name: value" {
 				testing.expect_value(t, messages[0].primary.start, u64(33))
 				testing.expect_value(t, messages[0].primary.end, u64(38))
+			}
+			if example.message == "'fallthrough' statement not allowed within a type switch statement" {
+				testing.expect_value(t, messages[0].primary.start, messages[0].primary.end)
+				if example.count == 2 {
+					testing.expect_value(t, messages[1].message, "Missing return statement at the end of the procedure")
+				}
+				if example.count == 3 {
+					testing.expect_value(t, messages[0].primary.start, u64(110))
+					testing.expect_value(t, messages[1].message, example.message)
+					testing.expect_value(t, messages[1].primary.start, u64(252))
+					testing.expect_value(t, messages[1].primary.end, u64(252))
+					testing.expect_value(t, messages[2].message, "Missing return statement at the end of the procedure")
+					testing.expect_value(t, messages[2].primary.start, u64(318))
+					testing.expect_value(t, messages[2].primary.end, u64(318))
+				}
 			}
 			if example.count == 2 && example.message == "Undeclared name: outer" {
 				testing.expect(t, sort_source_findings(messages[:2], example.text, context.allocator))
