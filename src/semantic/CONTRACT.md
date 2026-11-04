@@ -1577,6 +1577,15 @@ association, check the body or attributes, resolve the declaration, or prove
 control flow, completion or lowering. The caller owns those obligations and
 must not use this result as evidence of a complete declaration.
 
+`retained_prepare_scope_independent_procedure` takes the same inputs except
+that `input.node` is the registered declaration node. It validates the owner
+association and permits only direct procedure values with an empty parameter
+list and no results, so preparation cannot depend on unresolved type names.
+Other syntax reports an uncovered event; all lifetime, allocation, failure,
+determinism and non-publication rules above apply. The returned pair does not
+prove that surrounding package scopes are complete or the declaration is
+valid in the whole program.
+
 Conditional dispatch checks the condition before its branches. A `when`
 requires a constant boolean and checks only its selected branch, preserving
 that branch's operand with outer-node provenance. An `if` or question-form

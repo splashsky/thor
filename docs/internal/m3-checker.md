@@ -275,15 +275,23 @@ not evidence of semantic traversal.
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind, first source location and
 declaration-collection ownership.
-It also counts collected, registered source-procedure symbols from
-unconditional value declarations, excluding foreign declarations. This
-establishes only their declaration ownership, not a checked signature or body.
+It also counts collected, registered procedure symbols from direct file-level
+unconditional value declarations, excluding foreign declarations and
+declarations inside attribute wrappers. The opt-in census independently
+attempts signature preparation for each such symbol, but only for empty
+parameter/result lists; it records prepared pairs separately from uncovered
+signature attempts by kind and first location. A prepared pair associates a
+real source declaration with an artifact-owned signature and a tree-local body
+node; it does not resolve that declaration or check the body. Probe diagnostics
+and uncovered reports are isolated, and failures publish no associations.
 Separately, it counts syntactically present procedure bodies, file-attributed
 imports and nested imports as potential blockers. Body and nested-import counts
 include inactive `when` branches; these counts do not represent attempted
 checks or active declarations. A file-attributed import is not classified as
-a nested import, and its attributes remain unchecked. Bodies are blocked on
-source-procedure signature/owner preparation before statement checking. Zero
+a nested import, and its attributes remain unchecked. Bodies are blocked on a
+public statement-owned procedure-body entry that validates the real declaration,
+binds its parameters/results and context, and accounts for flow and durable
+output; signature preparation alone is not body checking. Zero
 events in a stage not reached are not evidence of coverage. A completion flag
 distinguishes a whole-graph collection census from a partial failure. The walk
 orders the loaded import graph with the runtime first, then by remaining unique
@@ -337,11 +345,22 @@ respectively have 112 and 97 syntactic procedure bodies. The fmt and demo
 graphs respectively contain three and four file-attributed imports, and no
 nested imports; the probe stops at the first file-attributed import without
 claiming its attributes were checked.
-The collected source-procedure owner counts are 389 in runtime, 97 in fmt,
-and 38 in demo; bodies in inactive branches and nested literals do not gain
-owners merely from the syntactic inventory.
-Per-package counts for all loaded dependencies and raw output are retained
-under the local `build\m3-decl-directive-census-*` artifacts.
+The direct file-level source-procedure owner counts are 164 in runtime, 74 in
+fmt, and 37 in demo; bodies in inactive branches and nested literals do not
+gain owners merely from the syntactic inventory. Across all packages, the
+scope-independent signature attempts/prepared/blocked counts are 168/0/168 for
+runtime, 1463/2/1461 for fmt, and 1902/40/1862 for demo. In the runtime
+package the 164 blocked events comprise 64 `Value_Declaration` and 100
+`Procedure_Type`; fmt's 74 are `Procedure_Type`, and demo has 36 prepared and
+one blocked `Procedure_Type`. These are separate partial observations, not
+successful global resolution or body checks.
+Per-package counts, first locations and raw output are retained under the local
+`build\m3-decl-signature-census-*` artifacts.
+Checking signatures that use names requires a stage-owned completeness or
+exclusion proof for conditional, foreign, import, using, generated, universe,
+and lexical bindings, with explicit invalidation. Existing lookups only prove
+absence from the current partial artifact. No unknown-name diagnostic or
+checked-body claim follows from these probes.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 

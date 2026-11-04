@@ -44,7 +44,10 @@ Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	collection_first: [int(syntax.Kind.Invalid) + 1]source.Span,
+	signature_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	signature_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
+	signatures_attempted, signatures_prepared: u64,
 	directives_attempted, directives_checked: u64,
 	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
@@ -124,12 +127,14 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	for stats in coverage {
 		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
 		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
+		   stats.signatures_attempted != 0 || stats.signatures_prepared != 0 ||
 		   stats.directives_attempted != 0 || stats.directives_checked != 0 ||
 		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
 		for count, i in stats.collection_kinds {
-			if count != 0 || stats.collection_first[i].file != 0 {return {}, .Invalid_Value}
+			if count != 0 || stats.collection_first[i].file != 0 ||
+			   stats.signature_kinds[i] != 0 || stats.signature_first[i].file != 0 {return {}, .Invalid_Value}
 		}
 	}
 	defer if error == .Uncovered_Construct {
@@ -311,11 +316,38 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if coverage != nil && kind == .Procedure {
 				node, node_error := syntax.node(owner.tree, declaration.declaration)
 				if node_error != .None {return result, .Invalid_Value}
-				if node.kind == .Value_Declaration {
+				if node.kind == .Value_Declaration && node.parent == 1 {
 					entry := &coverage[file.package_index]
 					if entry.source_procedures == max(u64) {return result, .Too_Large}
 					entry.source_procedures += 1
 					if entry.first_source_procedure.file == 0 {entry.first_source_procedure = node.span}
+					if entry.signatures_attempted == max(u64) {return result, .Too_Large}
+					entry.signatures_attempted += 1
+					signature_sink: semantic.Retained_Diagnostic_Sink
+					input := semantic.Retained_Check_Input{
+						checker = checker, tree = owner.tree, scope = files[file_index], node = declaration.declaration,
+						snapshot = file.unit.snapshot, description = description, options = graph.options,
+						scratch = allocator, diagnostics = &signature_sink, declaration_files = contexts[:context_count],
+						retention_owner = declaration.symbol,
+						number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
+						text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
+					}
+					signature_report: semantic.Uncovered_Report
+					signature, body, signature_error := semantic.retained_prepare_scope_independent_procedure(input, &signature_report)
+					if signature_error == .Uncovered_Construct {
+						if signature_report.node_total == 0 || signature_report.builtin_total != 0 {return result, .Invalid_Value}
+						for count, i in signature_report.node_counts {
+							if count > max(u64) - entry.signature_kinds[i] {return result, .Too_Large}
+							if count != 0 && entry.signature_kinds[i] == 0 {entry.signature_first[i] = signature_report.node_first[i]}
+							entry.signature_kinds[i] += count
+						}
+					} else if signature_error != .None {
+						return result, signature_error
+					} else {
+						if signature == 0 || body == 0 || signature_sink.message_count != 0 {return result, .Invalid_Value}
+						if entry.signatures_prepared == max(u64) {return result, .Too_Large}
+						entry.signatures_prepared += 1
+					}
 				}
 			}
 		}
@@ -555,7 +587,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
-	   path != "/retained-census-import" && path != "/retained-directive" {
+	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
+	   path != "/retained-signatures" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -605,6 +638,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n#assert(false)\n"
 	case "/retained-directive/b.odin":
 		text = "package p\nLater :: 2\n"
+	case "/retained-true-directive/a.odin":
+		text = "package p\n#assert(true)\n"
+	case "/retained-true-directive/b.odin":
+		text = "package p\nLater :: 2\n"
+	case "/retained-signatures/a.odin":
+		text = "package p\nsimple :: proc() {}\ntyped :: proc(x: int) {}\nwrapped :: (proc() {})\n@(private) hidden :: proc() {}\nforeign { foreign_func :: proc() --- }\n"
+	case "/retained-signatures/b.odin":
+		text = "package p\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -651,7 +692,7 @@ graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -716,6 +757,8 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(3))
 			testing.expect_value(t, coverage[0].source_procedures, u64(1))
 			testing.expect(t, coverage[0].first_source_procedure.file != 0)
+			testing.expect_value(t, coverage[0].signatures_attempted, u64(1))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(1))
 			testing.expect(t, coverage[0].first_blocked_body.file != 0)
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
 			testing.expect_value(t, coverage[0].collection_first[int(syntax.Kind.Expression_Statement)], coverage[0].first_collection)
@@ -758,6 +801,23 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
 			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
+		case "/retained-true-directive":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.resolved, 1)
+			testing.expect_value(t, result.directives_attempted, 1)
+			testing.expect_value(t, result.directives_checked, 1)
+			testing.expect_value(t, coverage[0].directives_checked, u64(1))
+			testing.expect_value(t, sink.message_count, 0)
+			plain_sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
+			plain_report := semantic.Uncovered_Report{builtins = builtins[:]}
+			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
+			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
+		case "/retained-signatures":
+			testing.expect_value(t, coverage[0].source_procedures, u64(3))
+			testing.expect_value(t, coverage[0].signatures_attempted, u64(3))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(1))
+			testing.expect_value(t, coverage[0].signature_kinds[int(syntax.Kind.Procedure_Type)], u64(1))
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)
@@ -899,6 +959,22 @@ when #config(THOR_M3_COVERAGE, false) {
 				if !testing.expect(t, view_error == .None && position_error == .None) {return}
 				testing.expectf(t, false, "retained package source procedures: %s owner=declaration_collection count=%d first=%s:%d:%d",
 					path, stats.source_procedures, view.name, position.line, position.column)
+			}
+			if stats.signatures_attempted != 0 {
+				testing.expectf(t, false, "retained package signature probes: %s attempted=%d prepared=%d",
+					path, stats.signatures_attempted, stats.signatures_prepared)
+			}
+			for count, kind in stats.signature_kinds {
+				if count == 0 {continue}
+				span := stats.signature_first[kind]
+				index := int(span.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, span.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package signature blocked: %s kind=%v owner=decl_scope_or_expr_signature count=%d first=%s:%d:%d",
+					path, syntax.Kind(kind), count, view.name, position.line, position.column)
 			}
 			if stats.directives_attempted != 0 {
 				testing.expectf(t, false, "retained package directives: %s attempted=%d checked=%d",
