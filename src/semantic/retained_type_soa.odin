@@ -1,7 +1,64 @@
 package semantic
 
 import "../source"
+import "../diagnostic"
+import "../syntax"
 import "core:mem"
+
+@(private="package", require_results)
+retained_soa_invalid_element :: proc(input: Retained_Check_Input, directive, array: syntax.Node_ID, element: Type_ID, report: ^Uncovered_Report) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	base, base_error := retained_underlying_type(checker.artifact, element)
+	if base_error != .None {return false, base_error}
+	info := data.types[int(base) - 1]
+	if info.kind == .Struct || info.kind == .Array && info.count <= 4 {return false, .None}
+	uncovered := input
+	uncovered.node = directive
+	path: [65]Type_ID
+	if input.diagnostics == nil || !retained_type_proven(data, element, &path, 0) {
+		return false, retained_uncovered_node(uncovered, report)
+	}
+	current := array
+	for {
+		node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind != .Parenthesized_Expression {break}
+		child, child_error := syntax.first_child(input.tree, current)
+		if child_error != .None || child == 0 {return false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, child)
+		if next_error != .None || next != 0 {return false, .Invalid_Value}
+		current = child
+	}
+	node, node_error := syntax.node(input.tree, current)
+	if node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Array_Type && node.kind != .Slice_Type && node.kind != .Dynamic_Array_Type {
+		return false, retained_uncovered_node(uncovered, report)
+	}
+	parameters, parameters_error := syntax.first_child(input.tree, current)
+	if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+	element_node, element_error := syntax.next_sibling(input.tree, parameters)
+	if element_error != .None || element_node == 0 {return false, .Invalid_Value}
+	part, part_error := syntax.node(input.tree, element_node)
+	if part_error != .None {return false, .Invalid_Value}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, element, input.description, mem.dynamic_arena_allocator(&arena))
+	if !ok {return false, retained_uncovered_node(uncovered, report)}
+	prefix := "Invalid type for an #soa array, expected a struct or array of length 4 or below, got '"
+	if len(spelling) > max(int) - len(prefix) - 1 {return false, .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
+	if message == nil {return false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "'")
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM066", severity = .Error, primary = part.span, message = string(message[:at]),
+	})
+	return true, error
+}
 
 @(private="package", require_results)
 retained_soa_pointer :: proc(artifact: Artifact, element: Type_ID) -> (Type_ID, Error) {

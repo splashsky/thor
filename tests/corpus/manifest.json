@@ -66454,6 +66454,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_soa_invalid_element_dynamic",
+      "category": "type_rejection",
+      "path": "cases/m3_soa_invalid_element_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array, expected a struct or array of length 4 or below, got 'string'",
+      "diagnostic_position": {"offset": 31, "line": 2, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_soa_invalid_element_array",
+      "category": "type_rejection",
+      "path": "cases/m3_soa_invalid_element_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array, expected a struct or array of length 4 or below, got '[5]int'",
+      "diagnostic_position": {"offset": 24, "line": 2, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_matrix_invalid_element",
       "category": "type_rejection",
       "path": "cases/m3_matrix_invalid_element",

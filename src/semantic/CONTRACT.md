@@ -1435,6 +1435,8 @@ including through fixed arrays, solely to report the source-spelled type; this
 does not publish the incomplete type or establish its validity.
 Matrix types reject proven nonnumeric element types at the column expression,
 even when dimensions also have errors; row/column directives preserve recovery.
+SOA arrays, slices and dynamic arrays diagnose proven element types other than
+structures and arrays of at most four elements before requiring runtime metadata.
 An inline self-cycle uses an invalid recovery type immediately, so array
 variants containing it can still be compared and duplicate variants report the
 reference spelling and previous location after the corresponding cycle events.

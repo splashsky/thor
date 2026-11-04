@@ -184,6 +184,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if info_error != .None {return 0, info_error}
 				if frame.soa {
 					if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array {
+						invalid, invalid_error := retained_soa_invalid_element(input, frame.node, frame.value, info.elem_a, report)
+						if invalid_error != .None {return 0, invalid_error}
+						if invalid {
+							resize(&frames, len(frames) - 1)
+							continue
+						}
 						allocator_type := Type_ID(0)
 						if info.kind == .Dynamic_Array {
 							allocator_error: Error
