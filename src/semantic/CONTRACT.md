@@ -2594,6 +2594,9 @@ numeric arrays and complete enum bases follow their element or backing types.
 integer or floating element type as a runtime value; other cases fail closed.
 `simd_indices` returns a runtime value of its represented integer or floating
 SIMD type operand; other types and operand diagnostics fail closed.
+`simd_select` accepts a represented boolean or integer SIMD mask and two
+same-type SIMD values with the mask's lane count, returning that value type.
+Other operands and diagnostics fail closed.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
 target-compatible byte order and preserves their defaulted type. Nonnegative
 scalar constants fold to the reference's double-precision square root while

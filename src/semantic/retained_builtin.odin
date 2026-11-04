@@ -85,6 +85,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Max), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Sqrt), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Indices), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Select), retained_builtin_query},
 }
 
 @(require_results)
