@@ -334,8 +334,8 @@ the same probe reported 131 uncovered builtin dispatches across 11 IDs. The larg
 were `type_info_of` 78, `max` 13, `typeid_of` 9, and `clamp`,
 `quaternion`, and `unreachable` 7 each. The same context limitations apply.
 
-Runtime C-string lengths also require the reference's runtime dependency
-edges; these remain uncovered until the checker records those dependencies.
+Runtime C-string lengths retain the appropriate resolved runtime helper; an
+absent or unresolved helper fails closed.
 `size_of` applied directly to address-of also remains uncovered until its
 warning is recorded. `raw_data` handles the represented slice, dynamic-array,
 typed-string, and pointer-to-array/matrix domains without defaulting untyped

@@ -1192,6 +1192,9 @@ Its call remains an observable trap; checking the call is not permission to
 remove it, and graph composition must account for its effect.
 The retained `unreachable` builtin likewise accepts no arguments and returns
 no value. Graph composition must preserve its control-flow semantics.
+Runtime C-string `len` requires the appropriate resolved runtime helper; if a
+retention owner is supplied, the checker records its runtime-support edge.
+Missing or unresolved helper declarations fail closed.
 The retained `type_info_of` and `typeid_of` handlers check arity before their
 disabled-RTTI diagnostic, and report it before checking the argument when the
 current scope is known not to be the runtime package scope. The diagnostic

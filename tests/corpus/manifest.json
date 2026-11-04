@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_len_cstrings",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_len_cstrings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_intrinsic_bit_set_underlying",
       "category": "type_acceptance",
       "path": "cases/m3builtin_intrinsic_bit_set_underlying",
