@@ -67268,6 +67268,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_type_valued_alias",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_valued_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_valued_alias_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_valued_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_soa_invalid_element_dynamic",
       "category": "type_rejection",
       "path": "cases/m3_soa_invalid_element_dynamic",

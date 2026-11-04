@@ -125,14 +125,6 @@ retained_wrapped_type_alias_preserves_symbol_proof :: proc(t: ^testing.T) {
 		description = description, scratch = context.allocator, declaration_files = files[:],
 	}
 	report: Uncovered_Report
-	input.node = 6
-	integer, _ := retained_typed_basic(artifact, .Int)
-	_, unproved_error := retained_resolve_type_alias_declaration(input, 0, {mode = .Type, type = integer}, &report)
-	testing.expect_value(t, unproved_error, Error.Uncovered_Construct)
-	alias_kind, alias_kind_error := symbol_kind(artifact, alias)
-	testing.expect_value(t, alias_kind_error, Error.None)
-	testing.expect_value(t, alias_kind, Symbol_Kind.Constant)
-	input.node = 8
 	value, error := check_retained_expression(input, &report)
 	if !testing.expect_value(t, error, Error.None) {return}
 	testing.expect_value(t, value.mode, Addressing_Mode.Type)

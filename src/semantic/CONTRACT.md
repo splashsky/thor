@@ -1308,8 +1308,8 @@ retries after uncovered or resource failures. Named member operands retain
 that nominal identity, including through forward expression references.
 Incomplete enum fields, local or attributed enums and parenthesized enum type
 expressions remain uncovered. An unattributed, direct, single-name package/file
-declaration whose checked initializer resolves to a proven type-name symbol
-and its matching type becomes a transparent type alias, except `any` and
+declaration whose checked initializer produces a type operand becomes a
+transparent type alias even when that operand has no symbol, except `any` and
 `typeid`, whose aliasing remains
 uncovered. A registered forward alias may recursively resolve another
 registered identifier declaration; cycle and stable-binding requirements are
