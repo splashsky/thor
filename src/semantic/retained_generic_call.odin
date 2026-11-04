@@ -182,7 +182,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	if argument_error != .None {return {}, true, .Invalid_Value}
 	first_argument := argument
 	first_named := syntax.Node_ID(0)
-	named, argument_count, positional_count := false, 0, 0
+	named, ordered, argument_count, positional_count := false, true, 0, 0
 	for current := argument; current != 0; {
 		current_node, current_error := syntax.node(input.tree, current)
 		if current_error != .None {return {}, true, .Invalid_Value}
@@ -190,6 +190,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			if !named {first_named = current}
 			named = true
 		} else {
+			if named {ordered = false}
 			positional_count += 1
 		}
 		argument_count += 1
@@ -208,7 +209,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		if info.variadic {
 			after, after_error := syntax.next_sibling(definition.tree, part)
 			if after_error != .None {return {}, true, .Invalid_Value}
-			if after != 0 || named {return {}, true, .Uncovered_Construct}
+			if after != 0 || !ordered {return {}, true, .Uncovered_Construct}
 		}
 		first, first_error := syntax.first_child(definition.tree, part)
 		if first_error != .None || first == 0 {return {}, true, .Invalid_Value}
@@ -260,12 +261,14 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			}
 			if info.variadic {
 				if names != 1 {return {}, true, .Uncovered_Construct}
-				actual_node, actual_node_error := syntax.node(input.tree, actual_argument)
-				if actual_node_error != .None {return {}, true, .Invalid_Value}
-				if actual_node.kind != .Spread_Argument {return {}, true, .Uncovered_Construct}
-				spread_value, spread_error := retained_spread_call_argument(input, actual_argument)
-				if spread_error != .None {return {}, true, spread_error}
-				actual_argument = spread_value
+				if parameter_count < positional_count {
+					actual_node, actual_node_error := syntax.node(input.tree, actual_argument)
+					if actual_node_error != .None {return {}, true, .Invalid_Value}
+					if actual_node.kind != .Spread_Argument {return {}, true, .Uncovered_Construct}
+					spread_value, spread_error := retained_spread_call_argument(input, actual_argument)
+					if spread_error != .None {return {}, true, spread_error}
+					actual_argument = spread_value
+				}
 			}
 			if polymorphic != 0 {
 				actual, actual_error := retained_generic_call_argument_type(input, actual_argument)

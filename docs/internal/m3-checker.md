@@ -1861,10 +1861,16 @@ passed.
 
 ## Generics
 
+ A named variadic argument can also supply the proven slice for polymorphic
+ deduction; the named and spread forms reuse the same instance key.
+ `m3generics_variadic_named` and its wrapped form pass reference checking (2/2,
+ `artifacts\corpus\20261104T131505Z-4cdfc64d`); the distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T131708Z-bebb64e4`).
+
  A final polymorphic variadic parameter can deduce its element type from a
  single positional spread of a proven non-distinct slice, then reuse ordinary
- variadic call checking and instance-body caching. Individual arguments, named
- arguments, distinct slices and untransferred trial-owned slice types remain
+ variadic call checking and instance-body caching. Individual arguments,
+ distinct slices and untransferred trial-owned slice types remain
  uncovered. The reference spread and distinct-slice rejection cases pass 2/2
  (`artifacts\corpus\20261104T131209Z-c3a61d66`); the distinct production
  comparison remains 0/2 (`artifacts\corpus\20261104T131355Z-eb19ccbe`).

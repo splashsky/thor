@@ -82,7 +82,7 @@ retained_concrete_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
 
 @(test)
 retained_generic_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
-	text := "f::proc(xs:..$T)->[]T{return xs}\nf(..a)\nf(a)"
+	text := "f::proc(xs:..$T)->[]T{return xs}\nf(..a)\nf(a)\nf(xs=a)"
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -101,10 +101,13 @@ retained_generic_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
 		{kind = .Identifier, span = {1, 37, 38}}, {kind = .Close_Paren, span = {1, 38, 39}},
 		{kind = .Identifier, span = {1, 40, 41}}, {kind = .Open_Paren, span = {1, 41, 42}},
 		{kind = .Identifier, span = {1, 42, 43}}, {kind = .Close_Paren, span = {1, 43, 44}},
-		{kind = .EOF, span = {1, 44, 44}},
+		{kind = .Identifier, span = {1, 45, 46}}, {kind = .Open_Paren, span = {1, 46, 47}},
+		{kind = .Identifier, span = {1, 47, 49}}, {kind = .Assign, span = {1, 49, 50}},
+		{kind = .Identifier, span = {1, 50, 51}}, {kind = .Close_Paren, span = {1, 51, 52}},
+		{kind = .EOF, span = {1, 52, 52}},
 	}
 	nodes := [?]syntax.Node{
-		{.File, 0, {1, 0, 44}, {0, 29}}, {.Value_Declaration, 1, {1, 0, 32}, {0, 19}},
+		{.File, 0, {1, 0, 52}, {0, 35}}, {.Value_Declaration, 1, {1, 0, 32}, {0, 19}},
 		{.Name, 2, {1, 0, 1}, {0, 1}}, {.Value_Region, 2, {1, 3, 32}, {3, 19}},
 		{.Expression_List, 4, {1, 3, 32}, {3, 19}}, {.Procedure_Expression, 5, {1, 3, 32}, {3, 19}},
 		{.Procedure_Type, 6, {1, 3, 21}, {3, 15}}, {.Operator, 7, {1, 3, 7}, {3, 4}},
@@ -124,6 +127,10 @@ retained_generic_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
 		{.Operator, 33, {1, 35, 37}, {21, 22}}, {.Identifier_Expression, 33, {1, 37, 38}, {22, 23}},
 		{.Call_Expression, 1, {1, 40, 44}, {24, 28}}, {.Identifier_Expression, 36, {1, 40, 41}, {24, 25}},
 		{.Argument_List, 36, {1, 41, 44}, {25, 28}}, {.Identifier_Expression, 38, {1, 42, 43}, {26, 27}},
+		{.Call_Expression, 1, {1, 45, 52}, {28, 34}}, {.Identifier_Expression, 40, {1, 45, 46}, {28, 29}},
+		{.Argument_List, 40, {1, 46, 52}, {29, 34}}, {.Named_Argument, 42, {1, 47, 51}, {30, 33}},
+		{.Identifier_Expression, 43, {1, 47, 49}, {30, 31}}, {.Operator, 43, {1, 49, 50}, {31, 32}},
+		{.Identifier_Expression, 43, {1, 50, 51}, {32, 33}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -185,6 +192,16 @@ retained_generic_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
 	input.node = 36
 	_, nonspread_error := check_retained_expression(input, &report)
 	testing.expect_value(t, nonspread_error, Error.Uncovered_Construct)
+	input.node = 40
+	report = {}
+	named_result, named_error := check_retained_expression(input, &report)
+	testing.expectf(t, named_error == .None, "named call: %v, first %v", named_error, report.first_kind)
+	if named_error == .None {
+		equal, equal_error := types_equal(artifact, named_result.type, slice)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+	}
+	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 1)
 	distinct_type, distinct_error := artifact_distinct(artifact, slice)
 	if !testing.expect_value(t, distinct_error, Error.None) {return}
 	distinct_scope, _ := artifact_scope(artifact, file, .Block)
