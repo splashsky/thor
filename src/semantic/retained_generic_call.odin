@@ -202,8 +202,13 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	for part != 0 {
 		info, info_error := retained_proc_part_type(definition, part, false, report)
 		if info_error != .None {return {}, true, info_error}
-		if info.variadic || info.any_int || info.c_vararg || info.default_node != 0 || info.using_param {
+		if info.any_int || info.c_vararg || info.default_node != 0 || info.using_param {
 			return {}, true, .Uncovered_Construct
+		}
+		if info.variadic {
+			after, after_error := syntax.next_sibling(definition.tree, part)
+			if after_error != .None {return {}, true, .Invalid_Value}
+			if after != 0 || named {return {}, true, .Uncovered_Construct}
 		}
 		first, first_error := syntax.first_child(definition.tree, part)
 		if first_error != .None || first == 0 {return {}, true, .Invalid_Value}
@@ -253,9 +258,26 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			} else if argument == 0 {
 				return {}, true, .Uncovered_Construct
 			}
+			if info.variadic {
+				if names != 1 {return {}, true, .Uncovered_Construct}
+				actual_node, actual_node_error := syntax.node(input.tree, actual_argument)
+				if actual_node_error != .None {return {}, true, .Invalid_Value}
+				if actual_node.kind != .Spread_Argument {return {}, true, .Uncovered_Construct}
+				spread_value, spread_error := retained_spread_call_argument(input, actual_argument)
+				if spread_error != .None {return {}, true, spread_error}
+				actual_argument = spread_value
+			}
 			if polymorphic != 0 {
 				actual, actual_error := retained_generic_call_argument_type(input, actual_argument)
 				if actual_error != .None {return {}, true, actual_error}
+				if info.variadic {
+					base, base_error := type_identity(data.artifact, actual)
+					if base_error != .None {return {}, true, base_error}
+					slice, slice_error := type_info(data.artifact, base)
+					if slice_error != .None {return {}, true, slice_error}
+					if slice.kind != .Slice {return {}, true, .Uncovered_Construct}
+					actual = slice.elem_a
+				}
 				matched, match_error := retained_deduce_polymorphic_syntax(definition, info.type_node, actual, bindings, &count, report)
 				if match_error != .None {return {}, true, match_error}
 				if !matched {return {}, true, .Uncovered_Construct}

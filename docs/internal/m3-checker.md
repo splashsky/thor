@@ -1861,10 +1861,18 @@ passed.
 
 ## Generics
 
+ A final polymorphic variadic parameter can deduce its element type from a
+ single positional spread of a proven non-distinct slice, then reuse ordinary
+ variadic call checking and instance-body caching. Individual arguments, named
+ arguments, distinct slices and untransferred trial-owned slice types remain
+ uncovered. The reference spread and distinct-slice rejection cases pass 2/2
+ (`artifacts\corpus\20261104T131209Z-c3a61d66`); the distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T131355Z-eb19ccbe`).
+
  Non-C variadic parameters bind as slices in concrete and authenticated
  polymorphic instance bodies. Reference accepts `..$T` with a spread slice,
  but reports an ambiguous polymorphic variadic call for individual arguments;
- this body change does not authenticate or implement either call form.
+ the body change alone does not authenticate either call form.
  `m3generics_variadic_body` and its wrapped form pass reference checking (2/2,
  `artifacts\corpus\20261104T130402Z-d0868085`); the distinct production
  comparison remains 0/2 (`artifacts\corpus\20261104T130430Z-9126d05c`).

@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3generics_variadic_spread",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_variadic_spread",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_variadic_spread_distinct",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_variadic_spread_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter"
+    },
+    {
       "id": "m3generics_variadic_body",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_variadic_body",
