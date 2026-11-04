@@ -146,4 +146,17 @@ retained_generic_body_preserves_value_parameter_as_constant :: proc(t: ^testing.
 		testing.expect_value(t, messages[0].message, "Expected a constant value for this polymorphic name parameter, got a")
 		testing.expect_value(t, messages[0].primary, source.Span{1, 40, 41})
 	}
+	other_scope, _ := artifact_scope(artifact, file, .Block)
+	float, _ := retained_typed_basic(artifact, .F32)
+	wrong_type, _ := artifact_symbol(artifact, "a", other_scope, .Variable, float, false, {1, 40, 41})
+	testing.expect_value(t, retained_register_lexical_operand(checker, wrong_type, .Value), Error.None)
+	input.scope = other_scope
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	handled, mismatch_error := retained_generic_nonconstant_value(input, 39, integer, owner, {1, 38, 39}, &report)
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect(t, handled)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Expected a constant value for this polymorphic name parameter, got a")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 40, 41})
+	}
 }

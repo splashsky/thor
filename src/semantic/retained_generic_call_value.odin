@@ -105,9 +105,6 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
 	if class != .Integer {return false, .None}
-	equal, equal_error := types_equal(checker.artifact, value.type, destination)
-	if equal_error != .None {return false, equal_error}
-	if !equal {return false, .None}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None || source.validate_span(input.snapshot, node.span) != .None {return false, .Invalid_Value}
 	name := view.text[int(node.span.start):int(node.span.end)]
