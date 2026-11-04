@@ -1,6 +1,16 @@
 {
   "cases": [
     {
+      "id": "m3stmt_using_disabled",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_using_disabled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'using' has been disallowed as it is considered bad practice to use as a statement outside of immediate refactoring",
+      "diagnostic_position": {"offset": 49, "line": 4, "column": 2}
+    },
+    {
       "id": "m3stmt_when_binding_free",
       "category": "checker_statements",
       "path": "cases/m3stmt_when_binding_free",

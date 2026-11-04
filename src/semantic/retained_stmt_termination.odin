@@ -102,7 +102,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 			if statement.node == input.node {return statement.terminates, .None}
 		}
 		return false, retained_uncovered_node(input, report)
-	case .Empty_Statement, .Assignment_Statement,
+	case .Empty_Statement, .Assignment_Statement, .Using_Statement,
 	     .Local_Declaration, .Defer_Statement, .Range_For_Statement, .Unroll_For_Statement, .Branch_Statement:
 		return false, .None
 	}

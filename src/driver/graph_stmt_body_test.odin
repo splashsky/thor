@@ -37,6 +37,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {when 1 == 1 {_ = 1} else {x :: 2}; _ = 1}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {when 1 == 1 {return; _ = 1}}\n", "Statements after this 'return' are never executed", 1, .None},
 		{"package p\nmain :: proc() {return; when 1 == 1 {_ = 1}}\n", "Statements after this 'return' are never executed", 1, .None},
+		{"package p\nmain :: proc() {using 1}\n", "'using' has been disallowed as it is considered bad practice to use as a statement outside of immediate refactoring", 1, .None},
+		{"package p\nmain :: proc() {defer using 1}\n", "'using' has been disallowed as it is considered bad practice to use as a statement outside of immediate refactoring", 1, .None},
+		{"package p\nmain :: proc() {using missing}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; {if x {}; x :: (1 == 1)}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {x := 1; {if (x) {}; x :: (1 == 1)}; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {return; c :: 1}\n", "", 0, .None},
@@ -107,7 +110,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
-		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		if !testing.expectf(t, bundle.front_parsed != nil, "failed to parse %q", example.text) {return}
 		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
 		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -151,6 +154,18 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.message == "'using' has been disallowed as it is considered bad practice to use as a statement outside of immediate refactoring" {
+				testing.expect_value(t, len(messages[0].notes), 1)
+				if len(messages[0].notes) == 1 {
+					testing.expect_value(t, messages[0].notes[0], "\tIf you do require it for refactoring purposes or legacy code, it can be enabled on a per-file basis with '#+feature using-stmt'")
+				}
+				for node in nodes {
+					if node.kind == .Using_Statement {
+						testing.expect_value(t, messages[0].primary, node.span)
+						break
+					}
+				}
+			}
 			if example.message == "Non-boolean condition in 'for' statement" {
 				for node, i in nodes {
 					if node.kind != .Condition {continue}

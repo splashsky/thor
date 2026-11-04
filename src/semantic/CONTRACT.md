@@ -5017,6 +5017,12 @@ collector so termination uses the checked selection rather than reevaluating
 after later declarations. Branch blocks add no bindings to the surrounding
 scope in this restricted form.
 
+With no file tags or vet/style options, body `using` on literal-only expression
+lists records the reference's disabled-feature diagnostic and note without
+evaluating those literals. This error cannot introduce bindings and is
+nonterminating. Other `using` operands and feature-enabled files remain
+uncovered; they do not authorize a complete lexical scope proof.
+
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general
 statement and expression dispatchers. A non-boolean condition records the

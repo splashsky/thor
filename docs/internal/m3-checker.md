@@ -1547,6 +1547,34 @@ obligations. Defer dispatch checks already-covered child statements and diagnose
 direct local declarations. The deferred-declaration and return-in-defer findings use
 point spans, matching the reference's token-position diagnostics.
 
+The body walker now maintains a call-scoped lexical proof through nested
+procedure capture boundaries. Anonymous literals and forward-visible local
+procedure declarations use an enclosing owner plus literal node association;
+their signatures and bodies are checked separately. Inferred variables can
+hold a checked direct or parenthesized literal. Captured runtime locals remain
+uncovered until package/universe completeness can authorize the reference's
+undeclared-name finding; local constants remain visible. Recursive local
+procedures, explicit procedure-typed locals, calling convention/context
+availability, and unauthenticated generic instance bodies remain uncovered.
+
+Checked ordinary void calls carry separate positive divergence or fallthrough
+evidence; absent divergence alone does not establish fallthrough. Body `when`
+uses the declaration condition evaluator and records its selected branch for
+termination analysis, only if neither branch can add an enclosing binding.
+Literal-only `using` statements without file tags or vet/style options produce
+the reference's disabled-feature diagnostic; other operands and enabled
+`using` remain uncovered.
+
+For the Windows reference `dev-2026-10-nightly:84bc3fc` (SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+the focused reference cases `m3stmt_no_value_call`,
+`m3stmt_local_proc_variable`, `m3stmt_local_proc_unreachable`,
+`m3stmt_when_binding_free`, `m3stmt_when_unreachable`, and
+`m3stmt_using_disabled` passed. A distinct candidate matched the void-call and
+binding-free-when cases but did not match the other four. Raw corpus reports
+remain under the ignored `artifacts\corpus\` directory. The production driver
+does not yet use this retained body checker.
+
 ## Generics
 
  Array length variables are inferred from the source parameter syntax against
