@@ -2514,8 +2514,9 @@ operands with the first type as the second's hint. Matching SIMD values with
 integer or floating elements return a value of the first type. Represented
 non-vector operands report the reference diagnostic at the offending argument;
 unrepresented conversions, mismatches and element diagnostics fail closed.
-The retained `simd_lanes_ne` intrinsic checks matching SIMD values with boolean,
-integer or floating elements and returns a SIMD value with the same lane count
+The retained `simd_lanes_eq` and `simd_lanes_ne` intrinsics check matching SIMD
+values with boolean, integer or floating elements. The `simd_lanes_lt`, `_le`,
+`_gt`, and `_ge` intrinsics require integer or floating elements. Each returns a SIMD value with the same lane count
 and unsigned elements of the same target byte width. Constructed mask types
 belong to the semantic artifact. Scalar broadcasts, named vector wrappers,
 mismatches, unsupported element widths and unrepresented diagnostics fail

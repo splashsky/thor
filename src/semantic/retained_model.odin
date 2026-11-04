@@ -145,6 +145,11 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Bit_And_Not,
 	Intrinsic_SIMD_Reduce_And,
 	Intrinsic_SIMD_Reduce_Xor,
+	Intrinsic_SIMD_Lanes_Eq,
+	Intrinsic_SIMD_Lanes_Lt,
+	Intrinsic_SIMD_Lanes_Le,
+	Intrinsic_SIMD_Lanes_Gt,
+	Intrinsic_SIMD_Lanes_Ge,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

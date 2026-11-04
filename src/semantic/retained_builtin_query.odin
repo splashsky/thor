@@ -96,6 +96,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Lt) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Le) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Gt) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ge) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_And) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Xor) ||
@@ -190,12 +195,23 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_simd_add(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Lt) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Le) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Gt) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ge) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_And) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Or) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_And_Not) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
-		return retained_builtin_simd_binary(input, id, report, node, first, id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne))
+		mask := id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) ||
+			id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) ||
+			id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Lt) ||
+			id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Le) ||
+			id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Gt) ||
+			id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ge)
+		return retained_builtin_simd_binary(input, id, report, node, first, mask)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_And) ||

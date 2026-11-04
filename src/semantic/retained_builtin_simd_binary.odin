@@ -39,6 +39,11 @@ retained_builtin_simd_binary :: proc(input: Retained_Check_Input, id: Builtin_ID
 	class, class_error := retained_value_class(data.artifact, vector.elem_a)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
+	if mask && class == .Bool &&
+	   id != Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne) &&
+	   id != Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Eq) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	if class != .Bool && class != .Integer && (!mask || class != .Float) {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
