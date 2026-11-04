@@ -1041,6 +1041,21 @@ limit. Calls borrow inputs for the call, allocate from the artifact allocator,
 fail without recording the attempted item, are deterministic, and permit
 cancellation between calls. Legacy publication rejects retained procedures.
 
+The package-private `retained_type_unique_tuples_equal(artifact, left, right)`
+compares complete retained types with ordinary semantic identity and additionally
+compares parameter, result, and tuple names recursively through represented
+type constructors. Blank parameter names and unnamed parameters compare alike;
+distinct named identities remain nominal. This is the identity needed when
+reusing a generic procedure's final substituted signature, not ordinary
+assignment identity or a substitute for separately comparing converted constant
+arguments. It returns `Uncovered_Construct` when type completeness, variable-only
+tuple contents, or bounded recursive traversal cannot be proven, including
+legacy procedure signatures whose constant parameter values are not retained.
+Invalid handles and encountered dangling name storage report errors. The query borrows the
+artifact only for the call, allocates nothing, does not mutate it, and requires
+that its type and scope data remain unchanged during the call. It is
+deterministic and cancellation is between calls.
+
 The package-private `retained_proc_set_target_features(artifact, procedure,
 required, enabled)` records the exact decoded comma-separated attribute text
 for one direct retained procedure type owned exclusively by its declaration;

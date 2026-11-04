@@ -179,6 +179,10 @@ Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so
 earlier parameter names shadow enclosing type names in later annotations.
+The separate unique-tuple comparison for generic procedure reuse also compares
+parameter and result names recursively through represented composite types.
+It requires proven complete variable-only tuple contents; converted constant
+arguments remain a separate specialization-key obligation.
 Diagnostic type rendering retains all parameter and result types in order,
 including signatures longer than the previous fixed member buffer. Union
 diagnostic spellings likewise retain every variant in declaration order.
