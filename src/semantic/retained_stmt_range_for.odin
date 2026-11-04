@@ -78,15 +78,30 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	nested.scope, nested.node, nested.expected_type = scope, expression, 0
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
-	if operand.mode != .Value && operand.mode != .Variable {return retained_uncovered_node(nested, report)}
+	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
+		return retained_uncovered_node(nested, report)
+	}
 	base, base_error := retained_underlying_type(data.artifact, operand.type)
 	if base_error != .None {return base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return info_error}
-	if info.kind != .Array || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+	element := Type_ID(0)
+	if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
+		if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+		element = info.elem_a
+	} else {
+		basic, basic_error := retained_basic_info(data.artifact, base)
+		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if basic_error != .None {return basic_error}
+		if basic.typed != .String && basic.typed != .String16 && basic.untyped != .String {
+			return retained_uncovered_node(nested, report)
+		}
+		element, basic_error = retained_typed_basic(data.artifact, .Rune)
+		if basic_error != .None {return basic_error}
+	}
 	index, index_error := retained_typed_basic(data.artifact, .Int)
 	if index_error != .None {return index_error}
-	types := [2]Type_ID{info.elem_a, index}
+	types := [2]Type_ID{element, index}
 	for i in 0..<count {
 		if names[i] == "_" {continue}
 		symbol, symbol_error := artifact_symbol(data.artifact, names[i], scope, .Variable, types[i], false, spans[i])

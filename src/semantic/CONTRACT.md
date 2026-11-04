@@ -4845,6 +4845,13 @@ exited inner loops or switches. This flow evidence also applies to an invalid
 deferred branch for reference missing-return recovery. Termination consults this checked flow
 evidence. Label tables and scopes are independent across nested procedures.
 
+Ordinary range-for bodies also accept checked slice, dynamic-array,
+fixed-dynamic-array and string operands. Array-like iteration binds a value of
+the element type and an `int` index; `string` and `string16` iteration binds a
+`rune` and an `int` index. String constants are accepted as well as runtime
+values. Iterator bindings are read-only and the body retains the existing
+unverified-local-usage restriction.
+
 Nested body evidence composes the inner capture-boundary scope with the live
 parent body proof at the literal's source position. The parent must remain
 unchanged until the child check returns. Name lookup may cross the capture

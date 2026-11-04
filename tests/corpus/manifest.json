@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_range_sequence",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_range_sequence",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_label_expression",
       "category": "control_directive_error",
       "path": "cases/m3stmt_label_expression",

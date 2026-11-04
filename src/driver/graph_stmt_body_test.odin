@@ -83,6 +83,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for ; 1; _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
 		{"package p\nmain :: proc() {for ; (1); _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
 		{"package p\nmain :: proc() {for {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for c, i in \"hé\" {_ = c; _ = i}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {s := \"hello\"; for c in s {_ = c}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(s: []proc()) {for v, i in s {_ = v; _ = i}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(s: [dynamic]proc()) {for v in s {_ = v}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc(s: [dynamic; 4]proc()) {for v, i in s {_ = v; _ = i}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for c in \"a\" {c = 1}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {outer: for {break outer}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {outer: for {for {break outer}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {outer: for {for {continue outer}}}\n", "", 0, .None},
@@ -178,6 +184,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
+		files[0].text_reader = {user_data = &bundle, decode = graph_decode_text_literal}
 		messages: [4]diagnostic.Message
 		notes: [4]string
 		text: [512]u8
@@ -191,7 +198,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		}
 		report: semantic.Uncovered_Report
 		got := semantic.retained_check_procedure_body(input, &report)
-		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
+		testing.expectf(t, got == example.error, "%q: got %v, wanted %v (first %v at %v)", example.text, got, example.error, report.first_kind, report.first)
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
