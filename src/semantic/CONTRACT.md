@@ -2051,7 +2051,9 @@ identifier or selector grammar reports the reference procedure-only error when
 the current file or package scope and tree prove it is outside a procedure.
 Otherwise it remains uncovered without complete scope and definition-usage
 evidence. Parentheses are transparent; the argument is not evaluated before
-this context diagnostic.
+either its grammar diagnostic or this context diagnostic. Non-identifier and
+non-selector forms produce a grammar diagnostic when their reference syntax
+description is known, and otherwise fail closed.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
 constant boolean true, optionally followed by a string literal (including a

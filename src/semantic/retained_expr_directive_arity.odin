@@ -43,6 +43,61 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 	return true, {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
 
+@(private="package", require_results)
+retained_directive_argument_description :: proc(input: Retained_Check_Input, node: syntax.Node) -> (string, bool, Error) {
+	#partial switch node.kind {
+	case .Identifier_Expression:
+		if u64(node.tokens.end) != u64(node.tokens.start) + 1 {return "", false, .Invalid_Value}
+		token, error := syntax.token(input.tree, node.tokens.start)
+		if error != .None || token.span != node.span {return "", false, .Invalid_Value}
+		#partial switch token.kind {
+		case .Kw_Context: return "implicit", true, .None
+		case .Kw_Typeid: return "typeid", true, .None
+		}
+	case .Literal_Expression:
+		if u64(node.tokens.end) != u64(node.tokens.start) + 1 {return "", false, .Invalid_Value}
+		token, error := syntax.token(input.tree, node.tokens.start)
+		if error != .None || token.span != node.span {return "", false, .Invalid_Value}
+		#partial switch token.kind {
+		case .Undefined: return "uninitialized value", true, .None
+		case .Integer, .Float, .Imaginary, .Rune, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+			return "basic literal", true, .None
+		}
+	case .Binary_Expression: return "binary expression", true, .None
+	case .Unary_Expression:
+		token, error := syntax.token(input.tree, node.tokens.start)
+		if error != .None {return "", false, .Invalid_Value}
+		if token.kind == .Kw_Auto_Cast {return "auto_cast", true, .None}
+		return "unary expression", true, .None
+	case .Call_Expression: return "call expression", true, .None
+	case .Index_Expression: return "index expression", true, .None
+	case .Slice_Expression: return "slice expression", true, .None
+	case .Implicit_Selector_Expression: return "implicit selector expression", true, .None
+	case .Dereference_Expression: return "dereference expression", true, .None
+	case .Type_Assertion_Expression: return "type assertion", true, .None
+	case .Or_Else_Expression: return "or_else expression", true, .None
+	case .Basic_Directive: return "basic directive", true, .None
+	}
+	return "", false, .None
+}
+
+@(private="package")
+retained_directive_invalid_name :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node, argument: syntax.Node, directive: string) -> (Retained_Operand, Error) {
+	description, described, description_error := retained_directive_argument_description(input, argument)
+	if description_error != .None {return {}, description_error}
+	if !described || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	buffer: [192]u8
+	at := copy(buffer[:], "'#")
+	at += copy(buffer[at:], directive)
+	at += copy(buffer[at:], "' expects an identifier")
+	if directive == "defined" {at += copy(buffer[at:], " or selector expression")}
+	at += copy(buffer[at:], ", got ")
+	at += copy(buffer[at:], description)
+	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(buffer[:at])}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
 @(private="package")
 retained_defined_context :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, arguments: syntax.Node_ID) -> (Retained_Operand, Error) {
 	argument, argument_error := syntax.first_child(input.tree, arguments)
@@ -58,8 +113,13 @@ retained_defined_context :: proc(input: Retained_Check_Input, report: ^Uncovered
 		current, node_error = syntax.node(input.tree, argument)
 		if node_error != .None {return {}, .Invalid_Value}
 	}
-	if current.kind != .Identifier_Expression && current.kind != .Selector_Expression {
-		return retained_expr_uncovered(input, report)
+	if current.kind == .Identifier_Expression {
+		if u64(current.tokens.end) != u64(current.tokens.start) + 1 {return {}, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, current.tokens.start)
+		if token_error != .None || token.span != current.span {return {}, .Invalid_Value}
+		if token.kind != .Identifier {return retained_directive_invalid_name(input, report, node, current, "defined")}
+	} else if current.kind != .Selector_Expression {
+		return retained_directive_invalid_name(input, report, node, current, "defined")
 	}
 	outside, outside_error := retained_proven_outside_procedure(input, node)
 	if outside_error != .None {return {}, outside_error}
