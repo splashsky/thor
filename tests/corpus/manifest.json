@@ -60174,6 +60174,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_call_many",
+      "category": "call_checking",
+      "path": "cases/m3expr_call_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too many arguments for '(f)', expected 1 arguments, got 2"
+    },
+    {
       "id": "m3expr_diverging_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_diverging_calls",
