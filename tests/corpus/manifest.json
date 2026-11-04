@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_no_arguments",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_no_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_no_arguments_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_no_arguments_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group '(g)' that match with the given arguments"
+    },
+    {
       "id": "m3generics_syntax_nested_map",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_syntax_nested_map",

@@ -162,9 +162,10 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		return retained_expr_uncovered(input, report)
 	}
 	if callee.mode == .Procedure_Group {
-		selected, select_error := retained_generic_group_select(input, callee, args_id)
+		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report)
 		if select_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if select_error != .None {return {}, select_error}
+		if selected.mode == .Invalid {return selected, .None}
 		if dependency_error := retained_reference_dependency(input, selected.symbol, callee_node.span); dependency_error != .None {
 			return {}, dependency_error
 		}

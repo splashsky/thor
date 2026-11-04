@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, args: syntax.Node_ID) -> (Retained_Operand, Error) {
+retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, args: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if callee.mode != .Procedure_Group || callee.symbol == 0 {return {}, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -34,6 +34,9 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		} else if score == best_score {
 			tied = true
 		}
+	}
+	if count > 1 && best.symbol == 0 && first == 0 {
+		return retained_generic_group_no_arguments(input, callee, callee_id, report)
 	}
 	if count == 0 || best.symbol == 0 || tied {return {}, .Uncovered_Construct}
 	return best, .None

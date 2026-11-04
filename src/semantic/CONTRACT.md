@@ -5505,8 +5505,12 @@ reference distance zero; representable untyped constants of the same family
 use distance one for their default type and two for another type; representable
 cross-family numeric constants use distance three. A unique winner is rechecked through ordinary
 call checking and recorded as a retention dependency. A mismatch among these
-typed scalar types eliminates a candidate; unsupported arguments, features,
-ties, and no-match results remain uncovered. Trials borrow immutable source
+typed scalar types eliminates a candidate. When at least two proven members
+all reject an empty argument list, dispatch emits the reference no-match finding
+with qualified, aligned candidates, provided the declaration files, exact
+reference paths and candidate signature spelling are authenticated. Unrenderable
+candidate metadata and all other no-match results remain uncovered. Unsupported
+arguments, features and ties also remain uncovered. Trials borrow immutable source
 and lexical state, perform no external I/O, and discard all trial-owned IDs.
 The producer of the group operand must have authenticated its complete member
 set and all declaration obligations; dispatch does not establish that proof.
