@@ -1528,11 +1528,11 @@ The retained `expand_values` handler returns a value operand of the element
 type for a one-element fixed array or the sole field type of a represented
 one-field struct, including distinct wrappers. Larger arrays produce an
 artifact-owned tuple of unnamed element types; larger represented structs
-produce a tuple of their field types and names in declaration order. It accepts
-identifier callees except the legacy `expand_to_tuple` spelling at the
-conservative entry. The checked-callee entry also accepts the proven forms,
-after alias findings have been recorded. Empty aggregates and unrepresented
-diagnostics fail closed at either entry.
+produce a tuple of their field types and names in declaration order. The
+conservative entry checks the callee operand's builtin identity and records
+legacy-alias findings. The checked-callee entry uses the caller's proof and
+does not repeat findings. Empty aggregates, unproven callee identities and
+unrepresented diagnostics fail closed at either entry.
 The retained `soa_zip` handler checks named or positional slice operands in
 source order. It constructs an artifact-owned SOA slice whose element is
 either an inferred struct with named fields, or `_0`, `_1`, and so on for

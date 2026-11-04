@@ -770,11 +770,11 @@ arrays and matching contextual arrays with represented assignments, including
 flattened tuple operands. Tuple-first and heterogeneous inferred results produce
 structs with ordered `v0`, `v1`, ... fields. Contextual structs, `any` element
 conversions and other diagnostics remain uncovered.
-`expand_values` covers nonempty arrays and represented structs for ordinary
-identifier callees, producing tuples for multiple fields or elements. Empty
-aggregates remain uncovered. The package-private checked-callee entry can also
-dispatch after expression checking proves the callee and records the
-legacy-alias finding; conservative direct calls still fail closed.
+`expand_values` covers nonempty arrays and represented structs, producing
+tuples for multiple fields or elements. The conservative entry checks callee
+identity and records legacy-alias findings; the checked-callee entry uses an
+existing proof without recording them twice. Empty aggregates and unproven
+callee identities remain uncovered.
 `soa_zip` covers uniquely named or positional slice operands, including
 inferred structs and matching contextual SOA slices with reordered named
 arguments. Mixed arguments, duplicate or blank names, nonslice operands and

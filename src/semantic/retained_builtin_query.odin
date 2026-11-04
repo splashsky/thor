@@ -213,8 +213,13 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_soa_unzip(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Expand_Values) && !callee_checked {
-		if !retained_builtin_expand_callee(input, callee) {
-			return {}, retained_uncovered_builtin(input, id, report)
+		nested := input
+		nested.node, nested.expected_type = callee, 0
+		operand, callee_check_error := check_retained_expression(nested, report)
+		if callee_check_error != .None {return {}, callee_check_error}
+		if operand.mode != .Builtin || operand.builtin != id {return {}, retained_uncovered_builtin(input, id, report)}
+		if callee_error := retained_check_builtin_callee(input, report, operand, list_id); callee_error != .None {
+			return {}, callee_error
 		}
 	}
 	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}

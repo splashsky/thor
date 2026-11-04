@@ -1,18 +1,6 @@
 package semantic
 
-import "../source"
 import "../syntax"
-
-@(private="package")
-retained_builtin_expand_callee :: proc(input: Retained_Check_Input, callee: syntax.Node_ID) -> bool {
-	node, error := syntax.node(input.tree, callee)
-	if error != .None || node.kind != .Identifier_Expression {return false}
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
-		return false
-	}
-	return view.text[int(node.span.start):int(node.span.end)] != "expand_to_tuple"
-}
 
 @(private="package")
 retained_builtin_expand :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {

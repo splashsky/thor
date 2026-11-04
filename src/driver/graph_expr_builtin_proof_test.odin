@@ -69,9 +69,13 @@ retained_builtin_alias_dispatch_after_callee_check :: proc(t: ^testing.T) {
 	testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 	testing.expect_value(t, messages[0].message, "'expand_to_tuple' has been replaced with 'expand_values'")
 	sink.message_count, sink.text_count = 0, 0
-	_, direct_error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Expand_Values), &report)
-	testing.expect_value(t, direct_error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, sink.message_count, 0)
+	direct, direct_error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Expand_Values), &report)
+	testing.expect_value(t, direct_error, semantic.Error.None)
+	testing.expect_value(t, direct.mode, semantic.Addressing_Mode.Value)
+	testing.expect_value(t, direct.type, integer)
+	if !testing.expect_value(t, sink.message_count, 1) {return}
+	testing.expect_value(t, messages[0].primary, callee_node.span)
+	testing.expect_value(t, messages[0].message, "'expand_to_tuple' has been replaced with 'expand_values'")
 	input.diagnostics = nil
 	_, no_sink_error := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, no_sink_error, semantic.Error.Uncovered_Construct)
