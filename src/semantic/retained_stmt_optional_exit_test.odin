@@ -28,6 +28,7 @@ retained_optional_branch_checks_lexical_target :: proc(t: ^testing.T) {
 			{kind = .Kw_Or_Break, span = {1, 2, end}, origin = 1},
 			{kind = .EOF, span = {1, end, end}, origin = 2},
 		}
+
 		if example.continuation {tokens[1].kind = .Kw_Or_Continue}
 		nodes: [12]syntax.Node
 		nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, 3}}

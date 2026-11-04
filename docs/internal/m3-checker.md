@@ -983,6 +983,8 @@ and value-switch case bodies, without publishing control-flow evidence.
 Deferred blocks containing one return and otherwise only empty statements
 report the return-in-defer error without checking its operands; other deferred
 blocks remain uncovered.
+Scalar-boolean `or_return` statements check a boolean final procedure result,
+including named multiple results and conversions between boolean types.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result

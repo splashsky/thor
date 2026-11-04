@@ -76,8 +76,8 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	if node.kind == .Or_Branch_Expression && target_found {
 		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
 	}
-	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if node.kind == .Or_Branch_Expression {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
 		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
 		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
@@ -88,7 +88,25 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	}
 	count, count_error := proc_result_count(data.artifact, input.enclosing_procedure)
 	if count_error != .None {return {}, count_error}
-	if count != 0 {return retained_expr_uncovered(input, report)}
+	if count != 0 {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		signature := artifact.types[int(input.enclosing_procedure) - 1]
+		last := Type_ID(0)
+		named := false
+		for result in artifact.symbols {
+			if result.scope != signature.results {continue}
+			if last == 0 {named = result.name_len != 0}
+			last = result.type
+		}
+		if last == 0 || count > 1 && !named {return retained_expr_uncovered(input, report)}
+		last_class, last_error := retained_value_class(data.artifact, last)
+		if last_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if last_error != .None {return {}, last_error}
+		if last_class != .Bool {return retained_expr_uncovered(input, report)}
+		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM010", severity = .Error, primary = node.span,
 		message = "'or_return' requires the current procedure to have at least one return value",

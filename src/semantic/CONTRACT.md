@@ -3830,6 +3830,9 @@ also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed; labeled, deferred and type-switch cases
 remain uncovered. Checking does not retain control-flow or lowering evidence.
+A scalar-boolean `or_return` statement also accepts a boolean final procedure
+result, allowing conversion among boolean types. Multiple results must be named.
+Other result conversions and value-producing optional returns remain uncovered.
 A value produces the reference's
 unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate
