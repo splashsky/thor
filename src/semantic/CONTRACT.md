@@ -3828,17 +3828,18 @@ report uncovered. Branch blocks allocate their own child scopes. The scope
 rules above continue to apply inside both branches.
 
 Expression statements check simple identifier, literal, parenthesized and unary
-spellings through the expression dispatcher. Scalar-boolean optional branches
-also check their nearest lexical target: `or_break` accepts a non-unrolled loop
+spellings through the expression dispatcher. Optional branches with a boolean
+status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
 error, and a deferred block hides targets outside it while retaining nested
 targets. Labeled and type-switch cases remain uncovered. Checking does not
 retain control-flow or lowering evidence.
-A scalar-boolean `or_return` statement also accepts a boolean final procedure
+A boolean-status `or_return` statement also accepts a boolean final procedure
 result, allowing conversion among boolean types. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
-Other result conversions and value-producing optional returns remain uncovered.
+The operand may be scalar or a checked two-value tuple; statement position
+discards its successful value. Other status types and result conversions remain uncovered.
 In a defer, these boolean-result forms report the defer error at the expression;
 the missing-result error for void procedures and the unnamed-results error
 take precedence.
@@ -3847,6 +3848,27 @@ unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate
 statement finding. Other spellings and operand modes report uncovered; a missing
 sink also reports uncovered when a statement finding is required.
+
+The package-private `retained_check_optional_exit(input: Retained_Check_Input,
+report: ^Uncovered_Report, value: Retained_Operand) -> (Retained_Operand, Error)`
+checks an `or_return`, `or_break`, or `or_continue` expression using the actual
+operand previously returned by expression checking of its direct child in the
+same tree and checker. The caller must pass that checked operand unchanged and
+must preserve its diagnostics and contextual type hint; matching node provenance
+is validated, but the operation cannot authenticate the checking transaction.
+It splits the operand using `retained_optional_split` and checks the boolean
+status, enclosing procedure results, lexical branch target, and defer restrictions
+described above. A scalar produces `No_Value`; a two-value tuple or represented
+optional mode produces a `Value` of the split success type, with the outer
+expression's provenance. Diagnostics may accompany either result, so callers
+must honor the sink. Unsupported statuses, targets, conversions and labeled
+branches fail closed. Invalid provenance and resource errors propagate, and
+uncovered results update the report. The operation borrows all inputs for the
+call, retains no syntax storage, and returns artifact-scoped types; it may
+allocate in the artifact through the split. It does not retain evaluation,
+conversion, control-flow or effect evidence and does not authorize lowering.
+Calls perform no I/O, are deterministic for the same checker state, and permit
+cancellation between calls.
 
 Direct local-declaration dispatch checks one mutable name with one initializer
 in a procedure, nested-procedure, or block scope. It resolves an explicit basic

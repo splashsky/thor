@@ -8,11 +8,27 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression ||
+	   input.enclosing_procedure == 0 {return retained_expr_uncovered(input, report)}
+	child, child_error := syntax.first_child(input.tree, input.node)
+	if child_error != .None || child == 0 {return {}, .Invalid_Value}
+	nested := input
+	nested.node = child
+	value, value_error := check_retained_expression(nested, report)
+	if value_error != .None {return {}, value_error}
+	return retained_check_optional_exit(input, report, value)
+}
+
+@(private="package", require_results)
+retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, value: Retained_Operand) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression ||
 	   input.enclosing_procedure == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None || child == 0 {return {}, .Invalid_Value}
+	if value.provenance.id != child {return {}, .Invalid_Value}
 	operator, operator_error := syntax.next_sibling(input.tree, child)
 	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)
@@ -64,10 +80,6 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 		parent = ancestor.parent
 	}
 	if !found_procedure {return retained_expr_uncovered(input, report)}
-	nested := input
-	nested.node = child
-	value, value_error := check_retained_expression(nested, report)
-	if value_error != .None {return {}, value_error}
 	success, failure, split_error := retained_optional_split(input.checker, input.tree, value)
 	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if split_error != .None {return {}, split_error}
@@ -75,7 +87,9 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	class, class_error := retained_value_class(data.artifact, failure)
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
-	if success != 0 || class != .Bool {return retained_expr_uncovered(input, report)}
+	if class != .Bool {return retained_expr_uncovered(input, report)}
+	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}
+	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
 		if in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
@@ -85,7 +99,7 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 				code = "SEM010", severity = .Error, primary = node.span, message = message,
 			}); diagnostic_error != .None {return {}, diagnostic_error}
 		}
-		if target_found {return {mode = .No_Value, provenance = {input.node, node.span}}, .None}
+		if target_found {return result, .None}
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
 		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
@@ -93,7 +107,7 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 			code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
 			message = message,
 		}); diagnostic_error != .None {return {}, diagnostic_error}
-		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+		return result, .None
 	}
 	count, count_error := proc_result_count(data.artifact, input.enclosing_procedure)
 	if count_error != .None {return {}, count_error}
@@ -119,7 +133,7 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 				code = "SEM010", severity = .Error, primary = node.span,
 				message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return",
 			}); diagnostic_error != .None {return {}, diagnostic_error}
-			return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+			return result, .None
 		}
 		if in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
@@ -128,12 +142,12 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 				message = "'or_return' cannot be used within a defer statement",
 			}); diagnostic_error != .None {return {}, diagnostic_error}
 		}
-		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+		return result, .None
 	}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM010", severity = .Error, primary = node.span,
 		message = "'or_return' requires the current procedure to have at least one return value",
 	}); diagnostic_error != .None {return {}, diagnostic_error}
-	return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+	return result, .None
 }

@@ -991,6 +991,10 @@ in a boolean reports the named-results finding before any deferred-exit error.
 Scalar-boolean deferred branches report the defer error independently of any
 missing-target error. Deferred blocks hide enclosing loop/switch targets, but
 targets nested within the block remain visible.
+The package-private checked-child optional-exit seam also preserves the
+success type of a checked two-value tuple with boolean status; expression
+dispatch must supply the actual checked child and retain evaluation and
+control-flow effects separately.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result

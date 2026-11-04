@@ -26,7 +26,7 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 		nested.node, nested.expected_type = expression, 0
 		value, error := retained_stmt_optional_exit(nested, report)
 		if error != .None {return error}
-		if value.mode != .No_Value {return retained_uncovered_node(nested, report)}
+		if value.mode != .No_Value && value.mode != .Value {return retained_uncovered_node(nested, report)}
 		return .None
 	}
 
