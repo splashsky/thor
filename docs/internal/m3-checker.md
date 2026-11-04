@@ -404,8 +404,16 @@ After removal of the post-collection lookup guard, the whole-program probe
 resolves known package, file and universe bindings. Conditional selection
 continues to guard potentially shadowed names while collection is incomplete;
 cyclic and other unsupported selections remain uncovered. Scope completeness
-is a constructor obligation, but the incomplete universe still prevents
-authoritative missing-name diagnostics.
+is a constructor obligation; general identifier and type misses still remain
+uncovered until their consumers compose complete lexical and universe scopes.
+
+The pinned reference independently reported “Cannot assign built-in
+procedure” for all 270 catalogued intrinsic procedure names, with no
+undeclared-name findings (`build\m3decl-namecheck\reference.log`). Its nine
+intrinsic type names also checked as type aliases. One semantic inventory test
+compares the constructed universe and intrinsic scopes, including both bedrock
+profiles, against the saved reference-name fixtures. Name presence does not
+establish a builtin's checked operation or an unknown type's representation.
 
 On Windows/amd64, using the reference `dev-2026-10-nightly:84bc3fc` with
 SHA-256 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`,
@@ -455,6 +463,26 @@ symbol for each catalog entry. Three alternating runtime probes during the
 two-worker census had medians of 2.844 seconds before and 2.422 seconds after,
 with identical first-stop records. These noisy samples are not a general
 performance conclusion.
+
+The final two-worker 200-case census (`build\m3decl-final-200\report.json`)
+again reported 22 matches, 163 runtime calls, three checking options, two
+names, one assembly body, one foreign block and eight 30-second tool timeouts.
+The final fmt and demo probes each exceeded 120 seconds. An isolated
+`shared_name_later_const_runtime` probe also exceeded 120 seconds, reaching
+826.1 MiB peak working set and about 835 MiB private memory
+(`build\m3decl-isolated-memory.json`). Fifteen-second serial samples peaked at
+885.8 MiB before foreign queue sizing and 824.9 MiB afterwards
+(`build\m3decl-shared-memory-comparison.json`). Two such graphs can still put
+the machine under substantial pressure; the original allocation failure is
+not reproduced or conclusively fixed.
+
+The catalog binds the selected-reference intrinsic names, but pending dispatch
+IDs from the separate builtin branch are not in this branch's `Builtin_Kind`.
+Their names currently resolve to reserved IDs and their calls fail closed. The
+dispatch-binding test requires the corresponding actual IDs once those
+append-only enum entries land. General identifier and type miss diagnostics
+also still require their expression/type owners to compose the completed
+package and lexical scopes.
 
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion

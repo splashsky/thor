@@ -981,9 +981,10 @@ unknown. The caller must establish the mode from the same
 selected invocation. `nil_allocator_known` and `panic_allocator_known` likewise
 independently inject `ODIN_DEFAULT_TO_NIL_ALLOCATOR` and
 `ODIN_DEFAULT_TO_PANIC_ALLOCATOR` from the exact selected invocation, as
-untyped booleans. An unknown flag installs no binding; setting its value true
-while marking it unknown is invalid. No mode is inferred from the host or
-target. The metadata is copied for the call and no input pointer is retained.
+untyped booleans. An unknown flag leaves the name bound with an unresolved
+value; setting its value true while marking it unknown is invalid. No mode is
+inferred from the host or target. The metadata is copied for the call and no
+input pointer is retained.
 `build_mode: Retained_Build_Mode` selects the exact invocation's output mode.
 `.Unknown` leaves the value unresolved; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
