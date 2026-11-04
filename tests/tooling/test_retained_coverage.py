@@ -195,6 +195,43 @@ class RetainedCoverageTests(unittest.TestCase):
             ["-source-code-locations:none", "-source-code-locations:normal"])
         self.assertEqual(unsupported, ["-source-code-locations:normal"])
 
+    def test_explicit_target_and_policy_are_forwarded_without_host_inference(self):
+        select = retained_coverage.selected_target
+        self.assertEqual(select([], "windows", "amd64"), "windows_amd64")
+        for name in retained_coverage.RETAINED_TARGETS:
+            flags = [f"-target:{name}"]
+            self.assertEqual(select(flags, "windows", "amd64"), name)
+            self.assertEqual(retained_coverage.checking_options(flags, "windows", "amd64")[3], [])
+        self.assertIsNone(select(["-target:freestanding_amd64"], "windows", "amd64"))
+        self.assertIsNone(select(["-target:linux_arm64", "--target:js_wasm32"], "windows", "amd64"))
+        self.assertEqual(retained_coverage.checking_options(
+            ["-target:linux_arm64", "--target:js_wasm32"], "windows", "amd64")[3],
+            ["--target:js_wasm32"])
+        bits, _, _, unsupported = retained_coverage.checking_options(
+            ["-no-rtti", "-target:freestanding_amd64_win64", "-default-to-nil-allocator"],
+            "windows", "amd64")
+        self.assertEqual((bits[17], bits[-2:], unsupported), ("1", "10", []))
+        _, _, _, unsupported = retained_coverage.checking_options(
+            ["-target:linux_arm64", "-no-rtti"], "windows", "amd64")
+        self.assertEqual(unsupported, ["-no-rtti"])
+
+        case = {"id": "test", "path": "cases/review_thread_flags", "mode": "check",
+                "flags": ["-no-rtti", "-target:freestanding_amd64_win64", "-default-to-nil-allocator"]}
+
+        def capture_environment(args, *, cwd, env, timeout, memory):
+            self.assertEqual((env["THOR_M3_TARGET"], env["THOR_M3_OS"], env["THOR_M3_ARCH"]),
+                             ("freestanding_amd64_win64", "freestanding", "amd64"))
+            self.assertEqual((env["THOR_M3_OPTIONS"][17], env["THOR_M3_OPTIONS"][-2:]), ("1", "10"))
+            raise subprocess.TimeoutExpired(args, timeout)
+
+        with patch.object(retained_coverage, "measured_probe", side_effect=capture_environment):
+            result = retained_coverage.evaluate(
+                case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                output=retained_coverage.ROOT / "build",
+                config={"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1}},
+                kinds=["File"], target_os="windows", target_arch="amd64")
+        self.assertEqual(result["construct"], "Probe_Failure")
+
     def test_selected_universe_policy_options_are_forwarded(self):
         flags = ["-debug", "--disable-assert", "-no-bounds-check", "-no-type-assert",
                  "-foreign-error-procedures", "-default-to-nil-allocator"]

@@ -2069,16 +2069,50 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 	testing.expect(t, !valid)
 }
 
+@(private="package", require_results)
+graph_retained_target_description :: proc(config: Build_Config, selected: string) -> (target.Description, bool) {
+	if selected == "" {return check_description_for_config(config)}
+	description: target.Description
+	switch selected {
+	case "windows_amd64": description = target.windows_amd64()
+	case "linux_arm64": description = target.linux_arm64()
+	case "js_wasm32": description = target.js_wasm32()
+	case "freestanding_amd64_win64": description = target.freestanding_amd64_win64()
+	case: return {}, false
+	}
+	if description.operating_system != config.os || description.architecture != config.arch {return {}, false}
+	return description, true
+}
+
+@(test)
+graph_retained_target_selection :: proc(t: ^testing.T) {
+	cases := [?]struct {name, os, arch: string}{
+		{"windows_amd64", "windows", "amd64"},
+		{"linux_arm64", "linux", "arm64"},
+		{"js_wasm32", "js", "wasm32"},
+		{"freestanding_amd64_win64", "freestanding", "amd64"},
+	}
+	for item in cases {
+		selected, ok := graph_retained_target_description({item.os, item.arch}, item.name)
+		testing.expect(t, ok && selected.operating_system == item.os && selected.architecture == item.arch)
+		_, mismatch := graph_retained_target_description({"windows", "amd64"}, item.name)
+		testing.expect_value(t, mismatch, item.name == "windows_amd64")
+	}
+	_, ok := graph_retained_target_description({"freestanding", "amd64"}, "freestanding_amd64")
+	testing.expect(t, !ok)
+}
+
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, target_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
 		suffix_size, suffix_error := environment.read("THOR_M3_SUFFIX", suffix_storage[:])
 		os_size, os_error := environment.read("THOR_M3_OS", os_storage[:])
 		arch_size, arch_error := environment.read("THOR_M3_ARCH", arch_storage[:])
+		target_size, target_error := environment.read("THOR_M3_TARGET", target_storage[:])
 		output_size, output_error := environment.read("THOR_M3_OUTPUT", output_storage[:])
 		option_size, option_error := environment.read("THOR_M3_OPTIONS", option_storage[:])
 		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
@@ -2093,7 +2127,8 @@ when #config(THOR_M3_COVERAGE, false) {
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
 		config := Build_Config{string(os_storage[:os_size]), string(arch_storage[:arch_size])}
-		description, description_ok := check_description_for_config(config)
+		selected := string(target_storage[:target_size]) if target_error == .None else ""
+		description, description_ok := graph_retained_target_description(config, selected)
 		if !testing.expect(t, description_ok) {return}
 		if feature_error == .None {
 			description.feature_overrides = string(feature_storage[:feature_size])

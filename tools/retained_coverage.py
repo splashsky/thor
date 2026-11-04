@@ -126,6 +126,26 @@ def positive_error_limit(value: str) -> int | None:
     return result if 0 < result <= 2**31 - 1 else None
 
 
+RETAINED_TARGETS = {
+    "windows_amd64": ("windows", "amd64"),
+    "linux_arm64": ("linux", "arm64"),
+    "js_wasm32": ("js", "wasm32"),
+    "freestanding_amd64_win64": ("freestanding", "amd64"),
+}
+
+
+def selected_target(flags: list[str], target_os: str | None, target_arch: str | None) -> str | None:
+    selected = []
+    for flag in flags:
+        word = flag[1:] if flag.startswith("--") else flag
+        if word.startswith("-target:"):
+            selected.append(word[len("-target:"):])
+    if len(selected) > 1:
+        return None
+    name = selected[0] if selected else f"{target_os}_{target_arch}"
+    return name if name in RETAINED_TARGETS else None
+
+
 def checking_options(flags: list[str], target_os: str | None = None,
                      target_arch: str | None = None, source: Path | None = None,
                      thread_warning_proven: bool = False, mode: str = "check") -> tuple[str, str, bytes, list[str]]:
@@ -153,7 +173,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
         seen.add(word)
         if word.startswith("-target:") and not target_seen:
             target_seen = True
-            if target_os and target_arch and word == f"-target:{target_os}_{target_arch}":
+            if word[len("-target:"):] in RETAINED_TARGETS:
                 continue
             unsupported.append(flag)
             continue
@@ -272,7 +292,9 @@ def checking_options(flags: list[str], target_os: str | None = None,
             vet.add("unused-procedures")
         else:
             unsupported.append(unused_procedures_flag)
-    if "-no-rtti" in enabled and target_os == "windows" and target_arch == "amd64":
+    selected = selected_target(flags, target_os, target_arch)
+    selected_os = RETAINED_TARGETS[selected][0] if selected else target_os
+    if "-no-rtti" in enabled and selected_os and selected_os != "freestanding":
         enabled.remove("-no-rtti")
         unsupported.append("-no-rtti")
     bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
@@ -455,6 +477,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
         "graph": new_probe_memory(), "arguments": new_probe_memory(),
     }}
     source = ROOT / "tests" / "corpus" / case["path"]
+    selected = selected_target(case["flags"], target_os, target_arch)
+    if selected:
+        target_os, target_arch = RETAINED_TARGETS[selected]
     bits, limit, string_options, unsupported = checking_options(
         case["flags"], target_os, target_arch, source, mode=case["mode"])
     library = source / case["library_root"] if "library_root" in case else root
@@ -541,6 +566,10 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                        flag in ("-internal-ignore-panic", "--internal-ignore-panic")
                        for flag in case["flags"]) else "report",
                    THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
+        if selected:
+            env["THOR_M3_TARGET"] = selected
+        else:
+            env.pop("THOR_M3_TARGET", None)
         env.pop("THOR_M3_TARGET_FEATURES", None)
         env.pop("THOR_M3_REFERENCE_SHA256", None)
         if reference_sha256 is not None:
