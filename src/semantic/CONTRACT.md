@@ -1773,7 +1773,8 @@ checks without their enclosing context fail closed. A valid integer range
 below that threshold introduces immutable value and index bindings in the loop
 scope and checks its body once. Fixed-array values use their positive static
 length, or the explicit unroll amount when supplied, for the depth; array
-elements are the loop value type. Empty arrays without an amount and
+elements are the loop value type. Slice values require an explicit amount,
+which determines the depth. Empty arrays and slices without an amount and
 unrepresented iterables fail closed. Normal declaration, control-flow and
 diagnostic obligations still apply. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Sink and allocation

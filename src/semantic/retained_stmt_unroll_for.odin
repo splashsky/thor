@@ -201,12 +201,14 @@ retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovere
 					if base_error != .None {return base_error}
 					info, info_error := type_info(data.artifact, base)
 					if info_error != .None {return info_error}
-					if info.kind != .Array || info.elem_a == 0 {return retained_uncovered_node(input, report)}
-					if amount > 0 {
+					if info.elem_a == 0 {return retained_uncovered_node(input, report)}
+					if (info.kind == .Slice || info.kind == .Array) && amount > 0 {
 						count = amount
-					} else {
+					} else if info.kind == .Array {
 						if info.count == 0 || info.count > u64(max(i64)) {return retained_uncovered_node(input, report)}
 						count = i64(info.count)
+					} else {
+						return retained_uncovered_node(input, report)
 					}
 					value_type = info.elem_a
 				}

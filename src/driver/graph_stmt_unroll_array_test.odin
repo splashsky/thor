@@ -15,7 +15,10 @@ retained_unroll_checks_array_values :: proc(t: ^testing.T) {
 		"#unroll(2) for value in big {_ = value}\n" +
 		"#unroll for value in empty {_ = value}\n" +
 		"#unroll for value in big {_ = value}\n" +
-		"#unroll(1024) for value in values {_ = value}\n}\n"
+		"#unroll(1024) for value in values {_ = value}\n" +
+		"#unroll(2) for value, index in slice {_, _ = value, index}\n" +
+		"#unroll((3)) for value in ((slice)) {_ = (value)}\n" +
+		"#unroll for value in slice {_ = value}\n}\n"
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 	                     inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -44,6 +47,11 @@ retained_unroll_checks_array_values :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
 		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
 	}
+	slice, slice_error := semantic.artifact_slice(artifact, int_type)
+	if !testing.expect_value(t, slice_error, semantic.Error.None) {return}
+	symbol, symbol_error := semantic.artifact_symbol(artifact, "slice", scope, .Variable, slice, false, {})
+	if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
+	   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
 	messages: [2]diagnostic.Message
 	notes: [1]string
 	storage: [256]u8
@@ -59,13 +67,13 @@ retained_unroll_checks_array_values :: proc(t: ^testing.T) {
 		input.node = syntax.Node_ID(i + 1)
 		sink = {messages = messages[:], notes = notes[:], text = storage[:]}
 		report: semantic.Uncovered_Report
-		want := semantic.Error.None if found < 4 else semantic.Error.Uncovered_Construct
+		want := semantic.Error.None if found < 4 || found == 7 || found == 8 else semantic.Error.Uncovered_Construct
 		testing.expect_value(t, semantic.check_retained_statement(input, &report), want)
-		count := 1 if found >= 5 else 0
+		count := 1 if found == 5 || found == 6 else 0
 		if testing.expect_value(t, sink.message_count, count) && count == 1 {
 			testing.expect_value(t, messages[0].message, "'#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (1024 levels >= 1024 maximum levels)")
 		}
 		found += 1
 	}
-	testing.expect_value(t, found, 7)
+	testing.expect_value(t, found, 10)
 }
