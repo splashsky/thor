@@ -196,6 +196,44 @@ retained_universe_allocator_flags_require_explicit_modes :: proc(t: ^testing.T) 
 	}
 }
 
+// Reference: m3decl_build_mode_default and m3decl_build_mode_config.
+@(test)
+retained_universe_build_mode_uses_selected_output :: proc(t: ^testing.T) {
+	for example in ([?]struct {mode: Retained_Build_Mode, name, number: string}{
+		{.Unknown, "", ""}, {.Executable, "Executable", "0"}, {.Dynamic, "Dynamic", "1"},
+		{.Static, "Static", "2"}, {.Object, "Object", "3"}, {.Assembly, "Assembly", "4"},
+		{.LLVM_IR, "LLVM_IR", "5"},
+	}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		if example.mode == .Unknown {
+			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {build_mode = Retained_Build_Mode(255)}), Error.Invalid_Value)
+		}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {build_mode = example.mode}), Error.None) {return}
+		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_BUILD_MODE")
+		if example.mode == .Unknown {
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+			continue
+		}
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect(t, operand_error == .None && operand.mode == .Constant) {return}
+		member, member_error := retained_enum_member(artifact, operand.type, example.name)
+		if !testing.expect_value(t, member_error, Error.None) {return}
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		member_exact, exact_error := retained_enum_member_exact(checker, operand.type, member)
+		if !testing.expect_value(t, exact_error, Error.None) {return}
+		member_value := (^Retained_Checker_Data)(checker).values[int(member_exact) - 1].value
+		testing.expect(t, value.kind == .Integer && value.components[0].text == example.number &&
+		                  member_value.components[0].text == example.number)
+	}
+}
+
 // Reference: m3decl_target_enums.
 @(test)
 retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {

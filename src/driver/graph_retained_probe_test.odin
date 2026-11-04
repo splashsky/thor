@@ -286,7 +286,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return result, universe_error}
 	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {
-		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true,
+		bedrock_known = true, nil_allocator_known = true, panic_allocator_known = true, build_mode = .Executable,
 	}); init_error != .None {
 		return result, init_error
 	}

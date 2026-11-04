@@ -78,6 +78,12 @@ RETAINED_TARGET_ENDIAN_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Little", "little"}, {"Big", "big"},
 }
 
+@(private="package")
+RETAINED_BUILD_MODE_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Executable", "Executable"}, {"Dynamic", "Dynamic"}, {"Static", "Static"},
+	{"Object", "Object"}, {"Assembly", "Assembly"}, {"LLVM_IR", "LLVM_IR"},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -138,6 +144,16 @@ retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description:
 	return retained_universe_constant(data, constant_name, named, value)
 }
 
+Retained_Build_Mode :: enum {
+	Unknown,
+	Executable,
+	Dynamic,
+	Static,
+	Object,
+	Assembly,
+	LLVM_IR,
+}
+
 Retained_Universe_Metadata :: struct {
 	bedrock_known: bool,
 	bedrock: bool,
@@ -145,6 +161,7 @@ Retained_Universe_Metadata :: struct {
 	nil_allocator: bool,
 	panic_allocator_known: bool,
 	panic_allocator: bool,
+	build_mode: Retained_Build_Mode,
 }
 
 @(require_results)
@@ -153,6 +170,17 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if !metadata.bedrock_known && metadata.bedrock ||
 	   !metadata.nil_allocator_known && metadata.nil_allocator ||
 	   !metadata.panic_allocator_known && metadata.panic_allocator {return .Invalid_Value}
+	build_mode := ""
+	switch metadata.build_mode {
+	case .Unknown:
+	case .Executable: build_mode = "Executable"
+	case .Dynamic: build_mode = "Dynamic"
+	case .Static: build_mode = "Static"
+	case .Object: build_mode = "Object"
+	case .Assembly: build_mode = "Assembly"
+	case .LLVM_IR: build_mode = "LLVM_IR"
+	case: return .Invalid_Value
+	}
 	if !target.valid_description(description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -211,6 +239,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if target_error != .None {return target_error}
 	target_error = retained_universe_target_enum(data, description, "Odin_Endian_Type", "ODIN_ENDIAN", endian, endian_fields[:])
 	if target_error != .None {return target_error}
+	if metadata.build_mode != .Unknown {
+		fields := RETAINED_BUILD_MODE_FIELDS
+		build_error := retained_universe_target_enum(data, description, "Odin_Build_Mode_Type", "ODIN_BUILD_MODE", build_mode, fields[:])
+		if build_error != .None {return build_error}
+	}
 	nil_type, nil_error := retained_untyped_basic(data.artifact, .Nil)
 	if nil_error != .None {return nil_error}
 	_, add_error := retained_universe_add(data, "nil", .Nil, {mode = .Value, type = nil_type})

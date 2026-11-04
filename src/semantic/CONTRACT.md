@@ -638,6 +638,10 @@ independently inject `ODIN_DEFAULT_TO_NIL_ALLOCATOR` and
 untyped booleans. An unknown flag installs no binding; setting its value true
 while marking it unknown is invalid. No mode is inferred from the host or
 target. The metadata is copied for the call and no input pointer is retained.
+`build_mode: Retained_Build_Mode` selects the exact invocation's output mode.
+`.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
+named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
+Invalid enum values are rejected before initialization.
 The enum values use the supplied
 target, not the compiler host; their nominal type names are available for
 diagnostic rendering but are not unqualified universe bindings. Input strings and options are

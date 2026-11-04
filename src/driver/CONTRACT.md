@@ -98,8 +98,8 @@ allocation failures return an error with the produced prefix; cancellation is
 between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
-package scopes. Its graph selection supports only non-bedrock and default
-allocator modes and passes those explicit modes to universe initialization; it
+package scopes. Its graph selection supports only non-bedrock, default
+allocator and executable build modes and passes those explicit modes to universe initialization; it
 does not infer them from the host. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
