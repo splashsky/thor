@@ -37,6 +37,18 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 			"", {}, 0, true, true,
 		},
 		{
+			"package main\na :: proc(left: $T, right: int) -> T {return left}\nb :: proc(left: int, right: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(right=2, left=x)}\n",
+			"", {}, 0, true, true,
+		},
+		{
+			"package main\na :: proc(left: $T, right: $U) -> T {return left}\nb :: proc(x: int, y: bool) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(x, right=2)}\n",
+			"", {}, 0, true, true,
+		},
+		{
+			"package main\na :: proc(left: $T, right: $U) -> T {return left}\nb :: proc(x: int, y: bool) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(z, y=x)}\n",
+			"", {}, 0, true, true,
+		},
+		{
 			"package main\na :: proc(left: $T, right: int) -> T {return left}\nb :: proc(left: int, right: bool) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(right=y, left=z)}\n",
 			"", {}, 0, true, true,
 		},
@@ -44,6 +56,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 			"package main\na :: proc(left: $T, right: int) -> bool {return true}\nb :: proc(left: int, right: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(right=x, left=y)}\n",
 			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
 			{"\tGiven argument types:", "\t • right = bool", "\t • left = bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(left: $T, right: int) -> bool  at main.odin(2:1)", "\tmain.b :: proc(left: int, right: bool) -> int at main.odin(3:1)"}, 6, false, true,
+		},
+		{
+			"package main\na :: proc(#any_int x: int, y: $T) -> T {return y}\nb :: proc(x: i64, y: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(w, y)}\n",
+			"", {}, 0, true, true,
 		},
 		{
 			"package main\na :: proc(#any_int x: int, y: $T) -> T {return y}\nb :: proc(x: int, y: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
@@ -89,6 +105,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	integer, _ := semantic.symbol_type(artifact, int_name)
 	z, _ := semantic.artifact_symbol(artifact, "z", file, .Variable, integer, false, {})
 	testing.expect_value(t, semantic.retained_register_resolved_entity(checker, z, .Variable), semantic.Error.None)
+	i8_name, _ := semantic.lookup_name(artifact, universe, "i8")
+	i8_type, _ := semantic.symbol_type(artifact, i8_name)
+	w, _ := semantic.artifact_symbol(artifact, "w", file, .Variable, i8_type, false, {})
+	testing.expect_value(t, semantic.retained_register_resolved_entity(checker, w, .Variable), semantic.Error.None)
 	files := [?]semantic.Retained_Declaration_File{{
 		file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
 		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
