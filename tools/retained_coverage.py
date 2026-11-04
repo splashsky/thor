@@ -347,6 +347,24 @@ def collection_rejection(flags: list[str], source: Path) -> dict | None:
     return {"status": "covered", "exit_code": 1, "stdout": b"", "stderr": bytes(errors)} if errors else None
 
 
+def windows_no_rtti_rejection(unsupported: list[str], target_os: str, target_arch: str,
+                              library: Path, environment: dict, warning: bytes) -> dict | None:
+    if (target_os, target_arch) != ("windows", "amd64") or len(unsupported) != 1:
+        return None
+    if unsupported[0] not in ("-no-rtti", "--no-rtti"):
+        return None
+    root = environment.get("ODIN_ROOT", "")
+    if root and root[-1] in "/\\":
+        return None
+    try:
+        if not (Path(root) if root else library).is_dir():
+            return None
+    except (OSError, ValueError):
+        return None
+    message = b"-no-rtti is only allowed on freestanding targets or '-bedrock'\n"
+    return {"status": "covered", "exit_code": 1, "stdout": b"", "stderr": warning + message}
+
+
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str,
              arguments_probe: Path | None = None) -> dict:
@@ -399,6 +417,23 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
             bits, limit, string_options, unsupported = checking_options(
                 case["flags"], target_os, target_arch, source, thread_warning_proven=True)
             result = None
+        if (result is None and arguments_probe is not None
+                and any(flag in ("-no-rtti", "--no-rtti") for flag in unsupported)):
+            threads = [flag for flag in case["flags"] if flag.lstrip("-").startswith("thread-count:")]
+            if len(threads) == 1:
+                try:
+                    thread = argument_rejection(arguments_probe, threads, env, config["timeouts"]["compile_seconds"])
+                except ToolError as error:
+                    return {**record, "status": "uncovered", "construct": "Probe_Failure",
+                            "tool_failure": True, "detail": str(error)}
+                if thread is not None and thread["status"] == "warning":
+                    argument_warning = thread["stderr"]
+                    bits, limit, string_options, unsupported = checking_options(
+                        case["flags"], target_os, target_arch, source, thread_warning_proven=True)
+        if (result is None and arguments_probe is not None and case["mode"] == "check"
+                and all("\n" not in flag and "\x00" not in flag for flag in case["flags"])
+                and len("\n".join(case["flags"]).encode("utf-8")) < 32768):
+            result = windows_no_rtti_rejection(unsupported, target_os, target_arch, library, env, argument_warning)
         if result is None and unsupported:
             return {**record, "status": "uncovered", "construct": "Checking_Options",
                     "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}

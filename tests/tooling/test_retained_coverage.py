@@ -170,6 +170,18 @@ class RetainedCoverageTests(unittest.TestCase):
         with patch.object(Path, "stat", side_effect=PermissionError()):
             self.assertIsNone(retained_coverage.collection_rejection(["-collection:foo=."], source))
 
+    def test_windows_no_rtti_rejection_requires_proven_target_and_root(self):
+        reject = retained_coverage.windows_no_rtti_rejection
+        root = retained_coverage.ROOT
+        result = reject(["--no-rtti"], "windows", "amd64", root, {}, b"warning\n")
+        self.assertEqual(result["stderr"], b"warning\n-no-rtti is only allowed on freestanding targets or '-bedrock'\n")
+        self.assertEqual(result["exit_code"], 1)
+        self.assertIsNone(reject(["-no-rtti", "-bedrock"], "windows", "amd64", root, {}, b""))
+        self.assertIsNone(reject(["---no-rtti"], "windows", "amd64", root, {}, b""))
+        self.assertIsNone(reject(["-no-rtti"], "freestanding", "amd64", root, {}, b""))
+        self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": str(root) + "\\"}, b""))
+        self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": str(root / "missing")}, b""))
+
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])

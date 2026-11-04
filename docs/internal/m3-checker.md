@@ -2514,3 +2514,13 @@ cases and their JSON/default controls pass the reference (6/6,
 comparison passes the two default controls and rejects four Unix-flag cases
 (`artifacts\corpus\20261104T114757Z-1d992e02`). All six match in the retained
 probe (`build\m3compose-unix-coverage2`), with no tool failures.
+
+The Windows amd64 no-RTTI target rejection can now be published by the
+development harness when argument and root-directory checks establish its
+precedence. An authenticated thread-count warning remains before it; unknown
+targets, conflicting options and unproved roots stay uncovered. Both cases
+pass the reference (2/2, `artifacts\corpus\20261104T115119Z-ae1984d2`) and
+match in the retained probe (`build\m3compose-rtti-coverage2`), with no tool
+failures. The distinct production comparison remains 0/2
+(`artifacts\corpus\20261104T115119Z-367abcb9`). This supersedes the earlier
+uncovered classification for the proven Windows target rejection.
