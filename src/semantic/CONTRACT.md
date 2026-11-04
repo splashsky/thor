@@ -4833,3 +4833,21 @@ not source declaration dependencies. Real
 field-type references retain their source dependencies under the generic
 declaration owner. An instance whose field layout cannot be established remains
 incomplete and uncovered.
+
+The package-private `retained_generic_group(input, report)` checks procedure
+group membership for an authenticated constant declaration initializer, not an
+ordinary expression. It records `SEM063` findings in source order only when every
+entry is proven invalid; a valid or unresolved member, unsupported entry, or
+an independently diagnosed expression leaves the group uncovered. Name entries
+use the ordinary checked operand and lookup contracts without a diagnostic sink,
+so speculative member checks cannot publish partial findings. Declaration
+attributes must be proven valid before membership errors can be published;
+otherwise their independent findings leave the declaration uncovered.
+Reference-compatible group syntax rejects parenthesized entries themselves,
+without evaluating their contents, even though parentheses around the whole
+group are transparent. This operation does not construct an overload set,
+select a candidate, or prove a procedure body. It borrows inputs for the call,
+allocates temporary findings from `input.scratch`, and requires a diagnostic
+sink for covered errors.
+If the sink cannot hold all findings, the operation returns `.Exhausted`
+without appending any of them.

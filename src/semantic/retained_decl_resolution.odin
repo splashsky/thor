@@ -280,6 +280,20 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if shape_error != .None {return {}, shape_error}
 	type_shape, type_shape_error := syntax.node(declaration_input.tree, type_root)
 	if type_shape_error != .None {return {}, .Invalid_Value}
+	group_node, group_shape, group_shape_error := retained_builtin_unparen(declaration_input.tree, value_node)
+	if group_shape_error != .None {return {}, group_shape_error}
+	if type_node == 0 && group_shape.kind == .Procedure_Group &&
+	   artifact.symbols[int(symbol) - 1].kind == .Constant {
+		if attribute_error := retained_generic_group_attributes(declaration_input, entry.collected.declaration, report); attribute_error != .None {
+			return {}, attribute_error
+		}
+		declaration_input.node = group_node
+		operand, group_error := retained_generic_group(declaration_input, report)
+		if group_error != .None {return {}, group_error}
+		data.declarations[index].operand = operand
+		data.declarations[index].state = .Failed
+		return operand, .None
+	}
 	if type_node == 0 && (type_shape.kind == .Struct_Type || type_shape.kind == .Union_Type) &&
 	   artifact.symbols[int(symbol) - 1].kind == .Constant {
 		record, recognized, record_error := retained_generic_record_declaration(declaration_input, symbol, report)

@@ -1514,6 +1514,17 @@ diagnostic before parameter binding when each supplied argument checks cleanly
 forms). Arguments that produce diagnostics and named arguments remain
 uncovered; the reference can emit additional findings after the arity error.
 
+Procedure-group membership can report proven invalid entries in source order
+without selecting a candidate. The reference treats `proc{int}` as a non-procedure
+entity but `proc{(int)}` as an invalid parentheses expression; this is a
+reference-proven syntax exception, not general wrapper sensitivity
+(`m3generics_group_invalid_members` and `m3generics_group_parenthesized_members`).
+Parentheses around the entire group remain transparent. Groups with any valid
+or unresolved entry remain uncovered until complete candidate selection is proven.
+Declaration attributes are independently checked before publishing membership
+errors: an unknown attribute can precede them in the reference
+(`m3generics_group_attributed_error` and its wrapped form).
+
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained
 signature only after the caller has checked the instance. Argument types are

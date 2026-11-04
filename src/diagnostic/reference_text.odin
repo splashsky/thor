@@ -152,7 +152,8 @@ reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes
 write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source.Snapshot, eof_point, semantic_mode: bool) -> Render_Error {
 	if !validate(message) {return .Invalid_Message}
 	if semantic_mode && message.code != "PAR090" && message.code != "PAR091" &&
-	   message.code != "SEM060" && message.code != "SEM061" && message.code != "SEM062" {
+	   message.code != "SEM060" && message.code != "SEM061" &&
+	   message.code != "SEM062" && message.code != "SEM063" {
 		snapshots := [1]source.Snapshot{snapshot}
 		return write_message(writer, message, snapshots[:])
 	}
@@ -174,7 +175,8 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	write_text(writer, ":")
 	write_number(writer, position.column - 1 if eof_point else position.column)
 	write_text(writer, ") ")
-	if message.code == "SEM060" || message.code == "SEM061" || message.code == "SEM062" {
+	if message.code == "SEM060" || message.code == "SEM061" ||
+	   message.code == "SEM062" || message.code == "SEM063" {
 		switch message.severity {
 		case .Error: write_text(writer, "Error: ")
 		case .Warning: write_text(writer, "Warning: ")
