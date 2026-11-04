@@ -29,7 +29,9 @@ retained_expr_basic_directive :: proc(input: Retained_Check_Input, report: ^Unco
 	switch spelling {
 	case "file", "directory", "line":
 		return retained_source_location_directive(input, report, node, hash.span, spelling)
-	case "procedure", "caller_location", "caller_expression", "branch_location", "location":
+	case "procedure":
+		return retained_procedure_directive(input, report, node, hash.span)
+	case "caller_location", "caller_expression", "branch_location", "location":
 		return retained_expr_uncovered(input, report)
 	case "assert", "defined", "config", "exists", "load", "load_hash", "load_directory", "load_or":
 		must_call = true

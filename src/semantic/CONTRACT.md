@@ -1706,8 +1706,18 @@ fail closed. `Unknown` and `Obfuscated` fail closed. The pinned Windows
 reference's normal file paths use forward slashes; filename mode strips the
 directory, while none clears both fields. Corpus path normalization applies
 only to documented machine-specific diagnostic paths, never these values.
-`#procedure`, `#location`, caller and other context-dependent
-directives remain uncovered.
+`#procedure` in an authenticated, directly registered package procedure body
+produces an untyped constant string: the declaration name under `Normal` or
+`Filename`, and the empty string under `None`. The input must match the
+registered body scope, signature, owner, tree and snapshot, and the directive
+must be a descendant of that body without an intervening nested procedure.
+Unknown or obfuscated location policies and other procedure contexts remain
+uncovered. A directive in file/package scope with no enclosing procedure
+syntax records `#procedure may only be used within procedures` at the hash;
+absent diagnostic storage fails closed. These rules borrow inputs only during
+the call, allocate exact values using the checker allocator, retain no source
+buffers, perform no I/O, and are deterministic with cancellation between calls.
+`#location`, caller and other context-dependent directives remain uncovered.
 
 Selectors on a known SIMD value or pointer with an identifier base record the
 reference's single- or multi-element extraction error at that base and return

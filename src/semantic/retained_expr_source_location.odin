@@ -1,7 +1,57 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
+
+@(private="package")
+retained_procedure_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, hash: source.Span) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if input.enclosing_procedure == 0 {
+		scope := artifact.scopes[int(input.scope) - 1]
+		if scope.kind != .File && scope.kind != .Package {return retained_expr_uncovered(input, report)}
+		parent := node.parent
+		for parent != 0 {
+			ancestor, ancestor_error := syntax.node(input.tree, parent)
+			if ancestor_error != .None {return {}, .Invalid_Value}
+			if ancestor.kind == .Procedure_Expression {return retained_expr_uncovered(input, report)}
+			parent = ancestor.parent
+		}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		finding := diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = hash,
+			message = "#procedure may only be used within procedures",
+		}
+		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if input.source_location_policy != .Normal && input.source_location_policy != .Filename &&
+	   input.source_location_policy != .None {return retained_expr_uncovered(input, report)}
+	for body in data.procedure_bodies {
+		if body.scope != input.scope || body.owner != input.retention_owner ||
+		   body.tree != input.tree || body.snapshot != input.snapshot ||
+		   body.signature != input.enclosing_procedure {continue}
+		parent := node.parent
+		for parent != 0 && parent != body.body {
+			ancestor, ancestor_error := syntax.node(input.tree, parent)
+			if ancestor_error != .None {return {}, .Invalid_Value}
+			if ancestor.kind == .Procedure_Expression {return retained_expr_uncovered(input, report)}
+			parent = ancestor.parent
+		}
+		if parent != body.body {return retained_expr_uncovered(input, report)}
+		name, name_error := symbol_name(data.artifact, body.owner)
+		if name_error != .None {return {}, name_error}
+		if input.source_location_policy == .None {name = ""}
+		type, type_error := retained_untyped_basic(data.artifact, .String)
+		if type_error != .None {return {}, type_error}
+		exact, exact_error := retained_store_exact(data, 0, exact_string(name))
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
+	return retained_expr_uncovered(input, report)
+}
 
 @(private="package")
 retained_source_location_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, hash: source.Span, spelling: string) -> (Retained_Operand, Error) {
