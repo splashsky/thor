@@ -7,9 +7,7 @@ import "../syntax"
 retained_simd_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member_name: string) -> (Retained_Operand, Error) {
 	base, base_error := syntax.node(input.tree, base_id)
 	if base_error != .None {return {}, .Invalid_Value}
-	if base.kind != .Identifier_Expression || input.diagnostics == nil {
-		return retained_expr_uncovered(input, report)
-	}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	prefix := "Extracting elements from a #simd array using ."
 	suffix := " syntax is disallowed, prefer `swizzle`"
 	if len(member_name) == 1 {

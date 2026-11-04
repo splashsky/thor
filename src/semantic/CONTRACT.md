@@ -1836,15 +1836,16 @@ the call, allocate exact values using the checker allocator, retain no source
 buffers, perform no I/O, and are deterministic with cancellation between calls.
 `#location`, caller and other context-dependent directives remain uncovered.
 
-Selectors on a known SIMD value or pointer with an identifier base record the
-reference's single- or multi-element extraction error at that base and return
-an invalid operand. Other base spellings and missing diagnostic sinks fail
-closed. Message storage is borrowed from the diagnostic sink, with temporary
-scratch allocation; input syntax is borrowed only for the call. Allocation
+Selectors on a checked SIMD value or pointer record the reference's single- or
+multi-element extraction error at the base and return an invalid operand.
+Missing diagnostic sinks fail closed. Message storage is borrowed from the
+diagnostic sink, with temporary scratch allocation; input syntax is borrowed
+only for the call. Allocation
 and diagnostic capacity failures propagate, and cancellation is between calls.
 Selectors on directly represented typed boolean, integer or floating values
-with identifier bases record the reference's missing-field error at the base;
-named types, aliases, pointers, other basic types and missing sinks fail closed.
+record the reference's missing-field error at the base when its expression can
+be rendered; named types, aliases, pointers, other basic types, unrenderable
+expressions and missing sinks fail closed.
 
 Fixed-array composite literals with an explicit or contextual type, scalar
 basic element type, and exactly the required number of positional values are
