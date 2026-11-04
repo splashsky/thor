@@ -1528,6 +1528,8 @@ Boolean constant `where` conditions on individual entries are checked before
 membership: false entries are omitted and true entries retain the underlying
 member's diagnostic position (`m3generics_group_where` and its wrapped form).
 Nonconstant or otherwise unproven conditions remain uncovered.
+Invalid binary, call, index and slice members are classified without evaluating
+their subexpressions, as in `m3generics_group_expressions` and its wrapped form.
 
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained

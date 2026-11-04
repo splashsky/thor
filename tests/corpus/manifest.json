@@ -1480,6 +1480,24 @@
       "diagnostic_contains": "Expected a procedure entity"
     },
     {
+      "id": "m3generics_group_expressions",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_expressions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got binary expression"
+    },
+    {
+      "id": "m3generics_group_expressions_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_expressions_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got binary expression"
+    },
+    {
       "id": "m3generics_group_where_wrapped",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_where_wrapped",

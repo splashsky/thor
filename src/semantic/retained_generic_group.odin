@@ -68,34 +68,39 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			}
 			where_token, where_token_error := syntax.token(input.tree, where_node.tokens.start)
 			if where_token_error != .None || where_token.span != where_node.span {return {}, .Invalid_Value}
-			if where_token.kind != .Kw_Where {
-				uncovered := input
-				uncovered.node = entry
-				return retained_expr_uncovered(uncovered, report)
+			if where_token.kind == .Kw_Where {
+				condition_input := input
+				condition_input.node, condition_input.expected_type, condition_input.diagnostics = condition, 0, nil
+				value, value_error := check_retained_expression(condition_input, report)
+				if value_error != .None {return {}, value_error}
+				data := (^Retained_Checker_Data)(input.checker)
+				if value.mode != .Constant || value.type == 0 || value.exact == 0 ||
+				   u64(value.exact) > u64(len(data.values)) {return retained_expr_uncovered(condition_input, report)}
+				class, class_error := retained_value_class(data.artifact, value.type)
+				if class_error == .Invalid_Kind {return retained_expr_uncovered(condition_input, report)}
+				if class_error != .None {return {}, class_error}
+				exact := data.values[int(value.exact) - 1].value
+				if class != .Bool || exact.kind != .Bool {return retained_expr_uncovered(condition_input, report)}
+				if !exact.boolean {
+					entry, entry_error = syntax.next_sibling(input.tree, entry)
+					if entry_error != .None {return {}, .Invalid_Value}
+					continue
+				}
+				member_id = left
+				member, member_error = syntax.node(input.tree, member_id)
+				if member_error != .None {return {}, .Invalid_Value}
 			}
-			condition_input := input
-			condition_input.node, condition_input.expected_type, condition_input.diagnostics = condition, 0, nil
-			value, value_error := check_retained_expression(condition_input, report)
-			if value_error != .None {return {}, value_error}
-			data := (^Retained_Checker_Data)(input.checker)
-			if value.mode != .Constant || value.type == 0 || value.exact == 0 ||
-			   u64(value.exact) > u64(len(data.values)) {return retained_expr_uncovered(condition_input, report)}
-			class, class_error := retained_value_class(data.artifact, value.type)
-			if class_error == .Invalid_Kind {return retained_expr_uncovered(condition_input, report)}
-			if class_error != .None {return {}, class_error}
-			exact := data.values[int(value.exact) - 1].value
-			if class != .Bool || exact.kind != .Bool {return retained_expr_uncovered(condition_input, report)}
-			if !exact.boolean {
-				entry, entry_error = syntax.next_sibling(input.tree, entry)
-				if entry_error != .None {return {}, .Invalid_Value}
-				continue
-			}
-			member_id = left
-			member, member_error = syntax.node(input.tree, member_id)
-			if member_error != .None {return {}, .Invalid_Value}
 		}
 		message := ""
 		#partial switch member.kind {
+		case .Binary_Expression:
+			message = "Expected a valid entity name in procedure group, got binary expression"
+		case .Call_Expression:
+			message = "Expected a valid entity name in procedure group, got call expression"
+		case .Index_Expression:
+			message = "Expected a valid entity name in procedure group, got index expression"
+		case .Slice_Expression:
+			message = "Expected a valid entity name in procedure group, got slice expression"
 		case .Literal_Expression:
 			message = "Expected a valid entity name in procedure group, got basic literal"
 		case .Parenthesized_Expression:
