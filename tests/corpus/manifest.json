@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_range_invalid",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_range_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid interval range"
+    },
+    {
+      "id": "m3directive_unroll_range_invalid_wrapped",
+      "category": "unroll_error",
+      "path": "cases/m3directive_unroll_range_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid interval range"
+    },
+    {
       "id": "m3directive_panic_arguments",
       "category": "control_directives",
       "path": "cases/m3directive_panic_arguments",

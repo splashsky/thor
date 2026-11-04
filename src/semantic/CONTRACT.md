@@ -1763,8 +1763,10 @@ classify the kinds dispatched by their respective entries.
 The retained `#unroll` statement checks the argument count before the first
 argument, then named-argument syntax and the first value in reference emission
 order. It records supported non-constant, non-integer, below-one and
-above-1024 amount findings with their original spans. Unsupported expression
-rendering and unrepresentable target-int conversions fail closed. Iteration,
+above-1024 amount findings with their original spans. With no amount or a
+valid amount, it checks represented constant range endpoints and records
+their interval-order diagnostics. Unsupported expression rendering and
+unrepresentable target-int conversions fail closed. Iteration,
 body, later findings and success are not established by this check: it returns
 `Uncovered_Construct` after any recorded findings. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.

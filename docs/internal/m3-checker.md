@@ -981,6 +981,16 @@ retained-checker successes and must not be hidden as baselines.
 
 ## Builtin checkpoint
 
+The integration-m retained-program probe over 88 `unroll_loops` and
+`unroll_error` cases reports 60 `Foreign_Block_Declaration` and 28 graph
+diagnostic blockers, with zero tool failures
+(`build\unroll-coverage-before`). These are whole-graph observations, not
+evidence that the loop bodies were checked.
+The unroll range entry now applies the shared constant range checker before
+remaining uncovered. Its invalid interval fixtures passed 2/2 on the reference
+(`artifacts\corpus\20261104T091339Z-e03d4642`); the old production candidate
+passed 0/2 (`artifacts\corpus\20261104T091404Z-8e8debc1`).
+
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively
 `type_info_of` 16/89, `typeid_of` 6/9, `min` 1/1, and `max` 1/2.

@@ -10,6 +10,35 @@ retained_unroll_finding :: proc(input: Retained_Check_Input, report: ^Uncovered_
 }
 
 @(private="package")
+retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	child, child_error := syntax.first_child(input.tree, input.node)
+	if child_error != .None {return .Invalid_Value}
+	for child != 0 {
+		node, node_error := syntax.node(input.tree, child)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Operator && u64(node.tokens.end) == u64(node.tokens.start) + 1 {
+			token, token_error := syntax.token(input.tree, node.tokens.start)
+			if token_error != .None {return .Invalid_Value}
+			if token.kind == .Kw_In {
+				expression, expression_error := syntax.next_sibling(input.tree, child)
+				if expression_error != .None || expression == 0 {return .Invalid_Value}
+				unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
+				if unparen_error != .None {return unparen_error}
+				if expression_node.kind != .Range_Expression {return retained_uncovered_node(input, report)}
+				nested := input
+				nested.node, nested.expected_type = unwrapped, 0
+				_, range_error := retained_check_range(nested, report, true, true)
+				if range_error != .None {return range_error}
+				return retained_uncovered_node(input, report)
+			}
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return .Invalid_Value}
+	}
+	return .Invalid_Value
+}
+
+@(private="package")
 retained_stmt_unroll_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
@@ -21,7 +50,7 @@ retained_stmt_unroll_for :: proc(input: Retained_Check_Input, report: ^Uncovered
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return .Invalid_Value}
 	}
-	if arguments == 0 {return retained_uncovered_node(input, report)}
+	if arguments == 0 {return retained_unroll_iteration(input, report)}
 	first, first_error := syntax.first_child(input.tree, arguments)
 	if first_error != .None || first == 0 {return .Invalid_Value}
 	second, second_error := syntax.next_sibling(input.tree, first)
@@ -95,7 +124,7 @@ retained_stmt_unroll_for :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if below_error != .None {return below_error}
 		above, above_error := exact_compare(.Greater, converted, limit, input.scratch)
 		if above_error != .None {return above_error}
-		if !below && !above {return retained_uncovered_node(input, report)}
+		if !below && !above {return retained_unroll_iteration(input, report)}
 		detail = converted.components[0].text
 		if below {
 			prefix = "Expected a constant integer >= 1 for #unroll, got "
