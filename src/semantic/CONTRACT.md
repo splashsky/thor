@@ -2387,8 +2387,10 @@ The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
 For an integer `#any_int` parameter, a nonconstant checked integer or enum
 argument may differ in type. This includes named arguments, fixed parameters
-of variadic calls, and tuple elements; enum parameter conversions and unproved
-constant conversions remain uncovered.
+of variadic calls, and tuple elements. Differently typed constant integer or
+enum arguments are accepted only when their exact value is representable in
+the parameter type. Enum parameter conversions and unproved constant
+conversions remain uncovered.
 Ordinary variadic calls with proven signatures, proven defaults, and no
 parameter modifiers other than `#any_int` bind each required parameter once, and zero or
 more positional variadic elements using the element type as their expected type. A final spread
@@ -2449,7 +2451,7 @@ bind distinct parameters with matching types, an available diagnostic sink recei
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
 when their element types match the corresponding positional parameters or
-qualify for the checked runtime `#any_int` conversion above.
+qualify for the checked `#any_int` conversion above.
 Unbound parameters with a checker-proven default are satisfied by
 that default; the first remaining unbound parameter receives the missing
 diagnostic. Default proof must still match the symbol, type and artifact-owned

@@ -62645,6 +62645,15 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_anyint_constant",
+      "category": "call_checking",
+      "path": "cases/m3expr_anyint_constant",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_anyint_runtime",
       "category": "call_checking",
       "path": "cases/m3expr_anyint_runtime",

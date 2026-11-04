@@ -17,7 +17,7 @@ retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int)
 retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID, any_int: bool) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	equal, error := types_equal(checker.artifact, value.type, destination)
-	if error != .None || equal || !any_int || value.mode == .Constant {return equal, error}
+	if error != .None || equal || !any_int {return equal, error}
 	target, target_error := retained_underlying_type(checker.artifact, destination)
 	if target_error != .None {return false, target_error}
 	info, info_error := type_info(checker.artifact, target)
@@ -25,7 +25,19 @@ retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retai
 	if info.kind == .Enum {return false, .None}
 	valid_target, valid_error := is_any_int_parameter_type(checker.artifact, destination)
 	if valid_error != .None || !valid_target {return false, valid_error}
-	return is_any_int_parameter_type(checker.artifact, value.type)
+	valid_source, source_error := is_any_int_parameter_type(checker.artifact, value.type)
+	if source_error != .None || !valid_source {return false, source_error}
+	if value.mode != .Constant {return true, .None}
+	if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return false, .None}
+	exact := checker.values[int(value.exact) - 1].value
+	if exact.kind != .Integer {return false, .None}
+	destination_exact, destination_error := retained_exact_destination(input.description, retained_legacy_basic(info))
+	if destination_error == .Invalid_Kind {return false, .None}
+	if destination_error != .None {return false, destination_error}
+	_, conversion_error := retained_convert_exact(input, exact, destination_exact, false)
+	if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
+	   conversion_error == .Overflow || conversion_error == .Truncates {return false, .None}
+	return conversion_error == .None, conversion_error
 }
 
 @(private="package")

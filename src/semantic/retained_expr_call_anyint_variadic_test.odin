@@ -89,6 +89,53 @@ retained_variadic_any_int_matches_only_proven_conversions :: proc(t: ^testing.T)
 				testing.expect_value(t, error, Error.None)
 				testing.expect_value(t, matches, example.expected)
 			}
+			data := (^Retained_Checker_Data)(f.checker)
+			exact, _ := retained_store_exact(data, 0, exact_test_int("127"))
+			matches, error := retained_call_argument_matches(input, {mode = .Constant, type = enumeration, exact = exact}, integer, true)
+			testing.expect_value(t, error, Error.None)
+			testing.expect(t, matches)
+			exact, _ = retained_store_exact(data, 0, exact_test_int("128"))
+			matches, error = retained_call_argument_matches(input, {mode = .Constant, type = enumeration, exact = exact}, integer, true)
+			testing.expect_value(t, error, Error.None)
+			testing.expect(t, !matches)
+		}
+
+		// Reference: m3expr_anyint_constant.
+		@(test)
+		retained_any_int_checks_typed_constant_range :: proc(t: ^testing.T) {
+			for example in ([?]struct {text: string, accepted, variadic: bool}{
+				{"127", true, false}, {"-128", true, true},
+				{"128", false, false}, {"-129", false, true},
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_test_make(t, &f, "f(x)", .Identifier) {retained_builtin_test_destroy(&f); return}
+				universe, _ := artifact_scope(f.artifact, 0, .Universe)
+				f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+				testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+				integer, _ := retained_typed_basic(f.artifact, .I8)
+				other, _ := retained_typed_basic(f.artifact, .I16)
+				params, _ := artifact_scope(f.artifact, f.scope, .Block)
+				results, _ := artifact_scope(f.artifact, f.scope, .Block)
+				_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {}, true)
+				if example.variadic {
+					slice, _ := artifact_slice(f.artifact, integer)
+					_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+				}
+				procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1 if example.variadic else -1)
+				data := (^Retained_Checker_Data)(f.checker)
+				_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
+				exact, _ := retained_store_exact(data, 0, exact_test_int(example.text))
+				_, _ = retained_universe_add(data, "x", .Constant, {mode = .Constant, type = other, exact = exact})
+				report: Uncovered_Report
+				value, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+				if example.accepted {
+					testing.expect_value(t, error, Error.None)
+					testing.expect_value(t, value.mode, Addressing_Mode.No_Value)
+				} else {
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+				}
+				retained_builtin_test_destroy(&f)
+			}
 		}
 		universe, _ := artifact_scope(f.artifact, 0, .Universe)
 		f.scope, _ = artifact_scope(f.artifact, universe, .Package)
