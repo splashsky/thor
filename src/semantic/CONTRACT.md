@@ -5007,6 +5007,11 @@ assignment checking determine whether the value is covered. An inferred local
 procedure variable also requires a directly or parenthesized literal whose
 matching owner, expression and signature have a checked body association;
 explicit procedure types and other inferred non-basic values remain uncovered.
+Checked literal signatures may have an explicit supported calling convention;
+calls still require that convention's independent call-context evidence.
+Literal arguments use the same checked owner/body association and the ordinary
+argument assignment checker; newly diagnosed argument bodies cannot serve as
+clean statement-flow evidence.
 
 Body `when` checks a selected constant branch using declaration-condition
 evaluation, when its branches contain only sequential mutable bindings and no

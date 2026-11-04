@@ -174,6 +174,12 @@ retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input
 	if token_error != .None || token.kind != .Kw_Proc || token.span != operator_node.span {return 0, 0, .Invalid_Value}
 	parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
 	if parameters_node_error != .None {return 0, 0, .Invalid_Value}
+	if parameters_node.kind == .Calling_Convention {
+		parameters, parameters_error = syntax.next_sibling(input.tree, parameters)
+		if parameters_error != .None || parameters == 0 {return 0, 0, .Invalid_Value}
+		parameters_node, parameters_node_error = syntax.node(input.tree, parameters)
+		if parameters_node_error != .None {return 0, 0, .Invalid_Value}
+	}
 	if parameters_node.kind != .Parameter_List {return 0, 0, retained_uncovered_node(input, report)}
 	if parts_error := retained_prepare_procedure_parts(input, parameters, false, report); parts_error != .None {
 		return 0, 0, parts_error
