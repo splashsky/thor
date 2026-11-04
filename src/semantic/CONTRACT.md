@@ -5685,6 +5685,8 @@ name; generic instances, local or unproved nominal names remain uncovered.
 Arrays, slices, dynamic arrays, ordinary and multi-pointers and maps with
 represented basic leaves use the structural type spelling; nested nominal
 leaves remain uncovered rather than guessing their spelling.
+Proven range bit sets use inclusive bounds and render a represented basic
+backing when explicit.
 When a single returned call supplies a represented tuple with an incorrect
 arity, including for a single-result procedure, the count is the tuple's
 element count and the diagnostic covers the return statement.

@@ -188,7 +188,9 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 				}
 				if !named {return retained_uncovered_node(nested, report)}
 				spelling = nominal
-			} else if retained_return_structural_type(data.artifact, identity, 0) {
+			} else if info.kind == .Bit_Set && info.retained_bit_set_range &&
+			          (info.elem_b == 0 || retained_return_structural_type(data.artifact, info.elem_b, 0)) ||
+			          retained_return_structural_type(data.artifact, identity, 0) {
 				structural, rendered := render_member_type(data.artifact, identity, input.description, scratch)
 				if !rendered {return retained_uncovered_node(nested, report)}
 				spelling = structural

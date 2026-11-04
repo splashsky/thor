@@ -18,8 +18,9 @@ retained_return_count_names_nominal_values :: proc(t: ^testing.T) {
 		{4, "", "map[int]bool"},
 		{5, "", "^[]bool"},
 		{6, "D", ""},
+		{7, "", "bit_set[1..=3]"},
 	}) {
-		text := "package p\nf :: proc(x: $T, y: $U) -> (U, U) {_ = y; return x}\n"
+		text := "package p\nf :: proc(x: $T, y: $U) -> (U, U) {_ = y; return x}\nS :: bit_set[1..<4]\n"
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -28,12 +29,13 @@ retained_return_count_names_nominal_values :: proc(t: ^testing.T) {
 		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 		defer syntax.destroy_tree(&tree)
-		procedure, return_node := syntax.Node_ID(0), syntax.Node_ID(0)
+		procedure, return_node, set_node := syntax.Node_ID(0), syntax.Node_ID(0), syntax.Node_ID(0)
 		for node, i in nodes {
 			if node.kind == .Procedure_Expression {procedure = syntax.Node_ID(i + 1)}
 			if node.kind == .Return_Statement {return_node = syntax.Node_ID(i + 1)}
+			if node.kind == .Bit_Set_Type {set_node = syntax.Node_ID(i + 1)}
 		}
-		if !testing.expect(t, procedure != 0 && return_node != 0) {return}
+		if !testing.expect(t, procedure != 0 && return_node != 0 && set_node != 0) {return}
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
 		defer semantic.destroy_artifact(&artifact)
@@ -44,10 +46,12 @@ retained_return_count_names_nominal_values :: proc(t: ^testing.T) {
 		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 		file, _ := semantic.artifact_scope(artifact, pkg, .File)
 		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
-		declarations: [1]semantic.Collected_Declaration
+		declarations: [2]semantic.Collected_Declaration
 		collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 1) {return}
-		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
+		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
+		for declaration in declarations {
+			if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
+		}
 		int_symbol, lookup_error := semantic.lookup_name(artifact, universe, "int")
 		if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
 		integer, integer_error := semantic.symbol_type(artifact, int_symbol)
@@ -71,6 +75,16 @@ retained_return_count_names_nominal_values :: proc(t: ^testing.T) {
 			value_type, type_error = semantic.artifact_map(artifact, integer, boolean)
 		case 5:
 			value_type, type_error = semantic.artifact_slice(artifact, boolean)
+		case 7:
+			type_input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = set_node, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator,
+				number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			}
+			report: semantic.Uncovered_Report
+			operand: semantic.Retained_Operand
+			operand, type_error = semantic.check_retained_expression(type_input, &report)
+			value_type = operand.type
 		}
 		if !testing.expect_value(t, type_error, semantic.Error.None) {return}
 		if example.name != "" {
