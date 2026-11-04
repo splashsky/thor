@@ -2090,6 +2090,10 @@ procedure type can be called with the exact number of positional and named
 arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion.
+When a positional argument follows a named argument, the first such argument
+is diagnosed before checking any argument or comparing argument counts; the
+result is invalid. The diagnostic spans the positional expression, excluding a
+spread marker. A missing sink fails closed and recording errors propagate.
 Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
 Variadic signatures fail closed before fixed-arity argument matching; their

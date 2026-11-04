@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -131,9 +132,46 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, .Invalid_Value}
 	count := 0
+	seen_named := false
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
+		if arg_node.kind == .Named_Argument {
+			seen_named = true
+		} else if seen_named {
+			span := arg_node.span
+			if arg_node.kind == .Spread_Argument {
+				marker, marker_error := syntax.first_child(input.tree, current)
+				if marker_error != .None || marker == 0 {return {}, .Invalid_Value}
+				value_id, value_error := syntax.next_sibling(input.tree, marker)
+				if value_error != .None || value_id == 0 {return {}, .Invalid_Value}
+				after_value, after_error := syntax.next_sibling(input.tree, value_id)
+				marker_node, marker_node_error := syntax.node(input.tree, marker)
+				value_node, value_node_error := syntax.node(input.tree, value_id)
+				if after_error != .None || after_value != 0 || marker_node_error != .None ||
+				   value_node_error != .None || marker_node.kind != .Operator ||
+				   u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
+					return {}, .Invalid_Value
+				}
+				marker_token, marker_token_error := syntax.token(input.tree, marker_node.tokens.start)
+				if marker_token_error != .None || marker_token.kind != .Range || marker_token.span != marker_node.span {
+					return {}, .Invalid_Value
+				}
+				span = value_node.span
+			} else if !retained_is_expression(arg_node.kind) {
+				return retained_expr_uncovered(input, report)
+			}
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			finding_count, finding_error := check_positional_after_named(span, messages[:], nil, text[:])
+			if finding_error != .None {return {}, finding_error}
+			if finding_count != 1 {return {}, .Invalid_Value}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
 		if arg_node.kind == .Spread_Argument {
 			return retained_expr_uncovered(input, report)
 		}
