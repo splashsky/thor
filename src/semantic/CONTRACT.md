@@ -2090,6 +2090,14 @@ procedure type can be called with the exact number of positional and named
 arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion.
+Unknown and duplicate names are diagnosed at their whole named argument after
+all argument expressions check without findings; duplicate values receive the
+parameter hint but are not converted. A missing parameter is reported first.
+Binding failures with more than one missing parameter fail closed because the
+selected reference's recovery order can vary. Without a missing parameter,
+the declared result type is preserved for surrounding error recovery; a missing
+parameter produces an invalid operand. Diagnostic recording failures roll back
+this call's binding and missing findings.
 When a positional argument follows a named argument, the first such argument
 is diagnosed before checking any argument or comparing argument counts; the
 result is invalid. The diagnostic spans the positional expression, excluding a

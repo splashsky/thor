@@ -206,32 +206,28 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		current, argument_error = syntax.next_sibling(input.tree, current)
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
-	if count != parameter_count {
-		if count > parameter_count {
-			return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
-		}
-		if count == 0 && parameter_count > 0 {
-			for parameter, index in artifact.symbols {
-				if parameter.scope == info.params {
-					return retained_call_missing(input, report, info.params, info.results, Symbol_ID(index + 1), node)
-				}
+	if count > parameter_count && !seen_named {
+		return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
+	}
+	if count == 0 && parameter_count > 0 {
+		for parameter, index in artifact.symbols {
+			if parameter.scope == info.params {
+				return retained_call_missing(input, report, info.params, info.results, Symbol_ID(index + 1), node)
 			}
-			return {}, .Invalid_Value
 		}
-		if count < parameter_count {
-			result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
-			if partial_error != .None {return {}, partial_error}
-			if info.retained_proc_diverging && result.mode == .No_Value &&
-			   retained_call_diagnostics_clean(input, diagnostic_start) {
-				result.diverges = true
-			}
-			return result, .None
+		return {}, .Invalid_Value
+	}
+	if seen_named || count < parameter_count {
+		result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
+		if partial_error != .None {return {}, partial_error}
+		if info.retained_proc_diverging && result.mode == .No_Value &&
+		   retained_call_diagnostics_clean(input, diagnostic_start) {
+			result.diverges = true
 		}
-		return retained_expr_uncovered(input, report)
+		return result, .None
 	}
 	Prepared_Argument :: struct {
 		node: syntax.Node_ID,
-		parameter: Symbol_ID,
 		type: Type_ID,
 	}
 	prepared: []Prepared_Argument
@@ -241,37 +237,11 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	}
 	defer if prepared != nil {delete(prepared, input.scratch)}
 	parameter := 0
-	named := false
 	for i in 0..<count {
-		arg_node, node_error := syntax.node(input.tree, argument)
-		if node_error != .None {return {}, .Invalid_Value}
-		value_node := argument
-		param_symbol: Symbol_ID
-		if arg_node.kind == .Named_Argument {
-			named = true
-			name, named_value, name_error := retained_named_call_argument(input, argument)
-			if name_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
-			if name_error != .None {return {}, name_error}
-			value_node = named_value
-			if name == "_" {return retained_expr_uncovered(input, report)}
-			for symbol, index in artifact.symbols {
-				if symbol.scope == info.params && member_name(artifact, symbol) == name {
-					param_symbol = Symbol_ID(index + 1)
-					break
-				}
-			}
-			if param_symbol == 0 {return retained_expr_uncovered(input, report)}
-		} else {
-			if named {return retained_expr_uncovered(input, report)}
-			for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
-			if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
-			param_symbol = Symbol_ID(parameter + 1)
-			parameter += 1
-		}
-		for prior in prepared[:i] {
-			if prior.parameter == param_symbol {return retained_expr_uncovered(input, report)}
-		}
-		prepared[i] = {value_node, param_symbol, artifact.symbols[int(param_symbol) - 1].type}
+		for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
+		if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
+		prepared[i] = {argument, artifact.symbols[parameter].type}
+		parameter += 1
 		argument, argument_error = syntax.next_sibling(input.tree, argument)
 		if argument_error != .None {return {}, .Invalid_Value}
 	}

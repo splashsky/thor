@@ -5,28 +5,38 @@ import "../syntax"
 import "core:mem"
 
 @(private="package")
+retained_call_signature_supported :: proc(input: Retained_Check_Input, params, results: Scope_ID) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	for parameter, index in artifact.symbols {
+		if parameter.scope != params && parameter.scope != results {continue}
+		if parameter.kind != .Variable || parameter.type == 0 || parameter.any_int ||
+		   parameter.by_ptr || parameter.no_alias || parameter.no_capture {
+			return false, .None
+		}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, parameter.type, &path, 0) {return false, .None}
+		if parameter.scope != params {continue}
+		id := Symbol_ID(index + 1)
+		_, _, found, default_error := parameter_default_value(checker.artifact, id)
+		if default_error != .None {return false, default_error}
+		if found {return false, .None}
+	}
+	return true, .None
+}
+
+@(private="package")
 retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	found_missing := false
-	for parameter, index in artifact.symbols {
-		if parameter.scope != params && parameter.scope != results {continue}
-		if parameter.kind != .Variable || parameter.type == 0 || parameter.any_int ||
-		   parameter.by_ptr || parameter.no_alias || parameter.no_capture {
-			return retained_expr_uncovered(input, report)
-		}
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, parameter.type, &path, 0) {return retained_expr_uncovered(input, report)}
-		if parameter.scope != params {continue}
-		id := Symbol_ID(index + 1)
-		_, _, found, default_error := parameter_default_value(checker.artifact, id)
-		if default_error != .None {return {}, default_error}
-		if found {return retained_expr_uncovered(input, report)}
-		if id == missing {found_missing = true}
-	}
-	if !found_missing {return {}, .Invalid_Value}
+	supported, signature_error := retained_call_signature_supported(input, params, results)
+	if signature_error != .None {return {}, signature_error}
+	if !supported {return retained_expr_uncovered(input, report)}
+	if missing == 0 || u64(missing) > u64(len(artifact.symbols)) ||
+	   artifact.symbols[int(missing) - 1].scope != params {return {}, .Invalid_Value}
 	parameter := artifact.symbols[int(missing) - 1]
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)

@@ -313,6 +313,33 @@ retained_named_procedure_arguments :: proc(t: ^testing.T) {
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 		}
+		if example.text == "f(y=b,y=a)" || example.text == "f(z=b,x=a)" {
+			messages: [2]diagnostic.Message
+			text: [256]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			value, binding_error := check_retained_expression(input, &report)
+			testing.expect_value(t, binding_error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 2) {
+				if example.text == "f(y=b,y=a)" {
+					testing.expect_value(t, messages[0].message, "Parameter 'x' of type 'i32' is missing in procedure call")
+					testing.expect_value(t, messages[1].message, "Duplicate parameter 'y' in procedure call")
+					testing.expect_value(t, messages[1].primary, source.Span{1, 6, 9})
+				} else {
+					testing.expect_value(t, messages[0].message, "Parameter 'y' of type 'bool' is missing in procedure call")
+					testing.expect_value(t, messages[1].message, "No parameter named 'z' for this procedure type")
+					testing.expect_value(t, messages[1].primary, source.Span{1, 2, 5})
+				}
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 10})
+			}
+			sink.message_count, sink.text_count = 0, 0
+			sink.messages = messages[:1]
+			_, capacity_error := check_retained_expression(input, &report)
+			testing.expect_value(t, capacity_error, Error.Exhausted)
+			testing.expect_value(t, sink.message_count, 0)
+			testing.expect_value(t, sink.text_count, 0)
+		}
 		retained_builtin_test_destroy(&f)
 	}
 }
