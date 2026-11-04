@@ -2313,6 +2313,8 @@ proven values receive the reference argument diagnostic. Unproven types and
 missing runtime identity fail closed. These check-mode operands do not claim
 canonical exact typeid encoding, runtime initialization, RTTI materialization,
 or lowering; the later consumers must establish those facts independently.
+An untyped nil value receives the argument diagnostic without requiring a
+default type or recording an RTTI dependency.
 With a retention owner, the queried default type is recorded as a type-info
 dependency; `type_info_of` additionally records its result pointer type. A
 typeid value operand requires the resolved runtime `__type_info_of` procedure

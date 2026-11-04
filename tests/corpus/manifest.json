@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_reflection_nil",
+      "category": "call_checking",
+      "path": "cases/m3builtin_reflection_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'"
+    },
+    {
+      "id": "m3builtin_reflection_nil_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_reflection_nil_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a type for 'typeid_of'"
+    },
+    {
       "id": "m3builtin_atomic_arithmetic",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_arithmetic",

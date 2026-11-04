@@ -25,6 +25,18 @@ retained_reflection_runtime_type :: proc(input: Retained_Check_Input, report: ^U
 }
 
 @(private="package")
+retained_reflection_argument_error :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	argument_node, node_error := syntax.node(input.tree, argument)
+	if node_error != .None {return {}, .Invalid_Value}
+	message := "Expected a type or typeid for 'type_info_of'"
+	if id == Builtin_ID(Builtin_Kind.Typeid_Of) {message = "Expected a type for 'typeid_of'"}
+	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument_node.span, message = message}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -70,6 +82,11 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	if default_error != .None {return {}, default_error}
 	path: [65]Type_ID
 	if !retained_type_proven(artifact, default_type, &path, 0) {
+		basic, basic_error := retained_basic_info(data.artifact, default_type)
+		if basic_error == .None && basic.untyped == .Nil && operand.mode == .Value {
+			return retained_reflection_argument_error(input, id, report, node, argument)
+		}
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	value := false
@@ -109,14 +126,7 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		}
 	}
 	if !accept {
-		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
-		argument_node, node_error := syntax.node(input.tree, argument)
-		if node_error != .None {return {}, .Invalid_Value}
-		message := "Expected a type or typeid for 'type_info_of'"
-		if id == Builtin_ID(Builtin_Kind.Typeid_Of) {message = "Expected a type for 'typeid_of'"}
-		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument_node.span, message = message}
-		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
-		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		return retained_reflection_argument_error(input, id, report, node, argument)
 	}
 	result_type: Type_ID
 	result_error: Error
