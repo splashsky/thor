@@ -61,6 +61,55 @@ retained_asm_positional_arguments_report_illegal_use :: proc(t: ^testing.T) {
 		{kind = .Identifier, span = {1, 6, 7}}, {kind = .Close_Brace, span = {1, 7, 8}},
 		{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .EOF, span = {1, 9, 9}},
 	}
+
+	// Reference: m3expr_asm_named_argument.
+	@(test)
+	retained_asm_named_arguments_report_illegal_use :: proc(t: ^testing.T) {
+		group_tokens := [?]syntax.Token{
+			{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+			{kind = .Identifier, span = {1, 2, 3}}, {kind = .Assign, span = {1, 3, 4}},
+			{kind = .Kw_Asm, span = {1, 4, 7}}, {kind = .Open_Brace, span = {1, 7, 8}},
+			{kind = .Integer, span = {1, 8, 9}}, {kind = .Close_Brace, span = {1, 9, 10}},
+			{kind = .Close_Paren, span = {1, 10, 11}}, {kind = .EOF, span = {1, 11, 11}},
+		}
+		group_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 11}, tokens = {0, 10}},
+			{kind = .Call_Expression, parent = 1, span = {1, 0, 11}, tokens = {0, 9}},
+			{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+			{kind = .Argument_List, parent = 2, span = {1, 1, 11}, tokens = {1, 9}},
+			{kind = .Named_Argument, parent = 4, span = {1, 2, 10}, tokens = {2, 8}},
+			{kind = .Identifier_Expression, parent = 5, span = {1, 2, 3}, tokens = {2, 3}},
+			{kind = .Operator, parent = 5, span = {1, 3, 4}, tokens = {3, 4}},
+			{kind = .Asm_Group, parent = 5, span = {1, 4, 10}, tokens = {4, 8}},
+			{kind = .Operator, parent = 8, span = {1, 4, 7}, tokens = {4, 5}},
+			{kind = .Literal_Expression, parent = 8, span = {1, 8, 9}, tokens = {6, 7}},
+		}
+		retained_asm_argument_test(t, "f(n=asm{1})", group_tokens[:], group_nodes[:], 8, "Illegal use of a asm group", .Invalid)
+
+		template_tokens := [?]syntax.Token{
+			{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+			{kind = .Identifier, span = {1, 2, 3}}, {kind = .Assign, span = {1, 3, 4}},
+			{kind = .Kw_Asm, span = {1, 4, 7}}, {kind = .Open_Paren, span = {1, 7, 8}},
+			{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .Open_Brace, span = {1, 9, 10}},
+			{kind = .Close_Brace, span = {1, 10, 11}}, {kind = .Close_Paren, span = {1, 11, 12}},
+			{kind = .EOF, span = {1, 12, 12}},
+		}
+		template_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 12}, tokens = {0, 11}},
+			{kind = .Call_Expression, parent = 1, span = {1, 0, 12}, tokens = {0, 10}},
+			{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+			{kind = .Argument_List, parent = 2, span = {1, 1, 12}, tokens = {1, 10}},
+			{kind = .Named_Argument, parent = 4, span = {1, 2, 11}, tokens = {2, 9}},
+			{kind = .Identifier_Expression, parent = 5, span = {1, 2, 3}, tokens = {2, 3}},
+			{kind = .Operator, parent = 5, span = {1, 3, 4}, tokens = {3, 4}},
+			{kind = .Asm_Template, parent = 5, span = {1, 4, 11}, tokens = {4, 9}},
+			{kind = .Operator, parent = 8, span = {1, 4, 7}, tokens = {4, 5}},
+			{kind = .Parameter_List, parent = 8, span = {1, 7, 9}, tokens = {5, 7}},
+			{kind = .Asm_Body_Region, parent = 8, span = {1, 9, 11}, tokens = {7, 9}},
+		}
+		retained_asm_argument_test(t, "f(n=asm(){})", template_tokens[:], template_nodes[:], 8,
+			"'asm' templates must either be defined as a declaration or within a procedure call directly", .No_Value)
+	}
 	group_nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 9}, tokens = {0, 8}},
 		{kind = .Call_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 7}},

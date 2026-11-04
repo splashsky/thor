@@ -23,6 +23,15 @@ retained_expr_asm_argument :: proc(input: Retained_Check_Input, report: ^Uncover
 	if parent == 0 {return retained_expr_uncovered(input, report)}
 	arguments, arguments_error := syntax.node(input.tree, parent)
 	if arguments_error != .None {return {}, .Invalid_Value}
+	if arguments.kind == .Named_Argument {
+		_, value, named_error := retained_named_call_argument(input, parent)
+		if named_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+		if named_error != .None {return {}, named_error}
+		if value != current || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
+		parent = arguments.parent
+		arguments, arguments_error = syntax.node(input.tree, parent)
+		if arguments_error != .None {return {}, .Invalid_Value}
+	}
 	if arguments.kind != .Argument_List || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
 	call, call_error := syntax.node(input.tree, arguments.parent)
 	if call_error != .None {return {}, .Invalid_Value}

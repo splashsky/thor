@@ -438,6 +438,15 @@
       "diagnostic_contains": "multiple default clauses"
     },
     {
+      "id": "m3expr_asm_named_argument",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_asm_named_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal use of a asm group"
+    },
+    {
       "id": "m3expr_call_pointer_rawptr",
       "category": "call_checking",
       "path": "cases/m3expr_call_pointer_rawptr",
