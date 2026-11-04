@@ -1540,6 +1540,13 @@ counts the caller initializes and keeps live through use of the findings. A
 nil sink cannot record diagnostics; checking that needs a source diagnostic
 must fail closed rather than report success. The caller supplies the target
 selected for this compilation and validates it before layout-dependent use.
+`unverified_package_scope` prevents identifier, type-name and selector lookups
+from relying on package, file or universe bindings: only a binding directly
+owned by an enclosing lexical scope can resolve. Other names report uncovered.
+Callers must set it whenever package/file completeness is unproven, and must
+separately establish lexical-scope completeness. This is a conservative lookup
+policy, not a package-completeness proof or permission to diagnose undeclared
+names. It is inherited by nested checks.
 `default_target_features` is false when the selected features are unknown.
 It may be true only when the caller has established that the selected
 reference/compiler metadata and target match the target component's recorded

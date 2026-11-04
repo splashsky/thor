@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_incomplete_scope_shadow",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_incomplete_scope_shadow",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_config_invalid_name",
       "category": "checker_directives",
       "path": "cases/m3decl_config_invalid_name",

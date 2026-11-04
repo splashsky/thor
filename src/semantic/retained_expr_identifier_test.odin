@@ -50,6 +50,59 @@ retained_blank_value_matches_reference :: proc(t: ^testing.T) {
 }
 
 @(test)
+retained_identifier_fails_closed_for_unverified_package_scope :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "bool", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [2]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 4}},
+		{kind = .EOF, span = {1, 4, 4}, origin = 1},
+	}
+	nodes := [2]syntax.Node{
+		{kind = .File, span = {1, 0, 4}, tokens = {0, 2}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 0, 4}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	procedure, _ := artifact_scope(artifact, file, .Procedure)
+	block, _ := artifact_scope(artifact, procedure, .Block)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = block, node = 2, snapshot = snapshot,
+		scratch = context.allocator, unverified_package_scope = true,
+	}
+	report: Uncovered_Report
+	_, expression_error := check_retained_expression(input, &report)
+	testing.expect_value(t, expression_error, Error.Uncovered_Construct)
+	_, type_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, type_error, Error.Uncovered_Construct)
+	input.unverified_package_scope = false
+	value, verified_error := check_retained_expression(input, &report)
+	testing.expect_value(t, verified_error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Type)
+	input.unverified_package_scope = true
+	local_type, _ := retained_typed_basic(artifact, .Bool)
+	local, local_error := artifact_symbol(artifact, "bool", procedure, .Variable, local_type, false, {1, 0, 4})
+	if !testing.expect_value(t, local_error, Error.None) {return}
+	if !testing.expect_value(t, retained_register_lexical_operand(checker, local, .Variable), Error.None) {return}
+	local_lookup_error: Error
+	value, local_lookup_error = check_retained_expression(input, &report)
+	testing.expect_value(t, local_lookup_error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+	testing.expect_value(t, value.symbol, local)
+}
+
+@(test)
 retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "((T))", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}

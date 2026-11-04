@@ -310,7 +310,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if guard_error := retained_when_guard_lookup(guard_input, name, report); guard_error != .None {
 				return 0, guard_error
 			}
-			symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
+			symbol, lookup_error := retained_lookup_checked(guard_input, name)
 			if lookup_error != .None && lookup_error != .Unresolved {return 0, lookup_error}
 			if lookup_error == .None {
 				kind, kind_error := symbol_kind(data.artifact, symbol)

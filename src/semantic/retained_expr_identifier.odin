@@ -43,7 +43,7 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return {}, guard_error
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
+	symbol, lookup_error := retained_lookup_checked(input, name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if lookup_error != .None {return {}, lookup_error}
 	parameter, parameter_error := retained_generic_parameter_operand(data, symbol)
