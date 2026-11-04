@@ -77,7 +77,7 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 	defer if !complete && failure != .Diagnostic_Limit && sink != nil {sink^ = saved}
 	result: Retained_Foreign_Block_Attributes
 	seen := false
-	seen_prefix, seen_suffix := false, false
+	seen_prefix, seen_suffix, seen_tag := false, false, false
 	seen_require_results := false
 	seen_private := false
 	valid := true
@@ -225,12 +225,13 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				if entry_error != .None {return {}, false, .Invalid_Value}
 				continue
 			}
-			if spelling != "default_calling_convention" && spelling != "link_prefix" && spelling != "link_suffix" {
+			if spelling != "default_calling_convention" && spelling != "link_prefix" && spelling != "link_suffix" && spelling != "tag" {
 				return {}, false, retained_uncovered_node(input, report)
 			}
 			duplicate := seen
 			if spelling == "link_prefix" {duplicate = seen_prefix}
 			if spelling == "link_suffix" {duplicate = seen_suffix}
+			if spelling == "tag" {duplicate = seen_tag}
 			if duplicate {
 				if sink == nil {return {}, false, retained_uncovered_node(input, report)}
 				diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false)
@@ -240,6 +241,7 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				if spelling == "default_calling_convention" {seen = true}
 				if spelling == "link_prefix" {seen_prefix = true}
 				if spelling == "link_suffix" {seen_suffix = true}
+				if spelling == "tag" {seen_tag = true}
 				value := syntax.Node_ID(0)
 				if !single {
 					op, op_error := syntax.next_sibling(input.tree, name)
@@ -287,6 +289,8 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 							code = "SEM070", severity = .Error, primary = entry_node.span,
 							message = "Expected a string value for 'default_calling_convention'",
 						})
+					} else if spelling == "tag" {
+						_, diagnostic_error = retained_constant_tag_error(input, report, entry_node.span)
 					} else {
 						diagnostic_error = retained_feature_attribute_error(input, report, entry_node.span, "Expected a string value for '", spelling, "'")
 					}
@@ -305,7 +309,7 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 					} else {
 						result.default_convention = "odin" if convention == "" else convention
 					}
-				} else {
+				} else if spelling != "tag" {
 					trimmed, accepted, covered := retained_foreign_link_affix(written)
 					if !covered {return {}, false, retained_uncovered_node(input, report)}
 					if !accepted {

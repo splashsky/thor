@@ -369,7 +369,8 @@ member bindings, including for constant-expression visibility values.
 `link_prefix` and `link_suffix` are checker-scoped exact-string handles, zero
 when absent, containing the validated and trimmed inherited affixes. Their
 lifetimes end with the checker; their values are consumed by semantic checks.
-Unhandled character encodings fail closed rather than guessing link validity.
+The user `tag` is checked as a constant string. Unhandled character encodings
+fail closed rather than guessing link validity.
 Invalid values or duplicates record reference diagnostics and return
 `valid = false`;
 unhandled attributes, expressions, targets or absent diagnostic capacity fail

@@ -40,6 +40,11 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		{"@(link_suffix=\"1wrong\")", "", "Invalid link suffix: '1wrong'", false, false, .None},
 		{"@(link_prefix=\"x\", link_prefix=\"y\")", "", "Previous declaration of 'link_prefix'", false, false, .None},
 		{"@(link_prefix=\"雪\")", "", "", false, false, .Uncovered_Construct},
+		{"@(tag=(\"a\" + \"b\"))", "", "", true, false, .None},
+		{"@(tag)", "", "Expected a string value for 'tag'", false, false, .None},
+		{"@(tag=1)", "", "Expected a string value for 'tag'", false, false, .None},
+		{"@(tag=\"x\", tag=\"y\")", "", "Previous declaration of 'tag'", false, false, .None},
+		{"@(default_calling_convention=123, tag=missing)", "", "", false, false, .Uncovered_Construct},
 	}) {
 		buffer := make([]u8, len("package p\n") + len(example.attributes) + len(" foreign {}\n"), context.allocator)
 		defer delete(buffer, context.allocator)
@@ -111,6 +116,8 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 					if example.attributes == "@(link_prefix=123)" || example.attributes == "@(link_prefix=\"1wrong\")" ||
 					   example.attributes == "@(link_prefix=\"x\", link_prefix=\"y\")" {name = "link_prefix"}
 					if example.attributes == "@(link_suffix=\"1wrong\")" {name = "link_suffix"}
+					if example.attributes == "@(tag)" || example.attributes == "@(tag=1)" ||
+					   example.attributes == "@(tag=\"x\", tag=\"y\")" {name = "tag"}
 					testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
 						text[int(span.start):int(span.start) + len(name)] == name)
 				}
