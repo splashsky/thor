@@ -1789,7 +1789,7 @@ graph_retained_census_composes_selected_policy :: proc(t: ^testing.T) {
 	bits: [vet_end + 15]u8
 	for &value in bits {value = '0'}
 	bits[vet_end + 8], bits[vet_end + 13] = '1', '1'
-	policy_flags: [5]semantic.Retained_Universe_Flag_Value
+	policy_flags: [7]semantic.Retained_Universe_Flag_Value
 	_, _, policy, ok := graph_retained_options(string(bits[:]), &policy_flags)
 	if !testing.expect(t, ok) {return}
 	flags: [10]semantic.Retained_Universe_Flag_Value
@@ -1843,7 +1843,7 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 }
 
 @(private="package", require_results)
-graph_retained_options :: proc(encoded: string, flags: ^[5]semantic.Retained_Universe_Flag_Value) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, semantic.Retained_Universe_Metadata, bool) {
+graph_retained_options :: proc(encoded: string, flags: ^[7]semantic.Retained_Universe_Flag_Value) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, semantic.Retained_Universe_Metadata, bool) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
 	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 && len(encoded) != vet_end + 15 {
 		return {}, .Unknown, {}, false
@@ -1885,7 +1885,11 @@ graph_retained_options :: proc(encoded: string, flags: ^[5]semantic.Retained_Uni
 		for flag, index in flag_names {
 			flags[index] = {flag, policy[index] == '1'}
 		}
+		flags[5], flags[6] = {.Test, false}, {.No_CRT, false}
 		metadata.flags = flags[:]
+		metadata.bedrock_known = true
+		metadata.build_mode = .Executable
+		metadata.sanitizer_known = true
 		metadata.nil_allocator_known, metadata.panic_allocator_known = true, true
 		metadata.nil_allocator, metadata.panic_allocator = policy[5] == '1', policy[6] == '1'
 	}
@@ -1985,14 +1989,15 @@ graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
 	bits[4 + int(semantic.Vet_Flag.Unused_Imports)] = '1'
 	bits[vet_end], bits[vet_end + 2] = '1', '1'
 	bits[vet_end + 6] = '1'
-	flags: [5]semantic.Retained_Universe_Flag_Value
+	flags: [7]semantic.Retained_Universe_Flag_Value
 	options, location, metadata, ok := graph_retained_options(string(bits[:]), &flags)
 	testing.expect(t, ok && options.no_entry_point && options.warnings_as_errors)
 	testing.expect(t, .Style in options.vet && .Unused_Imports in options.vet)
 	testing.expect(t, .Unused_Variables not_in options.vet && .Cast not_in options.vet)
 	testing.expect(t, options.no_rtti && options.integer_division_by_zero == .Zero)
 	testing.expect_value(t, location, semantic.Retained_Source_Location_Policy.Filename)
-	testing.expect(t, len(metadata.flags) == 0 && !metadata.nil_allocator_known)
+	testing.expect(t, len(metadata.flags) == 0 && !metadata.nil_allocator_known &&
+	                  !metadata.bedrock_known && metadata.build_mode == .Unknown && !metadata.sanitizer_known)
 	bits[vet_end + 1] = '1'
 	_, _, _, duplicate := graph_retained_options(string(bits[:]), &flags)
 	testing.expect(t, !duplicate)
@@ -2006,13 +2011,18 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 	bits: [vet_end + 15]u8
 	for &value in bits {value = '0'}
 	bits[vet_end + 8], bits[vet_end + 10], bits[vet_end + 12], bits[vet_end + 13] = '1', '1', '1', '1'
-	flags: [5]semantic.Retained_Universe_Flag_Value
+	flags: [7]semantic.Retained_Universe_Flag_Value
 	_, _, metadata, ok := graph_retained_options(string(bits[:]), &flags)
-	if !testing.expect(t, ok && len(metadata.flags) == 5) {return}
+	if !testing.expect(t, ok && len(metadata.flags) == 7) {return}
 	testing.expect(t, metadata.flags[0].flag == .Debug && metadata.flags[0].value)
 	testing.expect(t, metadata.flags[1].flag == .Disable_Assert && !metadata.flags[1].value)
 	testing.expect(t, metadata.flags[2].flag == .No_Bounds_Check && metadata.flags[2].value)
 	testing.expect(t, metadata.flags[4].flag == .Foreign_Error_Procedures && metadata.flags[4].value)
+	testing.expect(t, metadata.flags[5].flag == .Test && !metadata.flags[5].value)
+	testing.expect(t, metadata.flags[6].flag == .No_CRT && !metadata.flags[6].value)
+	testing.expect(t, metadata.bedrock_known && !metadata.bedrock)
+	testing.expect_value(t, metadata.build_mode, semantic.Retained_Build_Mode.Executable)
+	testing.expect(t, metadata.sanitizer_known && metadata.sanitizer_mask == 0)
 	testing.expect(t, metadata.nil_allocator_known && metadata.nil_allocator && metadata.panic_allocator_known && !metadata.panic_allocator)
 	bits[vet_end + 14] = '1'
 	_, _, _, valid := graph_retained_options(string(bits[:]), &flags)
@@ -2060,7 +2070,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		location := semantic.Retained_Source_Location_Policy.Unknown
 		metadata: semantic.Retained_Universe_Metadata
 		panic_policy := semantic.Retained_Panic_Policy.Unknown
-		policy_flags: [5]semantic.Retained_Universe_Flag_Value
+		policy_flags: [7]semantic.Retained_Universe_Flag_Value
 		if option_error == .None {
 			options, selected_location, selected_metadata, options_ok := graph_retained_options(string(option_storage[:option_size]), &policy_flags)
 			if !testing.expect(t, options_ok) {return}
