@@ -28,8 +28,14 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		return true, .None
 	case .Float, .String, .CString:
 		return !simple, .None
-	case .Any, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array, .Map, .Tuple:
+	case .Any, .Slice, .Dynamic_Array, .Fixed_Dynamic_Array, .Map:
 		return false, .None
+	case .Tuple:
+		if !simple {return false, .None}
+		elements, valid := retained_tuple_range(data, base)
+		if !valid {return false, .Uncovered_Construct}
+		if len(elements) != 1 {return false, .None}
+		return retained_type_comparable_proven(artifact, elements[0].type, true, depth + 1)
 	case .Enum, .Array, .Enumerated_Array, .Matrix:
 		return retained_type_comparable_proven(artifact, info.elem_a, simple, depth + 1)
 	case .Bit_Field:

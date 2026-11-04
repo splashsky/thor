@@ -43,6 +43,14 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 	_ = retained_union_add(artifact, fields, integer, {})
 	_ = retained_union_add(artifact, fields, slice, {})
 	mixed_union, _ := retained_union_type(artifact, fields)
+	single_int, _ := artifact_tuple(artifact, []Tuple_Element{{integer, ""}})
+	single_float, _ := artifact_tuple(artifact, []Tuple_Element{{floating, ""}})
+	double_int, _ := artifact_tuple(artifact, []Tuple_Element{{integer, ""}, {integer, ""}})
+	empty, _ := artifact_tuple(artifact, nil)
+	raw_single_int, _ := retained_compare_test_struct(artifact, single_int, true, false)
+	raw_single_float, _ := retained_compare_test_struct(artifact, single_float, true, false)
+	raw_double_int, _ := retained_compare_test_struct(artifact, double_int, true, false)
+	raw_empty, _ := retained_compare_test_struct(artifact, empty, true, false)
 	for example in ([?]struct {type: Type_ID, comparable: bool}{
 		{integer, true}, {floating, true}, {string_type, true}, {any, false},
 		{pointer, true}, {slice, false}, {floats, true}, {plain, true},
@@ -50,6 +58,8 @@ retained_type_comparability_records_and_raw_unions :: proc(t: ^testing.T) {
 		{soa, false}, {soa_pointer, true}, {raw_soa, true},
 		{raw_int, true}, {raw_float, false}, {raw_simple, true}, {raw_string, false},
 		{struct_slice, false}, {mixed_union, false},
+		{single_int, false}, {raw_single_int, true}, {raw_single_float, false},
+		{raw_double_int, false}, {raw_empty, false},
 	}) {
 		comparable, error := retained_type_comparable(artifact, example.type)
 		testing.expect_value(t, error, Error.None)

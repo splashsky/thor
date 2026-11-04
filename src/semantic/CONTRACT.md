@@ -1358,7 +1358,9 @@ The package-private `retained_type_comparable(artifact, type)` answers the
 reference type-comparability predicate for proven typed basics, pointers,
 procedures, arrays, matrices, bit sets, bit fields, retained records and unions. Raw unions require
 simple-comparable fields unless validated `#simple` metadata supplies that
-property. SOA records are not generally comparable, but SOA pointers are.
+property. A singleton tuple has its element's simple-comparability; other tuple
+arities are not simple-comparable. SOA records are not generally comparable,
+but SOA pointers are.
 Slices, dynamic arrays, maps, fixed-capacity dynamic arrays, tuples,
 and `any` are not generally comparable. Operand-specific rules, including
 nil comparisons, remain with the caller. Incomplete, polymorphic, unsupported,
