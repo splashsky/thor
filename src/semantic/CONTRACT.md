@@ -2611,6 +2611,17 @@ reference's non-reflexive comparison behavior. If creating its type fails, a dec
 may remain owned by the checker until destruction. Undefined literals report
 an uncovered construct through expression dispatch.
 
+The package-private `retained_expression_diagnostic_text` renders identifier,
+literal, parenthesized, dot-selector and positional-call expression trees in
+reference diagnostic form, normalizing call separators and trivia. It borrows
+the live tree, matching snapshot and caller-owned output buffer for the call;
+it allocates and retains nothing. Text can exceed the source span. Unsupported
+forms and expression/list traversal depths of 64 or more return `Invalid_Kind`,
+malformed handles or shapes return `Invalid_Value`, and insufficient output
+returns `Too_Small`.
+On failure the buffer may contain a partial prefix. This renderer does not check
+or resolve the expression; callers must separately establish its semantic facts.
+
 The implicit `context` operand uses the caller's explicit availability and
 enclosing procedure signature; unknown availability fails closed. Outside a
 procedure it records the reference error and returns an invalid operand. In a

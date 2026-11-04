@@ -438,6 +438,15 @@
       "diagnostic_contains": "multiple default clauses"
     },
     {
+      "id": "m3expr_tuple_call_spelling",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_tuple_call_spelling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'p.f(1, g())' of type 'bool' to 'string' in return statement"
+    },
+    {
       "id": "m3expr_import_private_member",
       "category": "expression_rejection",
       "path": "cases/m3expr_import_private_member",
