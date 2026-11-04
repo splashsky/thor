@@ -40,6 +40,8 @@ Check_Options :: struct {
 	no_entry_point: bool,
 	no_rtti: bool,
 	bedrock: bool,
+	disable_non_constant_globals: bool,
+	disable_init_fini: bool,
 	definitions: []Definition,
 	custom_attributes: []string,
 	custom_attributes_present: bool,

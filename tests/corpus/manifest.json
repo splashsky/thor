@@ -4658,6 +4658,24 @@
       "diagnostic_contains": "Unknown library collection"
     },
     {
+      "id": "m3compose_disable_init",
+      "category": "checker_declarations",
+      "path": "cases/m3compose_disable_init",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-disable-init-fini"],
+      "diagnostic_contains": "@(init) and @(fini) have been disabled"
+    },
+    {
+      "id": "m3compose_bedrock_fini",
+      "category": "checker_declarations",
+      "path": "cases/m3compose_disable_fini",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-bedrock"],
+      "diagnostic_contains": "@(init) and @(fini) have been disabled"
+    },
+    {
       "id": "m3_typeid_private_package",
       "category": "type_checking",
       "path": "cases/m3_typeid_private_package",

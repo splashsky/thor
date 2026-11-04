@@ -6,6 +6,9 @@
 strict-style and warning-promotion booleans, entry-point and RTTI policies, named
 definitions, custom attribute names, and integer-division-by-zero policy.
 `bedrock` is the effective selected build mode; false selects normal mode.
+`disable_non_constant_globals` and `disable_init_fini` are the effective
+independent policies, including any implication of bedrock. They are borrowed
+by value and do not themselves establish initializer or attribute checking.
 `custom_attributes_present` records the flag even if its list contains no
 names; `vet_packages_present` similarly records package filtering. `Definition.value`
 is the nonempty raw flag value, interpreted by the checker;

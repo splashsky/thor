@@ -1885,7 +1885,7 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 @(private="package", require_results)
 graph_retained_options :: proc(encoded: string, flags: ^[7]semantic.Retained_Universe_Flag_Value) -> (semantic.Check_Options, semantic.Retained_Source_Location_Policy, semantic.Retained_Universe_Metadata, bool) {
 	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
-	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 && len(encoded) != vet_end + 15 {
+	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 && len(encoded) != vet_end + 8 && len(encoded) != vet_end + 15 && len(encoded) != vet_end + 18 {
 		return {}, .Unknown, {}, false
 	}
 	for value in encoded {
@@ -1918,8 +1918,8 @@ graph_retained_options :: proc(encoded: string, flags: ^[7]semantic.Retained_Uni
 		}
 	}
 	metadata: semantic.Retained_Universe_Metadata
-	if len(encoded) == vet_end + 15 {
-		policy := encoded[vet_end + 8:]
+	if len(encoded) >= vet_end + 15 {
+		policy := encoded[vet_end + 8:vet_end + 15]
 		if flags == nil || policy[5] == '1' && policy[6] == '1' {return {}, .Unknown, {}, false}
 		flag_names := [?]semantic.Retained_Universe_Flag{.Debug, .Disable_Assert, .No_Bounds_Check, .No_Type_Assert, .Foreign_Error_Procedures}
 		for flag, index in flag_names {
@@ -1932,6 +1932,16 @@ graph_retained_options :: proc(encoded: string, flags: ^[7]semantic.Retained_Uni
 		metadata.sanitizer_known = true
 		metadata.nil_allocator_known, metadata.panic_allocator_known = true, true
 		metadata.nil_allocator, metadata.panic_allocator = policy[5] == '1', policy[6] == '1'
+	}
+	if len(encoded) == vet_end + 18 {
+		options.bedrock = encoded[vet_end + 15] == '1'
+		options.disable_non_constant_globals = options.bedrock || encoded[vet_end + 16] == '1'
+		options.disable_init_fini = options.bedrock || encoded[vet_end + 17] == '1'
+		if options.bedrock {
+			options.no_rtti = true
+			metadata.bedrock = true
+			metadata.nil_allocator = true
+		}
 	}
 	return options, location, metadata, true
 }
@@ -2067,6 +2077,26 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 	bits[vet_end + 14] = '1'
 	_, _, _, valid := graph_retained_options(string(bits[:]), &flags)
 	testing.expect(t, !valid)
+}
+
+@(test)
+graph_retained_options_forward_bedrock_and_independent_policies :: proc(t: ^testing.T) {
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	bits: [vet_end + 18]u8
+	for &value in bits {value = '0'}
+	bits[vet_end + 14] = '1'
+	bits[vet_end + 15] = '1'
+	flags: [7]semantic.Retained_Universe_Flag_Value
+	options, _, metadata, ok := graph_retained_options(string(bits[:]), &flags)
+	testing.expect(t, ok && options.bedrock && options.no_rtti &&
+	                  options.disable_init_fini && options.disable_non_constant_globals)
+	testing.expect(t, metadata.bedrock_known && metadata.bedrock && metadata.nil_allocator &&
+	                  metadata.panic_allocator)
+	bits[vet_end + 15] = '0'
+	bits[vet_end + 17] = '1'
+	options, _, metadata, ok = graph_retained_options(string(bits[:]), &flags)
+	testing.expect(t, ok && !options.bedrock && !options.no_rtti && options.disable_init_fini &&
+	                  !options.disable_non_constant_globals && !metadata.bedrock && !metadata.nil_allocator)
 }
 
 @(private="package", require_results)

@@ -199,7 +199,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
             continue
         if thread_warning_proven and word.startswith("-thread-count:"):
             continue
-        if word == "-no-rtti":
+        if word in ("-no-rtti", "-bedrock", "-disable-non-constant-globals", "-disable-init-fini"):
             enabled.add(word)
             continue
         if word in UNIVERSE_POLICY_FLAGS:
@@ -294,15 +294,17 @@ def checking_options(flags: list[str], target_os: str | None = None,
             unsupported.append(unused_procedures_flag)
     selected = selected_target(flags, target_os, target_arch)
     selected_os = RETAINED_TARGETS[selected][0] if selected else target_os
-    if "-no-rtti" in enabled and selected_os and selected_os != "freestanding":
+    if "-no-rtti" in enabled and "-bedrock" not in enabled and selected_os and selected_os != "freestanding":
         enabled.remove("-no-rtti")
         unsupported.append("-no-rtti")
     bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
-    bits += "1" if "-no-rtti" in enabled else "0"
+    bits += "1" if "-no-rtti" in enabled or "-bedrock" in enabled else "0"
     bits += "".join("1" if mode == division else "0" for mode in DIVISION_MODES)
     bits += "".join("1" if mode == location else "0" for mode in LOCATION_MODES)
     bits += "".join("1" if flag in enabled else "0" for flag in UNIVERSE_POLICY_FLAGS)
+    bits += "".join("1" if flag in enabled else "0" for flag in
+                    ("-bedrock", "-disable-non-constant-globals", "-disable-init-fini"))
     return bits, limit, bytes(string_options), unsupported
 
 

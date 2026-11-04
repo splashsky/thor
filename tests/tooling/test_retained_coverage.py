@@ -179,7 +179,7 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(unsupported, [])
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-thread-count:0", "-bedrock"], thread_warning_proven=True)
-        self.assertEqual(unsupported, ["-bedrock"])
+        self.assertEqual(unsupported, [])
         _, _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
         bits, _, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
@@ -210,7 +210,7 @@ class RetainedCoverageTests(unittest.TestCase):
         bits, _, _, unsupported = retained_coverage.checking_options(
             ["-no-rtti", "-target:freestanding_amd64_win64", "-default-to-nil-allocator"],
             "windows", "amd64")
-        self.assertEqual((bits[17], bits[-2:], unsupported), ("1", "10", []))
+        self.assertEqual((bits[17], bits[-5:-3], unsupported), ("1", "10", []))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-target:linux_arm64", "-no-rtti"], "windows", "amd64")
         self.assertEqual(unsupported, ["-no-rtti"])
@@ -221,7 +221,7 @@ class RetainedCoverageTests(unittest.TestCase):
         def capture_environment(args, *, cwd, env, timeout, memory):
             self.assertEqual((env["THOR_M3_TARGET"], env["THOR_M3_OS"], env["THOR_M3_ARCH"]),
                              ("freestanding_amd64_win64", "freestanding", "amd64"))
-            self.assertEqual((env["THOR_M3_OPTIONS"][17], env["THOR_M3_OPTIONS"][-2:]), ("1", "10"))
+            self.assertEqual((env["THOR_M3_OPTIONS"][17], env["THOR_M3_OPTIONS"][-5:-3]), ("1", "10"))
             raise subprocess.TimeoutExpired(args, timeout)
 
         with patch.object(retained_coverage, "measured_probe", side_effect=capture_environment):
@@ -236,12 +236,22 @@ class RetainedCoverageTests(unittest.TestCase):
         flags = ["-debug", "--disable-assert", "-no-bounds-check", "-no-type-assert",
                  "-foreign-error-procedures", "-default-to-nil-allocator"]
         bits, _, _, unsupported = retained_coverage.checking_options(flags)
-        self.assertEqual((bits[-7:], unsupported), ("1111110", []))
+        self.assertEqual((bits[-10:-3], unsupported), ("1111110", []))
         bits, _, _, unsupported = retained_coverage.checking_options(["-default-to-panic-allocator"])
-        self.assertEqual((bits[-7:], unsupported), ("0000001", []))
+        self.assertEqual((bits[-10:-3], unsupported), ("0000001", []))
         _, _, _, unsupported = retained_coverage.checking_options(
             ["-default-to-nil-allocator", "-default-to-panic-allocator", "--debug", "-debug"])
         self.assertEqual(unsupported, ["-default-to-panic-allocator", "-debug"])
+
+    def test_bedrock_and_independent_check_policies_are_forwarded(self):
+        bits, _, _, unsupported = retained_coverage.checking_options(
+            ["-bedrock", "-no-rtti", "-disable-init-fini"], "windows", "amd64")
+        self.assertEqual(unsupported, [])
+        self.assertEqual(bits[4 + len(retained_coverage.VET_FLAGS)], "1")
+        self.assertEqual(bits[-3:], "101")
+        bits, _, _, unsupported = retained_coverage.checking_options(
+            ["-disable-non-constant-globals"], "windows", "amd64")
+        self.assertEqual((bits[-3:], unsupported), ("010", []))
 
     def test_target_features_require_build_mode_and_one_flag(self):
         flags = ["-target-features:-SSE2,+AVX"]
