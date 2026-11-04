@@ -167,6 +167,9 @@ development probe borrows the decoded names and values from that file's owned bu
 loading and checking the graph, and releases it after use. Unsupported flag
 spellings and duplicate definitions remain uncovered; malformed or unreadable
 option files fail as tool errors.
+Existing custom collection directories under the repository are resolved from
+the case working directory and passed to graph construction; missing,
+duplicate, conflicting or unvalidated collection requests remain uncovered.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding

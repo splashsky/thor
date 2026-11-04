@@ -78,6 +78,18 @@ class RetainedCoverageTests(unittest.TestCase):
             ["-vet-unused-procedures", "-vet-packages:1bad"])
         self.assertCountEqual(unsupported, ["-vet-unused-procedures", "-vet-packages:1bad"])
 
+    def test_collection_paths_resolve_from_the_case_directory(self):
+        source = retained_coverage.ROOT / "tests" / "corpus" / "cases" / "m1_custom_collection"
+        flag = "-collection:mine=./local"
+        _, _, data, unsupported = retained_coverage.checking_options([flag], source=source)
+        expected = f"-collection:mine={(source / 'local').resolve()}".encode("utf-8")
+        self.assertEqual((data, unsupported), (b"C" + struct.pack("<I", len(expected)) + expected, []))
+        flags = [flag, "-collection:mine=./local", "-collection:_=./local",
+                 "-collection:missing=./does-not-exist", "-collection:base=./local",
+                 "-collection:bad=\x00"]
+        _, _, _, unsupported = retained_coverage.checking_options(flags, source=source)
+        self.assertEqual(unsupported, flags[1:])
+
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])

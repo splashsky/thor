@@ -1576,7 +1576,7 @@ graph_retained_option_string :: proc(data: []u8, offset: ^int) -> (string, bool)
 }
 
 @(private="package", require_results)
-graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semantic.Definition, attributes, vet_packages: ^[dynamic]string) -> bool {
+graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semantic.Definition, attributes, vet_packages, collections: ^[dynamic]string) -> bool {
 	offset := 0
 	for offset < len(data) {
 		kind := data[offset]
@@ -1595,6 +1595,14 @@ graph_retained_string_options :: proc(data: []u8, definitions: ^[dynamic]semanti
 			if append(attributes, name) != 1 {return false}
 		case 'V':
 			if append(vet_packages, name) != 1 {return false}
+		case 'C':
+			prefix := "-collection:"
+			if len(name) <= len(prefix) || name[:len(prefix)] != prefix {return false}
+			equal := len(prefix)
+			for equal < len(name) && name[equal] != '=' {equal += 1}
+			if equal == len(prefix) || equal >= len(name) - 1 ||
+			   !graph_import_implicit_name_supported(name[len(prefix):equal]) {return false}
+			if append(collections, name) != 1 {return false}
 		case:
 			return false
 		}
@@ -1618,20 +1626,24 @@ graph_retained_read_options :: proc(files: platform.File_System, path: string, a
 
 @(test)
 graph_retained_string_options_preserve_values :: proc(t: ^testing.T) {
-	data := []u8{'D', 1, 0, 0, 0, 'X', 3, 0, 0, 0, 'a', '=', 'b', 'A', 1, 0, 0, 0, 'Y', 'V', 1, 0, 0, 0, 'p'}
+	data := []u8{'D', 1, 0, 0, 0, 'X', 3, 0, 0, 0, 'a', '=', 'b', 'A', 1, 0, 0, 0, 'Y', 'V', 1, 0, 0, 0, 'p',
+	             'C', 15, 0, 0, 0, '-', 'c', 'o', 'l', 'l', 'e', 'c', 't', 'i', 'o', 'n', ':', 'c', '=', '.'}
 	definitions: [dynamic]semantic.Definition
 	attributes: [dynamic]string
 	vet_packages: [dynamic]string
+	collections: [dynamic]string
 	defer delete(definitions)
 	defer delete(attributes)
 	defer delete(vet_packages)
-	if !testing.expect(t, graph_retained_string_options(data, &definitions, &attributes, &vet_packages)) {return}
+	defer delete(collections)
+	if !testing.expect(t, graph_retained_string_options(data, &definitions, &attributes, &vet_packages, &collections)) {return}
 	testing.expect_value(t, definitions[0].name, "X")
 	testing.expect_value(t, definitions[0].value, "a=b")
 	testing.expect_value(t, attributes[0], "Y")
 	testing.expect_value(t, vet_packages[0], "p")
+	testing.expect_value(t, collections[0], "-collection:c=.")
 	bad := []u8{'A', 2, 0, 0, 0, 'X'}
-	testing.expect(t, !graph_retained_string_options(bad, &definitions, &attributes, &vet_packages))
+	testing.expect(t, !graph_retained_string_options(bad, &definitions, &attributes, &vet_packages, &collections))
 }
 
 @(test)
@@ -1680,11 +1692,13 @@ when #config(THOR_M3_COVERAGE, false) {
 		definitions: [dynamic]semantic.Definition
 		attributes: [dynamic]string
 		vet_packages: [dynamic]string
+		collections: [dynamic]string
 		string_data: []u8
 		defer {
 			delete(definitions)
 			delete(attributes)
 			delete(vet_packages)
+			delete(collections)
 			if string_data != nil {delete(string_data)}
 		}
 		graph := graph_create(platform.default_file_system(), context.allocator)
@@ -1705,7 +1719,7 @@ when #config(THOR_M3_COVERAGE, false) {
 			string_data, string_count, read_ok = graph_retained_read_options(
 				platform.default_file_system(), string(string_storage[:string_size]), context.allocator,
 			)
-			if !testing.expect(t, read_ok && graph_retained_string_options(string_data[:string_count], &definitions, &attributes, &vet_packages)) {return}
+			if !testing.expect(t, read_ok && graph_retained_string_options(string_data[:string_count], &definitions, &attributes, &vet_packages, &collections)) {return}
 			graph.options.definitions = definitions[:]
 			graph.options.custom_attributes = attributes[:]
 			graph.options.custom_attributes_present = len(attributes) > 0
@@ -1725,7 +1739,7 @@ when #config(THOR_M3_COVERAGE, false) {
 			budget.limit = limit
 		}
 		graph.budget = &budget
-		graph_prepare(&graph, platform.Environment{graph_test_environment}, string(root_storage[:root_size]), string(input_storage[:input_size]), nil)
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, string(root_storage[:root_size]), string(input_storage[:input_size]), collections[:])
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}
 		if output_error == .None && output_size > 0 {
 			output := string(output_storage[:output_size])

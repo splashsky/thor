@@ -53,7 +53,7 @@ def positive_error_limit(value: str) -> int | None:
 
 
 def checking_options(flags: list[str], target_os: str | None = None,
-                     target_arch: str | None = None) -> tuple[str, str, bytes, list[str]]:
+                     target_arch: str | None = None, source: Path | None = None) -> tuple[str, str, bytes, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
@@ -64,6 +64,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     location = None
     target_seen = False
     definitions = set()
+    collection_names = {"base", "core", "vendor", "shared"}
     string_options = bytearray()
     vet_packages_seen = False
     unused_procedures_flag = None
@@ -104,6 +105,20 @@ def checking_options(flags: list[str], target_os: str | None = None,
                     string_options += (b"D" + struct.pack("<I", len(name_bytes)) + name_bytes +
                                        struct.pack("<I", len(value_bytes)) + value_bytes)
                     continue
+        if word.startswith("-collection:") and source is not None:
+            name, equal, path = word[len("-collection:"):].partition("=")
+            if (equal and path and "\x00" not in path and name != "_" and name not in collection_names and
+                    re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name)):
+                try:
+                    resolved = (source / path).resolve()
+                    if resolved.is_relative_to(ROOT) and resolved.is_dir():
+                        encoded = f"-collection:{name}={resolved}".encode("utf-8")
+                        if len(encoded) <= 2**32 - 1:
+                            collection_names.add(name)
+                            string_options += b"C" + struct.pack("<I", len(encoded)) + encoded
+                            continue
+                except (OSError, ValueError):
+                    pass
         if word.startswith("-custom-attribute:"):
             value = word[len("-custom-attribute:"):]
             if len(value) > 1 and value[0] == '"' and value[-1] == '"':
@@ -222,11 +237,11 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
     record = {"id": case["id"]}
-    bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch)
+    source = ROOT / "tests" / "corpus" / case["path"]
+    bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch, source)
     if unsupported:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
                 "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
-    source = ROOT / "tests" / "corpus" / case["path"]
     library = source / case["library_root"] if "library_root" in case else root
     binary = output / "records" / f"{case['id']}.bin"
     binary.unlink(missing_ok=True)
