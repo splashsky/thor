@@ -352,42 +352,6 @@
       "flags": ["-thread-count:1"]
     },
     {
-      "id": "m3_record_constraint_mismatch",
-      "category": "type_rejection",
-      "path": "cases/m3_record_constraint_mismatch",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": ["-thread-count:1", "-json-errors"],
-      "diagnostic_contains": "does not satisfy the polymorphic constraint"
-    },
-    {
-      "id": "m3_record_constraint_mismatch_wrapped",
-      "category": "type_rejection",
-      "path": "cases/m3_record_constraint_mismatch_wrapped",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": ["-thread-count:1", "-json-errors"],
-      "diagnostic_contains": "does not satisfy the polymorphic constraint"
-    },
-    {
-      "id": "m3_record_pattern_mismatch",
-      "category": "type_rejection",
-      "path": "cases/m3_record_pattern_mismatch",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": ["-thread-count:1", "-json-errors"],
-      "diagnostic_contains": "Cannot determine polymorphic type from parameter"
-    },
-    {
-      "id": "m3_record_pattern_mismatch_wrapped",
-      "category": "type_rejection",
-      "path": "cases/m3_record_pattern_mismatch_wrapped",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": ["-thread-count:1", "-json-errors"],
-      "diagnostic_contains": "Cannot determine polymorphic type from parameter"
-    },
-    {
       "id": "m3_record_scalar_value_deduction",
       "category": "type_acceptance",
       "path": "cases/m3_record_scalar_value_deduction",

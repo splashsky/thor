@@ -381,16 +381,6 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 							return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 						}
 					}
-					if forced_owner == 0 && !named && parameter_count == 0 && argument_count == 1 &&
-					   next_part == 0 && next_argument == 0 && count == 0 {
-						handled, mismatch_error := retained_generic_mismatch(input, definition, info.type_node, actual, actual_argument, first_argument, owner, node.span, report)
-						if mismatch_error != .None {return {}, true, mismatch_error}
-						if handled {
-							call_node, call_node_error := syntax.node(input.tree, input.node)
-							if call_node_error != .None {return {}, true, .Invalid_Value}
-							return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
-						}
-					}
 					return {}, true, .Uncovered_Construct
 				}
 			}

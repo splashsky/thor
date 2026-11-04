@@ -94,10 +94,6 @@ the call. Semantic text uses the standard message presentation above except
 arity, and procedure-group membership findings use
 reference text presentation. `SEM_SINGLE_ENUM_SWITCH` renders its location and
 message only, without an excerpt or severity prefix, in either semantic mode.
-`SEM_GENERIC_MISMATCH` uses reference presentation in either semantic mode;
-its optional help is a reference caret annotation, displayed after the caret
-in reference text and omitted from reference JSON. Generic text renders it as
-help. The producer owns it under the same rules as other help text.
 `SEM_NAMED_ASSIGNMENT` uses reference presentation in either semantic mode,
 including any assignment suggestion in its notes.
 `SEM_SCALAR_CAST` likewise uses reference presentation for incompatible scalar

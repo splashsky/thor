@@ -5795,11 +5795,7 @@ arguments; ordinary variadic call checking validates each actual argument.
 For a positional two-parameter generic call, when the first parameter supplies
 a value-bound array length and the second is a mismatched `[N]$T` array, the
 checker reports the reference's polymorphic-deduction error at the argument.
-For a single positional argument with no prior bindings, a failed deduction
-also reports the reference's constrained or unconstrained mismatch when both
-type spellings can be rendered. The constrained finding retains its caret
-annotation as diagnostic help for reference-text rendering. Other mismatch
-shapes remain uncovered.
+Other mismatch shapes remain uncovered.
 Procedure groups can contain narrowly proven templates with independent
 unconstrained type parameters and otherwise scalar parameters. Each candidate is deduced and
 scored in an isolated checker and artifact; an unconstrained template receives
