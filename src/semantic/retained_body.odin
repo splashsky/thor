@@ -13,18 +13,24 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	signature: Type_ID
 	body: syntax.Node_ID
 	polymorphic_scope := Scope_ID(0)
-	if len(input.polymorphic_bindings) == 0 {
+	has_using, using_error := retained_body_has_parameter_using(checked, report)
+	if using_error != .None {return using_error}
+	if len(input.polymorphic_bindings) == 0 && !has_using {
 		procedure, procedure_error := retained_prepare_procedure_handle(checked, report)
 		if procedure_error != .None {return procedure_error}
 		info, info_error := retained_procedure_info(data.artifact, procedure)
 		if info_error != .None {return info_error}
 		signature, body = info.signature, info.body
-	} else {
+	} else if len(input.polymorphic_bindings) != 0 {
 		scope_error: Error
 		polymorphic_scope, scope_error = retained_body_polymorphic_scope(checked, report)
 		if scope_error != .None {return scope_error}
 		signature, body, scope_error = retained_prepare_procedure_signature(checked, report, polymorphic_scope)
 		if scope_error != .None {return scope_error}
+	} else {
+		signature_error: Error
+		signature, body, signature_error = retained_prepare_procedure_signature(checked, report)
+		if signature_error != .None {return signature_error}
 	}
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
@@ -92,6 +98,9 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	if proof_error := retained_body_note_lexical_scope(nested, procedure_scope, body); proof_error != .None {
 		return proof_error
 	}
+	using_input := nested
+	using_input.node = input.node
+	if using_error := retained_body_bind_parameter_usings(using_input, report); using_error != .None {return using_error}
 	breaks, breaks_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
 	if breaks_error != nil {return .Allocation_Failed}
 	statements, statements_error := make([dynamic]Retained_Control_Flow_Statement, 0, 0, input.scratch)

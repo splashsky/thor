@@ -1350,7 +1350,7 @@ inheriting the use site's scope flags.
 Enabled statement `using` checks direct fields of proven lexical struct and
 pointer-to-struct carriers, retaining field and carrier dependencies and enforcing
 statement-order lookup. Collisions, promoted fields and unsupported operands
-fail closed; parameter-list `using`, aggregate local construction and
+fail closed; aggregate local construction and
 parameter-specific write diagnostics remain open. The two bound-struct fixtures
 passed the reference (`artifacts\corpus\20261104T101553Z-acf28796`), while the
 distinct production candidate failed both
@@ -1359,6 +1359,13 @@ Preselection fails closed for a `defer using` that can shadow a conditional
 name; a deferred block keeps its separate scope. The shadowing rejection passed
 the reference (`artifacts\corpus\20261104T102134Z-d035526b`) but not the
 distinct candidate (`artifacts\corpus\20261104T102146Z-3c76da3e`).
+Source-proven procedure `using` parameters now introduce direct struct fields
+into the procedure body, including pointer mutability and nested-block shadowing.
+Their signature has the same structural identity as an ordinary parameter; a
+previous nominal-type comparison incorrectly suggested otherwise. Collisions and
+immutable assignment diagnostics remain uncovered. Reference cases passed 2/2
+(`artifacts\corpus\20261104T103332Z-119bf191`); the distinct candidate failed
+2/2 (`artifacts\corpus\20261104T103400Z-e1fbae4f`).
 
 Body `when` precollects constants from selected branches before checking the
 sequence. Conditions can use ordinary block constants and constants selected by

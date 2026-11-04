@@ -6,6 +6,92 @@ import "../syntax"
 import "core:testing"
 
 @(test)
+retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
+	for example in ([?]struct {source: string, expected: semantic.Error}{
+		{"f :: proc(using s: $T) {_ = x}", .None},
+		{"f :: proc(using s: ^$T) {x = 1}", .None},
+		{"f :: proc(using s: $T) {{x := 1; _ = x}; _ = x}", .None},
+		{"f :: proc(using s: $T) {{using s; _ = x}; _ = x}", .None},
+		{"f :: proc(using s: $T) {x :: 1; _ = x}", .None},
+		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct},
+		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct},
+		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .Uncovered_Construct},
+		{"f :: proc(using s: $T, x: $T) {_ = x}", .Uncovered_Construct},
+		{"f :: proc(using s: ^$T) {}", .None},
+		{"f :: proc(using s: struct {}) {}", .None},
+	}) {
+		prefix, suffix := "#+feature using-stmt\npackage p\n", "\nrecord_provider :: proc(s: struct {x: int}) {}\nusing_provider :: proc(using s: struct {x: int}) {}\n"
+		storage := make([]u8, len(prefix) + len(example.source) + len(suffix))
+		defer delete(storage)
+		offset := copy(storage, prefix)
+		offset += copy(storage[offset:], example.source)
+		copy(storage[offset:], suffix)
+		bundle := check_text("input.odin", string(storage), context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		procedure := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Procedure_Expression {procedure = syntax.Node_ID(i + 1); break}
+		}
+		if !testing.expect(t, procedure != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		declarations: [3]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 3) {return}
+		for declaration in declarations {
+			if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
+		}
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
+		files[0].text_reader = {user_data = &bundle, decode = graph_decode_text_literal}
+		messages: [4]diagnostic.Message
+		notes: [4]string
+		buffer: [512]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = procedure, snapshot = bundle.snapshot,
+			retention_owner = declarations[0].symbol, declaration_files = files[:],
+			description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}
+		report: semantic.Uncovered_Report
+		signature, _, _, resolve_error := semantic.retained_prepare_entity_procedure(input, declarations[1].symbol, &report)
+		if !testing.expect_value(t, resolve_error, semantic.Error.None) {return}
+		using_signature, _, _, using_signature_error := semantic.retained_prepare_entity_procedure(input, declarations[2].symbol, &report)
+		if !testing.expect_value(t, using_signature_error, semantic.Error.None) {return}
+		equal, equal_error := semantic.types_equal(artifact, signature, using_signature)
+		if !testing.expect_value(t, equal_error, semantic.Error.None) || !testing.expect(t, equal) {return}
+		info, info_error := semantic.type_info(artifact, signature)
+		if !testing.expect_value(t, info_error, semantic.Error.None) {return}
+		parameter, lookup_error := semantic.lookup_name(artifact, info.params, "s")
+		if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+		record, type_error := semantic.symbol_type(artifact, parameter)
+		if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+		bindings := [?]semantic.Retained_Polymorphic_Binding{{name = "T", value = {mode = .Type, type = record}}}
+		if example.source != "f :: proc(using s: struct {}) {}" {input.polymorphic_bindings = bindings[:]}
+		got := semantic.retained_check_procedure_body(input, &report)
+		testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
+		                example.source, got, example.expected, report.first_kind, report.first)
+		testing.expect_value(t, sink.message_count, 0)
+	}
+}
+
+@(test)
 retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 	for example in ([?]struct {body: string, pointer: bool, expected: semantic.Error}{
 		{"using s; _ = x", false, .None},

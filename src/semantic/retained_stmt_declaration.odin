@@ -44,6 +44,9 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 		if scope_member(artifact, input.scope, name, false) != 0 {
 			return retained_uncovered_node(input, report)
 		}
+		using_field, using_error := retained_body_parameter_using_field(input, name)
+		if using_error != .None {return using_error}
+		if using_field != 0 {return retained_uncovered_node(input, report)}
 		for edge in artifact.usings {
 			if edge.scope == input.scope {return retained_uncovered_node(input, report)}
 		}

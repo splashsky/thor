@@ -66,6 +66,13 @@ retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Sco
 		proof_error: Error
 		proven, proof_error = retained_body_when_preparation_safe(input, node, 0)
 		if proof_error != .None {return proof_error}
+		if node == body.body {
+			artifact, artifact_error := artifact_data((^Retained_Checker_Data)(input.checker).artifact)
+			if artifact_error != .None {return artifact_error}
+			for field in body.using_fields {
+				if artifact.symbols[int(field.symbol) - 1].scope == body.procedure_scope {proven = false}
+			}
+		}
 	} else if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
 		bindings, proof_error := retained_body_lexical_items_proven(input, scope, node)
 		if proof_error != .None {return proof_error}
@@ -128,6 +135,10 @@ retained_body_signature_bindings_proven :: proc(data: ^Retained_Checker_Data, ar
 		if matches != 1 {return false}
 	}
 	actual := 0
+	for field in body.using_fields {
+		if field.symbol == 0 || u64(field.symbol) > u64(len(artifact.symbols)) {return false}
+		if artifact.symbols[int(field.symbol) - 1].scope == body.procedure_scope {expected += 1}
+	}
 	for symbol in artifact.symbols {
 		if symbol.scope == body.procedure_scope {actual += 1}
 	}
@@ -199,10 +210,20 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 		if binding.kind != .Variable || field.kind != .Variable || carrier.kind != .Variable ||
 		   binding.type != field.type || binding.span != field.span ||
 		   member_name(artifact, binding) != member_name(artifact, field) {return false, .None}
-		base, _, base_error := retained_field_base(artifact, carrier.type)
+		base, indirect, base_error := retained_field_base(artifact, carrier.type)
 		if base_error != .None {return false, base_error}
 		if artifact.types[int(base) - 1].kind != .Struct ||
 		   artifact.types[int(base) - 1].members != field.scope {return false, .None}
+		carrier_mode := Addressing_Mode.Invalid
+		binding_mode := Addressing_Mode.Invalid
+		for lexical in data.lexical_operands {
+			if lexical.symbol == promoted.carrier {carrier_mode = lexical.mode}
+			if lexical.symbol == promoted.symbol {binding_mode = lexical.mode}
+		}
+		if carrier_mode != .Value && carrier_mode != .Variable {return false, .None}
+		expected_mode := carrier_mode
+		if indirect {expected_mode = .Variable}
+		if binding_mode != expected_mode {return false, .None}
 	}
 	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
 	procedure := artifact.scopes[int(body.procedure_scope) - 1]

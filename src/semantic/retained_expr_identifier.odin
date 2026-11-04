@@ -14,7 +14,13 @@ retained_reference_dependency :: proc(input: Retained_Check_Input, symbol: Symbo
 		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 		for body != nil {
 			for field in body.using_fields {
-				if field.symbol == referenced {referenced = field.field; break}
+				if field.symbol == referenced {
+					if carrier_error := artifact_record_retention_dependency(data.artifact, {
+						owner = input.retention_owner, symbol = field.carrier, reason = .Reference, span = span,
+					}); carrier_error != .None {return carrier_error}
+					referenced = field.field
+					break
+				}
 			}
 			body = (^Retained_Lexical_Body_Data)(body.parent)
 		}

@@ -4836,7 +4836,8 @@ closed before a diagnostic can rely on a shadowed name. Named parameters and
 results are matched against uniquely registered procedure-scope bindings, with
 their type, source span and value or variable mode; missing, additional or
 changed bindings prevent the proof. Signature preparation must independently
-establish that no unrepresented parameter binding or `using` exists.
+establish that no unrepresented parameter binding or `using` exists; represented
+parameter-using fields are checked against their source carrier and field types.
 The proof is not package/universe completeness or an undeclared-name proof.
 The caller must not mutate source, scopes or bindings during the body call.
 Each lookup revalidates the live chain and signature bindings; it reuses the
@@ -5084,9 +5085,17 @@ statement order. Field bindings preserve the carrier's mutability, including
 pointer indirection, and retention dependencies point to the represented fields
 and carrier. Lexical evidence validates the source fields and carrier on lookup;
 bindings are artifact-owned but usable only with the enclosing call-scoped body
-evidence. Collisions, promoted
-struct fields, other operand kinds and other file tags fail closed. Procedure
-parameter-list `using` remains separate from this statement path.
+evidence. With the same feature policy, procedure literals may use a single named
+struct or pointer-to-struct parameter per `using` prefix. Its direct fields are
+installed before body checking using the real source parameter and checked type;
+their procedure-scope evidence respects capture boundaries. Parameter fields do
+not change structural procedure type identity. Root-body variable declarations
+and statement `using` collisions with these fields fail closed; nested scopes can
+shadow them, and direct body constants retain their own lookup behavior.
+Conditional preselection requiring name lookup fails closed in a body with these
+parameter fields. Collisions, promoted struct fields, invalid parameter types,
+other operand kinds, standalone procedure-type prefixes and other file tags fail
+closed.
 
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general
