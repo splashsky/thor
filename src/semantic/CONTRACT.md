@@ -2374,7 +2374,9 @@ the written callee. It checks ordered values in source order. Constant results
 choose the lower bound when the value is below it, otherwise the upper bound
 when above it, otherwise the original value, preserving the selected type and
 exact handle. Runtime numeric and string conversion follows the same covered
-rules as `min` and `max`; unrepresented domains and conversion errors fail closed.
+rules as `min` and `max`. Runtime mismatches among represented basic typed
+arguments report all three types at the call; untyped mismatches, unrepresented
+domains and conversion errors fail closed.
 The retained `swizzle` handler covers fixed-array operands and constant
 integer indices, checking each index in source order without truncation. It
 reports nonconstant or noninteger indices, negative and out-of-range indices,

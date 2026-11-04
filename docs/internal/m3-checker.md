@@ -1083,6 +1083,12 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime `clamp` reports the reference's three type names at the call for
+proved basic typed mismatches. Bare and parenthesized cases passed reference
+(`artifacts\corpus\20261104T123314Z-586292b1`); focused retained tests and
+`python tools\check.py` passed. A freshly built distinct production candidate
+passed 0/2 (`artifacts\corpus\20261104T123353Z-83016ef0`).
+
 Runtime `min` and `max` with only represented basic typed arguments report the
 first adjacent mismatched pair at the left argument. The cases passed reference
 (`artifacts\corpus\20261104T123115Z-31439357`); focused retained tests and

@@ -311,6 +311,41 @@ retained_builtin_minmax_reports_first_typed_mismatch :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_clamp_typed_mismatch and m3builtin_clamp_typed_mismatch_wrapped.
+@(test)
+retained_builtin_clamp_reports_all_typed_mismatches :: proc(t: ^testing.T) {
+	for example in ([?]struct {first, second: target.Basic_Kind, mismatch_at: int, message: string}{
+		{.I32, .I64, 2, "Mismatched types to 'clamp', 'i32', 'i32', 'i64'"},
+		{.String, .CString, 1, "Mismatched types to 'clamp', 'string', 'cstring', 'string'"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		first, _ := retained_typed_basic(f.artifact, example.first)
+		second, _ := retained_typed_basic(f.artifact, example.second)
+		for name, i in ([?]string{"x", "y", "z"}) {
+			type := first
+			if i == example.mismatch_at {type = second}
+			_, add_error := retained_universe_add(data, name, .Variable, {mode = .Variable, type = type})
+			if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Clamp), &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 8})
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

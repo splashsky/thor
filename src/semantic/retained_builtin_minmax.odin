@@ -150,7 +150,26 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		}
 	}
 	if typed_mismatch {
-		if is_clamp || has_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		if has_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		if is_clamp {
+			buffer: [192]u8
+			at := copy(buffer[:], "Mismatched types to 'clamp', ")
+			for operand, i in operands {
+				basic, basic_error := retained_basic_info(data.artifact, operand.type)
+				if basic_error != .None {return {}, retained_uncovered_builtin(input, id, report)}
+				spelling := retained_basic_spelling(basic)
+				if spelling == "" || len(spelling) + 4 > len(buffer) - at {return {}, retained_uncovered_builtin(input, id, report)}
+				if i != 0 {at += copy(buffer[at:], ", ")}
+				at += copy(buffer[at:], "'")
+				at += copy(buffer[at:], spelling)
+				at += copy(buffer[at:], "'")
+			}
+			finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = string(buffer[:at])}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
 		for i in 0..<count - 1 {
 			same, same_error := types_equal(data.artifact, operands[i].type, operands[i + 1].type)
 			if same_error != .None {return {}, same_error}
