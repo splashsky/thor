@@ -1913,10 +1913,20 @@ passed.
  An out-of-range constant rejects its candidate without suppressing a later
  representable match (`m3generics_group_overflow_trial`).
  Untyped booleans and numeric constants reject incompatible scalar candidates
- without suppressing a successful candidate (`m3generics_group_bool_numeric`
- and its wrapped form). If no candidate survives such a rejection, the
- reference can report a conversion instead of a group no-match; that path
- remains uncovered (`m3generics_group_bool_no_match` and its wrapped form).
+ without suppressing a successful single-argument same-family candidate
+ (`m3generics_group_bool_numeric` and its wrapped form). If no candidate
+ survives, or if multiple arguments could change the relative rankings, the
+ result remains uncovered: the reference may rank an integer candidate for
+ an untyped boolean and report a conversion only after selecting it
+ (`m3generics_group_bool_no_match`, `m3generics_group_bool_rank_conversion`,
+ and their wrapped forms).
+ On the rebased branch, the opt-in retained-program harness reports all 20
+ selected boolean, enum-switch and four/eight/nine/sixteen-member ambiguity
+ cases uncovered at `Identifier_Expression`, with no tool failures
+ (`build\generics-retained-verdict`). The focused component tests are not
+ whole-program acceptance evidence. The reference is
+ `dev-2026-10-nightly:84bc3fc`, SHA-256
+ `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
  Array length variables are inferred from the source parameter syntax against
  the concrete argument type rather than encoded as nominal type-table counts.
  Both the count and element binding commit atomically

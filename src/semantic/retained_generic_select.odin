@@ -38,6 +38,11 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
 	if len(ranks) == 0 {return {}, .Uncovered_Construct}
+	if deferred_failure && first != 0 {
+		second, second_error := syntax.next_sibling(input.tree, first)
+		if second_error != .None {return {}, .Invalid_Value}
+		if second != 0 {return {}, .Uncovered_Construct}
+	}
 	retained_generic_order(ranks[:])
 	tied_count := 1
 	for tied_count < len(ranks) && ranks[tied_count].score == ranks[0].score {

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_bool_rank_conversion",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_bool_rank_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'"
+    },
+    {
+      "id": "m3generics_group_bool_rank_conversion_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_bool_rank_conversion_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(true)' to 'i32' from 'untyped bool'"
+    },
+    {
       "id": "m3generics_group_bool_numeric",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_bool_numeric",

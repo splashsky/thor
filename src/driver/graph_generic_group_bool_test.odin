@@ -13,6 +13,8 @@ retained_generic_group_isolates_incompatible_boolean_trials :: proc(t: ^testing.
 		{"package p\na :: (proc \"contextless\"(x: i32) -> i32 {return (x)})\nb :: (proc \"contextless\"(x: bool) -> bool {return (x)})\ng :: (proc{a, b})\nu :: proc(){_ = (g)((true)); _ = (g)((1))}\n", false},
 		{"package p\na :: proc(x: i32) {}\nb :: proc(x: f32) {}\ng :: proc{a, b}\nu :: proc(){g(true)}\n", true},
 		{"package p\na :: (proc(x: i32) {})\nb :: (proc(x: f32) {})\ng :: (proc{a, b})\nu :: proc(){(g)((true))}\n", true},
+		{"package p\na :: proc(x: i32, y: int) -> int {return 1}\nb :: proc(x: b32, y: f32) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(true, 1)}\n", true},
+		{"package p\na :: (proc(x: i32, y: int) -> int {return 1})\nb :: (proc(x: b32, y: f32) -> bool {return true})\ng :: (proc{a, b})\nu :: proc(){_ = (g)((true), (1))}\n", true},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
