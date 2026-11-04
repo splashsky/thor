@@ -1461,11 +1461,9 @@ reference fingerprint under `build\`; unsupported checking options are
 uncovered and process/graph failures are separately counted as tool failures.
 Its checked-result comparison requires exact exit status and diagnostic streams
 apart from documented path normalization. The program entry itself never emits
-a checked-result record. The probe can emit a checked rejection only for a
-complete graph whose findings all come from source parse phases. A budget
-stopped during source parsing can also authorize that bounded rejection;
-other incomplete graph evidence fails closed.
-This earlier-phase result does not prove semantic compatibility.
+a checked-result record. Graph findings remain uncovered: knowing that every
+finding came from a completed source parse does not establish that the parser
+followed the reference's recovery or emitted every reference diagnostic.
 The owner breakdown assigns collection events to declaration checking and
 resolved builtin events to builtins. Other events remain assigned to compose
 until their producing subcheck is authenticated; this is an instrumentation
@@ -1497,6 +1495,15 @@ failures (`build\m3compose-k-coverage`). The reference was
 All covered records are earlier parse-phase rejections, not semantic
 completion. The five mismatches are two foreign unroll cases, which the
 reference accepts, and three label-name cases with different diagnostics.
+In `unroll_foreign_procedure` and `unroll_checked_foreign`, the full parser
+retains foreign/file statement scope inside an unroll body nested in a
+procedure's foreign conditional. In `label_name_group`, `label_name_number`,
+and `label_name_selector`, label dispatch recognizes only a bare identifier
+before the colon and misparses expression-shaped labels. Correcting those
+parser rules would alter the production driver, so the development probe now
+fails closed for graph findings instead of claiming parser provenance proves
+equivalence. This invalidates the historical covered counts above; their
+records remain useful as measurements of the former unsound policy only.
 
 After adding definition, custom-attribute and source-location option transport,
 a serial rerun of the 85 configuration stops and 11 tool failures is retained

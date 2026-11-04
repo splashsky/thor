@@ -77,6 +77,10 @@ class RetainedCoverageTests(unittest.TestCase):
         builtin = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 17, 1) + b"source.odin"
         result = retained_coverage.decode_result(builtin, ["File", "Region"])
         self.assertEqual((result["construct"], result["owner"]), ("Builtin#17", "builtins"))
+        finding = struct.pack("<BBHQQIIB", 1, 0, 0, 4, 9, 2, 0, 0) + b"source.odin"
+        result = retained_coverage.decode_result(finding, ["File", "Region"])
+        self.assertEqual((result["status"], result["construct"], result["owner"]),
+                         ("uncovered", "Graph_Diagnostic", "compose"))
 
     def test_checked_output_requires_exact_diagnostics_and_real_reference_result(self):
         payload = struct.pack("<BBHQQIIB", 3, 0, 0, 0, 0, 0, 0, 0) + struct.pack("<iI", 1, 0) + b"diagnostic"
