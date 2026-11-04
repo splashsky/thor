@@ -88,7 +88,6 @@ retained_generic_call_named_argument :: proc(input: Retained_Check_Input, first:
 		if next_error != .None {return 0, .Invalid_Value}
 		argument = next
 	}
-	if found == 0 {return 0, .Uncovered_Construct}
 	return found, .None
 }
 
@@ -272,6 +271,14 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				if value_parameter {actual_name = value_name}
 				matched_argument, match_error := retained_generic_call_named_argument(input, first_named, actual_name)
 				if match_error != .None {return {}, true, match_error}
+				if matched_argument == 0 {
+					if info.default_node == 0 || polymorphic != 0 || names != 1 || value_parameter {
+						return {}, true, .Uncovered_Construct
+					}
+					parameter_count += 1
+					omitted_defaults += 1
+					continue
+				}
 				actual_argument = matched_argument
 			} else if named {
 				matched_argument, match_error := retained_generic_call_positional_argument(input, first_argument, parameter_count)

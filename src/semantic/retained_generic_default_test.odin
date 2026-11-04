@@ -9,7 +9,7 @@ import "core:testing"
 // Reference: m3generics_default_deduced and its wrapped form.
 @(test)
 retained_generic_default_uses_deduced_type :: proc(t: ^testing.T) {
-	text := "f::proc(x:$T,y:T=0)->T{return x}\nf(a)"
+	text := "f::proc(x:$T,y:T=0)->T{return x}\nf(a)\nf(x=a)"
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -27,10 +27,13 @@ retained_generic_default_uses_deduced_type :: proc(t: ^testing.T) {
 		{kind = .Identifier, span = {1, 30, 31}}, {kind = .Close_Brace, span = {1, 31, 32}},
 		{kind = .Identifier, span = {1, 33, 34}}, {kind = .Open_Paren, span = {1, 34, 35}},
 		{kind = .Identifier, span = {1, 35, 36}}, {kind = .Close_Paren, span = {1, 36, 37}},
-		{kind = .EOF, span = {1, 37, 37}},
+		{kind = .Identifier, span = {1, 38, 39}}, {kind = .Open_Paren, span = {1, 39, 40}},
+		{kind = .Identifier, span = {1, 40, 41}}, {kind = .Assign, span = {1, 41, 42}},
+		{kind = .Identifier, span = {1, 42, 43}}, {kind = .Close_Paren, span = {1, 43, 44}},
+		{kind = .EOF, span = {1, 44, 44}},
 	}
 	nodes := [?]syntax.Node{
-		{.File, 0, {1, 0, 37}, {0, 27}}, {.Value_Declaration, 1, {1, 0, 32}, {0, 22}},
+		{.File, 0, {1, 0, 44}, {0, 33}}, {.Value_Declaration, 1, {1, 0, 32}, {0, 22}},
 		{.Name, 2, {1, 0, 1}, {0, 1}}, {.Value_Region, 2, {1, 3, 32}, {3, 22}},
 		{.Expression_List, 4, {1, 3, 32}, {3, 22}}, {.Procedure_Expression, 5, {1, 3, 32}, {3, 22}},
 		{.Procedure_Type, 6, {1, 3, 22}, {3, 18}}, {.Operator, 7, {1, 3, 7}, {3, 4}},
@@ -48,6 +51,10 @@ retained_generic_default_uses_deduced_type :: proc(t: ^testing.T) {
 		{.Expression_List, 29, {1, 30, 31}, {20, 21}}, {.Identifier_Expression, 31, {1, 30, 31}, {20, 21}},
 		{.Call_Expression, 1, {1, 33, 37}, {22, 26}}, {.Identifier_Expression, 33, {1, 33, 34}, {22, 23}},
 		{.Argument_List, 33, {1, 34, 37}, {23, 26}}, {.Identifier_Expression, 35, {1, 35, 36}, {24, 25}},
+		{.Call_Expression, 1, {1, 38, 44}, {26, 32}}, {.Identifier_Expression, 37, {1, 38, 39}, {26, 27}},
+		{.Argument_List, 37, {1, 39, 44}, {27, 32}}, {.Named_Argument, 39, {1, 40, 43}, {28, 31}},
+		{.Identifier_Expression, 40, {1, 40, 41}, {28, 29}}, {.Operator, 40, {1, 41, 42}, {29, 30}},
+		{.Identifier_Expression, 40, {1, 42, 43}, {30, 31}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -94,6 +101,16 @@ retained_generic_default_uses_deduced_type :: proc(t: ^testing.T) {
 		testing.expect(t, equal)
 	}
 	testing.expect_value(t, sink.message_count, 0)
+	input.node = 37
+	report = {}
+	named_value, named_error := check_retained_expression(input, &report)
+	testing.expectf(t, named_error == .None, "named call: %v, first %v at %v", named_error, report.first_kind, report.first)
+	if named_error == .None {
+		equal, equal_error := types_equal(artifact, named_value.type, integer)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+	}
+	input.node = 33
 	boolean, _ := retained_typed_basic(artifact, .Bool)
 	boolean_scope, _ := artifact_scope(artifact, file, .Block)
 	boolean_argument, _ := artifact_symbol(artifact, "a", boolean_scope, .Variable, boolean, false, {1, 35, 36})

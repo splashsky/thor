@@ -66341,6 +66341,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_named_default",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_named_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_value_array_count",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_value_array_count",

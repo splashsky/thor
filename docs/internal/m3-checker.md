@@ -2040,6 +2040,12 @@ passed.
 
 ## Generics
 
+Named generic calls can omit a single-name default that introduces no new
+polymorphic type, after supplied arguments determine its substituted signature.
+The `m3generics_named_default` reference case passed; evidence is under
+`artifacts\corpus\20261104T133755Z-5e96fd74`. The distinct production
+candidate failed it (`artifacts\corpus\20261104T133813Z-7f666993`).
+
 Syntax matching compares an authenticated integer value binding with a later
 array count before deducing its element type; failed matches leave bindings
 unchanged. Reference fixtures `m3generics_value_array_count` and

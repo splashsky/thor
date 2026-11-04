@@ -5577,7 +5577,7 @@ typed exact value is copied from the isolated trial and participates in the
 instance key. A proven nonnegative bound value can match the count in a later
 array pattern such as `[N]$T`; a different concrete count is an inference miss.
 Nonconstant or mismatched values remain uncovered. Value bindings
-with `where` conditions remain uncovered. Positional calls may omit a
+with `where` conditions remain uncovered. Positional or named calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;
 signature preparation checks that default after earlier arguments establish
 the necessary bindings. Other omitted generic defaults remain uncovered.
