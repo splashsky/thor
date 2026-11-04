@@ -95,8 +95,17 @@ retained_foreign_block :: proc(tree: syntax.Tree, item: syntax.Node_ID) -> (synt
 	node, error := syntax.node(tree, item)
 	if error != .None {return 0, false, .Invalid_Value}
 	declaration := item
+	if node.kind == .Attributed_Declaration {
+		list, list_error := syntax.first_child(tree, item)
+		if list_error != .None || list == 0 {return 0, false, .Invalid_Value}
+		declaration, error = syntax.next_sibling(tree, list)
+		if error != .None || declaration == 0 {return 0, false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(tree, declaration)
+		node, error = syntax.node(tree, declaration)
+		if next_error != .None || next != 0 || error != .None {return 0, false, .Invalid_Value}
+	}
 	if node.kind == .Region {
-		declaration, error = syntax.first_child(tree, item)
+		declaration, error = syntax.first_child(tree, declaration)
 		if error != .None || declaration == 0 {return 0, false, .Invalid_Value}
 		next, next_error := syntax.next_sibling(tree, declaration)
 		node, error = syntax.node(tree, declaration)
@@ -196,16 +205,42 @@ retained_foreign_value :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -
 }
 
 @(private="package", require_results)
-retained_collect_foreign_block :: proc(artifact: Artifact, scope: Scope_ID, tree: syntax.Tree, text: string, file: source.File_ID, block: syntax.Node_ID, output: []Collected_Declaration) -> (int, bool, Error) {
+retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, tree: syntax.Tree, text: string, reader: Text_Literal_Reader, file: source.File_ID, block: syntax.Node_ID, block_private, block_file_private: bool, output: []Collected_Declaration, report: ^Collection_Result) -> (int, bool, Error) {
 	count := 0
+	complete := true
 	for pass in 0..<2 {
 		item, item_error := syntax.first_child(tree, block)
 		if item_error != .None {return count, false, .Invalid_Value}
 		index := 0
 		for item != 0 {
-			names, kind, name_count, supported, error := retained_foreign_value(tree, item)
+			declaration := item
+			private, file_private := block_private, block_file_private
+			item_node, item_node_error := syntax.node(tree, item)
+			if item_node_error != .None {return count, false, .Invalid_Value}
+			if item_node.kind == .Attributed_Declaration {
+				list, list_error := syntax.first_child(tree, item)
+				if list_error != .None || list == 0 {return count, false, .Invalid_Value}
+				candidate, candidate_error := syntax.next_sibling(tree, list)
+				if candidate_error != .None || candidate == 0 {return count, false, .Invalid_Value}
+				next, next_error := syntax.next_sibling(tree, candidate)
+				if next_error != .None || next != 0 {return count, false, .Invalid_Value}
+				local_private, local_file_private, supported, visibility_error := retained_attributed_visibility(tree, list, text, reader)
+				if visibility_error != .None {return count, false, visibility_error}
+				if supported {
+					declaration = candidate
+					private = private || local_private
+					file_private = file_private || local_file_private
+				}
+			}
+			names, kind, name_count, supported, error := retained_foreign_value(tree, declaration)
 			if error != .None {return count, false, error}
-			if !supported {return count, false, .None}
+			if !supported {
+				complete = false
+				if pass == 1 {record_collection_uncovered(report, item, item_node)}
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return count, false, .Invalid_Value}
+				continue
+			}
 			name, name_error := syntax.first_child(tree, names)
 			if name_error != .None {return count, false, .Invalid_Value}
 			for ordinal := 0; name != 0; ordinal += 1 {
@@ -214,9 +249,10 @@ retained_collect_foreign_block :: proc(artifact: Artifact, scope: Scope_ID, tree
 				   part.span.end > u64(len(text)) {return count, false, .Invalid_Value}
 				if pass == 1 {
 					spelling := text[int(part.span.start):int(part.span.end)]
-					symbol, symbol_error := artifact_symbol(artifact, spelling, scope, kind, 0, false, part.span)
+					scope := file_scope if file_private else package_scope
+					symbol, symbol_error := artifact_symbol(artifact, spelling, scope, kind, 0, private, part.span)
 					if symbol_error != .None {return count, false, symbol_error}
-					output[index] = {symbol, file, item, ordinal}
+					output[index] = {symbol, file, declaration, ordinal}
 					count += 1
 				}
 				if index == max(int) {return count, false, .Too_Large}
@@ -230,5 +266,5 @@ retained_collect_foreign_block :: proc(artifact: Artifact, scope: Scope_ID, tree
 		}
 		if pass == 0 && index > len(output) {return 0, false, .Exhausted}
 	}
-	return count, true, .None
+	return count, complete, .None
 }

@@ -113,7 +113,7 @@ retained_foreign_block_collects_direct_bindings_but_remains_uncovered :: proc(t:
 }
 
 @(test)
-retained_foreign_block_does_not_partially_collect_unsupported_content :: proc(t: ^testing.T) {
+retained_foreign_block_collects_supported_content_but_remains_uncovered :: proc(t: ^testing.T) {
 	text := "package p\nforeign lib { x: int; when true { y: int } }\n"
 	bundle := check_text("foreign_when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -130,10 +130,13 @@ retained_foreign_block_does_not_partially_collect_unsupported_content :: proc(t:
 	declarations: [2]semantic.Collected_Declaration
 	result, error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
 	testing.expect_value(t, error, semantic.Error.None)
-	testing.expect_value(t, result.count, 0)
-	testing.expect_value(t, result.uncovered, 1)
+	testing.expect_value(t, result.count, 1)
+	testing.expect_value(t, result.uncovered, 2)
+	testing.expect_value(t, result.uncovered_kinds[int(syntax.Kind.When_Statement)], u64(1))
 	_, lookup_error := semantic.lookup_name(artifact, file, "x")
-	testing.expect_value(t, lookup_error, semantic.Error.Unresolved)
+	testing.expect_value(t, lookup_error, semantic.Error.None)
+	_, conditional_error := semantic.lookup_name(artifact, file, "y")
+	testing.expect_value(t, conditional_error, semantic.Error.Unresolved)
 }
 
 @(test)

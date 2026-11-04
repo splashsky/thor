@@ -238,13 +238,17 @@ evaluating attribute values. Their collected record points to the underlying
 foreign import declaration and has ordinal zero. Every such import is still
 reported as uncovered: path resolution and attribute checking are separate
 obligations, and collection is not proof that the library is valid. Implicit
-library names remain uncovered without a binding. An unattributed foreign
-block with only direct variables and procedure literals collects their package
-bindings in source order; the block remains uncovered until its library,
-attributes, declarations, and effects are checked. Other block contents remain
-uncovered without bindings. The direct-block collector validates the complete
-block and capacity before adding any bindings; allocation failures can leave a
-collected prefix.
+library names remain uncovered without a binding. A foreign block collects
+supported direct variables and procedure literals in source order. Literal
+`private` attributes on the block and its members determine package- or
+file-private visibility; other attributes are not checked by collection. An
+unsupported member does not suppress supported siblings, but the block remains uncovered:
+missing bindings, its library, attributes, declarations and effects must not
+be treated as checked. The collector validates capacity for its supported
+members before adding bindings; allocation failures can leave a collected prefix.
+The block contributes one uncovered event, and each unsupported member
+contributes another at its own node. Unknown block visibility prevents all
+member bindings, while unknown member visibility suppresses only that member.
 
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
@@ -253,7 +257,12 @@ The caller must separately bind every deferred import and select/check every
 deferred `when` after the unconditional graph declarations are registered.
 The operation does not validate those deferred items and is not proof of
 complete file checking; imports inside selected conditional blocks are not
-deferred by this entry.
+deferred by this entry. A package's collection is complete only after every
+selected file has been collected and every active `when` branch, foreign
+block and import has been collected without unresolved binding-producing
+items. A file's collection additionally requires its file-local bindings.
+The absence of a name in a partial artifact is not an undeclared-name proof;
+universe and lexical bindings must also be complete for unqualified lookup.
 
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already

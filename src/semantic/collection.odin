@@ -170,12 +170,22 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			block, is_block, block_error := retained_foreign_block(tree, item)
 			if block_error != .None {return result, block_error}
 			if is_block {
-				count, _, collect_error := retained_collect_foreign_block(
-					artifact, package_scope, tree, view.text, view.file, block, declarations[result.count:],
-				)
-				result.count += count
-				if collect_error != .None {return result, collect_error}
 				record_collection_uncovered(&result, item, node)
+				private, file_private, supported := false, false, true
+				if node.kind == .Attributed_Declaration {
+					list, list_error := syntax.first_child(tree, item)
+					if list_error != .None || list == 0 {return result, .Invalid_Value}
+					private, file_private, supported, error = retained_attributed_visibility(tree, list, view.text, reader)
+					if error != .None {return result, error}
+				}
+				if supported {
+					count, _, collect_error := retained_collect_foreign_block(
+						artifact, package_scope, file_scope, tree, view.text, reader, view.file, block,
+						private, file_private, declarations[result.count:], &result,
+					)
+					result.count += count
+					if collect_error != .None {return result, collect_error}
+				}
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}
 				continue
@@ -209,9 +219,18 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if node_error != .None {return result, .Invalid_Value}
 				private = true
 			} else if retain_attributes {
-				declaration, matched, error = retained_nonprivate_attributed_declaration(tree, item, view.text)
+				list, list_error := syntax.first_child(tree, item)
+				if list_error != .None || list == 0 {return result, .Invalid_Value}
+				candidate, candidate_error := syntax.next_sibling(tree, list)
+				if candidate_error != .None || candidate == 0 {return result, .Invalid_Value}
+				next, next_error := syntax.next_sibling(tree, candidate)
+				candidate_node, candidate_node_error := syntax.node(tree, candidate)
+				if next_error != .None || next != 0 || candidate_node_error != .None {return result, .Invalid_Value}
+				supported: bool
+				private, file_private, supported, error = retained_attributed_visibility(tree, list, view.text, reader)
 				if error != .None {return result, error}
-				if matched {
+				if supported && candidate_node.kind == .Value_Declaration {
+					declaration = candidate
 					node, node_error = syntax.node(tree, declaration)
 					if node_error != .None {return result, .Invalid_Value}
 				} else {

@@ -1,0 +1,77 @@
+package driver
+
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+@(test)
+retained_foreign_collection_keeps_supported_neighbors :: proc(t: ^testing.T) {
+	text := "package p\nforeign {\n@(link_name=\"x\") first :: proc() ---\n@(private=unknown) blocked :: proc() ---\nlater: i32\n}\nafter :: 3\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [8]semantic.Collected_Declaration
+	result, error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect_value(t, result.count, 3)
+	testing.expect_value(t, result.uncovered, 2)
+	testing.expect_value(t, result.uncovered_kinds[int(syntax.Kind.Attributed_Declaration)], u64(1))
+	for name in ([?]string{"first", "later", "after"}) {
+		symbol, lookup_error := semantic.lookup_name(artifact, file, name)
+		testing.expect_value(t, lookup_error, semantic.Error.None)
+		testing.expect(t, symbol != 0)
+	}
+	_, blocked_error := semantic.lookup_name(artifact, file, "blocked")
+	testing.expect_value(t, blocked_error, semantic.Error.Unresolved)
+}
+
+@(test)
+retained_foreign_collection_respects_attribute_visibility :: proc(t: ^testing.T) {
+	text := "package p\n@(private=\"file\") @(default_calling_convention=\"system\") foreign {\n@(link_name=\"x\") local :: proc() ---\n}\nforeign {\n@(private) hidden :: proc() ---\nvisible: i32\n}\n@(private=\"file\") @(require_results) local_value :: proc() -> int { return 1 }\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	other, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [8]semantic.Collected_Declaration
+	result, error := semantic.collect_retained_pending_file_declarations(
+		artifact, pkg, file, bundle.snapshot, tree, declarations[:],
+		{user_data = &bundle, decode = graph_decode_text_literal},
+	)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect_value(t, result.count, 4)
+	testing.expect_value(t, result.uncovered, 2)
+	_, local_error := semantic.lookup_name(artifact, file, "local")
+	_, other_error := semantic.lookup_name(artifact, other, "local")
+	_, hidden_exported, hidden_error := semantic.lookup_package_member(artifact, pkg, "hidden")
+	_, visible_exported, visible_error := semantic.lookup_package_member(artifact, pkg, "visible")
+	_, value_error := semantic.lookup_name(artifact, file, "local_value")
+	_, other_value_error := semantic.lookup_name(artifact, other, "local_value")
+	testing.expect_value(t, local_error, semantic.Error.None)
+	testing.expect_value(t, other_error, semantic.Error.Unresolved)
+	testing.expect_value(t, hidden_error, semantic.Error.None)
+	testing.expect(t, !hidden_exported)
+	testing.expect_value(t, visible_error, semantic.Error.None)
+	testing.expect(t, visible_exported)
+	testing.expect_value(t, value_error, semantic.Error.None)
+	testing.expect_value(t, other_value_error, semantic.Error.Unresolved)
+}

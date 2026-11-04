@@ -26,7 +26,7 @@ Retained_Graph_Probe :: struct {
 	stage: Retained_Graph_Stage,
 	files, declarations, imports, direct_imports, links, whens, resolved: int,
 	directives_attempted, directives_checked: int,
-	collection_complete: bool,
+	pending_collection_complete: bool,
 	uncovered: u64,
 	first: source.Span,
 	first_kind: syntax.Kind,
@@ -352,7 +352,17 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			}
 		}
 	}
-	result.collection_complete = true
+	result.pending_collection_complete = true
+	if coverage != nil && (unsupported_import.file != 0 || result.first.file != 0 && !only_file_directives) {
+		has_nested_import := false
+		for stats in coverage {
+			if stats.nested_imports != 0 {has_nested_import = true; break}
+		}
+		if !has_nested_import {
+			result.imports, error = graph_collect_imports(graph, checker, packages, files)
+			if error != .None {return result, error}
+		}
+	}
 	if unsupported_import.file != 0 {
 		if result.uncovered == max(u64) {return result, .Too_Large}
 		result.uncovered += 1
@@ -718,7 +728,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		if !testing.expect_value(t, len(coverage), graph.package_count) {graph_free(&graph); return}
 		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect(t, result.collection_complete)
+		testing.expect(t, result.pending_collection_complete)
 		switch path {
 		case "/retained":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
@@ -786,7 +796,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
 			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Imports)
-			testing.expect(t, !plain.collection_complete)
+			testing.expect(t, !plain.pending_collection_complete)
 			testing.expect_value(t, plain.first, result.first)
 		case "/retained-directive":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Directives)
@@ -904,8 +914,8 @@ when #config(THOR_M3_COVERAGE, false) {
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
 		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage)
-		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
-			result.stage, error, graph.package_count, result.files, result.declarations, result.collection_complete, result.imports, result.direct_imports, result.links,
+		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
+			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
 		for stats, i in coverage {
 			path := graph.packages[i].path

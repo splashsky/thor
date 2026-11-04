@@ -292,8 +292,9 @@ a nested import, and its attributes remain unchecked. Bodies are blocked on a
 public statement-owned procedure-body entry that validates the real declaration,
 binds its parameters/results and context, and accounts for flow and durable
 output; signature preparation alone is not body checking. Zero
-events in a stage not reached are not evidence of coverage. A completion flag
-distinguishes a whole-graph collection census from a partial failure. The walk
+events in a stage not reached are not evidence of coverage. The
+`pending_collection_complete` flag distinguishes a whole-graph pending scan
+from a partial failure; it is not a scope-completeness proof. The walk
 orders the loaded import graph with the runtime first, then by remaining unique
 dependencies and path, matching the reference's package-order rule for that
 graph; each package report includes its one-based walk rank. This does not
@@ -330,13 +331,16 @@ the complete pending-collection census produced:
 
 | Input graph | Packages | Selected files | Collected declarations | Stop | Observed uncovered |
 |---|---:|---:|---:|---|---:|
-| `base:runtime` | 2 | 31 | 659 | Collection | 23 |
-| `core:fmt` | 27 | 203 | 12090 | Imports | 159 |
-| `examples/demo` | 30 | 219 | 12814 | Imports | 168 |
+| `base:runtime` | 2 | 31 | 703 | Collection | 18 |
+| `core:fmt` | 27 | 203 | 13174 | Imports | 130 |
+| `examples/demo` | 30 | 219 | 13900 | Imports | 137 |
 
-These are partial probes: none reached declaration resolution, directive
-checking or body checking. The runtime package contributed six uncovered
-`Region`, five `Expression_Statement`, and ten `Attributed_Declaration`
+These are partial probes: none reached `when` selection, declaration resolution,
+directive checking or body checking. Where no nested import is present, the
+census independently bound graph-linked imports before stopping: 1 in runtime,
+175 in fmt, and 200 in demo. This does not check import attributes or include
+unlinked virtual imports. The runtime package contributed six uncovered
+`Region`, five `Expression_Statement`, and five `Attributed_Declaration`
 collection events in each graph; their first locations are `core.odin:729:1`,
 `core.odin:315:1`, and `core.odin:965:1` respectively. Its 471 syntactic
 procedure bodies are potential blockers, not observed failed body checks. The
@@ -355,7 +359,7 @@ package the 164 blocked events comprise 64 `Value_Declaration` and 100
 one blocked `Procedure_Type`. These are separate partial observations, not
 successful global resolution or body checks.
 Per-package counts, first locations and raw output are retained under the local
-`build\m3-decl-signature-census-*` artifacts.
+`build\m3-decl-collection-census-*` artifacts.
 Checking signatures that use names requires a stage-owned completeness or
 exclusion proof for conditional, foreign, import, using, generated, universe,
 and lexical bindings, with explicit invalidation. Existing lookups only prove

@@ -3,60 +3,87 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_nonprivate_attributed_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string) -> (syntax.Node_ID, bool, Error) {
-	list, list_error := syntax.first_child(tree, item)
-	if list_error != .None || list == 0 {return 0, false, .Invalid_Value}
-	declaration, declaration_error := syntax.next_sibling(tree, list)
-	if declaration_error != .None || declaration == 0 {return 0, false, .Invalid_Value}
-	next, next_error := syntax.next_sibling(tree, declaration)
-	list_node, list_node_error := syntax.node(tree, list)
-	declaration_node, declaration_node_error := syntax.node(tree, declaration)
-	if next_error != .None || list_node_error != .None || declaration_node_error != .None {return 0, false, .Invalid_Value}
-	if next != 0 || list_node.kind != .Attribute_List || declaration_node.kind != .Value_Declaration {
-		return 0, false, .None
-	}
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader) -> (private, file_private, supported: bool, error: Error) {
+	list_node, list_error := syntax.node(tree, list)
+	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
-	if group_error != .None {return 0, false, .Invalid_Value}
+	if group_error != .None {return false, false, false, .Invalid_Value}
 	for group != 0 {
-		group_node, group_node_error := syntax.node(tree, group)
+		group_node, node_error := syntax.node(tree, group)
 		operator, operator_error := syntax.first_child(tree, group)
-		if group_node_error != .None || operator_error != .None || operator == 0 {return 0, false, .Invalid_Value}
-		if group_node.kind != .Attribute_Group {return 0, false, .None}
-		operator_node, operator_node_error := syntax.node(tree, operator)
+		if node_error != .None || group_node.kind != .Attribute_Group ||
+		   operator_error != .None || operator == 0 {return false, false, false, .Invalid_Value}
 		contents, contents_error := syntax.next_sibling(tree, operator)
-		if operator_node_error != .None || contents_error != .None || contents == 0 {return 0, false, .Invalid_Value}
-		next, next_error = syntax.next_sibling(tree, contents)
-		if next_error != .None {return 0, false, .Invalid_Value}
-		if operator_node.kind != .Operator || next != 0 {return 0, false, .None}
+		if contents_error != .None || contents == 0 {return false, false, false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(tree, contents)
+		if next_error != .None || next != 0 {return false, false, false, .Invalid_Value}
 		contents_node, contents_node_error := syntax.node(tree, contents)
-		if contents_node_error != .None {return 0, false, .Invalid_Value}
+		if contents_node_error != .None {return false, false, false, .Invalid_Value}
 		single := contents_node.kind == .Name
 		entry := contents
 		if !single {
-			if contents_node.kind != .Attribute_Argument_List {return 0, false, .None}
+			if contents_node.kind != .Attribute_Argument_List {return false, false, false, .None}
 			entry, contents_error = syntax.first_child(tree, contents)
-			if contents_error != .None {return 0, false, .Invalid_Value}
+			if contents_error != .None {return false, false, false, .Invalid_Value}
 		}
 		for entry != 0 {
-			entry_node, entry_node_error := syntax.node(tree, entry)
-			if entry_node_error != .None {return 0, false, .Invalid_Value}
 			name := entry
+			argument := syntax.Node_ID(0)
 			if !single {
-				if entry_node.kind != .Attribute_Entry {return 0, false, .None}
-				name, contents_error = syntax.first_child(tree, entry)
-				if contents_error != .None || name == 0 {return 0, false, .Invalid_Value}
+				entry_node, entry_error := syntax.node(tree, entry)
+				if entry_error != .None || entry_node.kind != .Attribute_Entry {return false, false, false, .Invalid_Value}
+				name, entry_error = syntax.first_child(tree, entry)
+				if entry_error != .None || name == 0 {return false, false, false, .Invalid_Value}
+				op, op_error := syntax.next_sibling(tree, name)
+				if op_error != .None {return false, false, false, .Invalid_Value}
+				if op != 0 {
+					argument, entry_error = syntax.next_sibling(tree, op)
+					if entry_error != .None || argument == 0 {return false, false, false, .Invalid_Value}
+					next, entry_error = syntax.next_sibling(tree, argument)
+					if entry_error != .None || next != 0 {return false, false, false, .Invalid_Value}
+				}
 			}
 			name_node, name_error := syntax.node(tree, name)
-			if name_error != .None || name_node.span.end < name_node.span.start ||
-			   name_node.span.end > u64(len(text)) {return 0, false, .Invalid_Value}
-			if name_node.kind != .Name {return 0, false, .None}
-			if text[int(name_node.span.start):int(name_node.span.end)] == "private" {return 0, false, .None}
+			if name_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
+			   name_node.span.end > u64(len(text)) {return false, false, false, .Invalid_Value}
+			if text[int(name_node.span.start):int(name_node.span.end)] == "private" {
+				if private {return false, false, false, .None}
+				private = true
+				if argument != 0 {
+					if reader.decode == nil {return false, false, false, .None}
+					region, region_error := syntax.node(tree, argument)
+					expression, expression_error := syntax.first_child(tree, argument)
+					if region_error != .None || expression_error != .None || expression == 0 {
+						return false, false, false, .Invalid_Value
+					}
+					expression_node, expression_node_error := syntax.node(tree, expression)
+					next, next_error = syntax.next_sibling(tree, expression)
+					if expression_node_error != .None || next_error != .None {return false, false, false, .Invalid_Value}
+					if region.kind != .Value_Region || expression_node.kind != .Literal_Expression || next != 0 ||
+					   u64(expression_node.tokens.end) != u64(expression_node.tokens.start) + 1 {
+						return false, false, false, .None
+					}
+					token, token_error := syntax.token(tree, expression_node.tokens.start)
+					if token_error != .None {return false, false, false, .Invalid_Value}
+					buffer: [7]u8
+					decoded, is_text, decode_error := reader.decode(reader.user_data, token, buffer[:])
+					if decode_error == .Too_Small {return false, false, false, .None}
+					if decode_error != .None {return false, false, false, decode_error}
+					if !is_text || token.kind == .Rune {return false, false, false, .None}
+					if decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(buffer) {
+						return false, false, false, .Invalid_Value
+					}
+					value := string(buffer[:decoded.byte_count])
+					if value != "file" && value != "package" {return false, false, false, .None}
+					file_private = value == "file"
+				}
+			}
 			if single {break}
 			entry, contents_error = syntax.next_sibling(tree, entry)
-			if contents_error != .None {return 0, false, .Invalid_Value}
+			if contents_error != .None {return false, false, false, .Invalid_Value}
 		}
 		group, group_error = syntax.next_sibling(tree, group)
-		if group_error != .None {return 0, false, .Invalid_Value}
+		if group_error != .None {return false, false, false, .Invalid_Value}
 	}
-	return declaration, true, .None
+	return private, file_private, true, .None
 }
