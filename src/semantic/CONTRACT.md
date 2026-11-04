@@ -2671,6 +2671,10 @@ identifier, qualified selector, or parenthesized type base. Qualified bases
 are rendered from identifiers, dots, and parentheses without whitespace;
 other token kinds, incomplete types, unrenderable bases or a missing diagnostic
 sink remain uncovered.
+An absent field of a proven, named ordinary struct without `using` members
+reports at a simply rendered value base when no direct-field suggestion is
+needed. One pointer layer is supported and has no suggestions. Ambiguous
+spelling, unproven fields and unsupported suggestion cases remain uncovered.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the

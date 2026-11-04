@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_type_selector_text :: proc(input: Retained_Check_Input, id: syntax.Node_ID, output: []u8) -> (string, Error) {
@@ -56,6 +57,64 @@ retained_missing_type_selector :: proc(input: Retained_Check_Input, report: ^Unc
 	at += copy(message[at:], suffix)
 	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM011", severity = .Error, primary = base.span, message = string(message[:at]),
+	}); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_missing_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, base: Retained_Operand, type: Type_ID, info: Type_Info, indirect: bool, member: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+	for edge in artifact.usings {
+		if edge.scope == info.members {return retained_expr_uncovered(input, report)}
+	}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	_, named := render_member_nominal(checker.artifact, type, scratch)
+	if !named {return retained_expr_uncovered(input, report)}
+	type_name, rendered := render_member_type(checker.artifact, base.type, input.description, scratch)
+	if !rendered {return retained_expr_uncovered(input, report)}
+	if !indirect {
+		for byte in member {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+		for symbol in artifact.symbols {
+			if symbol.scope != info.members {continue}
+			if symbol.kind != .Variable || symbol.private {return retained_expr_uncovered(input, report)}
+			name := member_name(artifact, symbol)
+			if name == "" || name == "_" {continue}
+			for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+			distance, ok := offset_field_distance(member, name, scratch)
+			if !ok {return {}, .Allocation_Failed}
+			if distance <= 2 {return retained_expr_uncovered(input, report)}
+		}
+	}
+	base_node, base_error := syntax.node(input.tree, base_id)
+	if base_error != .None || base_node.span.end < base_node.span.start ||
+	   base_node.span.end - base_node.span.start > u64(max(int)) {return {}, .Invalid_Value}
+	buffer := make([]u8, max(1, int(base_node.span.end - base_node.span.start)), scratch)
+	if buffer == nil {return {}, .Allocation_Failed}
+	name, name_error := retained_simple_expression_text(input, base_id, buffer)
+	if name_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if name_error != .None {return {}, name_error}
+	fixed := len("'' of type '' has no field ''")
+	if len(name) > max(int) - fixed || len(type_name) > max(int) - fixed - len(name) ||
+	   len(member) > max(int) - fixed - len(name) - len(type_name) {return {}, .Too_Large}
+	message := make([]u8, fixed + len(name) + len(type_name) + len(member), scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	at := copy(message, "'")
+	at += copy(message[at:], name)
+	at += copy(message[at:], "' of type '")
+	at += copy(message[at:], type_name)
+	at += copy(message[at:], "' has no field '")
+	at += copy(message[at:], member)
+	at += copy(message[at:], "'")
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM011", severity = .Error, primary = base_node.span, message = string(message[:at]),
 	}); error != .None {return {}, error}
 	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
@@ -143,6 +202,9 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_expr_uncovered(input, report)
 	}
 	selected, lookup_error := retained_lookup_field(data.artifact, base.type, member_name, input.description, input.scratch)
+	if lookup_error == .Unresolved && info.kind == .Struct && info.retained_struct {
+		return retained_missing_struct_selector(input, report, node, base_id, base, type, info, indirect, member_name)
+	}
 	if lookup_error == .Unresolved || lookup_error == .Invalid_Kind {
 		return retained_expr_uncovered(input, report)
 	}
