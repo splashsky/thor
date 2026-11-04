@@ -4,7 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_builtin_atomic_load :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+retained_builtin_atomic_pointee :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, name: string) -> (Retained_Operand, Error) {
 	argument, argument_error := syntax.node(input.tree, first)
 	if argument_error != .None {return {}, .Invalid_Value}
 	if !retained_is_expression(argument.kind) || argument.kind == .Named_Argument || argument.kind == .Spread_Argument {
@@ -27,9 +27,9 @@ retained_builtin_atomic_load :: proc(input: Retained_Check_Input, id: Builtin_ID
 	if base_error != .None {return {}, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
-	message := ""
+	prefix := ""
 	if info.kind != .Pointer {
-		message = "Expected a pointer for 'atomic_load'"
+		prefix = "Expected a pointer for '"
 	} else {
 		element, element_error := retained_underlying_type(data.artifact, info.elem_a)
 		if element_error != .None {return {}, element_error}
@@ -55,10 +55,64 @@ retained_builtin_atomic_load :: proc(input: Retained_Check_Input, id: Builtin_ID
 		}
 		if !valid && !invalid {return {}, retained_uncovered_builtin(input, id, report)}
 		if valid {return Retained_Operand{mode = .Value, type = info.elem_a, provenance = {input.node, node.span}}, .None}
-		message = "Only an integer, floating-point, boolean, or pointer can be used as an atomic for 'atomic_load'"
+		prefix = "Only an integer, floating-point, boolean, or pointer can be used as an atomic for '"
 	}
 	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
-	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = pointer.provenance.span, message = message}
+	buffer: [256]u8
+	if len(prefix) + len(name) + 1 > len(buffer) {return {}, .Too_Large}
+	at := copy(buffer[:], prefix)
+	at += copy(buffer[at:], name)
+	at += copy(buffer[at:], "'")
+	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = pointer.provenance.span, message = string(buffer[:at])}
 	if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
 	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_builtin_atomic_exchange :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_exchange_explicit")
+	if pointer_error != .None || pointer.mode == .Invalid {return pointer, pointer_error}
+	second, second_error := syntax.next_sibling(input.tree, first)
+	if second_error != .None || second == 0 {return {}, .Invalid_Value}
+	order_id, order_error := syntax.next_sibling(input.tree, second)
+	if order_error != .None || order_id == 0 {return {}, .Invalid_Value}
+	for argument_id in ([2]syntax.Node_ID{second, order_id}) {
+		argument, argument_error := syntax.node(input.tree, argument_id)
+		if argument_error != .None {return {}, .Invalid_Value}
+		if !retained_is_expression(argument.kind) || argument.kind == .Named_Argument || argument.kind == .Spread_Argument {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+	}
+	nested := input
+	nested.node, nested.expected_type = second, pointer.type
+	value, value_error := check_retained_expression(nested, report)
+	if value_error != .None {return {}, value_error}
+	assigned, assignment_error := retained_check_assignment(nested, value, pointer.type, "atomic_exchange_explicit", false, report)
+	if assignment_error != .None {return {}, assignment_error}
+	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	_, order_type, identity_error := retained_intrinsics_atomic_memory_order(input.checker)
+	if identity_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
+	if identity_error != .None {return {}, identity_error}
+	nested.node, nested.expected_type = order_id, order_type
+	order, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return {}, check_error}
+	if order.mode != .Constant || order.type == 0 || order.exact == 0 {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	equal, equal_error := types_equal(data.artifact, order.type, order_type)
+	if equal_error != .None {return {}, equal_error}
+	if !equal || u64(order.exact) > u64(len(data.values)) {return {}, retained_uncovered_builtin(input, id, report)}
+	actual := data.values[int(order.exact) - 1].value
+	minimum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+	maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "5"}, {}, {}, {}}}
+	low, low_error := exact_compare(.Greater_Equal, actual, minimum, input.scratch)
+	high, high_error := exact_compare(.Less_Equal, actual, maximum, input.scratch)
+	if low_error != .None || high_error != .None {
+		if low_error == .Invalid_Kind || high_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if low_error != .None {return {}, low_error}
+		return {}, high_error
+	}
+	if !low || !high {return {}, retained_uncovered_builtin(input, id, report)}
+	return pointer, .None
 }

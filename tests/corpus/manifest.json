@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3builtin_atomic_exchange_explicit",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_exchange_explicit",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_atomic_exchange_explicit_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_exchange_explicit_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_atomic_exchange_pointer",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_exchange_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a pointer for 'atomic_exchange_explicit'"
+    },
+    {
+      "id": "m3builtin_atomic_exchange_order",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_exchange_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Illegal Atomic_Memory_Order value, got 6"
+    },
+    {
       "id": "m3builtin_reflection_runtime_binding",
       "category": "type_directives",
       "path": "cases/m3builtin_reflection_runtime_binding",

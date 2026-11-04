@@ -24,6 +24,83 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 			element, _ = artifact_distinct(f.artifact, element)
 		}
 
+		// Reference: m3builtin_atomic_exchange_explicit and m3builtin_atomic_exchange_order.
+		@(test)
+		retained_builtin_atomic_exchange_checks_nominal_constant_order :: proc(t: ^testing.T) {
+			for example in ([?]struct {number: string, known, other_type, variable, valid: bool}{
+				{"0", true, false, false, true},
+				{"5", true, false, false, true},
+				{"-1", true, false, false, false},
+				{"6", true, false, false, false},
+				{"0", false, false, false, false},
+				{"0", true, true, false, false},
+				{"0", true, false, true, false},
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_simd_test_make(t, &f, 2, true) {retained_builtin_test_destroy(&f); return}
+				data := (^Retained_Checker_Data)(f.checker)
+				intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
+				metadata := Retained_Intrinsics_Metadata{
+					target_known = true, description = target.windows_amd64(), atomic_memory_order_known = example.known,
+				}
+				if !testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics, metadata), Error.None) {
+					retained_builtin_test_destroy(&f); return
+				}
+				element, _ := retained_typed_basic(f.artifact, .I32)
+				pointer, _ := artifact_pointer(f.artifact, element)
+				integer, _ := retained_untyped_basic(f.artifact, .Integer)
+				replacement, _ := retained_store_exact(data, 0, exact_test_int("7"))
+				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+				_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = integer, exact = replacement})
+				order_type := element
+				if example.known {
+					_, order_type, _ = retained_intrinsics_atomic_memory_order(f.checker)
+					if example.other_type {order_type, _ = artifact_distinct(f.artifact, order_type)}
+				}
+				order, _ := retained_store_exact(data, 0, exact_test_int(example.number))
+				mode := Addressing_Mode.Variable if example.variable else Addressing_Mode.Constant
+				kind := Symbol_Kind.Variable if example.variable else Symbol_Kind.Constant
+				_, _ = retained_universe_add(data, "z", kind, {mode = mode, type = order_type, exact = order})
+				entries: [1]Builtin_Uncovered
+				report := Uncovered_Report{builtins = entries[:]}
+				result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report)
+				if example.valid {
+					if testing.expect_value(t, error, Error.None) {
+						testing.expect_value(t, result.mode, Addressing_Mode.Value)
+						testing.expect_value(t, result.type, element)
+					}
+				} else {
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+				}
+				retained_builtin_test_destroy(&f)
+			}
+		}
+
+		// Reference: m3builtin_atomic_exchange_pointer.
+		@(test)
+		retained_builtin_atomic_exchange_reports_nonpointer_before_order_lookup :: proc(t: ^testing.T) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_simd_test_make(t, &f, 2, true) {retained_builtin_test_destroy(&f); return}
+			defer retained_builtin_test_destroy(&f)
+			data := (^Retained_Checker_Data)(f.checker)
+			element, _ := retained_typed_basic(f.artifact, .I32)
+			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = element})
+			input := retained_builtin_test_input(&f)
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			report: Uncovered_Report
+			result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report)
+			if testing.expect_value(t, error, Error.None) {
+				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].message, "Expected a pointer for 'atomic_exchange_explicit'")
+					testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+				}
+			}
+		}
+
 		// Reference: m3builtin_atomic_explicit_arity.
 		@(test)
 		retained_builtin_atomic_explicit_checks_arity_before_arguments :: proc(t: ^testing.T) {

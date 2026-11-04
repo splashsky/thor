@@ -2366,9 +2366,14 @@ basic or pointer-like type and returns a value with the original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented
 atomic domains fail closed. The caller must retain the atomic read as an effect.
 The retained `atomic_exchange_explicit` and
-`atomic_compare_exchange_weak_explicit` dispatchers diagnose represented
-wrong argument counts before examining arguments. Correct arity, named or
-spread arguments and unrepresented callee spellings fail closed.
+`atomic_compare_exchange_weak_explicit` dispatchers diagnose represented wrong
+argument counts before examining arguments. An exchange checks its pointer,
+replacement assignment and a constant value of the exact selected intrinsics
+`Atomic_Memory_Order` type, accepting the verified order range and returning a
+value of the pointee type. Unsupported assignments and order diagnostics,
+missing identity, compare-exchange correct arity, named or spread arguments
+and unrepresented callee spellings fail closed. The caller retains the atomic
+read-modify-write as an effect.
 The retained `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` intrinsics
 check the destination twice, then any source and the byte count. Ordinary,
 multi- and raw pointers and integer byte counts produce no value. Represented

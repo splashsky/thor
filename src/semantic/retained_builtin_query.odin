@@ -181,12 +181,15 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
-		return retained_builtin_atomic_load(input, id, report, node, first)
+		return retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_load")
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) {
 		want := 3 if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) else 5
 		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
+		if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) {
+			return retained_builtin_atomic_exchange(input, id, report, node, first)
+		}
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) {

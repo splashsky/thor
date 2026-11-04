@@ -1024,6 +1024,14 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`atomic_exchange_explicit` now checks represented pointer and replacement
+operands, and accepts a constant of the verified nominal intrinsic
+`Atomic_Memory_Order` type with value 0 through 5. Missing identity and
+unrepresented assignment or order diagnostics remain uncovered. Its
+read-modify-write must remain an effect. Reference cases passed 4/4
+(`artifacts\corpus\20261104T111548Z-ff9db13c`); the distinct production
+candidate passed 0/4 (`artifacts\corpus\20261104T111640Z-b65c3388`).
+
 Reflection now uses checked lookup in the injected runtime package and can
 resolve its registered `Type_Info` declaration before forming the result.
 Unproved package lookup remains uncovered; a synthetic runtime declaration
@@ -1298,8 +1306,7 @@ and invalid-feature diagnostics remain uncovered.
 pointer-like types, with non-pointer and struct-pointee diagnostics. Its
 atomic read must remain an effect when graph composition and lowering consume it.
 `atomic_exchange_explicit` and `atomic_compare_exchange_weak_explicit` check
-represented arity errors. Correct-arity calls remain uncovered until the
-intrinsics package's nominal memory-order type and constants are resolved.
+represented arity errors. Correct-arity compare-exchange remains uncovered.
 `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` cover represented
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.
