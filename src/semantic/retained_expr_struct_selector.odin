@@ -47,7 +47,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(data.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if type == base.type && info.kind == .Basic {
+	if type == base.type && info.kind == .Basic && info.basic.typed != .Any {
 		return retained_scalar_selector_error(input, report, node, base_id, base, member_name)
 	}
 	indirect := info.kind == .Pointer
@@ -58,6 +58,9 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if info_error != .None {return {}, info_error}
 	}
 	if info.kind == .SIMD {return retained_simd_selector_error(input, report, node, base_id, member_name)}
+	if info.kind == .Basic && info.basic.typed == .Any && info.basic.untyped == .Invalid {
+		return retained_any_selector(input, report, node, base, indirect, member_name)
+	}
 	if info.kind == .Array {return retained_array_selector(input, report, node, base, info, indirect, member_name)}
 	if info.kind != .Struct || !info.retained_struct || info.members == 0 {
 		return retained_expr_uncovered(input, report)

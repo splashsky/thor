@@ -1463,6 +1463,10 @@ preserves value, variable or context addressing. The resulting operand has
 the element type, zero symbol (the component is synthetic), and whole-selector
 provenance. Multicomponent swizzles, larger arrays and missing components remain
 uncovered. This checking result does not itself authorize lowering.
+Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
+components. Typed `any` aliases and one pointer layer are followed with the
+same addressing and provenance rules as array components; other names are
+uncovered. The artifact owns the newly created component type handle.
 An explicit selector on a complete retained enum type, or an implicit selector
 with such a type as its hint, resolves a direct enumerator and returns its
 artifact-owned type and checker-owned exact value.
