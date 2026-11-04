@@ -1368,7 +1368,8 @@ for the call. Existing allocation, failure, determinism and cancellation rules
 apply.
 The retained `raw_data` handler returns a value of multi-pointer type for
 slices, dynamic arrays, typed strings and UTF-16 strings, and pointers or
-multi-pointers to arrays or matrices. Container element identity is preserved;
+multi-pointers to fixed or enumerated arrays, SIMD vectors, fixed-capacity
+dynamic arrays or matrices. Container element identity is preserved;
 strings use `u8` or `u16`. Basic values outside those domains report the
 reference-shaped error; untyped string literals are not defaulted first.
 Other operands whose diagnostic or type rules are not represented fail closed.

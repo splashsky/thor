@@ -25,7 +25,8 @@ retained_builtin_raw_data :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 		pointee_info, pointee_info_error := type_info(data.artifact, pointee)
 		if pointee_info_error != .None {return {}, pointee_info_error}
 		#partial switch pointee_info.kind {
-		case .Array, .Matrix: element = pointee_info.elem_a
+		case .Array, .Enumerated_Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
+			element = pointee_info.elem_a
 		case: return {}, retained_uncovered_builtin(input, id, report)
 		}
 	case .Basic, .String:

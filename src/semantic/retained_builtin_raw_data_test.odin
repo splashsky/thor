@@ -6,7 +6,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3builtin_raw_data.
+// Reference: m3builtin_raw_data and m3builtin_raw_data_composites.
 @(test)
 retained_builtin_raw_data_preserves_element_identity :: proc(t: ^testing.T) {
 	f: Retained_Builtin_Test
@@ -23,7 +23,18 @@ retained_builtin_raw_data_preserves_element_identity :: proc(t: ^testing.T) {
 	matrix_pointer, _ := artifact_pointer(f.artifact, matrix_type)
 	slice, _ := artifact_slice(f.artifact, named)
 	dynamic_array, _ := retained_dynamic_array(f.artifact, named)
-	for domain in ([5]Type_ID{pointer, multi_pointer, matrix_pointer, slice, dynamic_array}) {
+	index_base, _ := retained_typed_basic(f.artifact, .U8)
+	members, _ := artifact_scope(f.artifact, 0, .Block)
+	index, _ := retained_enum_type(f.artifact, members, index_base, input.description)
+	_, _ = retained_enum_add(f.artifact, index, 0, "A", exact_test_int("0"), false, {}, input.description, context.allocator)
+	_ = retained_enum_finish(f.artifact, index)
+	indexed_array, _ := retained_enumerated_array(f.artifact, named, index, context.allocator)
+	indexed_pointer, _ := artifact_pointer(f.artifact, indexed_array)
+	vector, _ := retained_simd_type(f.artifact, named, 4)
+	vector_pointer, _ := artifact_multi_pointer(f.artifact, vector)
+	fixed, _ := retained_fixed_dynamic_array(f.artifact, named, 5)
+	fixed_pointer, _ := artifact_pointer(f.artifact, fixed)
+	for domain in ([8]Type_ID{pointer, multi_pointer, matrix_pointer, slice, dynamic_array, indexed_pointer, vector_pointer, fixed_pointer}) {
 		report: Uncovered_Report
 		result, error := retained_builtin_raw_data(input, Builtin_ID(Builtin_Kind.Raw_Data), &report, node, {mode = .Variable, type = domain})
 		if !testing.expect_value(t, error, Error.None) {return}
