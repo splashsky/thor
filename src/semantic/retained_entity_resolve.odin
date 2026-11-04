@@ -23,11 +23,9 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
 	entry := data.declarations[index]
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
-	value, value_error := syntax.node(input.tree, input.node)
-	if declaration_error != .None || value_error != .None {return {}, .Invalid_Value}
+	if declaration_error != .None {return {}, .Invalid_Value}
 	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 ||
-	   entry.typed || declaration.kind != .Value_Declaration || declaration.parent != 1 ||
-	   value.kind != .Identifier_Expression {
+	   entry.typed || declaration.kind != .Value_Declaration || declaration.parent != 1 {
 		return {}, retained_uncovered_node(input, report)
 	}
 	names := 0
@@ -40,7 +38,14 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return {}, .Invalid_Value}
 	}
-	if names != 1 || operand.type == 0 {return {}, retained_uncovered_node(input, report)}
+	if names != 1 || operand.mode != .Type || operand.type == 0 || operand.symbol == 0 {
+		return {}, retained_uncovered_node(input, report)
+	}
+	source_kind, source_kind_error := symbol_kind(data.artifact, operand.symbol)
+	if source_kind_error != .None {return {}, source_kind_error}
+	source_type, source_type_error := symbol_type(data.artifact, operand.symbol)
+	if source_type_error != .None {return {}, source_type_error}
+	if source_kind != .Type_Name || source_type != operand.type {return {}, retained_uncovered_node(input, report)}
 	allowed, allowed_error := retained_decl_type_allowed(data.artifact, operand.type)
 	if allowed_error == .Invalid_Kind {return {}, retained_uncovered_node(input, report)}
 	if allowed_error != .None {return {}, allowed_error}

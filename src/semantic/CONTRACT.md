@@ -795,10 +795,11 @@ nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for
 retries after uncovered or resource failures. Named member operands retain
 that nominal identity, including through forward expression references.
-Incomplete fields, local or attributed enums and parenthesized type expressions
-remain uncovered. An unattributed, direct, single-name package/file declaration
-whose sole initializer is an identifier resolving to a type becomes a
-transparent type alias, except `any` and `typeid`, whose aliasing remains
+Incomplete enum fields, local or attributed enums and parenthesized enum type
+expressions remain uncovered. An unattributed, direct, single-name package/file
+declaration whose checked initializer resolves to a proven type-name symbol
+and its matching type becomes a transparent type alias, except `any` and
+`typeid`, whose aliasing remains
 uncovered. A registered forward alias may recursively resolve another
 registered identifier declaration; cycle and stable-binding requirements are
 the same as for constants. The checked alias retains the underlying type
