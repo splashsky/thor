@@ -7,7 +7,7 @@ import "core:mem"
 @(private="package", require_results)
 retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
-	if len(selected) < 2 || len(selected) > 3 {return {}, .Invalid_Value}
+	if len(selected) < 2 || len(selected) > 8 {return {}, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, callee_id)
 	if node_error != .None || node.span.end < node.span.start ||
 	   node.span.end - node.span.start > u64((max(int) - 64) / 3) {return {}, .Invalid_Value}
@@ -19,7 +19,7 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: 
 	if spelling == nil {return {}, .Allocation_Failed}
 	length, spelling_error := retained_generic_where_spelling(input, callee_id, spelling)
 	if spelling_error != .None {return {}, .Uncovered_Construct}
-	members: [3]Call_Group_Member
+	members: [8]Call_Group_Member
 	for member, index in selected {
 		candidate, candidate_error := retained_generic_candidate(input, member, scratch, report)
 		if candidate_error != .None {return {}, candidate_error}

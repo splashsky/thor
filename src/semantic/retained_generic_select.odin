@@ -14,8 +14,9 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 	if first_error != .None {return {}, .Invalid_Value}
 	best: Retained_Operand
 	best_score: i64
-	tied_members: [3]Retained_Operand
+	tied_members: [8]Retained_Operand
 	tied_count := 0
+	matched_count := 0
 	count := 0
 	for entry, index in artifact.group_members {
 		if entry.group != callee.symbol {continue}
@@ -30,6 +31,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		matched, score, trial_error := retained_generic_group_trial(input, member.type, first)
 		if trial_error != .None {return {}, trial_error}
 		if !matched {continue}
+		matched_count += 1
 		if best.symbol == 0 || score > best_score {
 			best, best_score = member, score
 			tied_members[0], tied_count = member, 1
@@ -41,7 +43,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 	if count > 1 && best.symbol == 0 {
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
-	if count <= 3 && tied_count > 1 {
+	if matched_count <= len(tied_members) && tied_count > 1 {
 		return retained_generic_group_ambiguous(input, tied_members[:tied_count], callee_id, first, report)
 	}
 	if count == 0 || best.symbol == 0 || tied_count != 1 {return {}, .Uncovered_Construct}

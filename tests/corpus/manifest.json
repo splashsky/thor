@@ -1,6 +1,42 @@
 {
   "cases": [
     {
+      "id": "m3generics_group_ambiguous_four",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_four",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_four_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_four_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call '(g)' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_eight",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_eight",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g' that match with the given arguments"
+    },
+    {
+      "id": "m3generics_group_ambiguous_eight_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_ambiguous_eight_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call '(g)' that match with the given arguments"
+    },
+    {
       "id": "m3generics_call_multiple_body_errors",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_call_multiple_body_errors",
