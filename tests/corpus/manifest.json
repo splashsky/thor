@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3decl_foreign_implicit_paths",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_implicit_paths",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:windows_amd64", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_implicit_wasm",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_implicit_wasm",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-target:js_wasm32", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "cannot be as a library name as it is not a valid identifier",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_invalid_import_name",
       "category": "checker_declarations",
       "path": "cases/m3decl_invalid_import_name",

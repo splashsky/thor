@@ -244,8 +244,8 @@ scope, or in the package scope when any attribute is named `export`, without
 evaluating attribute values. Their collected record points to the underlying
 foreign import declaration and has ordinal zero. Every such import is still
 reported as uncovered: path resolution and attribute checking are separate
-obligations, and collection is not proof that the library is valid. Implicit
-library names remain uncovered without a binding. A foreign block collects
+obligations, and collection is not proof that the library is valid. A foreign
+block collects
 supported direct variables and procedure literals in source order. Literal
 `private` attributes on the block and its members determine package- or
 file-private visibility; other attributes are not checked by collection. An
@@ -259,6 +259,23 @@ member bindings, while unknown member visibility suppresses only that member.
 An unsupported file-level `using` value declaration contributes one uncovered
 event without registering its names; its legality and any resulting bindings
 are not inferred by collection.
+
+The optional `foreign_paths` slice on retained collection supplies
+`Retained_Foreign_Import_Path {file, declaration, path}` facts. `file` is the
+nonzero source file ID and `declaration` is the underlying foreign-import node
+ID in that file's live tree. `path` is the exact resolved path used by the
+selected reference compiler for that declaration and target, not its raw
+literal or a host-derived guess. The driver establishes source, selected
+target, collection-root and filesystem provenance and passes each matching
+record at most once. Records for other files may share the slice; a duplicate
+matching record or an empty matching path is invalid. The slices and path
+bytes are immutable, borrowed for the call and never retained. Collection
+derives an implicit name from a single literal path's supplied result and
+records the foreign keyword span; it accepts only a proven nonblank ASCII
+identifier. Other names, missing facts and multi-path syntax remain uncovered.
+This only enumerates a library binding: path validity, attributes and the
+declaration's remaining checks are independent obligations. No path is
+resolved or file existence tested by semantic.
 
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
@@ -302,7 +319,11 @@ persistent proof handle.
 The check matches names, source spans, scopes and private visibility, including
 supported attributed values, explicitly named foreign imports and supported
 foreign block members, attributed direct imports, and file-tag visibility
-defaults. Import attributes remain unchecked. It visits only justified literal/scope-independent
+defaults. For implicit foreign imports `input.foreign_import_paths` must contain
+the same authoritative facts as collection, with unchanged source, graph and
+target provenance. Missing facts fail closed; this call cannot authenticate
+the graph producer or detect a changed path with the same derived name.
+Import attributes remain unchecked. It visits only justified literal/scope-independent
 `when` branches. It rejects missing or extra package/file symbols, duplicate
 file contexts, `using` edges, conditional imports and unsupported binding
 forms. Its `false, None` means evidence is insufficient, not that a program is

@@ -4,90 +4,167 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_foreign_import :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string) -> (syntax.Node_ID, source.Span, bool, bool, Error) {
+retained_foreign_path_name :: proc(path: string) -> (string, bool) {
+	start, end := 0, len(path)
+	for c, i in path {
+		if c == '/' || c == '\\' {start = i + 1}
+	}
+	for i := end - 1; i >= start; i -= 1 {
+		if path[i] == '.' {
+			if i > start {end = i}
+			break
+		}
+	}
+	if start >= end {return "", false}
+	name := path[start:end]
+	if name == "_" {return "", false}
+	for c, i in name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' ||
+		     (i != 0 && c >= '0' && c <= '9')) {return "", false}
+	}
+	return name, true
+}
+
+@(private="package", require_results)
+retained_implicit_foreign_name :: proc(tree: syntax.Tree, declaration: syntax.Node_ID, file: source.File_ID, paths: []Retained_Foreign_Import_Path) -> (source.Span, string, bool, Error) {
+	operator, operator_error := syntax.first_child(tree, declaration)
+	if operator_error != .None || operator == 0 {return {}, "", false, .Invalid_Value}
+	operator_node, node_error := syntax.node(tree, operator)
+	if node_error != .None || operator_node.kind != .Operator {return {}, "", false, .Invalid_Value}
+	part := operator
+	list := syntax.Node_ID(0)
+	for part != 0 {
+		node, error := syntax.node(tree, part)
+		if error != .None {return {}, "", false, .Invalid_Value}
+		if node.kind == .Foreign_Path_List {
+			if list != 0 {return {}, "", false, .Invalid_Value}
+			list = part
+		}
+		part, error = syntax.next_sibling(tree, part)
+		if error != .None {return {}, "", false, .Invalid_Value}
+	}
+	if list == 0 {return {}, "", false, .Invalid_Value}
+	list_node, list_error := syntax.node(tree, list)
+	if list_error != .None {return {}, "", false, .Invalid_Value}
+	token, token_error := syntax.token(tree, list_node.tokens.start)
+	if token_error != .None {return {}, "", false, .Invalid_Value}
+	if token.kind == .Open_Brace {return {}, "", false, .None}
+	expression, expression_error := syntax.first_child(tree, list)
+	if expression_error != .None || expression == 0 {return {}, "", false, .Invalid_Value}
+	next, next_error := syntax.next_sibling(tree, expression)
+	expression_node, expression_node_error := syntax.node(tree, expression)
+	if next_error != .None || expression_node_error != .None {return {}, "", false, .Invalid_Value}
+	if next != 0 || expression_node.kind != .Literal_Expression ||
+	   expression_node.tokens.end != expression_node.tokens.start + 1 {return {}, "", false, .None}
+	token, token_error = syntax.token(tree, expression_node.tokens.start)
+	if token_error != .None {return {}, "", false, .Invalid_Value}
+	if token.kind != .String && token.kind != .Raw_String {return {}, "", false, .None}
+	path := ""
+	found := false
+	for entry in paths {
+		if entry.file != file || entry.declaration != declaration {continue}
+		if found || entry.path == "" {return {}, "", false, .Invalid_Value}
+		path, found = entry.path, true
+	}
+	if !found {return {}, "", false, .None}
+	name, supported := retained_foreign_path_name(path)
+	if !supported {return {}, "", false, .None}
+	return operator_node.span, name, true, .None
+}
+
+@(private="package", require_results)
+retained_foreign_import :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string, paths: []Retained_Foreign_Import_Path) -> (syntax.Node_ID, source.Span, string, bool, bool, Error) {
 	node, error := syntax.node(tree, item)
-	if error != .None {return 0, {}, false, false, .Invalid_Value}
+	if error != .None {return 0, {}, "", false, false, .Invalid_Value}
 	declaration := item
 	list := syntax.Node_ID(0)
 	if node.kind == .Attributed_Declaration {
 		list, error = syntax.first_child(tree, item)
-		if error != .None || list == 0 {return 0, {}, false, false, .Invalid_Value}
+		if error != .None || list == 0 {return 0, {}, "", false, false, .Invalid_Value}
 		declaration, error = syntax.next_sibling(tree, list)
-		if error != .None || declaration == 0 {return 0, {}, false, false, .Invalid_Value}
+		if error != .None || declaration == 0 {return 0, {}, "", false, false, .Invalid_Value}
 		next, next_error := syntax.next_sibling(tree, declaration)
-		if next_error != .None || next != 0 {return 0, {}, false, false, .Invalid_Value}
+		if next_error != .None || next != 0 {return 0, {}, "", false, false, .Invalid_Value}
 		node, error = syntax.node(tree, declaration)
-		if error != .None {return 0, {}, false, false, .Invalid_Value}
+		if error != .None {return 0, {}, "", false, false, .Invalid_Value}
 	}
 	if node.kind == .Region {
 		declaration, error = syntax.first_child(tree, declaration)
-		if error != .None || declaration == 0 {return 0, {}, false, false, .Invalid_Value}
+		if error != .None || declaration == 0 {return 0, {}, "", false, false, .Invalid_Value}
 		next, next_error := syntax.next_sibling(tree, declaration)
-		if next_error != .None || next != 0 {return 0, {}, false, false, .Invalid_Value}
+		if next_error != .None || next != 0 {return 0, {}, "", false, false, .Invalid_Value}
 		node, error = syntax.node(tree, declaration)
-		if error != .None {return 0, {}, false, false, .Invalid_Value}
+		if error != .None {return 0, {}, "", false, false, .Invalid_Value}
 	}
-	if node.kind != .Foreign_Import_Declaration {return 0, {}, false, false, .None}
+	if node.kind != .Foreign_Import_Declaration {return 0, {}, "", false, false, .None}
 	child, child_error := syntax.first_child(tree, declaration)
-	if child_error != .None {return 0, {}, false, false, .Invalid_Value}
+	if child_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 	name := source.Span{}
 	for child != 0 {
 		part, part_error := syntax.node(tree, child)
-		if part_error != .None {return 0, {}, false, false, .Invalid_Value}
+		if part_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 		if part.kind == .Name {
-			if name.file != 0 {return 0, {}, false, false, .Invalid_Value}
+			if name.file != 0 {return 0, {}, "", false, false, .Invalid_Value}
 			name = part.span
 		}
 		child, child_error = syntax.next_sibling(tree, child)
-		if child_error != .None {return 0, {}, false, false, .Invalid_Value}
+		if child_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 	}
-	if name.file == 0 {return 0, {}, false, false, .None}
-	if name.end <= name.start || name.end > u64(len(text)) {return 0, {}, false, false, .Invalid_Value}
+	spelling := ""
+	if name.file == 0 {
+		implicit_span, implicit_name, matched, implicit_error := retained_implicit_foreign_name(tree, declaration, node.span.file, paths)
+		if implicit_error != .None {return 0, {}, "", false, false, implicit_error}
+		if !matched {return 0, {}, "", false, false, .None}
+		name, spelling = implicit_span, implicit_name
+	} else {
+		if name.end <= name.start || name.end > u64(len(text)) {return 0, {}, "", false, false, .Invalid_Value}
+		spelling = text[int(name.start):int(name.end)]
+	}
 	exported := false
 	if list != 0 {
 		list_node, list_error := syntax.node(tree, list)
-		if list_error != .None || list_node.kind != .Attribute_List {return 0, {}, false, false, .Invalid_Value}
+		if list_error != .None || list_node.kind != .Attribute_List {return 0, {}, "", false, false, .Invalid_Value}
 		group, group_error := syntax.first_child(tree, list)
-		if group_error != .None {return 0, {}, false, false, .Invalid_Value}
+		if group_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 		for group != 0 {
 			group_node, group_node_error := syntax.node(tree, group)
 			operator, operator_error := syntax.first_child(tree, group)
 			if group_node_error != .None || group_node.kind != .Attribute_Group ||
-			   operator_error != .None || operator == 0 {return 0, {}, false, false, .Invalid_Value}
+			   operator_error != .None || operator == 0 {return 0, {}, "", false, false, .Invalid_Value}
 			contents, contents_error := syntax.next_sibling(tree, operator)
-			if contents_error != .None || contents == 0 {return 0, {}, false, false, .Invalid_Value}
+			if contents_error != .None || contents == 0 {return 0, {}, "", false, false, .Invalid_Value}
 			contents_node, contents_node_error := syntax.node(tree, contents)
-			if contents_node_error != .None {return 0, {}, false, false, .Invalid_Value}
+			if contents_node_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 			single := contents_node.kind == .Name
 			entry := contents
 			if !single {
-				if contents_node.kind != .Attribute_Argument_List {return 0, {}, false, false, .Invalid_Value}
+				if contents_node.kind != .Attribute_Argument_List {return 0, {}, "", false, false, .Invalid_Value}
 				entry, contents_error = syntax.first_child(tree, contents)
-				if contents_error != .None {return 0, {}, false, false, .Invalid_Value}
+				if contents_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 			}
 			for entry != 0 {
 				attribute := entry
 				if !single {
 					entry_node, entry_error := syntax.node(tree, entry)
-					if entry_error != .None || entry_node.kind != .Attribute_Entry {return 0, {}, false, false, .Invalid_Value}
+					if entry_error != .None || entry_node.kind != .Attribute_Entry {return 0, {}, "", false, false, .Invalid_Value}
 					attribute, entry_error = syntax.first_child(tree, entry)
-					if entry_error != .None || attribute == 0 {return 0, {}, false, false, .Invalid_Value}
+					if entry_error != .None || attribute == 0 {return 0, {}, "", false, false, .Invalid_Value}
 				}
 				attribute_node, attribute_error := syntax.node(tree, attribute)
 				if attribute_error != .None || attribute_node.kind != .Name ||
 				   attribute_node.span.end < attribute_node.span.start || attribute_node.span.end > u64(len(text)) {
-					return 0, {}, false, false, .Invalid_Value
+					return 0, {}, "", false, false, .Invalid_Value
 				}
 				if text[int(attribute_node.span.start):int(attribute_node.span.end)] == "export" {exported = true}
 				if single {break}
 				entry, contents_error = syntax.next_sibling(tree, entry)
-				if contents_error != .None {return 0, {}, false, false, .Invalid_Value}
+				if contents_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 			}
 			group, group_error = syntax.next_sibling(tree, group)
-			if group_error != .None {return 0, {}, false, false, .Invalid_Value}
+			if group_error != .None {return 0, {}, "", false, false, .Invalid_Value}
 		}
 	}
-	return declaration, name, exported, true, .None
+	return declaration, name, spelling, exported, true, .None
 }
 
 @(private="package", require_results)

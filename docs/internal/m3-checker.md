@@ -531,6 +531,24 @@ raw-path guess or target-host inference is used; implicit foreign names remain
 uncovered. Scope-dependent `when` still needs the reference's graph-wide
 conditional declaration dependencies before it can establish absent names.
 
+The semantic collection seam now accepts caller-proven resolved foreign paths
+and uses their final component for implicit library names; source-binding
+enumeration consumes the same facts. Missing paths, invalid names, multi-path
+syntax and non-ASCII names remain uncovered. The reference corpus cases
+`m3decl_foreign_implicit_paths` and `m3decl_foreign_implicit_wasm` passed;
+focused driver tests and `tools\check.py` passed. A distinct old-driver
+candidate rejected the target flags instead of matching either case; raw
+comparisons are `artifacts\corpus\20261104T053133Z-7078ba56` and
+`artifacts\corpus\20261104T053140Z-0cee85a4`.
+
+Additional reference probes found missing relative and `system:` libraries
+do not fail check mode. Relative paths, collection paths, escaped strings and
+backticks were exercised across Windows, Linux and WebAssembly; case streams
+are recorded in `build\m3-decl-path-probe\results.json`. A WebAssembly
+`system:` path with a slash may still have a valid basename; a non-`.o`
+`system:` basename without a slash does not. These results constrain the
+driver's target-aware path producer; they do not prove the library exists.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

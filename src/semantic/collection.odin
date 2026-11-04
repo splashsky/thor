@@ -28,6 +28,12 @@ Text_Literal_Reader :: struct {
 	decode: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (result: literal.Text_Result, is_text: bool, error: Error),
 }
 
+Retained_Foreign_Import_Path :: struct {
+	file: source.File_ID,
+	declaration: syntax.Node_ID,
+	path: string,
+}
+
 @(private="package", require_results)
 private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string, reader: Text_Literal_Reader, file_private: ^bool) -> (syntax.Node_ID, bool, Error) {
 	list, list_error := syntax.first_child(tree, item)
@@ -119,17 +125,17 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 
 @(require_results)
 collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, false, false)
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, nil, 1, false, false, false)
 }
 
 @(require_results)
-collect_retained_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, true, false)
+collect_retained_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}, foreign_paths: []Retained_Foreign_Import_Path = nil) -> (result: Collection_Result, error: Error) {
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, foreign_paths, 1, false, true, false)
 }
 
 @(require_results)
-collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, true, true, true)
+collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}, foreign_paths: []Retained_Foreign_Import_Path = nil) -> (result: Collection_Result, error: Error) {
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, foreign_paths, 1, true, true, true)
 }
 
 @(private="package")
@@ -152,7 +158,7 @@ record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Nod
 }
 
 @(private="package", require_results)
-collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool) -> (result: Collection_Result, error: Error) {
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, foreign_paths: []Retained_Foreign_Import_Path, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -207,12 +213,11 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if item_error != .None {return result, .Invalid_Value}
 				continue
 			}
-			foreign_decl, name_span, exported, matched, foreign_error := retained_foreign_import(tree, item, view.text)
+			foreign_decl, name_span, name, exported, matched, foreign_error := retained_foreign_import(tree, item, view.text, foreign_paths)
 			if foreign_error != .None {return result, foreign_error}
 			if matched {
 				if name_span.file != view.file {return result, .Invalid_Value}
 				if result.count >= len(declarations) {return result, .Exhausted}
-				name := view.text[int(name_span.start):int(name_span.end)]
 				scope := package_scope if exported else file_scope
 				symbol, symbol_error := artifact_symbol(artifact, name, scope, .Library_Name, 0, default_private, name_span)
 				if symbol_error != .None {return result, symbol_error}

@@ -162,11 +162,10 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 			complete, error := retained_scope_mark_foreign(state, file, item, foreign_block)
 			if error != .None || !complete {return false, error}
 		} else {
-			_, span, exported, is_import, import_error := retained_foreign_import(file.tree, item, view.text)
+			_, span, name, exported, is_import, import_error := retained_foreign_import(file.tree, item, view.text, state.input.foreign_import_paths)
 			if import_error != .None {return false, import_error}
 			if is_import {
 				scope := state.package_scope if exported else file.scope
-				name := view.text[int(span.start):int(span.end)]
 				marked, error := retained_scope_mark_name(state, file, scope, span, name, true, default_private)
 				if error != .None || !marked {return false, error}
 			} else {

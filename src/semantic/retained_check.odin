@@ -44,6 +44,7 @@ Retained_Check_Input :: struct {
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
 	default_target_features: bool,
+	foreign_import_paths: []Retained_Foreign_Import_Path,
 }
 
 Builtin_Uncovered :: struct {

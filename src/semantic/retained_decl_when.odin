@@ -128,7 +128,7 @@ retained_collect_when :: proc(input: Retained_Check_Input, declarations: []Colle
 		}
 		if selected_node.kind != .Block_Statement {return count, retained_uncovered_node(when_input, report)}
 		collected, collect_error := collect_declaration_items(data.artifact, file.parent, input.scope, input.snapshot, input.tree,
-			declarations[count:], input.text_reader, selected, true, true, false)
+			declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false)
 		start := count
 		count += collected.count
 		if collect_error != .None {return count, collect_error}

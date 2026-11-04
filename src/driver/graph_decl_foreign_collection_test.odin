@@ -55,6 +55,64 @@ retained_foreign_import_collection_preserves_visibility_and_uncovered :: proc(t:
 	}
 }
 
+@(test)
+retained_implicit_foreign_import_requires_resolved_path :: proc(t: ^testing.T) {
+	text := "package p\nforeign import \"system:actual_name.lib\"\n"
+	bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	declaration := syntax.Node_ID(0)
+	for node, i in nodes {
+		if node.kind == .Foreign_Import_Declaration {declaration = syntax.Node_ID(i + 1)}
+	}
+	if !testing.expect(t, declaration != 0) {return}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	declarations: [1]semantic.Collected_Declaration
+	without, without_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+	testing.expect(t, without_error == .None && without.count == 0 && without.binding_uncovered == 1)
+	paths := [?]semantic.Retained_Foreign_Import_Path{{file = 1, declaration = declaration, path = "system:actual_name.lib"}}
+	invalid, invalid_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, paths[:])
+	testing.expect(t, invalid_error == .None && invalid.count == 0 && invalid.binding_uncovered == 1)
+	paths[0].path = "actual_name.lib"
+	duplicates := [?]semantic.Retained_Foreign_Import_Path{paths[0], paths[0]}
+	duplicate, duplicate_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, duplicates[:])
+	testing.expect(t, duplicate_error == .Invalid_Value && duplicate.count == 0)
+	wrong_file := [?]semantic.Retained_Foreign_Import_Path{{file = 2, declaration = declaration, path = "actual_name.lib"}}
+	missing, missing_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, wrong_file[:])
+	testing.expect(t, missing_error == .None && missing.count == 0 && missing.binding_uncovered == 1)
+	with, with_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], {}, paths[:])
+	if !testing.expect(t, with_error == .None && with.count == 1 && with.binding_uncovered == 0) {return}
+	symbol, lookup_error := semantic.lookup_name(artifact, file, "actual_name")
+	testing.expect(t, lookup_error == .None && symbol == declarations[0].symbol)
+	_, raw_error := semantic.lookup_name(artifact, file, "system:actual_name")
+	testing.expect_value(t, raw_error, semantic.Error.Unresolved)
+	span, span_error := semantic.symbol_span(artifact, symbol)
+	testing.expect(t, span_error == .None && text[int(span.start):int(span.end)] == "foreign")
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
+		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+		foreign_import_paths = paths[:],
+	}
+	complete, complete_error := semantic.retained_package_bindings_complete(input)
+	testing.expect(t, complete_error == .None && complete)
+	input.foreign_import_paths = nil
+	complete, complete_error = semantic.retained_package_bindings_complete(input)
+	testing.expect(t, complete_error == .None && !complete)
+}
+
 // Reference: m3decl_foreign_block_bindings.
 @(test)
 retained_foreign_block_collects_direct_bindings_but_remains_uncovered :: proc(t: ^testing.T) {
