@@ -603,9 +603,10 @@ non-foreign registration returns `Invalid_Kind`. Consumers must apply these
 facts when checking calls, result use, deferred effects and lowering; ordinary
 operand registration does not itself enforce those policies. A retained call
 with a `require_results` or deferred fact fails closed rather than omitting
-that policy. Inputs are
-borrowed, no storage is allocated or retained, no I/O occurs, and cancellation
-is between calls.
+that policy. Conditional calls accept a directly resolved foreign procedure
+only when its live registered facts prove it has no deferred target; indirect
+or stale callees remain uncovered. Inputs are borrowed, no storage is allocated
+or retained, no I/O occurs, and cancellation is between calls.
 
 `retained_package_bindings_enumerated` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source

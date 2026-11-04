@@ -27,6 +27,9 @@ retained_deferred_free_call :: proc(input: Retained_Check_Input, callee: Retaine
 	if registered_error == .Unresolved {return false, .None}
 	if registered_error != .None {return false, registered_error}
 	if registered.mode != callee.mode || registered.type != callee.type {return false, .None}
+	facts, foreign_error := retained_foreign_entity_attributes(input.checker, callee.symbol)
+	if foreign_error == .None {return facts.deferred_kind == .None, .None}
+	if foreign_error != .Unresolved && foreign_error != .Invalid_Kind {return false, foreign_error}
 	entry: Retained_Declaration
 	found := false
 	for candidate in data.declarations {

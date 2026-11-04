@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3expr_foreign_conditional_deferred",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_foreign_conditional_deferred",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure calls that have an associated deferred procedure are not allowed on the right-hand side of 'or_else'"
+    },
+    {
+      "id": "m3expr_foreign_conditional_call",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_foreign_conditional_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_nonfinal_variadic_tuple",
       "category": "call_checking",
       "path": "cases/m3expr_nonfinal_variadic_tuple",
