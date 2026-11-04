@@ -1192,12 +1192,14 @@ identifier callees except the legacy `expand_to_tuple` spelling at the
 conservative entry. The checked-callee entry also accepts the proven forms,
 after alias findings have been recorded. Empty aggregates and unrepresented
 diagnostics fail closed at either entry.
-The retained `soa_zip` handler checks named slice operands in source order.
-It constructs an artifact-owned SOA slice whose element is either an inferred
-struct with those names and element types in source order, or the element of
-a contextual SOA slice when every direct field name and type matches,
-regardless of argument order. Positional or mixed arguments, duplicate or
-blank names, nonslice operands and unrepresented diagnostics fail closed.
+The retained `soa_zip` handler checks named or positional slice operands in
+source order. It constructs an artifact-owned SOA slice whose element is
+either an inferred struct with named fields, or `_0`, `_1`, and so on for
+positional arguments, in source order. A contextual SOA slice's element is
+used when each direct field matches by name and type for named arguments,
+regardless of argument order, or by position and type for positional arguments.
+Mixed arguments, duplicate or blank names, nonslice operands and unrepresented
+diagnostics fail closed.
 The retained `soa_unzip` checks its input twice and accepts a represented SOA
 slice with at least two fields. It returns an artifact-owned tuple of ordinary
 slice types in field order. Other SOA forms, shorter tuples and unrepresented

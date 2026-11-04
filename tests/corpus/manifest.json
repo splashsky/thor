@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_soa_zip_positional",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_soa_zip_positional",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_soa_zip",
       "category": "type_acceptance",
       "path": "cases/m3builtin_soa_zip",

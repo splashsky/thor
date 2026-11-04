@@ -17,38 +17,50 @@ retained_builtin_soa_zip :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	defer delete(names, input.scratch)
 	defer delete(types, input.scratch)
 	data := (^Retained_Checker_Data)(input.checker)
+	first_node, first_error := syntax.node(input.tree, first)
+	if first_error != .None {return {}, .Invalid_Value}
+	named := first_node.kind == .Named_Argument
 	arg := first
 	for index in 0..<count {
 		argument, argument_error := syntax.node(input.tree, arg)
 		if argument_error != .None {return {}, .Invalid_Value}
-		if argument.kind != .Named_Argument {return {}, retained_uncovered_builtin(input, id, report)}
-		name_id, name_error := syntax.first_child(input.tree, arg)
-		if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
-		op_id, op_error := syntax.next_sibling(input.tree, name_id)
-		if op_error != .None || op_id == 0 {return {}, .Invalid_Value}
-		value_id, value_error := syntax.next_sibling(input.tree, op_id)
-		if value_error != .None || value_id == 0 {return {}, .Invalid_Value}
-		next, next_error := syntax.next_sibling(input.tree, value_id)
-		if next_error != .None || next != 0 {return {}, .Invalid_Value}
-		name_node, name_node_error := syntax.node(input.tree, name_id)
-		operator, operator_error := syntax.node(input.tree, op_id)
-		value_node, value_node_error := syntax.node(input.tree, value_id)
-		if name_node_error != .None || operator_error != .None || value_node_error != .None ||
-		   operator.kind != .Operator || u64(operator.tokens.end) != u64(operator.tokens.start) + 1 {
-			return {}, .Invalid_Value
-		}
-		token, token_error := syntax.token(input.tree, operator.tokens.start)
-		if token_error != .None || token.kind != .Assign {return {}, .Invalid_Value}
-		if name_node.kind != .Identifier_Expression || !retained_is_expression(value_node.kind) {
+		if named != (argument.kind == .Named_Argument) {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
-		if name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
-			return {}, .Invalid_Value
-		}
-		name := view.text[int(name_node.span.start):int(name_node.span.end)]
-		if name == "" || name == "_" {return {}, retained_uncovered_builtin(input, id, report)}
-		for previous in names[:index] {
-			if previous == name {return {}, retained_uncovered_builtin(input, id, report)}
+		value_id := arg
+		if named {
+			name_id, name_error := syntax.first_child(input.tree, arg)
+			if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
+			op_id, op_error := syntax.next_sibling(input.tree, name_id)
+			if op_error != .None || op_id == 0 {return {}, .Invalid_Value}
+			value, value_error := syntax.next_sibling(input.tree, op_id)
+			if value_error != .None || value == 0 {return {}, .Invalid_Value}
+			value_id = value
+			next, next_error := syntax.next_sibling(input.tree, value_id)
+			if next_error != .None || next != 0 {return {}, .Invalid_Value}
+			name_node, name_node_error := syntax.node(input.tree, name_id)
+			operator, operator_error := syntax.node(input.tree, op_id)
+			value_node, value_node_error := syntax.node(input.tree, value_id)
+			if name_node_error != .None || operator_error != .None || value_node_error != .None ||
+			   operator.kind != .Operator || u64(operator.tokens.end) != u64(operator.tokens.start) + 1 {
+				return {}, .Invalid_Value
+			}
+			token, token_error := syntax.token(input.tree, operator.tokens.start)
+			if token_error != .None || token.kind != .Assign {return {}, .Invalid_Value}
+			if name_node.kind != .Identifier_Expression || !retained_is_expression(value_node.kind) {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+			if name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return {}, .Invalid_Value
+			}
+			name := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if name == "" || name == "_" {return {}, retained_uncovered_builtin(input, id, report)}
+			for previous in names[:index] {
+				if previous == name {return {}, retained_uncovered_builtin(input, id, report)}
+			}
+			names[index] = name
+		} else if !retained_is_expression(argument.kind) {
+			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		nested := input
 		nested.node, nested.expected_type = value_id, 0
@@ -64,9 +76,10 @@ retained_builtin_soa_zip :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		info, info_error := type_info(data.artifact, base)
 		if info_error != .None {return {}, info_error}
 		if info.kind != .Slice {return {}, retained_uncovered_builtin(input, id, report)}
-		names[index], types[index] = name, info.elem_a
-		arg, next_error = syntax.next_sibling(input.tree, arg)
+		types[index] = info.elem_a
+		next, next_error := syntax.next_sibling(input.tree, arg)
 		if next_error != .None {return {}, .Invalid_Value}
+		arg = next
 	}
 	element: Type_ID
 	if input.expected_type != 0 {
@@ -86,13 +99,19 @@ retained_builtin_soa_zip :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 				for symbol in artifact.symbols {
 					if symbol.scope != record.members {continue}
 					if symbol.kind != .Variable {return {}, retained_uncovered_builtin(input, id, report)}
-					fields += 1
-					for name, index in names {
-						if member_name(artifact, symbol) != name {continue}
-						same, same_error := types_equal(data.artifact, symbol.type, types[index])
+					if named {
+						for name, index in names {
+							if member_name(artifact, symbol) != name {continue}
+							same, same_error := types_equal(data.artifact, symbol.type, types[index])
+							if same_error != .None {return {}, same_error}
+							if same {matches += 1}
+						}
+					} else if fields < count {
+						same, same_error := types_equal(data.artifact, symbol.type, types[fields])
 						if same_error != .None {return {}, same_error}
 						if same {matches += 1}
 					}
+					fields += 1
 				}
 				if fields == count && matches == count {element = info.elem_a}
 			}
@@ -102,7 +121,22 @@ retained_builtin_soa_zip :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		scope, scope_error := artifact_scope(data.artifact, 0, .Block)
 		if scope_error != .None {return {}, scope_error}
 		for name, index in names {
-			_, symbol_error := artifact_symbol(data.artifact, name, scope, .Variable, types[index], false, {})
+			buffer: [33]u8
+			field_name := name
+			if !named {
+				at := len(buffer)
+				n := u64(index)
+				for {
+					at -= 1
+					buffer[at] = u8(n % 10) + '0'
+					n /= 10
+					if n == 0 {break}
+				}
+				at -= 1
+				buffer[at] = '_'
+				field_name = string(buffer[at:])
+			}
+			_, symbol_error := artifact_symbol(data.artifact, field_name, scope, .Variable, types[index], false, {})
 			if symbol_error != .None {return {}, symbol_error}
 		}
 		created, error := retained_struct_type(data.artifact, scope)
