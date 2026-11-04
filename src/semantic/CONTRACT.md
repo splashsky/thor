@@ -4323,6 +4323,17 @@ boundary for visible constants and types but not for enclosing variables;
 package/universe lookup still needs its separate evidence. A failed or
 inconsistent parent proof cannot authorize a child lookup.
 
+Procedure expressions reached inside a checked body prepare their own signature,
+bind it in a nested capture-boundary scope, and check their body with independent
+flow and lexical evidence. The enclosing body maintains a call-scoped
+association keyed by its declaration owner and literal node; it exposes no
+storage and is destroyed when the enclosing check returns. A literal is usable
+as a procedure value only after its body check succeeds. Recursive or incomplete
+associations and unproved signatures fail closed. Anonymous missing-return
+findings omit the procedure name; directly named lexical procedure declarations
+use their declared name. Prepared scopes and signature types remain artifact
+owned even if checking fails.
+
 Precollected local constants are checked even when not referenced. Once their
 constant values are proven they do not count as executable statements for
 unreachable-statement or missing-return analysis. A failed precollection or

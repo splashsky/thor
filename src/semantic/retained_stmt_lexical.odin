@@ -14,16 +14,27 @@ Retained_Lexical_Scope :: struct {
 }
 
 @(private="package")
+Retained_Lexical_Procedure :: struct {
+	owner: Symbol_ID,
+	expression, body: syntax.Node_ID,
+	signature: Type_ID,
+	scope: Scope_ID,
+	checked: bool,
+}
+
+@(private="package")
 Retained_Lexical_Body_Data :: struct {
 	tree: syntax.Tree,
 	snapshot: source.Snapshot,
 	body: syntax.Node_ID,
 	procedure_scope: Scope_ID,
 	signature: Type_ID,
+	name_owner: Symbol_ID,
 	parent: Retained_Lexical_Body,
 	parent_scope: Scope_ID,
 	parent_node, expression: syntax.Node_ID,
 	scopes: [dynamic]Retained_Lexical_Scope,
+	procedures: [dynamic]Retained_Lexical_Procedure,
 }
 
 @(private="package", require_results)

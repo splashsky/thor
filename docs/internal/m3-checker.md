@@ -1195,6 +1195,10 @@ diverging no-value calls contribute termination evidence and report the
 unreachable-statement finding if executable statements follow. A defer never
 inherits its child's divergence. Calls without proof and unresolved exits fail
 closed. A proven fallthrough reports the missing-return finding.
+Anonymous procedure expressions reached in bodies prepare a separate signature,
+capture-boundary scope, lexical proof and flow collector. Their association is
+owned by the enclosing body call; unresolved capture or signature lookup remains
+uncovered rather than guessed.
 The current root procedure handle accepts only empty result lists, so the body
 entry cannot yet apply that analysis to a result-bearing procedure.
 Scalar-boolean `or_return` statements check a boolean or `any` final procedure

@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_anonymous_literal_bodies",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_anonymous_literal_bodies",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_nested_scope_fallback",
       "category": "checker_statements",
       "path": "cases/m3stmt_nested_scope_fallback",

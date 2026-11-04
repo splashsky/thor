@@ -4,7 +4,54 @@ import "../source"
 import "../syntax"
 
 @(private="package")
-retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if input.lexical_body == nil || input.control_flow == nil || input.retention_owner == 0 ||
+	   input.enclosing_procedure == 0 || input.foreign_syntax {
+		return retained_expr_uncovered(input, report)
+	}
+	parent := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	outer := input
+	outer.node = node.parent
+	if outer.node == 0 {return {}, .Invalid_Value}
+	proven, proof_error := retained_body_lexical_bindings_proven(outer)
+	if proof_error != .None {return {}, proof_error}
+	if !proven {return retained_expr_uncovered(input, report)}
+	for entry in parent.procedures {
+		if entry.owner != input.retention_owner || entry.expression != input.node {continue}
+		if !entry.checked {return retained_expr_uncovered(input, report)}
+		return {mode = .Value, type = entry.signature, provenance = {input.node, node.span}}, .None
+	}
+	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
+	if signature_error != .None {return {}, signature_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+	if artifact.types[int(signature) - 1].retained_proc_diverging {
+		return retained_expr_uncovered(input, report)
+	}
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Nested)
+	if scope_error != .None {return {}, scope_error}
+	if binding_error := retained_body_bind_signature(input, signature, scope); binding_error != .None {
+		return {}, binding_error
+	}
+	if parent.procedures == nil {
+		entries, allocation_error := make([dynamic]Retained_Lexical_Procedure, 0, 0, input.scratch)
+		if allocation_error != nil {return {}, .Allocation_Failed}
+		parent.procedures = entries
+	}
+	if len(parent.procedures) == max(int) {return {}, .Too_Large}
+	if reserve(&parent.procedures, len(parent.procedures) + 1) != nil {return {}, .Allocation_Failed}
+	index := len(parent.procedures)
+	append(&parent.procedures, Retained_Lexical_Procedure{input.retention_owner, input.node, body, signature, scope, false})
+	if body_error := retained_check_prepared_body(input, signature, body, scope, report); body_error != .None {
+		return {}, body_error
+	}
+	parent.procedures[index].checked = true
+	return {mode = .Value, type = signature, provenance = {input.node, node.span}}, .None
+}
 
 @(private="package", require_results)
 retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: syntax.Node_ID, results: bool, report: ^Uncovered_Report) -> Error {

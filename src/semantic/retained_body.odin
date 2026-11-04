@@ -39,7 +39,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	nested.unverified_local_usage = false
 	lexical := Retained_Lexical_Body_Data{
 		tree = input.tree, snapshot = input.snapshot, body = body,
-		procedure_scope = procedure_scope, signature = signature,
+		procedure_scope = procedure_scope, signature = signature, name_owner = input.retention_owner,
 	}
 	if input.lexical_body != nil {
 		expression, expression_error := syntax.node(input.tree, input.node)
@@ -48,11 +48,20 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 		}
 		lexical.parent = input.lexical_body
 		lexical.parent_scope, lexical.parent_node, lexical.expression = input.scope, expression.parent, input.node
+		lexical.name_owner = 0
+		for entry in data.declarations {
+			if entry.collected.symbol != input.retention_owner || entry.declaring_scope != input.scope ||
+			   entry.state != .Resolving || entry.typed || entry.value_node == 0 {continue}
+			value, _, value_error := retained_builtin_unparen(input.tree, entry.value_node)
+			if value_error != .None {return value_error}
+			if value == input.node {lexical.name_owner = entry.collected.symbol}
+		}
 	}
 	scopes, scopes_error := make([dynamic]Retained_Lexical_Scope, 0, 0, input.scratch)
 	if scopes_error != nil {return .Allocation_Failed}
 	lexical.scopes = scopes
 	defer delete(lexical.scopes)
+	defer delete(lexical.procedures)
 	nested.lexical_body = Retained_Lexical_Body(&lexical)
 	if proof_error := retained_body_note_lexical_scope(nested, procedure_scope, body); proof_error != .None {
 		return proof_error
@@ -114,9 +123,16 @@ retained_body_missing_return :: proc(input: Retained_Check_Input, report: ^Uncov
 	close, close_error := syntax.token(input.tree, node.tokens.end - 1)
 	if close_error != .None || close.kind != .Close_Brace {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
-	name, name_error := symbol_name(data.artifact, input.retention_owner)
-	if name_error != .None {return name_error}
-	prefix, suffix := "Missing return statement at the end of the procedure '", "'"
+	owner := input.retention_owner
+	if input.lexical_body != nil {owner = (^Retained_Lexical_Body_Data)(input.lexical_body).name_owner}
+	name := ""
+	prefix, suffix := "Missing return statement at the end of the procedure", ""
+	if owner != 0 {
+		name_error: Error
+		name, name_error = symbol_name(data.artifact, owner)
+		if name_error != .None {return name_error}
+		prefix, suffix = "Missing return statement at the end of the procedure '", "'"
+	}
 	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
 	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
 	if message == nil {return .Allocation_Failed}
