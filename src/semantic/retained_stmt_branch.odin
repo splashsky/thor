@@ -44,10 +44,6 @@ retained_stmt_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 @(private="package")
 retained_stmt_fallthrough :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, token: syntax.Token) -> Error {
 	if input.enclosing_procedure == 0 {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	result_count, result_error := proc_result_count(data.artifact, input.enclosing_procedure)
-	if result_error != .None {return result_error}
-	if result_count != 0 {return retained_uncovered_node(input, report)}
 	current := input.node
 	illegal := false
 	for {

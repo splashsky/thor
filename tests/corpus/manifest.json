@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_result_fallthrough",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_result_fallthrough",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_result_fallthrough_illegal",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_result_fallthrough_illegal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'fallthrough' statement in illegal position, expected at the end of a 'case' block"
+    },
+    {
       "id": "m3stmt_missing_union_cases",
       "category": "body_rejection",
       "path": "cases/m3stmt_missing_union_cases",

@@ -1745,9 +1745,9 @@ Repeated value-switch defaults diagnose at each later `case` and retain the
 first default's location.
 Duplicate constant cases compare converted values and diagnose renderable
 simple repeated expressions against the first equal case.
-Void procedures diagnose provably illegal `fallthrough` placement without
-claiming result-bearing termination behavior; proven case-tail positions
-through plain blocks are accepted.
+Procedures diagnose provably illegal `fallthrough` placement; proven case-tail
+positions through plain blocks are accepted. A terminal fallthrough contributes
+the reference's procedure-completion evidence, including error recovery.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.
@@ -2004,8 +2004,8 @@ and record their targets as transient loop and switch termination evidence.
 An invalid break across a defer also affects the reference's missing-return
 analysis for the nearest enclosing loop or switch, without becoming a valid
 control-flow target. Labeled
-branches in previously unsupported target and defer contexts and fallthrough
-remain uncovered.
+branches in previously unsupported target and defer contexts and type-switch
+fallthrough remain uncovered.
 General tuple unpacking and further control-flow coverage remain separate
 obligations. Defer dispatch checks already-covered child statements and diagnoses
 direct local declarations. The deferred-declaration and return-in-defer findings use

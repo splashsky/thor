@@ -237,6 +237,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch 1 {case: fallthrough}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: {fallthrough}; case: _ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {switch 1 {case 1: fallthrough; ; case: _ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {switch 1 {case 1: fallthrough; case: return proc(){}}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {switch 1 {case 1: {fallthrough}; case: fallthrough}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {switch 1 {case 1: fallthrough; case: _ = 1}}}\n", "Missing return statement at the end of the procedure", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {fallthrough}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {fallthrough; _ = 1}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {switch 1 {case 1: if 1 == 1 {fallthrough}; case: return proc(){}}}}\n", "'fallthrough' statement in illegal position, expected at the end of a 'case' block", 2, .None},
 		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {switch v in x {case proc(): _ = v; case proc() -> proc(): _ = v}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = proc(x: union {proc(), proc() -> proc()}) {#partial switch v in x {case proc(): _ = v}}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {return 1, 2}\n", "No return values expected", 1, .None},
@@ -568,6 +574,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 					if !testing.expect_value(t, branch_node_error, syntax.Error.None) {return}
 					testing.expect_value(t, messages[0].primary.start, branch_node.span.start)
 					testing.expect_value(t, messages[0].primary.end, branch_node.span.start)
+				}
+				if example.count == 2 {
+					testing.expect_value(t, messages[1].message, "Missing return statement at the end of the procedure")
 				}
 			}
 			if example.message == "A labelled 'break' cannot be used within a 'defer'" ||

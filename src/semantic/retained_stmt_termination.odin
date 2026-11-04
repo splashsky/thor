@@ -115,6 +115,15 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		return true, .None
 	case .Switch_Statement:
 		return retained_switch_terminates(input, report)
+	case .Branch_Statement:
+		operator, operator_error := syntax.first_child(input.tree, input.node)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, node_error := syntax.node(input.tree, operator)
+		if node_error != .None || operator_node.kind != .Operator ||
+		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		if token_error != .None {return false, .Invalid_Value}
+		return token.kind == .Kw_Fallthrough, .None
 	case .Expression_Statement:
 		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
 		flow := (^Retained_Control_Flow_Data)(input.control_flow)
@@ -124,7 +133,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		}
 		return false, retained_uncovered_node(input, report)
 	case .Empty_Statement, .Assignment_Statement, .Using_Statement,
-	     .Local_Declaration, .Defer_Statement, .Range_For_Statement, .Unroll_For_Statement, .Branch_Statement:
+	     .Local_Declaration, .Defer_Statement, .Range_For_Statement, .Unroll_For_Statement:
 		return false, .None
 	}
 	return false, retained_uncovered_node(input, report)
