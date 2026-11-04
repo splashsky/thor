@@ -185,6 +185,24 @@ retained_check_constant_attributes :: proc(input: Retained_Check_Input, report: 
 			for attribute in input.options.custom_attributes {
 				if attribute == spelling {custom = true; break}
 			}
+			if !duplicate && spelling == "builtin" && input.runtime_scope != 0 {
+				checker := (^Retained_Checker_Data)(input.checker)
+				artifact, artifact_error := artifact_data(checker.artifact)
+				if artifact_error != .None {return false, artifact_error}
+				if input.scope != 0 && u64(input.scope) <= u64(len(artifact.scopes)) &&
+				   artifact.scopes[int(input.scope) - 1].kind == .File &&
+				   artifact.scopes[int(input.scope) - 1].parent == input.runtime_scope {
+					if !single {
+						value, value_error := syntax.next_sibling(input.tree, name)
+						if value_error != .None {return false, .Invalid_Value}
+						if value != 0 {return false, retained_uncovered_node(input, report)}
+					}
+					if single {break}
+					entry, next_error = syntax.next_sibling(input.tree, entry)
+					if next_error != .None {return false, .Invalid_Value}
+					continue
+				}
+			}
 			if !duplicate && (spelling == "private" || spelling == "builtin") {
 				return false, retained_uncovered_node(input, report)
 			}

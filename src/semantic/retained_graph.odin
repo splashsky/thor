@@ -182,6 +182,32 @@ retained_program_foreign_capacity :: proc(tree: syntax.Tree, paths: []Retained_F
 	return blocks, whens, first_unproven, .None
 }
 
+@(private="package", require_results)
+retained_program_register_declarations :: proc(checker: Retained_Checker, file: Retained_Program_File, scope: Scope_ID, declarations: []Collected_Declaration, runtime: bool) -> (syntax.Node_Ref, Error) {
+	data := (^Retained_Checker_Data)(checker)
+	view, view_error := source.view(file.snapshot)
+	if view_error != .None {return {}, .Invalid_Value}
+	for declaration in declarations {
+		kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
+		if kind_error != .None {return {}, kind_error}
+		if kind != .Constant && kind != .Procedure && kind != .Variable {continue}
+		if error := retained_register_entity_declaration(checker, scope, declaration); error != .None {return {}, error}
+		if !runtime || kind == .Variable {continue}
+		builtin, attribute_error := retained_runtime_builtin_attribute(file.tree, declaration.declaration, view.text, file.text_reader)
+		if attribute_error != .None {
+			node, node_error := syntax.node(file.tree, declaration.declaration)
+			if node_error != .None {return {}, .Invalid_Value}
+			return {declaration.declaration, node.span}, attribute_error
+		}
+		if builtin {
+			if error := retained_universe_add_declaration(checker, declaration.symbol, file.snapshot); error != .None {
+				return {}, error
+			}
+		}
+	}
+	return {}, .None
+}
+
 @(require_results)
 retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Program_Result, Error) {
 	if input.package_count <= 0 || len(input.files) == 0 ||
@@ -284,16 +310,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return {stage = .Collection, first = site.span, first_kind = site_kind}, .Uncovered_Construct
 		}
 	}
-	for _, index in input.files {
-		for declaration in files[index].declarations[:files[index].count] {
-			kind, kind_error := symbol_kind(artifact, declaration.symbol)
-			if kind_error != .None {return {}, kind_error}
-			if kind == .Constant || kind == .Procedure || kind == .Variable {
-				if error := retained_register_entity_declaration(checker, files[index].scope, declaration); error != .None {
-					return {}, error
-				}
-			}
+	for file, index in input.files {
+		owner := &files[index]
+		site, error := retained_program_register_declarations(checker, file, owner.scope, owner.declarations[:owner.count], file.package_index == input.runtime_package)
+		if error == .Uncovered_Construct {
+			return {stage = .Collection, first = site.span, first_kind = .Attributed_Declaration}, error
 		}
+		if error != .None {return {}, error}
 	}
 	intrinsics, builtin := Scope_ID(0), Scope_ID(0)
 	for imp, index in input.imports {
@@ -441,7 +464,24 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	}
 	builtins: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = builtins[:]}
+	when_order := make([]int, len(input.files), input.scratch)
+	if len(when_order) != len(input.files) {return {}, .Allocation_Failed}
+	defer delete(when_order, input.scratch)
+	when_count := 0
 	for file, index in input.files {
+		if file.package_index == input.runtime_package {
+			when_order[when_count] = index
+			when_count += 1
+		}
+	}
+	for file, index in input.files {
+		if file.package_index != input.runtime_package {
+			when_order[when_count] = index
+			when_count += 1
+		}
+	}
+	for index in when_order {
+		file := input.files[index]
 		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
 		item, item_error := syntax.first_child(file.tree, 1)
 		if item_error != .None {return {}, .Invalid_Value}
@@ -462,15 +502,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, node.kind, &sink, contexts)}
 				if when_error != .None {return {}, when_error}
-				for declaration in owner.declarations[start:owner.count] {
-					kind, kind_error := symbol_kind(artifact, declaration.symbol)
-					if kind_error != .None {return {}, kind_error}
-					if kind == .Constant || kind == .Procedure || kind == .Variable {
-						if error := retained_register_entity_declaration(checker, owner.scope, declaration); error != .None {
-							return {}, error
-						}
-					}
+				site, registration_error := retained_program_register_declarations(checker, file, owner.scope, owner.declarations[start:owner.count], file.package_index == input.runtime_package)
+				if registration_error == .Uncovered_Construct {
+					return {stage = .Collection, first = site.span, first_kind = .Attributed_Declaration}, registration_error
 				}
+				if registration_error != .None {return {}, registration_error}
 				if sink.message_count != 0 {
 					return retained_program_recorded(.When, node.kind, &sink, contexts)
 				}
@@ -513,15 +549,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if when_error == .Uncovered_Construct {return retained_program_uncovered(.When, &report)}
 		if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
 		if when_error != .None {return {}, when_error}
-		for declaration in owner.declarations[start:owner.count] {
-			kind, kind_error := symbol_kind(artifact, declaration.symbol)
-			if kind_error != .None {return {}, kind_error}
-			if kind == .Constant || kind == .Procedure || kind == .Variable {
-				if error := retained_register_entity_declaration(checker, owner.scope, declaration); error != .None {
-					return {}, error
-				}
-			}
+		file := input.files[index]
+		site, registration_error := retained_program_register_declarations(checker, file, owner.scope, owner.declarations[start:owner.count], file.package_index == input.runtime_package)
+		if registration_error == .Uncovered_Construct {
+			return {stage = .Collection, first = site.span, first_kind = .Attributed_Declaration}, registration_error
 		}
+		if registration_error != .None {return {}, registration_error}
 		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
 		count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
 		if name_error != .None {return {}, name_error}

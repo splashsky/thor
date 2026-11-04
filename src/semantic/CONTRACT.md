@@ -4656,7 +4656,15 @@ source rejection.
 Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
 and recognized foreign imports. Other uncovered collection events remain
-independent. Resolved direct imports are bound after collection; unprovided or
+independent. Eligible constant and procedure declarations with an unvalued
+`builtin` attribute in the designated runtime package are also bound in the
+universe to the same declaration entity. Runtime file conditionals are selected
+before other packages' file conditionals, and declarations from selected
+runtime branches receive the same binding; inactive branches do not. Package,
+file and lexical names still shadow these bindings. A repeated or valued
+`builtin` attribute remains uncovered. These bindings do not prove that the
+universe or the virtual builtin package is complete.
+Resolved direct imports are bound after collection; unprovided or
 unresolved imports remain uncovered. Import attributes are checked before
 binding: empty attributes are accepted and a sole no-argument `require` is
 retained as a use fact; other, duplicate, or valued attributes remain uncovered

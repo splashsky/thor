@@ -67,8 +67,9 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 	is_import := false
 	declaration := Retained_Declaration{}
 	declaration_index := -1
-	if _, universe_error := retained_universe_operand(input.checker, symbol); universe_error != .None {
-		if universe_error != .Unresolved {return false, universe_error}
+	_, universe_error := retained_universe_operand(input.checker, symbol)
+	if universe_error != .None && universe_error != .Unresolved {return false, universe_error}
+	if universe_error == .Unresolved && retained_universe_declaration(checker, symbol) == symbol {
 		is_universe = false
 		binding := artifact.symbols[int(symbol) - 1]
 		if binding.kind == .Import_Name && binding.scope == input.scope {

@@ -161,6 +161,64 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_runtime_builtin_visibility.
+@(test)
+retained_program_collects_runtime_builtin_declarations :: proc(t: ^testing.T) {
+	app_text :: "package app\nwhen api_value == 1 { duplicate :: 1; duplicate :: 2 }\n"
+	shadow_text :: "package app\napi_value :: 2\nwhen api_value == 2 { duplicate :: 1; duplicate :: 2 }\n"
+	cases := [?]struct{runtime, app: string, names: bool}{
+		{"package rt\n@builtin api_value :: 1\n", app_text, true},
+		{"package rt\n@(builtin) api_value :: 1\n", app_text, true},
+		{"package rt\nwhen 1 == 1 { @builtin api_value :: 1 }\n", app_text, true},
+		{"package rt\nwhen 1 == 0 { @builtin api_value :: 1 }\n", app_text, false},
+		{"package rt\napi_value :: 1\n", app_text, false},
+		{"package rt\n@builtin api_value :: 1\n", shadow_text, true},
+	}
+	for example in cases {
+		app := check_text("app.odin", example.app,
+			context.allocator, Build_Config{"windows", "amd64"},
+			inspect_package = true, file_id = 1, keep_parsed = true)
+		runtime := check_text("runtime.odin", example.runtime,
+			context.allocator, Build_Config{"windows", "amd64"},
+			inspect_package = true, file_id = 2, keep_parsed = true)
+		defer check_free(&app)
+		defer check_free(&runtime)
+		if !testing.expectf(t, app.front_parsed != nil && !app.has_errors &&
+		                       runtime.front_parsed != nil && !runtime.has_errors,
+		                       "%q: app error %v, runtime error %v", example.runtime, app.has_errors, runtime.has_errors) {return}
+		app_nodes := (^Parsed_Unit_Data)(app.front_parsed).file_nodes
+		runtime_nodes := (^Parsed_Unit_Data)(runtime.front_parsed).file_nodes
+		app_tree, app_error := syntax.create_tree(app.snapshot, app.front_input[:app.front_input_count], app_nodes, context.allocator)
+		if !testing.expect_value(t, app_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&app_tree)
+		runtime_tree, runtime_error := syntax.create_tree(runtime.snapshot, runtime.front_input[:runtime.front_input_count], runtime_nodes, context.allocator)
+		if !testing.expect_value(t, runtime_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&runtime_tree)
+		files := [?]semantic.Retained_Program_File{
+			{
+				package_index = 0, snapshot = app.snapshot, tree = app_tree,
+				declaration_capacity = len(app_nodes), statement_capacity = len(app_nodes),
+				number_reader = {user_data = &app, decode = graph_decode_number_literal},
+				text_reader = {user_data = &app, decode = graph_decode_text_literal},
+			},
+			{
+				package_index = 1, snapshot = runtime.snapshot, tree = runtime_tree,
+				declaration_capacity = len(runtime_nodes), statement_capacity = len(runtime_nodes),
+				number_reader = {user_data = &runtime, decode = graph_decode_number_literal},
+				text_reader = {user_data = &runtime, decode = graph_decode_text_literal},
+			},
+		}
+		result, error := semantic.retained_check_program({
+			package_count = 2, initial_package = 0, runtime_package = 1, files = files[:],
+			description = default_check_description(), options = {no_entry_point = true},
+			conditional_sources_complete = true, scratch = context.allocator,
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Names if example.names else .When
+		testing.expectf(t, result.stage == expected, "%q: got %v at %v", example.runtime, result.stage, result.first_kind)
+	}
+}
+
 @(test)
 retained_program_selected_statements_require_capacity :: proc(t: ^testing.T) {
 	text := "package p\nwhen 1 == 1 { #assert(false) }\n"

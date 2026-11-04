@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader) -> (private, file_private, supported: bool, error: Error) {
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
 	list_node, list_error := syntax.node(tree, list)
 	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
@@ -46,7 +46,12 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 			name_node, name_error := syntax.node(tree, name)
 			if name_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
 			   name_node.span.end > u64(len(text)) {return false, false, false, .Invalid_Value}
-			if text[int(name_node.span.start):int(name_node.span.end)] == "private" {
+			attribute_name := text[int(name_node.span.start):int(name_node.span.end)]
+			if builtin != nil && attribute_name == "builtin" {
+				if builtin^ || argument != 0 {return false, false, false, .Uncovered_Construct}
+				builtin^ = true
+			}
+			if attribute_name == "private" {
 				if private {return false, false, false, .None}
 				private = true
 				if argument != 0 {
@@ -86,4 +91,21 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 		if group_error != .None {return false, false, false, .Invalid_Value}
 	}
 	return private, file_private, true, .None
+}
+
+@(private="package", require_results)
+retained_runtime_builtin_attribute :: proc(tree: syntax.Tree, declaration: syntax.Node_ID, text: string, reader: Text_Literal_Reader) -> (bool, Error) {
+	node, error := syntax.node(tree, declaration)
+	if error != .None {return false, .Invalid_Value}
+	if node.kind != .Value_Declaration || node.parent == 0 {return false, .None}
+	parent, parent_error := syntax.node(tree, node.parent)
+	if parent_error != .None {return false, .Invalid_Value}
+	if parent.kind != .Attributed_Declaration {return false, .None}
+	list, list_error := syntax.first_child(tree, node.parent)
+	if list_error != .None || list == 0 {return false, .Invalid_Value}
+	found := false
+	_, _, supported, attribute_error := retained_attributed_visibility(tree, list, text, reader, &found)
+	if attribute_error != .None {return false, attribute_error}
+	if !supported {return false, .Uncovered_Construct}
+	return found, .None
 }
