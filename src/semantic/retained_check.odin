@@ -151,6 +151,12 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 		if guard_error := retained_when_guard_lookup(input, name, symbol, report); guard_error != .None {
 			return 0, guard_error
 		}
+		if error == .None {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return 0, artifact_error}
+			if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
+			if artifact.symbols[int(symbol) - 1].kind != .Import_Name {return symbol, .None}
+		}
 	}
 	if error != .None || !input.unverified_package_scope {return symbol, error}
 	artifact, artifact_error := artifact_data(data.artifact)

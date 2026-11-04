@@ -787,11 +787,12 @@ a complete scope.
 Retained name resolution uses the package-private `retained_lookup_checked`
 entry. A lexical binding proven by the call-scoped body proof is not subject
 to the separate package conditional guard; that guard applies when lookup
-reaches package, file or universe bindings. It applies the conditional guard
-and `unverified_package_scope` independently for those nonlocal lookups, so
-satisfying either condition does not waive the other.
-The source-binding enumeration available here is not a package/file/universe
-completeness proof and cannot authorize a lookup that the latter flag rejects.
+reaches package, file or universe bindings. A successfully guarded lookup may
+resolve the particular proven non-import binding even when
+`unverified_package_scope` is set. This does not establish a complete scope
+or authorize undeclared-name diagnostics. An import binding still requires
+the independent package/file/universe proof, since proving its name does not
+prove the completeness of its target package.
 
 To establish this evidence the caller sets
 `Retained_Check_Input.conditional_sources_complete` only after loading the
@@ -2119,8 +2120,10 @@ nil sink cannot record diagnostics; checking that needs a source diagnostic
 must fail closed rather than report success. The caller supplies the target
 selected for this compilation and validates it before layout-dependent use.
 `unverified_package_scope` prevents identifier, type-name and selector lookups
-from relying on package, file or universe bindings: only a binding directly
-owned by an enclosing lexical scope can resolve. Other names report uncovered.
+from relying on package, file or universe bindings, except a particular
+non-import binding proven by the conditional guard described above. Otherwise
+only a binding directly owned by an enclosing lexical scope can resolve. Other
+names report uncovered.
 Callers must set it whenever package/file completeness is unproven, and must
 separately establish lexical-scope completeness. This is a conservative lookup
 policy, not a package-completeness proof or permission to diagnose undeclared
@@ -4649,8 +4652,9 @@ uncovered conditional, or insufficient binding evidence remains uncovered at
 its corresponding stage. The graph and import attestations come from
 `conditional_sources_complete` only after collection and import binding.
 No authoritative universe inventory is supplied, so binding completeness
-remains unproved. Subchecks retain `unverified_package_scope`; conditional
-collection alone does not waive that independent lookup guard.
+remains unproved. Subchecks retain `unverified_package_scope`; a successful
+conditional guard permits its particular non-import binding but does not
+prove the complete lookup chain.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection, conditional checking and
 early single-path checking, including explicitly named imports; the call

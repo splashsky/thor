@@ -157,7 +157,7 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.When)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
 	}
 }
 

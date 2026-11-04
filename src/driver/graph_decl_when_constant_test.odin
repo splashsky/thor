@@ -98,13 +98,15 @@ retained_when_package_constant_dependencies_are_guarded :: proc(t: ^testing.T) {
 			checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator,
 			number_reader = files[0].number_reader, text_reader = files[0].text_reader,
-			declaration_files = files[:], conditional_sources_complete = true,
+			declaration_files = files[:], conditional_sources_complete = true, unverified_package_scope = true,
 		}
 		report: semantic.Uncovered_Report
 		if example.preload {
 			symbol, lookup_error := semantic.lookup_name(artifact, file, "FLAG")
 			if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
-			_, resolve_error := semantic.retained_resolve_declaration(input, symbol, &report)
+			preload_input := input
+			preload_input.unverified_package_scope = false
+			_, resolve_error := semantic.retained_resolve_declaration(preload_input, symbol, &report)
 			if !testing.expect_value(t, resolve_error, semantic.Error.None) {return}
 		}
 		active: [2]semantic.Collected_Declaration
