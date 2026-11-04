@@ -137,7 +137,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shr) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||
-		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul)
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Add) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Sub)
 	count := 0
 	for arg := first; arg != 0; {
 		if positional_only {
@@ -328,7 +330,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||
-	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul) {
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Add) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Sub) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_overflow(input, id, report, node, first)
 	}

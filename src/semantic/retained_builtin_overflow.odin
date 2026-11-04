@@ -93,6 +93,9 @@ retained_builtin_overflow :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	if !same {return retained_builtin_overflow_error(input, id, report, node, x, y, "Mismatched types for '")}
 	result_type, default_error := retained_default_type(data.artifact, x.type)
 	if default_error != .None {return {}, default_error}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Add) || id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Sub) {
+		return Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	}
 	boolean, boolean_error := retained_typed_basic(data.artifact, .Bool)
 	if boolean_error != .None {return {}, boolean_error}
 	tuple, tuple_error := artifact_tuple(data.artifact, []Tuple_Element{{type = result_type}, {type = boolean}})
@@ -112,6 +115,8 @@ retained_builtin_overflow_error :: proc(input: Retained_Check_Input, id: Builtin
 	name := "overflow_add"
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) {name = "overflow_sub"}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul) {name = "overflow_mul"}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Add) {name = "saturating_add"}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Saturating_Sub) {name = "saturating_sub"}
 	y_name := ""
 	if prefix == "Mismatched types for '" {
 		y_basic, y_error := retained_basic_info(data.artifact, y.type)

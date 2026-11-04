@@ -172,6 +172,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Fixed_Point_Div,
 	Intrinsic_Fixed_Point_Mul_Sat,
 	Intrinsic_Fixed_Point_Div_Sat,
+	Intrinsic_Saturating_Add,
+	Intrinsic_Saturating_Sub,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

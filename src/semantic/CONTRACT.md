@@ -2603,6 +2603,9 @@ operands produce an artifact-owned two-element tuple of the integer type and
 `bool`. Matching untyped and basic non-integer, wrong-endian and mismatched
 types report at the first operand; mixed untyped types, other diagnostics and
 tuple operands fail closed.
+`saturating_add` and `saturating_sub` apply the same represented operand and
+diagnostic rules, returning a runtime value of the original integer type rather
+than an overflow tuple.
 The retained `type_is_array`, `type_is_integer`, `type_is_unsigned`,
 `type_is_proc` and `type_is_internally_pointer_like` intrinsics inspect
 represented type operands and return an untyped boolean constant. They follow

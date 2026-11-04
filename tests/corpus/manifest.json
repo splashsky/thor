@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_saturating",
+      "category": "call_checking",
+      "path": "cases/m3builtin_saturating",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_saturating_bad",
+      "category": "call_checking",
+      "path": "cases/m3builtin_saturating_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer for 'saturating_add', got f32"
+    },
+    {
       "id": "m3builtin_fixed_point",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point",
