@@ -1,5 +1,7 @@
 package semantic
 
+import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(private="package", require_results)
@@ -77,4 +79,43 @@ retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.
 	if equal_error != .None {return {}, equal_error}
 	if !equal {return {}, .Uncovered_Construct}
 	return converted, .None
+}
+
+@(private="package", require_results)
+retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+	if input.diagnostics == nil {return false, .None}
+	node, node_error := syntax.node(input.tree, id)
+	if node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Identifier_Expression {return false, .None}
+	trial := input
+	trial.diagnostics, trial.retention_owner, trial.expected_type = nil, 0, 0
+	value, value_error := retained_generic_trial_operand(trial, id, report)
+	if value_error == .Uncovered_Construct {return false, .None}
+	if value_error != .None {return false, value_error}
+	if value.mode != .Value && value.mode != .Variable {return false, .None}
+	checker := (^Retained_Checker_Data)(input.checker)
+	class, class_error := retained_value_class(checker.artifact, destination)
+	if class_error != .None {return false, class_error}
+	if class != .Integer {return false, .None}
+	equal, equal_error := types_equal(checker.artifact, value.type, destination)
+	if equal_error != .None {return false, equal_error}
+	if !equal {return false, .None}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || source.validate_span(input.snapshot, node.span) != .None {return false, .Invalid_Value}
+	name := view.text[int(node.span.start):int(node.span.end)]
+	prefix := "Expected a constant value for this polymorphic name parameter, got "
+	if len(name) > max(int) - len(prefix) {return false, .Too_Large}
+	message := make([]u8, len(prefix) + len(name), input.scratch)
+	if message == nil {return false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	copy(message[at:], name)
+	recheck := input
+	recheck.node, recheck.expected_type, recheck.diagnostics = id, 0, nil
+	if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
+	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM015", severity = .Error, primary = node.span, message = string(message),
+	})
+	return error == .None, error
 }

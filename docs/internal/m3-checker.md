@@ -2472,6 +2472,9 @@ parameters. A proven nested group is rejected as an identifier; recovery when
 valid siblings are present remains uncovered. The reference accepted or
 rejected all six focused benchmark, named, nested, and any-int cases
 (`artifacts\corpus\20261104T152254Z-2f14fcf7`).
+For a type-matching integer identifier passed to a polymorphic value
+parameter, the reference rejects a nonconstant argument at the identifier;
+other operand forms still require independent checking.
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;

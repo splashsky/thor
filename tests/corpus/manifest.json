@@ -67023,6 +67023,14 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_group_named_mixed",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_named_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_group_named",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_named",
@@ -67190,8 +67198,10 @@
       "path": "cases/m3generics_value_call_nonconstant",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
-      "diagnostic_contains": "constant"
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter, got n",
+      "diagnostic_position": {"offset": 78, "line": 4, "column": 31},
+      "diagnostic_severity": "error"
     },
     {
       "id": "m3_type_cycle_self_union",

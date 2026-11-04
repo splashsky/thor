@@ -388,6 +388,15 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				destination, destination_error := retained_generic_value_type(definition, info.type_node, bindings[:count], report)
 				if destination_error != .None {return {}, true, destination_error}
 				value, value_error := retained_generic_value_argument(input, actual_argument, destination)
+				if value_error == .Uncovered_Construct && forced_owner == 0 {
+					handled, diagnostic_error := retained_generic_nonconstant_value(input, actual_argument, destination, owner, node.span, report)
+					if diagnostic_error != .None {return {}, true, diagnostic_error}
+					if handled {
+						call_node, call_node_error := syntax.node(input.tree, input.node)
+						if call_node_error != .None {return {}, true, .Invalid_Value}
+						return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+					}
+				}
 				if value_error != .None {return {}, true, value_error}
 				added, add_error := retained_generic_syntax_binding(definition, bindings, &count, {
 					name = value_name, span = value_span, kind = .Value, value = value,

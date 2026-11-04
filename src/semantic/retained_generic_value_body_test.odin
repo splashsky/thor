@@ -6,7 +6,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3generics_value_parameter_body and its wrapped form.
+// Reference: m3generics_value_parameter_body and m3generics_value_call_nonconstant.
 @(test)
 retained_generic_body_preserves_value_parameter_as_constant :: proc(t: ^testing.T) {
 	text := "f::proc($N:$T)->T{return N}\nf(3)\nf(4)\nf(a)"
@@ -134,6 +134,16 @@ retained_generic_body_preserves_value_parameter_as_constant :: proc(t: ^testing.
 	testing.expect_value(t, other_error, Error.None)
 	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 2)
 	input.node = 36
-	_, variable_error := check_retained_expression(input, &report)
-	testing.expect_value(t, variable_error, Error.Uncovered_Construct)
+	input.diagnostics = nil
+	_, unreported_error := check_retained_expression(input, &report)
+	testing.expect_value(t, unreported_error, Error.Uncovered_Construct)
+	input.diagnostics = &sink
+	report = {}
+	variable_value, variable_error := check_retained_expression(input, &report)
+	testing.expect_value(t, variable_error, Error.None)
+	testing.expect_value(t, variable_value.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Expected a constant value for this polymorphic name parameter, got a")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 40, 41})
+	}
 }
