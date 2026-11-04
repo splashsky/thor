@@ -28,9 +28,9 @@ retained_simd_type :: proc(artifact: Artifact, element: Type_ID, count: u64) -> 
 }
 
 @(private="package", require_results)
-retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, array: syntax.Node_ID, element: Type_ID, report: ^Uncovered_Report) -> Error {
+retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, directive, array: syntax.Node_ID, element: Type_ID, report: ^Uncovered_Report) -> Error {
 	uncovered := input
-	uncovered.node = array
+	uncovered.node = directive
 	node, node_error := syntax.node(input.tree, array)
 	if node_error != .None {return .Invalid_Value}
 	if node.kind != .Array_Type || input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
@@ -53,6 +53,31 @@ retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, array: syn
 	defer delete(text, input.scratch)
 	at := copy(text, prefix)
 	at += copy(text[at:], spelling)
+	at += copy(text[at:], "'")
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM064", severity = .Error, primary = part.span, message = string(text[:at]),
+	})
+}
+
+@(private="package", require_results)
+retained_simd_count_diagnostic :: proc(input: Retained_Check_Input, directive, array: syntax.Node_ID, count: u64, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = directive
+	node, node_error := syntax.node(input.tree, array)
+	if node_error != .None {return .Invalid_Value}
+	if node.kind != .Array_Type || input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	parameters, parameters_error := syntax.first_child(input.tree, array)
+	if parameters_error != .None || parameters == 0 {return .Invalid_Value}
+	count_node, count_error := syntax.first_child(input.tree, parameters)
+	if count_error != .None || count_node == 0 {return .Invalid_Value}
+	part, part_error := syntax.node(input.tree, count_node)
+	if part_error != .None {return .Invalid_Value}
+	digits: [32]u8
+	number := render_u64(count, digits[:])
+	prefix := "Invalid length for #simd, expected a power of two length, got '"
+	text: [96]u8
+	at := copy(text[:], prefix)
+	at += copy(text[at:], number)
 	at += copy(text[at:], "'")
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM064", severity = .Error, primary = part.span, message = string(text[:at]),

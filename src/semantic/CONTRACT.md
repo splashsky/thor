@@ -591,6 +591,8 @@ not a constructor, layout, identity comparison, or a claim that the older
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 When a direct `#simd` array has a proven but unsupported element type, type
 resolution records the reference diagnostic at the element and recovers as the
+ordinary array. With a supported element and a zero or non-power-of-two count,
+it records the length diagnostic at the count and likewise recovers as the
 ordinary array. Missing diagnostic storage, unproven elements and non-direct
 array syntax remain uncovered; the recovered type does not erase the finding.
 Its node ID is scoped to the originating tree and its span has that tree's

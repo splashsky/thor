@@ -148,7 +148,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						valid, valid_error := retained_simd_element_valid(data.artifact, info.elem_a)
 						if valid_error != .None {return 0, valid_error}
 						if !valid {
-							error = retained_simd_element_diagnostic(input, frame.value, info.elem_a, report)
+							error = retained_simd_element_diagnostic(input, frame.node, frame.value, info.elem_a, report)
+							if error != .None {return 0, error}
+							resize(&frames, len(frames) - 1)
+							continue
+						}
+						if info.count == 0 || info.count & (info.count - 1) != 0 {
+							error = retained_simd_count_diagnostic(input, frame.node, frame.value, info.count, report)
 							if error != .None {return 0, error}
 							resize(&frames, len(frames) - 1)
 							continue
