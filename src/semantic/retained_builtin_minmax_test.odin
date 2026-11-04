@@ -214,6 +214,37 @@ retained_builtin_ordered_converts_runtime_strings :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_min_type_nonordered and m3builtin_max_type_nonordered_wrapped.
+@(test)
+retained_builtin_minmax_rejects_nonordered_type_before_arity :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, basic: target.Basic_Kind, message: string}{
+		{.Min, .Bool, "Expected an ordered numeric type to 'min', got 'bool'"},
+		{.Max, .Complex64, "Expected an ordered numeric type to 'max', got 'complex64'"},
+		{.Min, .Rawptr, "Expected an ordered numeric type to 'min', got 'rawptr'"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		type, _ := retained_typed_basic(f.artifact, example.basic)
+		_, add_error := retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = type})
+		if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 8})
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

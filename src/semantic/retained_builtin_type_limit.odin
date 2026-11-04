@@ -20,6 +20,28 @@ retained_builtin_type_limit :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		if basic_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if basic_error != .None {return {}, basic_error}
 		if basic.untyped != .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+		class, class_error := retained_value_class(data.artifact, type)
+		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if class_error != .None {return {}, class_error}
+		if class == .Bool || class == .Complex || class == .Quaternion || class == .Pointer {
+			original, original_error := retained_basic_info(data.artifact, type)
+			if original_error != .None || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+			domain := retained_basic_spelling(original)
+			if domain == "" {return {}, retained_uncovered_builtin(input, id, report)}
+			name := "min" if id == Builtin_ID(Builtin_Kind.Min) else "max"
+			buffer: [192]u8
+			at := copy(buffer[:], "Expected an ordered numeric type to '")
+			at += copy(buffer[at:], name)
+			at += copy(buffer[at:], "', got '")
+			if len(domain) > len(buffer) - at - 1 {return {}, retained_uncovered_builtin(input, id, report)}
+			at += copy(buffer[at:], domain)
+			at += copy(buffer[at:], "'")
+			finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = string(buffer[:at])}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
 		destination, error = retained_exact_destination(input.description, basic.typed)
 		if error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if error != .None {return {}, error}

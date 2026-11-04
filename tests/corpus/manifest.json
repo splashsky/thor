@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3builtin_min_type_nonordered",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_min_type_nonordered",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an ordered numeric type to 'min', got 'bool'"
+    },
+    {
+      "id": "m3builtin_max_type_nonordered_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_max_type_nonordered_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an ordered numeric type to 'max', got 'complex64'"
+    },
+    {
       "id": "m3builtin_minmax_runtime_strings",
       "category": "call_checking",
       "path": "cases/m3builtin_minmax_runtime_strings",

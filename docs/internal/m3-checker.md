@@ -1083,6 +1083,12 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+`min` and `max` report nonordered basic type operands before checking type-form
+arity. Bare and parenthesized reference cases passed
+(`artifacts\corpus\20261104T122601Z-3a095b60`); focused retained tests and
+`python tools\check.py` passed. A freshly built distinct production candidate
+passed 0/2 (`artifacts\corpus\20261104T122655Z-be7e09a1`).
+
 Runtime `min`, `max`, and `clamp` accept represented string domains and convert
 untyped string constants to their single proved typed domain. Both bare and
 parenthesized corpus cases passed the reference

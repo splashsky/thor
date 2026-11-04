@@ -2358,19 +2358,20 @@ types are owned by the checker and artifact respectively.
 The retained `min` and `max` handlers check value arguments in source order.
 For represented ordered basic constants, they compare exact values and return
 the selected operand's type and exact handle, choosing the later operand on
-equality. Runtime numeric and string arguments with one consistent typed domain convert
-untyped values through the assignment conversion rules and produce that type.
+equality. Runtime numeric and string arguments with one consistent typed domain
+convert untyped values through the assignment conversion rules and produce that type.
 Supported invalid basic values and the single-value arity error record source
 diagnostics. Single type arguments yield typed limits for represented integer,
 floating, and complete nonempty enum types, using the injected target for
 machine-sized types. Extra arguments after those type operands report an error.
+Represented nonordered basic type operands report their domain error before arity.
 Mixed typed domains, conversion errors and other unrepresented domains fail closed.
 The retained `clamp` handler requires three arguments and reports arity using
 the written callee. It checks ordered values in source order. Constant results
 choose the lower bound when the value is below it, otherwise the upper bound
 when above it, otherwise the original value, preserving the selected type and
-exact handle. Runtime numeric and string conversion follows the same covered rules as
-`min` and `max`; unrepresented domains and conversion errors fail closed.
+exact handle. Runtime numeric and string conversion follows the same covered
+rules as `min` and `max`; unrepresented domains and conversion errors fail closed.
 The retained `swizzle` handler covers fixed-array operands and constant
 integer indices, checking each index in source order without truncation. It
 reports nonconstant or noninteger indices, negative and out-of-range indices,
