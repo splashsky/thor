@@ -2618,7 +2618,10 @@ optional binary64 quiet-NaN result whose bits the caller must establish for
 every such input under the selected reference's floating environment. Zero
 means unknown and fails closed; a nonzero non-quiet-NaN encoding is invalid.
 The checker does not infer this compiler-host behavior from the target.
-NaN constants and unrepresented domains fail closed.
+`sqrt_quiets_nan_preserving_bits` may be true only when the caller has
+established that the reference quiets each binary64 NaN while preserving its
+other sign and payload bits; false fails closed for NaN inputs.
+Unrepresented domains fail closed.
 `type_struct_field_count` returns an untyped integer count for represented
 ordinary structs, including blank fields, and reports a non-struct with zero
 recovery. Unrepresented types, argument forms and diagnostics fail closed.

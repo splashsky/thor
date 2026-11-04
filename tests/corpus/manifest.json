@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_sqrt_nan",
+      "category": "constant_evaluation",
+      "path": "cases/m3builtin_sqrt_nan",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7ff8000000000123 fff8000000000456 7ff8000000000789\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3builtin_sqrt_nan_wrapped",
+      "category": "constant_evaluation",
+      "path": "cases/m3builtin_sqrt_nan_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7ff8000000000123 fff8000000000456 7ff8000000000789\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3builtin_sqrt_negative",
       "category": "constant_evaluation",
       "path": "cases/m3builtin_sqrt_negative",
