@@ -99,8 +99,9 @@ retained_body_procedure_proven :: proc(input: Retained_Check_Input, entry: Retai
 }
 
 @(private="package", require_results)
-retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report, depth := 0) -> Error {
 	if input.lexical_body == nil {return .None}
+	if depth >= 64 {return retained_uncovered_node(input, report)}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -160,13 +161,27 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return .Invalid_Value}
 	}
+	child, child_error = syntax.first_child(input.tree, block)
+	if child_error != .None {return .Invalid_Value}
+	for child != 0 {
+		node, node_error := syntax.node(input.tree, child)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind == .When_Statement {
+			nested := input
+			nested.scope, nested.node = scope, child
+			if error := retained_body_prepare_when(nested, report, depth + 1); error != .None {return error}
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return .Invalid_Value}
+	}
 	return .None
 }
 
 @(private="package", require_results)
 retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	if error := retained_body_note_lexical_scope(input, scope, node, true); error != .None {return error}
 	if error := retained_body_collect_constants(input, scope, node, report); error != .None {return error}
-	if error := retained_body_note_lexical_scope(input, scope, node); error != .None {return error}
+	if error := retained_body_finish_lexical_scope(input, scope, node); error != .None {return error}
 	if input.lexical_body == nil {return .None}
 	data := (^Retained_Checker_Data)(input.checker)
 	count := len(data.declarations)
@@ -198,7 +213,7 @@ retained_body_constant_statement :: proc(input: Retained_Check_Input, statement:
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	scope := Scope_ID(0)
 	for entry in body.scopes {
-		if entry.node == node.parent && entry.scope != body.procedure_scope {
+		if entry.scope == input.scope && entry.scope != body.procedure_scope {
 			if scope != 0 {return false, .Invalid_Scope}
 			scope = entry.scope
 		}

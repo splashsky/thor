@@ -4822,12 +4822,16 @@ scope in the live chain has an enclosing source association, and rejects
 unaccounted `using` edges. Each enclosing statement sequence is examined on
 scope entry for declarations or directives that
 can introduce bindings outside ordinary sequential variable declarations.
-Direct local constants are collected for the whole block before any sequential
-variable is introduced, registered in the same file and lexical scope, and
-resolved without publishing speculative diagnostics before statement checking.
+Direct local constants and constants in selected body `when` branches are
+collected before sequential variables, registered in the same file and
+lexical scope, and resolved without publishing speculative diagnostics before
+statement checking. Conditional branches are selected in source order using
+the declarations already collected at that point. During selection, lexical
+lookup requires independently checked evidence that the block and its
+conditional branches contain no unrepresented binding forms.
 Their binding proof verifies the registered names, source positions and
 declaration/value indices. Blank names, duplicates and unresolved constant
-values fail closed; conditional constants, using statements and other
+values fail closed; using statements and other
 unclassified binding effects prevent the proof, and a lookup then fails
 closed before a diagnostic can rely on a shadowed name. Named parameters and
 results are matched against uniquely registered procedure-scope bindings, with
@@ -5058,14 +5062,16 @@ Literal arguments use the same checked owner/body association and the ordinary
 argument assignment checker; newly diagnosed argument bodies cannot serve as
 clean statement-flow evidence.
 
-Body `when` checks a selected constant branch using declaration-condition
-evaluation, when its branches contain only sequential mutable bindings and no
-conditional constants or other unproven binding forms. Nested conditionals
-follow the same restriction; labels and `using` fail closed even in an
-unselected branch. Active mutable declarations are checked in source order in
-the enclosing scope, and inactive branches introduce no bindings. The selected
-branch is recorded in the call-scoped flow collector so termination uses the
-checked selection rather than reevaluating after later declarations.
+Body `when` selects a constant branch using declaration-condition evaluation.
+Its selected constants enter the enclosing scope during precollection, including
+before their textual location. Conditions see ordinary block constants and
+constants from previously selected conditionals, but not constants first
+introduced by a later conditional. Nested conditionals follow the same rule.
+Active mutable declarations are checked in source order in the enclosing scope,
+and inactive branches introduce no bindings. The selected branch is recorded in
+the call-scoped flow collector so termination uses the checked selection rather
+than reevaluating after later declarations. Unproven selection and binding
+effects fail closed.
 
 With no file tags or vet/style options, body `using` on literal-only expression
 lists records the reference's disabled-feature diagnostic and note without

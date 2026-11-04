@@ -1347,6 +1347,15 @@ inheriting the use site's scope flags.
 
 ## Statement checkpoint
 
+Body `when` precollects constants from selected branches before checking the
+sequence. Conditions can use ordinary block constants and constants selected by
+earlier conditionals; later conditional names are not used to justify a lookup.
+Inactive branches introduce no declarations. The reference accepted both
+`m3stmt_when_constants` and its parenthesized counterpart; a distinct candidate
+failed both comparisons because this retained body path is not yet a production
+driver path: it reports the forward-selected constant as undeclared. Raw
+comparison evidence is in `artifacts\corpus\20261104T095955Z-36beb0b7`.
+
 Empty statements and blocks containing only empty, nested-block, expression, or
 if statements now have retained handlers. Blocks allocate nested artifact scopes and
 reject other direct child kinds before traversal because declaration

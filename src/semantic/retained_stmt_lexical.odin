@@ -45,17 +45,22 @@ Retained_Lexical_Body_Data :: struct {
 	scopes: [dynamic]Retained_Lexical_Scope,
 	procedures: [dynamic]Retained_Lexical_Procedure,
 	labels: [dynamic]Retained_Lexical_Label,
+	whens: [dynamic]Retained_Control_Flow_Selection,
 }
 
 @(private="package", require_results)
-retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID) -> Error {
+retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID, preparing := false) -> Error {
 	if input.lexical_body == nil {return .None}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	if body.tree != input.tree || body.snapshot != input.snapshot {return .Invalid_Value}
 	entry, entry_error := syntax.node(input.tree, node)
 	if entry_error != .None {return .Invalid_Value}
 	proven := true
-	if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
+	if preparing {
+		proof_error: Error
+		proven, proof_error = retained_body_when_preparation_safe(input.tree, node, 0)
+		if proof_error != .None {return proof_error}
+	} else if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
 		bindings, proof_error := retained_body_lexical_items_proven(input, scope, node)
 		if proof_error != .None {return proof_error}
 		proven = bindings
@@ -67,6 +72,21 @@ retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Sco
 	if reserve(&body.scopes, len(body.scopes) + 1) != nil {return .Allocation_Failed}
 	append(&body.scopes, Retained_Lexical_Scope{scope, node, proven})
 	return .None
+}
+
+@(private="package", require_results)
+retained_body_finish_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID) -> Error {
+	if input.lexical_body == nil {return .None}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	proven, error := retained_body_lexical_items_proven(input, scope, node)
+	if error != .None {return error}
+	for &entry in body.scopes {
+		if entry.scope == scope && entry.node == node {
+			entry.bindings_proven = proven
+			return .None
+		}
+	}
+	return .Invalid_Scope
 }
 
 @(private="package", require_results)
@@ -139,8 +159,8 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 				if match_error != .None || !matched {return false, match_error}
 			}
 		case .When_Statement:
-			sequential, when_error := retained_body_when_bindings_sequential(tree, child, 0)
-			if when_error != .None || !sequential {return false, when_error}
+			proven, when_error := retained_body_when_bindings_proven(input, scope, child)
+			if when_error != .None || !proven {return false, when_error}
 		case:
 			return false, .None
 		}

@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3stmt_when_constants",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_when_constants_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_constants_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_generic_body_type_error_wrapped",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_generic_body_type_error_wrapped",
