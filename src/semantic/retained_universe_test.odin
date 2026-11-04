@@ -3,6 +3,38 @@ package semantic
 import "core:testing"
 import "../target"
 
+// Reference: m3decl_universe_inventory and m3decl_bedrock_universe.
+@(test)
+retained_reference_universe_names_preserve_full_inventory :: proc(t: ^testing.T) {
+	short := [?]string{"untouched"}
+	_, unknown_error := retained_reference_universe_names({}, short[:])
+	testing.expect_value(t, unknown_error, Error.Uncovered_Construct)
+	count, short_error := retained_reference_universe_names({bedrock_known = true}, short[:])
+	testing.expect_value(t, short_error, Error.Too_Small)
+	testing.expect_value(t, short[0], "untouched")
+	names := make([]string, count, context.allocator)
+	defer delete(names)
+	written, error := retained_reference_universe_names({bedrock_known = true}, names)
+	if !testing.expect(t, error == .None && written == count) {return}
+	has_i128, has_calling_convention, has_subsystem := false, false, false
+	for name, i in names {
+		testing.expect(t, name != "" && name != "_")
+		for earlier in names[:i] {testing.expect(t, earlier != name)}
+		if name == "i128" {has_i128 = true}
+		if name == "ODIN_DEFAULT_CALLING_CONVENTION" {has_calling_convention = true}
+		if name == "ODIN_WINDOWS_SUBSYSTEM" {has_subsystem = true}
+	}
+	testing.expect(t, has_i128 && has_calling_convention && has_subsystem)
+	bedrock_count, bedrock_error := retained_reference_universe_names({bedrock_known = true, bedrock = true}, names)
+	testing.expect_value(t, bedrock_error, Error.None)
+	testing.expect_value(t, bedrock_count, count - 6)
+	for name in names[:bedrock_count] {
+		testing.expect(t, name != "i128" && name != "u128" &&
+		                  name != "i128le" && name != "u128le" &&
+		                  name != "i128be" && name != "u128be")
+	}
+}
+
 @(test)
 retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)

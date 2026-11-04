@@ -761,6 +761,23 @@ for an installed universe symbol. Non-universe symbols return `Unresolved`;
 invalid handles fail. It allocates and retains nothing and does not attach
 source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
+`retained_reference_universe_names(metadata: Retained_Universe_Metadata,
+output: []string) -> (int, Error)` copies the implemented reference profile's
+complete unqualified universe-name inventory into caller-owned slots, using
+only the selected bedrock mode in metadata. An unknown bedrock mode returns
+`Uncovered_Construct` without writing; a contradictory unknown/true mode is
+invalid. A short buffer returns `Too_Small` and the required slot count
+without writing. On success it returns the number of written names, in
+deterministic order. Name strings are immutable static spellings; the output
+slice is borrowed only during the call. It allocates nothing, performs no I/O,
+and is cancellable between calls. The inventory includes expected names that
+are not installed or whose values are not yet established. It is not proof of
+initialized bindings, entity values, unique scopes or complete imports. The
+caller must independently attest that this profile matches the selected
+reference compiler and invocation before using it as `universe_names` in
+`Retained_Package_Scope_Evidence`; `universe_complete` additionally requires
+all bindings and values to have been established and remain unmodified.
+
 `retained_initialize_intrinsics` installs the `mem_copy`,
 `mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
 `unaligned_store`, `simd_add`, `simd_lanes_ne`, `simd_reduce_or`,

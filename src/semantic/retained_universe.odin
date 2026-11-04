@@ -55,6 +55,30 @@ RETAINED_UNIVERSE_BUILTINS :: [?]Retained_Universe_Builtin{
 }
 
 @(private="package")
+RETAINED_REFERENCE_CONSTANT_NAMES :: [?]string{
+	"nil", "true", "false",
+	"ODIN_ARCH", "ODIN_ARCH_STRING", "ODIN_BEDROCK", "ODIN_BUILD_MODE", "ODIN_BUILD_PROJECT_NAME",
+	"ODIN_COMPILE_TIMESTAMP", "ODIN_DEBUG", "ODIN_DEFAULT_CALLING_CONVENTION",
+	"ODIN_DEFAULT_TO_NIL_ALLOCATOR", "ODIN_DEFAULT_TO_PANIC_ALLOCATOR", "ODIN_DISABLE_ASSERT",
+	"ODIN_ENDIAN", "ODIN_ENDIAN_STRING", "ODIN_ERROR_POS_STYLE", "ODIN_FOREIGN_ERROR_PROCEDURES",
+	"ODIN_MICROARCH_STRING", "ODIN_MINIMUM_OS_VERSION", "ODIN_NO_BOUNDS_CHECK", "ODIN_NO_CRT",
+	"ODIN_NO_ENTRY_POINT", "ODIN_NO_RTTI", "ODIN_NO_TYPE_ASSERT", "ODIN_OPTIMIZATION_MODE",
+	"ODIN_OS", "ODIN_OS_STRING", "ODIN_PLATFORM_SUBTARGET", "ODIN_ROOT", "ODIN_SANITIZER_FLAGS",
+	"ODIN_TEST", "ODIN_USE_SEPARATE_MODULES", "ODIN_VALGRIND_SUPPORT", "ODIN_VENDOR",
+	"ODIN_VERSION", "ODIN_VERSION_HASH", "ODIN_WINDOWS_SUBSYSTEM", "ODIN_WINDOWS_SUBSYSTEM_STRING",
+	"__ODIN_LLVM_F16_SUPPORTED",
+}
+
+@(private="package")
+retained_universe_bedrock_excludes :: proc(kind: target.Basic_Kind) -> bool {
+	#partial switch kind {
+	case .I128, .U128, .I128le, .U128le, .I128be, .U128be:
+		return true
+	}
+	return false
+}
+
+@(private="package")
 Retained_Target_Enum_Field :: struct {
 	name, target_name: string,
 }
@@ -315,6 +339,34 @@ Retained_Universe_Metadata :: struct {
 }
 
 @(require_results)
+retained_reference_universe_names :: proc(metadata: Retained_Universe_Metadata, output: []string) -> (int, Error) {
+	if !metadata.bedrock_known {
+		if metadata.bedrock {return 0, .Invalid_Value}
+		return 0, .Uncovered_Construct
+	}
+	count := len(RETAINED_UNIVERSE_BUILTINS) + len(RETAINED_REFERENCE_CONSTANT_NAMES)
+	for entry in RETAINED_UNIVERSE_TYPES {
+		if !metadata.bedrock || !retained_universe_bedrock_excludes(entry.kind) {count += 1}
+	}
+	if len(output) < count {return count, .Too_Small}
+	next := 0
+	for entry in RETAINED_UNIVERSE_TYPES {
+		if metadata.bedrock && retained_universe_bedrock_excludes(entry.kind) {continue}
+		output[next] = entry.name
+		next += 1
+	}
+	for entry in RETAINED_UNIVERSE_BUILTINS {
+		output[next] = entry.name
+		next += 1
+	}
+	for name in RETAINED_REFERENCE_CONSTANT_NAMES {
+		output[next] = name
+		next += 1
+	}
+	return count, .None
+}
+
+@(require_results)
 retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID, description: target.Description, options: Check_Options, metadata := Retained_Universe_Metadata{}) -> Error {
 	if checker == nil {return .Invalid_Value}
 	if !metadata.bedrock_known && metadata.bedrock ||
@@ -396,11 +448,7 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	data.universe_scope = scope
 	for entry in RETAINED_UNIVERSE_TYPES {
-		#partial switch entry.kind {
-		case .I128, .U128, .I128le, .U128le, .I128be, .U128be:
-			if !metadata.bedrock_known || metadata.bedrock {continue}
-		case:
-		}
+		if retained_universe_bedrock_excludes(entry.kind) && (!metadata.bedrock_known || metadata.bedrock) {continue}
 		type, error := retained_typed_basic(data.artifact, entry.kind)
 		if error != .None {return error}
 		_, add_error := retained_universe_add(data, entry.name, .Type_Name, {mode = .Type, type = type})
