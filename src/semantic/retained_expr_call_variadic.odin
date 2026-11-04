@@ -126,7 +126,8 @@ retained_variadic_call :: proc(
 				if at == last {expected = slice.elem_a}
 				element, element_error := tuple_element(checker.artifact, value.type, i)
 				if element_error != .None {return {}, element_error}
-				equal, equal_error := types_equal(checker.artifact, element, expected)
+				any_int := at != last && artifact.symbols[int(parameters[at].symbol) - 1].any_int
+				equal, equal_error := retained_call_argument_matches(input, {mode = .Value, type = element}, expected, any_int)
 				if equal_error != .None {return {}, equal_error}
 				if !equal || parameters[at].bound {return retained_expr_uncovered(input, report)}
 				if at == last {
@@ -146,7 +147,8 @@ retained_variadic_call :: proc(
 				}
 				if value_error != .None {return {}, value_error}
 			}
-			equal, equal_error := types_equal(checker.artifact, value.type, expected)
+			any_int := slot != last && artifact.symbols[int(parameters[slot].symbol) - 1].any_int
+			equal, equal_error := retained_call_argument_matches(input, value, expected, any_int)
 			if equal_error != .None {return {}, equal_error}
 			if !equal {return retained_expr_uncovered(input, report)}
 			if spread {

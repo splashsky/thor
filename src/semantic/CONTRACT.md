@@ -1373,8 +1373,7 @@ stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
 uncovered. Bare procedures outside foreign syntax use the Odin default.
 The resolver records a lone `#any_int` parameter prefix for integer and enum
 parameters; incompatible types and combinations with other prefixes remain
-uncovered. Calls needing non-identical `#any_int` argument conversions remain
-uncovered when their conversion legality is not established. For an explicitly typed
+uncovered. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
 constant, untyped `nil` assignable to a type supported by both retained
@@ -2386,8 +2385,10 @@ is diagnosed before checking any argument or comparing argument counts; the
 result is invalid. Variadic signatures must first pass the proof checks below.
 The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
-Mismatched `#any_int` arguments remain uncovered when their conversion legality
-is not established.
+For an integer `#any_int` parameter, a nonconstant checked integer or enum
+argument may differ in type. This includes named arguments, fixed parameters
+of variadic calls, and tuple elements; enum parameter conversions and unproved
+constant conversions remain uncovered.
 Ordinary variadic calls with proven signatures, proven defaults, and no
 parameter modifiers other than `#any_int` bind each required parameter once, and zero or
 more positional variadic elements using the element type as their expected type. A final spread
@@ -2447,7 +2448,8 @@ For a supported fixed procedure call whose provided positional and named values
 bind distinct parameters with matching types, an available diagnostic sink receives the
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
-when their element types match the corresponding positional parameters.
+when their element types match the corresponding positional parameters or
+qualify for the checked runtime `#any_int` conversion above.
 Unbound parameters with a checker-proven default are satisfied by
 that default; the first remaining unbound parameter receives the missing
 diagnostic. Default proof must still match the symbol, type and artifact-owned

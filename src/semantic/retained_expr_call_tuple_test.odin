@@ -9,13 +9,15 @@ import "core:testing"
 // Reference: m3expr_multi_return_calls.
 @(test)
 retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
-	for example in ([?]struct {second_boolean, result, extra, covered, diverging, optional: bool}{
-		{true, true, false, true, false, false},
-		{true, false, false, true, false, false},
-		{false, true, false, false, false, false},
-		{true, true, true, false, false, false},
-		{true, false, false, true, true, false},
-		{true, true, false, false, false, true},
+	for example in ([?]struct {second_boolean, result, extra, covered, diverging, optional, different_first, any_int: bool}{
+		{true, true, false, true, false, false, false, false},
+		{true, false, false, true, false, false, false, false},
+		{false, true, false, false, false, false, false, false},
+		{true, true, true, false, false, false, false, false},
+		{true, false, false, true, true, false, false, false},
+		{true, true, false, false, false, true, false, false},
+		{true, false, false, true, false, false, true, true},
+		{true, false, false, false, false, false, true, false},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -61,7 +63,7 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		boolean, _ := retained_typed_basic(f.artifact, .Bool)
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
-		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "x", integer, {}), Error.None)
+		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "x", integer, {}, example.any_int), Error.None)
 		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "y", boolean, {}), Error.None)
 		if example.result {
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
@@ -74,7 +76,9 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", diverging = example.diverging, optional = optional)
 		inner_params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		inner_results, _ := artifact_scope(f.artifact, f.scope, .Block)
-		testing.expect_value(t, retained_proc_add(f.artifact, inner_params, inner_results, true, "first", integer, {}), Error.None)
+		first := integer
+		if example.different_first {first, _ = retained_typed_basic(f.artifact, .I8)}
+		testing.expect_value(t, retained_proc_add(f.artifact, inner_params, inner_results, true, "first", first, {}), Error.None)
 		second := boolean if example.second_boolean else integer
 		testing.expect_value(t, retained_proc_add(f.artifact, inner_params, inner_results, true, "second", second, {}), Error.None)
 		if example.extra {

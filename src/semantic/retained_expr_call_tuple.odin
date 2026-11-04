@@ -108,7 +108,8 @@ retained_partial_call :: proc(
 			for i in 0..<tuple_size {
 				element, element_error := tuple_element(data.artifact, value.type, i)
 				if element_error != .None {return {}, element_error}
-				equal, equal_error := types_equal(data.artifact, element, parameters[at].type)
+				any_int := artifact.symbols[int(parameters[at].symbol) - 1].any_int
+				equal, equal_error := retained_call_argument_matches(input, {mode = .Value, type = element}, parameters[at].type, any_int)
 				if equal_error != .None {return {}, equal_error}
 				if !equal || parameters[at].bound {return retained_expr_uncovered(input, report)}
 				parameters[at].bound = true
@@ -124,7 +125,8 @@ retained_partial_call :: proc(
 				}
 				if value_error != .None {return {}, value_error}
 			}
-			equal, equal_error := types_equal(data.artifact, value.type, parameters[slot].type)
+			any_int := artifact.symbols[int(parameters[slot].symbol) - 1].any_int
+			equal, equal_error := retained_call_argument_matches(input, value, parameters[slot].type, any_int)
 			if equal_error != .None {return {}, equal_error}
 			if !equal {return retained_expr_uncovered(input, report)}
 			parameters[slot].bound = true

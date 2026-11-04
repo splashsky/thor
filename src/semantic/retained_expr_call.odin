@@ -14,6 +14,21 @@ retained_call_diagnostics_clean :: proc(input: Retained_Check_Input, start: int)
 }
 
 @(private="package")
+retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retained_Operand, destination: Type_ID, any_int: bool) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	equal, error := types_equal(checker.artifact, value.type, destination)
+	if error != .None || equal || !any_int || value.mode == .Constant {return equal, error}
+	target, target_error := retained_underlying_type(checker.artifact, destination)
+	if target_error != .None {return false, target_error}
+	info, info_error := type_info(checker.artifact, target)
+	if info_error != .None {return false, info_error}
+	if info.kind == .Enum {return false, .None}
+	valid_target, valid_error := is_any_int_parameter_type(checker.artifact, destination)
+	if valid_error != .None || !valid_target {return false, valid_error}
+	return is_any_int_parameter_type(checker.artifact, value.type)
+}
+
+@(private="package")
 retained_named_call_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (string, syntax.Node_ID, Error) {
 	name_id, name_error := syntax.first_child(input.tree, id)
 	if name_error != .None || name_id == 0 {return "", 0, .Invalid_Value}
@@ -249,6 +264,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	Prepared_Argument :: struct {
 		node: syntax.Node_ID,
 		type: Type_ID,
+		any_int: bool,
 	}
 	prepared: []Prepared_Argument
 	if count > 0 {
@@ -260,7 +276,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	for i in 0..<count {
 		for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
 		if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
-		prepared[i] = {argument, artifact.symbols[parameter].type}
+		prepared[i] = {argument, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int}
 		parameter += 1
 		argument, argument_error = syntax.next_sibling(input.tree, argument)
 		if argument_error != .None {return {}, .Invalid_Value}
@@ -283,7 +299,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			}
 			if value_error != .None {return {}, value_error}
 		}
-		equal, equal_error := types_equal(checker.artifact, value.type, item.type)
+		equal, equal_error := retained_call_argument_matches(input, value, item.type, item.any_int)
 		if equal_error != .None {return {}, equal_error}
 		if !equal {return retained_expr_uncovered(input, report)}
 	}
