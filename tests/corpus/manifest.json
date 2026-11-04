@@ -5136,6 +5136,22 @@
       "flags": ["-target:windows_amd64", "-thread-count:1"]
     },
     {
+      "id": "m3decl_when_forward_condition",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_forward_condition",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3decl_runtime_builtin_visibility",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_runtime_builtin_visibility",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3decl_when_package_constants",
       "category": "checker_declarations",
       "path": "cases/m3decl_when_package_constants",

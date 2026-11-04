@@ -380,6 +380,19 @@ removed from the program path. Scope-dependent checks remain conservative
 until the selected graph, active declarations, universe and lexical scopes
 are established by construction.
 
+On the subsequent construction redesign, reference cases
+`m3decl_when_forward_condition` and `m3decl_runtime_builtin_visibility` both
+pass with the pinned compiler. The former resolves a file-scope `when`
+condition declared inside a later selected `when`; selecting conditionals in
+source order against an incomplete package scope is insufficient. The latter
+uses the implicit runtime `make` binding without an import. Runtime
+`@(builtin)` declarations therefore also belong in the completed universe;
+the compiler-initialized type, builtin-procedure and constant inventory alone
+is not an exhaustive unqualified name set. The production candidate comparison
+for these two cases passed 0/2: it reports a tool failure for the forward
+condition and an incorrect undeclared-name diagnostic for `make`. Neither
+case establishes candidate parity.
+
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion
 passed the pinned reference. Address on Windows and memory and thread on
