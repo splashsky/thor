@@ -140,9 +140,10 @@ contains the program result or an explicit graph-finding/tool-failure status;
 it never converts either into a successful compilation or invokes a compiler.
 For a complete graph whose errors are all attributable to source parse phases,
 it can instead publish the budgeted, sorted and merged graph rejection in the
-selected reference text or JSON format. Missing source provenance, warnings,
-incomplete graph loading, and a stopped budget remain uncovered rather than
-authorizing a partial rejection.
+selected reference text or JSON format. Missing source provenance or incomplete
+graph loading remain uncovered rather than authorizing a partial rejection.
+A stopped budget is reportable only when it stopped inside a source
+parse and all retained findings have matching source provenance.
 It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`

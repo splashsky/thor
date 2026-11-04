@@ -351,19 +351,22 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 @(private="package", require_results)
 graph_retained_parse_failure_complete :: proc(graph: ^Package_Graph) -> bool {
 	if graph == nil || graph.tool_failure || graph.finding_count == 0 || graph.root_files == 0 ||
-	   graph.budget == nil || graph.budget.stopped {return false}
+	   graph.budget == nil || (graph.budget.stopped && !graph.source_budget_stopped) {return false}
 	for pkg in graph.packages[:graph.package_count] {
+		if graph.source_budget_stopped && pkg.status == .Queued {continue}
 		if pkg.status != .Loaded {return false}
 	}
 	for file in graph.files[:graph.file_count] {
 		if !file.unit.complete {return false}
 	}
+	has_error := false
 	for finding in graph.findings[:graph.finding_count] {
-		if finding.snapshot == nil || finding.message.severity != .Error {return false}
+		if finding.snapshot == nil {return false}
 		matched := false
 		for file in graph.files[:graph.file_count] {
 			unit := file.unit
-			if unit.snapshot != finding.snapshot || !unit.parse_phase {continue}
+			if unit.snapshot != finding.snapshot {continue}
+			if finding.message.severity == .Error && !unit.parse_phase {continue}
 			for message in unit.messages[:unit.finding_count] {
 				if message.severity == finding.message.severity && message.code == finding.message.code &&
 				   message.primary.start == finding.message.primary.start && message.message == finding.message.message {
@@ -373,8 +376,9 @@ graph_retained_parse_failure_complete :: proc(graph: ^Package_Graph) -> bool {
 			}
 		}
 		if !matched {return false}
+		if finding.message.severity == .Error {has_error = true}
 	}
-	return true
+	return has_error
 }
 
 @(test)
@@ -382,17 +386,20 @@ graph_retained_parse_failure_requires_complete_source_provenance :: proc(t: ^tes
 	snapshot, source_error := source.create_snapshot(1, "input.odin", "bad", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
-	messages := [?]diagnostic.Message{{"PAR001", .Error, {1, 0, 1}, "Syntax Error", nil, nil, ""}}
+	messages := [?]diagnostic.Message{
+		{"PAR002", .Warning, {1, 1, 2}, "Warning", nil, nil, ""},
+		{"PAR001", .Error, {1, 0, 1}, "Syntax Error", nil, nil, ""},
+	}
 	files := [?]Graph_File{{
-		unit = {snapshot = snapshot, messages = messages[:], finding_count = 1, parse_phase = true, complete = true},
+		unit = {snapshot = snapshot, messages = messages[:], finding_count = 2, parse_phase = true, complete = true},
 		package_index = 0,
 	}}
 	packages := [?]Graph_Package{{status = .Loaded}}
-	findings := [?]Package_Finding{{messages[0], snapshot, false}}
+	findings := [?]Package_Finding{{messages[0], snapshot, false}, {messages[1], snapshot, false}}
 	budget := diagnostic.Budget{limit = 36}
 	graph := Package_Graph{
 		packages = packages[:], package_count = 1, files = files[:], file_count = 1,
-		findings = findings[:], finding_count = 1, root_files = 1, budget = &budget,
+		findings = findings[:], finding_count = 2, root_files = 1, budget = &budget,
 	}
 	testing.expect(t, graph_retained_parse_failure_complete(&graph))
 	files[0].unit.parse_phase = false
@@ -405,6 +412,14 @@ graph_retained_parse_failure_requires_complete_source_provenance :: proc(t: ^tes
 	testing.expect(t, !graph_retained_parse_failure_complete(&graph))
 	packages[0].status = .Loaded
 	findings[0].message.message = "different"
+	testing.expect(t, !graph_retained_parse_failure_complete(&graph))
+	findings[0].message.message = messages[0].message
+	budget.stopped = true
+	testing.expect(t, !graph_retained_parse_failure_complete(&graph))
+	graph.source_budget_stopped = true
+	testing.expect(t, graph_retained_parse_failure_complete(&graph))
+	messages[1].severity = .Warning
+	findings[1].message.severity = .Warning
 	testing.expect(t, !graph_retained_parse_failure_complete(&graph))
 }
 

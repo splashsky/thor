@@ -1462,8 +1462,9 @@ uncovered and process/graph failures are separately counted as tool failures.
 Its checked-result comparison requires exact exit status and diagnostic streams
 apart from documented path normalization. The program entry itself never emits
 a checked-result record. The probe can emit a checked rejection only for a
-complete graph whose findings all come from source parse phases; warnings,
-stopped budgets and incomplete graph evidence fail closed.
+complete graph whose findings all come from source parse phases. A budget
+stopped during source parsing can also authorize that bounded rejection;
+other incomplete graph evidence fails closed.
 This earlier-phase result does not prove semantic compatibility.
 The owner breakdown assigns collection events to declaration checking and
 resolved builtin events to builtins. Other events remain assigned to compose

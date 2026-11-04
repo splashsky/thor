@@ -66,6 +66,7 @@ Package_Graph :: struct {
 	tool_failure: bool,
 	tool_message: string,
 	budget: ^diagnostic.Budget,
+	source_budget_stopped: bool,
 	warnings_as_errors: bool,
 	options: Check_Options,
 }
@@ -585,8 +586,12 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config, 
 				item.package_index = index
 				import_context := Import_Context{graph = graph, package_index = index}
 				defer if import_context.entries != nil {delete(import_context.entries, graph.allocator)}
+				already_stopped := graph.budget != nil && graph.budget.stopped
 				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = retain_all || index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context, warnings_as_errors = graph.warnings_as_errors, options = graph.options)
 				unit := &item.unit
+				if graph.budget != nil && !already_stopped && graph.budget.stopped && unit.parse_phase {
+					graph.source_budget_stopped = true
+				}
 				if unit.tool_failure != "" {graph.tool_failure = true; break}
 				if unit.excluded {
 					for message in unit.messages[:unit.finding_count] {
