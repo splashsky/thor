@@ -16776,6 +16776,52 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_deferred",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_deferred",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_unused_require_results",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_unused_require_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results",
+      "diagnostic_position": {"offset": 49, "line": 4, "column": 29},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_foreign_link_mismatch",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_link_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of foreign procedure 'shared' with different type signatures",
+      "diagnostic_position": {"offset": 55, "line": 5, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_foreign_link_similar",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_link_similar",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_checked_members",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_checked_members",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_member_link",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_member_link",

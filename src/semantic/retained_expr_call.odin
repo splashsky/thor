@@ -194,6 +194,14 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}
+	if callee.symbol != 0 {
+		facts, facts_error := retained_foreign_entity_attributes(input.checker, callee.symbol)
+		if facts_error == .None {
+			if facts.require_results || facts.deferred_kind != .None {return retained_expr_uncovered(input, report)}
+		} else if facts_error != .Invalid_Kind && facts_error != .Unresolved {
+			return {}, facts_error
+		}
+	}
 	checker := (^Retained_Checker_Data)(input.checker)
 	type, type_error := retained_underlying_type(checker.artifact, callee.type)
 	if type_error != .None {return {}, type_error}

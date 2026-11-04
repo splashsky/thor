@@ -517,21 +517,49 @@ one inventoried active namespace foreign block after successful collection
 and conditional selection. The caller supplies the same immutable provenance,
 scope and graph evidence as the inventory and ensures that all relevant
 non-foreign collection events have been discharged. The call authenticates the
-block record, requires each direct foreign-body conditional to have completed
-selection, and checks its block attributes. A block with no active members is
-valid without resolving its header library, even when the name is absent.
-Active members or unverified statements return `Uncovered_Construct`, not a
-valid block: no member's type, signature, library, link metadata, attributes
-or other obligations are discharged. Invalid attributes on a member-free
-block return false and their diagnostics; a missing sink or unsupported
-attribute remains uncovered. After a diagnostic result the caller retains
-the finding and continues independent checks where the reference does so,
-subject to the diagnostic limit. It must not treat a diagnostic as proof
-that unchecked member obligations or other blocks are complete. Success
-does not validate other blocks, foreign imports or the enclosing package.
-Inputs are borrowed for the call, diagnostics are copied, and allocation,
-failures, cancellation and determinism follow the attribute checker and
-inventory contracts.
+block record, requires every recorded foreign-body conditional to have completed
+selection, authenticates direct member ordinals, checks block attributes and
+resolves the library once when active members exist. A member-free block needs
+no library lookup. It checks each member's explicit type or signature, body
+marker or initializer restriction, link name and supported attributes.
+Checked nonblank members are assigned their artifact-owned types and registered
+as resolved operands, independently of diagnostics on other members. Block
+calling convention, visibility, link affixes and result-use requirements are
+applied to the corresponding members; grouped declarations share attribute
+checks but retain per-name link names and restrictions. Member `private`,
+`tag`, `link_name`, `link_prefix`, `link_suffix`, procedure `require_results`,
+and variable `thread_local` are checked. Deferred procedure attributes are
+checked when their target is already a resolved, nondeferred procedure and its
+parameters match the selected source input/result tuple, including pointer
+forms. Unsupported attributes, unavailable targets, mismatches and unverified
+statements remain uncovered; no partial check establishes their validity.
+False with no error means a diagnostic was recorded. Even after a diagnostic,
+the caller must check independent declarations and expression/body obligations
+where the reference does so, subject to the error limit. Success does not
+validate duplicate foreign link identities across declarations, foreign imports,
+other blocks, the enclosing package, target lowering or compilation. Inputs are
+borrowed, diagnostics are copied, and allocation, failures, cancellation and
+determinism follow the attribute checker and inventory contracts. Failed calls
+can leave checked types, exact strings and a registered member prefix.
+
+`retained_foreign_entity_attributes(checker: Retained_Checker, symbol:
+Symbol_ID) -> (Retained_Foreign_Entity_Attributes, Error)` reads facts for a
+registered foreign member, revalidating its symbol kind and assigned type.
+`link_name` is a checker-owned exact-string handle; `require_results` is the
+effective procedure requirement, and `thread_local` is the variable's checked
+model. `deferred_kind` and `deferred_procedure` identify a checked deferred
+target, or are `.None` and zero when absent. `No_Arguments`, `Inputs`,
+`Outputs` and `Inputs_And_Outputs` select the target's arguments from the
+source procedure; the three corresponding `By_Pointer` values pass pointers
+to those selected inputs and/or outputs. IDs and exact values expire with
+the owning artifact and checker. Missing members return `Unresolved`; a
+non-foreign registration returns `Invalid_Kind`. Consumers must apply these
+facts when checking calls, result use, deferred effects and lowering; ordinary
+operand registration does not itself enforce those policies. A retained call
+with a `require_results` or deferred fact fails closed rather than omitting
+that policy. Inputs are
+borrowed, no storage is allocated or retained, no I/O occurs, and cancellation
+is between calls.
 
 `retained_package_bindings_enumerated` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source
@@ -4390,7 +4418,9 @@ and their immutable snapshots and trees for the duration of the call. Package
 indices are zero-based and less than `package_count`; each file supplies
 nonnegative declaration capacity in records and statement capacity in node
 IDs, literal readers, and the same authentic whole-file tree and source
-required by retained collection. The caller supplies
+required by retained collection. Empty foreign blocks and their conditional
+inventory do not consume declaration capacity; the checker allocates their
+inventory from the syntax trees. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
 allocator. `universe_metadata` is forwarded unchanged to
 `retained_initialize_universe` and has its same selected-invocation evidence,
@@ -4423,11 +4453,16 @@ retains no input and performs no I/O. Cancellation is between calls. It
 propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
 
-Collection defers conditional and file-level expression checking. Resolved direct
-imports are bound after collection; unprovided or unresolved imports remain
-uncovered. The call checks collected names, selects file-level conditional
-declarations and pending active statements, rechecks names, and invokes the
-strict package/file/universe binding check. `conditional_sources_complete` is the
+Collection defers conditional and file-level expression checking and retains
+an authenticated inventory of supported foreign blocks, members and
+conditionals. Other uncovered collection events remain independent. Resolved
+direct imports are bound after collection; unprovided or unresolved imports
+remain uncovered. The call checks collected names, selects file-level and
+recorded foreign conditional declarations and pending active statements,
+registers their resulting names, rechecks names, and invokes the strict
+package/file/universe binding check. After a successful binding proof, it
+checks every retained foreign block before resolving other declarations.
+`conditional_sources_complete` is the
 caller's graph and import provenance attestation described for conditional
 collection above; false leaves guarded lookups uncovered. The call retains
 pending IDs in owned per-file buffers, merges them with direct file statements
@@ -4443,7 +4478,7 @@ collection alone does not waive that independent lookup guard.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection and conditional checking;
 the call borrows them read-only and does not resolve paths.
-The call then resolves registered constants, variables and procedure signatures on demand,
+The call then resolves registered non-foreign constants and variables and procedure signatures on demand,
 queues their authenticated procedure-expression nodes,
 checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. It propagates the

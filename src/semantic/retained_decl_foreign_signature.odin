@@ -2,11 +2,8 @@ package semantic
 
 import "../syntax"
 
-@(require_results)
-retained_prepare_foreign_procedure :: proc(input: Retained_Check_Input, symbol: Symbol_ID, attributes: Retained_Foreign_Block_Attributes, report: ^Uncovered_Report) -> (Type_ID, Error) {
-	member, member_error := retained_foreign_registered_member(input, symbol, report)
-	if member_error != .None {return 0, member_error}
-	if member.kind != .Procedure {return 0, .Invalid_Kind}
+@(private="package", require_results)
+retained_foreign_procedure_signature :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
 	part, part_error := syntax.first_child(input.tree, input.node)
 	if part_error != .None {return 0, .Invalid_Value}
 	values := syntax.Node_ID(0)
@@ -36,6 +33,16 @@ retained_prepare_foreign_procedure :: proc(input: Retained_Check_Input, symbol: 
 	signature_node, signature_node_error := syntax.node(input.tree, signature)
 	if signature_node_error != .None {return 0, .Invalid_Value}
 	if signature_node.kind != .Procedure_Type {return 0, retained_uncovered_node(input, report)}
+	return signature, .None
+}
+
+@(require_results)
+retained_prepare_foreign_procedure :: proc(input: Retained_Check_Input, symbol: Symbol_ID, attributes: Retained_Foreign_Block_Attributes, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	member, member_error := retained_foreign_registered_member(input, symbol, report)
+	if member_error != .None {return 0, member_error}
+	if member.kind != .Procedure {return 0, .Invalid_Kind}
+	signature, signature_error := retained_foreign_procedure_signature(input, member, report)
+	if signature_error != .None {return 0, signature_error}
 	signature_input := input
 	signature_input.node = signature
 	signature_input.expected_type = 0

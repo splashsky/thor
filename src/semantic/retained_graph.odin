@@ -123,6 +123,34 @@ retained_program_collection_site :: proc(tree: syntax.Tree, first: syntax.Node_R
 	return {child, node.span}, node.kind, .None
 }
 
+@(private="package", require_results)
+retained_program_foreign_capacity :: proc(tree: syntax.Tree) -> (blocks, whens: int, failure: Error) {
+	current := syntax.Node_ID(1)
+	for current != 0 {
+		node, node_error := syntax.node(tree, current)
+		if node_error != .None {return 0, 0, .Invalid_Value}
+		if node.kind == .Foreign_Block_Declaration {
+			if blocks == max(int) {return 0, 0, .Too_Large}
+			blocks += 1
+		} else if node.kind == .When_Statement {
+			if whens == max(int) {return 0, 0, .Too_Large}
+			whens += 1
+		}
+		child, child_error := syntax.first_child(tree, current)
+		if child_error != .None {return 0, 0, .Invalid_Value}
+		if child != 0 {current = child; continue}
+		for current != 0 {
+			sibling, sibling_error := syntax.next_sibling(tree, current)
+			if sibling_error != .None {return 0, 0, .Invalid_Value}
+			if sibling != 0 {current = sibling; break}
+			parent, parent_error := syntax.node(tree, current)
+			if parent_error != .None {return 0, 0, .Invalid_Value}
+			current = parent.parent
+		}
+	}
+	return blocks, whens, .None
+}
+
 @(require_results)
 retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Program_Result, Error) {
 	if input.package_count <= 0 || len(input.files) == 0 ||
@@ -170,11 +198,34 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if len(files[index].declarations) != file.declaration_capacity {return {}, .Allocation_Failed}
 		if len(files[index].statements) != file.statement_capacity {return {}, .Allocation_Failed}
 	}
+	foreign_member_capacity, foreign_block_capacity, foreign_when_capacity := 0, 0, 0
+	for file in input.files {
+		blocks, whens, capacity_error := retained_program_foreign_capacity(file.tree)
+		if capacity_error != .None {return {}, capacity_error}
+		if file.declaration_capacity > max(int) - foreign_member_capacity ||
+		   blocks > max(int) - foreign_block_capacity || whens > max(int) - foreign_when_capacity {
+			return {}, .Too_Large
+		}
+		foreign_member_capacity += file.declaration_capacity
+		foreign_block_capacity += blocks
+		foreign_when_capacity += whens
+	}
+	foreign_blocks := make([]Retained_Pending_Foreign_Block, foreign_block_capacity, input.scratch)
+	foreign_members := make([]Retained_Pending_Foreign_Member, foreign_member_capacity, input.scratch)
+	foreign_whens := make([]Retained_Pending_Foreign_When, foreign_when_capacity, input.scratch)
+	defer {
+		if foreign_blocks != nil {delete(foreign_blocks, input.scratch)}
+		if foreign_members != nil {delete(foreign_members, input.scratch)}
+		if foreign_whens != nil {delete(foreign_whens, input.scratch)}
+	}
+	if len(foreign_blocks) != foreign_block_capacity || len(foreign_members) != foreign_member_capacity ||
+	   len(foreign_whens) != foreign_when_capacity {return {}, .Allocation_Failed}
+	foreign_pending := Retained_Pending_Foreign{blocks = foreign_blocks, members = foreign_members, whens = foreign_whens}
 	for file, index in input.files {
 		owner := &files[index]
-		collected, collection_error := collect_retained_pending_file_declarations(
+		collected, collection_error := collect_retained_pending_file_foreign_declarations(
 			artifact, packages[file.package_index], owner.scope, file.snapshot, file.tree, owner.declarations,
-			file.text_reader, input.foreign_import_paths,
+			&foreign_pending, file.text_reader, input.foreign_import_paths,
 		)
 		if collection_error != .None {return {}, collection_error}
 		owner.count = collected.count
@@ -328,8 +379,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				check.node = item
 				owner := &files[index]
 				start := owner.count
-				added, pending, when_error := retained_collect_when_pending(
-					check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &report,
+				added, pending, when_error := retained_collect_when_pending_foreign(
+					check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &foreign_pending, &report,
 				)
 				owner.count += added
 				owner.statement_count += pending
@@ -362,6 +413,51 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if item_error != .None {return {}, .Invalid_Value}
 		}
 	}
+	foreign_when_index := 0
+	for foreign_when_index < foreign_pending.when_count {
+		entry := foreign_pending.whens[foreign_when_index]
+		foreign_when_index += 1
+		if entry.complete {continue}
+		index := -1
+		for file, file_index in input.files {
+			if files[file_index].scope == entry.scope {
+				if index != -1 {return {}, .Invalid_Scope}
+				view, view_error := source.view(file.snapshot)
+				if view_error != .None || view.file != entry.conditional.span.file {return {}, .Invalid_Value}
+				index = file_index
+			}
+		}
+		if index < 0 {return {}, .Invalid_Scope}
+		owner := &files[index]
+		check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
+		check.node = entry.conditional.id
+		start := owner.count
+		added, statements, when_error := retained_collect_when_pending_foreign(
+			check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &foreign_pending, &report,
+		)
+		owner.count += added
+		owner.statement_count += statements
+		if when_error == .Uncovered_Construct {return retained_program_uncovered(.When, &report)}
+		if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
+		if when_error != .None {return {}, when_error}
+		for declaration in owner.declarations[start:owner.count] {
+			kind, kind_error := symbol_kind(artifact, declaration.symbol)
+			if kind_error != .None {return {}, kind_error}
+			if kind == .Constant || kind == .Procedure || kind == .Variable {
+				if error := retained_register_entity_declaration(checker, owner.scope, declaration); error != .None {
+					return {}, error
+				}
+			}
+		}
+		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
+		count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
+		if name_error != .None {return {}, name_error}
+		if count != 0 {
+			held_error := retained_program_release_held(&sink, name_messages[:count])
+			if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
+			return retained_program_recorded(.Names, .Name, &sink, contexts)
+		}
+	}
 	for file, index in input.files {
 		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
 		check.node = 1
@@ -375,6 +471,27 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			root, root_error := syntax.node(file.tree, 1)
 			if root_error != .None {return {}, .Invalid_Value}
 			return {stage = .Bindings, first = root.span, first_kind = root.kind}, .Uncovered_Construct
+		}
+	}
+	for block in foreign_pending.blocks[:foreign_pending.block_count] {
+		index := -1
+		for _, file_index in input.files {
+			if files[file_index].scope == block.scope {
+				if index != -1 {return {}, .Invalid_Scope}
+				index = file_index
+			}
+		}
+		if index < 0 {return {}, .Invalid_Scope}
+		check := retained_program_context(input, checker, block.scope, packages[input.runtime_package], index, contexts, &sink)
+		check.node = block.block.id
+		check.unverified_package_scope = false
+		valid, block_error := retained_check_foreign_block(check, &foreign_pending, &report)
+		if block_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+		if block_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)}
+		if block_error != .None {return {}, block_error}
+		if !valid || sink.message_count != 0 {
+			if sink.message_count == 0 {return {}, .Invalid_Value}
+			return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)
 		}
 	}
 	body_count := 0
@@ -407,6 +524,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if sink.message_count == 0 {return {}, .Invalid_Value}
 				return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 			}
+			if node.kind == .Foreign_Value_Declaration {continue}
 			kind, kind_error := symbol_kind(artifact, declaration.symbol)
 			if kind_error != .None {return {}, kind_error}
 			check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
