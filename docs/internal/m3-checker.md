@@ -798,6 +798,187 @@ target flags and feature overrides remain uncovered. Its checker-owned exact
 handles must be consumed by the artifact-copying procedure-feature seam; they
 do not establish signature, body, call or compilation correctness.
 
+### Current graph census
+
+The pinned reference is `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+With its Windows/amd64 libraries and the verified fast-math intrinsic profile,
+the graph census after conditional import lookup produced these observations:
+
+| Graph | Packages | Files | Declarations | Direct imports | `when` attempts | Resolved | Stop |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `base:runtime` | 2 | 31 | 746 | 16 | 20 | 2 | Resolution |
+| `core:fmt` | 27 | 203 | 13237 | 236 | 27 | 0 | When |
+| `examples/demo` | 30 | 219 | 13963 | 274 | 27 | 0 | When |
+
+All three completed pending binding collection and direct import binding.
+These are not full semantic checks. Runtime stops at `core.odin:67:31`,
+`ODIN_DEFAULT_CALLING_CONVENTION`, on an uncovered `Identifier_Expression`.
+Fmt and demo stop at `core/sys/windows/user32.odin:210:8` on an uncovered
+`Selector_Expression` for `intrinsics.is_package_imported`. The latter
+requires both an authenticated import lookup and a builtin producer with
+selected-graph evidence. The conditional import guard proves the former; the
+builtin remains unimplemented here.
+
+The deferred collection events by package and construct kind are unchanged:
+
+| Package | Kind | runtime | fmt | demo |
+|---|---|---:|---:|---:|
+| `base:runtime` | `Region` | 6 | 6 | 6 |
+| `base:runtime` | `Expression_Statement` | 5 | 5 | 5 |
+| `base:runtime` | `Attributed_Declaration` | 5 | 5 | 5 |
+| `base:sanitizer` | `Attributed_Declaration` | 2 | 2 | 2 |
+| `core:os` | `Expression_Statement` | 0 | 3 | 3 |
+| `core:os` | `Attributed_Declaration` | 0 | 1 | 1 |
+| `core:math` | `Attributed_Declaration` | 0 | 1 | 1 |
+| `core:math/big` | `Expression_Statement` | 0 | 0 | 6 |
+| `core:math/big` | `Attributed_Declaration` | 0 | 0 | 1 |
+| `core:unicode/utf8` | `Attributed_Declaration` | 0 | 1 | 1 |
+| `core:unicode/utf16` | `Attributed_Declaration` | 0 | 1 | 1 |
+| `core:sync` | `Region` | 0 | 2 | 2 |
+| `core:sync` | `Attributed_Declaration` | 0 | 2 | 2 |
+| `core:sys/windows` | `Region` | 0 | 36 | 36 |
+| `core:sys/windows` | `Expression_Statement` | 0 | 2 | 2 |
+| `core:sys/windows` | `Attributed_Declaration` | 0 | 60 | 60 |
+
+Totals are 18, 127 and 134; these are uncovered checking obligations, not
+proof that foreign libraries, attributes, directives or bodies were checked.
+Raw output is retained under `build\m3-decl-import-when-*.log`. The opt-in
+coverage tests exit nonzero when they report these uncovered obligations.
+
+### Universe evidence still missing
+
+The selected-reference name inventory contains 126 unqualified names in the
+non-bedrock profile and 120 in bedrock. It is not a completeness attestation.
+The unresolved or unproved entries and obligations are:
+
+- `ODIN_DEFAULT_CALLING_CONVENTION`: the reference's `u8`-backed named enum
+  has an observable `_` member. The retained user-enum representation
+  deliberately omits blank members. CORE has implemented a distinguished
+  synthetic-member seam on its separate branch, not yet integrated here.
+  Neither the binding nor its value is installed.
+- `ODIN_VENDOR`, `ODIN_VERSION`, `ODIN_ROOT`, `ODIN_BUILD_PROJECT_NAME`,
+  `ODIN_MICROARCH_STRING`, `ODIN_VERSION_HASH`: the semantic initializer can
+  copy individually supplied metadata, but the development graph invocation
+  does not supply these values.
+- `ODIN_COMPILE_TIMESTAMP`: semantic accepts a supplied timestamp in signed
+  Unix nanoseconds, but the development graph invocation does not supply it.
+- Every remaining inventory entry: its producer must attest the selected
+  reference profile, all values, complete binding coverage and unchanged state
+  before setting `universe_complete`. The static inventory alone does not
+  establish those facts. The universe proof therefore remains unavailable.
+
+The graph probe may now receive an explicit complete metadata record. The
+composer's separate branch adds a caller-supplied universe metadata record;
+that seam is not yet integrated here. Neither source guesses identity or
+timestamp. The pinned Windows/amd64 graph probe
+also explicitly attests the reference fast-math intrinsic types; this does not
+attest complete intrinsics coverage.
+
+### Assigned foreign and attribute baseline
+
+Integration m's distinct-candidate comparison
+`artifacts\corpus\20261104T083651Z-837fc4f4` reported
+46/61 `foreign_error`, 42/42 `foreign_local`, 27/27 `foreign_bodies`,
+20/20 `foreign_declarations`, 15/20 `file_attributes`, and 14/37
+`attribute_error` failures. The groups below describe the implicated source
+rules, not proven root causes: most candidates returned generic pipeline
+failures, so individual causes require reference evidence and composition.
+The list comprises all 164 failing IDs in those six categories.
+
+- Library scope, resolution and entity kind: `foreign_library_alias_private_nonliteral_reject`,
+  `foreign_library_alias_unknown_used_reject`, `foreign_library_alias_attribute_reject`,
+  `foreign_library_alias_forward_use_reject`, `foreign_library_body_value_reject`,
+  `foreign_library_type_use_reject`, `foreign_library_alias_use_reject`,
+  `foreign_library_builtin_type_use_reject`, `foreign_block_self_value_library_reject`,
+  `foreign_block_selected_value_library_reject`, `foreign_block_conditional_value_library_reject`,
+  `foreign_block_library_value_use_reject`, `foreign_block_value_library_reject`,
+  `foreign_block_missing_library_type_reject`, `foreign_block_builtin_library_reject`,
+  `foreign_block_later_foreign_value_library_reject`, `foreign_forward_library_bad_type_reject`,
+  `foreign_forward_duplicate_library_reject`.
+- Local library scope and resolution: `local_library_alias_nonliteral_private_reject`,
+  `local_library_alias_attributed_forward_reject`, `local_library_alias_private_attribute_reject`,
+  `local_library_alias_when_duplicate_reject`, `local_library_alias_inactive_shadow_reject`,
+  `local_library_alias_duplicate_after_value_reject`, `local_library_alias_shadows_outer_value_reject`,
+  `local_foreign_library_alias_use_reject`, `local_foreign_library_alias_forward_use_reject`,
+  `local_foreign_library_alias_header_clean`, `local_foreign_library_alias_forward_file_reject`,
+  `local_foreign_library_alias_file_cycle_reject`, `local_foreign_library_alias_nested_shadow_reject`,
+  `local_foreign_library_alias_unused_clean`, `foreign_library_local_shadow_clean`,
+  `local_foreign_block_shadow_library_reject`, `local_foreign_block_forward_constant_library_reject`.
+- Grouped foreign names and member types: `foreign_grouped_variable_later_type_collision_reject`,
+  `foreign_grouped_variable_selected_duplicate_reject`, `foreign_grouped_variable_self_pointer_reject`,
+  `foreign_grouped_variable_type_reject`, `foreign_grouped_variable_duplicate_reject`,
+  `foreign_parameter_shadow_reject`, `foreign_library_alias_header_clean`,
+  `foreign_library_alias_unused_clean`, `foreign_forward_library_clean`,
+  `foreign_grouped_variables_forward_clean`, `foreign_grouped_variables_anonymous_type_clean`,
+  `foreign_grouped_variables_clean`.
+- Local members and attributes: `local_foreign_grouped_variables_clean`,
+  `local_foreign_grouped_variable_type_reject`, `local_foreign_grouped_variable_duplicate_reject`,
+  `local_foreign_grouped_variable_attribute_reject`, `local_foreign_variable_thread_local_reject`,
+  `local_foreign_variable_static_clean`, `local_foreign_variable_private_reject`,
+  `local_foreign_variable_attribute_type_reject`, `local_foreign_variable_attribute_reject`,
+  `local_foreign_parameter_shadow_reject`.
+- Local types, bounds, signatures and defaults: `local_foreign_failed_parameter_type_reject`,
+  `local_foreign_forward_type_bound_reject`, `local_foreign_bound_zero_reject`,
+  `local_foreign_bound_unused_reject`, `local_foreign_bound_remainder_reject`,
+  `local_foreign_signature_bound_reject`, `local_foreign_two_signature_bounds_reject`,
+  `local_foreign_bound_missing_reject`, `local_foreign_missing_type_reject`,
+  `local_foreign_missing_pointer_type_reject`, `local_foreign_missing_types_reject`,
+  `local_foreign_default_missing_reject`, `local_foreign_default_by_ptr_clean`,
+  `local_foreign_default_clean`, `local_foreign_default_bool_reject`.
+- Foreign `when` and bodies: `foreign_body_local_nested_bindings`,
+  `foreign_body_when_chain`, `foreign_body_when_do`, `foreign_body_when_else_do_separated`,
+  `foreign_body_when_inactive_call`, `foreign_body_when_inactive_constant`,
+  `foreign_body_when_inactive_initializer`, `foreign_body_when_inactive_body`,
+  `foreign_body_when_do_call`, `foreign_body_when_do_type`, `foreign_body_inactive_signature`,
+  `foreign_body_local_when_if`, `foreign_body_local_when_return`, `foreign_body_local_when_call`,
+  `foreign_body_inactive_break`, `foreign_body_inactive_continue`, `foreign_body_inactive_fallthrough`,
+  `foreign_body_active_call`, `foreign_body_scope_runtime`, `foreign_body_selection_runtime`,
+  `foreign_local_block_call_clean`.
+- Foreign block selection, attributes and runtime: `foreign_empty_block`,
+  `foreign_anonymous`, `foreign_blank_block`, `foreign_block_newline`, `foreign_body_when`,
+  `foreign_unused_inactive`, `foreign_foreign_attribute`, `foreign_foreign_linkname`,
+  `foreign_unused_link_runtime`, `foreign_anonymous_runtime`, `foreign_local_runtime`.
+- Foreign imports and paths: `foreign_import_single`, `foreign_import_alias_missing`,
+  `foreign_import_list`, `foreign_import_constant`, `foreign_import_final_newline`,
+  `foreign_import_expr`, `foreign_import_raw`, `foreign_inactive_import`, `foreign_when_path`,
+  `foreign_import_number`, `foreign_import_conditional`, `foreign_unused_path_check`,
+  `foreign_import_empty_list_path`.
+- Foreign member declarations and signatures: `foreign_body_constant`, `foreign_body_type`,
+  `foreign_body_initializer`, `foreign_unused_signature`, `foreign_body_procedure_body`.
+- Foreign declaration and block attributes: `foreign_linkage_internal`,
+  `foreign_linkage_invalid`, `foreign_linkage_empty`, `foreign_linkage_variable_invalid`,
+  `foreign_export_procedure`, `foreign_link_name_empty`, `foreign_init_signature`,
+  `foreign_init_convention`, `foreign_require_results_void`, `foreign_disabled_value`,
+  `foreign_thread_local_model`, `foreign_static_variable`, `foreign_cold_variable`.
+- File attributes and effects: `file_attribute_custom_constraints`, `file_attribute_foreign`,
+  `file_attribute_custom_configured`, `file_attribute_custom_const`, `file_attribute_custom_nonconstant`,
+  `file_attribute_custom_final_newline`, `file_attribute_custom_trailing`, `file_attribute_custom_nested`,
+  `file_attribute_custom_unknown_value`, `file_attribute_chain_runtime`, `file_attribute_import`,
+  `file_attribute_init_runtime`, `file_attribute_metadata_runtime`,
+  `file_attribute_unused_initializer_runtime`, `attribute_group_where_entries`.
+- Declaration and procedure attributes: `m3decl_proc_feature_values`, `m3decl_proc_feature_nul`,
+  `m3decl_proc_invalid_features`, `m3decl_proc_conflicting_features`, `m3decl_constant_attributes`,
+  `m3decl_constant_tag_expression_nonstring`, `m3decl_constant_tag_missing`,
+  `m3decl_constant_tag_nonstring`, `typed_procedure_alias_attribute_reject`, `attribute_private`,
+  `attribute_name_value`, `attribute_called_generic`, `attribute_name_type`, `attribute_static_threadlocal`.
+
+The new `retained_check_foreign_import_values` checks the value types of
+brace-list expressions and reports covered non-string constants at their
+source locations. It does not resolve or validate foreign paths, check import
+attributes, validate library or member declarations, or authorize program
+acceptance. Other source rules above remain independent obligations.
+
+The full reference run passed 5312/5312 cases:
+`artifacts\corpus\20261104T091605Z-bec03787`. Focused retained semantic and
+driver tests and `python tools\check.py` passed. Distinct production-candidate
+comparisons failed for the new retained-only cases: foreign list values 0/1
+(`artifacts\corpus\20261104T084903Z-ee9d09ce`), private `when` dependencies
+0/2 (`artifacts\corpus\20261104T090136Z-6d55e50d`), fast-math types 0/2
+(`artifacts\corpus\20261104T090834Z-e1df1627`), and imported `when` selector
+0/1 (`artifacts\corpus\20261104T091533Z-cceeb088`). These failures are not
+retained-checker successes and must not be hidden as baselines.
+
 ## Builtin checkpoint
 
 The builtin dispatcher covers `len`, `cap`, `size_of`, and `align_of` for
