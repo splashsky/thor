@@ -493,6 +493,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
 		return retained_program_recorded(.Names, .Name, &sink, contexts)
 	}
+	name_index: Retained_Name_Index
+	defer retained_name_index_destroy(&name_index)
+	if index_error := retained_name_index_init(&name_index, artifact, input.scratch); index_error != .None {
+		return {}, index_error
+	}
 	builtins: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = builtins[:]}
 	package_order := make([]int, input.package_count, input.scratch)
@@ -586,7 +591,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				if registration_error != .None {return {}, registration_error}
 				if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-				count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
+				count, name_error = retained_name_index_validate(&name_index, artifact, name_messages, name_labels, name_text)
 				if name_error != .None {return {}, name_error}
 				if count != 0 {
 					held_error := retained_program_release_held(&sink, name_messages[:count])
@@ -638,7 +643,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		}
 		if registration_error != .None {return {}, registration_error}
 		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-		count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
+		count, name_error = retained_name_index_validate(&name_index, artifact, name_messages, name_labels, name_text)
 		if name_error != .None {return {}, name_error}
 		if count != 0 {
 			held_error := retained_program_release_held(&sink, name_messages[:count])
