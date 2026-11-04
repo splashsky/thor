@@ -50,7 +50,7 @@ retained_blank_value_matches_reference :: proc(t: ^testing.T) {
 }
 
 @(test)
-retained_identifier_fails_closed_for_unverified_package_scope :: proc(t: ^testing.T) {
+retained_identifier_resolves_universe_and_lexical_shadow :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "bool", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -79,18 +79,14 @@ retained_identifier_fails_closed_for_unverified_package_scope :: proc(t: ^testin
 	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
 	input := Retained_Check_Input{
 		checker = checker, tree = tree, scope = block, node = 2, snapshot = snapshot,
-		scratch = context.allocator, unverified_package_scope = true,
+		scratch = context.allocator,
 	}
 	report: Uncovered_Report
-	_, expression_error := check_retained_expression(input, &report)
-	testing.expect_value(t, expression_error, Error.Uncovered_Construct)
-	_, type_error := retained_resolve_type(input, &report)
-	testing.expect_value(t, type_error, Error.Uncovered_Construct)
-	input.unverified_package_scope = false
 	value, verified_error := check_retained_expression(input, &report)
 	testing.expect_value(t, verified_error, Error.None)
 	testing.expect_value(t, value.mode, Addressing_Mode.Type)
-	input.unverified_package_scope = true
+	_, type_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, type_error, Error.None)
 	local_type, _ := retained_typed_basic(artifact, .Bool)
 	local, local_error := artifact_symbol(artifact, "bool", procedure, .Variable, local_type, false, {1, 0, 4})
 	if !testing.expect_value(t, local_error, Error.None) {return}

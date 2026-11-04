@@ -136,12 +136,6 @@ retained_reflection_resolves_checked_runtime_declaration :: proc(t: ^testing.T) 
 		input.node = syntax.Node_ID(i + 1)
 		uncovered: [4]semantic.Builtin_Uncovered
 		report := semantic.Uncovered_Report{builtins = uncovered[:]}
-		input.unverified_package_scope = true
-		id := semantic.Builtin_ID(semantic.Builtin_Kind.Type_Info_Of) if found == 0 else
-		      semantic.Builtin_ID(semantic.Builtin_Kind.Typeid_Of)
-		_, unproved := semantic.check_retained_builtin(input, id, &report)
-		testing.expect_value(t, unproved, semantic.Error.Uncovered_Construct)
-		input.unverified_package_scope = false
 		result, error := semantic.check_retained_expression(input, &report)
 		if !testing.expectf(t, error == .None, "call %d: %v at %v", found, error, report.first_kind) {return}
 		testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)

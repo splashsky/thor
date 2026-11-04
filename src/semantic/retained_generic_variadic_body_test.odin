@@ -67,14 +67,13 @@ retained_concrete_variadic_parameter_is_a_slice_in_body :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		error := retained_check_procedure_body(input, &report)
-		testing.expect_value(t, error, Error.Uncovered_Construct)
+		testing.expect_value(t, error, Error.None)
 		report = {}
 		signature, body, signature_error := retained_prepare_procedure_signature(input, &report)
 		if !testing.expect_value(t, signature_error, Error.None) {return}
 		procedure_scope, scope_error := artifact_scope(artifact, file, .Procedure)
 		if !testing.expect_value(t, scope_error, Error.None) {return}
 		testing.expect_value(t, retained_body_bind_signature(input, signature, procedure_scope), Error.None)
-		input.unverified_package_scope = true
 		error = retained_check_prepared_body(input, signature, body, procedure_scope, &report)
 		testing.expectf(t, error == .None, "body: %v, first %v at %v", error, report.first_kind, report.first)
 		testing.expect_value(t, sink.message_count, 0)

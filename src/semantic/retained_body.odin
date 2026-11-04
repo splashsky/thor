@@ -7,7 +7,6 @@ import "../syntax"
 retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	if input.control_flow != nil || input.lexical_body != nil {return .Invalid_Value}
 	checked := input
-	checked.unverified_package_scope = true
 	if _, input_error := retained_check_node(checked, report); input_error != .None {return input_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	signature: Type_ID

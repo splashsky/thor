@@ -102,7 +102,6 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		conditional_sources_complete = input.conditional_sources_complete,
 		package_inventory = input.package_inventory,
 		panic_policy = input.panic_policy,
-		unverified_package_scope = true,
 	}
 }
 

@@ -6,10 +6,9 @@ import "core:testing"
 
 @(test)
 retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^testing.T) {
-	for example in ([?]struct {attested, unverified, covered: bool}{
-		{false, false, false},
-		{true, true, true},
-		{true, false, true},
+	for example in ([?]struct {attested, covered: bool}{
+		{false, false},
+		{true, true},
 	}) {
 		text := "package p\nwhen (ODIN_OS) == (.Windows) { selected :: 1 }\n"
 		bundle := check_text("conditional.odin", text, context.allocator, Build_Config{"windows", "amd64"},
@@ -37,11 +36,11 @@ retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = collected.first.id, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-			conditional_sources_complete = example.attested, unverified_package_scope = example.unverified,
+			conditional_sources_complete = example.attested,
 		}
 
 		@(test)
-		retained_when_import_still_needs_target_scope_proof :: proc(t: ^testing.T) {
+		retained_when_import_resolves_collected_target :: proc(t: ^testing.T) {
 			text := "package p\nimport intrinsics \"base:intrinsics\"\nwhen intrinsics.type_is_integer(int) { selected :: 1 }\n"
 			bundle := check_text("conditional.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 			                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -82,15 +81,11 @@ retained_when_lookup_accepts_proven_bindings_without_complete_scope :: proc(t: ^
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, node = when_node, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-				conditional_sources_complete = true, unverified_package_scope = true,
+				conditional_sources_complete = true,
 			}
 			report: semantic.Uncovered_Report
 			active: [1]semantic.Collected_Declaration
 			count, error := semantic.retained_collect_when(input, active[:], &report)
-			testing.expect(t, error == .Uncovered_Construct && count == 0)
-			input.unverified_package_scope = false
-			report = {}
-			count, error = semantic.retained_collect_when(input, active[:], &report)
 			testing.expect(t, error == .None && count == 1)
 		}
 		report: semantic.Uncovered_Report

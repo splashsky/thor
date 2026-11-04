@@ -9,16 +9,16 @@ import "core:testing"
 retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		text, library, message: string,
-		valid, file_library: bool,
+		valid: bool,
 		error: semantic.Error,
 	}{
-		{"package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, true, .None},
-		{"package p\n@(export) foreign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, false, .None},
-		{"package p\nforeign _ { x: int }\n", "", "", true, false, .None},
-		{"package p\nforeign { x: int }\n", "", "", true, false, .None},
-		{"package p\nlibrary: int\nforeign library { x: int }\n", "", "'library' cannot be used as a library name", false, false, .None},
-		{"package p\nforeign missing { x: int }\n", "", "Undeclared name: missing", false, false, .None},
-		{"package p\nlibrary :: 1\nforeign library { x: int }\n", "", "", false, false, .Uncovered_Construct},
+		{"package p\nforeign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, .None},
+		{"package p\n@(export) foreign import lib \"system:c\"\nforeign lib { x: int }\n", "lib", "", true, .None},
+		{"package p\nforeign _ { x: int }\n", "", "", true, .None},
+		{"package p\nforeign { x: int }\n", "", "", true, .None},
+		{"package p\nlibrary: int\nforeign library { x: int }\n", "", "'library' cannot be used as a library name", false, .None},
+		{"package p\nforeign missing { x: int }\n", "", "Undeclared name: missing", false, .None},
+		{"package p\nlibrary :: 1\nforeign library { x: int }\n", "", "", false, .Uncovered_Construct},
 	}) {
 		bundle := check_text("foreign.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -77,20 +77,11 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 		} else {
 			testing.expect_value(t, sink.message_count, 0)
 		}
-		if example.library != "" {
-			input.unverified_package_scope = true
-			unverified, unverified_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
-			if example.file_library {
-				testing.expect_value(t, unverified_error, semantic.Error.None)
-				testing.expect(t, unverified.valid && unverified.library == result.library)
-			} else {
-				testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
-			}
-		} else if example.message != "" {
+		if example.message == "Undeclared name: missing" {
+			testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 			sink.message_count = 0
-			input.unverified_package_scope = true
-			_, unverified_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
-			testing.expect_value(t, unverified_error, semantic.Error.Uncovered_Construct)
+			_, incomplete_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
+			testing.expect_value(t, incomplete_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, sink.message_count, 0)
 		}
 	}
@@ -123,10 +114,7 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 			options = {no_entry_point = true}, foreign_import_paths = paths[:], scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
-		testing.expectf(t, result.first.start > 0 && result.first.end <= u64(len(text)) &&
-		                   text[int(result.first.start):int(result.first.end)] == "int",
-		                   "stopped at %v %v", result.first_kind, result.first)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	}
 
 	@(test)

@@ -83,7 +83,6 @@ Retained_Check_Input :: struct {
 	conditional_sources_complete: bool,
 	conditional_lookup_guard: bool,
 	conditional_epoch: u64,
-	unverified_package_scope: bool,
 	control_flow: Retained_Control_Flow,
 	unverified_local_usage: bool,
 	lexical_body: Retained_Lexical_Body,
@@ -160,23 +159,7 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 			}
 		}
 	}
-	if error != .None || !input.unverified_package_scope {
-		return retained_universe_declaration(data, symbol), error
-	}
-	artifact, artifact_error := artifact_data(data.artifact)
-	if artifact_error != .None {return 0, artifact_error}
-	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
-	owner := artifact.symbols[int(symbol) - 1].scope
-	for scope := input.scope; scope != 0; {
-		if u64(scope) > u64(len(artifact.scopes)) {return 0, .Invalid_Scope}
-		info := artifact.scopes[int(scope) - 1]
-		if info.kind == .Package || info.kind == .File || info.kind == .Universe {
-			return 0, .Unresolved
-		}
-		if scope == owner {return symbol, .None}
-		scope = info.parent
-	}
-	return 0, .Unresolved
+	return retained_universe_declaration(data, symbol), error
 }
 
 @(private="package", require_results)

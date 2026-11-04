@@ -53,7 +53,7 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, snapshot = snapshot, scope = outer_block, node = 5,
 			enclosing_procedure = signature, lexical_body = Retained_Lexical_Body(&outer),
-			scratch = context.allocator, conditional_lookup_guard = true, unverified_package_scope = true,
+			scratch = context.allocator, conditional_lookup_guard = true,
 		}
 		testing.expect_value(t, retained_body_note_lexical_scope(input, outer_scope, 3), Error.None)
 		testing.expect_value(t, retained_body_note_lexical_scope(input, outer_block, 3), Error.None)
@@ -86,7 +86,6 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 		_, lookup_error = retained_lookup_checked(input, "x", &report)
 		testing.expect_value(t, lookup_error, Error.Uncovered_Construct)
 		input.conditional_lookup_guard = false
-		input.unverified_package_scope = false
 		found, lookup_error = retained_lookup_checked(input, "x", &report)
 		testing.expect_value(t, lookup_error, Error.None)
 		testing.expect_value(t, found, global)
@@ -135,7 +134,6 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 	testing.expect_value(t, proof_error, Error.None)
 	testing.expect(t, proven)
 	input.conditional_lookup_guard = true
-	input.unverified_package_scope = true
 	report: Uncovered_Report
 	local, lookup_error := retained_lookup_checked(input, "arg", &report)
 	testing.expect_value(t, lookup_error, Error.None)

@@ -346,17 +346,15 @@ Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error
 resolves the library of one registered package/file foreign member. The input
 node and symbol must identify that exact collected member, in its declaring
 file's tree and scope. The caller establishes the member is active, including
-all enclosing selected `when` branches, and has checked collection, names and
-the complete file/package/universe lookup chain; it must set
-`unverified_package_scope` when that proof is unavailable. In that case a
-direct library binding in the declaring file scope still resolves: it precedes
-package and universe lookup, provided the caller has checked file-scope names.
-Missing, package-scope, and non-library bindings remain uncovered. The matching live
+all enclosing selected `when` branches, and has checked collection and names.
+The matching live
 declaration-file record, source, scope, target and graph remain unchanged
 through this call and immediate consumption of the result. Anonymous and blank
 blocks return a valid result with zero library. A named block returns the
-visible library symbol, or records the reference diagnostic for an absent
-name or a directly resolved non-library entity. Constants remain uncovered
+visible library symbol, or records the reference diagnostic for a directly
+resolved non-library entity. A missing name is uncovered when an initialized
+universe may be incomplete; otherwise the caller's complete-scope obligation
+permits an absent-name diagnostic. Constants remain uncovered
 because they may be library aliases. A diagnostic requires a sink and produces
 `valid = false`; an incomplete lookup returns `Uncovered_Construct` instead.
 Call once per block with an active member when composing block diagnostics;
@@ -732,12 +730,8 @@ a complete scope.
 Retained name resolution uses the package-private `retained_lookup_checked`
 entry. A lexical binding proven by the call-scoped body proof is not subject
 to the separate package conditional guard; that guard applies when lookup
-reaches package, file or universe bindings. A successfully guarded lookup may
-resolve the particular proven non-import binding even when
-`unverified_package_scope` is set. This does not establish a complete scope
-or authorize undeclared-name diagnostics. An import binding still requires
-the independent package/file/universe proof, since proving its name does not
-prove the completeness of its target package.
+reaches package, file or universe bindings while conditions are selected.
+Imported members still require normal checking in the target package.
 
 To establish this evidence the caller sets
 `Retained_Check_Input.conditional_sources_complete` only after loading the
@@ -2106,15 +2100,11 @@ counts the caller initializes and keeps live through use of the findings. A
 nil sink cannot record diagnostics; checking that needs a source diagnostic
 must fail closed rather than report success. The caller supplies the target
 selected for this compilation and validates it before layout-dependent use.
-`unverified_package_scope` prevents identifier, type-name and selector lookups
-from relying on package, file or universe bindings, except a particular
-non-import binding proven by the conditional guard described above. Otherwise
-only a binding directly owned by an enclosing lexical scope can resolve. Other
-names report uncovered.
-Callers must set it whenever package/file completeness is unproven, and must
-separately establish lexical-scope completeness. This is a conservative lookup
-policy, not a package-completeness proof or permission to diagnose undeclared
-names. It is inherited by nested checks.
+Outside conditional selection, callers must supply already-collected file and
+package scopes with all active `when` branches selected, and separately
+establish lexical-scope completeness. Existing bindings resolve through the
+normal lexical, file, package and universe lookup chain. Identifier and type
+misses remain uncovered rather than authorizing undeclared-name diagnostics.
 `lexical_body` is reserved for the body checker and must be zero at external
 entry points. It identifies call-scoped lexical evidence, not artifact-owned
 storage or permission to retain a pointer after the body call.
@@ -4699,10 +4689,9 @@ Inactive statements are not checked. Insufficient capacity propagates
 uncovered conditional, or insufficient binding evidence remains uncovered at
 its corresponding stage. The graph and import attestations come from
 `conditional_sources_complete` only after collection and import binding.
-No authoritative universe inventory is supplied, so binding completeness
-remains unproved. Subchecks retain `unverified_package_scope`; a successful
-conditional guard permits its particular non-import binding but does not
-prove the complete lookup chain.
+Known bindings resolve after collection. The initialized universe and virtual
+intrinsics package remain incomplete, so name misses do not establish that a
+source name is undeclared.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection, conditional checking and
 early single-path checking, including explicitly named imports; the call

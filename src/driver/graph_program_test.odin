@@ -249,7 +249,7 @@ retained_program_defers_forward_when_conditions :: proc(t: ^testing.T) {
 			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		expected := semantic.Retained_Program_Stage.When if example.deferred else .Resolution
+		expected := semantic.Retained_Program_Stage.When if example.deferred else .Completeness
 		testing.expectf(t, result.stage == expected, "%q: got %v at %v", example.text, result.stage, result.first_kind)
 	}
 }
@@ -289,7 +289,7 @@ retained_program_defers_when_across_package_files :: proc(t: ^testing.T) {
 		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 }
 
 @(test)
@@ -347,7 +347,7 @@ retained_program_library_scope_requires_complete_universe :: proc(t: ^testing.T)
 		description = default_check_description(), options = {no_entry_point = true}, scratch = context.allocator,
 	})
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	testing.expect_value(t, result.first.file, source.File_ID(1))
 }
 
