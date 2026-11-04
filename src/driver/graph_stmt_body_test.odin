@@ -19,6 +19,8 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .Uncovered_Construct},
+		{"f :: proc(using s: $T, x: T) {_ = x}", .None},
+		{"f :: proc(using a: $T, using b: T) {_ = x}", .None},
 		{"f :: proc(using s: $T, x: $T) {_ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: ^$T) {}", .None},
 		{"f :: proc(using s: struct {}) {}", .None},
@@ -90,7 +92,20 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
 		                example.source, got, example.expected, report.first_kind, report.first)
-		if example.source == "f :: proc(using s: $T) {x = 1}" {
+		if example.source == "f :: proc(using s: $T, x: T) {_ = x}" ||
+		   example.source == "f :: proc(using a: $T, using b: T) {_ = x}" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				expected_message := "Namespace collision while 'using' procedure argument 's' of: x"
+				if example.source == "f :: proc(using a: $T, using b: T) {_ = x}" {
+					expected_message = "Namespace collision while 'using' procedure argument 'b' of: x"
+				}
+				testing.expect_value(t, messages[0].message, expected_message)
+				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(0))
+				if testing.expect_value(t, len(messages[0].notes), 1) {
+					testing.expect_value(t, messages[0].notes[0], "x != x")
+				}
+			}
+		} else if example.source == "f :: proc(using s: $T) {x = 1}" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, "Cannot assign to 'x'")
 				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(1))

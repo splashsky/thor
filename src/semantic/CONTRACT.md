@@ -5502,7 +5502,10 @@ the right side is checked and assignment compatibility is proven; mismatched
 right sides and compound or multi-assignments fail closed. Conditional preselection requiring name lookup fails closed in a body with these
 parameter fields. Collisions, promoted struct fields, invalid parameter types,
 other operand kinds, standalone procedure-type prefixes and other file tags fail
-closed.
+closed. A single direct field collision per `using` parameter records the
+reference parameter-collision diagnostic and note, then leaves the existing
+parameter or previously promoted field visible for recovery. Multiple colliding
+fields per parameter fail closed.
 
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general

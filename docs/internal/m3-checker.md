@@ -1751,10 +1751,13 @@ distinct candidate (`artifacts\corpus\20261104T102146Z-3c76da3e`).
 Source-proven procedure `using` parameters now introduce direct struct fields
 into the procedure body, including pointer mutability and nested-block shadowing.
 Their signature has the same structural identity as an ordinary parameter; a
-previous nominal-type comparison incorrectly suggested otherwise. Collisions
-remain uncovered. Reference cases passed 2/2
+previous nominal-type comparison incorrectly suggested otherwise. Reference cases passed 2/2
 (`artifacts\corpus\20261104T103332Z-119bf191`); the distinct candidate failed
 2/2 (`artifacts\corpus\20261104T103400Z-e1fbae4f`).
+Single parameter-using field collisions now report the reference diagnostic and
+recover without replacing the existing binding. Reference passed 2/2
+(`artifacts\corpus\20261104T104400Z-e198a8a0`); the distinct candidate failed
+2/2 (`artifacts\corpus\20261104T104422Z-e0a9eaba`).
 Single compatible writes to immutable fields now report the appropriate
 parameter-list or statement-`using` diagnostic. Reference rejection cases passed
 2/2 (`artifacts\corpus\20261104T103919Z-2607f13a`); the distinct candidate

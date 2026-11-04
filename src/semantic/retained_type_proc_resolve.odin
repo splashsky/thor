@@ -79,6 +79,8 @@ retained_proc_using_validate :: proc(input: Retained_Check_Input, procedure: syn
 			base, _, base_error := retained_field_base(artifact, artifact.symbols[int(carrier) - 1].type)
 			if base_error != .None {return base_error}
 			members := artifact.types[int(base) - 1].members
+			conflicts := 0
+			conflict_name := ""
 			for field in artifact.symbols {
 				if field.scope != members {continue}
 				field_name := member_name(artifact, field)
@@ -93,9 +95,23 @@ retained_proc_using_validate :: proc(input: Retained_Check_Input, procedure: syn
 					}
 				}
 				if conflict {
+					conflicts += 1
+					conflict_name = field_name
+				}
+			}
+			if conflicts > 1 {
+				uncovered := input
+				uncovered.node = part
+				return retained_uncovered_node(uncovered, report)
+			}
+			if conflicts == 1 {
+				if input.diagnostics == nil {
 					uncovered := input
 					uncovered.node = part
 					return retained_uncovered_node(uncovered, report)
+				}
+				if diagnostic_error := retained_proc_using_collision(input, name, conflict_name, span); diagnostic_error != .None {
+					return diagnostic_error
 				}
 			}
 			if append(&previous, carrier) != 1 {return .Allocation_Failed}
@@ -264,6 +280,33 @@ retained_proc_optional_allocator :: proc(input: Retained_Check_Input, procedure,
 	})
 	if diagnostic_error != .None {return false, diagnostic_error}
 	return true, .None
+}
+
+@(private="package", require_results)
+retained_proc_using_collision :: proc(input: Retained_Check_Input, name, field: string, span: source.Span) -> Error {
+	prefix, middle := "Namespace collision while 'using' procedure argument '", "' of: "
+	if len(name) > max(int) - len(prefix) - len(middle) || len(field) > max(int) - len(prefix) - len(middle) - len(name) {
+		return .Too_Large
+	}
+	message := make([]u8, len(prefix) + len(name) + len(middle) + len(field), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], middle)
+	copy(message[at:], field)
+	if len(field) > (max(int) - len(" != ")) / 2 {return .Too_Large}
+	note := make([]u8, 2 * len(field) + len(" != "), input.scratch)
+	if note == nil {return .Allocation_Failed}
+	defer delete(note, input.scratch)
+	at = copy(note, field)
+	at += copy(note[at:], " != ")
+	copy(note[at:], field)
+	notes := [1]string{string(note)}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM001", severity = .Error, primary = {span.file, span.start, span.start},
+		message = string(message), notes = notes[:],
+	})
 }
 
 @(private="package", require_results)

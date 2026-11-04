@@ -49,7 +49,7 @@ retained_body_bind_parameter_usings :: proc(input: Retained_Check_Input, report:
 			if carrier_error != .None {return carrier_error}
 			nested := input
 			nested.node = part
-			if promotion_error := retained_body_promote_using(nested, carrier, report); promotion_error != .None {
+			if promotion_error := retained_body_promote_using(nested, carrier, report, true); promotion_error != .None {
 				return promotion_error
 			}
 		}
@@ -155,7 +155,7 @@ retained_stmt_using_enabled :: proc(input: Retained_Check_Input, list: syntax.No
 }
 
 @(private="package", require_results)
-retained_body_promote_using :: proc(input: Retained_Check_Input, carrier: Retained_Operand, report: ^Uncovered_Report) -> Error {
+retained_body_promote_using :: proc(input: Retained_Check_Input, carrier: Retained_Operand, report: ^Uncovered_Report, skip_parameter_collisions := false) -> Error {
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -177,12 +177,12 @@ retained_body_promote_using :: proc(input: Retained_Check_Input, carrier: Retain
 		if field.kind != .Variable || field.type == 0 {return retained_uncovered_node(input, report)}
 		name := member_name(artifact, field)
 		if name == "" || name == "_" {continue}
-		if scope_member(artifact, input.scope, name, false) != 0 {
+		if scope_member(artifact, input.scope, name, false) != 0 && !skip_parameter_collisions {
 			return retained_uncovered_node(input, report)
 		}
 		parameter_field, parameter_error := retained_body_parameter_using_field(input, name)
 		if parameter_error != .None {return parameter_error}
-		if parameter_field != 0 {return retained_uncovered_node(input, report)}
+		if parameter_field != 0 && !skip_parameter_collisions {return retained_uncovered_node(input, report)}
 		for previous in artifact.symbols[:index] {
 			if previous.scope == info.members && member_name(artifact, previous) == name {
 				return retained_uncovered_node(input, report)
@@ -199,6 +199,7 @@ retained_body_promote_using :: proc(input: Retained_Check_Input, carrier: Retain
 		if field.scope != info.members {continue}
 		name := member_name(artifact, field)
 		if name == "" || name == "_" {continue}
+		if skip_parameter_collisions && scope_member(artifact, input.scope, name, false) != 0 {continue}
 		if len(body.using_fields) == max(int) {return .Too_Large}
 		if reserve(&body.using_fields, len(body.using_fields) + 1) != nil {return .Allocation_Failed}
 		copied := make([]u8, len(name), input.scratch)

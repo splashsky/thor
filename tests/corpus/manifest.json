@@ -1469,6 +1469,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_using_parameter_collision",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_using_parameter_collision",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Namespace collision while 'using' procedure argument 's' of: x"
+    },
+    {
+      "id": "m3stmt_using_parameter_collision_pair",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_using_parameter_collision_pair",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Namespace collision while 'using' procedure argument 'b' of: x"
+    },
+    {
       "id": "m3stmt_using_parameter_readonly",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_using_parameter_readonly",
