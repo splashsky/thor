@@ -93,7 +93,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {outer: for {}; outer: for {}}\n", "Duplicate label with the name 'outer'", 1, .None},
 		{"package p\nmain :: proc() {outer: for {}; {outer: for {break outer}}}\n", "Duplicate label with the name 'outer'", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() {outer: for {}}; outer: for {}}\n", "", 0, .None},
-		{"package p\nmain :: proc() {outer: for {_ = outer}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {outer: for {_ = outer}}\n", "'outer' is a label and cannot be used as an expression", 1, .None},
+		{"package p\nmain :: proc() {outer: {if outer {}}}\n", "'outer' is a label and cannot be used as an expression", 1, .None},
+		{"package p\nmain :: proc() {outer: for {break}; _ = outer}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; break x}\n", "'x' is not a label", 1, .None},
 		{"package p\nmain :: proc() {x := 1; break x; _ = x}\n", "Statements after this 'break' are never executed", 2, .None},
 		{"package p\nmain :: proc() {x := 1; defer break x}\n", "'x' is not a label", 1, .None},
@@ -248,29 +250,38 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 				for node, i in nodes {
 					if node.kind == .Label_Declaration {last = syntax.Node_ID(i + 1)}
 				}
-				if example.message == "A label's name cannot be a blank identifier" {
-					for node, i in nodes {
-						if node.kind != .Label_Declaration {continue}
-						name, name_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
-						if testing.expect_value(t, name_error, syntax.Error.None) && name != 0 {
-							name_node, name_node_error := syntax.node(tree, name)
-							if testing.expect_value(t, name_node_error, syntax.Error.None) {
-								testing.expect_value(t, messages[0].primary, name_node.span)
-							}
-						}
-						break
-					}
-					if example.text == "package p\nmain :: proc() {_: for {break _}}\n" {
-						testing.expect_value(t, messages[1].message, "'_' cannot be used as a value")
-					} else {
-						testing.expect_value(t, messages[1].message, "A label's name cannot be a blank identifier")
-					}
-				}
 				name, name_error := syntax.first_child(tree, last)
 				if testing.expect_value(t, name_error, syntax.Error.None) && name != 0 {
 					name_node, name_node_error := syntax.node(tree, name)
 					if testing.expect_value(t, name_node_error, syntax.Error.None) {
 						testing.expect_value(t, messages[0].primary, name_node.span)
+					}
+				}
+			}
+			if example.message == "A label's name cannot be a blank identifier" {
+				for node, i in nodes {
+					if node.kind != .Label_Declaration {continue}
+					blank_name, blank_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if testing.expect_value(t, blank_error, syntax.Error.None) && blank_name != 0 {
+						name_node, name_node_error := syntax.node(tree, blank_name)
+						if testing.expect_value(t, name_node_error, syntax.Error.None) {
+							testing.expect_value(t, messages[0].primary, name_node.span)
+						}
+					}
+					break
+				}
+				if example.text == "package p\nmain :: proc() {_: for {break _}}\n" {
+					testing.expect_value(t, messages[1].message, "'_' cannot be used as a value")
+				} else {
+					testing.expect_value(t, messages[1].message, "A label's name cannot be a blank identifier")
+				}
+			}
+			if example.message == "'outer' is a label and cannot be used as an expression" {
+				for node in nodes {
+					if node.kind == .Identifier_Expression &&
+					   example.text[int(node.span.start):int(node.span.end)] == "outer" {
+						testing.expect_value(t, messages[0].primary, node.span)
+						break
 					}
 				}
 			}

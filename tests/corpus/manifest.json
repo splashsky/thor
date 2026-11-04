@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_label_expression",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_label_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'outer' is a label and cannot be used as an expression"
+    },
+    {
       "id": "m3stmt_blank_labels",
       "category": "control_directive_error",
       "path": "cases/m3stmt_blank_labels",
