@@ -145,6 +145,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				} else if frame.simd {
 					if info.kind == .Array {
+						valid, valid_error := retained_simd_element_valid(data.artifact, info.elem_a)
+						if valid_error != .None {return 0, valid_error}
+						if !valid {
+							error = retained_simd_element_diagnostic(input, frame.value, info.elem_a, report)
+							if error != .None {return 0, error}
+							resize(&frames, len(frames) - 1)
+							continue
+						}
 						result, error = retained_simd_type(data.artifact, info.elem_a, info.count)
 						if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
 							uncovered := input
@@ -394,7 +402,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{
-				kind = .Type_Directive, node = current,
+				kind = .Type_Directive, node = current, value = value,
 				row_major = spelling == "row_major", simd = spelling == "simd", soa = spelling == "soa",
 				sparse = spelling == "sparse",
 			})

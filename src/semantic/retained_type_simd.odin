@@ -1,22 +1,60 @@
 package semantic
 
+import "../diagnostic"
+import "../syntax"
 import "../target"
+
+@(private="package", require_results)
+retained_simd_element_valid :: proc(artifact: Artifact, element: Type_ID) -> (bool, Error) {
+	underlying, error := retained_underlying_type(artifact, element)
+	if error != .None {return false, error}
+	info, info_error := type_info(artifact, underlying)
+	if info_error != .None {return false, info_error}
+	kind := retained_legacy_basic(info)
+	return kind >= target.Basic_Kind.Bool && kind <= .B64 ||
+	       kind >= .I8 && kind <= .U64 ||
+	       kind >= .Rune && kind <= .F64 || kind == .Rawptr, .None
+}
 
 @(private="package", require_results)
 retained_simd_type :: proc(artifact: Artifact, element: Type_ID, count: u64) -> (Type_ID, Error) {
 	if count == 0 || count > 64 || count & (count - 1) != 0 {return 0, .Invalid_Value}
-	underlying, error := retained_underlying_type(artifact, element)
+	valid, error := retained_simd_element_valid(artifact, element)
 	if error != .None {return 0, error}
-	info, info_error := type_info(artifact, underlying)
-	if info_error != .None {return 0, info_error}
-	kind := retained_legacy_basic(info)
-	if !(kind >= target.Basic_Kind.Bool && kind <= .B64 ||
-	     kind >= .I8 && kind <= .U64 ||
-	     kind >= .Rune && kind <= .F64 ||
-	     kind == .Rawptr) {
-		return 0, .Invalid_Kind
-	}
+	if !valid {return 0, .Invalid_Kind}
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return 0, data_error}
 	return append_type(data, Type_Info{kind = .SIMD, elem_a = element, count = count})
+}
+
+@(private="package", require_results)
+retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, array: syntax.Node_ID, element: Type_ID, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = array
+	node, node_error := syntax.node(input.tree, array)
+	if node_error != .None {return .Invalid_Value}
+	if node.kind != .Array_Type || input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	parameters, parameters_error := syntax.first_child(input.tree, array)
+	if parameters_error != .None || parameters == 0 {return .Invalid_Value}
+	element_node, element_error := syntax.next_sibling(input.tree, parameters)
+	if element_error != .None || element_node == 0 {return .Invalid_Value}
+	part, part_error := syntax.node(input.tree, element_node)
+	if part_error != .None {return .Invalid_Value}
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	path: [65]Type_ID
+	if !retained_type_proven(data, element, &path, 0) {return retained_uncovered_node(uncovered, report)}
+	spelling, ok := render_deref_type(checker.artifact, element, input.description, input.scratch)
+	if !ok {return retained_uncovered_node(uncovered, report)}
+	prefix := "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got '"
+	if len(spelling) > max(int) - len(prefix) - 1 {return .Too_Large}
+	text := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
+	if text == nil {return .Allocation_Failed}
+	defer delete(text, input.scratch)
+	at := copy(text, prefix)
+	at += copy(text[at:], spelling)
+	at += copy(text[at:], "'")
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM064", severity = .Error, primary = part.span, message = string(text[:at]),
+	})
 }

@@ -589,6 +589,10 @@ not a constructor, layout, identity comparison, or a claim that the older
 `Type_Kind` represents every category. `Retained_Operand` carries an
 `Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
+When a direct `#simd` array has a proven but unsupported element type, type
+resolution records the reference diagnostic at the element and recovers as the
+ordinary array. Missing diagnostic storage, unproven elements and non-direct
+array syntax remain uncovered; the recovered type does not erase the finding.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

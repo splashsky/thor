@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../literal"
 import "../source"
 import "../syntax"
@@ -80,6 +81,71 @@ retained_simd_resolves_valid_syntax_and_fails_closed :: proc(t: ^testing.T) {
 			{kind = .Close_Bracket, span = {1, 13, 14}, origin = 6},
 			{kind = .Identifier, span = {1, 14, 17}, origin = 7},
 			{kind = .EOF, span = {1, 17, 17}, origin = 8},
+		}
+
+		// Reference: m3_retained_simd_element_over_count.
+		@(test)
+		retained_simd_invalid_element_recovers_as_array :: proc(t: ^testing.T) {
+			text := "#simd[3]i32le"
+			snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+			if !testing.expect_value(t, source_error, source.Error.None) {return}
+			defer source.destroy_snapshot(&snapshot)
+			tokens := [?]syntax.Token{
+				{kind = .Hash, span = {1, 0, 1}, origin = 0},
+				{kind = .Identifier, span = {1, 1, 5}, origin = 1},
+				{kind = .Open_Bracket, span = {1, 5, 6}, origin = 2},
+				{kind = .Integer, span = {1, 6, 7}, origin = 3},
+				{kind = .Close_Bracket, span = {1, 7, 8}, origin = 4},
+				{kind = .Identifier, span = {1, 8, 13}, origin = 5},
+				{kind = .EOF, span = {1, 13, 13}, origin = 6},
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 13}, tokens = {0, 7}},
+				{kind = .Type_Directive, parent = 1, span = {1, 0, 13}, tokens = {0, 6}},
+				{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+				{kind = .Name, parent = 2, span = {1, 1, 5}, tokens = {1, 2}},
+				{kind = .Array_Type, parent = 2, span = {1, 5, 13}, tokens = {2, 6}},
+				{kind = .Type_Parameters, parent = 5, span = {1, 5, 8}, tokens = {2, 5}},
+				{kind = .Literal_Expression, parent = 6, span = {1, 6, 7}, tokens = {3, 4}},
+				{kind = .Identifier_Expression, parent = 5, span = {1, 8, 13}, tokens = {5, 6}},
+			}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, Error.None) {return}
+			defer destroy_artifact(&artifact)
+			checker, checker_error := create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, Error.None) {return}
+			defer destroy_retained_checker(&checker)
+			universe, _ := artifact_scope(artifact, 0, .Universe)
+			description := target.windows_amd64()
+			if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+			scope, _ := artifact_scope(artifact, universe, .File)
+			digit: u8 = 3
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+				description = description, scratch = context.allocator,
+				number_reader = {decode = retained_simd_test_number, user_data = &digit},
+			}
+			report: Uncovered_Report
+			_, missing_sink := retained_resolve_type(input, &report)
+			testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+			messages: [2]diagnostic.Message
+			storage: [256]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			input.diagnostics = &sink
+			resolved, error := retained_resolve_type(input, &report)
+			if !testing.expect_value(t, error, Error.None) {return}
+			info, info_error := type_info(artifact, resolved)
+			testing.expect_value(t, info_error, Error.None)
+			testing.expect_value(t, info.kind, Type_Kind.Array)
+			testing.expect_value(t, info.count, u64(3))
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 8, 13})
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				testing.expect_value(t, messages[0].message, "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got 'i32le'")
+			}
 		}
 		nodes := [?]syntax.Node{
 			{kind = .File, span = {1, 0, 17}, tokens = {0, 9}},

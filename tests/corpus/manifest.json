@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_simd_element_over_count",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_element_over_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got 'i32le'"
+    },
+    {
+      "id": "m3_retained_simd_element_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_element_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got 'i32le'"
+    },
+    {
       "id": "m3_type_recovery_invalid_direct",
       "category": "type_rejection",
       "path": "cases/m3_type_recovery_invalid_direct",
