@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_anyint_named_binding",
+      "category": "call_checking",
+      "path": "cases/m3expr_anyint_named_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No parameter named 'unknown' for this procedure type"
+    },
+    {
       "id": "m3expr_call_nil_arguments",
       "category": "call_checking",
       "path": "cases/m3expr_call_nil_arguments",

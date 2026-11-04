@@ -3007,7 +3007,8 @@ proven nilable parameter type, including named and variadic arguments; other
 nil conversions fail closed.
 Unknown and duplicate names are diagnosed at their whole named argument after
 all argument expressions check without findings; duplicate values receive the
-parameter hint but are not converted. A missing parameter is reported first.
+parameter hint but are not converted. This also applies to proven `#any_int`
+parameters. A missing parameter is reported first.
 Binding failures with more than one missing parameter fail closed because the
 selected reference's recovery order can vary. Without a missing parameter,
 the declared result type is preserved for surrounding error recovery; a missing

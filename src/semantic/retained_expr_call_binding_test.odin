@@ -7,21 +7,23 @@ import "../target"
 import "core:testing"
 
 // Reference: m3expr_call_named_binding, m3expr_variadic_named_binding, and
-// m3expr_c_vararg_named_binding.
+// m3expr_c_vararg_named_binding and m3expr_anyint_named_binding.
 @(test)
 retained_wrapped_named_call_reports_duplicate :: proc(t: ^testing.T) {
-	for example in ([?]struct {variadic, unknown, missing, c_vararg: bool}{
-		{false, false, false, false}, {true, false, false, false}, {true, true, false, false},
-		{true, false, true, false}, {true, true, true, false},
-		{true, false, false, true}, {true, true, false, true},
-		{true, false, true, true}, {true, true, true, true},
+	for example in ([?]struct {variadic, unknown, missing, c_vararg, any_int: bool}{
+		{false, false, false, false, false}, {true, false, false, false, false}, {true, true, false, false, false},
+		{true, false, true, false, false}, {true, true, true, false, false},
+		{true, false, false, true, false}, {true, true, false, true, false},
+		{true, false, true, true, false}, {true, true, true, true, false},
+		{false, false, false, false, true}, {false, true, false, false, true},
+		{false, false, true, false, true}, {false, true, true, false, true},
 	}) {
-		retained_named_binding_example(t, example.variadic, example.unknown, example.missing, example.c_vararg)
+		retained_named_binding_example(t, example.variadic, example.unknown, example.missing, example.c_vararg, example.any_int)
 	}
 }
 
 @(private="package")
-retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing, c_vararg: bool) {
+retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing, c_vararg, any_int: bool) {
 	f: Retained_Builtin_Test
 	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 	defer retained_builtin_test_destroy(&f)
@@ -67,7 +69,7 @@ retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing
 	argument_type := integer
 	if variadic {argument_type, _ = artifact_slice(f.artifact, integer)}
 	if missing {testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "n", integer, {}), Error.None)}
-	testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "a", argument_type, {}), Error.None)
+	testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "a", argument_type, {}, any_int), Error.None)
 	testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
 	index := -1
 	if variadic {index = 1 if missing else 0}

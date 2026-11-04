@@ -6,18 +6,20 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_call_missing.
+// Reference: m3expr_call_missing and m3expr_anyint_named_binding.
 @(test)
 retained_empty_calls_report_missing_parameter :: proc(t: ^testing.T) {
-	for example in ([?]struct {name: string, kind: target.Basic_Kind, sink, default, second, wrapped, pointer: bool, message: string}{
-		{"value", .Int, true, false, false, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
-		{"", .Int, true, false, false, false, false, "Parameter '_' of type 'int' is missing in procedure call"},
-		{"value", .Int, true, false, true, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
-		{"value", .Bool, true, false, false, false, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
-		{"value", .Bool, true, false, false, true, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
-		{"value", .Int, true, false, false, false, true, "Parameter 'value' of type '^int' is missing in procedure call"},
-		{"value", .Int, false, false, false, false, false, ""},
-		{"value", .Int, true, true, false, false, false, ""},
+	for example in ([?]struct {name: string, kind: target.Basic_Kind, sink, default, second, wrapped, pointer, any_int: bool, message: string}{
+		{"value", .Int, true, false, false, false, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
+		{"", .Int, true, false, false, false, false, false, "Parameter '_' of type 'int' is missing in procedure call"},
+		{"value", .Int, true, false, true, false, false, false, "Parameter 'value' of type 'int' is missing in procedure call"},
+		{"value", .Bool, true, false, false, false, false, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
+		{"value", .Bool, true, false, false, true, false, false, "Parameter 'value' of type 'bool' is missing in procedure call"},
+		{"value", .Int, true, false, false, false, true, false, "Parameter 'value' of type '^int' is missing in procedure call"},
+		{"value", .Int, false, false, false, false, false, false, ""},
+		{"value", .Int, true, true, false, false, false, false, ""},
+		{"value", .Int, true, false, false, false, false, true, "Parameter 'value' of type 'int' is missing in procedure call"},
+		{"value", .Int, true, false, false, true, false, true, "Parameter 'value' of type 'int' is missing in procedure call"},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -53,7 +55,7 @@ retained_empty_calls_report_missing_parameter :: proc(t: ^testing.T) {
 		testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
 		integer, _ := retained_typed_basic(f.artifact, example.kind)
 		if example.pointer {integer, _ = artifact_pointer(f.artifact, integer)}
-		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, example.name, integer, {}), Error.None)
+		testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, example.name, integer, {}, example.any_int), Error.None)
 		if example.default {
 			data := (^Artifact_Data)(f.artifact)
 			testing.expect_value(t, artifact_param_default(f.artifact, Symbol_ID(len(data.symbols)), 0, ""), Error.None)

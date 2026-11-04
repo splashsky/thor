@@ -150,7 +150,7 @@ retained_partial_call :: proc(
 		if input.diagnostics == nil || (len(binding_errors) > 0 && missing_count > 1) {
 			return retained_expr_uncovered(input, report)
 		}
-		supported, signature_error := retained_call_signature_supported(input, params, results, allow_defaults = true)
+		supported, signature_error := retained_call_signature_supported(input, params, results, allow_any_int = true, allow_defaults = true)
 		if signature_error != .None {return {}, signature_error}
 		if !supported {return retained_expr_uncovered(input, report)}
 		sink := input.diagnostics
@@ -162,7 +162,7 @@ retained_partial_call :: proc(
 			sink.note_count, sink.text_count = note_count, text_count
 		}
 		if missing != 0 {
-			_, missing_error := retained_call_missing(input, report, params, results, missing, node, allow_defaults = true)
+			_, missing_error := retained_call_missing(input, report, params, results, missing, node, allow_any_int = true, allow_defaults = true)
 			if missing_error != .None {return {}, missing_error}
 		}
 		for binding in binding_errors {
