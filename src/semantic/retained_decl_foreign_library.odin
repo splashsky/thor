@@ -127,9 +127,6 @@ retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbo
 	blocked.node = header
 	library, lookup_error := retained_lookup_checked(input, spelling, report)
 	if lookup_error != .None && lookup_error != .Unresolved {return {}, lookup_error}
-	if lookup_error == .Unresolved && data.universe_scope != 0 {
-		return {}, retained_uncovered_node(blocked, report)
-	}
 	prefix, suffix := "Undeclared name: ", ""
 	if lookup_error == .None {
 		if library == 0 || u64(library) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}

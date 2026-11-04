@@ -3792,6 +3792,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_undeclared_library",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_undeclared_library",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_universe_subsystem",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_subsystem",

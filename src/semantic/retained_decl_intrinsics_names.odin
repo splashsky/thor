@@ -1,6 +1,6 @@
 package semantic
 
-// Order is append-only: each unsupported builtin's ID is derived from its index.
+// Append-only order keeps reserved builtin IDs stable.
 @(private="package")
 RETAINED_INTRINSIC_NAMES :: [?]string{
 	"__entry_point", "alloca", "atomic_add", "atomic_add_explicit", "atomic_and", "atomic_and_explicit",

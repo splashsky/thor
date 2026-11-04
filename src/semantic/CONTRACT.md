@@ -348,15 +348,14 @@ Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error
 resolves the library of one registered package/file foreign member. The input
 node and symbol must identify that exact collected member, in its declaring
 file's tree and scope. The caller establishes the member is active, including
-all enclosing selected `when` branches, and has checked collection and names.
+all enclosing selected `when` branches, has checked collection and names, and
+supplies the complete selected-reference package, file and universe scopes.
 The matching live
 declaration-file record, source, scope, target and graph remain unchanged
 through this call and immediate consumption of the result. Anonymous and blank
 blocks return a valid result with zero library. A named block returns the
 visible library symbol, or records the reference diagnostic for a directly
-resolved non-library entity. A missing name is uncovered when an initialized
-universe may be incomplete; otherwise the caller's complete-scope obligation
-permits an absent-name diagnostic. Constants remain uncovered
+resolved non-library entity or an absent name. Constants remain uncovered
 because they may be library aliases. A diagnostic requires a sink and produces
 `valid = false`; an incomplete lookup returns `Uncovered_Construct` instead.
 Call once per block with an active member when composing block diagnostics;

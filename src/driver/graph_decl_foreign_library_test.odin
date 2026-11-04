@@ -80,9 +80,11 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 		if example.message == "Undeclared name: missing" {
 			testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 			sink.message_count = 0
-			_, incomplete_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
-			testing.expect_value(t, incomplete_error, semantic.Error.Uncovered_Construct)
-			testing.expect_value(t, sink.message_count, 0)
+			_, missing_error := semantic.retained_check_foreign_member_library(input, member.symbol, &report)
+			testing.expect_value(t, missing_error, semantic.Error.None)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+			}
 		}
 	}
 
