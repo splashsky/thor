@@ -981,6 +981,13 @@ retained-checker successes and must not be hidden as baselines.
 
 ## Builtin checkpoint
 
+Outside a proven procedure, a false constant `#assert` now reports the
+reference message and returns the constant boolean when its argument spellings
+are representable on one line. Procedure-context and unrepresentable
+spellings remain uncovered. Reference cases passed 2/2
+(`artifacts\corpus\20261104T102959Z-e858684a`); the old production candidate
+passed 0/2 (`artifacts\corpus\20261104T103028Z-2b5358be`).
+
 `#partial` switches with represented explicit non-enum scalar tags now report
 the reference tag error before checking cases. Untagged switches report it at
 the implicit-boolean synthetic span when representable on one ASCII source
@@ -1067,6 +1074,11 @@ does not measure whole-program behavior. Raw streams are in
 The post-unroll inventory has the same counts and limitations; its raw streams
 are `build\builtin-runtime-final-inventory.log` and
 `build\builtin-fmt-final-inventory.log`.
+After integration n and the directive work, the same probe again reports 24 and
+101 uncovered dispatch events with the same per-ID breakdown; raw streams are
+`build\builtin-runtime-directive-inventory.log` and
+`build\builtin-fmt-directive-inventory.log`. The probe intentionally fails
+while reporting incomplete collection.
 The reference was `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 

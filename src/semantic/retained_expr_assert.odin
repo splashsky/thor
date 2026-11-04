@@ -29,6 +29,7 @@ retained_expr_assert :: proc(input: Retained_Check_Input, arguments: syntax.Node
 	if condition == 0 {return retained_expr_uncovered(input, report)}
 	message, message_error := syntax.next_sibling(input.tree, condition)
 	if message_error != .None {return {}, .Invalid_Value}
+	original_message := message
 	condition_input := input
 	condition_input.node, condition_input.expected_type = condition, 0
 	operand, expression_error := check_retained_expression(condition_input, report)
@@ -72,7 +73,44 @@ retained_expr_assert :: proc(input: Retained_Check_Input, arguments: syntax.Node
 			return retained_assert_invalid_argument(input, report, node, message, "string")
 		}
 	}
-	if !value.boolean {return retained_expr_uncovered(input, report)}
+	if !value.boolean {
+		outside, outside_error := retained_proven_outside_procedure(input, node)
+		if outside_error != .None {return {}, outside_error}
+		if !outside || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		condition_buffer, message_buffer: [4096]u8
+		condition_text, condition_text_error := retained_simple_expression_text(input, condition, condition_buffer[:])
+		if condition_text_error == .Invalid_Kind || condition_text_error == .Too_Small {
+			return retained_expr_uncovered(input, report)
+		}
+		if condition_text_error != .None {return {}, condition_text_error}
+		message_text := ""
+		if original_message != 0 {
+			message_text_error: Error
+			message_text, message_text_error = retained_simple_expression_text(input, original_message, message_buffer[:])
+			if message_text_error == .Invalid_Kind || message_text_error == .Too_Small {
+				return retained_expr_uncovered(input, report)
+			}
+			if message_text_error != .None {return {}, message_text_error}
+		}
+		for byte in condition_text {
+			if byte == '\r' || byte == '\n' || byte == 0 {return retained_expr_uncovered(input, report)}
+		}
+		for byte in message_text {
+			if byte == '\r' || byte == '\n' || byte == 0 {return retained_expr_uncovered(input, report)}
+		}
+		buffer: [8240]u8
+		at := copy(buffer[:], "Compile time assertion: ")
+		at += copy(buffer[at:], condition_text)
+		if original_message != 0 {
+			at += copy(buffer[at:], " (")
+			at += copy(buffer[at:], message_text)
+			at += copy(buffer[at:], ")")
+		}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(buffer[:at])}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {
+			return {}, record_error
+		}
+	}
 	result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
 	if type_error != .None {return {}, type_error}
 	return {

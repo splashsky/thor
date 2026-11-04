@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3directive_assert_false",
+      "category": "checking_directives",
+      "path": "cases/m3directive_assert_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
+      "id": "m3directive_assert_false_wrapped",
+      "category": "checking_directives",
+      "path": "cases/m3directive_assert_false_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "Compile time assertion: (false) ((\"reason\"))",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6}
+    },
+    {
       "id": "m3directive_partial_switch_implicit",
       "category": "control_directives",
       "path": "cases/m3directive_partial_switch_implicit",

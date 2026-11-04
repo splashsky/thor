@@ -2575,11 +2575,15 @@ hash, using the provider's resolved path. `Too_Small` retries with the
 provider's required byte capacities; impossible counts fail as invalid input.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
-constant boolean true, optionally followed by a string literal (including a
+constant boolean, optionally followed by a string literal (including a
 parenthesized literal). It checks the condition without a type hint and returns
 a checker-owned exact boolean with an artifact-owned untyped bool type and call
-provenance. False or nonconstant conditions and other messages fail
-closed rather than omit their required diagnostics, except that a checked
+provenance. False conditions proven outside procedures report the reference
+assertion at the call when both argument spellings are representable as
+single-line simple expressions and a diagnostic sink is present. False
+conditions in procedures and unrepresentable spellings fail closed. Nonconstant
+conditions and other messages fail closed rather than omit their required
+diagnostics, except that a checked
 nonconstant or nonboolean value and a nonliteral message receive their
 reference diagnostics when their expression spelling and a sink are available.
 The condition is checked first, and a message is inspected only after a
