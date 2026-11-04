@@ -102,8 +102,8 @@ retained_generic_call_accepts_concrete_any_int :: proc(t: ^testing.T) {
 		testing.expect_value(t, equal_error, Error.None)
 		testing.expect(t, equal)
 		valid, finish_error := retained_generic_call_finish(input, &instance, &report)
-		testing.expect_value(t, finish_error, Error.Uncovered_Construct)
-		testing.expect(t, !valid)
+		testing.expect_value(t, finish_error, Error.None)
+		testing.expect(t, valid)
 	}
 	if instance.values != nil {delete(instance.values, input.scratch)}
 	if instance.binding_storage != nil {delete(instance.binding_storage, input.scratch)}
