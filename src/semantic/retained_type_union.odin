@@ -1,7 +1,9 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../target"
+import "core:mem"
 
 @(private="package", require_results)
 retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (bool, Error) {
@@ -39,7 +41,7 @@ retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_
 }
 
 @(private="package", require_results)
-retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy := Nil_Policy.Tagged, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
+retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy := Nil_Policy.Tagged, alignment: u64 = 0, description := target.Description{}, allow_invalid_nil := false) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if nil_policy != .Tagged && nil_policy != .No_Nil && nil_policy != .Shared_Nil {return 0, .Invalid_Value}
@@ -66,7 +68,7 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 		if nil_policy == .Shared_Nil {
 			has_nil, nil_error := retained_union_has_nil(data, symbol.type)
 			if nil_error != .None {return 0, nil_error}
-			if !has_nil {return 0, .Invalid_Value}
+			if !has_nil && !allow_invalid_nil {return 0, .Invalid_Value}
 		}
 	}
 	if nil_policy == .No_Nil && count < 2 {return 0, .Invalid_Value}
@@ -78,12 +80,37 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 		natural_alignment = natural
 	}
 	id, append_error := append_type(data, Type_Info{
-		kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy,
+		kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy, retained_union_invalid_nil = allow_invalid_nil,
 		retained_union_align = alignment, retained_union_natural_align = natural_alignment,
 	})
 	if append_error != .None {return 0, append_error}
 	if alignment != 0 {data.retained_layout, data.retained_layout_bound = description.layout, true}
 	return id, .None
+}
+
+@(private="package", require_results)
+retained_union_shared_nil_diagnostic :: proc(input: Retained_Check_Input, variant: Type_ID, span: source.Span, report: ^Uncovered_Report) -> Error {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	path: [65]Type_ID
+	if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) {
+		return retained_uncovered_node(input, report)
+	}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, variant, input.description, mem.dynamic_arena_allocator(&arena))
+	if !ok {return retained_uncovered_node(input, report)}
+	prefix := "Each variant of a union with #shared_nil must have a 'nil' value, got "
+	if len(spelling) > max(int) - len(prefix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], spelling)
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM071", severity = .Error, primary = span, message = string(message[:at]),
+	})
 }
 
 @(private="package", require_results)

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_union_shared_nil_elements",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_union_shared_nil_elements",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Each variant of a union with #shared_nil must have a 'nil' value, got int"
+    },
+    {
+      "id": "m3_retained_union_shared_nil_elements_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_union_shared_nil_elements_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Each variant of a union with #shared_nil must have a 'nil' value, got f32"
+    },
+    {
       "id": "m3directive_unroll_slice",
       "category": "unroll_loops",
       "path": "cases/m3directive_unroll_slice",

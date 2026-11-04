@@ -1,9 +1,86 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
+
+// Reference: m3_retained_union_shared_nil_elements.
+@(test)
+retained_union_reports_each_non_nil_variant :: proc(t: ^testing.T) {
+	text := "union #shared_nil {int,bool,^u8}"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Union, span = {1, 0, 5}, origin = 0},
+		{kind = .Hash, span = {1, 6, 7}, origin = 1},
+		{kind = .Identifier, span = {1, 7, 17}, origin = 2},
+		{kind = .Open_Brace, span = {1, 18, 19}, origin = 3},
+		{kind = .Identifier, span = {1, 19, 22}, origin = 4},
+		{kind = .Comma, span = {1, 22, 23}, origin = 5},
+		{kind = .Identifier, span = {1, 23, 27}, origin = 6},
+		{kind = .Comma, span = {1, 27, 28}, origin = 7},
+		{kind = .Pointer, span = {1, 28, 29}, origin = 8},
+		{kind = .Identifier, span = {1, 29, 31}, origin = 9},
+		{kind = .Close_Brace, span = {1, 31, 32}, origin = 10},
+		{kind = .EOF, span = {1, 32, 32}, origin = 11},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 32}, tokens = {0, 12}},
+		{kind = .Union_Type, parent = 1, span = {1, 0, 32}, tokens = {0, 11}},
+		{kind = .Operator, parent = 2, span = {1, 0, 5}, tokens = {0, 1}},
+		{kind = .Aggregate_Tag_List, parent = 2, span = {1, 6, 17}, tokens = {1, 3}},
+		{kind = .Aggregate_Tag, parent = 4, span = {1, 6, 17}, tokens = {1, 3}},
+		{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {1, 2}},
+		{kind = .Name, parent = 5, span = {1, 7, 17}, tokens = {2, 3}},
+		{kind = .Field_List, parent = 2, span = {1, 18, 32}, tokens = {3, 11}},
+		{kind = .Identifier_Expression, parent = 8, span = {1, 19, 22}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 8, span = {1, 23, 27}, tokens = {6, 7}},
+		{kind = .Pointer_Type, parent = 8, span = {1, 28, 31}, tokens = {8, 10}},
+		{kind = .Operator, parent = 11, span = {1, 28, 29}, tokens = {8, 9}},
+		{kind = .Identifier_Expression, parent = 11, span = {1, 29, 31}, tokens = {9, 10}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	scope, _ := artifact_scope(artifact, universe, .File)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, resolved)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.retained_union_nil, Nil_Policy.Shared_Nil)
+	testing.expect_value(t, count_variants((^Artifact_Data)(artifact), info.members), 3)
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 19, 22})
+		testing.expect_value(t, messages[0].message, "Each variant of a union with #shared_nil must have a 'nil' value, got int")
+		testing.expect_value(t, messages[1].primary, source.Span{1, 23, 27})
+		testing.expect_value(t, messages[1].message, "Each variant of a union with #shared_nil must have a 'nil' value, got bool")
+	}
+}
 
 @(private="package", require_results)
 retained_test_union :: proc(artifact: Artifact, variants: []Type_ID, nil_policy := Nil_Policy.Tagged, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {

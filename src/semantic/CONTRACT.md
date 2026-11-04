@@ -650,6 +650,9 @@ After both map operands have been checked, a proven noncomparable, nonzero-size
 key emits its reference key diagnostic and retains the map's key and value.
 The recovered map is not a proven valid type. Unproven operands, missing
 diagnostic storage and zero-size keys remain uncovered.
+Each proven `#shared_nil` union variant without a nil value reports its own
+diagnostic and remains in the recovered union. Such a union is not a proven
+valid type. Missing diagnostic storage or an unproven non-nil variant remains uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

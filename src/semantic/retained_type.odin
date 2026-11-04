@@ -13,6 +13,7 @@ Retained_Type_Frame :: struct {
 	members: Scope_ID,
 	results: Scope_ID,
 	result_list: syntax.Node_ID,
+	invalid_union_nil: bool,
 	in_results: bool,
 	enclosing_scope: Scope_ID,
 	convention: string,
@@ -248,6 +249,22 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					return 0, retained_uncovered_node(uncovered, report)
 				}
 				if variant_error != .None {return 0, variant_error}
+				if frame.nil_policy == .Shared_Nil {
+					has_nil, nil_error := retained_union_has_nil((^Artifact_Data)(data.artifact), result)
+					if nil_error == .Invalid_Kind || nil_error == .Invalid_Type {
+						uncovered := input
+						uncovered.node = frame.value
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					if nil_error != .None {return 0, nil_error}
+					if !has_nil {
+						variant_input := input
+						variant_input.node = frame.value
+						diagnostic_error := retained_union_shared_nil_diagnostic(variant_input, result, variant_node.span, report)
+						if diagnostic_error != .None {return 0, diagnostic_error}
+						frame.invalid_union_nil = true
+					}
+				}
 				next, next_error := syntax.next_sibling(input.tree, frame.value)
 				if next_error != .None {return 0, .Invalid_Value}
 				if next != 0 {
@@ -256,7 +273,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy, frame.alignment, input.description)
+				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy, frame.alignment, input.description, frame.invalid_union_nil)
 				if error == .Invalid_Value || error == .Invalid_Kind || error == .Invalid_Type || error == .Dangling_Reference || error == .Overflow {
 					uncovered := input
 					uncovered.node = frame.node
