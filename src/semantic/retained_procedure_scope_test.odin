@@ -9,7 +9,7 @@ import "core:testing"
 // Reference: m3_nested_procedure_capture_reject and m3_nested_procedure_shadow_lookup.
 @(test)
 retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(t: ^testing.T) {
-	text := "f::proc(){g::proc(a:int)->int{}}"
+	text := "f::proc(){g::proc(a:int)->int{h::proc(){}}}"
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -23,28 +23,32 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 		{kind = .Identifier, span = {1, 18, 19}}, {kind = .Colon, span = {1, 19, 20}},
 		{kind = .Identifier, span = {1, 20, 23}}, {kind = .Close_Paren, span = {1, 23, 24}},
 		{kind = .Arrow, span = {1, 24, 26}}, {kind = .Identifier, span = {1, 26, 29}},
-		{kind = .Open_Brace, span = {1, 29, 30}}, {kind = .Close_Brace, span = {1, 30, 31}},
-		{kind = .Close_Brace, span = {1, 31, 32}}, {kind = .EOF, span = {1, 32, 32}},
+		{kind = .Open_Brace, span = {1, 29, 30}}, {kind = .Identifier, span = {1, 30, 31}},
+		{kind = .Colon, span = {1, 31, 32}}, {kind = .Colon, span = {1, 32, 33}},
+		{kind = .Kw_Proc, span = {1, 33, 37}}, {kind = .Open_Paren, span = {1, 37, 38}},
+		{kind = .Close_Paren, span = {1, 38, 39}}, {kind = .Open_Brace, span = {1, 39, 40}},
+		{kind = .Close_Brace, span = {1, 40, 41}}, {kind = .Close_Brace, span = {1, 41, 42}},
+		{kind = .Close_Brace, span = {1, 42, 43}}, {kind = .EOF, span = {1, 43, 43}},
 	}
 	nodes := [?]syntax.Node{
-		{kind = .File, span = {1, 0, 32}, tokens = {0, 22}},
-		{kind = .Value_Declaration, parent = 1, span = {1, 0, 32}, tokens = {0, 21}},
+		{kind = .File, span = {1, 0, 43}, tokens = {0, 30}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 43}, tokens = {0, 29}},
 		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-		{kind = .Value_Region, parent = 2, span = {1, 3, 32}, tokens = {3, 21}},
-		{kind = .Expression_List, parent = 4, span = {1, 3, 32}, tokens = {3, 21}},
-		{kind = .Procedure_Expression, parent = 5, span = {1, 3, 32}, tokens = {3, 21}},
+		{kind = .Value_Region, parent = 2, span = {1, 3, 43}, tokens = {3, 29}},
+		{kind = .Expression_List, parent = 4, span = {1, 3, 43}, tokens = {3, 29}},
+		{kind = .Procedure_Expression, parent = 5, span = {1, 3, 43}, tokens = {3, 29}},
 		{kind = .Procedure_Type, parent = 6, span = {1, 3, 9}, tokens = {3, 6}},
 		{kind = .Operator, parent = 7, span = {1, 3, 7}, tokens = {3, 4}},
 		{kind = .Parameter_List, parent = 7, span = {1, 7, 9}, tokens = {4, 6}},
-		{kind = .Region, parent = 6, span = {1, 9, 32}, tokens = {6, 21}},
-		{kind = .Block_Statement, parent = 10, span = {1, 9, 32}, tokens = {6, 21}},
-		{kind = .Local_Declaration, parent = 11, span = {1, 10, 31}, tokens = {7, 20}},
+		{kind = .Region, parent = 6, span = {1, 9, 43}, tokens = {6, 29}},
+		{kind = .Block_Statement, parent = 10, span = {1, 9, 43}, tokens = {6, 29}},
+		{kind = .Local_Declaration, parent = 11, span = {1, 10, 42}, tokens = {7, 28}},
 		{kind = .Name_List, parent = 12, span = {1, 10, 11}, tokens = {7, 8}},
 		{kind = .Name, parent = 13, span = {1, 10, 11}, tokens = {7, 8}},
 		{kind = .Operator, parent = 12, span = {1, 11, 12}, tokens = {8, 9}},
 		{kind = .Operator, parent = 12, span = {1, 12, 13}, tokens = {9, 10}},
-		{kind = .Expression_List, parent = 12, span = {1, 13, 31}, tokens = {10, 20}},
-		{kind = .Procedure_Expression, parent = 17, span = {1, 13, 31}, tokens = {10, 20}},
+		{kind = .Expression_List, parent = 12, span = {1, 13, 42}, tokens = {10, 28}},
+		{kind = .Procedure_Expression, parent = 17, span = {1, 13, 42}, tokens = {10, 28}},
 		{kind = .Procedure_Type, parent = 18, span = {1, 13, 29}, tokens = {10, 18}},
 		{kind = .Operator, parent = 19, span = {1, 13, 17}, tokens = {10, 11}},
 		{kind = .Parameter_List, parent = 19, span = {1, 17, 24}, tokens = {11, 16}},
@@ -56,8 +60,20 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 		{kind = .Operator, parent = 19, span = {1, 24, 26}, tokens = {16, 17}},
 		{kind = .Result_List, parent = 19, span = {1, 26, 29}, tokens = {17, 18}},
 		{kind = .Identifier_Expression, parent = 28, span = {1, 26, 29}, tokens = {17, 18}},
-		{kind = .Region, parent = 18, span = {1, 29, 31}, tokens = {18, 20}},
-		{kind = .Block_Statement, parent = 30, span = {1, 29, 31}, tokens = {18, 20}},
+		{kind = .Region, parent = 18, span = {1, 29, 42}, tokens = {18, 28}},
+		{kind = .Block_Statement, parent = 30, span = {1, 29, 42}, tokens = {18, 28}},
+		{kind = .Local_Declaration, parent = 31, span = {1, 30, 41}, tokens = {19, 27}},
+		{kind = .Name_List, parent = 32, span = {1, 30, 31}, tokens = {19, 20}},
+		{kind = .Name, parent = 33, span = {1, 30, 31}, tokens = {19, 20}},
+		{kind = .Operator, parent = 32, span = {1, 31, 32}, tokens = {20, 21}},
+		{kind = .Operator, parent = 32, span = {1, 32, 33}, tokens = {21, 22}},
+		{kind = .Expression_List, parent = 32, span = {1, 33, 41}, tokens = {22, 27}},
+		{kind = .Procedure_Expression, parent = 37, span = {1, 33, 41}, tokens = {22, 27}},
+		{kind = .Procedure_Type, parent = 38, span = {1, 33, 39}, tokens = {22, 25}},
+		{kind = .Operator, parent = 39, span = {1, 33, 37}, tokens = {22, 23}},
+		{kind = .Parameter_List, parent = 39, span = {1, 37, 39}, tokens = {23, 25}},
+		{kind = .Region, parent = 38, span = {1, 39, 41}, tokens = {25, 27}},
+		{kind = .Block_Statement, parent = 42, span = {1, 39, 41}, tokens = {25, 27}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -123,6 +139,18 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	self, _ := artifact_symbol(artifact, "g", body_scope, .Constant, 0, false, {})
 	nested := input
 	nested.node, nested.scope, nested.enclosing_procedure = 18, body_scope, signature
+	child_input := nested
+	child_input.node = 12
+	is_child, child_error := retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, is_child)
+	is_child, child_error = retained_is_direct_procedure_body_child(nested, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, !is_child)
+	child_input.enclosing_procedure = other_signature
+	is_child, child_error = retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, !is_child)
 	alloc_state.remaining = 0
 	_, _, _, nested_allocation_error := retained_prepare_nested_procedure(nested, &report)
 	testing.expect_value(t, nested_allocation_error, Error.Allocation_Failed)
@@ -151,6 +179,43 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	testing.expect_value(t, again_body, nested_body)
 	testing.expect_value(t, again_scope, nested_scope)
 
+	_, _ = artifact_symbol(artifact, "a", nested_scope, .Variable, 0, false, {})
+	nested_body_scope, _ := artifact_scope(artifact, nested_scope, .Block)
+	body_signature, registered_body, body_error := retained_register_nested_procedure_body_scope(nested, nested_body_scope, &report)
+	if !testing.expect_value(t, body_error, Error.None) {return}
+	testing.expect_value(t, body_signature, nested_signature)
+	testing.expect_value(t, registered_body, nested_body)
+	repeat_signature, repeat_body, repeat_error := retained_register_nested_procedure_body_scope(nested, nested_body_scope, &report)
+	testing.expect_value(t, repeat_error, Error.None)
+	testing.expect_value(t, repeat_signature, nested_signature)
+	testing.expect_value(t, repeat_body, nested_body)
+	bad_root := nested
+	bad_root.enclosing_procedure = 0
+	_, _, wrong_registration_error := retained_register_procedure_body_scope(bad_root, nested_body_scope, &report)
+	testing.expect_value(t, wrong_registration_error, Error.Uncovered_Construct)
+	deeper := nested
+	deeper.node, deeper.scope, deeper.enclosing_procedure = 38, nested_body_scope, nested_signature
+	child_input = deeper
+	child_input.node = 32
+	is_child, child_error = retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, is_child)
+	child_input.tree = other_tree
+	is_child, child_error = retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, !is_child)
+	_, _, deeper_scope, deeper_error := retained_prepare_nested_procedure(deeper, &report)
+	if !testing.expect_value(t, deeper_error, Error.None) {return}
+	found, lookup_error = lookup_name(artifact, deeper_scope, "a")
+	testing.expect_value(t, lookup_error, Error.Unresolved)
+	testing.expect_value(t, found, Symbol_ID(0))
+	found, lookup_error = lookup_name(artifact, deeper_scope, "value")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, global)
+	duplicate_body, _ := artifact_scope(artifact, nested_scope, .Block)
+	_, _, duplicate_error := retained_register_nested_procedure_body_scope(nested, duplicate_body, &report)
+	testing.expect_value(t, duplicate_error, Error.Uncovered_Construct)
+
 	wrong_scope, _ := artifact_scope(artifact, body_scope, .Block)
 	forged := nested
 	forged.scope = wrong_scope
@@ -160,6 +225,8 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	forged.enclosing_procedure = other_signature
 	_, _, _, forged_error = retained_prepare_nested_procedure(forged, &report)
 	testing.expect_value(t, forged_error, Error.Uncovered_Construct)
+	_, _, forged_body_error := retained_register_nested_procedure_body_scope(forged, nested_body_scope, &report)
+	testing.expect_value(t, forged_body_error, Error.Uncovered_Construct)
 	forged = nested
 	forged.retention_owner = 0
 	_, _, _, forged_error = retained_prepare_nested_procedure(forged, &report)
@@ -168,6 +235,8 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	forged.tree = other_tree
 	_, _, _, forged_error = retained_prepare_nested_procedure(forged, &report)
 	testing.expect_value(t, forged_error, Error.Uncovered_Construct)
+	_, _, forged_body_error = retained_register_nested_procedure_body_scope(forged, nested_body_scope, &report)
+	testing.expect_value(t, forged_body_error, Error.Uncovered_Construct)
 	forged = nested
 	forged.snapshot = other_snapshot
 	_, _, _, forged_error = retained_prepare_nested_procedure(forged, &report)
@@ -192,5 +261,24 @@ retained_nested_procedure_authenticates_scope_and_hides_outer_variables :: proc(
 	shadowed.scope, shadowed.enclosing_procedure = shadow_body, shadow_signature
 	_, _, _, shadow_error := retained_prepare_nested_procedure(shadowed, &report)
 	testing.expect_value(t, shadow_error, Error.Uncovered_Construct)
-	testing.expect_value(t, len((^Retained_Checker_Data)(checker).nested_procedures), 1)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).nested_procedures), 2)
+
+	retained_release_procedure_body_scope(checker, body_scope)
+	retained_release_procedure_body_scope(checker, body_scope)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).procedure_bodies), 1)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).nested_procedures), 0)
+	child_input = nested
+	child_input.node = 12
+	is_child, child_error = retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, !is_child)
+	_, _, _, released_error := retained_prepare_nested_procedure(deeper, &report)
+	testing.expect_value(t, released_error, Error.Uncovered_Construct)
+	child_input = shadowed
+	child_input.node = 12
+	is_child, child_error = retained_is_direct_procedure_body_child(child_input, &report)
+	testing.expect_value(t, child_error, Error.None)
+	testing.expect(t, is_child)
+	retained_release_procedure_body_scope(checker, shadow_body)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).procedure_bodies), 0)
 }

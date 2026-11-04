@@ -1845,7 +1845,8 @@ the identical registration returns the same signature and body; attempting to
 associate the scope with a different owner, file, expression, tree, snapshot
 or enclosing procedure is uncovered. Each checker owns its association table,
 which is destroyed with the checker; the immutable tree and source snapshot
-are borrowed and must remain alive until that destruction. All handles and IDs
+are borrowed and must remain alive until the association is released or the
+checker is destroyed, whichever comes first. All handles and IDs
 must belong to the checker's artifact and source tree. Allocation uses the
 checker and artifact allocators; failures propagate without publishing an
 association, although signature preparation may leave unused artifact entries.
@@ -1855,7 +1856,7 @@ results.
 
 The package-private `retained_prepare_nested_procedure(input, report)` accepts
 only a procedure expression directly in the value list of a local declaration
-directly in an associated root procedure body. Its scope, enclosing signature,
+directly in an associated procedure body. Its scope, enclosing signature,
 owner, tree and snapshot must exactly match that association. It prepares the
 same limited syntax and basic-name signature as above and returns the
 artifact-owned signature, real body node, and a new `.Nested` scope parented
@@ -1866,13 +1867,57 @@ package/file bindings; a local recursive constant is not hidden merely for
 being outside the nested body. The signature's parameter and result scopes are
 not installed into the new lexical scope. Callers must separately establish
 parameter bindings, declaration timing, body-scope provenance, and capture
-diagnostics before checking a body. Other lexical blocks, deeper procedures,
-attributed declarations and all unproved forms remain uncovered. Failure
+diagnostics before checking a body. Other lexical blocks, attributed declarations
+and all unproved forms remain uncovered. Failure
 publishes no nested association but may leave unused artifact allocations.
 Checker, tree and snapshot lifetimes, allocator and determinism rules above
 apply. These associations prove only source/scope identity and a capture
 boundary: they do not prove declaration completeness, checked values or bodies,
 control flow, liveness, retention, recursion validity or authorization to lower.
+In particular, resolving basic names in these provisional signatures does not
+prove that all nearer declarations have been collected. Before treating any
+name-resolved signature as semantically checked, the consumer must independently
+prove that every relevant nearer scope is complete; otherwise it must remain
+uncovered. An empty signature does not require that name-lookup proof.
+
+The package-private `retained_register_nested_procedure_body_scope(input,
+body_scope, report)` registers the real body of an already prepared nested
+literal. The input is the same enclosing-body input used to prepare that
+literal; the caller creates a new, empty `.Block` directly under the returned
+`.Nested` scope and registers it immediately, without intervening scope
+creation. The operation validates the enclosing association, prepared literal
+identity, new scope, absence of symbols, using edges and type ownership. It
+returns the prepared signature and real body node and publishes the body
+association only on success. A repeat with identical inputs is idempotent;
+registering the same literal with a second body scope is uncovered. Parameter
+bindings may already be installed in the `.Nested` scope, but their correctness
+is a separate caller obligation. The body association permits preparation of
+direct local-declaration literals in that body by the same rules, recursively;
+it does not itself authorize checking or lowering. Allocation failure propagates
+without publishing the body association; after failure the caller abandons the
+new body scope. Checker, borrowed source/tree, cancellation and determinism
+rules are the same as for direct body registration.
+
+The package-private `retained_release_procedure_body_scope(checker, body_scope)`
+releases one registered direct body association and every descendant nested
+body and literal association, leaving unrelated roots unchanged. It allocates
+nothing, cannot fail for a live checker and registered root, and repeated
+release is a no-op. It does not dereference the borrowed tree or snapshot.
+Consumers must release the root on every exit before either borrowed owner is
+destroyed. No association or authorization survives release: a caller must not
+retain association records or treat previously returned IDs as provenance
+proof. Artifact-owned scope and type IDs remain allocated but do not by
+themselves establish any source association.
+
+The package-private `retained_is_direct_procedure_body_child(input, report)`
+queries the checker-owned body associations without allocation or mutation.
+It returns true only for the exact associated scope, owner, tree, snapshot and
+enclosing signature when the input node is a direct child of the associated
+body. False adds no uncovered event and grants no proof about that input;
+invalid inputs return their validation error. This says nothing about nested
+blocks, grammatical validity, declaration completeness, body checking, effects
+or lowering. Tree and snapshot must remain live as specified above; the query
+performs no I/O and has no internal cancellation.
 
 `retained_prepare_scope_independent_procedure` takes the same inputs except
 that `input.node` is the registered declaration node. It validates the owner
