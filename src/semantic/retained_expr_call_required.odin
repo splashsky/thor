@@ -27,6 +27,22 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			current = node.parent
 			continue
 		}
+		if parent.kind == .Unary_Expression || parent.kind == .Binary_Expression {
+			first, first_error := syntax.first_child(input.tree, node.parent)
+			if first_error != .None || first == 0 {return false, .Invalid_Value}
+			second, second_error := syntax.next_sibling(input.tree, first)
+			if second_error != .None || second == 0 {return false, .Invalid_Value}
+			if parent.kind == .Unary_Expression {
+				after, after_error := syntax.next_sibling(input.tree, second)
+				if after_error != .None || after != 0 {return false, .Invalid_Value}
+				return second == current, .None
+			}
+			third, third_error := syntax.next_sibling(input.tree, second)
+			if third_error != .None || third == 0 {return false, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, third)
+			if after_error != .None || after != 0 {return false, .Invalid_Value}
+			return first == current || third == current, .None
+		}
 		if parent.kind == .Argument_List {
 			if parent.parent == 0 {return false, .None}
 			call, call_error := syntax.node(input.tree, parent.parent)

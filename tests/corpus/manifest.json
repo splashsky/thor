@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_foreign_require_operators",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_foreign_require_operators",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_foreign_require_unused",
       "category": "expression_rejection",
       "path": "cases/m3expr_foreign_require_unused",
