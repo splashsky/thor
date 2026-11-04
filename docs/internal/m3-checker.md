@@ -1347,6 +1347,15 @@ inheriting the use site's scope flags.
 
 ## Statement checkpoint
 
+Enabled statement `using` checks direct fields of proven lexical struct and
+pointer-to-struct carriers, retaining field and carrier dependencies and enforcing
+statement-order lookup. Collisions, promoted fields and unsupported operands
+fail closed; parameter-list `using`, aggregate local construction and
+parameter-specific write diagnostics remain open. The two bound-struct fixtures
+passed the reference (`artifacts\corpus\20261104T101553Z-acf28796`), while the
+distinct production candidate failed both
+(`artifacts\corpus\20261104T101604Z-7f21fb40`).
+
 Body `when` precollects constants from selected branches before checking the
 sequence. Conditions can use ordinary block constants and constants selected by
 earlier conditionals; later conditional names are not used to justify a lookup.
@@ -1587,8 +1596,8 @@ Resolved labeled branches inside a defer report
 the reference error after any unreachable finding and contribute the same
 missing-return recovery evidence as the reference.
 Literal-only `using` statements without file tags or vet/style options produce
-the reference's disabled-feature diagnostic; other operands and enabled
-`using` remain uncovered.
+the reference's disabled-feature diagnostic; enabled statement support is
+restricted as described at the start of this checkpoint.
 
 For the Windows reference `dev-2026-10-nightly:84bc3fc` (SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
@@ -1606,8 +1615,8 @@ Ordinary range-for additionally checks strings and string16, slices, dynamic
 arrays and fixed dynamic arrays, binding reference element and index types.
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
-Conditional constants, enabled `using`, generic-instance body provenance and
-scope-complete missing-name findings remain open.
+Conditional constants and enabled statement `using` have the restrictions above;
+generic-instance body provenance and scope-complete missing-name findings remain open.
 
 The body entry now accepts a call-borrowed `polymorphic_bindings` mapping and
 checks bodies using a scope constructed from authenticated parameter names.

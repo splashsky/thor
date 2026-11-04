@@ -29,6 +29,11 @@ Retained_Lexical_Label :: struct {
 }
 
 @(private="package")
+Retained_Lexical_Using_Field :: struct {
+	symbol, field, carrier: Symbol_ID,
+}
+
+@(private="package")
 Retained_Lexical_Body_Data :: struct {
 	tree: syntax.Tree,
 	snapshot: source.Snapshot,
@@ -46,6 +51,7 @@ Retained_Lexical_Body_Data :: struct {
 	procedures: [dynamic]Retained_Lexical_Procedure,
 	labels: [dynamic]Retained_Lexical_Label,
 	whens: [dynamic]Retained_Control_Flow_Selection,
+	using_fields: [dynamic]Retained_Lexical_Using_Field,
 }
 
 @(private="package", require_results)
@@ -149,7 +155,7 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement,
-		     .Labeled_Statement:
+		     .Labeled_Statement, .Using_Statement:
 		case .Local_Declaration:
 			names, _, constant, known, local_error := retained_body_local_binding(tree, statement)
 			if local_error != .None {return false, local_error}
@@ -182,6 +188,22 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 	signature := artifact.types[int(body.signature) - 1]
 	if signature.kind != .Proc || !signature.retained_proc {return false, .None}
 	if !retained_body_signature_bindings_proven(data, artifact, body) {return false, .None}
+	for promoted in body.using_fields {
+		if promoted.symbol == 0 || promoted.field == 0 || promoted.carrier == 0 ||
+		   u64(promoted.symbol) > u64(len(artifact.symbols)) ||
+		   u64(promoted.field) > u64(len(artifact.symbols)) ||
+		   u64(promoted.carrier) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
+		binding := artifact.symbols[int(promoted.symbol) - 1]
+		field := artifact.symbols[int(promoted.field) - 1]
+		carrier := artifact.symbols[int(promoted.carrier) - 1]
+		if binding.kind != .Variable || field.kind != .Variable || carrier.kind != .Variable ||
+		   binding.type != field.type || binding.span != field.span ||
+		   member_name(artifact, binding) != member_name(artifact, field) {return false, .None}
+		base, _, base_error := retained_field_base(artifact, carrier.type)
+		if base_error != .None {return false, base_error}
+		if artifact.types[int(base) - 1].kind != .Struct ||
+		   artifact.types[int(base) - 1].members != field.scope {return false, .None}
+	}
 	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
 	procedure := artifact.scopes[int(body.procedure_scope) - 1]
 	if body.parent == nil {

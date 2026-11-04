@@ -1,21 +1,46 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(private="package", require_results)
 retained_block_local_options_known :: proc(input: Retained_Check_Input) -> (bool, Error) {
 	if input.options.vet != {} || input.options.strict_style {return false, .None}
+	_, supported, policy_error := retained_body_using_policy(input)
+	if policy_error != .None || !supported {return false, policy_error}
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_body_using_policy :: proc(input: Retained_Check_Input) -> (enabled, supported: bool, error: Error) {
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return false, false, .Invalid_Value}
 	child, child_error := syntax.first_child(input.tree, 1)
-	if child_error != .None {return false, .Invalid_Value}
+	if child_error != .None {return false, false, .Invalid_Value}
+	enabled = false
 	for child != 0 {
 		node, node_error := syntax.node(input.tree, child)
-		if node_error != .None {return false, .Invalid_Value}
-		if node.kind == .File_Tag {return false, .None}
+		if node_error != .None {return false, false, .Invalid_Value}
+		if node.kind == .File_Tag {
+			if node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+				return false, false, .Invalid_Value
+			}
+			tag := view.text[int(node.span.start):int(node.span.end)]
+			if len(tag) < 2 || tag[:2] != "#+" {return false, false, .Invalid_Value}
+			tag = retained_tag_trim(tag[2:])
+			if len(tag) <= len("feature") || tag[:len("feature")] != "feature" ||
+			   (tag[len("feature")] != ' ' && tag[len("feature")] != '\t') {
+				return false, false, .None
+			}
+			tag = retained_tag_trim(tag[len("feature"):])
+			if tag != "using-stmt" || enabled {return false, false, .None}
+			enabled = true
+		}
 		child, child_error = syntax.next_sibling(input.tree, child)
-		if child_error != .None {return false, .Invalid_Value}
+		if child_error != .None {return false, false, .Invalid_Value}
 	}
-	return true, .None
+	return enabled, true, .None
 }
 
 @(private="package")

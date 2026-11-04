@@ -9,8 +9,18 @@ retained_reference_dependency :: proc(input: Retained_Check_Input, symbol: Symbo
 	if input.retention_owner == 0 {return .None}
 	data := (^Retained_Checker_Data)(input.checker)
 	if retained_generic_is_parameter(data, symbol) {return .None}
+	referenced := symbol
+	if input.lexical_body != nil {
+		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+		for body != nil {
+			for field in body.using_fields {
+				if field.symbol == referenced {referenced = field.field; break}
+			}
+			body = (^Retained_Lexical_Body_Data)(body.parent)
+		}
+	}
 	return artifact_record_retention_dependency(data.artifact, {
-		owner = input.retention_owner, symbol = symbol, reason = .Reference, span = span,
+		owner = input.retention_owner, symbol = referenced, reason = .Reference, span = span,
 	})
 }
 

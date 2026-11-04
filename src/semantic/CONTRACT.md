@@ -4831,8 +4831,7 @@ lookup requires independently checked evidence that the block and its
 conditional branches contain no unrepresented binding forms.
 Their binding proof verifies the registered names, source positions and
 declaration/value indices. Blank names, duplicates and unresolved constant
-values fail closed; using statements and other
-unclassified binding effects prevent the proof, and a lookup then fails
+values fail closed; unclassified binding effects prevent the proof, and a lookup then fails
 closed before a diagnostic can rely on a shadowed name. Named parameters and
 results are matched against uniquely registered procedure-scope bindings, with
 their type, source span and value or variable mode; missing, additional or
@@ -5039,7 +5038,7 @@ exactly match nonblank destination types. Matching lists of multiple scalar
 expressions are checked in
 expression order before their corresponding assignments. Plain identifier
 targets can receive scalar expressions when they resolve to registered mutable
-lexical operands, vet/style options and file tags are absent, and they are not
+lexical operands, vet/style options are absent, file tags are supported, and they are not
 inside a defer; each destination type is its right-hand expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable integer
 locals with a same-type registered mutable local as right operand; shifts,
@@ -5076,9 +5075,16 @@ checking policy into conditional selection as well as the selected statements.
 
 With no file tags or vet/style options, body `using` on literal-only expression
 lists records the reference's disabled-feature diagnostic and note without
-evaluating those literals. This error cannot introduce bindings and is
-nonterminating. Other `using` operands and feature-enabled files remain
-uncovered; they do not authorize a complete lexical scope proof.
+evaluating those literals. With `#+feature using-stmt` as the sole file feature
+and no vet/style options, a `using` statement may introduce the direct fields
+of a proven struct or pointer-to-struct lexical variable or parameter in
+statement order. Field bindings preserve the carrier's mutability, including
+pointer indirection, and retention dependencies point to the represented fields
+and carrier. Lexical evidence validates the source fields and carrier on lookup;
+bindings are artifact-owned but usable only with the enclosing call-scoped body
+evidence. Collisions, promoted
+struct fields, other operand kinds and other file tags fail closed. Procedure
+parameter-list `using` remains separate from this statement path.
 
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general
