@@ -30,6 +30,11 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(unsupported, ["--vet-style"])
         _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
         self.assertEqual(unsupported, ["-vet-unused-procedures"])
+        bits, _, unsupported = retained_coverage.checking_options(["-no-rtti", "-integer-division-by-zero:ZERO"])
+        self.assertEqual((bits[-5:], unsupported), ("10100", []))
+        _, _, unsupported = retained_coverage.checking_options(
+            ["-integer-division-by-zero:trap", "-integer-division-by-zero:zero"])
+        self.assertEqual(unsupported, ["-integer-division-by-zero:zero"])
 
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"

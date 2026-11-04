@@ -28,6 +28,7 @@ VET_FLAGS = (
 VET_GROUPS = {"-vet-unused": ("unused-variables", "unused-imports")}
 VET_INDIVIDUAL = {f"-vet-{name}": (name,) for name in VET_FLAGS
                   if name not in {"unused-procedures", "deprecated", "explicit-allocators"}}
+DIVISION_MODES = ("trap", "zero", "self", "all-bits")
 
 
 def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
@@ -37,6 +38,7 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
     seen = set()
     enabled = set()
     vet = set()
+    division = None
     for flag in flags:
         word = flag[1:] if flag.startswith("--") else flag
         if word in seen:
@@ -46,9 +48,18 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
         if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
             enabled.add(word)
             continue
+        if word == "-no-rtti":
+            enabled.add(word)
+            continue
         if word in VET_GROUPS or word in VET_INDIVIDUAL:
             vet.update((VET_GROUPS | VET_INDIVIDUAL)[word])
             continue
+        division_prefix = "-integer-division-by-zero:"
+        if word.startswith(division_prefix) and division is None:
+            mode = word[len(division_prefix):].lower()
+            if mode in DIVISION_MODES:
+                division = mode
+                continue
         prefix = "-max-error-count:"
         if word.startswith(prefix) and not limit_seen:
             value = word[len(prefix):]
@@ -59,6 +70,8 @@ def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
         unsupported.append(flag)
     bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
     bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
+    bits += "1" if "-no-rtti" in enabled else "0"
+    bits += "".join("1" if mode == division else "0" for mode in DIVISION_MODES)
     return bits, limit, unsupported
 
 

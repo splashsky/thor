@@ -1585,7 +1585,8 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 
 @(private="package", require_results)
 graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool) {
-	if len(encoded) != 4 && len(encoded) != 4 + int(semantic.Vet_Flag.When_Shadowing) + 1 {
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	if len(encoded) != 4 && len(encoded) != vet_end && len(encoded) != vet_end + 5 {
 		return {}, false
 	}
 	for value in encoded {
@@ -1598,23 +1599,37 @@ graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool
 	if encoded[2] == '1' {
 		options.vet = {.Unused_Variables, .Unused_Imports, .Shadowing, .Using_Statement, .Deprecated, .Cast, .When_Shadowing}
 	}
-	for value, index in encoded[4:] {
+	for value, index in encoded[4:min(len(encoded), vet_end)] {
 		if value == '1' {options.vet += {semantic.Vet_Flag(index)}}
+	}
+	if len(encoded) > vet_end {
+		options.no_rtti = encoded[vet_end] == '1'
+		for value, index in encoded[vet_end + 1:] {
+			if value == '0' {continue}
+			if options.integer_division_by_zero != .Unspecified {return {}, false}
+			options.integer_division_by_zero = semantic.Integer_Division_By_Zero(index + 1)
+		}
 	}
 	return options, true
 }
 
 @(test)
 graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
-	bits: [4 + int(semantic.Vet_Flag.When_Shadowing) + 1]u8
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	bits: [vet_end + 5]u8
 	for &value in bits {value = '0'}
 	bits[0], bits[3] = '1', '1'
 	bits[4 + int(semantic.Vet_Flag.Style)] = '1'
 	bits[4 + int(semantic.Vet_Flag.Unused_Imports)] = '1'
+	bits[vet_end], bits[vet_end + 2] = '1', '1'
 	options, ok := graph_retained_options(string(bits[:]))
 	testing.expect(t, ok && options.no_entry_point && options.warnings_as_errors)
 	testing.expect(t, .Style in options.vet && .Unused_Imports in options.vet)
 	testing.expect(t, .Unused_Variables not_in options.vet && .Cast not_in options.vet)
+	testing.expect(t, options.no_rtti && options.integer_division_by_zero == .Zero)
+	bits[vet_end + 1] = '1'
+	_, duplicate := graph_retained_options(string(bits[:]))
+	testing.expect(t, !duplicate)
 	_, invalid := graph_retained_options("001x")
 	testing.expect(t, !invalid)
 }

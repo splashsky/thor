@@ -148,8 +148,9 @@ It borrows the graph while checking, destroys its trees before returning, and
 writes only to the caller-specified development output path.
 The development harness carries no-entry, strict-style, the supported `-vet`
 group and individual vet flags, warning promotion, and positive error-limit
-settings to graph loading and semantic checking. Duplicate or unsupported
-checking flags are recorded as uncovered configuration rather than ignored.
+settings, no-RTTI, and recognized integer-division modes to graph loading and
+semantic checking. Duplicate or unsupported checking flags are recorded as
+uncovered configuration rather than ignored.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding
