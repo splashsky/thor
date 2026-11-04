@@ -44,6 +44,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Trap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array), retained_builtin_query},

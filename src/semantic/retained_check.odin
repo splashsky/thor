@@ -28,6 +28,7 @@ Retained_Check_Input :: struct {
 	foreign_default_convention: string,
 	named_enum_owner: Type_ID,
 	named_enum_root: syntax.Node_ID,
+	default_target_features: bool,
 }
 
 Builtin_Uncovered :: struct {

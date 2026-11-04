@@ -1151,7 +1151,14 @@ means no hint. `diagnostics` optionally points to a caller-owned
 counts the caller initializes and keeps live through use of the findings. A
 nil sink cannot record diagnostics; checking that needs a source diagnostic
 must fail closed rather than report success. The caller supplies the target
-selected for this compilation and validates it before layout-dependent use. `check_retained_expression` and
+selected for this compilation and validates it before layout-dependent use.
+`default_target_features` is false when the selected features are unknown.
+It may be true only when the caller has established that the selected
+reference/compiler metadata and target match the target component's recorded
+default microarchitecture and feature set, without feature or
+microarchitecture overrides. This proof applies for the duration of the call;
+the checker does not infer it from the host or target layout.
+`check_retained_expression` and
 `check_retained_statement` dispatch by node kind. `check_retained_builtin`
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
 builtin entity; the ID's meaning is stable across checker sessions, and spelling
@@ -1317,6 +1324,12 @@ ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and
 returns no value. Non-pointers report at the first operand; tuple operands and
 unrepresented assignment diagnostics fail closed.
+The retained `has_target_feature` folds represented constant strings into
+untyped booleans only when `default_target_features` proves the selected
+configuration uses the target component's recorded default features. It
+borrows the exact string for the target validity and enabled-state queries.
+Unknown configurations, feature or microarchitecture overrides, procedure-type
+arguments, invalid names and other unrepresented diagnostics fail closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic
 basic or pointer-like type and returns a value with the original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented

@@ -535,6 +535,10 @@ diagnostics; scalar broadcasts, mismatches and other diagnostics remain
 uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
+`has_target_feature` folds constant strings only when the caller explicitly
+proves that the target component's recorded default feature set applies.
+Unknown selections, feature or microarchitecture overrides, procedure types
+and invalid-feature diagnostics remain uncovered.
 `atomic_load` covers ordinary pointers to represented atomic basic and
 pointer-like types, with non-pointer and struct-pointee diagnostics. Its
 atomic read must remain an effect when graph composition and lowering consume it.
