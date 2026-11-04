@@ -126,6 +126,39 @@ retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
 	testing.expect(t, rtti.boolean)
 }
 
+// Reference: m3decl_bedrock_default and m3decl_bedrock_flag.
+@(test)
+retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {
+	for example in ([?]struct {known, enabled: bool}{{false, false}, {true, false}, {true, true}}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		metadata := Retained_Universe_Metadata{bedrock_known = example.known, bedrock = example.enabled}
+		if !example.known {
+			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {bedrock = true}), Error.Invalid_Value)
+		}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_BEDROCK")
+		if !example.known {
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+			continue
+		}
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		value, value_error := retained_universe_operand(checker, symbol)
+		if !testing.expect_value(t, value_error, Error.None) {return}
+		basic, basic_error := retained_basic_info(artifact, value.type)
+		testing.expect_value(t, basic_error, Error.None)
+		testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.Bool)
+		testing.expect_value(t, value.mode, Addressing_Mode.Constant)
+		exact := (^Retained_Checker_Data)(checker).values[int(value.exact) - 1].value
+		testing.expect(t, exact.kind == .Bool && exact.boolean == example.enabled)
+	}
+}
+
 // Reference: m3decl_target_enums.
 @(test)
 retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {

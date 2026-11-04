@@ -98,7 +98,9 @@ allocation failures return an error with the produced prefix; cancellation is
 between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
-package scopes. Its syntactic dispatch inventory includes inactive
+package scopes. Its graph selection supports only non-bedrock mode and passes
+that explicit mode to universe initialization; it does not infer a mode from
+the host. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 For census only, it can advance past pending collection when all uncovered

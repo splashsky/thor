@@ -594,6 +594,12 @@ Reference case `m3decl_when_pending_statements`, focused tests and
 memory; the serial rerun passed. The distinct old-driver candidate failed the
 comparison, recorded in `artifacts\corpus\20261104T060850Z-ddbe28d2`.
 
+Universe initialization can now consume an explicitly known bedrock mode; an
+unknown mode installs no binding. Reference cases `m3decl_bedrock_default`
+and `m3decl_bedrock_flag`, focused tests and `tools\check.py` passed. A
+distinct old-driver candidate failed both comparisons; raw evidence is
+`artifacts\corpus\20261104T061929Z-f23e6a80`.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

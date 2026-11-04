@@ -285,7 +285,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	defer semantic.destroy_retained_checker(&checker)
 	universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return result, universe_error}
-	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options); init_error != .None {
+	if init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options, {bedrock_known = true}); init_error != .None {
 		return result, init_error
 	}
 	packages := make([]semantic.Scope_ID, graph.package_count, allocator)

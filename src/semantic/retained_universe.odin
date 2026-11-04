@@ -138,9 +138,15 @@ retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description:
 	return retained_universe_constant(data, constant_name, named, value)
 }
 
+Retained_Universe_Metadata :: struct {
+	bedrock_known: bool,
+	bedrock: bool,
+}
+
 @(require_results)
-retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID, description: target.Description, options: Check_Options) -> Error {
+retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID, description: target.Description, options: Check_Options, metadata := Retained_Universe_Metadata{}) -> Error {
 	if checker == nil {return .Invalid_Value}
+	if !metadata.bedrock_known && metadata.bedrock {return .Invalid_Value}
 	if !target.valid_description(description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -171,6 +177,10 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if entry_error != .None {return entry_error}
 	rtti_error := retained_universe_constant(data, "ODIN_NO_RTTI", bool_type, exact_bool(options.no_rtti))
 	if rtti_error != .None {return rtti_error}
+	if metadata.bedrock_known {
+		bedrock_error := retained_universe_constant(data, "ODIN_BEDROCK", bool_type, exact_bool(metadata.bedrock))
+		if bedrock_error != .None {return bedrock_error}
+	}
 	string_type, string_error := retained_untyped_basic(data.artifact, .String)
 	if string_error != .None {return string_error}
 	os_error := retained_universe_constant(data, "ODIN_OS_STRING", string_type, exact_string(description.operating_system))

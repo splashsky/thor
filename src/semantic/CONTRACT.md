@@ -565,7 +565,14 @@ their distinct, named integer-backed enum constants and members,
 the entry-point and RTTI-policy booleans, and the unqualified builtin procedure entities
 into one empty universe scope of a writable checker artifact. The target must be
 a valid explicit description; `ODIN_NO_ENTRY_POINT` and `ODIN_NO_RTTI` come
-from the supplied options and default to false. The enum values use the supplied
+from the supplied options and default to false. Its optional
+`Retained_Universe_Metadata` injects the selected compiler's bedrock flag:
+when `bedrock_known` is true, `ODIN_BEDROCK` is the supplied untyped boolean;
+otherwise no such binding is installed. `bedrock` cannot be true when
+`bedrock_known` is false. The caller must establish the mode from the same
+compiler, flags and graph selection; it is not inferred from the host or
+target. The metadata is copied for the call and no input pointer is retained.
+The enum values use the supplied
 target, not the compiler host; their nominal type names are available for
 diagnostic rendering but are not unqualified universe bindings. Input strings and options are
 borrowed for the call, and exact strings

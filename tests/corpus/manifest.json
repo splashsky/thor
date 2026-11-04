@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3decl_bedrock_default",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_bedrock_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_bedrock_flag",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_bedrock_flag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-bedrock", "-thread-count:1"]
+    },
+    {
       "id": "m3_type_render_named_proc_bit_field",
       "category": "type_rejection",
       "path": "cases/m3_type_render_named_proc_bit_field",

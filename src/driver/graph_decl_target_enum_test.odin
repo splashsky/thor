@@ -44,6 +44,7 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 			{"package p\nT :: struct { ODIN_OS: int }\nwhen (ODIN_OS) == (.Windows) { selected :: 1 } else { wrong :: 1 }\n", true, true, false},
 			{"package p\nwhen #config(FEATURE, true) { selected :: 1 }\n", true, true, false},
 			{"package p\nwhen (#config((FEATURE), (true))) { selected :: 1 }\n", true, true, false},
+			{"package p\nwhen !ODIN_BEDROCK { selected :: 1 }\n", true, true, false},
 			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", false, false, false},
 			{"package p\nwhen ODIN_OS == .Windows { selected :: 1 }\n", true, false, true},
 			{"package p\nwhen ODIN_OS == .Windows { ODIN_OS :: false }\n", true, false, false},
@@ -66,7 +67,7 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
 			defer semantic.destroy_retained_checker(&checker)
 			universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
-			if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+			if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}, {bedrock_known = true}), semantic.Error.None) {return}
 			pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 			file, _ := semantic.artifact_scope(artifact, pkg, .File)
 			if example.extra_scope {
