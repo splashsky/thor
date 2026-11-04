@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3decl_config_invalid_name",
+      "category": "checker_directives",
+      "path": "cases/m3decl_config_invalid_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#config' expects an identifier, got basic literal",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_defined_special_names",
       "category": "checker_directives",
       "path": "cases/m3expr_defined_special_names",

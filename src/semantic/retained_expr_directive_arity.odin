@@ -70,6 +70,7 @@ retained_directive_argument_description :: proc(input: Retained_Check_Input, nod
 		if token.kind == .Kw_Auto_Cast {return "auto_cast", true, .None}
 		return "unary expression", true, .None
 	case .Call_Expression: return "call expression", true, .None
+	case .Selector_Expression: return "selector expression", true, .None
 	case .Index_Expression: return "index expression", true, .None
 	case .Slice_Expression: return "slice expression", true, .None
 	case .Implicit_Selector_Expression: return "implicit selector expression", true, .None

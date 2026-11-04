@@ -118,7 +118,15 @@ retained_decl_config :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		name_node, name_node_error = syntax.node(input.tree, name)
 		if name_node_error != .None {return {}, .Invalid_Value}
 	}
-	if name_node.kind != .Identifier_Expression {return retained_expr_uncovered(input, report)}
+	if name_node.kind != .Identifier_Expression {
+		return retained_directive_invalid_name(input, report, node, name_node, "config")
+	}
+	if u64(name_node.tokens.end) != u64(name_node.tokens.start) + 1 {return {}, .Invalid_Value}
+	name_token, token_error := syntax.token(input.tree, name_node.tokens.start)
+	if token_error != .None || name_token.span != name_node.span {return {}, .Invalid_Value}
+	if name_token.kind != .Identifier {
+		return retained_directive_invalid_name(input, report, node, name_node, "config")
+	}
 	if name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
 	   name_node.span.end > u64(len(view.text)) {return {}, .Invalid_Value}
 	spelling := view.text[int(name_node.span.start):int(name_node.span.end)]

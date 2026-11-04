@@ -730,7 +730,11 @@ nonnumeric string overrides with the reference's optional single-quote stripping
 numeric-looking overrides, malformed arguments and defaults without sufficient
 checked value evidence return `Uncovered_Construct`. Checked nonconstant value
 defaults produce the reference error at the unparenthesized default, before
-consulting any override; a missing sink fails closed. The result and any exact
+consulting any override; a missing sink fails closed.
+Malformed names are rejected before evaluating the default if their reference
+syntax description is known; other forms fail closed. Parentheses are
+transparent and `context`/`typeid` are not identifier names for this grammar.
+The result and any exact
 override are checker-owned; input strings and syntax are borrowed only for the
 call. Definitions must have valid unique names and nonempty raw values as
 validated by the caller. `retained_definition_used` queries whether a zero-based definition index
