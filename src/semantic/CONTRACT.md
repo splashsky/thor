@@ -2192,7 +2192,7 @@ provenance to the wrapper.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
-The retained `#reverse` statement delegates represented fixed-array iteration
+The retained `#reverse` statement delegates represented sequence iteration
 to the range checker, preserving nested checking policies. A successfully
 checked interval header records the reference reverse-range error over the
 loop, then fails closed because its body remains to be checked. Invalid
@@ -2204,10 +2204,11 @@ switch with a checked explicit non-enum scalar tag records the reference error
 at that tag before its cases are checked. For an implicit boolean tag, the
 reference span begins at the switch body's opening brace and extends four
 bytes; it is recorded only when those bytes are available on one ASCII source
-line. Other iteration domains, enum and type switches, and unrepresentable
-implicit-tag spans remain uncovered. Enclosing lexical and
-termination analysis must also prove the directive wrapper before accepting a
-whole procedure. The package-private `retained_control_directive_parts`
+line. Enum and type switches and unrepresentable implicit-tag spans remain
+uncovered. Lexical preparation and termination unwrap only validated `#reverse`
+range and `#partial` value-switch wrappers, preserving checking-statement
+policies and the enclosed statement's termination and branch evidence. Other
+wrappers fail closed. The package-private `retained_control_directive_parts`
 borrows a tree and snapshot for the call and returns the directive spelling
 and attached statement, or a malformed-tree error.
 The retained `#unroll` statement checks the argument count before the first

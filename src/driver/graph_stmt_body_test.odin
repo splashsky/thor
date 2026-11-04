@@ -229,6 +229,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {a, b := 1, 2; c, _ := a, b; _, _, _ = a, b, c}\n", "", 0, .None},
 		{"package p\nmain :: proc() {a, a := 1, 2; _ = a}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {a, b := 1, a; _, _ = a, b}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {#reverse for value, index in \"abc\" {_, _ = value, index}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {condition :: 1 == 1; #reverse for value in \"a\" {_ = value}; when condition {_ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#reverse for value in \"a\" {_ = value; break}}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> T {#reverse for value in \"a\" {_, _ = value, x}}\n", "Missing return statement at the end of the procedure 'f'", 1, .None},
+		{"package p\nf :: proc(x: $T) -> T {#partial switch x {case: return x}}\n", "#partial switch statement can be only used with an enum type", 1, .None},
 		{"package p\nmain :: proc() {#unroll for i in 0..<3 {_ = i}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll(2) for v, i in ((-2)..=(2)) {_, _ = (v), (i)}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll for in 0..<4 {}}\n", "", 0, .None},
@@ -452,6 +457,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		   example.text == "package p\nf :: proc(x: $T) where T == int {_ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> T {#reverse for value in \"a\" {_, _ = value, x}}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> T {#partial switch x {case: return x}}\n" ||
 		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b := pair(); _ = a; _ = b; _ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, b := pair(); _ = b; _ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b, c := pair(); _, _, _ = a, b, c; _ = x}\n" ||

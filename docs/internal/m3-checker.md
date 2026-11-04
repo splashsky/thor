@@ -1737,6 +1737,11 @@ inheriting the use site's scope flags.
 
 ## Statement checkpoint
 
+Lexical and termination evidence now recognizes checked `#reverse` range and
+`#partial` value-switch wrappers, including nested checking directives.
+`#unroll` remains an explicit non-terminating loop for procedure-completion
+evidence while preserving its existing branch boundary.
+
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.
 Arity, duplicate names, all-blank declarations, named-result and

@@ -12,8 +12,16 @@ retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: 
 		node, node_error := syntax.node(tree, child)
 		if node_error != .None {return false, .Invalid_Value}
 		statement := child
-		for node.kind == .Checking_Statement {
-			_, inner, inner_error := retained_checking_statement_parts(tree, input.snapshot, statement)
+		for node.kind == .Checking_Statement || node.kind == .Control_Directive_Statement {
+			inner := syntax.Node_ID(0)
+			inner_error := Error.None
+			if node.kind == .Checking_Statement {
+				_, inner, inner_error = retained_checking_statement_parts(tree, input.snapshot, statement)
+			} else {
+				scoped := false
+				inner, scoped, inner_error = retained_control_directive_scoped(input, statement)
+				if inner_error == .None && !scoped {return false, .None}
+			}
 			if inner_error == .Uncovered_Construct {return false, .None}
 			if inner_error != .None {return false, inner_error}
 			statement = inner
@@ -24,9 +32,6 @@ retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: 
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
-		case .Control_Directive_Statement:
-			_, scoped, scoped_error := retained_control_directive_scoped(input, statement)
-			if scoped_error != .None || !scoped {return false, scoped_error}
 		case .Defer_Statement:
 			operator, operator_error := syntax.first_child(tree, statement)
 			if operator_error != .None || operator == 0 {return false, .Invalid_Value}

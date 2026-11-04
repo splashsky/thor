@@ -1064,6 +1064,23 @@
       "diagnostic_contains": "Cannot determine polymorphic type from parameter: 'V' to '[]$E'"
     },
     {
+      "id": "m3stmt_reverse_body",
+      "category": "control_directives",
+      "path": "cases/m3stmt_reverse_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_partial_return",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_partial_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#partial switch statement can be only used with an enum type"
+    },
+    {
       "id": "m3compose_no_rtti_windows_reject",
       "category": "command_line",
       "path": "cases/m3compose_parse_suppresses_held",

@@ -22,6 +22,13 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		nested := input
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
+	case .Control_Directive_Statement:
+		statement, scoped, statement_error := retained_control_directive_scoped(input, input.node)
+		if statement_error != .None {return false, statement_error}
+		if !scoped {return false, retained_uncovered_node(input, report)}
+		nested := input
+		nested.node = statement
+		return retained_statement_terminates(nested, report)
 	case .Block_Statement, .Case_Body:
 		current, child_error := syntax.first_child(input.tree, input.node)
 		if child_error != .None {return false, .Invalid_Value}
