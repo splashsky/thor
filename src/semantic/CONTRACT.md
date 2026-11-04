@@ -3314,6 +3314,12 @@ array element type and the index has the target `int` type. Vet/style
 options, file tags, initializers, addressed bindings, other iterable forms,
 and range-specific diagnostics remain uncovered.
 
+A headerless switch directly inside a block can check its sole default clause
+in a fresh case scope when vet/style options and file tags are absent. Its
+body may contain only empty, assignment, or expression statements already
+covered by their handlers. Selectors, initializers, multiple clauses, case
+values, directives, declarations, and control flow remain uncovered.
+
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure
 boundary records the reference error without checking its operands. Otherwise,
