@@ -231,6 +231,19 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 @(test)
 retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, count: int, error: semantic.Error}{
+		{"package p\n\nmain :: proc() {\n\tfor {\n\t\tif true {break lost}\n\t\t(1 == 1) or_continue gone\n\t\t(1 == 1) or_break absent\n\t}\n}\n", "Undeclared name: lost", 3, .None},
+		{"package p\nmain :: proc() {for {continue lost}}\n", "Undeclared name: lost", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {break lost}}}\n", "Undeclared name: lost", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {(1 == 1) or_break lost}}}\n", "Undeclared name: lost", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {switch {case: (1 == 1) or_break lost}}}}\n", "Undeclared name: lost", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {for {(1 == 1) or_break lost}}}}\n", "Undeclared name: lost", 2, .None},
+		{"package p\nmain :: proc() {for {defer (1 == 1) or_break lost}}\n", "A labelled 'or_break' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {defer (1 == 1) or_break lost}}}\n", "A labelled 'or_break' cannot be used within a 'defer'", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {(1 == 1) or_break _}}}\n", "'_' cannot be used as a value", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {n := 2; (1 == 1) or_break n}}}\n", "'n' is not a label", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {for {defer (1 == 1) or_continue lost}}}\n", "A labelled 'or_continue' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {for {(1 == 1) or_break}}}}\n", "Missing return statement at the end of the procedure", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {_: for {for {(1 == 1) or_break}}}}\n", "A label's name cannot be a blank identifier", 2, .None},
 		{"package p\n\nmain :: proc() {\n\t_ = value\n\tvalue := 1\n\t_ = value\n}\n", "Undeclared name: value", 1, .None},
 		{"package p\n\nmain :: proc() {\n\tx := 1\n\t{x := x + 1; _ = x}\n\t{x := true; _ = x}\n\t_ = x + 1\n}\n", "", 0, .None},
 		{"package p\n\nmain :: proc() {\n\twhen true {value := 1}\n\t_ = value\n}\n", "", 0, .None},
@@ -555,6 +568,24 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expectf(t, sink.message_count == example.count, "%q: got %d diagnostics, wanted %d", example.text, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.count == 3 && example.message == "Undeclared name: lost" {
+				testing.expect_value(t, messages[0].primary.start, u64(52))
+				testing.expect_value(t, messages[0].primary.end, u64(56))
+				testing.expect_value(t, messages[1].message, "Undeclared name: gone")
+				testing.expect_value(t, messages[1].primary.start, u64(81))
+				testing.expect_value(t, messages[1].primary.end, u64(85))
+				testing.expect_value(t, messages[2].message, "Undeclared name: absent")
+				testing.expect_value(t, messages[2].primary.start, u64(106))
+				testing.expect_value(t, messages[2].primary.end, u64(112))
+			}
+			if example.text == "package p\nmain :: proc() {_ = proc() -> proc() {for {(1 == 1) or_break lost}}}\n" ||
+			   example.text == "package p\nmain :: proc() {_ = proc() -> proc() {outer: for {for {(1 == 1) or_break lost}}}}\n" ||
+			   example.text == "package p\nmain :: proc() {_ = proc() -> proc() {for {defer (1 == 1) or_break lost}}}\n" ||
+			   example.text == "package p\nmain :: proc() {_ = proc() -> proc() {for {(1 == 1) or_break _}}}\n" ||
+			   example.text == "package p\nmain :: proc() {_ = proc() -> proc() {for {n := 2; (1 == 1) or_break n}}}\n" ||
+			   example.text == "package p\nmain :: proc() {_ = proc() -> proc() {_: for {for {(1 == 1) or_break}}}}\n" {
+				testing.expect_value(t, messages[1].message, "Missing return statement at the end of the procedure")
+			}
 			if example.message == "Undeclared name: value" {
 				testing.expect_value(t, messages[0].primary.start, u64(33))
 				testing.expect_value(t, messages[0].primary.end, u64(38))
@@ -739,6 +770,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 				}
 				if example.text == "package p\nmain :: proc() {_: for {break _}}\n" {
 					testing.expect_value(t, messages[1].message, "'_' cannot be used as a value")
+				} else if example.text == "package p\nmain :: proc() {_ = proc() -> proc() {_: for {for {(1 == 1) or_break}}}}\n" {
+					testing.expect_value(t, messages[1].message, "Missing return statement at the end of the procedure")
 				} else {
 					testing.expect_value(t, messages[1].message, "A label's name cannot be a blank identifier")
 				}

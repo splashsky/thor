@@ -5283,8 +5283,12 @@ body records each label's symbol and target; repeated names in the same
 procedure receive the reference duplicate-label diagnostic at the later name.
 Labeled branches resolve through the same checked lexical lookup and require an
 enclosing associated target. A resolved non-label or a continue to a non-loop
-label reports the reference diagnostic at the name; absent or unsupported
-targets fail closed. Blank label declarations report at the declaration and
+label reports the reference diagnostic at the name; a missing name reports
+`Undeclared name` at the label, while unsupported targets fail closed.
+An `or_break`, including an invalid or deferred labeled form, records the
+nearest lexical exit and enclosing labeled loops for missing-return recovery,
+stopping at inline-loop and procedure boundaries. Unresolved ordinary labeled
+branches do not. Blank label declarations report at the declaration and
 introduce no binding; blank branch labels report the ordinary blank-value
 diagnostic without lookup. A label used as an expression reports at the
 identifier and yields an invalid operand. The attached statement remains checked. When a resolved target is inside a

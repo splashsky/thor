@@ -142,7 +142,9 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 		return retained_uncovered_node(input, report)
 	}
 	symbol, lookup_error := retained_lookup_checked(input, name, report)
-	if lookup_error == .Unresolved {return retained_uncovered_node(input, report)}
+	if lookup_error == .Unresolved {
+		return retained_undeclared_name(input, report, label_node.span, name)
+	}
 	if lookup_error != .None {return lookup_error}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	target := syntax.Node_ID(0)

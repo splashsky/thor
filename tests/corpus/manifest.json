@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_branch_flow",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_optional_branch_flow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A labelled 'or_break' cannot be used within a 'defer'"
+    },
+    {
+      "id": "m3stmt_missing_branch_labels",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_missing_branch_labels",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: lost"
+    },
+    {
       "id": "m3stmt_type_switch_generic_qualified",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_type_switch_generic_qualified",

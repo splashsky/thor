@@ -81,6 +81,35 @@ retained_flow_break :: proc(input: Retained_Check_Input, target: syntax.Node_ID)
 }
 
 @(private="package", require_results)
+retained_optional_break_flow :: proc(input: Retained_Check_Input, target: syntax.Node_ID) -> Error {
+	if target != 0 {
+		if flow_error := retained_flow_break(input, target); flow_error != .None {return flow_error}
+	}
+	if input.control_flow == nil {return .None}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return .Invalid_Value}
+	path := input.node
+	for parent := node.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		path_node, path_error := syntax.node(input.tree, path)
+		if ancestor_error != .None || path_error != .None {return .Invalid_Value}
+		if ancestor.kind == .Procedure_Expression {break}
+		if ancestor.kind == .Unroll_For_Statement &&
+		   (path_node.kind == .Block_Statement || path_node.kind == .Do_Body) {break}
+		if parent != target && ancestor.parent != 0 &&
+		   (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) {
+			owner, owner_error := syntax.node(input.tree, ancestor.parent)
+			if owner_error != .None {return .Invalid_Value}
+			if owner.kind == .Labeled_Statement {
+				if flow_error := retained_flow_break(input, parent); flow_error != .None {return flow_error}
+			}
+		}
+		path, parent = parent, ancestor.parent
+	}
+	return .None
+}
+
+@(private="package", require_results)
 retained_flow_statement :: proc(input: Retained_Check_Input, terminates: bool) -> Error {
 	if input.control_flow == nil {return .None}
 	flow := (^Retained_Control_Flow_Data)(input.control_flow)

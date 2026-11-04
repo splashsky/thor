@@ -72,12 +72,12 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
+		if token.kind == .Kw_Or_Break {
+			if flow_error := retained_optional_break_flow(input, resolution.termination_target); flow_error != .None {return {}, flow_error}
+		}
 		if next != 0 {
 			label_error := retained_stmt_labeled_branch(input, next, token.kind == .Kw_Or_Continue, report, true)
 			return result, label_error
-		}
-		if resolution.termination_target != 0 && token.kind == .Kw_Or_Break {
-			if flow_error := retained_flow_break(input, resolution.termination_target); flow_error != .None {return {}, flow_error}
 		}
 		if resolution.in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
