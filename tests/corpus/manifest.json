@@ -683,6 +683,14 @@
       "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
     },
     {
+      "id": "m3_proc_variadic_trailing_default",
+      "category": "parameter_acceptance",
+      "path": "cases/m3_proc_variadic_trailing_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3_proc_c_vararg_odin",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_c_vararg_odin",

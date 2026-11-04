@@ -6,6 +6,110 @@ import "../target"
 import "core:testing"
 
 @(test)
+retained_resolves_variadic_with_trailing_default :: proc(t: ^testing.T) {
+	text := "proc(a:..int,b:[]int=nil)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Identifier, span = {1, 5, 6}}, {kind = .Colon, span = {1, 6, 7}},
+		{kind = .Range, span = {1, 7, 9}}, {kind = .Identifier, span = {1, 9, 12}},
+		{kind = .Comma, span = {1, 12, 13}}, {kind = .Identifier, span = {1, 13, 14}},
+		{kind = .Colon, span = {1, 14, 15}}, {kind = .Open_Bracket, span = {1, 15, 16}},
+		{kind = .Close_Bracket, span = {1, 16, 17}}, {kind = .Identifier, span = {1, 17, 20}},
+		{kind = .Assign, span = {1, 20, 21}}, {kind = .Identifier, span = {1, 21, 24}},
+		{kind = .Close_Paren, span = {1, 24, 25}}, {kind = .EOF, span = {1, 25, 25}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 25}, tokens = {0, 16}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 25}, tokens = {0, 15}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 25}, tokens = {1, 15}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 12}, tokens = {2, 6}},
+		{kind = .Name_List, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Name, parent = 6, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
+		{kind = .Variadic_Type, parent = 5, span = {1, 7, 12}, tokens = {4, 6}},
+		{kind = .Operator, parent = 9, span = {1, 7, 9}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 9, span = {1, 9, 12}, tokens = {5, 6}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 13, 24}, tokens = {7, 14}},
+		{kind = .Name_List, parent = 12, span = {1, 13, 14}, tokens = {7, 8}},
+		{kind = .Name, parent = 13, span = {1, 13, 14}, tokens = {7, 8}},
+		{kind = .Operator, parent = 12, span = {1, 14, 15}, tokens = {8, 9}},
+		{kind = .Slice_Type, parent = 12, span = {1, 15, 20}, tokens = {9, 12}},
+		{kind = .Type_Parameters, parent = 16, span = {1, 15, 17}, tokens = {9, 11}},
+		{kind = .Identifier_Expression, parent = 16, span = {1, 17, 20}, tokens = {11, 12}},
+		{kind = .Operator, parent = 12, span = {1, 20, 21}, tokens = {12, 13}},
+		{kind = .Identifier_Expression, parent = 12, span = {1, 21, 24}, tokens = {13, 14}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	scope, _ := artifact_scope(artifact, universe, .File)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	variadic, variadic_error := procedure_variadic(artifact, procedure)
+	testing.expect_value(t, variadic_error, Error.None)
+	testing.expect_value(t, variadic.index, 0)
+	info, _ := type_info(artifact, procedure)
+	tail := scope_member((^Artifact_Data)(artifact), info.params, "b", false)
+	present, proven, default_error := retained_proven_parameter_default(input, tail)
+	testing.expect_value(t, default_error, Error.None)
+	testing.expect(t, present && proven)
+	path: [65]Type_ID
+	testing.expect(t, retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+}
+
+// Reference: m3_proc_variadic_trailing_default.
+@(test)
+retained_variadic_accepts_checked_trailing_default :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	slice, _ := artifact_slice(artifact, integer)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, false, "items", slice, {}), Error.None)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, false, "tail", slice, {}), Error.None)
+	tail := Symbol_ID(len((^Artifact_Data)(artifact).symbols))
+	_, missing := retained_proc_type(artifact, params, results, "", 0)
+	testing.expect_value(t, missing, Error.Invalid_Value)
+	testing.expect_value(t, artifact_param_default_nil(artifact, tail, "nil"), Error.None)
+	procedure, error := retained_proc_type(artifact, params, results, "", 0)
+	if !testing.expect_value(t, error, Error.None) {return}
+	variadic, variadic_error := procedure_variadic(artifact, procedure)
+	testing.expect_value(t, variadic_error, Error.None)
+	testing.expect_value(t, variadic.index, 0)
+	path: [65]Type_ID
+	testing.expect(t, retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+	other_params, _ := artifact_scope(artifact, 0, .Block)
+	other_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, other_params, other_results, false, "a", slice, {})
+	_ = retained_proc_add(artifact, other_params, other_results, false, "b", slice, {})
+	other, other_error := retained_proc_type(artifact, other_params, other_results, "", 1)
+	if !testing.expect_value(t, other_error, Error.None) {return}
+	equal, equal_error := types_equal(artifact, procedure, other)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+}
+
+@(test)
 retained_procedure_resolves_c_variadic_parameter :: proc(t: ^testing.T) {
 	text := `proc "c"(x:int, #c_vararg y: ..u8)`
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)

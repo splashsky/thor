@@ -295,7 +295,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if frame.part_variadic {
 					next, next_error := syntax.next_sibling(input.tree, frame.value)
 					if next_error != .None {return 0, .Invalid_Value}
-					if frame.in_results || frame.variadic_index >= 0 || next != 0 {
+					if frame.in_results || frame.variadic_index >= 0 || frame.part_c_vararg && next != 0 {
 						uncovered := input
 						uncovered.node = frame.value
 						return 0, retained_uncovered_node(uncovered, report)
@@ -331,6 +331,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if next != 0 {
 					part, type_error := retained_proc_part_type(input, next, frame.in_results, report)
 					if type_error != .None {return 0, type_error}
+					if !frame.in_results && frame.variadic_index >= 0 && part.default_node == 0 {
+						uncovered := input
+						uncovered.node = next
+						return 0, retained_uncovered_node(uncovered, report)
+					}
 					frame.value = next
 					frame.part_variadic = part.variadic
 					frame.part_c_vararg = part.c_vararg

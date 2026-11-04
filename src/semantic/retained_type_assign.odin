@@ -115,10 +115,17 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		variadic_type := Type_ID(0)
 		result_count := 0
 		sole_result := Type_ID(0)
-		for symbol in data.symbols {
+		for symbol, symbol_index in data.symbols {
 			if symbol.scope != info.params && symbol.scope != info.results {continue}
 			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
 			if symbol.scope == info.params {
+				if info.retained_proc_variadic && u64(parameter_count) > u64(info.retained_proc_variadic_index) {
+					found_default := false
+					for value in data.defaults {
+						if value.symbol == Symbol_ID(symbol_index + 1) {found_default = true; break}
+					}
+					if !found_default {return false}
+				}
 				if u64(parameter_count) == u64(info.retained_proc_variadic_index) {variadic_type = symbol.type}
 				parameter_count += 1
 			}
@@ -129,7 +136,8 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		}
 		if info.retained_proc_c_vararg && (!info.retained_proc_variadic || convention == "" || convention == "contextless") {return false}
 		if info.retained_proc_variadic && (parameter_count == 0 ||
-		   u64(info.retained_proc_variadic_index) + 1 != u64(parameter_count) ||
+		   u64(info.retained_proc_variadic_index) >= u64(parameter_count) ||
+		   info.retained_proc_c_vararg && u64(info.retained_proc_variadic_index) + 1 != u64(parameter_count) ||
 		   variadic_type == 0 || data.types[int(variadic_type) - 1].kind != .Slice) {return false}
 		if info.retained_proc_diverging && result_count != 0 ||
 		   info.retained_proc_optional && result_count != 2 {return false}

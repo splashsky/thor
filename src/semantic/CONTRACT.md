@@ -1472,10 +1472,11 @@ a final slice parameter and a valid C-vararg convention.
 It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
 must validate target-specific conventions against the selected target first.
-It accepts a final
-variadic parameter represented as a slice; the optional zero-based variadic
+It accepts a variadic parameter represented as a slice, followed only by
+parameters with retained checked defaults; the optional zero-based variadic
 index is `-1` for non-variadic signatures. `#c_vararg` requires a variadic
-parameter and a non-Odin, non-contextless convention. Identity compares the
+final parameter and a non-Odin, non-contextless convention. Calls to signatures
+with parameters following the variadic parameter remain uncovered. Identity compares the
 variadic, C-vararg, diverging, and optional-result flags, calling convention and ordered parameter and result
 types, not names,
 without the legacy 32-entry limit; retained shape matching also has no such

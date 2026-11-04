@@ -82,12 +82,17 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	result_count := 0
 	second_result := Type_ID(0)
 	variadic_type := Type_ID(0)
-	for symbol in data.symbols {
+	for symbol, symbol_index in data.symbols {
 		if symbol.scope != params && symbol.scope != results {continue}
 		if symbol.kind != .Variable || symbol.type == 0 || u64(symbol.type) > u64(len(data.types)) {
 			return 0, .Invalid_Scope
 		}
 		if symbol.scope == params {
+			if variadic_index >= 0 && parameter_count > variadic_index {
+				_, _, found, default_error := parameter_default_value(artifact, Symbol_ID(symbol_index + 1))
+				if default_error != .None {return 0, default_error}
+				if !found {return 0, .Invalid_Value}
+			}
 			if parameter_count == variadic_index {variadic_type = symbol.type}
 			parameter_count += 1
 		} else {
@@ -120,8 +125,9 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	}
 	if variadic_index < -1 || c_vararg && variadic_index < 0 {return 0, .Invalid_Value}
 	if variadic_index >= 0 {
-		if variadic_index != parameter_count - 1 || variadic_type == 0 ||
+		if variadic_index >= parameter_count || variadic_type == 0 ||
 		   data.types[int(variadic_type) - 1].kind != .Slice {return 0, .Invalid_Value}
+		if c_vararg && variadic_index != parameter_count - 1 {return 0, .Invalid_Value}
 		if c_vararg && (normalized == "" || normalized == "contextless") {return 0, .Invalid_Value}
 	}
 	result_type, result_error := retained_proc_results_type(data, results)

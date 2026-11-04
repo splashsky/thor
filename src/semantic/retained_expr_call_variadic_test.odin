@@ -6,6 +6,30 @@ import "../target"
 import "../diagnostic"
 import "core:testing"
 
+@(test)
+retained_call_with_nonfinal_variadic_fails_closed :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+	defer retained_builtin_test_destroy(&f)
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+	integer, _ := retained_typed_basic(f.artifact, .Int)
+	slice, _ := artifact_slice(f.artifact, integer)
+	params, _ := artifact_scope(f.artifact, f.scope, .Block)
+	results, _ := artifact_scope(f.artifact, f.scope, .Block)
+	_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+	_ = retained_proc_add(f.artifact, params, results, false, "tail", slice, {})
+	tail := Symbol_ID(len((^Artifact_Data)(f.artifact).symbols))
+	testing.expect_value(t, artifact_param_default_nil(f.artifact, tail, "nil"), Error.None)
+	procedure, procedure_error := retained_proc_type(f.artifact, params, results, "contextless", 0)
+	if !testing.expect_value(t, procedure_error, Error.None) {return}
+	_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
+	report: Uncovered_Report
+	_, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+}
+
 // Reference: m3expr_variadic_call.
 @(test)
 retained_variadic_call_checks_empty_and_positional_elements :: proc(t: ^testing.T) {
