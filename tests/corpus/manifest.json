@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_atomic_exchange_order_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_exchange_order_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal Atomic_Memory_Order value, got -1"
+    },
+    {
       "id": "m3builtin_atomic_compare_invalid_pair_wrapped",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_compare_invalid_pair_wrapped",

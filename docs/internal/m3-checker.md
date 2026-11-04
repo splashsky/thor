@@ -1024,6 +1024,11 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Out-of-range constant atomic orders now emit the reference value diagnostic
+and return an invalid recovery operand. Bare and wrapped reference cases
+passed 2/2 (`artifacts\corpus\20261104T113608Z-fb358d62`); the distinct
+production candidate passed 0/2 (`artifacts\corpus\20261104T113709Z-e60ad37e`).
+
 Invalid compare-exchange memory-order pairings now report the reference
 message at the success-order expression and retain the optional-ok recovery
 operand. The 36-pair parsed test verifies diagnostics and recovery. Bare and

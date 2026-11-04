@@ -90,8 +90,9 @@ retained_builtin_atomic_exchange :: proc(input: Retained_Check_Input, id: Builti
 	assigned, assignment_error := retained_check_assignment(nested, value, pointer.type, "atomic_exchange_explicit", false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
-	_, check_error := retained_builtin_atomic_order(input, id, report, order_id)
+	checked_order, check_error := retained_builtin_atomic_order(input, id, report, order_id)
 	if check_error != .None {return {}, check_error}
+	if checked_order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	return pointer, .None
 }
 
@@ -119,7 +120,20 @@ retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_I
 		if compare_error != .None {return 0, compare_error}
 		if matches {return index, .None}
 	}
-	return 0, retained_uncovered_builtin(input, id, report)
+	if actual.kind != .Integer || actual.components[0].kind != .Integer {
+		return 0, retained_uncovered_builtin(input, id, report)
+	}
+	value, known := parse_decimal_i64(actual.components[0].text)
+	if !known || input.diagnostics == nil {return 0, retained_uncovered_builtin(input, id, report)}
+	digits: [32]u8
+	text := render_i64(value, digits[:])
+	buffer: [96]u8
+	at := copy(buffer[:], "Illegal Atomic_Memory_Order value, got ")
+	at += copy(buffer[at:], text)
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM013", severity = .Error, primary = order.provenance.span, message = string(buffer[:at]),
+	}); error != .None {return 0, error}
+	return -1, .None
 }
 
 @(private="package")
@@ -154,8 +168,10 @@ retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id
 	}
 	success, success_error := retained_builtin_atomic_order(input, id, report, arguments[2])
 	if success_error != .None {return {}, success_error}
+	if success < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	failure, failure_error := retained_builtin_atomic_order(input, id, report, arguments[3])
 	if failure_error != .None {return {}, failure_error}
+	if failure < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	data := (^Retained_Checker_Data)(input.checker)
 	comparable, comparable_error := retained_type_comparable(data.artifact, pointer.type)
 	if comparable_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}

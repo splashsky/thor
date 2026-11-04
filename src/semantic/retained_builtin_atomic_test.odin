@@ -72,6 +72,22 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 				} else {
 					testing.expect_value(t, error, Error.Uncovered_Construct)
 				}
+				if example.known && !example.other_type && !example.variable && !example.valid {
+					input := retained_builtin_test_input(&f)
+					messages: [1]diagnostic.Message
+					text: [96]u8
+					sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+					input.diagnostics = &sink
+					result, error = check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report)
+					testing.expect_value(t, error, Error.None)
+					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+					if testing.expect_value(t, sink.message_count, 1) {
+						expected := "Illegal Atomic_Memory_Order value, got -1" if example.number == "-1" else
+						            "Illegal Atomic_Memory_Order value, got 6"
+						testing.expect_value(t, messages[0].message, expected)
+						testing.expect_value(t, messages[0].primary, source.Span{1, 6, 7})
+					}
+				}
 				retained_builtin_test_destroy(&f)
 			}
 		}
