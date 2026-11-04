@@ -67004,6 +67004,63 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_group_poly_any_int",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_poly_any_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_group_poly_any_int_no_match",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_poly_any_int_no_match",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+      "diagnostic_position": {"offset": 158, "line": 5, "column": 35},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_named",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_group_named_no_match",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_named_no_match",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+      "diagnostic_position": {"offset": 169, "line": 5, "column": 35},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_nested_rejection",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_nested_rejection",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got identifier",
+      "diagnostic_position": {"offset": 142, "line": 5, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_fmt_benchmark",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_fmt_benchmark",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_record_instance_render",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_record_instance_render",

@@ -168,6 +168,12 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 				message = "Expected a procedure entity"
 			case .Builtin, .Generic_Record:
 				message = "Expected a procedure entity"
+			case .Procedure_Group:
+				checker := (^Retained_Checker_Data)(input.checker)
+				kind, kind_error := symbol_kind(checker.artifact, operand.symbol)
+				if kind_error != .None {return {}, kind_error}
+				if kind != .Procedure_Group {return retained_expr_uncovered(argument, report)}
+				message = "Expected a valid entity name in procedure group, got identifier"
 			case .Constant:
 				data := (^Retained_Checker_Data)(input.checker)
 				type, type_error := retained_underlying_type(data.artifact, operand.type)
