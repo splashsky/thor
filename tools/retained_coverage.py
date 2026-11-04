@@ -14,11 +14,31 @@ import subprocess
 import sys
 
 from common import ROOT, ToolError, capture, command, digest, executable, load_config, reference_executable, stream, write_json
-from corpus import fingerprint, load_cases, normalized, read_case_list
+from corpus import expectations, fingerprint, load_cases, normalized, read_case_list
 
 
-HEADER = struct.Struct("<BBHQQI")
+HEADER = struct.Struct("<BBHQQIIB")
 NEUTRAL_FLAGS = {"-json-errors", "-thread-count:1"}
+CHECK_FLAGS = ("-no-entry-point", "-strict-style", "-vet", "-warnings-as-errors")
+
+
+def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
+    unsupported = []
+    limit = "36"
+    limit_seen = False
+    for flag in flags:
+        if flag in NEUTRAL_FLAGS or flag in CHECK_FLAGS:
+            continue
+        prefix = "-max-error-count:"
+        if flag.startswith(prefix) and not limit_seen:
+            value = flag[len(prefix):]
+            if re.fullmatch(r"[0-9]+", value) and 0 < int(value) <= 2**31 - 1:
+                limit = value
+                limit_seen = True
+                continue
+        unsupported.append(flag)
+    bits = "".join("1" if flag in flags else "0" for flag in CHECK_FLAGS)
+    return bits, limit, unsupported
 
 
 def syntax_kinds() -> list[str]:
@@ -35,25 +55,30 @@ def syntax_kinds() -> list[str]:
 def decode_result(data: bytes, kinds: list[str]) -> dict:
     if len(data) < HEADER.size:
         raise ToolError("The retained probe returned a truncated record.")
-    status, stage, kind, start, end, file_id = HEADER.unpack_from(data)
+    status, stage, kind, start, end, file_id, builtin, is_builtin = HEADER.unpack_from(data)
     if status == 3:
+        if any((stage, kind, start, end, file_id, builtin, is_builtin)):
+            raise ToolError("The retained probe returned an invalid checked record.")
         payload = data[HEADER.size:]
         if len(payload) < 8:
             raise ToolError("The retained probe returned truncated checked diagnostics.")
         exit_code, stdout_len = struct.unpack_from("<iI", payload)
-        if stdout_len > len(payload) - 8:
+        if exit_code not in (0, 1) or stdout_len > len(payload) - 8:
             raise ToolError("The retained probe returned an invalid stdout length.")
         return {"status": "covered", "exit_code": exit_code,
                 "stdout": payload[8:8 + stdout_len], "stderr": payload[8 + stdout_len:]}
-    if status not in (0, 1, 2) or kind >= len(kinds) or end < start:
+    if status not in (0, 1, 2) or kind >= len(kinds) or end < start or is_builtin not in (0, 1):
         raise ToolError("The retained probe returned an invalid record.")
+    if bool(builtin) != bool(is_builtin) or (status != 0 and is_builtin):
+        raise ToolError("The retained probe returned an invalid builtin identity.")
     try:
         path = data[HEADER.size:].decode("utf-8")
     except UnicodeDecodeError as error:
         raise ToolError("The retained probe returned a non-UTF-8 source path.") from error
     if bool(file_id) != bool(path):
         raise ToolError("The retained probe returned inconsistent source identity.")
-    construct = kinds[kind] if status == 0 else ("Graph_Diagnostic" if status == 1 else "Graph_Failure")
+    construct = (f"Builtin#{builtin}" if is_builtin else kinds[kind]) if status == 0 else (
+        "Graph_Diagnostic" if status == 1 else "Graph_Failure")
     return {"status": "uncovered", "construct": construct, "stage": stage,
             "source": path or None, "file": file_id, "start": start, "end": end,
             "tool_failure": status == 2}
@@ -75,7 +100,7 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str) -> dict:
     record = {"id": case["id"]}
-    unsupported = [flag for flag in case["flags"] if flag not in NEUTRAL_FLAGS]
+    bits, limit, unsupported = checking_options(case["flags"])
     if unsupported:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
                 "flags": unsupported, "source": None, "tool_failure": False}
@@ -87,7 +112,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     env.update(config["environment"])
     env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
                THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
-               THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary))
+               THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
+               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit)
     try:
         completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
                                    timeout=config["timeouts"]["compile_seconds"], check=False)
@@ -113,6 +139,11 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     actual = capture(args, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])
     write_json(output / "records" / f"{case['id']}-reference.json", actual)
     try:
+        expected_case = {**case, "mode": "check"}
+        expected_case.pop("runtime", None)
+        expected_failures = expectations(expected_case, {"compile": actual})
+        if expected_failures:
+            raise ToolError("Reference did not satisfy case expectations: " + "; ".join(expected_failures))
         failures = compare_diagnostics(result, actual, source, output)
     except ToolError as error:
         return {**record, "status": "uncovered", "construct": "Reference_Failure",

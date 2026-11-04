@@ -232,8 +232,14 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 
 @(private="package", require_results)
 graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator) -> (semantic.Retained_Program_Result, semantic.Error) {
+	import_capacity := 0
+	for file in graph.files[:graph.file_count] {
+		if len(file.unit.imports) > max(int) - import_capacity {return {}, .Too_Large}
+		import_capacity += len(file.unit.imports)
+	}
 	order := make([]int, graph.package_count, allocator)
 	files := make([]semantic.Retained_Program_File, graph.file_count, allocator)
+	imports := make([]semantic.Retained_Program_Import, import_capacity, allocator)
 	defer {
 		for file in files {
 			if file.tree != nil {
@@ -243,10 +249,12 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		}
 		if order != nil {delete(order, allocator)}
 		if files != nil {delete(files, allocator)}
+		if imports != nil {delete(imports, allocator)}
 	}
-	if len(order) != graph.package_count || len(files) != graph.file_count {return {}, .Allocation_Failed}
+	if len(order) != graph.package_count || len(files) != graph.file_count ||
+	   len(imports) != import_capacity {return {}, .Allocation_Failed}
 	if error := graph_retained_package_order(graph, order, allocator); error != .None {return {}, error}
-	count := 0
+	count, import_count := 0, 0
 	for package_index in order {
 		for file_index := graph.file_count - 1; file_index >= 0; file_index -= 1 {
 			file := &graph.files[file_index]
@@ -264,11 +272,44 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 				number_reader = {user_data = unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = unit, decode = graph_decode_text_literal},
 			}
+			for node, node_index in nodes {
+				if node.kind != .Import_Declaration || node.parent != 1 {continue}
+				import_index := -1
+				for start, i in unit.import_starts {
+					if start.file == node.span.file && start.start == node.span.start {import_index = i; break}
+				}
+				if import_index < 0 || import_index >= len(unit.imports) || import_count >= len(imports) {
+					return {}, .Invalid_Value
+				}
+				imp := unit.imports[import_index]
+				span, span_ok := graph_import_span(unit, import_index)
+				if !span_ok {return {}, .Invalid_Value}
+				target, intrinsic := -1, false
+				name := imp.alias
+				for link in graph.links[:graph.link_count] {
+					if link.file_index != file_index || link.import_index != import_index {continue}
+					if target != -1 || link.package_index < 0 || link.package_index >= graph.package_count {
+						return {}, .Invalid_Value
+					}
+					target = link.package_index
+					if !imp.has_alias {name = graph.packages[target].name}
+				}
+				if target == -1 && (imp.path == "base:intrinsics" || imp.path == "core:intrinsics") {
+					intrinsic = true
+					if !imp.has_alias {name = "intrinsics"}
+				}
+				imports[import_count] = {
+					file_index = count, declaration = syntax.Node_ID(node_index + 1), target_package = target,
+					name = name, name_span = span, intrinsics = intrinsic,
+				}
+				import_count += 1
+			}
 			count += 1
 		}
 	}
 	return semantic.retained_check_program({
-		package_count = graph.package_count, files = files[:count], description = description,
+		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
+		files = files[:count], imports = imports[:import_count], description = description,
 		options = graph.options, scratch = allocator,
 	})
 }
@@ -283,8 +324,8 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 		if error != .None {return false}
 		name = view.name
 	}
-	bytes := make([]u8, 24 + len(name), context.allocator)
-	if len(bytes) != 24 + len(name) {return false}
+	bytes := make([]u8, 29 + len(name), context.allocator)
+	if len(bytes) != 29 + len(name) {return false}
 	defer delete(bytes)
 	bytes[0], bytes[1] = status, u8(result.stage)
 	kind := u16(result.first_kind)
@@ -295,7 +336,10 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 	}
 	file := u32(result.first.file)
 	for i in 0..<4 {bytes[20 + i] = u8((file >> uint(i * 8)) & 255)}
-	copy(bytes[24:], transmute([]u8)name)
+	builtin := u32(result.first_builtin)
+	for i in 0..<4 {bytes[24 + i] = u8((builtin >> uint(i * 8)) & 255)}
+	if result.first_is_builtin {bytes[28] = 1}
+	copy(bytes[29:], transmute([]u8)name)
 	return os.write_entire_file(path, bytes) == nil
 }
 
@@ -1421,7 +1465,7 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -1429,6 +1473,8 @@ when #config(THOR_M3_COVERAGE, false) {
 		os_size, os_error := environment.read("THOR_M3_OS", os_storage[:])
 		arch_size, arch_error := environment.read("THOR_M3_ARCH", arch_storage[:])
 		output_size, output_error := environment.read("THOR_M3_OUTPUT", output_storage[:])
+		option_size, option_error := environment.read("THOR_M3_OPTIONS", option_storage[:])
+		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
@@ -1438,6 +1484,29 @@ when #config(THOR_M3_COVERAGE, false) {
 		graph := graph_create(platform.default_file_system(), context.allocator)
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
+		if option_error == .None {
+			if !testing.expect(t, option_size == 4) {return}
+			for value in option_storage[:option_size] {
+				if !testing.expect(t, value == '0' || value == '1') {return}
+			}
+			graph.options.no_entry_point = option_storage[0] == '1'
+			graph.options.strict_style = option_storage[1] == '1'
+			if option_storage[2] == '1' {
+				graph.options.vet = {.Unused_Variables, .Unused_Imports, .Shadowing, .Using_Statement, .Deprecated, .Cast, .When_Shadowing}
+			}
+			graph.warnings_as_errors = option_storage[3] == '1'
+			graph.options.warnings_as_errors = graph.warnings_as_errors
+		}
+		if limit_error == .None {
+			if !testing.expect(t, limit_size > 0) {return}
+			limit := 0
+			for value in limit_storage[:limit_size] {
+				if !testing.expect(t, value >= '0' && value <= '9' && limit <= (max(int) - int(value - '0')) / 10) {return}
+				limit = limit * 10 + int(value - '0')
+			}
+			if !testing.expect(t, limit > 0) {return}
+			budget.limit = limit
+		}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, string(root_storage[:root_size]), string(input_storage[:input_size]), nil)
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}

@@ -13,17 +13,26 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_checking_options_preserve_limits_and_fail_closed(self):
+        bits, limit, unsupported = retained_coverage.checking_options(
+            ["-json-errors", "-no-entry-point", "-vet", "-warnings-as-errors", "-max-error-count:2"])
+        self.assertEqual((bits, limit, unsupported), ("1011", "2", []))
+        _, _, unsupported = retained_coverage.checking_options(["-target:linux_amd64"])
+        self.assertEqual(unsupported, ["-target:linux_amd64"])
+
     def test_uncovered_record_preserves_kind_and_location(self):
-        data = struct.pack("<BBHQQI", 0, 0, 1, 4, 9, 2) + b"source.odin"
+        data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])
         self.assertEqual(result["status"], "uncovered")
         self.assertEqual((result["construct"], result["source"], result["start"], result["end"]),
                          ("Region", "source.odin", 4, 9))
         with self.assertRaises(ToolError):
             retained_coverage.decode_result(data[:10], ["File", "Region"])
+        builtin = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 17, 1) + b"source.odin"
+        self.assertEqual(retained_coverage.decode_result(builtin, ["File", "Region"])["construct"], "Builtin#17")
 
     def test_checked_output_requires_exact_diagnostics_and_real_reference_result(self):
-        payload = struct.pack("<BBHQQI", 3, 0, 0, 0, 0, 0) + struct.pack("<iI", 1, 0) + b"diagnostic"
+        payload = struct.pack("<BBHQQIIB", 3, 0, 0, 0, 0, 0, 0, 0) + struct.pack("<iI", 1, 0) + b"diagnostic"
         candidate = retained_coverage.decode_result(payload, ["File"])
         reference = {"error": None, "exit_code": 1, "stdout_base64": "",
                      "stderr_base64": base64.b64encode(b"diagnostic").decode("ascii")}
