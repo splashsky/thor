@@ -21,6 +21,10 @@ retained_generic_group_reports_proven_invalid_members :: proc(t: ^testing.T) {
 		"package p\n@(unknown) f :: (proc{int, 1})\n",
 		"package p\n@(tag=\"x\") f :: proc{int, 1}\n",
 		"package p\n@(tag=\"x\") f :: (proc{int, 1})\n",
+		"package p\nf :: proc{true, 1}\n",
+		"package p\nf :: (proc{true, 1})\n",
+		"package p\nf :: proc{len, 1}\n",
+		"package p\nf :: (proc{len, 1})\n",
 	}) {
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
