@@ -1455,6 +1455,14 @@ and field type belong to the artifact, and provenance is the outer selector.
 The lookup path is allocated from input scratch and released before return;
 it is not retained in the operand.
 Private paths and other struct selector forms are uncovered.
+Single-component selectors `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` on
+fixed arrays of one through four elements resolve only when the component is
+within bounds and its element type is proven. Aliases and one pointer layer
+are followed; a pointer yields variable addressing, while a direct array
+preserves value, variable or context addressing. The resulting operand has
+the element type, zero symbol (the component is synthetic), and whole-selector
+provenance. Multicomponent swizzles, larger arrays and missing components remain
+uncovered. This checking result does not itself authorize lowering.
 An explicit selector on a complete retained enum type, or an implicit selector
 with such a type as its hint, resolves a direct enumerator and returns its
 artifact-owned type and checker-owned exact value.

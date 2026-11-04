@@ -22418,6 +22418,15 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_array_components",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_array_components",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "body_composite_conversion",
       "category": "body_rejection",
       "path": "cases/body_composite_conversion",
