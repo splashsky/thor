@@ -116,7 +116,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			}
 			if assign_error != .None {return {}, assign_error}
 			if !assignable {
-				if count != 1 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+				if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 				arena: mem.Dynamic_Arena
 				mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 				defer mem.dynamic_arena_destroy(&arena)
@@ -130,6 +130,42 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 				diagnostic_count, report_error := check_or_return_end(node.span, actual, expected, messages[:], labels[:], text[:], scratch)
 				if report_error != .None {return {}, report_error}
 				if diagnostic_count != 1 {return {}, .Invalid_Value}
+				if count > 1 {
+					parts := make([]string, count, scratch)
+					if parts == nil {return {}, .Allocation_Failed}
+					part_count := 0
+					note_prefix := "\tProcedure return value types: ("
+					size := len(note_prefix) + 1
+					for member in artifact.symbols {
+						if member.scope != signature.results {continue}
+						if part_count >= count {return {}, .Invalid_Value}
+						part, part_ok := render_member_type(data.artifact, member.type, input.description, scratch)
+						if !part_ok {return retained_expr_uncovered(input, report)}
+						if len(part) > max(int) - size - 2 {return {}, .Too_Large}
+						size += len(part)
+						if part_count != 0 {size += 2}
+						parts[part_count] = part
+						part_count += 1
+					}
+					if part_count != count {return {}, .Invalid_Value}
+					buffer := make([]u8, size, scratch)
+					if buffer == nil {return {}, .Allocation_Failed}
+					at := copy(buffer, note_prefix)
+					for part, index in parts {
+						if index != 0 {at += copy(buffer[at:], ", ")}
+						at += copy(buffer[at:], part)
+					}
+					at += copy(buffer[at:], ")")
+					notes := [1]string{string(buffer[:at])}
+					messages[0].notes = notes[:]
+					if !named {
+						messages[0].message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"
+					}
+					if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+						return {}, record_error
+					}
+					return result, .None
+				}
 				if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
 					return {}, record_error
 				}

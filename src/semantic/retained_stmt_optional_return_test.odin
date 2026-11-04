@@ -29,6 +29,8 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		{.Bool, .Bool, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 		{.Bool, .Int, false, false, false, false, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
 		{.Bool, .Int, true, false, false, false, false, .None, "Cannot assign end value of type 'untyped bool' to 'int' in 'or_return'"},
+		{.Bool, .Int, false, true, true, false, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
+		{.Bool, .Int, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 		{.Bool, .Bool, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
 		{.Bool, .Bool, false, false, false, true, true, .None, "'or_return' requires the current procedure to have at least one return value"},
 		{.Bool, .Int, false, false, false, true, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
@@ -124,7 +126,11 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})
 			if example.result == .Int {
 				testing.expect_value(t, len(messages[0].notes), 1)
-				if len(messages[0].notes) == 1 {testing.expect_value(t, messages[0].notes[0], "\tProcedure return value type: int")}
+				if len(messages[0].notes) == 1 {
+					note := "\tProcedure return value type: int"
+					if example.multiple {note = "\tProcedure return value types: (int, int)"}
+					testing.expect_value(t, messages[0].notes[0], note)
+				}
 			}
 			input.diagnostics = nil
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
