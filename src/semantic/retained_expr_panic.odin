@@ -22,5 +22,8 @@ retained_expr_panic :: proc(input: Retained_Check_Input, arguments: syntax.Node_
 	if operand.mode != .Constant || class != .String {
 		return retained_assert_invalid_argument(input, report, node, argument, "string")
 	}
+	if input.panic_policy == .Ignore {
+		return {mode = .No_Value, diverges = true, provenance = {input.node, node.span}}, .None
+	}
 	return retained_expr_uncovered(input, report)
 }

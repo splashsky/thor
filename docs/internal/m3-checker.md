@@ -1066,7 +1066,10 @@ The reference was `dev-2026-10-nightly:84bc3fc`, SHA-256
 
 The retained checker now reports represented `#panic` arity and nonconstant
 string-argument findings, preserving first-operand warning and error-budget
-order. Constant-string panics remain uncovered. Reference argument and ordering
+order. Constant-string panics with attested ignore policy return a diverging
+no-value operand; normal reporting remains uncovered. Ignored-panic and
+unreachable-statement reference cases passed 4/4
+(`artifacts\corpus\20261104T101507Z-1dddb886`). Reference argument and ordering
 cases passed 6/6 (`artifacts\corpus\20261104T090644Z-7d32995a`); a distinct
 production candidate passed 0/6 (`artifacts\corpus\20261104T090645Z-23599164`).
 These retained checks do not establish production pipeline parity.

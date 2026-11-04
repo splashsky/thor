@@ -1,6 +1,70 @@
 {
   "cases": [
     {
+      "id": "m3directive_panic_ignored_unreachable",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_ignored_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point",
+        "-internal-ignore-panic",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Statements after a diverging procedure call are never executed",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 4,
+        "column": 5
+      }
+    },
+    {
+      "id": "m3directive_panic_ignored_unreachable_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_ignored_unreachable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point",
+        "-internal-ignore-panic",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Statements after a diverging procedure call are never executed",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 4,
+        "column": 5
+      }
+    },
+    {
+      "id": "m3directive_panic_ignored",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_ignored",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point",
+        "-internal-ignore-panic"
+      ]
+    },
+    {
+      "id": "m3directive_panic_ignored_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_panic_ignored_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point",
+        "-internal-ignore-panic"
+      ]
+    },
+    {
       "id": "m3directive_reverse_array",
       "category": "control_directives",
       "path": "cases/m3directive_reverse_array",

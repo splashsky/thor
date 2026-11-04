@@ -9,12 +9,13 @@ import "core:testing"
 retained_program_forwards_package_inventory :: proc(t: ^testing.T) {
 	names := [?]string{"p", "runtime"}
 	files: [1]Retained_Program_File
-	program := Retained_Program_Input{files = files[:], package_inventory = {selected_graph_complete = true, names = names[:]}}
+	program := Retained_Program_Input{files = files[:], package_inventory = {selected_graph_complete = true, names = names[:]}, panic_policy = .Ignore}
 	check := retained_program_context(program, nil, 0, 0, 0, nil, nil)
 	testing.expect(t, check.package_inventory.selected_graph_complete)
 	testing.expect_value(t, len(check.package_inventory.names), 2)
 	testing.expect_value(t, check.package_inventory.names[0], "p")
 	testing.expect_value(t, check.package_inventory.names[1], "runtime")
+	testing.expect_value(t, check.panic_policy, Retained_Panic_Policy.Ignore)
 }
 
 @(test)

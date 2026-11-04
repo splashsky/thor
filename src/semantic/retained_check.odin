@@ -40,6 +40,8 @@ Retained_Checking_Policy :: struct {
 	no_type_assert: bool,
 }
 
+Retained_Panic_Policy :: enum {Unknown, Report, Ignore}
+
 Retained_Package_Inventory :: struct {
 	selected_graph_complete: bool,
 	names: []string,
@@ -83,6 +85,7 @@ Retained_Check_Input :: struct {
 	file_reader: Retained_File_Reader,
 	checking_policy: Retained_Checking_Policy,
 	package_inventory: Retained_Package_Inventory,
+	panic_policy: Retained_Panic_Policy,
 }
 
 Builtin_Uncovered :: struct {

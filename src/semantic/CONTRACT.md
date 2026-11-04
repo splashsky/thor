@@ -2527,8 +2527,12 @@ non-selector forms produce a grammar diagnostic when their reference syntax
 description is known, and otherwise fail closed.
 `#panic` checks its first argument before an arity diagnostic. A represented
 nonconstant or non-string operand receives the reference constant-string
-diagnostic. Constant-string panics remain uncovered because the selected
-ignore-panic policy and procedure context are not established by this seam.
+diagnostic. `Retained_Panic_Policy` is explicit selected-build evidence:
+`Unknown` attests nothing, `Ignore` attests ignored compile-time panics and
+`Report` attests normal reporting. `panic_policy` is copied from program to
+nested check inputs. Under `Ignore`, a constant-string panic returns a
+diverging no-value operand; its following-statement checks remain active.
+Unknown policy and normal reporting currently fail closed for constant strings.
 `#partial` composites delegate ordinary array, slice and struct values to the
 same expression checks, preserving their type, mode and dependencies and using
 the directive's provenance. Enumerated arrays and other results fail closed.

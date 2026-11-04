@@ -38,6 +38,7 @@ Retained_Program_Input :: struct {
 	package_inventory: Retained_Package_Inventory,
 	error_limit: int,
 	scratch: mem.Allocator,
+	panic_policy: Retained_Panic_Policy,
 }
 
 Retained_Program_Stage :: enum {
@@ -89,6 +90,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		source_location_files = input.source_location_files,
 		conditional_sources_complete = input.conditional_sources_complete,
 		package_inventory = input.package_inventory,
+		panic_policy = input.panic_policy,
 		unverified_package_scope = true,
 	}
 }
