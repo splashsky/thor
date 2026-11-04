@@ -16,7 +16,7 @@ retained_optional_failure_valid :: proc(artifact: Artifact, type: Type_ID) -> (b
 retained_optional_split :: proc(checker: Retained_Checker, tree: syntax.Tree, child: Retained_Operand) -> (success, failure: Type_ID, error: Error) {
 	if checker == nil {return 0, 0, .Invalid_Value}
 	if child.mode != .Value && child.mode != .Variable && child.mode != .Constant &&
-	   child.mode != .Map_Index && child.mode != .Optional_Ok {
+	   child.mode != .Map_Index && child.mode != .Optional_Ok && child.mode != .Optional_Ok_Pointer {
 		return 0, 0, .Uncovered_Construct
 	}
 	data := (^Retained_Checker_Data)(checker)
@@ -61,7 +61,8 @@ retained_optional_split :: proc(checker: Retained_Checker, tree: syntax.Tree, ch
 		return leading, last, .None
 	}
 	optional := child.mode == .Map_Index && node.kind == .Index_Expression ||
-	            child.mode == .Optional_Ok && node.kind == .Type_Assertion_Expression
+	            child.mode == .Optional_Ok && node.kind == .Type_Assertion_Expression ||
+	            child.mode == .Optional_Ok_Pointer && info.kind == .Pointer
 	if optional {
 		for candidate, index in artifact.types {
 			if candidate.kind == .Basic && candidate.basic.typed == .Bool && candidate.basic.untyped == .Invalid {

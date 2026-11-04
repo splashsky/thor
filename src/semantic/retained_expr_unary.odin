@@ -166,7 +166,9 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		nested.node, nested.expected_type = child, 0
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return {}, check_error}
-		if operand.mode != .Variable || operand.type == 0 {return retained_expr_uncovered(input, report)}
+		if operand.mode != .Variable && operand.mode != .Map_Index || operand.type == 0 {
+			return retained_expr_uncovered(input, report)
+		}
 		checker := (^Retained_Checker_Data)(input.checker)
 		data, data_error := artifact_data(checker.artifact)
 		if data_error != .None {return {}, data_error}
@@ -179,7 +181,8 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		if !retained_type_proven(data, operand.type, &path, 0) {return retained_expr_uncovered(input, report)}
 		pointer, pointer_error := artifact_pointer(checker.artifact, operand.type)
 		if pointer_error != .None {return {}, pointer_error}
-		return {mode = .Value, type = pointer, provenance = {input.node, node.span}}, .None
+		mode := Addressing_Mode.Optional_Ok_Pointer if operand.mode == .Map_Index else Addressing_Mode.Value
+		return {mode = mode, type = pointer, provenance = {input.node, node.span}}, .None
 	}
 	op: Exact_Unary
 	#partial switch operator.kind {

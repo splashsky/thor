@@ -962,11 +962,11 @@ the procedure verifies the node reference and span but does not authenticate
 the checking transaction. A value or optional-ok tuple with at least two elements
 returns its final element as the failure and its leading element as the success.
 For more than two elements the success is a newly allocated tuple retaining the
-leading types and names. A checked map-index or type-assertion operand returns its value
-type and a typed `bool`; the latter reuses the first existing retained basic
+leading types and names. A checked map-index, type-assertion, or optional-pointer
+operand returns its value type and a typed `bool`; the latter reuses the first existing retained basic
 `bool` type or allocates one in the writable artifact. A scalar value,
 variable or constant returns zero for success and its own type for failure.
-Other modes, scalar optional calls, optional pointers and shorter tuples return
+Other modes, scalar optional calls and shorter tuples return
 `Uncovered_Construct`. Invalid handles or mismatched provenance return an
 error. If the artifact is published, a longer tuple or a missing retained basic
 `bool` returns `Published`; allocation failures propagate without publishing a split. The result
@@ -3004,7 +3004,8 @@ Results keep the outer node as provenance; nonconstant results have value mode
 and no entity or exact handle. `!` produces an untyped boolean result.
 Address-of checks its child without a contextual type and produces a value
 of artifact-owned pointer type for a variable with a proven concrete type,
-excluding bit-field members. Unrepresented addressability and diagnostics
+excluding bit-field members. A checked map index instead yields an optional-ok
+pointer to the value type. Unrepresented addressability and diagnostics
 fail closed. Later graph composition and lowering must preserve address escape.
 Applicable source findings are copied to the caller's diagnostic sink. When
 a required expression spelling, type rule, or exact result is not supported,
