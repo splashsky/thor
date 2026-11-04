@@ -791,6 +791,44 @@ target flags and feature overrides remain uncovered. Its checker-owned exact
 handles must be consumed by the artifact-copying procedure-feature seam; they
 do not establish signature, body, call or compilation correctness.
 
+### Scope construction checkpoint
+
+The unconditional program `Bindings` gate and the duplicate public
+package-binding enumeration and completeness APIs have been removed. Stage
+wire values after the removed gate remain unchanged. The retained program
+still uses conservative scope lookup and conditional guards: selected
+conditionals, runtime-provided builtin declarations and every universe value
+are not yet established. No undeclared-name proof has been published.
+
+On `windows/amd64` with reference `dev-2026-10-nightly:84bc3fc`
+(SHA-256 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+the stable-stage probe reaches:
+
+| Input | First stage | Construct | Source |
+|---|---|---|---|
+| `base:runtime` | Resolution | `Name` | `base/runtime/core.odin` bytes 25628–25636 (`kernel32`) |
+| `core:fmt` | When | `Selector_Expression` | `core/bytes/bytes.odin` bytes 219–248 (`intrinsics.has_target_feature`) |
+| `examples/demo` | When | `Selector_Expression` | `core/bytes/bytes.odin` bytes 219–248 (`intrinsics.has_target_feature`) |
+
+These are uncovered events, not successful checks. With complete synthetic
+metadata the compiler-initialized unqualified profile is tested against its
+declared inventory, and each dispatched builtin ID is tested for a universe
+or intrinsic-package binding. Neither test establishes that all reference
+intrinsics or runtime-injected `@(builtin)` declarations are installed.
+The retained coverage sample at `build\m3decl-stable-200\report.json`
+used 200 manifest-spaced cases and two jobs. It recorded 22 covered matches,
+164 runtime `Name` first stops at `kernel32`, two corpus-file `Name` stops,
+three `Checking_Options`, and one `Asm_Body_Region`. Eight additional cases
+had tool failures: seven 30-second timeouts and one allocation failure. The
+run exited nonzero; those failures are not valid source rejections.
+The semantic metadata has fields for these values, but the retained-program
+producer does not yet supply all selected-invocation values. Identity metadata
+provides compiler version and library root but has no reference-version hash,
+vendor, build-project name, microarchitecture, compile timestamp or minimum
+OS version. The producer also leaves some optimization, subtarget, subsystem,
+separate-module, Valgrind and LLVM-f16 policy facts unknown. Their values must
+be injected rather than inferred from the host or fabricated.
+
 ### Post-integration-p declaration checkpoint
 
 The retained checker now installs the synthetic `ODIN_DEFAULT_CALLING_CONVENTION`
