@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -130,8 +131,14 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 					if equal_error != .None {return equal_error}
 					if equal {match = index; break}
 				}
-				if match < 0 || variants[match].seen {return retained_uncovered_node(nested, report)}
-				variants[match].seen = true
+				if match < 0 {return retained_uncovered_node(nested, report)}
+				if variants[match].seen {
+					if duplicate_error := retained_type_switch_duplicate(nested, report, clause, value); duplicate_error != .None {
+						return duplicate_error
+					}
+				} else {
+					variants[match].seen = true
+				}
 				count += 1
 				if count == 1 {binding_type = case_operand.type} else {binding_type = operand.type}
 				value, value_error = syntax.next_sibling(input.tree, value)
@@ -182,4 +189,33 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		}
 	}
 	return .None
+}
+
+@(private="package")
+retained_type_switch_duplicate :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, clause, value: syntax.Node_ID) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, value)
+	if node_error != .None || node.span.end < node.span.start ||
+	   node.span.end - node.span.start > u64(max(int) - len("Duplicate type case ''")) {return .Invalid_Value}
+	buffer := make([]u8, max(1, int(node.span.end - node.span.start)), input.scratch)
+	if buffer == nil {return .Allocation_Failed}
+	defer delete(buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, value, buffer)
+	if spelling_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+	if spelling_error != .None {return spelling_error}
+	message := make([]u8, len(spelling) + len("Duplicate type case ''"), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Duplicate type case '")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "'")
+	operator, operator_error := syntax.first_child(input.tree, clause)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	if operator_node_error != .None || operator_node.kind != .Operator {return .Invalid_Value}
+	labels := [1]diagnostic.Label{{operator_node.span, "previous type case"}}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM021", severity = .Error, primary = node.span,
+		message = string(message[:at]), labels = labels[:],
+	})
 }

@@ -7,15 +7,17 @@ import "core:testing"
 
 @(test)
 retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, error: semantic.Error}{
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1}}\n", .None},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v}}\n", .None},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", .None},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch _ in x {case int:; case bool:}}\n", .None},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .Uncovered_Construct},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case string:}}\n", .Uncovered_Construct},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .Uncovered_Construct},
+	for example in ([?]struct {text: string, error: semantic.Error, message: string}{
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1}}\n", .None, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v}}\n", .None, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", .None, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch _ in x {case int:; case bool:}}\n", .None, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case: _ = v}}\n", .None, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .Uncovered_Construct, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case string:}}\n", .Uncovered_Construct, ""},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'"},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'"},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int, int: _ = v}}\n", .None, "Duplicate type case 'int'"},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -63,6 +65,24 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		got := semantic.check_retained_statement(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v (first %v at %v)",
 		                example.text, got, example.error, report.first_kind, report.first)
-		testing.expect_value(t, sink.message_count, 0)
+		if example.message == "" {
+			testing.expect_value(t, sink.message_count, 0)
+		} else if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			if testing.expect_value(t, len(messages[0].labels), 1) {
+				testing.expect_value(t, messages[0].labels[0].message, "previous type case")
+				for node, i in nodes {
+					if node.kind != .Case_Clause {continue}
+					if messages[0].primary.start < node.span.start || messages[0].primary.end > node.span.end {continue}
+					operator, operator_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, operator_error, syntax.Error.None) {return}
+					operator_node, node_error := syntax.node(tree, operator)
+					if !testing.expect_value(t, node_error, syntax.Error.None) {return}
+					testing.expect_value(t, messages[0].labels[0].span, operator_node.span)
+				}
+			}
+			input.diagnostics = nil
+			testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		}
 	}
 }

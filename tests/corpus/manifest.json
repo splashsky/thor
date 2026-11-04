@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_duplicate_type_case",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_duplicate_type_case",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate type case '((int))'"
+    },
+    {
       "id": "m3stmt_union_type_switch",
       "category": "checker_statements",
       "path": "cases/m3stmt_union_type_switch",
