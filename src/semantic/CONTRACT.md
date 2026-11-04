@@ -2337,8 +2337,10 @@ diagnostics fail closed.
 The retained `byte_swap` intrinsic checks its operand twice and covers basic
 integer, boolean and floating types, including distinct wrappers. It defaults
 and checks untyped values, returns a value of that type, and uses the selected
-target's byte extent. One-byte basic types report an error at the argument;
-named one-byte types, other domains, and conversion diagnostics fail closed.
+target's byte extent. It also covers nonconstant SIMD integer/boolean vectors
+whose total target extent is at least two bytes. One-byte basic types report
+an error at the argument; named one-byte types, smaller SIMD vectors, other
+domains, and conversion diagnostics fail closed.
 The retained bit-count intrinsics `count_ones`, `count_zeros`,
 `count_leading_zeros`, `count_trailing_zeros`, `count_leading_ones`, and
 `count_trailing_ones`, and `reverse_bits`, accept represented scalar integer

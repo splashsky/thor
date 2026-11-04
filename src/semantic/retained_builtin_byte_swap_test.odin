@@ -64,3 +64,26 @@ retained_builtin_byte_swap_defaults_untyped_value :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.mode, Addressing_Mode.Value)
 	testing.expect_value(t, result.exact, Exact_ID(0))
 }
+
+// Reference: m3builtin_byte_swap_simd.
+@(test)
+retained_builtin_byte_swap_preserves_simd_type :: proc(t: ^testing.T) {
+	for kind in ([?]target.Basic_Kind{.U8, .U32, .Bool, .F32}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		element, _ := retained_typed_basic(f.artifact, kind)
+		vector, _ := retained_simd_type(f.artifact, element, 4)
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = vector})
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), &report)
+		if kind == .F32 {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+		} else if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.type, vector)
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}

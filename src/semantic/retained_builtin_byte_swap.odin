@@ -16,6 +16,22 @@ retained_builtin_byte_swap :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	case: return {}, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
+	info, info_error := type_info(data.artifact, operand.type)
+	if info_error != .None {return {}, info_error}
+	if info.kind == .SIMD {
+		class, class_error := retained_value_class(data.artifact, info.elem_a)
+		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if class_error != .None {return {}, class_error}
+		if class != .Bool && class != .Integer || operand.mode == .Constant {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		if !target.valid_description(input.description) {return {}, .Invalid_Value}
+		size, _, extent_error := type_extent(data.artifact, operand.type, input.description)
+		if extent_error == .Invalid_Kind || extent_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
+		if extent_error != .None {return {}, extent_error}
+		if size < 2 {return {}, retained_uncovered_builtin(input, id, report)}
+		return Retained_Operand{mode = .Value, type = operand.type, provenance = {input.node, node.span}}, .None
+	}
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}

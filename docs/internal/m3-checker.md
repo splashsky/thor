@@ -1024,6 +1024,12 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Byte swap now accepts represented SIMD integer/boolean vectors with at least
+two total target bytes, including byte-sized lanes. Reference passed 1/1
+(`artifacts\corpus\20261104T115538Z-a49fdfe3`); the distinct production
+candidate passed 0/1 (`artifacts\corpus\20261104T115659Z-28b277ae`).
+Focused tests and `python tools\check.py` passed.
+
 Floating scalar and SIMD bit-count operands now report their reference
 integer-like type diagnostic with checked value recovery. Reference passed
 2/2 (`artifacts\corpus\20261104T115141Z-9203bd60`); the distinct production
