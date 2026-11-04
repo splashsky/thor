@@ -32,9 +32,27 @@ retained_complete_enum_operand :: proc(artifact: Artifact, operand: Retained_Ope
 }
 
 @(private="package")
+retained_selector_underlying :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, type: Type_ID) -> (Type_ID, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data, error := artifact_data(checker.artifact)
+	if error != .None {return 0, error}
+	current := type
+	for _ in 0..=len(data.types) {
+		base, base_error := type_identity(checker.artifact, current)
+		if base_error != .None {return 0, base_error}
+		info, info_error := type_info(checker.artifact, base)
+		if info_error != .None {return 0, info_error}
+		if info.kind != .Distinct {return base, .None}
+		if info.elem_a == 0 {return 0, retained_uncovered_node(input, report)}
+		current = info.elem_a
+	}
+	return 0, .Dangling_Reference
+}
+
+@(private="package")
 retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, enum_type: Type_ID, spelling: string) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
-	type, type_error := retained_underlying_type(data.artifact, enum_type)
+	type, type_error := retained_selector_underlying(input, report, enum_type)
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(data.artifact, type)
 	if info_error != .None {return {}, info_error}
@@ -117,7 +135,7 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		if record_error != .None {return {}, record_error}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	base, base_error := retained_underlying_type(data.artifact, input.expected_type)
+	base, base_error := retained_selector_underlying(input, report, input.expected_type)
 	if base_error != .None {return {}, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}

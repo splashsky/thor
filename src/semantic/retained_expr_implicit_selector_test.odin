@@ -80,10 +80,12 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	incomplete_members, _ := artifact_scope(artifact, scope, .Block)
 	incomplete, incomplete_error := retained_enum_type(artifact, incomplete_members, base, description)
 	if !testing.expect_value(t, incomplete_error, Error.None) {return}
+	reserved, reserved_error := artifact_reserve_named(artifact)
+	if !testing.expect_value(t, reserved_error, Error.None) {return}
 	owner, owner_error := artifact_symbol(artifact, "owner", scope, .Procedure, 0, false, {})
 	if !testing.expect_value(t, owner_error, Error.None) {return}
 	nested: Type_ID
-	for variants, index in ([4][2]Type_ID{{enum_type, other}, {enum_type, ambiguous}, {enum_type, incomplete}, {other, base}}) {
+	for variants, index in ([5][2]Type_ID{{enum_type, other}, {enum_type, ambiguous}, {enum_type, incomplete}, {other, base}, {enum_type, reserved}}) {
 		union_members, _ := artifact_scope(artifact, scope, .Block)
 		for variant in variants {
 			if !testing.expect_value(t, retained_union_add(artifact, union_members, variant, {}), Error.None) {return}
@@ -113,6 +115,9 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 		testing.expect_value(t, dependency.reason, Retention_Dependency_Reason.Reference)
 	}
 	input.retention_owner = 0
+	input.expected_type = reserved
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 	nested_members, _ := artifact_scope(artifact, scope, .Block)
 	if !testing.expect_value(t, retained_union_add(artifact, nested_members, enum_type, {}), Error.None) ||
 	   !testing.expect_value(t, retained_union_add(artifact, nested_members, nested, {}), Error.None) {return}

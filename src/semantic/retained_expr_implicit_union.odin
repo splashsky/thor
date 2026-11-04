@@ -15,7 +15,7 @@ retained_implicit_union_selector :: proc(input: Retained_Check_Input, report: ^U
 		if variant.kind != .Variable || variant.type == 0 || member_name(data, variant) != "" {
 			return retained_expr_uncovered(input, report)
 		}
-		base, base_error := retained_underlying_type(checker.artifact, variant.type)
+		base, base_error := retained_selector_underlying(input, report, variant.type)
 		if base_error != .None {return {}, base_error}
 		variant_info, info_error := type_info(checker.artifact, base)
 		if info_error != .None {return {}, info_error}

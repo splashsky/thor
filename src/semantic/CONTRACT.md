@@ -1259,7 +1259,11 @@ hinted by a non-distinct typed basic type records the reference
 invalid-type diagnostic at the written name, without accepting it as a value;
 a missing sink fails closed and recording failures propagate. A selected enum
 member whose recorded type is not identical to the expected enum type remains
-uncovered, including incomplete named-member bindings.
+uncovered, including incomplete named-member bindings and unresolved named
+type hints.
+The package-private `retained_selector_underlying` borrows its artifact and
+returns an artifact-owned underlying type handle without allocating; unresolved
+named types report uncovered, while invalid handles propagate.
 A retained union
 hint selects a member when exactly one complete retained enum variant declares
 it, returning that enum's operand and recording its reference dependency.
