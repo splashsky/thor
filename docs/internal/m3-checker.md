@@ -1870,6 +1870,9 @@ passed.
  Named arguments are matched to template parameters before inference, even
  when written out of order or following positional arguments
  (`m3generics_call_named`, `m3generics_call_mixed_named` and wrapped forms).
+ A positional argument following a named one reaches ordinary call checking
+ when the template bindings can still be established
+ (`m3generics_call_positional_after_named` and its wrapped form).
  With no borrowed lexical or control-flow state, the private argument trial
  also checks expressions, without access to the external file reader
  (`m3generics_call_expression` and its wrapped form).

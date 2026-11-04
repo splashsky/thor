@@ -5595,8 +5595,10 @@ signatures agree. Incomplete recursive instances and duplicate body findings
 at a shared span remain uncovered. A caller must still authenticate the
 complete package scope, overall diagnostic ordering, and all independent
 declaration obligations before treating a whole-program result as covered.
-Positional arguments after named arguments, unsupported parameter forms, defaults, variadics, value parameters, and
-polymorphic group members remain uncovered.
+When inference can establish a concrete signature despite positional arguments
+after named arguments, ordinary call checking reports the ordering error; other
+unsupported argument combinations, parameter forms, defaults, variadics, value
+parameters, and polymorphic group members remain uncovered.
 Type-valued equality and inequality fold to untyped boolean constants when
 both types have proven identity; unsupported or unproven operands remain
 uncovered.

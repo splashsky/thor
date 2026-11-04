@@ -76,12 +76,13 @@ retained_generic_call_named_argument :: proc(input: Retained_Check_Input, first:
 	for argument := first; argument != 0; {
 		node, node_error := syntax.node(input.tree, argument)
 		if node_error != .None {return 0, .Invalid_Value}
-		if node.kind != .Named_Argument {return 0, .Uncovered_Construct}
-		actual, value, value_error := retained_named_call_argument(input, argument)
-		if value_error != .None {return 0, value_error}
-		if actual == name {
-			if found != 0 {return 0, .Uncovered_Construct}
-			found = value
+		if node.kind == .Named_Argument {
+			actual, value, value_error := retained_named_call_argument(input, argument)
+			if value_error != .None {return 0, value_error}
+			if actual == name {
+				if found != 0 {return 0, .Uncovered_Construct}
+				found = value
+			}
 		}
 		next, next_error := syntax.next_sibling(input.tree, argument)
 		if next_error != .None {return 0, .Invalid_Value}
@@ -89,6 +90,23 @@ retained_generic_call_named_argument :: proc(input: Retained_Check_Input, first:
 	}
 	if found == 0 {return 0, .Uncovered_Construct}
 	return found, .None
+}
+
+@(private="package", require_results)
+retained_generic_call_positional_argument :: proc(input: Retained_Check_Input, first: syntax.Node_ID, index: int) -> (syntax.Node_ID, Error) {
+	remaining := index
+	for argument := first; argument != 0; {
+		node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return 0, .Invalid_Value}
+		if node.kind != .Named_Argument {
+			if remaining == 0 {return argument, .None}
+			remaining -= 1
+		}
+		next, next_error := syntax.next_sibling(input.tree, argument)
+		if next_error != .None {return 0, .Invalid_Value}
+		argument = next
+	}
+	return 0, .Uncovered_Construct
 }
 
 @(private="package", require_results)
@@ -162,6 +180,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	count := 0
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, true, .Invalid_Value}
+	first_argument := argument
 	first_named := syntax.Node_ID(0)
 	named, argument_count, positional_count := false, 0, 0
 	for current := argument; current != 0; {
@@ -171,7 +190,6 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			if !named {first_named = current}
 			named = true
 		} else {
-			if named {return {}, true, .Uncovered_Construct}
 			positional_count += 1
 		}
 		argument_count += 1
@@ -228,6 +246,10 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				matched_argument, match_error := retained_generic_call_named_argument(input, first_named, actual_name)
 				if match_error != .None {return {}, true, match_error}
 				actual_argument = matched_argument
+			} else if named {
+				matched_argument, match_error := retained_generic_call_positional_argument(input, first_argument, parameter_count)
+				if match_error != .None {return {}, true, match_error}
+				actual_argument = matched_argument
 			} else if argument == 0 {
 				return {}, true, .Uncovered_Construct
 			}
@@ -243,7 +265,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				name, argument_error = syntax.next_sibling(definition.tree, name)
 				if argument_error != .None {return {}, true, .Invalid_Value}
 			}
-			if parameter_count <= positional_count {
+			if !named {
 				argument, argument_error = syntax.next_sibling(input.tree, argument)
 				if argument_error != .None {return {}, true, .Invalid_Value}
 			}

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_call_positional_after_named",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_positional_after_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter"
+    },
+    {
+      "id": "m3generics_call_positional_after_named_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_positional_after_named_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter"
+    },
+    {
       "id": "m3generics_call_expression",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_call_expression",
