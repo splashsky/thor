@@ -179,6 +179,7 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertIsNone(reject(["-no-rtti", "-bedrock"], "windows", "amd64", root, {}, b""))
         self.assertIsNone(reject(["---no-rtti"], "windows", "amd64", root, {}, b""))
         self.assertIsNone(reject(["-no-rtti"], "freestanding", "amd64", root, {}, b""))
+        self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": "."}, b""))
         self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": str(root) + "\\"}, b""))
         self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": str(root / "missing")}, b""))
 

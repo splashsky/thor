@@ -354,7 +354,7 @@ def windows_no_rtti_rejection(unsupported: list[str], target_os: str, target_arc
     if unsupported[0] not in ("-no-rtti", "--no-rtti"):
         return None
     root = environment.get("ODIN_ROOT", "")
-    if root and root[-1] in "/\\":
+    if root and (root[-1] in "/\\" or not Path(root).is_absolute()):
         return None
     try:
         if not (Path(root) if root else library).is_dir():
