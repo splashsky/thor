@@ -1530,6 +1530,28 @@ other unsupported forms record an uncovered event. Scratch, syntax, and operands
 are borrowed for the call, allocation and sink failures propagate, and no I/O
 or cancellation occurs within the call.
 
+The package-private `retained_prepare_procedure_signature` prepares a signature
+for one direct, unattributed collected package procedure. `input.node` is its
+real procedure-expression node, `retention_owner` is its registered procedure
+symbol, and `scope`, tree and snapshot must match exactly the unique entry in
+`declaration_files` for its registered declaring file. It validates that the
+registered declaration's sole value is that expression. It accepts a direct
+block or a region containing one block, and a fixed, untagged, non-polymorphic
+signature with no defaults or explicit calling convention whose parameter and
+result types are simple universe basic type names. Unsupported associations,
+types and syntax record an uncovered event; malformed handles and allocation
+failures return their errors. On success it returns an artifact-owned retained
+procedure `Type_ID` and the real body `Node_ID` in the borrowed same-file tree.
+The type remains valid for the artifact lifetime; the body ID requires the tree
+to remain live. Inputs and scratch are borrowed for the call; no I/O or internal
+cancellation occurs. Equivalent inputs and artifact state yield deterministic
+results. The type resolver allocates in the artifact and may leave allocations
+on failure; the caller must publish no association from a failed call.
+Preparation does not publish an owner-to-signature
+association, check the body or attributes, resolve the declaration, or prove
+control flow, completion or lowering. The caller owns those obligations and
+must not use this result as evidence of a complete declaration.
+
 Conditional dispatch checks the condition before its branches. A `when`
 requires a constant boolean and checks only its selected branch, preserving
 that branch's operand with outer-node provenance. An `if` or question-form
