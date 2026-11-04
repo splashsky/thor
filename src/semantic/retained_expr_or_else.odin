@@ -36,9 +36,6 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if status_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if status_class_error != .None {return {}, status_class_error}
 	if status_class != .Bool {return retained_expr_uncovered(input, report)}
-	has_call, call_error := retained_expression_contains_call(input.tree, right)
-	if call_error != .None {return {}, call_error}
-	if has_call {return retained_expr_uncovered(input, report)}
 	right_input := input
 	right_input.node, right_input.expected_type = right, result_type
 	fallback, fallback_error := check_retained_expression(right_input, report)
