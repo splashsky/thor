@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_reflection_no_rtti_procedure",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_reflection_no_rtti_procedure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64", "-json-errors"],
+      "diagnostic_contains": "'type_info_of' has been disallowed"
+    },
+    {
+      "id": "m3builtin_reflection_no_rtti_procedure_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_reflection_no_rtti_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64", "-json-errors"],
+      "diagnostic_contains": "'typeid_of' has been disallowed"
+    },
+    {
       "id": "m3builtin_reflection_typeid_values",
       "category": "type_directives",
       "path": "cases/m3builtin_reflection_typeid_values",

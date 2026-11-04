@@ -2323,6 +2323,8 @@ and records its runtime-support dependency. A previously collected helper can
 be resolved through the checked runtime scope and registered declaration.
 A missing or unproved helper fails closed.
 The existing no-RTTI diagnostic precedes runtime type and operand checking.
+In a proven procedure scope, this diagnostic also precedes runtime-package
+identity lookup; outside such a scope the package identity remains required.
 Calls in the selected runtime package are checked when the current scope is
 within a procedure scope; other runtime-package contexts remain uncovered.
 Written type constructors dispatch through the retained type resolver and

@@ -41,9 +41,8 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	if input.runtime_scope == 0 {return {}, retained_uncovered_builtin(input, id, report)}
-	if u64(input.runtime_scope) > u64(len(artifact.scopes)) ||
-	   artifact.scopes[int(input.runtime_scope) - 1].kind != .Package {
+	if input.runtime_scope != 0 && (u64(input.runtime_scope) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(input.runtime_scope) - 1].kind != .Package) {
 		return {}, .Invalid_Scope
 	}
 	scope := input.scope
@@ -58,7 +57,8 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		if current.kind == .Procedure {procedure_scope = true}
 		scope = current.parent
 	}
-	if enclosing_package == 0 || enclosing_package == input.runtime_scope && !procedure_scope {
+	if enclosing_package == 0 || !procedure_scope &&
+	   (input.runtime_scope == 0 || enclosing_package == input.runtime_scope) {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if input.options.no_rtti {
@@ -69,6 +69,7 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	if input.runtime_scope == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	runtime_type, runtime_error := retained_reflection_runtime_type(input, report)
 	if runtime_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if runtime_error != .None {return {}, runtime_error}
