@@ -311,6 +311,27 @@ Success does not resolve, validate, return or retain link paths, and does not
 validate attributes, the library binding or dependent declarations; these
 are separate obligations. It is not proof of a valid import or compilation.
 
+`retained_check_foreign_import_attributes(input: Retained_Check_Input,
+report: ^Uncovered_Report) -> (Retained_Foreign_Import_Attributes, bool, Error)`
+checks attributes of the active underlying `Foreign_Import_Declaration` in its
+declaring file and selected checking environment. The caller establishes the
+same graph, binding, declaration and expression prerequisites as the value
+checker, and schedules it after procedure-body checking. It checks `export`,
+`require`, deprecated `force`, `ignore_duplicates`, `tag`, `priority_index`
+and `extra_linker_flags`, including duplicate names and represented constant
+values. `priority_index` is the checked signed integer; exact values outside
+the represented i64 range remain uncovered. ASCII linker flags are trimmed
+and returned as a checker-owned exact-string handle, or zero when absent or
+empty. Non-ASCII flags, unrepresented expressions and other attributes remain
+uncovered. The boolean is false with `None` only for recorded errors. Errors
+other than the diagnostic limit roll back this call's diagnostics; checker
+exact values and declaration resolution may remain. Handles expire with the
+checker. Inputs and report are borrowed during the call, allocations use the
+checker and scratch allocator, no I/O occurs, and cancellation is between
+calls. Deterministic results require the same inputs and expression evidence.
+These facts do not check or retain paths, the library binding or link policy
+and cannot authorize compilation.
+
 `retained_check_foreign_member_library(input: Retained_Check_Input, symbol:
 Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error)`
 resolves the library of one registered package/file foreign member. The input

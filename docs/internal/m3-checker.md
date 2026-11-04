@@ -1026,6 +1026,14 @@ nonconstant variable/value operands with representable source spellings,
 including parenthesized names. The reference passed those two cases 2/2
 (`artifacts\corpus\20261104T120158Z-0f88c7d4`); the distinct production
 candidate passed 0/2 (`artifacts\corpus\20261104T120327Z-1504071b`).
+The separate retained import-attribute checker validates represented constant
+values and retains export, require, duplicate policy, priority and trimmed
+linker flags. It leaves unsupported attribute expressions, unknown attributes
+and unrepresented priority values uncovered. Four focused cases passed on the
+reference (`artifacts\corpus\20261104T120717Z-1d199d15`); the distinct
+production candidate passed 0/4 (`artifacts\corpus\20261104T120829Z-9b843a7c`).
+The whole-program path checker does not yet invoke this seam or validate
+deferred link paths.
 
 ## Builtin checkpoint
 

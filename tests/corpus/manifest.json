@@ -17253,6 +17253,24 @@
       "diagnostic_contains": "Expected an integer value for 'priority_index'"
     },
     {
+      "id": "m3decl_foreign_import_attribute_duplicate",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_attribute_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Previous declaration of 'require'"
+    },
+    {
+      "id": "m3decl_foreign_import_attribute_policies",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_attribute_policies",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'force' was replaced with 'require'"
+    },
+    {
       "id": "m3decl_foreign_import_nonconstant",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_import_nonconstant",
