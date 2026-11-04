@@ -121,7 +121,8 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	extra, extra_error := syntax.next_sibling(input.tree, part)
 	if extra_error != .None || extra != 0 {return .Invalid_Value}
 	body := part
-	values := make([dynamic]Exact_ID, 0, 0, input.scratch)
+	Seen_Case :: struct {value: Exact_ID, span: source.Span}
+	values := make([dynamic]Seen_Case, 0, 0, input.scratch)
 	defer delete(values)
 	enum_cases := make([dynamic]Symbol_ID, 0, 0, input.scratch)
 	defer delete(enum_cases)
@@ -163,18 +164,50 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 				if conversion_error != .None {return conversion_error}
 				if converted.mode == .Constant {
 					if converted.exact == 0 || u64(converted.exact) > u64(len(data.values)) {return .Invalid_Value}
+					shown, shown_node, shown_error := retained_builtin_unparen(input.tree, value)
+					if shown_error != .None {return shown_error}
+					duplicate := false
 					for previous in values {
-						equal, equal_error := exact_compare(.Equal, data.values[int(previous) - 1].value,
+						equal, equal_error := exact_compare(.Equal, data.values[int(previous.value) - 1].value,
 						                                    data.values[int(converted.exact) - 1].value, input.scratch)
 						if equal_error == .Invalid_Value || equal_error == .Invalid_Kind {
 							return retained_uncovered_node(nested, report)
 						}
 						if equal_error != .None {return equal_error}
-						if equal {return retained_uncovered_node(nested, report)}
+						if equal {
+							if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+							if shown_node.span.end < shown_node.span.start ||
+							   shown_node.span.end - shown_node.span.start > u64(max(int) - 18) {return .Invalid_Value}
+							buffer := make([]u8, max(1, int(shown_node.span.end - shown_node.span.start)), input.scratch)
+							if buffer == nil {return .Allocation_Failed}
+							spelling, spelling_error := retained_simple_expression_text(input, shown, buffer)
+							if spelling_error == .Invalid_Kind {
+								delete(buffer, input.scratch)
+								return retained_uncovered_node(nested, report)
+							}
+							if spelling_error != .None {delete(buffer, input.scratch); return spelling_error}
+							message := make([]u8, len(spelling) + len("Duplicate case ''"), input.scratch)
+							if message == nil {delete(buffer, input.scratch); return .Allocation_Failed}
+							at := copy(message, "Duplicate case '")
+							at += copy(message[at:], spelling)
+							at += copy(message[at:], "'")
+							labels := [1]diagnostic.Label{{previous.span, "previous case"}}
+							record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+								code = "SEM021", severity = .Error, primary = shown_node.span,
+								message = string(message[:at]), labels = labels[:],
+							})
+							delete(message, input.scratch)
+							delete(buffer, input.scratch)
+							if record_error != .None {return record_error}
+							duplicate = true
+							break
+						}
 					}
-					if len(values) == max(int) {return .Too_Large}
-					if reserve(&values, len(values) + 1) != nil {return .Allocation_Failed}
-					append(&values, converted.exact)
+					if !duplicate {
+						if len(values) == max(int) {return .Too_Large}
+						if reserve(&values, len(values) + 1) != nil {return .Allocation_Failed}
+						append(&values, Seen_Case{converted.exact, shown_node.span})
+					}
 					if enum_type != 0 && !partial && converted.symbol != 0 {
 						if len(enum_cases) == max(int) {return .Too_Large}
 						if reserve(&enum_cases, len(enum_cases) + 1) != nil {return .Allocation_Failed}

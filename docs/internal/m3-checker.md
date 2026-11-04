@@ -1743,6 +1743,8 @@ Lexical and termination evidence now recognizes checked `#reverse` range and
 evidence while preserving its existing branch boundary.
 Repeated value-switch defaults diagnose at each later `case` and retain the
 first default's location.
+Duplicate constant cases compare converted values and diagnose renderable
+simple repeated expressions against the first equal case.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.

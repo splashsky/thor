@@ -30,8 +30,9 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch (1) {case (1), 2: _ = 1; case (3):; case:}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {x := 1; switch x {case x:; case x:}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {x := 1; switch (x) {case (x):; case x:}}\n", false, .None, ""},
-		{"package p\nmain :: proc() {switch 1 {case 1:; case 1:}}\n", false, .Uncovered_Construct, ""},
-		{"package p\nmain :: proc() {switch (1) {case 1:; case (1):}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {switch 1 {case 1:; case 1:}}\n", false, .None, "Duplicate case '1'"},
+		{"package p\nmain :: proc() {switch (1) {case 1:; case (1):}}\n", false, .None, "Duplicate case '1'"},
+		{"package p\nmain :: proc() {switch 1 {case 1:; case 2 - 1:}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {switch x := 1; {case: _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: x := 1; _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: break}}\n", false, .None, ""},
@@ -174,9 +175,10 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			for node, i in nodes {
-				if example.message == "multiple default clauses" {
+				if example.message == "multiple default clauses" || example.message == "Duplicate case '1'" {
 					if testing.expect_value(t, len(messages[0].labels), 1) {
-						testing.expect_value(t, messages[0].labels[0].message, "first")
+						label := "first" if example.message == "multiple default clauses" else "previous case"
+						testing.expect_value(t, messages[0].labels[0].message, label)
 					}
 					break
 				}
