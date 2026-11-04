@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3expr_string_missing_selector",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_string_missing_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'text' of type 'string' has no field 'foo'"
+    },
+    {
       "id": "m3expr_dynamic_allocator_selector",
       "category": "expression_acceptance",
       "path": "cases/m3expr_dynamic_allocator_selector",

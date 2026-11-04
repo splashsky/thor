@@ -15,7 +15,9 @@ retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Unc
 	class, class_error := retained_value_class(data.artifact, base.type)
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
-	if class != .Bool && class != .Integer && class != .Float {return retained_expr_uncovered(input, report)}
+	if class != .Bool && class != .Integer && class != .Float && class != .String {
+		return retained_expr_uncovered(input, report)
+	}
 	type_name := retained_basic_spelling(info.basic)
 	if type_name == "" {return retained_expr_uncovered(input, report)}
 	if base_node.span.end < base_node.span.start || base_node.span.end - base_node.span.start > u64(max(int)) {

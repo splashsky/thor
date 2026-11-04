@@ -6,7 +6,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_scalar_selector.
+// Reference: m3expr_scalar_selector and m3expr_string_missing_selector.
 @(test)
 retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 	for example in ([?]struct {
@@ -17,7 +17,10 @@ retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 		{.Int, false, false, true, "'v' of type 'int' has no field 'foo'"},
 		{.Bool, false, false, true, "'v' of type 'bool' has no field 'foo'"},
 		{.F32, false, false, true, "'v' of type 'f32' has no field 'foo'"},
-		{.String, false, false, false, ""},
+		{.String, false, false, true, "'v' of type 'string' has no field 'foo'"},
+		{.CString, false, false, true, "'v' of type 'cstring' has no field 'foo'"},
+		{.String16, false, false, true, "'v' of type 'string16' has no field 'foo'"},
+		{.CString16, false, false, true, "'v' of type 'cstring16' has no field 'foo'"},
 		{.Int, true, false, false, ""},
 		{.Int, false, true, false, ""},
 	}) {
