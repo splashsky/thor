@@ -232,6 +232,38 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
+graph_retained_inventory :: proc(graph: ^Package_Graph, names: []string) -> semantic.Retained_Package_Inventory {
+	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) ||
+	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
+	   len(names) < graph.package_count {return {}}
+	for pkg, index in graph.packages[:graph.package_count] {
+		if pkg.status != .Loaded || pkg.name == "" {return {}}
+		names[index] = pkg.name
+	}
+	return {selected_graph_complete = true, names = names[:graph.package_count]}
+}
+
+@(test)
+graph_retained_inventory_uses_selected_package_names :: proc(t: ^testing.T) {
+	graph := graph_create(graph_test_fs(), context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/explicit", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	names := make([]string, graph.package_count, context.allocator)
+	defer delete(names)
+	inventory := graph_retained_inventory(&graph, names)
+	if !testing.expect(t, inventory.selected_graph_complete) {return}
+	testing.expect_value(t, len(inventory.names), 2)
+	testing.expect_value(t, inventory.names[0], "main")
+	testing.expect_value(t, inventory.names[1], "runtime")
+	graph.packages[0].name = ""
+	testing.expect(t, !graph_retained_inventory(&graph, names).selected_graph_complete)
+}
+
+@(private="package", require_results)
 graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
@@ -263,6 +295,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		}
 	}
 	order := make([]int, graph.package_count, allocator)
+	names := make([]string, graph.package_count, allocator)
 	files := make([]semantic.Retained_Program_File, graph.file_count, allocator)
 	imports := make([]semantic.Retained_Program_Import, import_capacity, allocator)
 	foreign_paths := make([]semantic.Retained_Foreign_Import_Path, foreign_capacity, allocator)
@@ -274,11 +307,12 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 			}
 		}
 		if order != nil {delete(order, allocator)}
+		if names != nil {delete(names, allocator)}
 		if files != nil {delete(files, allocator)}
 		if imports != nil {delete(imports, allocator)}
 		if foreign_paths != nil {delete(foreign_paths, allocator)}
 	}
-	if len(order) != graph.package_count || len(files) != graph.file_count ||
+	if len(order) != graph.package_count || len(names) != graph.package_count || len(files) != graph.file_count ||
 	   len(imports) != import_capacity || len(foreign_paths) != foreign_capacity {return {}, .Allocation_Failed}
 	if error := graph_retained_package_order(graph, order, allocator); error != .None {return {}, error}
 	count, import_count, foreign_count := 0, 0, 0
@@ -360,6 +394,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		files = files[:count], imports = imports[:import_count], description = description,
 		foreign_import_paths = foreign_paths[:foreign_count],
 		options = graph.options, universe_metadata = metadata, intrinsics_metadata = intrinsics, source_location_policy = location,
+		package_inventory = graph_retained_inventory(graph, names),
 		file_reader = {user_data = &reader, read = graph_file_read},
 		error_limit = limit, scratch = allocator,
 		panic_policy = panic_policy,

@@ -115,7 +115,13 @@ allocation failures return an error with the produced prefix; cancellation is
 between calls and identical graph inputs and capabilities produce equal facts.
 The development coverage probe composes these inputs with a validated target,
 source and literal readers and installs universe bindings before creating
-package scopes. Its census selects non-bedrock, executable build, default
+package scopes. For `is_package_imported`, its whole-program entry borrows
+the declared names of every successfully loaded graph package, including the
+initial and runtime packages and excluding virtual intrinsics/builtin packages.
+It attests the inventory only if graph loading has no error and every package
+is loaded and named; otherwise the inventory remains unknown. The name buffer
+uses the caller's allocator and lives through the semantic call only.
+Its census selects non-bedrock, executable build, default
 subtarget and Windows subsystem, minimum OS version, optimization mode and
 diagnostic style, unsanitized mode, and selected-target f16 capability, with
 default allocator and check policies unless explicitly supplied; it does not
