@@ -28,7 +28,7 @@ retained_declarations_reenter_their_own_file :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
 	defer semantic.destroy_retained_checker(&checker)
 	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
-	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}, {bedrock_known = true}), semantic.Error.None) {return}
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	scopes: [2]semantic.Scope_ID
 	for &scope in scopes {scope, _ = semantic.artifact_scope(artifact, pkg, .File)}

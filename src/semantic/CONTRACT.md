@@ -642,7 +642,9 @@ from the supplied options and default to false. Its optional
 `Retained_Universe_Metadata` injects the selected compiler's bedrock flag:
 when `bedrock_known` is true, `ODIN_BEDROCK` is the supplied untyped boolean;
 otherwise no such binding is installed. `bedrock` cannot be true when
-`bedrock_known` is false. The caller must establish the mode from the same
+`bedrock_known` is false. The signed and unsigned 128-bit integer names,
+including their endian variants, are installed only when bedrock is known
+to be disabled; they remain absent when it is enabled or unknown. The caller must establish the mode from the same
 selected invocation. `nil_allocator_known` and `panic_allocator_known` likewise
 independently inject `ODIN_DEFAULT_TO_NIL_ALLOCATOR` and
 `ODIN_DEFAULT_TO_PANIC_ALLOCATOR` from the exact selected invocation, as

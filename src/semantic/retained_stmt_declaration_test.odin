@@ -318,7 +318,7 @@ retained_local_explicit_type_checks_conversion :: proc(t: ^testing.T) {
 		checker, checker_error := create_retained_checker(artifact, context.allocator)
 		if !testing.expect_value(t, checker_error, Error.None) {return}
 		defer destroy_retained_checker(&checker)
-		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {bedrock_known = true}), Error.None)
 		messages: [2]diagnostic.Message
 		notes: [2]string
 		text: [256]u8

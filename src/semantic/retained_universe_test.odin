@@ -142,6 +142,13 @@ retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {
 			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {bedrock = true}), Error.Invalid_Value)
 		}
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		for name in ([?]string{"i128", "u128", "i128le", "u128le", "i128be", "u128be"}) {
+			_, type_error := lookup_name(artifact, universe, name)
+			expected := Error.None if example.known && !example.enabled else Error.Unresolved
+			testing.expect_value(t, type_error, expected)
+		}
+		_, ordinary_error := lookup_name(artifact, universe, "i64")
+		testing.expect_value(t, ordinary_error, Error.None)
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_BEDROCK")
 		if !example.known {
 			testing.expect_value(t, lookup_error, Error.Unresolved)

@@ -250,6 +250,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	data.universe_scope = scope
 	for entry in RETAINED_UNIVERSE_TYPES {
+		#partial switch entry.kind {
+		case .I128, .U128, .I128le, .U128le, .I128be, .U128be:
+			if !metadata.bedrock_known || metadata.bedrock {continue}
+		case:
+		}
 		type, error := retained_typed_basic(data.artifact, entry.kind)
 		if error != .None {return error}
 		_, add_error := retained_universe_add(data, entry.name, .Type_Name, {mode = .Type, type = type})
