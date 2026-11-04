@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_slice_address_value",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_slice_address_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_for_map_address_value",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_map_address_value",

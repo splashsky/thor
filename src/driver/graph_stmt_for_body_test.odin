@@ -20,6 +20,14 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 		 .Uncovered_Construct, "", 0, 37, false, false},
 		{"package p\nf :: proc(values: $T) {for key, &value in values {_ = key; value = value + 1}}\n",
 		 .None, "", 0, 0, false, false},
+		{"package p\nf :: proc(values: $T) {for &value, index in values {value = value + index}}\n",
+		 .None, "", 0, 0, false, false},
+		{"package p\nf :: proc(values: $T) {#reverse for &value in values {value = value + 1}}\n",
+		 .None, "", 0, 0, false, false},
+		{"package p\nf :: proc(values: $T) {for value, &index in values {_, _ = value, index}}\n",
+		 .Uncovered_Construct, "", 0, 0, false, false},
+		{"package p\nf :: proc(values: $T) {for &value in values {value = value + 1}; _ = value}\n",
+		 .Uncovered_Construct, "", 0, 0, false, false},
 	}) {
 		suffix := "S :: bit_set[0..<4]\n"
 		storage := make([]u8, len(example.text) + len(suffix))

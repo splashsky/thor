@@ -6,14 +6,18 @@ import "core:testing"
 
 @(test)
 retained_for_dereferences_one_iterable_pointer :: proc(t: ^testing.T) {
-	for example in ([?]struct {kind: string, depth: int, error: semantic.Error}{
-		{"array", 1, .None},
-		{"slice", 1, .None},
-		{"string", 1, .None},
-		{"array", 2, .Uncovered_Construct},
-		{"integer", 1, .Uncovered_Construct},
+	for example in ([?]struct {kind: string, depth: int, error: semantic.Error, addressable: bool}{
+		{"array", 1, .None, false},
+		{"slice", 1, .None, false},
+		{"string", 1, .None, false},
+		{"array", 2, .Uncovered_Construct, false},
+		{"integer", 1, .Uncovered_Construct, false},
+		{"slice", 1, .None, true},
+		{"slice", 2, .Uncovered_Construct, true},
+		{"string", 1, .Uncovered_Construct, true},
 	}) {
 		text := "package p\nf :: proc() {for value, index in (values) {_, _ = value + 1, index + 1}}\n"
+		if example.addressable {text = "package p\nf :: proc() {for &value, index in (values) {value = value + index}}\n"}
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
