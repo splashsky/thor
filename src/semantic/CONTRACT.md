@@ -5271,7 +5271,8 @@ the element type and an `int` index; `string` and `string16` iteration binds a
 values. Checked interval operands bind a value of the unified endpoint type
 and an `int` index; invalid or unproved intervals fail closed after any
 reference finding. A proven map operand instead binds its key type first and
-its value type second, including when only the key is named. Iterator bindings
+its value type second, including when only the key is named. A proven enum
+type operand binds the enum type and an `int` index. Iterator bindings
 are read-only and the body retains the existing
 unverified-local-usage restriction.
 

@@ -2076,7 +2076,8 @@ does not yet use this retained body checker.
 
 Ordinary range-for additionally checks strings and string16, slices, dynamic
 arrays, fixed dynamic arrays and checked intervals, binding reference element
-and index types. Proven maps bind keys and values in that order.
+and index types. Proven maps bind keys and values in that order, and proven
+enum types bind enum values and integer indices.
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants and enabled statement `using` have the restrictions above;

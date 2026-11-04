@@ -124,8 +124,14 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return record_error}
 			return retained_uncovered_node(input, report)
 		}
-		if operand.mode == .Type {return retained_uncovered_node(nested, report)}
-		if info.kind == .Map {
+		if operand.mode == .Type {
+			path: [65]Type_ID
+			if info.kind != .Enum ||
+			   !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
+				return retained_uncovered_node(nested, report)
+			}
+			element = operand.type
+		} else if info.kind == .Map {
 			path: [65]Type_ID
 			if operand.mode == .Constant || info.elem_a == 0 || info.elem_b == 0 ||
 			   !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
