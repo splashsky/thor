@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3expr_map_status_distinct",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_map_status_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'm[\"key\"]' of type 'bool' to 'Flag' in assignment",
+      "diagnostic_position": {"offset": 110, "line": 9, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_assert_status_distinct",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_assert_status_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'value.(int)' of type 'bool' to 'Flag' in assignment",
+      "diagnostic_position": {"offset": 112, "line": 9, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_optional_split",
+      "category": "expressions",
+      "path": "cases/m3expr_optional_split",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_soa_zip_positional",
       "category": "type_acceptance",
       "path": "cases/m3builtin_soa_zip_positional",

@@ -364,6 +364,30 @@ Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
 
+`retained_optional_split(checker: Retained_Checker, tree: syntax.Tree, child:
+Retained_Operand) -> (success, failure: Type_ID, error: Error)` returns
+artifact-owned `Type_ID`s for the exact operand returned by checking
+that child in the same checker and tree. The caller must not fabricate or alter
+the operand and must keep the checker, artifact and tree live for the call;
+the procedure verifies the node reference and span but does not authenticate
+the checking transaction. A two-element value or optional-ok tuple returns its
+element types. A checked map-index or type-assertion operand returns its value
+type and a typed `bool`; the latter reuses the first existing retained basic
+`bool` type or allocates one in the writable artifact. A scalar value,
+variable or constant returns zero for success and its own type for failure.
+Other modes, scalar optional calls, optional pointers and tuples of other arities return
+`Uncovered_Construct`. Invalid handles or mismatched provenance return an
+error. If the artifact is published and lacks a retained basic `bool`, this returns
+`Published`; allocation failures propagate without publishing a split. The result
+borrows no tree or checker storage: its types belong to the artifact and remain
+valid for that artifact's lifetime. It does not guarantee that the artifact
+passes publication validation. This is type-splitting only; it does not
+validate whether the failure type is boolean or nil-able, prove assignment,
+record evaluation, select a control-flow branch, or authorize lowering. The
+caller must establish those obligations independently. No I/O is performed;
+cancellation is between calls and results are deterministic for the same
+artifact state.
+
 `retained_initialize_universe` installs basic type entities, the untyped
 boolean constants and nil, target OS/architecture/endian string constants,
 the entry-point and RTTI-policy booleans, and the unqualified builtin procedure entities
