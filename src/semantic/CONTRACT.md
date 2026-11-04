@@ -1285,6 +1285,9 @@ type and a diagnostic sink, the retained resolver records the reference error
 at each parameter name (or the unnamed type) and continues with an unmarked
 parameter for recovery. Without a sink or exact spelling it remains uncovered;
 exhausted sinks preserve the recorded diagnostic prefix.
+Applying `#c_vararg` to a non-variadic parameter reports the field at the
+reference span; recovery drops the prefix and marks the signature unproven.
+Without a diagnostic sink the resolver leaves the construct uncovered.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly

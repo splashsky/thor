@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_proc_c_vararg_nonvariadic_named",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_c_vararg_nonvariadic_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#c_vararg' can only be applied to variadic type fields"
+    },
+    {
+      "id": "m3_proc_c_vararg_nonvariadic_unnamed",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_c_vararg_nonvariadic_unnamed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#c_vararg' can only be applied to variadic type fields"
+    },
+    {
       "id": "m3_union_no_nil_invalid_alignment",
       "category": "type_rejection",
       "path": "cases/m3_union_no_nil_invalid_alignment",

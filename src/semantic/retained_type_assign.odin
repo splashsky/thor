@@ -107,7 +107,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		}
 		return true
 	case .Proc:
-		if !info.retained_proc || info.params == 0 || info.results == 0 ||
+		if !info.retained_proc || info.retained_proc_invalid || info.params == 0 || info.results == 0 ||
 		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {return false}
 		convention, valid_convention := conv_canonical(data, info.conv_off, info.conv_len)
 		if !valid_convention {return false}

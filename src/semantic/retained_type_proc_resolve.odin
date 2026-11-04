@@ -9,6 +9,7 @@ Retained_Proc_Part :: struct {
 	type_node: syntax.Node_ID,
 	variadic: bool,
 	c_vararg: bool,
+	invalid_c_vararg: bool,
 	any_int: bool,
 	default_node: syntax.Node_ID,
 }
@@ -143,8 +144,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	type_info, type_error := syntax.node(input.tree, type_node)
 	if type_error != .None {return {}, .Invalid_Value}
 	if type_info.kind != .Variadic_Type {
-		if c_vararg {return {}, retained_uncovered_node(uncovered, report)}
-		return {type_node = type_node, any_int = any_int, default_node = default_node}, .None
+		return {type_node = type_node, any_int = any_int, default_node = default_node, invalid_c_vararg = c_vararg}, .None
 	}
 	if result || any_int || default_node != 0 {return {}, retained_uncovered_node(uncovered, report)}
 	if first_node.kind == .Name_List {
@@ -210,6 +210,18 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		if first_error != .None || first == 0 {return .Invalid_Value}
 		first_node, first_node_error = syntax.node(input.tree, first)
 		if first_node_error != .None {return .Invalid_Value}
+	}
+	if part_info.invalid_c_vararg {
+		uncovered := input
+		uncovered.node = part
+		if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+		if first_node.span.file != node.span.file || first_node.span.start > node.span.end {return .Invalid_Value}
+		diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM077", severity = .Error,
+			primary = {node.span.file, first_node.span.start, node.span.end},
+			message = "'#c_vararg' can only be applied to variadic type fields",
+		})
+		if diagnostic_error != .None {return diagnostic_error}
 	}
 	if first_node.kind != .Name_List {
 		if part_info.default_node != 0 {return retained_uncovered_node(input, report)}

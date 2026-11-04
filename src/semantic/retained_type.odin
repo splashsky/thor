@@ -15,6 +15,7 @@ Retained_Type_Frame :: struct {
 	result_list: syntax.Node_ID,
 	invalid_union_nil: bool,
 	invalid_aggregate: bool,
+	invalid_procedure: bool,
 	in_results: bool,
 	enclosing_scope: Scope_ID,
 	convention: string,
@@ -308,8 +309,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result, error = artifact_slice(data.artifact, result)
 					if error != .None {return 0, error}
 				}
+				before := 0
+				if input.diagnostics != nil {before = input.diagnostics.message_count}
 				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, frame.part_any_int, report)
 				if part_error != .None {return 0, part_error}
+				if input.diagnostics != nil && input.diagnostics.message_count != before {frame.invalid_procedure = true}
 				next, next_error := syntax.next_sibling(input.tree, frame.value)
 				if next_error != .None {return 0, .Invalid_Value}
 				if next == 0 && !frame.in_results && frame.result_list != 0 {
@@ -330,6 +334,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					continue
 				}
 				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging, frame.optional, frame.allocator_error_type)
+				if error == .None && frame.invalid_procedure {
+					(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_proc_invalid = true
+				}
 				if error == .Invalid_Value || frame.optional != .None &&
 				   (error == .Invalid_Type || error == .Invalid_Kind || error == .Uncovered_Construct ||
 				    error == .Dangling_Reference) {
