@@ -3868,8 +3868,9 @@ focused producer/consumer tests. Internal declarations are package-private.
 (Retained_Program_Result, Error)` borrows a dependency-ordered selection of files
 and their immutable snapshots and trees for the duration of the call. Package
 indices are zero-based and less than `package_count`; each file supplies
-declaration capacity in records, literal readers, and the same authentic
-whole-file tree and source required by retained collection. The caller supplies
+nonnegative declaration capacity in records and statement capacity in node
+IDs, literal readers, and the same authentic whole-file tree and source
+required by retained collection. The caller supplies
 the initial and runtime package indices, target, options, and a scratch
 allocator. `error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
@@ -3888,8 +3889,14 @@ source rejection.
 Collection defers conditional and file-level expression checking. Resolved direct
 imports are bound after collection; unprovided or unresolved imports remain
 uncovered. The call checks collected names, selects file-level conditional
-declarations, rechecks names, and invokes the package/file binding enumeration
-check. An emitted finding without the whole-program ordering proof, an
+declarations and pending active statements, rechecks names, and invokes the
+package/file binding enumeration check. `conditional_sources_complete` is the
+caller's graph and import provenance attestation described for conditional
+collection above; false leaves guarded lookups uncovered. The call retains
+pending IDs in owned per-file buffers, merges them with direct file statements
+in source/preorder order, and checks them while the input trees remain live.
+Inactive statements are not checked. Insufficient capacity propagates
+`Exhausted` and never authorizes a result. An emitted finding without the whole-program ordering proof, an
 uncovered conditional, or a failed binding enumeration remains uncovered at
 its corresponding stage. Binding enumeration is not a universe or lexical
 scope proof.

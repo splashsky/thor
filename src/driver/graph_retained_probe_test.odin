@@ -232,6 +232,16 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 
 @(private="package", require_results)
 graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator) -> (semantic.Retained_Program_Result, semantic.Error) {
+	if graph == nil || graph.tool_failure || graph.finding_count != 0 || graph.root_files == 0 ||
+	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
+	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
+	   graph.link_count < 0 || graph.link_count > len(graph.links) ||
+	   graph.budget != nil && graph.budget.stopped {
+		return {}, .Invalid_Value
+	}
+	for pkg in graph.packages[:graph.package_count] {
+		if pkg.status != .Loaded {return {}, .Invalid_Value}
+	}
 	import_capacity := 0
 	for file in graph.files[:graph.file_count] {
 		if len(file.unit.imports) > max(int) - import_capacity {return {}, .Too_Large}
@@ -268,7 +278,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 			if error != .None {return {}, .Invalid_Value}
 			files[count] = {
 				package_index = package_index, snapshot = unit.snapshot, tree = tree,
-				declaration_capacity = len(nodes),
+				declaration_capacity = len(nodes), statement_capacity = len(nodes),
 				number_reader = {user_data = unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = unit, decode = graph_decode_text_literal},
 			}
@@ -315,7 +325,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
-		options = graph.options, error_limit = limit, scratch = allocator,
+		options = graph.options, conditional_sources_complete = true, error_limit = limit, scratch = allocator,
 	})
 }
 

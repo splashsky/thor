@@ -10,7 +10,7 @@ Retained_Program_File :: struct {
 	package_index: int,
 	snapshot: source.Snapshot,
 	tree: syntax.Tree,
-	declaration_capacity: int,
+	declaration_capacity, statement_capacity: int,
 	number_reader: Number_Literal_Reader,
 	text_reader: Text_Literal_Reader,
 }
@@ -32,6 +32,7 @@ Retained_Program_Input :: struct {
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	description: target.Description,
 	options: Check_Options,
+	conditional_sources_complete: bool,
 	error_limit: int,
 	scratch: mem.Allocator,
 }
@@ -61,7 +62,8 @@ Retained_Program_Result :: struct {
 Retained_Program_File_State :: struct {
 	scope: Scope_ID,
 	declarations: []Collected_Declaration,
-	count: int,
+	statements: []syntax.Node_ID,
+	count, statement_count: int,
 }
 
 @(private="package")
@@ -80,6 +82,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		diagnostics = sink, declaration_files = contexts, runtime_scope = runtime_scope,
 		number_reader = file.number_reader, text_reader = file.text_reader,
 		foreign_import_paths = input.foreign_import_paths,
+		conditional_sources_complete = input.conditional_sources_complete,
 	}
 }
 
@@ -130,6 +133,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	defer {
 		for file in files {
 			if file.declarations != nil {delete(file.declarations, input.scratch)}
+			if file.statements != nil {delete(file.statements, input.scratch)}
 		}
 		if files != nil {delete(files, input.scratch)}
 		if packages != nil {delete(packages, input.scratch)}
@@ -141,14 +145,17 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if scope_error != .None {return {}, scope_error}
 	}
 	for file, index in input.files {
-		if file.package_index < 0 || file.package_index >= len(packages) || file.declaration_capacity < 0 {
+		if file.package_index < 0 || file.package_index >= len(packages) ||
+		   file.declaration_capacity < 0 || file.statement_capacity < 0 {
 			return {}, .Invalid_Value
 		}
 		file_scope, scope_error := artifact_scope(artifact, packages[file.package_index], .File)
 		if scope_error != .None {return {}, scope_error}
 		files[index].scope = file_scope
 		files[index].declarations = make([]Collected_Declaration, file.declaration_capacity, input.scratch)
+		files[index].statements = make([]syntax.Node_ID, file.statement_capacity, input.scratch)
 		if len(files[index].declarations) != file.declaration_capacity {return {}, .Allocation_Failed}
+		if len(files[index].statements) != file.statement_capacity {return {}, .Allocation_Failed}
 	}
 	for file, index in input.files {
 		owner := &files[index]
@@ -305,8 +312,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				check.node = item
 				owner := &files[index]
 				start := owner.count
-				added, when_error := retained_collect_when(check, owner.declarations[owner.count:], &report)
+				added, pending, when_error := retained_collect_when_pending(
+					check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &report,
+				)
 				owner.count += added
+				owner.statement_count += pending
 				if when_error == .Uncovered_Construct {
 					return retained_program_uncovered(.When, &report)
 				}
@@ -414,23 +424,38 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	}
 	for file, index in input.files {
 		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
+		owner := &files[index]
 		item, item_error := syntax.first_child(file.tree, 1)
 		if item_error != .None {return {}, .Invalid_Value}
 		for item != 0 {
 			node, node_error := syntax.node(file.tree, item)
 			if node_error != .None {return {}, .Invalid_Value}
 			if node.kind == .Expression_Statement {
-				check.node = item
-				directive_error := check_retained_statement(check, &report)
-				if directive_error == .Uncovered_Construct {return retained_program_uncovered(.Directives, &report)}
-				if directive_error == .Diagnostic_Limit {return retained_program_recorded(.Directives, node.kind, &sink, contexts)}
-				if directive_error != .None {return {}, directive_error}
-				if sink.message_count != 0 {
-					return retained_program_recorded(.Directives, node.kind, &sink, contexts)
-				}
+				if owner.statement_count == len(owner.statements) {return {}, .Exhausted}
+				owner.statements[owner.statement_count] = item
+				owner.statement_count += 1
 			}
 			item, item_error = syntax.next_sibling(file.tree, item)
 			if item_error != .None {return {}, .Invalid_Value}
+		}
+		for i in 1..<owner.statement_count {
+			current := owner.statements[i]
+			at := i
+			for at > 0 && owner.statements[at - 1] > current {
+				owner.statements[at] = owner.statements[at - 1]
+				at -= 1
+			}
+			owner.statements[at] = current
+		}
+		for statement in owner.statements[:owner.statement_count] {
+			check.node = statement
+			directive_error := check_retained_statement(check, &report)
+			if directive_error == .Uncovered_Construct {return retained_program_uncovered(.Directives, &report)}
+			if directive_error == .Diagnostic_Limit {return retained_program_recorded(.Directives, .Expression_Statement, &sink, contexts)}
+			if directive_error != .None {return {}, directive_error}
+			if sink.message_count != 0 {
+				return retained_program_recorded(.Directives, .Expression_Statement, &sink, contexts)
+			}
 		}
 	}
 	for body in bodies[:body_count] {

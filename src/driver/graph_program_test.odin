@@ -56,6 +56,83 @@ retained_program_checks_selected_when_with_transparent_wrappers :: proc(t: ^test
 }
 
 @(test)
+retained_program_checks_selected_when_statements :: proc(t: ^testing.T) {
+	texts := [?]string{
+		"package p\nwhen ODIN_OS == .Windows {\n#assert(false)\n} else {\n#assert(true)\n}\n",
+		"package p\nwhen (ODIN_OS) == (.Windows) {\n#assert(false)\n} else {\n#assert(true)\n}\n",
+		"package p\nwhen ODIN_OS == .Windows {\n#assert(true)\n} else {\n#assert(false)\n}\n",
+	}
+	for text in texts {
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree,
+			declaration_capacity = len(nodes), statement_capacity = len(nodes),
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Directives)
+		for node in nodes {
+			if node.kind != .Expression_Statement {continue}
+			testing.expect(t, result.first.start >= node.span.start && result.first.start < node.span.end)
+			break
+		}
+		files[0].statement_capacity = 0
+		_, exhausted := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		})
+		testing.expect_value(t, exhausted, semantic.Error.Exhausted)
+	}
+}
+
+@(test)
+retained_program_orders_selected_and_file_statements :: proc(t: ^testing.T) {
+	texts := [?]string{
+		"package p\n#assert(false)\nwhen true {\n#assert(false)\n}\n",
+		"package p\nwhen true {\n#assert(false)\n}\n#assert(false)\n",
+	}
+	for text in texts {
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree,
+			declaration_capacity = len(nodes), statement_capacity = len(nodes),
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		})
+		if !testing.expect_value(t, error, semantic.Error.Uncovered_Construct) {return}
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Directives)
+		for node in nodes {
+			if node.kind != .Expression_Statement {continue}
+			testing.expect(t, result.first.start >= node.span.start && result.first.start < node.span.end)
+			break
+		}
+	}
+}
+
+@(test)
 retained_program_checks_library_bodies :: proc(t: ^testing.T) {
 	texts := [?]string{"package lib\nvalue: int = 1\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
 	bundles: [2]Check_Bundle

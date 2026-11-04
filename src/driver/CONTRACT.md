@@ -135,7 +135,12 @@ The test probe can receive explicit selected-reference atomic-enum evidence;
 without it the intrinsic package does not claim that nominal enum is present.
 The opt-in development test also builds owned retained trees in dependency/file
 order and calls `semantic.retained_check_program` with the selected graph's
-snapshots, literal readers, target and options. Its optional binary output
+snapshots, literal readers, target and options. For conditional selection it
+attests graph provenance only for a complete, unstopped, finding-free graph
+whose packages are loaded and whose selected sources, direct import records,
+names and targets are authenticated by the adapter and retained collection.
+Each file's declaration and pending-statement capacities are bounded by its
+node count. Its optional binary output
 contains the program result or an explicit graph-finding/tool-failure status;
 it never converts either into a successful compilation or invokes a compiler.
 For a complete graph whose errors are all attributable to source parse phases,
