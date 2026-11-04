@@ -4,34 +4,6 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_expression_contains_call :: proc(tree: syntax.Tree, root: syntax.Node_ID) -> (bool, Error) {
-	current := root
-	for {
-		node, node_error := syntax.node(tree, current)
-		if node_error != .None {return false, .Invalid_Value}
-		if node.kind == .Call_Expression {return true, .None}
-		child, child_error := syntax.first_child(tree, current)
-		if child_error != .None {return false, .Invalid_Value}
-		if child != 0 {
-			current = child
-			continue
-		}
-		for current != root {
-			next, next_error := syntax.next_sibling(tree, current)
-			if next_error != .None {return false, .Invalid_Value}
-			if next != 0 {
-				current = next
-				break
-			}
-			parent, parent_error := syntax.node(tree, current)
-			if parent_error != .None || parent.parent == 0 {return false, .Invalid_Value}
-			current = parent.parent
-		}
-		if current == root {return false, .None}
-	}
-}
-
-@(private="package")
 retained_conditional_condition_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, condition: syntax.Node_ID, message: string) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	node, error := syntax.node(input.tree, condition)
@@ -125,18 +97,12 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if left_implicit_error != .None {return {}, left_implicit_error}
 	right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, children[4])
 	if right_implicit_error != .None {return {}, right_implicit_error}
-	if left_implicit || right_implicit {
-		left_call, left_call_error := retained_expression_contains_call(input.tree, chosen)
-		right_call, right_call_error := retained_expression_contains_call(input.tree, children[4])
-		if left_call_error != .None {return {}, left_call_error}
-		if right_call_error != .None {return {}, right_call_error}
-		if left_call || right_call {return retained_expr_uncovered(input, report)}
-	}
 	left, right: Retained_Operand
 	if input.expected_type == 0 && (left_implicit || right_implicit) {
 		if left_implicit && right_implicit {return retained_expr_uncovered(input, report)}
 		other_input := input
 		other_input.node = children[4] if left_implicit else chosen
+		other_input.conditional_call_tree, other_input.conditional_call_root = input.tree, other_input.node
 		other, other_error := check_retained_expression(other_input, report)
 		if other_error != .None {return {}, other_error}
 		is_enum, enum_error := retained_complete_enum_operand(data.artifact, other)
@@ -145,16 +111,19 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		implicit_input := input
 		implicit_input.node = chosen if left_implicit else children[4]
 		implicit_input.expected_type = other.type
+		implicit_input.conditional_call_tree, implicit_input.conditional_call_root = input.tree, implicit_input.node
 		implicit, implicit_error := check_retained_expression(implicit_input, report)
 		if implicit_error != .None {return {}, implicit_error}
 		if left_implicit {left, right = implicit, other} else {left, right = other, implicit}
 	} else {
 		left_input := input
 		left_input.node = chosen
+		left_input.conditional_call_tree, left_input.conditional_call_root = input.tree, chosen
 		left, error = check_retained_expression(left_input, report)
 		if error != .None {return {}, error}
 		right_input := input
 		right_input.node = children[4]
+		right_input.conditional_call_tree, right_input.conditional_call_root = input.tree, children[4]
 		right, error = check_retained_expression(right_input, report)
 		if error != .None {return {}, error}
 	}
@@ -208,11 +177,6 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 			equal, equal_error := types_equal(data.artifact, left.type, input.expected_type)
 			if equal_error != .None {return {}, equal_error}
 			if !is_enum || !equal {return retained_expr_uncovered(input, report)}
-			left_call, left_call_error := retained_expression_contains_call(input.tree, chosen)
-			right_call, right_call_error := retained_expression_contains_call(input.tree, children[4])
-			if left_call_error != .None {return {}, left_call_error}
-			if right_call_error != .None {return {}, right_call_error}
-			if left_call || right_call {return retained_expr_uncovered(input, report)}
 			return Retained_Operand{mode = .Value, type = input.expected_type, provenance = {input.node, node.span}}, .None
 		}
 		if hint_error != .None {return {}, hint_error}

@@ -2406,12 +2406,8 @@ arithmetic, and stores the boolean in checker-owned exact storage; allocation
 and handle failures propagate. It is deterministic with cancellation between
 calls. This checking creates no lowering or runtime-effect evidence.
 Other implicit comparison and unhinted conditional inference cases fail
-closed. In enum runtime conditional paths, branches containing calls fail
-closed because associated deferred procedures are not represented; the
-reference diagnoses calls with associated deferred procedures inside runtime
-conditionals.
-`retained_expression_contains_call` borrows a live syntax tree and root ID,
-walks the subtree without allocation, and reports malformed handles separately.
+closed. Runtime conditional branches check calls against the same deferred-free
+callee proof as `or_else` fallbacks; unproved or deferred callees fail closed.
 `retained_complete_enum_operand` borrows the artifact and operand,
 allocates and retains nothing, and returns whether a value, variable, context
 or constant has a complete retained enum type through named wrappers;

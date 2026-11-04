@@ -5,7 +5,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_ternary_deferred_call.
+// Reference: m3expr_ternary_deferred_call and m3expr_conditional_enum_calls.
 @(test)
 retained_enum_conditional_with_call_requires_deferred_metadata :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "x if true else f()", context.allocator)
@@ -63,4 +63,40 @@ retained_enum_conditional_with_call_requires_deferred_metadata :: proc(t: ^testi
 	_, error := check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	testing.expect_value(t, report.node_total, u64(1))
+
+	declaration_text := "f::proc \"contextless\" () -> E {return .A}"
+	declaration_snapshot, declaration_error := source.create_snapshot(2, "declaration", declaration_text, context.allocator)
+	if !testing.expect_value(t, declaration_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&declaration_snapshot)
+	declaration_tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {2, 0, 1}}, {kind = .Colon, span = {2, 1, 2}},
+		{kind = .Colon, span = {2, 2, 3}}, {kind = .Kw_Proc, span = {2, 3, 7}},
+		{kind = .String, span = {2, 8, 21}}, {kind = .Open_Paren, span = {2, 22, 23}},
+		{kind = .Close_Paren, span = {2, 23, 24}}, {kind = .Arrow, span = {2, 25, 27}},
+		{kind = .Identifier, span = {2, 28, 29}}, {kind = .Open_Brace, span = {2, 30, 31}},
+		{kind = .Kw_Return, span = {2, 31, 37}}, {kind = .Dot, span = {2, 38, 39}},
+		{kind = .Identifier, span = {2, 39, 40}}, {kind = .Close_Brace, span = {2, 40, 41}},
+		{kind = .EOF, span = {2, 41, 41}},
+	}
+	declaration_nodes := [?]syntax.Node{
+		{kind = .File, span = {2, 0, 41}, tokens = {0, 15}},
+		{kind = .Value_Declaration, parent = 1, span = {2, 0, 41}, tokens = {0, 14}},
+		{kind = .Name, parent = 2, span = {2, 0, 1}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {2, 3, 41}, tokens = {3, 14}},
+		{kind = .Expression_List, parent = 4, span = {2, 3, 41}, tokens = {3, 14}},
+		{kind = .Procedure_Expression, parent = 5, span = {2, 3, 41}, tokens = {3, 14}},
+	}
+	declaration_tree, declaration_tree_error := syntax.create_tree(declaration_snapshot, declaration_tokens[:], declaration_nodes[:], context.allocator)
+	if !testing.expect_value(t, declaration_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&declaration_tree)
+	file, _ := artifact_scope(artifact, scope, .File)
+	callee, _ := artifact_symbol(artifact, "f", scope, .Procedure, procedure, false, {2, 0, 1})
+	testing.expect_value(t, retained_register_declaration(checker, file, {callee, 2, 2, 0}), Error.None)
+	testing.expect_value(t, retained_register_resolved_entity(checker, callee, .Value), Error.None)
+	files := [?]Retained_Declaration_File{{file = 2, scope = file, snapshot = declaration_snapshot, tree = declaration_tree}}
+	input.scope, input.declaration_files = file, files[:]
+	value, checked_error := check_retained_expression(input, &report)
+	testing.expect_value(t, checked_error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Value)
+	testing.expect_value(t, value.type, named)
 }
