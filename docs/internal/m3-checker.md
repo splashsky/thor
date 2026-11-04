@@ -1083,6 +1083,13 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime-package procedure scopes now permit `type_info_of` and `typeid_of`
+through the same checked runtime binding as other packages; the package
+scope itself remains uncovered. Reference passed 2/2
+(`artifacts\corpus\20261104T121841Z-78a8ce26`); the distinct production
+candidate passed 0/2 (`artifacts\corpus\20261104T122029Z-2ff1b0de`).
+Focused driver tests and `python tools\check.py` passed.
+
 Atomic order checks defer type-valued and unsupported operands rather than
 misreporting them as nonconstant values; invalid recovery is accepted only
 when the expression itself recorded an error. Reference passed the type-valued

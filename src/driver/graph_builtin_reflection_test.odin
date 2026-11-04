@@ -34,6 +34,7 @@ retained_reflection_resolves_checked_runtime_declaration :: proc(t: ^testing.T) 
 	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
 	runtime, _ := semantic.artifact_scope(artifact, universe, .Package)
 	runtime_file, _ := semantic.artifact_scope(artifact, runtime, .File)
+	runtime_procedure, _ := semantic.artifact_scope(artifact, runtime_file, .Procedure)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	scope, _ := semantic.artifact_scope(artifact, pkg, .Procedure)
 	description := default_check_description()
@@ -63,6 +64,14 @@ retained_reflection_resolves_checked_runtime_declaration :: proc(t: ^testing.T) 
 		result, error := semantic.check_retained_expression(input, &report)
 		if !testing.expectf(t, error == .None, "call %d: %v at %v", found, error, report.first_kind) {return}
 		testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
+		input.scope = runtime_procedure
+		runtime_result, runtime_error := semantic.check_retained_expression(input, &report)
+		testing.expect_value(t, runtime_error, semantic.Error.None)
+		testing.expect_value(t, runtime_result.mode, semantic.Addressing_Mode.Value)
+		same_result, same_error := semantic.types_equal(artifact, runtime_result.type, result.type)
+		testing.expect_value(t, same_error, semantic.Error.None)
+		testing.expect(t, same_result)
+		input.scope = scope
 		if found == 0 {
 			info_type, info_error := semantic.symbol_type(artifact, declarations[0].symbol)
 			if !testing.expect_value(t, info_error, semantic.Error.None) {return}
@@ -195,6 +204,14 @@ retained_reflection_uses_selected_runtime_type_and_checks_arguments :: proc(t: ^
 				}
 				_, retained_error := semantic.check_retained_expression(input, &report)
 				testing.expect_value(t, retained_error, semantic.Error.None)
+				if example.expression == "type_info_of(typeid_of(int))" {
+					runtime_procedure, _ := semantic.artifact_scope(artifact, runtime, .Procedure)
+					input.scope = runtime_procedure
+					nested_result, nested_error := semantic.check_retained_expression(input, &report)
+					testing.expect_value(t, nested_error, semantic.Error.None)
+					testing.expect_value(t, nested_result.mode, semantic.Addressing_Mode.Value)
+					input.scope = scope
+				}
 				count, count_error := semantic.retention_dependency_count(artifact)
 				testing.expect_value(t, count_error, semantic.Error.None)
 				want := 2 if example.expression == "type_info_of(int)" else 1

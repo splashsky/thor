@@ -36,15 +36,19 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	}
 	scope := input.scope
 	enclosing_package: Scope_ID
+	procedure_scope := false
 	for _ in 0..<len(artifact.scopes) {
 		if scope == 0 {break}
 		if u64(scope) > u64(len(artifact.scopes)) {return {}, .Invalid_Scope}
 		current := artifact.scopes[int(scope) - 1]
 		if current.kind == .Package {enclosing_package = scope; break}
 		if current.kind == .Universe {break}
+		if current.kind == .Procedure {procedure_scope = true}
 		scope = current.parent
 	}
-	if enclosing_package == 0 || enclosing_package == input.runtime_scope {return {}, retained_uncovered_builtin(input, id, report)}
+	if enclosing_package == 0 || enclosing_package == input.runtime_scope && !procedure_scope {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	if input.options.no_rtti {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		message := "'type_info_of' has been disallowed"

@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_reflection_runtime_body",
+      "category": "type_directives",
+      "path": "cases/m3builtin_reflection_runtime_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_reflection_runtime_body_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_reflection_runtime_body_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_default_deduced",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_default_deduced",
