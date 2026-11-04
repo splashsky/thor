@@ -2628,8 +2628,15 @@ Package selectors with an identifier import base and `.` look up only direct
 members of the imported package. Exported, registered constants use declaration
 resolution, resolved type entities retain their type, and intrinsic entities
 retain their builtin ID. Successful operands use the whole selector as
-provenance. Missing or private members return an uncovered event rather than an
-incomplete source finding.
+provenance. After complete collection of the target package, a missing member
+with no close spelling records the reference diagnostic at the whole selector.
+The caller must supply a fully collected package scope, including active
+conditional declarations and imports. At least one target file scope must
+appear in `declaration_files`, distinguishing source-backed packages from
+virtual packages with partial inventories; this is not itself a completeness
+proof. Collection-time guarded lookups, builtin and intrinsic packages, using
+edges in the target scope, non-ASCII names, possible suggestions and absent
+diagnostic sinks remain uncovered. Private members also remain uncovered.
 The retained type resolver accepts a selector at any nested type position by
 checking it through the expression dispatcher; only a type-valued result supplies
 the artifact-owned type handle. Other results remain uncovered. Selector lookup

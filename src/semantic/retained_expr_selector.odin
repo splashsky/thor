@@ -1,7 +1,9 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
@@ -55,7 +57,9 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if target_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if target_error != .None {return {}, target_error}
 	symbol, exported, member_lookup_error := lookup_package_member(data.artifact, target_scope, member_name)
-	if member_lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if member_lookup_error == .Unresolved {
+		return retained_missing_package_selector(input, report, node, target_scope, base_name, member_name)
+	}
 	if member_lookup_error != .None {return {}, member_lookup_error}
 	if !exported {return retained_expr_uncovered(input, report)}
 	value, intrinsic_error := retained_intrinsics_operand(input.checker, symbol)
@@ -63,6 +67,7 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		value.provenance = {input.node, node.span}
 		return value, .None
 	}
+
 	if intrinsic_error != .Unresolved {return {}, intrinsic_error}
 	entity, entity_error := retained_resolved_entity(input.checker, symbol)
 	if entity_error == .None {
@@ -98,4 +103,53 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	resolved.symbol = symbol
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None
+}
+
+@(private="package")
+retained_missing_package_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, scope: Scope_ID, base, member: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil || input.conditional_lookup_guard {return retained_expr_uncovered(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	if scope == checker.builtin_package_scope || scope == checker.intrinsics_scope {
+		return retained_expr_uncovered(input, report)
+	}
+	data, error := artifact_data(checker.artifact)
+	if error != .None {return {}, error}
+	source_backed := false
+	for file in input.declaration_files {
+		if file.scope == 0 || u64(file.scope) > u64(len(data.scopes)) {return {}, .Invalid_Scope}
+		info := data.scopes[int(file.scope) - 1]
+		if file.file != 0 && info.kind == .File && info.parent == scope {source_backed = true}
+	}
+	if !source_backed {return retained_expr_uncovered(input, report)}
+	for edge in data.usings {
+		if edge.scope == scope {return retained_expr_uncovered(input, report)}
+	}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	for byte in member {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+	for symbol in data.symbols {
+		if symbol.scope != scope || symbol.kind == .Import_Name {continue}
+		name := member_name(data, symbol)
+		if name == "" || name == "_" {continue}
+		for byte in name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+		distance, ok := offset_field_distance(member, name, scratch)
+		if !ok {return {}, .Allocation_Failed}
+		if distance <= 2 {return retained_expr_uncovered(input, report)}
+	}
+	middle := "' is not declared by '"
+	fixed := 2 + len(middle)
+	if len(member) > max(int) - fixed || len(base) > max(int) - fixed - len(member) {return {}, .Too_Large}
+	message := make([]u8, fixed + len(member) + len(base), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "'")
+	at += copy(message[at:], member)
+	at += copy(message[at:], middle)
+	at += copy(message[at:], base)
+	at += copy(message[at:], "'")
+	finding := diagnostic.Message{code = "SEM011", severity = .Error, primary = node.span, message = string(message[:at])}
+	if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
