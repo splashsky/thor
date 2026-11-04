@@ -60174,6 +60174,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_forward_type_alias",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_forward_type_alias",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_entity_variable",
       "category": "checker_expressions",
       "path": "cases/m3expr_entity_variable",

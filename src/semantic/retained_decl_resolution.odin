@@ -319,6 +319,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if artifact.symbols[int(symbol) - 1].kind == .Procedure {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
+	if operand.mode == .Type {
+		return retained_resolve_type_alias_declaration(declaration_input, index, operand, report)
+	}
 	if operand.mode != .Constant {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}

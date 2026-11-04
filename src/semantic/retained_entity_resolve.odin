@@ -15,6 +15,53 @@ retained_validate_entity_kind :: proc(checker: Retained_Checker, symbol: Symbol_
 	return .None
 }
 
+@(private="package")
+retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+	entry := data.declarations[index]
+	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
+	value, value_error := syntax.node(input.tree, input.node)
+	if declaration_error != .None || value_error != .None {return {}, .Invalid_Value}
+	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 ||
+	   entry.typed || declaration.kind != .Value_Declaration || declaration.parent != 1 ||
+	   value.kind != .Identifier_Expression {
+		return {}, retained_uncovered_node(input, report)
+	}
+	names := 0
+	part, part_error := syntax.first_child(input.tree, entry.collected.declaration)
+	if part_error != .None {return {}, .Invalid_Value}
+	for part != 0 {
+		node, node_error := syntax.node(input.tree, part)
+		if node_error != .None {return {}, .Invalid_Value}
+		if node.kind == .Name {names += 1}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return {}, .Invalid_Value}
+	}
+	if names != 1 || operand.type == 0 {return {}, retained_uncovered_node(input, report)}
+	allowed, allowed_error := retained_decl_type_allowed(data.artifact, operand.type)
+	if allowed_error == .Invalid_Kind {return {}, retained_uncovered_node(input, report)}
+	if allowed_error != .None {return {}, allowed_error}
+	if !allowed {return {}, retained_uncovered_node(input, report)}
+	symbol := entry.collected.symbol
+	info := artifact.symbols[int(symbol) - 1]
+	if info.kind != .Constant || info.type != 0 || info.no_alias || info.by_ptr ||
+	   info.no_capture || info.any_int {return {}, .Invalid_Value}
+	for default in artifact.defaults {
+		if default.symbol == symbol && default.is_nil {return {}, .Invalid_Value}
+	}
+	if error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); error != .None {return {}, error}
+	if error := artifact_assign_symbol_kind(data.artifact, symbol, .Type_Name); error != .None {return {}, error}
+	if error := artifact_mark_symbol_alias(data.artifact, symbol); error != .None {return {}, error}
+	alias := operand
+	alias.symbol = symbol
+	data.declarations[index].operand = alias
+	data.declarations[index].state = .Resolved
+	return alias, .None
+}
+
 @(require_results)
 retained_prepare_entity_procedure :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_Ref, syntax.Node_Ref, Error) {
 	_, input_error := retained_check_node(input, report)

@@ -789,9 +789,17 @@ nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for
 retries after uncovered or resource failures. Named member operands retain
 that nominal identity, including through forward expression references.
-Incomplete fields, local or attributed enums, parenthesized type expressions,
-other declaration type forms, and forward references in type syntax remain
-uncovered. Enum resolution does not establish that the complete graph or
+Incomplete fields, local or attributed enums and parenthesized type expressions
+remain uncovered. An unattributed, direct, single-name package/file declaration
+whose sole initializer is an identifier resolving to a type becomes a
+transparent type alias, except `any` and `typeid`, whose aliasing remains
+uncovered. A registered forward alias may recursively resolve another
+registered identifier declaration; cycle and stable-binding requirements are
+the same as for constants. The checked alias retains the underlying type
+identity and is marked as an alias for type-name rendering. Forward references
+in type syntax remain uncovered until the referenced declaration has been
+resolved and promoted to a type-name. Other declaration type forms remain
+uncovered. Type resolution does not establish that the complete graph or
 procedure bodies were checked or that the artifact can be published.
 The resolver checks in the declaring file or lexical scope and with that file's
 readers, not the use site's. It restores the lexical declaration's procedure
