@@ -67,6 +67,10 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if target_count != 1 || variable_target == 0 || next != 0 {return retained_uncovered_node(input, report)}
 		node, node_error := syntax.node(input.tree, expression)
 		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Literal_Expression &&
+		   (operator.kind == .Divide_Assign || operator.kind == .Remainder_Assign || operator.kind == .Modulo_Assign) {
+			return retained_stmt_compound_literal_error(input, report, variable_target, expression, operator)
+		}
 		if node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
 		return retained_stmt_compound_integer(input, report, variable_target, expression, compound_op)
 	}
@@ -107,6 +111,25 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, destination, context_name, false, report)
 	return assignment_error
+}
+
+@(private="package")
+retained_stmt_compound_literal_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target, expression: syntax.Node_ID, operator: syntax.Token) -> Error {
+	destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+	if target_error != .None {return target_error}
+	nested := input
+	nested.node, nested.expected_type = target, 0
+	left, left_error := check_retained_expression(nested, report)
+	if left_error != .None {return left_error}
+	if left.mode != .Variable || left.type != destination {return retained_uncovered_node(nested, report)}
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
+	result, _, binary_error := retained_compound_binary(input, report, left, target, expression, operator)
+	if binary_error != .None {return binary_error}
+	if result.mode == .Invalid && input.diagnostics != nil && input.diagnostics.message_count > before {
+		return .None
+	}
+	return retained_uncovered_node(input, report)
 }
 
 @(private="package")

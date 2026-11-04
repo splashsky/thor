@@ -740,7 +740,8 @@ a matching scalar expression list. Lists of registered mutable locals and
 blanks can receive matching scalar expressions or exactly matching typed tuple
 elements outside a defer when local vet/style handling is known inactive.
 Compound integer arithmetic and bitwise assignments accept same-type mutable
-local operands; conversions, constant values, shifts, and diagnostics remain
+local operands. Literal zero divisors can report their checked diagnostics;
+successful constant conversions, shifts, and owned assignment evidence remain
 separate obligations.
 Conditionless loops and loops with a single identifier or literal condition
 check their block bodies; comparisons, init/post headers, branch statements,

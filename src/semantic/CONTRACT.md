@@ -3290,7 +3290,12 @@ lexical operands, vet/style options and file tags are absent, and they are not
 inside a defer; each destination type is its right-hand expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable integer
 locals with a same-type registered mutable local as right operand; shifts,
-constants, conversions, and other operators remain uncovered. Other targets,
+constants, conversions, and other operators remain uncovered. Division,
+remainder, and modulo with a literal zero can report the checked zero-divisor
+error for a registered mutable basic-integer local when the effective policy
+traps and a diagnostic sink is present. Non-error literal operands remain
+uncovered because their converted values and operator policy lack owned
+lowering evidence. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,
 and unsupported calls remain uncovered. Scalar blank
 assignments and initialized local declarations accept single-valued literal,

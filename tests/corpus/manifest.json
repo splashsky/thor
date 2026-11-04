@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_compound_zero",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_compound_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 69, "line": 5, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_array_few",
       "category": "expression_rejection",
       "path": "cases/m3expr_array_few",
