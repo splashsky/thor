@@ -117,6 +117,8 @@ An import of the virtual builtin package binds to a shared virtual package
 scope, without claiming that its members have been populated or checked.
 Selecting an unrepresented member remains uncovered, never a proven absence.
 The scope cannot satisfy the full semantic package-completeness proof.
+The test probe can receive explicit selected-reference atomic-enum evidence;
+without it the intrinsic package does not claim that nominal enum is present.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding

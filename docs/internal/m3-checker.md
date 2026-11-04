@@ -673,6 +673,13 @@ same config-sensitive reproducer. Focused retained tests and `tools\check.py`
 passed. The old-driver candidate failed both comparisons
 (`artifacts\corpus\20261104T072312Z-8855b9b6`).
 
+The graph can inject proven atomic-enum layout and target metadata into its
+intrinsics scope, creating one nominal `Atomic_Memory_Order` entity and its
+members. Unknown reference layout leaves the entity unavailable. The reference
+enum case and retained tests passed; the old-driver candidate failed comparison
+(`artifacts\corpus\20261104T072758Z-adfb3304`). This is not an intrinsics or
+universe completeness proof.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

@@ -1,6 +1,8 @@
 package semantic
 
 import "../target"
+import "../source"
+import "../syntax"
 import "core:testing"
 
 @(test)
@@ -21,6 +23,8 @@ retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 	_, _ = artifact_symbol(artifact, "occupied", pkg, .Variable, 0, false, {})
 	testing.expect_value(t, retained_initialize_intrinsics(checker, pkg), Error.Invalid_Value)
 	if !testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics), Error.None) {return}
+	_, _, missing_order := retained_intrinsics_atomic_memory_order(checker)
+	testing.expect_value(t, missing_order, Error.Unresolved)
 	testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics), Error.Invalid_Value)
 
 	data, data_error := artifact_data(artifact)
@@ -52,6 +56,60 @@ retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 		testing.expect_value(t, operand.builtin, Builtin_ID(entry.builtin))
 		_, non_universe := retained_universe_operand(checker, symbol)
 		testing.expect_value(t, non_universe, Error.Unresolved)
+	}
+
+	// Reference: m3decl_intrinsics_atomic_order.
+	@(test)
+	retained_intrinsics_atomic_order_uses_authoritative_package_identity :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		intrinsics, _ := artifact_scope(artifact, universe, .Package)
+		description := target.windows_amd64()
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+		testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics, {atomic_memory_order_known = true}), Error.Invalid_Value)
+		testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics, {target_known = true}), Error.Invalid_Value)
+		if !testing.expect_value(t, retained_initialize_intrinsics(checker, intrinsics, {
+			target_known = true, description = description, atomic_memory_order_known = true,
+		}), Error.None) {return}
+		symbol, type, order_error := retained_intrinsics_atomic_memory_order(checker)
+		if !testing.expect(t, order_error == .None && symbol != 0 && type != 0) {return}
+		found, exported, lookup_error := lookup_package_member(artifact, intrinsics, "Atomic_Memory_Order")
+		testing.expect(t, lookup_error == .None && exported && found == symbol)
+		operand, operand_error := retained_intrinsics_operand(checker, symbol)
+		testing.expect(t, operand_error == .None && operand.mode == .Type && operand.symbol == symbol && operand.type == type)
+		snapshot, snapshot_error := source.create_snapshot(1, "test", "", context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [1]syntax.Token{{kind = .EOF, span = {1, 0, 0}}}
+		nodes := [1]syntax.Node{{kind = .File, span = {1, 0, 0}, tokens = {0, 1}}}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		input := Retained_Check_Input{checker = checker, scope = intrinsics, node = 1, tree = tree, snapshot = snapshot, scratch = context.allocator}
+		report: Uncovered_Report
+		resolved, resolve_error := retained_resolve_entity(input, symbol, &report)
+		testing.expect(t, resolve_error == .None && resolved.mode == .Type && resolved.symbol == symbol && resolved.type == type)
+		for example in ([?]struct {name, number: string}{
+			{"Relaxed", "0"}, {"Consume", "1"}, {"Acquire", "2"},
+			{"Release", "3"}, {"Acq_Rel", "4"}, {"Seq_Cst", "5"},
+		}) {
+			member, member_error := retained_enum_member(artifact, type, example.name)
+			if !testing.expect_value(t, member_error, Error.None) {return}
+			exact, exact_error := retained_enum_member_exact(checker, type, member)
+			if !testing.expect_value(t, exact_error, Error.None) {return}
+			value := (^Retained_Checker_Data)(checker).values[int(exact) - 1].value
+			testing.expect(t, value.kind == .Integer && value.components[0].text == example.number)
+		}
+		other, other_error := retained_typed_basic(artifact, .U8)
+		if !testing.expect_value(t, other_error, Error.None) {return}
+		if !testing.expect_value(t, artifact_assign_symbol_type(artifact, symbol, other), Error.None) {return}
+		_, _, mutated_error := retained_intrinsics_atomic_memory_order(checker)
+		testing.expect_value(t, mutated_error, Error.Invalid_Value)
 	}
 
 	_, unqualified := lookup_name(artifact, file, "mem_copy")

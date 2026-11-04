@@ -1,5 +1,7 @@
 package semantic
 
+import "../target"
+
 @(private="package")
 Retained_Intrinsic_Binding :: struct {
 	symbol: Symbol_ID,
@@ -41,9 +43,23 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"atomic_load", .Intrinsic_Atomic_Load},
 }
 
+@(private="package")
+RETAINED_ATOMIC_ORDER_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Relaxed", ""}, {"Consume", ""}, {"Acquire", ""},
+	{"Release", ""}, {"Acq_Rel", ""}, {"Seq_Cst", ""},
+}
+
+Retained_Intrinsics_Metadata :: struct {
+	target_known: bool,
+	description: target.Description,
+	atomic_memory_order_known: bool,
+}
+
 @(require_results)
-retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_ID) -> Error {
+retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_ID, metadata := Retained_Intrinsics_Metadata{}) -> Error {
 	if checker == nil {return .Invalid_Value}
+	if metadata.atomic_memory_order_known && !metadata.target_known ||
+	   metadata.target_known && !target.valid_description(metadata.description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return artifact_error}
@@ -64,7 +80,38 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		if symbol_error != .None {return symbol_error}
 		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(entry.kind)})
 	}
+	if metadata.atomic_memory_order_known {
+		fields := RETAINED_ATOMIC_ORDER_FIELDS
+		type, symbol, error := retained_universe_named_enum(data, metadata.description, scope, "Atomic_Memory_Order", fields[:])
+		if error != .None {return error}
+		data.intrinsic_atomic_order_symbol = symbol
+		data.intrinsic_atomic_order_type = type
+	}
 	return .None
+}
+
+@(require_results)
+retained_intrinsics_atomic_memory_order :: proc(checker: Retained_Checker) -> (Symbol_ID, Type_ID, Error) {
+	if checker == nil {return 0, 0, .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	if data.intrinsic_atomic_order_symbol == 0 {return 0, 0, .Unresolved}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return 0, 0, artifact_error}
+	symbol := data.intrinsic_atomic_order_symbol
+	type := data.intrinsic_atomic_order_type
+	if u64(symbol) > u64(len(artifact.symbols)) || type == 0 || u64(type) > u64(len(artifact.types)) {
+		return 0, 0, .Invalid_Value
+	}
+	info := artifact.symbols[int(symbol) - 1]
+	if info.scope != data.intrinsics_scope || info.kind != .Type_Name || info.type != type {
+		return 0, 0, .Invalid_Value
+	}
+	for other, i in artifact.symbols {
+		if Symbol_ID(i + 1) != symbol && other.scope == info.scope && member_name(artifact, other) == "Atomic_Memory_Order" {
+			return 0, 0, .Invalid_Value
+		}
+	}
+	return symbol, type, .None
 }
 
 @(private="package", require_results)
@@ -74,6 +121,11 @@ retained_intrinsics_operand :: proc(checker: Retained_Checker, symbol: Symbol_ID
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
+	if symbol == data.intrinsic_atomic_order_symbol {
+		_, type, order_error := retained_intrinsics_atomic_memory_order(checker)
+		if order_error != .None {return {}, order_error}
+		return {mode = .Type, symbol = symbol, type = type}, .None
+	}
 	for binding in data.intrinsics {
 		if binding.symbol == symbol {
 			return {mode = .Builtin, symbol = symbol, builtin = binding.builtin}, .None

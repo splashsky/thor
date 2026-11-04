@@ -107,36 +107,43 @@ retained_universe_constant :: proc(data: ^Retained_Checker_Data, name: string, t
 }
 
 @(private="package", require_results)
-retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, type_name, constant_name, selected: string, fields: []Retained_Target_Enum_Field) -> Error {
-	if len(selected) == 0 {return .Invalid_Value}
+retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field) -> (Type_ID, Symbol_ID, Error) {
 	members, scope_error := artifact_scope(data.artifact, 0, .Block)
-	if scope_error != .None {return scope_error}
+	if scope_error != .None {return 0, 0, scope_error}
 	base, base_error := retained_typed_basic(data.artifact, .Int)
-	if base_error != .None {return base_error}
+	if base_error != .None {return 0, 0, base_error}
 	enum_type, enum_error := retained_enum_type(data.artifact, members, base, description)
-	if enum_error != .None {return enum_error}
+	if enum_error != .None {return 0, 0, enum_error}
 	named, named_error := artifact_distinct(data.artifact, enum_type)
-	if named_error != .None {return named_error}
-	// The named type is rendered in diagnostics but is not a universe binding.
-	names, names_error := artifact_scope(data.artifact, 0, .Block)
-	if names_error != .None {return names_error}
-	_, type_error := artifact_symbol(data.artifact, type_name, names, .Type_Name, named, false, {})
-	if type_error != .None {return type_error}
-	selected_value := -1
+	if named_error != .None {return 0, 0, named_error}
+	symbol, type_error := artifact_symbol(data.artifact, type_name, scope, .Type_Name, named, false, {})
+	if type_error != .None {return 0, 0, type_error}
 	for field, i in fields {
 		digits: [32]u8
 		text := render_u64(u64(i), digits[:])
-		if len(text) == 0 {return .Too_Large}
+		if len(text) == 0 {return 0, 0, .Too_Large}
 		value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
 		_, add_error := retained_enum_add(data.artifact, enum_type, named, field.name, value, false, {}, description, data.allocator)
-		if add_error != .None {return add_error}
-		if field.target_name == selected {
-			if selected_value >= 0 {return .Invalid_Value}
-			selected_value = i
-		}
+		if add_error != .None {return 0, 0, add_error}
+	}
+	if finish_error := retained_enum_finish(data.artifact, enum_type); finish_error != .None {return 0, 0, finish_error}
+	return named, symbol, .None
+}
+
+@(private="package", require_results)
+retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, type_name, constant_name, selected: string, fields: []Retained_Target_Enum_Field) -> Error {
+	if len(selected) == 0 {return .Invalid_Value}
+	selected_value := -1
+	for field, i in fields {
+		if field.target_name != selected {continue}
+		if selected_value >= 0 {return .Invalid_Value}
+		selected_value = i
 	}
 	if selected_value < 0 {return .Invalid_Value}
-	if finish_error := retained_enum_finish(data.artifact, enum_type); finish_error != .None {return finish_error}
+	names, names_error := artifact_scope(data.artifact, 0, .Block)
+	if names_error != .None {return names_error}
+	named, _, enum_error := retained_universe_named_enum(data, description, names, type_name, fields)
+	if enum_error != .None {return enum_error}
 	digits: [32]u8
 	text := render_u64(u64(selected_value), digits[:])
 	if len(text) == 0 {return .Too_Large}

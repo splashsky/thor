@@ -39,6 +39,8 @@ Retained_Checker_Data :: struct {
 	conditional_epoch: u64,
 	used_definitions: [dynamic]int,
 	resolved_entities: [dynamic]Retained_Resolved_Entity,
+	intrinsic_atomic_order_symbol: Symbol_ID,
+	intrinsic_atomic_order_type: Type_ID,
 }
 
 @(require_results)

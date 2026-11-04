@@ -118,7 +118,14 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	for declaration, i in data.declarations {
 		if declaration.collected.symbol == symbol {index = i; break}
 	}
-	if index < 0 {return {}, .Unresolved}
+	if index < 0 {
+		if symbol == data.intrinsic_atomic_order_symbol {
+			_, type, order_error := retained_intrinsics_atomic_memory_order(input.checker)
+			if order_error != .None {return {}, order_error}
+			return {mode = .Type, symbol = symbol, type = type}, .None
+		}
+		return {}, .Unresolved
+	}
 	entry := data.declarations[index]
 	is_variable := artifact.symbols[int(symbol) - 1].kind == .Variable
 	if entry.variable != is_variable {return {}, .Invalid_Value}

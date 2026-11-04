@@ -678,9 +678,32 @@ installation may leave a recorded prefix; the caller must discard the checker
 and artifact rather than retry. They must
 outlive the resulting handles. Calls are deterministic, perform no I/O, and
 allow cancellation between calls.
+The optional `Retained_Intrinsics_Metadata{target_known, description,
+atomic_memory_order_known}` supplies the same validated target used to
+initialize the universe. The caller sets `atomic_memory_order_known` only after
+establishing that the selected reference's atomic enum matches the verified
+member layout below. When that fact and the target are known,
+initialization also creates the reference's integer-backed nominal
+`Atomic_Memory_Order` type and its `Relaxed`, `Consume`, `Acquire`, `Release`,
+`Acq_Rel` and `Seq_Cst` members, with respective values 0 through 5, in the
+intrinsics package. Unknown layout or target creates no such type; a known
+layout without a target, or an invalid known target, is rejected before mutation.
+The description is borrowed only for the
+call. These bindings do not attest completeness of the intrinsics package.
+
+`retained_intrinsics_atomic_memory_order(checker) -> (Symbol_ID, Type_ID, Error)`
+returns that single initialized package entity and its nominal type, or
+`Unresolved` if it was not initialized. It validates the entity's scope,
+kind, type and unique package spelling; invalidated state returns
+`Invalid_Value`. It allocates and retains nothing. The handles are owned by the
+checker artifact and remain valid only while that initialized entity and its
+enum members remain unmodified. Callers must not use a separately manufactured
+nominal type as a substitute.
+
 Package-private `retained_intrinsics_operand` accepts an intrinsic symbol and
-returns its builtin operand without provenance; an unregistered symbol returns
-`Unresolved`. It allocates and retains nothing. Selectors must look up direct
+returns its builtin or initialized atomic-order type operand without provenance;
+an unregistered symbol returns `Unresolved`. It allocates and retains nothing.
+Selectors must look up direct
 package members rather than fall back to enclosing scopes.
 
 The package-private `retained_decl_config` checks a direct `#config` call. It
@@ -899,7 +922,8 @@ requires exclusive access, performs no I/O, and is
 deterministic for identical supplied inputs; cancellation is between calls.
 
 `retained_resolve_entity(input, symbol, report) -> (Retained_Operand, Error)`
-dispatches registered constants and enums to `retained_resolve_declaration`,
+returns the initialized intrinsic atomic-order type operand for that exact
+entity, dispatches registered constants and enums to `retained_resolve_declaration`,
 and resolves a registered package/file variable on demand. The supported
 variable is a direct, unattributed single-name declaration with exactly one
 initializer. The initializer must check as a value of a typed basic scalar, or
