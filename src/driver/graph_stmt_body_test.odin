@@ -19,6 +19,13 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {x := 1; {if x {}; x :: true}; _ = x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; {if (x) {}; x :: true}; _ = x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; {if x {}; when true {x :: true}}; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := 1; {if x {}; x :: (1 == 1)}; _ = x}\n", "", 0, .None},
+		{"package p\nmain :: proc() {x := 1; {if (x) {}; x :: (1 == 1)}; _ = x}\n", "", 0, .None},
+		{"package p\nmain :: proc() {return; c :: 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a :: b; b :: 1; _ = (a)}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, b :: 1, 2; _ = a; _ = b}\n", "", 0, .None},
+		{"package p\nmain :: proc() {x := 1; c :: x; _ = c; _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {x := (1 == 1); {if x {}; x :: 3}; _ = x}\n", "Non-boolean condition in 'if' statement", 1, .None},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for ;; {break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for _ = 0; 1 == 1; _ = 1 {break}}\n", "", 0, .None},
@@ -87,6 +94,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		   !testing.expect_value(t, collected.count, 1) {return}
 		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
 		messages: [4]diagnostic.Message
 		text: [512]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}

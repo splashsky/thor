@@ -6,6 +6,9 @@ import "../syntax"
 
 @(private="package")
 retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	constant, constant_error := retained_body_constant_statement(input, input.node)
+	if constant_error != .None {return constant_error}
+	if constant {return .None}
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}

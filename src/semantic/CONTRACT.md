@@ -4287,7 +4287,12 @@ scope in the live chain has an enclosing source association, and rejects
 unaccounted `using` edges. Each enclosing statement sequence is examined on
 scope entry for declarations or directives that
 can introduce bindings outside ordinary sequential variable declarations.
-Uncollected constants, conditional declarations, using statements, labels and
+Direct local constants are collected for the whole block before any sequential
+variable is introduced, registered in the same file and lexical scope, and
+resolved without publishing speculative diagnostics before statement checking.
+Their binding proof verifies the registered names, source positions and
+declaration/value indices. Blank names, duplicates and unresolved constant
+values fail closed; conditional declarations, using statements, labels and
 other unclassified binding effects prevent the proof, and a lookup then fails
 closed before a diagnostic can rely on a shadowed name. Named parameters and
 results are matched against uniquely registered procedure-scope bindings, with
@@ -4301,6 +4306,12 @@ entry-time source facts only while the tree remains immutable. The transient
 scope associations use caller scratch proportional to the scopes entered and
 are discarded at return; no syntax or scope storage is retained. The proof is
 invalid outside that call.
+
+Precollected local constants are checked even when not referenced. Once their
+constant values are proven they do not count as executable statements for
+unreachable-statement or missing-return analysis. A failed precollection or
+resolution may leave artifact-owned symbols, declarations or values but does
+not authorize a successful body; retrying the body creates fresh body scopes.
 
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The

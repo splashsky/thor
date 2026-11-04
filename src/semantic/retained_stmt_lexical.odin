@@ -32,7 +32,7 @@ retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Sco
 	if entry_error != .None {return .Invalid_Value}
 	proven := true
 	if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
-		bindings, proof_error := retained_body_lexical_items_proven(input.tree, node)
+		bindings, proof_error := retained_body_lexical_items_proven(input, scope, node)
 		if proof_error != .None {return proof_error}
 		proven = bindings
 	}
@@ -85,7 +85,8 @@ retained_body_signature_bindings_proven :: proc(data: ^Retained_Checker_Data, ar
 }
 
 @(private="package", require_results)
-retained_body_lexical_items_proven :: proc(tree: syntax.Tree, block: syntax.Node_ID) -> (bool, Error) {
+retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID) -> (bool, Error) {
+	tree := input.tree
 	child, child_error := syntax.first_child(tree, block)
 	if child_error != .None {return false, .Invalid_Value}
 	for child != 0 {
@@ -96,34 +97,13 @@ retained_body_lexical_items_proven :: proc(tree: syntax.Tree, block: syntax.Node
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Switch_Statement, .Type_Switch_Statement:
 		case .Local_Declaration:
-			names, names_error := syntax.first_child(tree, child)
-			if names_error != .None || names == 0 {return false, .Invalid_Value}
-			names_node, names_node_error := syntax.node(tree, names)
-			if names_node_error != .None || names_node.kind != .Name_List {return false, .None}
-			colon, colon_error := syntax.next_sibling(tree, names)
-			if colon_error != .None || colon == 0 {return false, .Invalid_Value}
-			colon_node, colon_node_error := syntax.node(tree, colon)
-			if colon_node_error != .None || colon_node.kind != .Operator ||
-			   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return false, .Invalid_Value}
-			colon_token, colon_token_error := syntax.token(tree, colon_node.tokens.start)
-			if colon_token_error != .None || colon_token.kind != .Colon {return false, .Invalid_Value}
-			part, part_error := syntax.next_sibling(tree, colon)
-			if part_error != .None || part == 0 {return false, .Invalid_Value}
-			part_node, part_node_error := syntax.node(tree, part)
-			if part_node_error != .None {return false, .Invalid_Value}
-			if part_node.kind != .Operator {
-				part, part_error = syntax.next_sibling(tree, part)
-				if part_error != .None {return false, .Invalid_Value}
-				if part == 0 {return false, .None}
-				part_node, part_node_error = syntax.node(tree, part)
-				if part_node_error != .None {return false, .Invalid_Value}
+			names, _, constant, known, local_error := retained_body_local_binding(tree, child)
+			if local_error != .None {return false, local_error}
+			if !known {return false, .None}
+			if constant {
+				matched, match_error := retained_body_constants_registered(input, scope, child, names)
+				if match_error != .None || !matched {return false, match_error}
 			}
-			if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
-				return false, .None
-			}
-			token, token_error := syntax.token(tree, part_node.tokens.start)
-			if token_error != .None {return false, .Invalid_Value}
-			if token.kind != .Assign {return false, .None}
 		case:
 			return false, .None
 		}

@@ -1,0 +1,190 @@
+package semantic
+
+import "../source"
+import "../syntax"
+
+@(private="package", require_results)
+retained_body_local_binding :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node_ID, bool, bool, Error) {
+	names, names_error := syntax.first_child(tree, declaration)
+	if names_error != .None || names == 0 {return 0, 0, false, false, .Invalid_Value}
+	names_node, names_node_error := syntax.node(tree, names)
+	if names_node_error != .None {return 0, 0, false, false, .Invalid_Value}
+	if names_node.kind != .Name_List {return 0, 0, false, false, .None}
+	colon, colon_error := syntax.next_sibling(tree, names)
+	if colon_error != .None || colon == 0 {return 0, 0, false, false, .Invalid_Value}
+	colon_node, colon_node_error := syntax.node(tree, colon)
+	if colon_node_error != .None || colon_node.kind != .Operator ||
+	   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return 0, 0, false, false, .Invalid_Value}
+	colon_token, colon_token_error := syntax.token(tree, colon_node.tokens.start)
+	if colon_token_error != .None || colon_token.kind != .Colon {return 0, 0, false, false, .Invalid_Value}
+	part, part_error := syntax.next_sibling(tree, colon)
+	if part_error != .None || part == 0 {return 0, 0, false, false, .Invalid_Value}
+	part_node, part_node_error := syntax.node(tree, part)
+	if part_node_error != .None {return 0, 0, false, false, .Invalid_Value}
+	if part_node.kind != .Operator {
+		part, part_error = syntax.next_sibling(tree, part)
+		if part_error != .None {return 0, 0, false, false, .Invalid_Value}
+		if part == 0 {return names, 0, false, true, .None}
+		part_node, part_node_error = syntax.node(tree, part)
+		if part_node_error != .None {return 0, 0, false, false, .Invalid_Value}
+	}
+	if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
+		return 0, 0, false, false, .None
+	}
+	token, token_error := syntax.token(tree, part_node.tokens.start)
+	if token_error != .None {return 0, 0, false, false, .Invalid_Value}
+	if token.kind == .Assign {return names, 0, false, true, .None}
+	if token.kind != .Colon {return 0, 0, false, false, .None}
+	values, values_error := syntax.next_sibling(tree, part)
+	if values_error != .None || values == 0 {return 0, 0, false, false, .Invalid_Value}
+	values_node, values_node_error := syntax.node(tree, values)
+	next, next_error := syntax.next_sibling(tree, values)
+	if values_node_error != .None || next_error != .None {return 0, 0, false, false, .Invalid_Value}
+	if values_node.kind != .Expression_List || next != 0 {return 0, 0, false, false, .None}
+	return names, values, true, true, .None
+}
+
+@(private="package", require_results)
+retained_body_constants_registered :: proc(input: Retained_Check_Input, scope: Scope_ID, declaration, names: syntax.Node_ID) -> (bool, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return false, .Invalid_Value}
+	name, name_error := syntax.first_child(input.tree, names)
+	if name_error != .None {return false, .Invalid_Value}
+	count := 0
+	for name != 0 {
+		node, node_error := syntax.node(input.tree, name)
+		if node_error != .None || node.kind != .Name || node.span.end < node.span.start ||
+		   node.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+		text := view.text[int(node.span.start):int(node.span.end)]
+		if text == "" || text == "_" {return false, .None}
+		matches := 0
+		for entry in data.declarations {
+			if entry.declaring_scope != scope || entry.collected.declaration != declaration ||
+			   entry.collected.value_index != count || entry.collected.file != view.file {continue}
+			if entry.collected.symbol == 0 || u64(entry.collected.symbol) > u64(len(artifact.symbols)) {
+				return false, .Invalid_Symbol
+			}
+			symbol := artifact.symbols[int(entry.collected.symbol) - 1]
+			if symbol.scope != scope || symbol.span != node.span || member_name(artifact, symbol) != text {
+				return false, .None
+			}
+			matches += 1
+		}
+		if matches != 1 {return false, .None}
+		count += 1
+		name, name_error = syntax.next_sibling(input.tree, name)
+		if name_error != .None {return false, .Invalid_Value}
+	}
+	return count != 0, .None
+}
+
+@(private="package", require_results)
+retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	if input.lexical_body == nil {return .None}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+	file_scope := artifact.scopes[int(body.procedure_scope) - 1].parent
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	child, child_error := syntax.first_child(input.tree, block)
+	if child_error != .None {return .Invalid_Value}
+	for child != 0 {
+		node, node_error := syntax.node(input.tree, child)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Local_Declaration {
+			names, values, constant, known, local_error := retained_body_local_binding(input.tree, child)
+			if local_error != .None {return local_error}
+			if known && constant {
+				name, name_error := syntax.first_child(input.tree, names)
+				value, value_error := syntax.first_child(input.tree, values)
+				if name_error != .None || value_error != .None {return .Invalid_Value}
+				index := 0
+				for name != 0 && value != 0 {
+					name_node, name_node_error := syntax.node(input.tree, name)
+					if name_node_error != .None || name_node.kind != .Name ||
+					   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+						return .Invalid_Value
+					}
+					text := view.text[int(name_node.span.start):int(name_node.span.end)]
+					if text == "" || text == "_" || scope_member(artifact, scope, text, false) != 0 {
+						nested := input
+						nested.node = child
+						return retained_uncovered_node(nested, report)
+					}
+					symbol, symbol_error := artifact_symbol(data.artifact, text, scope, .Constant, 0, false, name_node.span)
+					if symbol_error != .None {return symbol_error}
+					if register_error := retained_register_lexical_declaration(
+						input.checker, file_scope, {symbol, view.file, child, index}, body.signature,
+					); register_error != .None {return register_error}
+					index += 1
+					name, name_error = syntax.next_sibling(input.tree, name)
+					value, value_error = syntax.next_sibling(input.tree, value)
+					if name_error != .None || value_error != .None {return .Invalid_Value}
+				}
+				if name != 0 || value != 0 || index == 0 {
+					nested := input
+					nested.node = child
+					return retained_uncovered_node(nested, report)
+				}
+			}
+		}
+		child, child_error = syntax.next_sibling(input.tree, child)
+		if child_error != .None {return .Invalid_Value}
+	}
+	return .None
+}
+
+@(private="package", require_results)
+retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	if error := retained_body_collect_constants(input, scope, node, report); error != .None {return error}
+	if error := retained_body_note_lexical_scope(input, scope, node); error != .None {return error}
+	if input.lexical_body == nil {return .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	count := len(data.declarations)
+	for index in 0..<count {
+		entry := data.declarations[index]
+		if entry.declaring_scope != scope {continue}
+		nested := input
+		nested.scope, nested.node, nested.diagnostics = scope, entry.collected.declaration, nil
+		operand, error := retained_resolve_declaration(nested, entry.collected.symbol, report)
+		if error != .None {return error}
+		if operand.mode != .Constant {return retained_uncovered_node(nested, report)}
+	}
+	return .None
+}
+
+@(private="package", require_results)
+retained_body_constant_statement :: proc(input: Retained_Check_Input, statement: syntax.Node_ID) -> (bool, Error) {
+	if input.lexical_body == nil {return false, .None}
+	node, node_error := syntax.node(input.tree, statement)
+	if node_error != .None {return false, .Invalid_Value}
+	if node.kind != .Local_Declaration {return false, .None}
+	names, _, constant, known, binding_error := retained_body_local_binding(input.tree, statement)
+	if binding_error != .None {return false, binding_error}
+	if !known || !constant {return false, .None}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	scope := Scope_ID(0)
+	for entry in body.scopes {
+		if entry.node == node.parent && entry.scope != body.procedure_scope {
+			if scope != 0 {return false, .Invalid_Scope}
+			scope = entry.scope
+		}
+	}
+	if scope == 0 {return false, .None}
+	matched, match_error := retained_body_constants_registered(input, scope, statement, names)
+	if match_error != .None || !matched {return false, match_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	for entry in data.declarations {
+		if entry.declaring_scope == scope && entry.collected.declaration == statement &&
+		   (entry.state != .Resolved || entry.operand.mode != .Constant) {
+			return false, .None
+		}
+	}
+	return true, .None
+}

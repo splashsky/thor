@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_constant_scope",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_constant_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_local_constant_shadow_error",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_local_constant_shadow_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in 'if' statement",
+      "diagnostic_position": {"offset": 84, "line": 6, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3directive_load_hash",
       "category": "basic_directives",
       "path": "cases/m3directive_load_hash",

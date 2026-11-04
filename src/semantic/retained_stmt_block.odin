@@ -22,22 +22,24 @@ retained_block_local_options_known :: proc(input: Retained_Check_Input) -> (bool
 retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_prepare_lexical_scope(input, scope, input.node, report); proof_error != .None {return proof_error}
+	nested := input
+	nested.scope = scope
+	nested.expected_type = 0
 	nonempty_count := 0
 	for current := child; current != 0; {
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
-		if node.kind != .Empty_Statement {nonempty_count += 1}
+		constant, constant_error := retained_body_constant_statement(nested, current)
+		if constant_error != .None {return constant_error}
+		if node.kind != .Empty_Statement && !constant {nonempty_count += 1}
 		next, next_error := syntax.next_sibling(input.tree, current)
 		if next_error != .None {return .Invalid_Value}
 		current = next
 	}
-	data := (^Retained_Checker_Data)(input.checker)
-	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
-	if scope_error != .None {return scope_error}
-	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
-	nested := input
-	nested.scope = scope
-	nested.expected_type = 0
 	return retained_check_statement_sequence(nested, report, child, nonempty_count)
 }
 
@@ -92,7 +94,9 @@ retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^
 		nested.node = current
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
-		if node.kind != .Empty_Statement {remaining -= 1}
+		constant, constant_error := retained_body_constant_statement(nested, current)
+		if constant_error != .None {return constant_error}
+		if node.kind != .Empty_Statement && !constant {remaining -= 1}
 		if node.kind == .Return_Statement && remaining > 0 && !in_defer {
 			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
 			if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{

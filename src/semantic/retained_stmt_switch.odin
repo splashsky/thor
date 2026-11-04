@@ -129,7 +129,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if statements != 0 {
 			case_scope, case_scope_error := artifact_scope(data.artifact, scope, .Block)
 			if case_scope_error != .None {return case_scope_error}
-			if proof_error := retained_body_note_lexical_scope(input, case_scope, statements); proof_error != .None {return proof_error}
+			if proof_error := retained_body_prepare_lexical_scope(input, case_scope, statements, report); proof_error != .None {return proof_error}
 			case_input := nested
 			case_input.scope, case_input.node, case_input.expected_type = case_scope, statements, 0
 			first, first_error := syntax.first_child(input.tree, statements)
@@ -138,7 +138,9 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			for current := first; current != 0; {
 				statement, statement_error := syntax.node(input.tree, current)
 				if statement_error != .None {return .Invalid_Value}
-				if statement.kind != .Empty_Statement {count += 1}
+				constant, constant_error := retained_body_constant_statement(case_input, current)
+				if constant_error != .None {return constant_error}
+				if statement.kind != .Empty_Statement && !constant {count += 1}
 				current, statement_error = syntax.next_sibling(input.tree, current)
 				if statement_error != .None {return .Invalid_Value}
 			}

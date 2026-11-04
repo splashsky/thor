@@ -22,7 +22,9 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		for current != 0 {
 			child, node_error := syntax.node(input.tree, current)
 			if node_error != .None {return false, .Invalid_Value}
-			if child.kind != .Empty_Statement {last = current}
+			constant, constant_error := retained_body_constant_statement(input, current)
+			if constant_error != .None {return false, constant_error}
+			if child.kind != .Empty_Statement && !constant {last = current}
 			current, child_error = syntax.next_sibling(input.tree, current)
 			if child_error != .None {return false, .Invalid_Value}
 		}
