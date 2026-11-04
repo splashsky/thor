@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3decl_config_nonconstant_default",
+      "category": "checker_directives",
+      "path": "cases/m3decl_config_nonconstant_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#config' default value must be a constant",
+      "diagnostic_position": {"offset": 66, "line": 4, "column": 26},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_assert_string_literals",
       "category": "checker_directives",
       "path": "cases/m3expr_assert_string_literals",

@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../literal"
 import "../source"
 import "../syntax"
@@ -125,7 +126,29 @@ retained_decl_config :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	default_input.node, default_input.expected_type = default_value, 0
 	operand, expression_error := check_retained_expression(default_input, report)
 	if expression_error != .None {return {}, expression_error}
-	if operand.mode != .Constant {return retained_expr_uncovered(input, report)}
+	if operand.mode != .Constant {
+		if (operand.mode != .Variable && operand.mode != .Value) || operand.type == 0 || input.diagnostics == nil {
+			return retained_expr_uncovered(input, report)
+		}
+		current := default_value
+		default_node, node_error := syntax.node(input.tree, current)
+		if node_error != .None {return {}, .Invalid_Value}
+		for default_node.kind == .Parenthesized_Expression {
+			child, child_error := syntax.first_child(input.tree, current)
+			if child_error != .None || child == 0 {return {}, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, child)
+			if after_error != .None || after != 0 {return {}, .Invalid_Value}
+			current = child
+			default_node, node_error = syntax.node(input.tree, current)
+			if node_error != .None {return {}, .Invalid_Value}
+		}
+		finding := diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = default_node.span,
+			message = "'#config' default value must be a constant",
+		}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	if operand.type == 0 || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
 		return {}, .Invalid_Value

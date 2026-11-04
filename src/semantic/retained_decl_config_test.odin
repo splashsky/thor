@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../literal"
 import "../source"
 import "../syntax"
@@ -12,6 +13,90 @@ retained_config_test_number :: proc(user_data: rawptr, token: syntax.Token, outp
 	(^int)(user_data)^ += 1
 	output[0] = 1
 	return literal.Number{kind = .Integer, base = 10, digits = output[:1]}, true, .None
+}
+
+// Reference: m3decl_config_nonconstant_default.
+@(test)
+retained_config_rejects_nonconstant_default_before_override :: proc(t: ^testing.T) {
+	for wrapped in ([2]bool{false, true}) {
+		text := "#config(FEATURE, x)" if !wrapped else "#config(FEATURE, (x))"
+		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens: [10]syntax.Token
+		tokens[0] = {kind = .Hash, span = {1, 0, 1}}
+		tokens[1] = {kind = .Identifier, span = {1, 1, 7}, origin = 1}
+		tokens[2] = {kind = .Open_Paren, span = {1, 7, 8}, origin = 2}
+		tokens[3] = {kind = .Identifier, span = {1, 8, 15}, origin = 3}
+		tokens[4] = {kind = .Comma, span = {1, 15, 16}, origin = 4}
+		value_start := u64(17)
+		count := 8
+		if wrapped {
+			tokens[5] = {kind = .Open_Paren, span = {1, 17, 18}, origin = 5}
+			value_start = 18
+			count = 10
+		}
+		value_index := 6 if wrapped else 5
+		tokens[value_index] = {kind = .Identifier, span = {1, value_start, value_start + 1}, origin = type_of((syntax.Token{}).origin)(value_index)}
+		if wrapped {tokens[7] = {kind = .Close_Paren, span = {1, 19, 20}, origin = 7}}
+		end := u64(len(text))
+		tokens[count - 2] = {kind = .Close_Paren, span = {1, end - 1, end}, origin = type_of((syntax.Token{}).origin)(count - 2)}
+		tokens[count - 1] = {kind = .EOF, span = {1, end, end}, origin = type_of((syntax.Token{}).origin)(count - 1)}
+		nodes: [9]syntax.Node
+		nodes[0] = {kind = .File, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count)}}
+		nodes[1] = {kind = .Call_Expression, parent = 1, span = {1, 0, end}, tokens = {0, syntax.Token_Index(count - 1)}}
+		nodes[2] = {kind = .Basic_Directive, parent = 2, span = {1, 0, 7}, tokens = {0, 2}}
+		nodes[3] = {kind = .Operator, parent = 3, span = {1, 0, 1}, tokens = {0, 1}}
+		nodes[4] = {kind = .Name, parent = 3, span = {1, 1, 7}, tokens = {1, 2}}
+		nodes[5] = {kind = .Argument_List, parent = 2, span = {1, 7, end}, tokens = {2, syntax.Token_Index(count - 1)}}
+		nodes[6] = {kind = .Identifier_Expression, parent = 6, span = {1, 8, 15}, tokens = {3, 4}}
+		node_count := 8
+		if wrapped {
+			nodes[7] = {kind = .Parenthesized_Expression, parent = 6, span = {1, 17, 20}, tokens = {5, 8}}
+			nodes[8] = {kind = .Identifier_Expression, parent = 8, span = {1, 18, 19}, tokens = {6, 7}}
+			node_count = 9
+		} else {
+			nodes[7] = {kind = .Identifier_Expression, parent = 6, span = {1, 17, 18}, tokens = {5, 6}}
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:count], nodes[:node_count], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		scope, _ := artifact_scope(artifact, universe, .Package)
+		description := target.windows_amd64()
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+		data := (^Retained_Checker_Data)(checker)
+		integer, _ := retained_typed_basic(artifact, .Int)
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+		definitions := [?]Definition{{"FEATURE", "1"}}
+		messages: [1]diagnostic.Message
+		buffer: [128]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = description, options = {definitions = definitions[:]}, diagnostics = &sink, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		operand, error := check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, operand.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "'#config' default value must be a constant")
+			testing.expect_value(t, messages[0].primary, source.Span{1, value_start, value_start + 1})
+		}
+		used, used_error := retained_definition_used(checker, 0)
+		testing.expect_value(t, used_error, Error.None)
+		testing.expect(t, !used)
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+	}
 }
 
 // Reference: m3decl_config_override and m3decl_config_decimal.
