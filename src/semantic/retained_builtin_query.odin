@@ -99,6 +99,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit) ||
@@ -317,6 +318,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_load")
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_atomic_load_explicit(input, id, report, node, first)
 	}
 	if retained_builtin_is_atomic_arithmetic(id) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}

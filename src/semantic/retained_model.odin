@@ -177,6 +177,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Polymorphic_Record_Parameter_Count,
 	Intrinsic_Type_Polymorphic_Record_Parameter_Value,
 	Intrinsic_Atomic_Compare_Exchange_Strong_Explicit,
+	Intrinsic_Atomic_Load_Explicit,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

@@ -11,8 +11,43 @@ retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
 	case .Intrinsic_Atomic_Exchange_Explicit: return "atomic_exchange_explicit"
 	case .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit: return "atomic_compare_exchange_weak_explicit"
 	case .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit: return "atomic_compare_exchange_strong_explicit"
+	case .Intrinsic_Atomic_Load_Explicit: return "atomic_load_explicit"
 	}
 	return ""
+}
+
+@(private="package")
+retained_builtin_atomic_illegal_order :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, order_id: syntax.Node_ID, order: int) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_builtin(input, id, report)}
+	order_node, node_error := syntax.node(input.tree, order_id)
+	if node_error != .None {return .Invalid_Value}
+	name := retained_builtin_atomic_name(id)
+	if name == "" || order < 0 || order >= len(RETAINED_ATOMIC_ORDER_FIELDS) {return retained_uncovered_builtin(input, id, report)}
+	order_names := RETAINED_ATOMIC_ORDER_FIELDS
+	buffer: [192]u8
+	at := copy(buffer[:], "Illegal memory order .")
+	at += copy(buffer[at:], order_names[order].name)
+	at += copy(buffer[at:], " for '")
+	at += copy(buffer[at:], name)
+	at += copy(buffer[at:], "'")
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM013", severity = .Error, primary = order_node.span, message = string(buffer[:at]),
+	})
+}
+
+@(private="package")
+retained_builtin_atomic_load_explicit :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_load_explicit")
+	if pointer_error != .None || pointer.mode == .Invalid {return pointer, pointer_error}
+	order_id, next_error := syntax.next_sibling(input.tree, first)
+	if next_error != .None || order_id == 0 {return {}, .Invalid_Value}
+	order, order_error := retained_builtin_atomic_order(input, id, report, order_id, "")
+	if order_error != .None {return {}, order_error}
+	if order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if order == 3 || order == 4 {
+		if error := retained_builtin_atomic_illegal_order(input, id, report, order_id, order); error != .None {return {}, error}
+	}
+	return pointer, .None
 }
 
 @(private="package")
