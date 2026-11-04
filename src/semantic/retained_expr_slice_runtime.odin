@@ -46,11 +46,15 @@ retained_runtime_slice :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		if id == 0 {continue}
 		bound, is_known, bound_error := retained_runtime_bound(input, report, id)
 		if bound_error != .None {return {}, bound_error}
-		if is_known && fixed && bound > info.count {return retained_expr_uncovered(input, report)}
 		bounds[i], known[i] = bound, is_known
 	}
+	if fixed && ((known[0] && bounds[0] > info.count) || (known[1] && bounds[1] > info.count)) {
+		if !known[0] || !known[1] {return retained_expr_uncovered(input, report)}
+		return retained_slice_bounds_errors(input, report, lower, upper, bounds, info.count)
+	}
 	if known[0] && known[1] && bounds[0] > bounds[1] {
-		return retained_expr_uncovered(input, report)
+		length := info.count if fixed else max(u64)
+		return retained_slice_bounds_errors(input, report, lower, upper, bounds, length)
 	}
 	if slice_elem != 0 {
 		result_type, type_error = artifact_slice(data.artifact, slice_elem)

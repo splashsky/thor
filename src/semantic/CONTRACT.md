@@ -1962,7 +1962,14 @@ string type and copy their exact contents into checker-owned storage. Missing
 slice bounds select the corresponding endpoint. Negative or out-of-range index
 findings are copied to the diagnostic sink, but remain uncovered because the
 reference's error-recovery operand can cause additional enclosing findings.
-Invalid index/bound operands and unsupported or invalid slice bounds also remain
+For constant strings and addressable fixed arrays (including pointers), known
+nonnegative integer-literal slice bounds beyond the inclusive length record
+each reference-shaped finding in source order. The bounds are clamped to that
+length before checking order; reversed constant integer-literal bounds also
+record the order finding, including for runtime slices and strings with unknown
+length. These findings remain uncovered because surrounding error recovery can
+produce further diagnostics. Multiple findings are rolled back if recording
+fails. Other invalid index/bound operands and unsupported slice bounds remain
 uncovered. Other indexing and slicing rules are not implied by this contract.
 The package-private `retained_index_convert` borrows the input and operand for a
 call, converts an untyped index to target `int` using the operand algebra, and
@@ -1976,8 +1983,9 @@ values. Known constant indices must be nonnegative and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
 Runtime slicing of these types returns a value; arrays must be addressable or
-accessed through a pointer. Known bounds must be nonnegative, ordered, and
-within a fixed array where applicable. Other runtime slice forms fail closed.
+accessed through a pointer. Successful known bounds must be nonnegative,
+ordered, and within a fixed array where applicable. Other runtime slice forms
+fail closed.
 The package-private `retained_runtime_bound` checks and converts one explicit
 bound without a contextual hint; it returns its nonnegative constant value and
 `known=true`, or `known=false` for an integer runtime value. It borrows inputs

@@ -60174,6 +60174,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_slice_bounds",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_slice_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid slice indices: [3 > 1]"
+    },
+    {
       "id": "m3expr_forward_type_alias",
       "category": "checker_expressions",
       "path": "cases/m3expr_forward_type_alias",

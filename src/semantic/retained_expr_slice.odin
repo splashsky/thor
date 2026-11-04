@@ -82,10 +82,12 @@ retained_expr_slice :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		if convert_error != .None {return {}, convert_error}
 		bound, known, count_error := retained_array_count(input, converted)
 		if count_error != .None {return {}, count_error}
-		if !known || bound > u64(length) {return retained_expr_uncovered(input, report)}
+		if !known {return retained_expr_uncovered(input, report)}
 		bounds[i] = bound
 	}
-	if bounds[0] > bounds[1] {return retained_expr_uncovered(input, report)}
+	if bounds[0] > u64(length) || bounds[1] > u64(length) || bounds[0] > bounds[1] {
+		return retained_slice_bounds_errors(input, report, lower, upper, bounds, u64(length))
+	}
 	sliced: Exact_Value
 	if wide {
 		slice_error: Error
