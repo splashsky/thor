@@ -1,6 +1,48 @@
 {
   "cases": [
     {
+      "id": "m3expr_address_bit_field",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_address_bit_field",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "which is a bit_field's field"
+    },
+    {
+      "id": "m3builtin_size_pointer_invalid",
+      "category": "checking_directives",
+      "path": "cases/m3builtin_size_pointer_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 43, "line": 2, "column": 31},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3builtin_size_pointer_warning",
+      "category": "checking_directives",
+      "path": "cases/m3builtin_size_pointer_warning",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-vet", "-json-errors"],
+      "diagnostic_contains": "'size_of(&x)' returns the size of a pointer, not the size of x",
+      "diagnostic_position": {"offset": 58, "line": 5, "column": 17},
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "m3builtin_size_pointer_warning_promoted",
+      "category": "checking_directives",
+      "path": "cases/m3builtin_size_pointer_warning",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "'size_of(&x)' returns the size of a pointer, not the size of x",
+      "diagnostic_position": {"offset": 58, "line": 5, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_universe_sanitizer_default",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_sanitizer",

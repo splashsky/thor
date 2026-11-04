@@ -796,8 +796,10 @@ were `type_info_of` 78, `max` 13, `typeid_of` 9, and `clamp`,
 
 Runtime C-string lengths retain the appropriate procedure-typed runtime helper;
 an absent, unresolved, or non-procedure helper fails closed.
-`size_of` applied directly to address-of also remains uncovered until its
-warning is recorded. `raw_data` handles the represented slice, dynamic-array,
+`size_of` applied directly to address-of records its warning before the
+operand check; an outer parenthesis suppresses that reference warning.
+Checked addressable variables produce pointer values, while bit-field members
+and other unrepresented addressability cases fail closed. `raw_data` handles the represented slice, dynamic-array,
 typed-string, and pointer-to-array/matrix domains without defaulting untyped
 strings. Pointer domains include enumerated arrays, SIMD vectors, and
 fixed-capacity dynamic arrays. `type_of` preserves represented typed basic and composite identities

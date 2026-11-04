@@ -156,6 +156,30 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		operand.provenance = {input.node, node.span}
 		return operand, .None
 	}
+	if operator.kind == .And {
+		child, child_error := syntax.next_sibling(input.tree, operator_id)
+		if child_error != .None || child == 0 {return {}, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, child)
+		if next_error != .None || next != 0 {return {}, .Invalid_Value}
+		nested := input
+		nested.node, nested.expected_type = child, 0
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return {}, check_error}
+		if operand.mode != .Variable || operand.type == 0 {return retained_expr_uncovered(input, report)}
+		checker := (^Retained_Checker_Data)(input.checker)
+		data, data_error := artifact_data(checker.artifact)
+		if data_error != .None {return {}, data_error}
+		if operand.symbol != 0 {
+			for field in data.bit_fields {
+				if field.symbol == operand.symbol {return retained_expr_uncovered(input, report)}
+			}
+		}
+		path: [65]Type_ID
+		if !retained_type_proven(data, operand.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		pointer, pointer_error := artifact_pointer(checker.artifact, operand.type)
+		if pointer_error != .None {return {}, pointer_error}
+		return {mode = .Value, type = pointer, provenance = {input.node, node.span}}, .None
+	}
 	op: Exact_Unary
 	#partial switch operator.kind {
 	case .Add:      op = .Plus

@@ -1583,9 +1583,12 @@ produce runtime values, with an `int` or `uint` contextual hint when supplied
 and `int` otherwise. A type argument is accepted only for a constant result.
 Size and alignment default untyped operands and query the injected target;
 their results are untyped integer constants. Recognized basic-domain length
-errors are recorded in the supplied sink. Named and spread arguments, domains
-whose rules are not represented, runtime C-string length dependencies, and
-the pointer-size warning form fail closed as uncovered. Generated constants
+errors are recorded in the supplied sink. A direct address-of argument to
+`size_of` records the reference warning and suggestion before checking the
+operand; an outer parenthesis suppresses that warning. A missing sink fails
+closed when the warning is required. Named and spread arguments, domains
+whose rules are not represented, and runtime C-string length dependencies
+fail closed as uncovered. Generated constants
 are owned by the checker; syntax, diagnostics, target and scratch are borrowed
 for the call. Existing allocation, failure, determinism and cancellation rules
 apply.
@@ -2182,6 +2185,10 @@ For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.
 Results keep the outer node as provenance; nonconstant results have value mode
 and no entity or exact handle. `!` produces an untyped boolean result.
+Address-of checks its child without a contextual type and produces a value
+of artifact-owned pointer type for a variable with a proven concrete type,
+excluding bit-field members. Unrepresented addressability and diagnostics
+fail closed. Later graph composition and lowering must preserve address escape.
 Applicable source findings are copied to the caller's diagnostic sink. When
 a required expression spelling, type rule, or exact result is not supported,
 dispatch reports an uncovered construct instead of fabricating a finding.

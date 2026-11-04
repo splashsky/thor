@@ -244,7 +244,18 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		}
 		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
 		if token_error != .None {return {}, .Invalid_Value}
-		if token.kind == .And {return {}, retained_uncovered_builtin(input, id, report)}
+		if token.kind == .And {
+			if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+			notes := [1]string{"\tSuggestion: Use 'size_of(rawptr)' if you want the size of the pointer"}
+			finding := diagnostic.Message{
+				code = "SEM013", severity = .Warning, primary = arg_node.span,
+				message = "'size_of(&x)' returns the size of a pointer, not the size of x",
+				notes = notes[:],
+			}
+			if warning_error := retained_record_diagnostic(input.diagnostics, finding); warning_error != .None {
+				return {}, warning_error
+			}
+		}
 	}
 	operand, operand_error := retained_builtin_expression_or_type(input, report, first)
 	error = operand_error
