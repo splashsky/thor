@@ -946,9 +946,10 @@ and composite expressions do not aggregate child classifications. Consumers
 must preserve independently evaluated child effects, check the expression
 error and diagnostics, and must not use this field alone to eliminate code.
 `optional_exit_statement` is true only on an unchanged, checked optional-exit
-expression or a transparently parenthesized one; it proves that the successful
-value may be discarded in statement position and that the reference does not
-treat that statement as terminating. Consumers must check the error, operand
+expression, a status-only `or_else` with a proven diverging no-value fallback,
+or a transparently parenthesized one of those; it proves that the expression
+may be used in statement position and that the reference does not treat that
+statement as terminating. Consumers must check the error, operand
 mode and matching provenance and preserve diagnostics. False proves nothing.
 Other expression operations must not propagate this statement-only evidence.
 
@@ -2887,6 +2888,8 @@ fallbacks pass the retained assignment proof, including nilability, exact
 constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
 An independently proven diverging no-value fallback needs no assignment;
 its conditional evaluation does not prove that the entire expression diverges.
+With a status-only left operand this yields a no-value expression, usable as a
+nonterminating statement.
 Conversions boxing a fallback in `any` remain uncovered when a retention
 owner or no-RTTI policy is present; their type-information dependencies and
 policy are not represented by this check.

@@ -31,7 +31,6 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	result_type, status_type, split_error := retained_optional_split(input.checker, input.tree, value)
 	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if split_error != .None {return {}, split_error}
-	if result_type == 0 {return retained_expr_uncovered(input, report)}
 	valid_status, status_error := retained_optional_failure_valid(data.artifact, status_type)
 	if status_error != .None {return {}, status_error}
 	if !valid_status {return retained_expr_uncovered(input, report)}
@@ -41,8 +40,12 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	fallback, fallback_error := check_retained_expression(right_input, report)
 	if fallback_error != .None {return {}, fallback_error}
 	if fallback.mode == .No_Value && fallback.diverges {
+		if result_type == 0 {
+			return {mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}, .None
+		}
 		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 	}
+	if result_type == 0 {return retained_expr_uncovered(input, report)}
 	if fallback.type == 0 || fallback.mode != .Value && fallback.mode != .Variable && fallback.mode != .Constant {
 		return retained_expr_uncovered(input, report)
 	}
