@@ -776,13 +776,12 @@ options. The enum type names are not unqualified universe bindings.
 Other build metadata constants require their own explicit inputs.
 `retained_initialize_intrinsics` installs selected intrinsic-package builtin
 entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
-The current coverage inventory is syntactic, so initialization alone does not
-reduce its uncovered counts.
+Initialization alone does not establish complete intrinsics coverage.
 The SIMD comparison, reduction, bitwise-XOR and shift entities have distinct
 IDs; dispatch behavior is described in the builtin checkpoint.
 Explicitly named foreign libraries are collected into their declaring file,
-or the package when an `export` attribute is present. Their paths and
-attributes remain uncovered and must not be treated as checked.
+or the package when an `export` attribute is present. Whole-program checking
+does not yet schedule their path and attribute checks.
 Unattributed foreign blocks containing only direct variables and procedure
 literals collect package bindings, but still report the block uncovered until
 library resolution, attribute validation, and declaration checking are complete.
@@ -798,7 +797,60 @@ target flags and feature overrides remain uncovered. Its checker-owned exact
 handles must be consumed by the artifact-copying procedure-feature seam; they
 do not establish signature, body, call or compilation correctness.
 
-### Current graph census
+### Post-integration-p declaration checkpoint
+
+The retained checker now installs the synthetic `ODIN_DEFAULT_CALLING_CONVENTION`
+enum, `intrinsics.is_package_imported`, and the seven count/reverse bit
+intrinsics. A guarded package `when` lookup can use a particular proven
+universe or declaration binding without proving that the entire package scope
+is complete; missing and imported bindings still fail closed. File imports
+accept empty attribute groups and retain a sole `@(require)` use fact.
+The virtual builtin package supplies initialized universe type aliases only,
+not a complete builtin package. The full development-probe profile explicitly
+attests default executable, non-bedrock, non-test, no-CRT-disabled and empty
+sanitizer settings; unknown profile information remains unknown.
+Post-p commits: `16390167`, `6686568c`, `fda4b596`, `7b26f661`,
+`d15e8a48`, `524e405b`, `2b984f93`, `ed6ba156`, `3a396d5b`, `151b3977`.
+
+On `windows/amd64` with reference `dev-2026-10-nightly:84bc3fc`
+(SHA-256 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+the latest graph first stops are:
+
+| Input | Stage | Construct | Source |
+|---|---|---|---|
+| `base:runtime` | Bindings | `File` | `base/runtime/core.odin`, bytes 0–25738 |
+| `core:fmt` | When | `Selector_Expression` | `core/bytes/bytes.odin`, bytes 219–248 (`intrinsics.has_target_feature`) |
+| `examples/demo` | When | `Selector_Expression` | `core/bytes/bytes.odin`, bytes 219–248 (`intrinsics.has_target_feature`) |
+
+These are uncovered events, not successful semantic checks. Runtime reaching
+Bindings establishes that collection, import setup, and file-level `when`
+selection passed the earlier stops; it does not establish that foreign imports
+or blocks were checked. The whole-program driver still cannot supply complete
+universe/package scope evidence, and virtual scopes do not have the source
+evidence required by `retained_package_bindings_complete`. That call can
+authorize only the package/file/universe part of undeclared-name reasoning;
+lexical scopes require the separate statement proof.
+
+The complete earlier corpus census `build\m3decl-p-bit-census\report.json`
+had 5,670 cases: 626 covered matches, 5,044 uncovered, and no tool failures.
+Its largest first stops were 4,747 `Identifier_Expression` at runtime's
+`ODIN_OS` and 212 `Attributed_Declaration`; it predates the `when`, import and
+metadata changes and is not their coverage result. The subsequent full census
+was stopped after 249 records under shared memory pressure, including five
+30-second probe timeouts; it is incomplete. Its partial first stops were 229
+runtime `File` at Bindings, nine unsupported `Checking_Options`, one
+`Asm_Body_Region`, one `Asm_Group`, four covered matches, and five tool
+failures. Raw records are in `build\m3decl-sanitizer-full\cases.jsonl`. A
+12-case sample in `build\m3decl-sanitizer-sample\report.json` independently
+had twelve runtime `File` first stops and no tool failures.
+
+`python tools\check.py` passed with these changes. Focused reference corpus
+checks passed for the target enums and defaults, sanitizer, universe `when`
+cases, bit intrinsics, attributed imports and builtin type aliases. Distinct
+production-candidate comparisons failed; they do not prove compatibility of
+the production path. Raw corpus reports are retained under `artifacts\corpus`.
+
+### Earlier graph census
 
 The pinned reference is `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
@@ -818,7 +870,7 @@ Fmt and demo stop at `core/sys/windows/user32.odin:210:8` on an uncovered
 `Selector_Expression` for `intrinsics.is_package_imported`. The latter
 requires both an authenticated import lookup and a builtin producer with
 selected-graph evidence. The conditional import guard proves the former; the
-builtin remains unimplemented here.
+At that checkpoint, the builtin was not yet implemented.
 
 The deferred collection events by package and construct kind are unchanged:
 
@@ -852,11 +904,6 @@ The selected-reference name inventory contains 126 unqualified names in the
 non-bedrock profile and 120 in bedrock. It is not a completeness attestation.
 The unresolved or unproved entries and obligations are:
 
-- `ODIN_DEFAULT_CALLING_CONVENTION`: the reference's `u8`-backed named enum
-  has an observable `_` member. The retained user-enum representation
-  deliberately omits blank members. CORE has implemented a distinguished
-  synthetic-member seam on its separate branch, not yet integrated here.
-  Neither the binding nor its value is installed.
 - `ODIN_VENDOR`, `ODIN_VERSION`, `ODIN_ROOT`, `ODIN_BUILD_PROJECT_NAME`,
   `ODIN_MICROARCH_STRING`, `ODIN_VERSION_HASH`: the semantic initializer can
   copy individually supplied metadata, but the development graph invocation
@@ -868,12 +915,11 @@ The unresolved or unproved entries and obligations are:
   before setting `universe_complete`. The static inventory alone does not
   establish those facts. The universe proof therefore remains unavailable.
 
-The graph probe may now receive an explicit complete metadata record. The
-composer's separate branch adds a caller-supplied universe metadata record;
-that seam is not yet integrated here. Neither source guesses identity or
-timestamp. The pinned Windows/amd64 graph probe
-also explicitly attests the reference fast-math intrinsic types; this does not
-attest complete intrinsics coverage.
+The semantic program entry can receive explicit metadata, while the development
+probe supplies only its attested policy and target facts. It does not guess
+identity or timestamp. The pinned Windows/amd64 graph probe also explicitly
+attests the reference fast-math intrinsic types; this does not attest complete
+intrinsics coverage.
 
 ### Assigned foreign and attribute baseline
 
