@@ -91,6 +91,30 @@ retained_expression_text_write :: proc(state: ^Retained_Expression_Text, id: syn
 		if next_error != .None || next != 0 {return .Invalid_Value}
 		if callee_write := retained_expression_text_write(state, callee, depth + 1); callee_write != .None {return callee_write}
 		return retained_expression_text_arguments(state, args, depth + 1)
+	case .Named_Argument:
+		name, name_error := syntax.first_child(state.tree, id)
+		if name_error != .None || name == 0 {return .Invalid_Value}
+		operator, operator_error := syntax.next_sibling(state.tree, name)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		value, value_error := syntax.next_sibling(state.tree, operator)
+		if value_error != .None || value == 0 {return .Invalid_Value}
+		next, next_error := syntax.next_sibling(state.tree, value)
+		name_node, name_node_error := syntax.node(state.tree, name)
+		token, token_error := retained_expression_text_operator(state, operator)
+		if next_error != .None || next != 0 || name_node_error != .None || name_node.kind != .Identifier_Expression ||
+		   token_error != .None || token.kind != .Assign {return .Invalid_Value}
+		if name_write := retained_expression_text_write(state, name, depth + 1); name_write != .None {return name_write}
+		if append_error := retained_expression_text_append(state, " = "); append_error != .None {return append_error}
+		return retained_expression_text_write(state, value, depth + 1)
+	case .Spread_Argument:
+		operator, operator_error := syntax.first_child(state.tree, id)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		value, value_error := syntax.next_sibling(state.tree, operator)
+		if value_error != .None || value == 0 {return .Invalid_Value}
+		next, next_error := syntax.next_sibling(state.tree, value)
+		token, token_error := retained_expression_text_operator(state, operator)
+		if next_error != .None || next != 0 || token_error != .None || token.kind != .Range {return .Invalid_Value}
+		return retained_expression_text_write(state, value, depth + 1)
 	case:
 		return .Invalid_Kind
 	}
