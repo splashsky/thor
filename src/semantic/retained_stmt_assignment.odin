@@ -76,11 +76,12 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_stmt_scalar_assignments(input, report, first_target, expression, target_count)
 	}
 	if target_count > 1 {
-		if variable_target != 0 {return retained_uncovered_node(input, report)}
 		node, node_error := syntax.node(input.tree, expression)
 		if node_error != .None {return .Invalid_Value}
 		if node.kind != .Call_Expression {return retained_uncovered_node(input, report)}
-		return retained_stmt_blank_tuple_assignment(input, report, expression, target_count)
+		first_target, first_error := syntax.first_child(input.tree, left)
+		if first_error != .None || first_target == 0 {return .Invalid_Value}
+		return retained_stmt_tuple_assignment(input, report, first_target, expression, target_count)
 	}
 	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
 	if scalar_error != .None {return scalar_error}
@@ -170,6 +171,28 @@ retained_stmt_local_assignment_destination :: proc(input: Retained_Check_Input, 
 }
 
 @(private="package")
+retained_stmt_assignment_destinations :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, destinations: []Type_ID) -> Error {
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	target := first
+	for i in 0..<len(destinations) {
+		node, node_error := syntax.node(input.tree, target)
+		if node_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+			return .Invalid_Value
+		}
+		if view.text[int(node.span.start):int(node.span.end)] != "_" {
+			destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+			if target_error != .None {return target_error}
+			destinations[i] = destination
+		}
+		next, next_error := syntax.next_sibling(input.tree, target)
+		if next_error != .None {return .Invalid_Value}
+		target = next
+	}
+	return .None
+}
+
+@(private="package")
 retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first_target, first: syntax.Node_ID, target_count: int) -> Error {
 	if target_count < 2 {return retained_uncovered_node(input, report)}
 	count := 0
@@ -193,23 +216,7 @@ retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^U
 	destinations := make([]Type_ID, count, input.scratch)
 	if destinations == nil {return .Allocation_Failed}
 	defer delete(destinations, input.scratch)
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None {return .Invalid_Value}
-	target := first_target
-	for i in 0..<count {
-		node, node_error := syntax.node(input.tree, target)
-		if node_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
-			return .Invalid_Value
-		}
-		if view.text[int(node.span.start):int(node.span.end)] != "_" {
-			destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
-			if target_error != .None {return target_error}
-			destinations[i] = destination
-		}
-		next, next_error := syntax.next_sibling(input.tree, target)
-		if next_error != .None {return .Invalid_Value}
-		target = next
-	}
+	if target_error := retained_stmt_assignment_destinations(input, report, first_target, destinations); target_error != .None {return target_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	nested := input
 	expression := first
@@ -246,9 +253,13 @@ retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^U
 }
 
 @(private="package")
-retained_stmt_blank_tuple_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, expression: syntax.Node_ID, target_count: int) -> Error {
+retained_stmt_tuple_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first_target, expression: syntax.Node_ID, target_count: int) -> Error {
+	destinations := make([]Type_ID, target_count, input.scratch)
+	if destinations == nil {return .Allocation_Failed}
+	defer delete(destinations, input.scratch)
+	if target_error := retained_stmt_assignment_destinations(input, report, first_target, destinations); target_error != .None {return target_error}
 	nested := input
-	nested.node, nested.expected_type = expression, 0
+	nested.node, nested.expected_type = expression, destinations[0]
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
 	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
@@ -268,9 +279,15 @@ retained_stmt_blank_tuple_assignment :: proc(input: Retained_Check_Input, report
 		_, tuple_error := tuple_count(data.artifact, base)
 		if tuple_error == .None {return retained_uncovered_node(nested, report)}
 		if tuple_error != .Invalid_Kind {return tuple_error}
+		if destinations[i] != 0 {
+			equal, equal_error := types_equal(data.artifact, element, destinations[i])
+			if equal_error != .None {return equal_error}
+			if !equal {return retained_uncovered_node(nested, report)}
+		}
 		value := operand
 		value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
-		_, assignment_error := retained_check_assignment(nested, value, 0, "assignment to '_' identifier", false, report)
+		context_name := "assignment to '_' identifier" if destinations[i] == 0 else "assignment"
+		_, assignment_error := retained_check_assignment(nested, value, destinations[i], context_name, false, report)
 		if assignment_error != .None {return assignment_error}
 	}
 	return .None

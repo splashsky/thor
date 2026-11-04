@@ -621,8 +621,8 @@ operands are evaluated. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
 Multiple blank assignment targets can discard a call's matching typed tuple or
 a matching scalar expression list. Lists of registered mutable locals and
-blanks can receive matching scalar expression lists outside a defer when local
-vet/style handling is known inactive.
+blanks can receive matching scalar expressions or exactly matching typed tuple
+elements outside a defer when local vet/style handling is known inactive.
 Compound integer arithmetic and bitwise assignments accept same-type mutable
 local operands; conversions, constant values, shifts, and diagnostics remain
 separate obligations.

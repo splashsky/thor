@@ -7,11 +7,13 @@ import "../target"
 import "core:testing"
 
 @(test)
-retained_blank_assignment_unpacks_call_tuple :: proc(t: ^testing.T) {
-	for example in ([?]struct {count: int, nonblank: bool, error: Error}{
-		{2, false, .None},
-		{3, false, .Uncovered_Construct},
-		{2, true, .Uncovered_Construct},
+retained_assignment_unpacks_call_tuple :: proc(t: ^testing.T) {
+	for example in ([?]struct {count: int, nonblank, wrong_type: bool, error: Error}{
+		{2, false, false, .None},
+		{3, false, false, .Uncovered_Construct},
+		{2, true, false, .None},
+		{3, true, false, .Uncovered_Construct},
+		{2, true, true, .Uncovered_Construct},
 	}) {
 		text := "x, _ = f()" if example.nonblank else "_, _ = f()"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -115,6 +117,16 @@ retained_blank_assignment_unpacks_call_tuple :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, checker_error, Error.None) {return}
 		defer destroy_retained_checker(&checker)
 		testing.expect_value(t, retained_register_lexical_operand(checker, callee, .Value), Error.None)
+		if example.nonblank {
+			local_type := integer
+			if example.wrong_type {
+				local_type, integer_error = retained_typed_basic(artifact, .F64)
+				if !testing.expect_value(t, integer_error, Error.None) {return}
+			}
+			local, local_error := artifact_symbol(artifact, "x", scope, .Variable, local_type, false, {})
+			if !testing.expect_value(t, local_error, Error.None) {return}
+			testing.expect_value(t, retained_register_lexical_operand(checker, local, .Variable), Error.None)
+		}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 			description = target.windows_amd64(), scratch = context.allocator,

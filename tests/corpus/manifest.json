@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_tuple_assignment",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_tuple_assignment",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_compound_integer",
       "category": "checker_statements",
       "path": "cases/m3stmt_compound_integer",

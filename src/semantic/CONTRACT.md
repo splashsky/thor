@@ -3145,9 +3145,10 @@ retained in the symbol.
 For simple assignment to `_`, the statement checker evaluates the right-hand
 side and applies the assignment checker without evaluating `_` as a value.
 It preserves a right-hand-side diagnostic without adding a duplicate. A single
-call returning a tuple can supply a matching list of two or more blank targets
-when its elements are typed and non-tuple; each element is checked as a blank
-assignment. Matching lists of multiple scalar expressions are checked in
+call returning a tuple can supply a matching list of two or more blank or
+registered mutable-local targets when its elements are typed, non-tuple, and
+exactly match nonblank destination types. Matching lists of multiple scalar
+expressions are checked in
 expression order before their corresponding assignments. Plain identifier
 targets can receive scalar expressions when they resolve to registered mutable
 lexical operands, vet/style options and file tags are absent, and they are not
