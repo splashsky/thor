@@ -4839,6 +4839,11 @@ associations and unproved signatures fail closed. Anonymous missing-return
 findings omit the procedure name; directly named lexical procedure declarations
 use their declared name. Prepared scopes and signature types remain artifact
 owned even if checking fails.
+Local procedure declarations are collected with other forward-visible
+constants. After their own bodies check, their registered symbols become
+procedure values; they are compile-time declarations, not executable
+statements. Recursive or mutually dependent bodies that cannot be checked
+through this evidence remain uncovered.
 
 Precollected local constants are checked even when not referenced. Once their
 constant values are proven they do not count as executable statements for

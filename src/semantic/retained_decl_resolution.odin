@@ -355,6 +355,23 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if data.declarations[index].state == .Failed {
 		return data.declarations[index].operand, .None
 	}
+	if entry.declaring_scope != entry.file_scope && type_node == 0 && operand.mode == .Value {
+		proven, proof_error := retained_body_procedure_proven(declaration_input, data.declarations[index], operand)
+		if proof_error != .None {return {}, proof_error}
+		if proven {
+			if artifact.symbols[int(symbol) - 1].kind != .Constant {return {}, .Invalid_Kind}
+			if type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); type_error != .None {
+				return {}, type_error
+			}
+			if kind_error := artifact_assign_symbol_kind(data.artifact, symbol, .Procedure); kind_error != .None {
+				return {}, kind_error
+			}
+			operand.symbol = symbol
+			data.declarations[index].operand = operand
+			data.declarations[index].state = .Resolved
+			return operand, .None
+		}
+	}
 	if artifact.symbols[int(symbol) - 1].kind == .Procedure {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}

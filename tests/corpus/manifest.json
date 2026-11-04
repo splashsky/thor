@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_named_literal_scope",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_named_literal_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_nested_constant_capture",
       "category": "checker_statements",
       "path": "cases/m3stmt_nested_constant_capture",

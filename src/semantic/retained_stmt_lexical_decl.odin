@@ -82,6 +82,23 @@ retained_body_constants_registered :: proc(input: Retained_Check_Input, scope: S
 }
 
 @(private="package", require_results)
+retained_body_procedure_proven :: proc(input: Retained_Check_Input, entry: Retained_Declaration, operand: Retained_Operand) -> (bool, Error) {
+	if input.lexical_body == nil || entry.value_node == 0 || operand.mode != .Value || operand.type == 0 {
+		return false, .None
+	}
+	expression, _, error := retained_builtin_unparen(input.tree, entry.value_node)
+	if error != .None {return false, error}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	for procedure in body.procedures {
+		if procedure.owner == entry.collected.symbol && procedure.expression == expression &&
+		   procedure.signature == operand.type && procedure.checked {
+			return true, .None
+		}
+	}
+	return false, .None
+}
+
+@(private="package", require_results)
 retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scope_ID, block: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
 	if input.lexical_body == nil {return .None}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
@@ -160,7 +177,11 @@ retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: 
 		nested.scope, nested.node, nested.diagnostics = scope, entry.collected.declaration, nil
 		operand, error := retained_resolve_declaration(nested, entry.collected.symbol, report)
 		if error != .None {return error}
-		if operand.mode != .Constant {return retained_uncovered_node(nested, report)}
+		if operand.mode != .Constant {
+			proven, proof_error := retained_body_procedure_proven(nested, data.declarations[index], operand)
+			if proof_error != .None {return proof_error}
+			if !proven {return retained_uncovered_node(nested, report)}
+		}
 	}
 	return .None
 }
@@ -187,10 +208,11 @@ retained_body_constant_statement :: proc(input: Retained_Check_Input, statement:
 	if match_error != .None || !matched {return false, match_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	for entry in data.declarations {
-		if entry.declaring_scope == scope && entry.collected.declaration == statement &&
-		   (entry.state != .Resolved || entry.operand.mode != .Constant) {
-			return false, .None
-		}
+		if entry.declaring_scope != scope || entry.collected.declaration != statement {continue}
+		if entry.state != .Resolved {return false, .None}
+		if entry.operand.mode == .Constant {continue}
+		proven, proof_error := retained_body_procedure_proven(input, entry, entry.operand)
+		if proof_error != .None || !proven {return false, proof_error}
 	}
 	return true, .None
 }
