@@ -41,6 +41,7 @@ Retained_Checker_Data :: struct {
 	resolved_entities: [dynamic]Retained_Resolved_Entity,
 	intrinsic_atomic_order_symbol: Symbol_ID,
 	intrinsic_atomic_order_type: Type_ID,
+	parameter_defaults: [dynamic]Retained_Parameter_Default,
 }
 
 @(require_results)
@@ -129,6 +130,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.generic_parameters)
 	delete(data.used_definitions)
 	delete(data.resolved_entities)
+	delete(data.parameter_defaults)
 	free(data, data.allocator)
 	checker^ = nil
 }

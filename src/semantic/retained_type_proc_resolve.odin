@@ -10,6 +10,7 @@ Retained_Proc_Part :: struct {
 	variadic: bool,
 	c_vararg: bool,
 	any_int: bool,
+	default_node: syntax.Node_ID,
 }
 
 @(private="package", require_results)
@@ -123,14 +124,29 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	}
 	next, next_error := syntax.next_sibling(input.tree, type_node)
 	if next_error != .None {return {}, .Invalid_Value}
-	if next != 0 {return {}, retained_uncovered_node(uncovered, report)}
+	default_node := syntax.Node_ID(0)
+	if next != 0 {
+		operator, operator_error := syntax.node(input.tree, next)
+		if operator_error != .None {return {}, .Invalid_Value}
+		if result || operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 {
+			return {}, retained_uncovered_node(uncovered, report)
+		}
+		token, token_error := syntax.token(input.tree, operator.tokens.start)
+		if token_error != .None {return {}, .Invalid_Value}
+		if token.kind != .Assign || token.span != operator.span {return {}, retained_uncovered_node(uncovered, report)}
+		default_node, next_error = syntax.next_sibling(input.tree, next)
+		if next_error != .None || default_node == 0 {return {}, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, default_node)
+		if after_error != .None {return {}, .Invalid_Value}
+		if after != 0 {return {}, retained_uncovered_node(uncovered, report)}
+	}
 	type_info, type_error := syntax.node(input.tree, type_node)
 	if type_error != .None {return {}, .Invalid_Value}
 	if type_info.kind != .Variadic_Type {
 		if c_vararg {return {}, retained_uncovered_node(uncovered, report)}
-		return {type_node = type_node, any_int = any_int}, .None
+		return {type_node = type_node, any_int = any_int, default_node = default_node}, .None
 	}
-	if result || any_int {return {}, retained_uncovered_node(uncovered, report)}
+	if result || any_int || default_node != 0 {return {}, retained_uncovered_node(uncovered, report)}
 	if first_node.kind == .Name_List {
 		name, name_error := syntax.first_child(input.tree, first)
 		if name_error != .None || name == 0 {return {}, .Invalid_Value}
@@ -155,6 +171,20 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 @(private="package", require_results)
 retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report) -> Error {
 	checker := (^Retained_Checker_Data)(input.checker)
+	part_info, part_error := retained_proc_part_type(input, part, result, report)
+	if part_error != .None {return part_error}
+	default_value := Retained_Operand{}
+	if part_info.default_node != 0 {
+		default_input := input
+		default_input.node, default_input.expected_type = part_info.default_node, value_type
+		before := 0
+		if input.diagnostics != nil {before = input.diagnostics.message_count}
+		default_value, part_error = retained_checked_parameter_default(default_input, value_type, report)
+		if part_error != .None {return part_error}
+		if input.diagnostics != nil && input.diagnostics.message_count != before {
+			return retained_uncovered_node(default_input, report)
+		}
+	}
 	valid_any_int := any_int
 	if any_int {
 		valid, valid_error := is_any_int_parameter_type(checker.artifact, value_type)
@@ -181,6 +211,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		if first_node_error != .None {return .Invalid_Value}
 	}
 	if first_node.kind != .Name_List {
+		if part_info.default_node != 0 {return retained_uncovered_node(input, report)}
 		if any_int && !valid_any_int {
 			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, first_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
@@ -191,6 +222,11 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	if view_error != .None {return .Invalid_Value}
 	name, name_error := syntax.first_child(input.tree, first)
 	if name_error != .None || name == 0 {return .Invalid_Value}
+	if part_info.default_node != 0 {
+		after_name, after_error := syntax.next_sibling(input.tree, name)
+		if after_error != .None {return .Invalid_Value}
+		if after_name != 0 {return retained_uncovered_node(input, report)}
+	}
 	for name != 0 {
 		name_node, name_node_error := syntax.node(input.tree, name)
 		if name_node_error != .None || name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
@@ -207,6 +243,16 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int)
 		if add_error == .Invalid_Value {return retained_uncovered_node(uncovered, report)}
 		if add_error != .None {return add_error}
+		if part_info.default_node != 0 {
+			artifact, artifact_error := artifact_data(checker.artifact)
+			if artifact_error != .None {return artifact_error}
+			symbol := Symbol_ID(len(artifact.symbols))
+			default_input := input
+			default_input.node = part_info.default_node
+			if default_error := retained_record_parameter_default(default_input, symbol, default_value, report); default_error != .None {
+				return default_error
+			}
+		}
 		name, name_error = syntax.next_sibling(input.tree, name)
 		if name_error != .None {return .Invalid_Value}
 	}

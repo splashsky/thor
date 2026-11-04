@@ -61397,6 +61397,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_default_constant",
+      "category": "call_checking",
+      "path": "cases/m3expr_default_constant",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_c_vararg_named_order",
       "category": "call_checking",
       "path": "cases/m3expr_c_vararg_named_order",

@@ -1277,8 +1277,14 @@ uncovered. Bare procedures outside foreign syntax use the Odin default.
 The resolver records a lone `#any_int` parameter prefix for integer and enum
 parameters; incompatible types and combinations with other prefixes remain
 uncovered. Calls needing non-identical argument conversions remain uncovered
-until the lowering seam can retain those conversions. Default parameters,
-non-final variadics, polymorphic parameters and other procedure flags remain
+until the lowering seam can retain those conversions. For an explicitly typed
+parameter, the resolver checks its default expression with the declared type
+as a hint and accepts a proven, representable integer, boolean, or string
+constant. It records the typed constant and original spelling in the artifact,
+and a separate checker-owned proof tied to the exact symbol, type and constant.
+The proof contains only artifact-scoped handles and lasts as long as the checker;
+neither the borrowed tree nor snapshot is retained. Nonconstant defaults and
+other default values remain uncovered. Non-final variadics, polymorphic parameters and other procedure flags remain
 uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
