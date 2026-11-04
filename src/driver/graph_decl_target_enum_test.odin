@@ -131,9 +131,6 @@ retained_expression_uses_explicit_target_enums :: proc(t: ^testing.T) {
 			count, error := semantic.retained_collect_when(input, declarations[:], &report)
 			if example.selected {
 				testing.expect(t, error == .None && count == 1)
-				input.node = 1
-				complete, proof_error := semantic.retained_package_bindings_enumerated(input)
-				testing.expect(t, proof_error == .None && complete)
 			} else {
 				testing.expect(t, error == .Uncovered_Construct && count == 0)
 			}

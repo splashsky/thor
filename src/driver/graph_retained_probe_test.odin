@@ -46,7 +46,6 @@ Retained_Graph_File :: struct {
 Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
 	plain_bindings_proven: bool,
-	package_bindings_proven: bool,
 	syntax_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	syntax_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
@@ -609,7 +608,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	if coverage != nil && len(coverage) != graph.package_count {return {}, .Invalid_Value}
 	for stats in coverage {
 		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.plain_bindings_proven ||
-		   stats.package_bindings_proven || stats.attributed_imports != 0 ||
+		   stats.attributed_imports != 0 ||
 		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
 		   stats.signatures_attempted != 0 || stats.signatures_prepared != 0 ||
 		   stats.bodies_attempted != 0 || stats.bodies_checked != 0 || stats.bodies_deferred != 0 ||
@@ -1096,24 +1095,6 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if duplicate {result.stage, result.first, result.first_kind = .Names, first, .Name; return result, .Uncovered_Construct}
 		}
 	}
-	if coverage != nil {
-		for file_index in order[:order_count] {
-			file := &graph.files[file_index]
-			entry := &coverage[file.package_index]
-			if entry.package_bindings_proven {continue}
-			input := semantic.Retained_Check_Input{
-				checker = checker, tree = retained[file_index].tree, scope = files[file_index], node = 1,
-				snapshot = file.unit.snapshot, description = description, options = graph.options,
-				scratch = allocator, declaration_files = contexts[:context_count],
-				foreign_import_paths = foreign_paths[:foreign_path_count],
-				panic_policy = panic_policy,
-				conditional_sources_complete = true,
-			}
-			proven, proof_error := semantic.retained_package_bindings_enumerated(input)
-			if proof_error != .None {return result, proof_error}
-			entry.package_bindings_proven = proven
-		}
-	}
 	result.stage = .Resolution
 	for file_index in order[:order_count] {
 		file := &graph.files[file_index]
@@ -1560,7 +1541,6 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		case "/retained":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect(t, !coverage[0].plain_bindings_proven)
-			testing.expect(t, coverage[0].package_bindings_proven)
 			testing.expect_value(t, result.files, 3)
 			testing.expect_value(t, result.whens, 1)
 			testing.expect_value(t, coverage[0].whens_attempted, u64(1))
@@ -1592,7 +1572,6 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, coverage[0].whens_checked, u64(1))
 		case "/retained-intrinsic":
 			testing.expect(t, !coverage[0].plain_bindings_proven)
-			testing.expect(t, coverage[0].package_bindings_proven)
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, result.resolved, 1)
@@ -1630,7 +1609,6 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, sink.message_count, 0)
 		case "/retained-enum":
 			testing.expect(t, coverage[0].plain_bindings_proven)
-			testing.expect(t, coverage[0].package_bindings_proven)
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.resolved, 2)
 			testing.expect_value(t, sink.message_count, 0)
@@ -2183,8 +2161,8 @@ when #config(THOR_M3_COVERAGE, false) {
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
 		for stats, i in coverage {
 			path := graph.packages[i].path
-			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d plain_bindings_proven=%v package_bindings_proven=%v",
-				path, stats.walk_rank, stats.files, stats.declarations, stats.plain_bindings_proven, stats.package_bindings_proven)
+			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d plain_bindings_proven=%v",
+				path, stats.walk_rank, stats.files, stats.declarations, stats.plain_bindings_proven)
 			for count, kind in stats.syntax_kinds {
 				if count == 0 {continue}
 				span := stats.syntax_first[kind]

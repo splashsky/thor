@@ -221,14 +221,6 @@ enumeration is a one-time observation over the selected graph and this probe's
 fresh artifact, not a scope-completeness capability: it excludes non-plain
 file items and does not prove unique names, universe bindings or lexical
 scopes. Graph, snapshot, artifact or binding mutations invalidate it.
-After imports and selected conditionals have been collected, the probe also
-records `package_bindings_proven` from the semantic package/file enumeration
-check. The graph loader's complete selected file list and validated direct
-import names and targets are required inputs, not facts derived by that check.
-The observation excludes unsupported binding forms and is not evidence that
-the universe, a lexical scope, an initializer or a declaration is checked.
-It cannot authorize an undeclared-name diagnostic. It expires on any relevant
-graph, source, scope or binding mutation.
 Graph consumers that resolve declarations supply retained trees, snapshots,
 file scopes and literal-reader contexts for each declaring file through the
 semantic check input; these remain live through nested resolution.

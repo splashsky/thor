@@ -375,29 +375,10 @@ is a subset, so it cannot produce that proof. No current graph producer or
 consumer supplies complete universe evidence: the scope-independent signature and body restrictions
 remain in force, and no census count authorizes compilation.
 
-`semantic.retained_package_bindings_enumerated` is a separate, narrower
-package/file source-binding enumeration check after collection, import binding
-and selected conditional collection. It requires the complete selected graph
-file list and correctly resolved imports as trusted driver inputs. It matches
-names, spans, visibility and scopes against those files, including supported
-attributed declarations and foreign bindings; literal/scope-independent
-conditions alone can select a branch. Unsupported items, conditional imports,
-using edges, missing bindings or additional bindings fail closed. Its result
-does not validate the universe, nested lexical scopes, duplicates, import
-targets, checked entity values or attributes, and therefore is not the full
-undeclared-name proof. It must be recomputed after any relevant mutation.
-The development census records it as `package_bindings_proven` only where all
-earlier stages reached the check; this observation does not authorize checking
-or compilation. See the semantic contract for ownership and side effects.
-
-The stricter `retained_package_bindings_complete(input, evidence)` checks all
-artifact package scopes, validated universe bindings and duplicate/using
-constraints against externally attested graph, import and exhaustive universe
-facts. Its result is immediate and must be recomputed after mutation. No
-current graph producer supplies the authoritative universe inventory or
-validates every virtual package; existing callers therefore cannot claim this
-proof. Unit tests use a synthetic universe inventory to verify the evidence
-mechanism, not as evidence about the selected reference compiler.
+The former package-binding enumeration and completeness checks have been
+removed from the program path. Scope-dependent checks remain conservative
+until the selected graph, active declarations, universe and lexical scopes
+are established by construction.
 
 The selected sanitizer mask is injected explicitly into the named,
 `u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion
@@ -825,11 +806,9 @@ the latest graph first stops are:
 These are uncovered events, not successful semantic checks. Runtime reaching
 Bindings establishes that collection, import setup, and file-level `when`
 selection passed the earlier stops; it does not establish that foreign imports
-or blocks were checked. The whole-program driver still cannot supply complete
-universe/package scope evidence, and virtual scopes do not have the source
-evidence required by `retained_package_bindings_complete`. That call can
-authorize only the package/file/universe part of undeclared-name reasoning;
-lexical scopes require the separate statement proof.
+or blocks were checked. At that checkpoint, the whole-program driver could not
+supply complete universe/package scope evidence; lexical scopes required
+separate statement evidence.
 
 The complete earlier corpus census `build\m3decl-p-bit-census\report.json`
 had 5,670 cases: 626 covered matches, 5,044 uncovered, and no tool failures.

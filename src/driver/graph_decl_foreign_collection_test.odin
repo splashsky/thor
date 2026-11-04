@@ -151,17 +151,6 @@ retained_implicit_foreign_import_requires_resolved_path :: proc(t: ^testing.T) {
 	testing.expect_value(t, raw_error, semantic.Error.Unresolved)
 	span, span_error := semantic.symbol_span(artifact, symbol)
 	testing.expect(t, span_error == .None && text[int(span.start):int(span.end)] == "foreign")
-	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
-	input := semantic.Retained_Check_Input{
-		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
-		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-		foreign_import_paths = paths[:],
-	}
-	complete, complete_error := semantic.retained_package_bindings_enumerated(input)
-	testing.expect(t, complete_error == .None && complete)
-	input.foreign_import_paths = nil
-	complete, complete_error = semantic.retained_package_bindings_enumerated(input)
-	testing.expect(t, complete_error == .None && !complete)
 }
 
 @(test)

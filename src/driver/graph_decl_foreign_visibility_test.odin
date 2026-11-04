@@ -101,11 +101,4 @@ retained_foreign_collection_ignores_empty_members :: proc(t: ^testing.T) {
 	testing.expect(t, error == .None && result.count == 3 && result.binding_uncovered == 0)
 	testing.expect_value(t, result.uncovered, 2)
 	testing.expect_value(t, result.uncovered_kinds[int(syntax.Kind.Empty_Statement)], u64(0))
-	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, text_reader = reader}}
-	input := semantic.Retained_Check_Input{
-		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
-		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
-	}
-	complete, proof_error := semantic.retained_package_bindings_enumerated(input)
-	testing.expect(t, proof_error == .None && !complete)
 }

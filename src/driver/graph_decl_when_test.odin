@@ -163,10 +163,6 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 			testing.expect(t, statements[0] < statements[1] && statements[1] < statements[2])
 			_, inactive_error := semantic.lookup_name(artifact, file, "inactive")
 			testing.expect_value(t, inactive_error, semantic.Error.Unresolved)
-			input.node = 1
-			complete, proof_error := semantic.retained_package_bindings_enumerated(input)
-			testing.expect(t, proof_error == .None && complete)
-			input.node = initial.first.id
 			_, legacy_error := semantic.retained_collect_when(input, declarations[:], &report)
 			testing.expect_value(t, legacy_error, semantic.Error.Uncovered_Construct)
 		}

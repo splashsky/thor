@@ -620,37 +620,6 @@ only when its live registered facts prove it has no deferred target; indirect
 or stale callees remain uncovered. Inputs are borrowed, no storage is allocated
 or retained, no I/O occurs, and cancellation is between calls.
 
-`retained_package_bindings_enumerated` re-examines the package enclosing
-`input.scope` and returns whether its currently recorded package/file source
-bindings are enumerated by the supplied syntax. The caller supplies the
-complete, selected graph-loader file list, with one file scope, clean immutable
-tree and matching live snapshot per selected file, and the same target,
-options and literal readers used for collection. Graph construction and import
-resolution must already have correctly bound every direct import, including
-its implicit name and target package; this call checks that a recorded import
-exists but does not authenticate that mapping. No relevant graph, source,
-scope or binding may change during the call or between the result and its
-immediate use. Recompute after any such mutation; the boolean is not a
-persistent proof handle.
-
-The check matches names, source spans, scopes and private visibility, including
-supported attributed values, explicitly named foreign imports and supported
-foreign block members, attributed direct imports, and file-tag visibility
-defaults. For implicit foreign imports `input.foreign_import_paths` must contain
-the same authoritative facts as collection, with unchanged source, graph and
-target provenance. Missing facts fail closed; this call cannot authenticate
-the graph producer or detect a changed path with the same derived name.
-Import attributes remain unchecked. It visits only `when` branches whose
-conditions are checked and whose actual lookups pass the conditional guard
-described below. It rejects missing or extra package/file symbols, duplicate
-file contexts, `using` edges, conditional imports and unsupported binding
-forms. Its `false, None` means evidence is insufficient, not that a program is
-invalid; invalid handles, resource failures and other errors are returned
-separately. A `true` result is only source-binding enumeration, not unique-name
-validation, an import-target proof, declaration kind or validity, checked
-attributes, universe completeness, lexical-scope completeness or permission
-to diagnose an undeclared name. It does not authorize compilation.
-
 For an unqualified identifier inside a body, the statement owner must establish
 complete, correctly ordered lexical scopes at the identifier's source position
 and chain them to that file scope; parameters, local declarations, active
@@ -660,51 +629,7 @@ and universe scopes, validated imports and a lookup from the nearest lexical
 scope through the file, package and universe scopes in visibility order. The
 body proof and package/file evidence must refer to the same live
 artifact, selected graph and source; mutation invalidates their composition.
-Neither this enumeration result nor lexical evidence alone establishes absence.
-
-`retained_package_bindings_complete(input, evidence:
-Retained_Package_Scope_Evidence) -> (bool, Error)` is the stricter,
-call-scoped package/file/universe proof. `input.scope` must be the actual file
-scope, not a lexical descendant. The caller supplies `selected_graph_complete`
-only after loading every selected source and scope for the exact compiler,
-target and options, with clean immutable trees, snapshots, file scopes and
-declaration contexts. `import_bindings_complete` attests every import's
-reference-correct name and target in that same graph. `universe_complete`
-attests that `universe_names` is the authoritative exhaustive unqualified
-universe inventory for that exact selected compiler, target, flags and
-environment, and that the initialized universe operands match those inputs.
-These are producer facts, not guesses or a list derived from the partial
-artifact being checked; there is no producer of that inventory in the current
-graph adapter.
-
-The call rejects missing evidence, missing or additional universe entities,
-duplicates, changed universe kinds or types, package/file/universe `using`
-edges, import targets outside the selected universe, incomplete or unrepresented
-package scopes, and any package whose source bindings are not enumerated.
-It conservatively inspects all package scopes in the artifact, including
-virtual ones; a scope without source evidence prevents proof. It may return
-false for a valid program. True proves the file/package/universe chain only;
-the statement owner must separately establish complete lexical scopes and
-their shadowing/ordering, then perform lookup in the same artifact before
-emitting an undeclared-name diagnostic. It does not validate declarations,
-attributes, diagnostic ordering or compilation.
-
-The result borrows the evidence and source state and has no independent
-lifetime. It is valid only for immediate use while the selected graph,
-contexts, universe, imports, package and file bindings, target and options
-remain unchanged. Recompute after any relevant mutation; never store the
-boolean as a persistent proof. Allocation, cancellation and error behavior are
-the same as source-binding enumeration, repeated for each package. Invalid
-handles and resource failures return errors; insufficient evidence is
-`false, None`.
-
-The call borrows inputs for its duration and performs no I/O. It uses scratch
-storage proportional to artifact symbols and selected nesting, and its
-conditional evaluation can append checker-owned exact
-values and artifact-owned types; these remain owned by their original owners.
-It is deterministic for equal ordered inputs and artifact state. Cancellation
-is between calls. It scans artifact symbols while matching names, so callers
-must not assume per-identifier use is cheap without measurement.
+Lexical evidence alone does not establish absence.
 
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
@@ -1147,10 +1072,9 @@ slice is borrowed only during the call. It allocates nothing, performs no I/O,
 and is cancellable between calls. The inventory includes expected names that
 are not installed or whose values are not yet established. It is not proof of
 initialized bindings, entity values, unique scopes or complete imports. The
-caller must independently attest that this profile matches the selected
-reference compiler and invocation before using it as `universe_names` in
-`Retained_Package_Scope_Evidence`; `universe_complete` additionally requires
-all bindings and values to have been established and remain unmodified.
+caller must independently establish that this profile matches the selected
+reference compiler and invocation, and that all bindings and values have been
+established and remain unmodified.
 
 `retained_initialize_intrinsics` installs the `mem_copy`,
 `mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
@@ -2157,9 +2081,8 @@ names and their byte strings for the complete check, including nested checks.
 `selected_graph_complete` attests that `names` is exactly the selected
 reference compiler's full package map for this compilation, including initial,
 runtime, and transitive packages and excluding virtual packages not in that map.
-It is the same selected-graph completeness obligation as
-`Retained_Package_Scope_Evidence.selected_graph_complete`, plus an exact
-inventory of parsed package names, not import aliases or path components.
+This includes an exact inventory of parsed package names, not import aliases
+or path components.
 Absent that proof, missing or empty inventory names fail closed. No ordering
 or uniqueness is required. The driver owns this evidence and semantic neither
 retains it after the check nor discovers packages itself. `retention_owner` is an optional artifact-scoped
