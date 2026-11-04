@@ -1461,6 +1461,8 @@ the reference convention diagnostic and recovers an unproven signature.
 A non-final `#c_vararg` parameter reports the reference position diagnostic
 instead, and also recovers an unproven signature when following parameters
 have checked defaults.
+An explicit variadic default is diagnosed at the element type before the
+default itself is checked. Checked recovery signatures remain unproven.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly

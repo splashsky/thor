@@ -255,7 +255,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	if type_info.kind != .Variadic_Type {
 		return {type_node = type_node, any_int = any_int, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
 	}
-	if result || any_int || using_param || default_node != 0 {return {}, retained_uncovered_node(uncovered, report)}
+	if result || any_int || using_param {return {}, retained_uncovered_node(uncovered, report)}
 	if first_node.kind == .Name_List {
 		name, name_error := syntax.first_child(input.tree, first)
 		if name_error != .None || name == 0 {return {}, .Invalid_Value}
@@ -274,7 +274,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	operator_token, operator_token_error := syntax.token(input.tree, operator_node.tokens.start)
 	if operator_token_error != .None || operator_token.kind != .Range ||
 	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return {}, .Invalid_Value}
-	return {type_node = element, variadic = true, c_vararg = c_vararg}, .None
+	return {type_node = element, variadic = true, c_vararg = c_vararg, default_node = default_node}, .None
 }
 
 @(private="package", require_results)
@@ -310,6 +310,18 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
 	if part_error != .None {return part_error}
+	if part_info.variadic && part_info.default_node != 0 {
+		uncovered := input
+		uncovered.node = part
+		if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+		element, element_error := syntax.node(input.tree, part_info.type_node)
+		if element_error != .None {return .Invalid_Value}
+		diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM080", severity = .Error, primary = element.span,
+			message = "A variadic parameter may not have a default value",
+		})
+		if diagnostic_error != .None {return diagnostic_error}
+	}
 	default_value := Retained_Operand{}
 	default_is_nil := false
 	if part_info.default_node != 0 {

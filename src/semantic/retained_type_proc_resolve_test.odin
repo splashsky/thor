@@ -7,6 +7,68 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+retained_proc_rejects_variadic_default :: proc(t: ^testing.T) {
+	text := "proc(a:..int=nil)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Identifier, span = {1, 5, 6}}, {kind = .Colon, span = {1, 6, 7}},
+		{kind = .Range, span = {1, 7, 9}}, {kind = .Identifier, span = {1, 9, 12}},
+		{kind = .Assign, span = {1, 12, 13}}, {kind = .Identifier, span = {1, 13, 16}},
+		{kind = .Close_Paren, span = {1, 16, 17}}, {kind = .EOF, span = {1, 17, 17}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 17}, tokens = {0, 10}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 17}, tokens = {0, 9}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 17}, tokens = {1, 9}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 16}, tokens = {2, 8}},
+		{kind = .Name_List, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Name, parent = 6, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
+		{kind = .Variadic_Type, parent = 5, span = {1, 7, 12}, tokens = {4, 6}},
+		{kind = .Operator, parent = 9, span = {1, 7, 9}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 9, span = {1, 9, 12}, tokens = {5, 6}},
+		{kind = .Operator, parent = 5, span = {1, 12, 13}, tokens = {6, 7}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 13, 16}, tokens = {7, 8}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	scope, _ := artifact_scope(artifact, universe, .File)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 9, 12})
+		testing.expect_value(t, messages[0].message, "A variadic parameter may not have a default value")
+	}
+}
+
+@(test)
 retained_proc_rejects_nonfinal_c_vararg :: proc(t: ^testing.T) {
 	text := "proc(#c_vararg a:..int,b:[]int=nil)"
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
