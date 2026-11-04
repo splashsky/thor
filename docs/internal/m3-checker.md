@@ -1134,28 +1134,15 @@ These are not distinct-node counts: an assignment handler can expose another
 uncovered child or allow an enclosing block to reach a later uncovered child.
 The total events were 26740 for runtime and 152468 for fmt in both inventories.
 
-`retained_check_procedure_body` verifies the real declaration and prepared
-signature before entering a procedure and block scope. Its initial coverage is
-restricted to no-parameter, void procedures with no-op bodies, a final bare
-return or diagnostic-only literal return, expression errors, diagnostic-only
-defers and literal-condition `if` statements, or a headerless default-only
-switch with no-op or diagnostic-only contents. Such statements can also
-appear in nested blocks; returns there remain uncovered. Expression statements,
-including those inside defers and switch cases, require a literal root through
-unary or parenthesized expressions: a supplied scope does not prove that all
-selected package `when` declarations have been collected. Name-dependent
-statements remain uncovered. The entry does not publish checked-body or
-lowering evidence.
-An `or_return` expression statement with a scope-independent literal/unary/
-binary operand can report the missing procedure result after checking that
-the optional split is a scalar boolean. Unlabeled `or_break` and `or_continue`
-with the same operand can report a missing matching loop or switch target.
-Other optional exit cases remain uncovered by this entry. General statement
-dispatch can check valid scalar-boolean branches in non-unrolled loop bodies
-and value-switch case bodies, without publishing control-flow evidence.
-Deferred blocks containing one return and otherwise only empty statements
-report the return-in-defer error without checking its operands; other deferred
-blocks remain uncovered.
+`retained_check_procedure_body` verifies the declaration and signature, creates
+a lexical procedure scope, binds parameters and named results, and dispatches
+the body through the general statement checker. Incomplete package/file scopes
+make nonlocal lookups uncovered, including signature type lookups; lexical
+bindings can still resolve. No checked-body or lowering evidence is published.
+Result-bearing bodies use general terminating-statement evidence for final
+returns, blocks, both arms of conditionals, unconditional loops without
+unproven exits, and default switches with terminating cases. Calls and unresolved
+exits fail closed. A proven fallthrough reports the missing-return finding.
 Scalar-boolean `or_return` statements check a boolean or `any` final procedure
 result, including named multiple results and conversions between boolean types.
 In defers, those forms report the deferred-exit error; void procedures report
@@ -1175,8 +1162,7 @@ signatures, or diagnose an unnamed result count; a single scalar result is
 assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. General block dispatch checks returns in nested and
 deferred blocks, diagnosing statements after a return outside a defer before
-checking the return and subsequent statements. This does not prove that a
-procedure's paths return. Equal-length lists of scalar expressions and a single
+checking the return and subsequent statements. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
 Multiple blank assignment targets can discard a call's matching typed tuple or
 a matching scalar expression list. Lists of registered mutable locals and
@@ -1186,21 +1172,17 @@ Compound integer arithmetic and bitwise assignments accept same-type mutable
 local operands. Literal zero divisors can report their checked diagnostics;
 successful constant conversions, shifts, and owned assignment evidence remain
 separate obligations.
-Conditionless loops and loops with a single identifier or literal condition
-check their block bodies; comparisons, init/post headers, branch statements,
-and lone-local control bodies still require additional checking.
+Conditionless loops and checked boolean conditions check their block bodies;
+init/post headers, branch statements, and lone-local control bodies still
+require additional checking.
 Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
-A headerless switch with a sole default clause checks an empty case, records
-literal-rooted expression-statement errors, or checks nested no-effect blocks;
-effectful statements remain uncovered until durable lowering evidence exists.
+A headerless switch with a sole default clause dispatches its case statements
+through the general checker.
 Selectors, other clauses and control flow remain open.
-Body termination, general tuple unpacking, and traversal through nested blocks
-containing returns remain separate obligations. A direct procedure-body block
-can check a final return followed only by empty statements.
-Defer dispatch checks already-covered child statements and diagnoses direct
-local declarations; nested returns, named-result assignments, and control flow
-remain uncovered. The deferred-declaration and return-in-defer findings use
+General tuple unpacking and further control-flow coverage remain separate
+obligations. Defer dispatch checks already-covered child statements and diagnoses
+direct local declarations. The deferred-declaration and return-in-defer findings use
 point spans, matching the reference's token-position diagnostics.
 
 ## Generics

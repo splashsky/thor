@@ -1,0 +1,127 @@
+package semantic
+
+import "../syntax"
+
+@(private="package", require_results)
+retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return false, error}
+	#partial switch node.kind {
+	case .Return_Statement:
+		return true, .None
+	case .Block_Statement, .Case_Body:
+		current, child_error := syntax.first_child(input.tree, input.node)
+		if child_error != .None {return false, .Invalid_Value}
+		last := syntax.Node_ID(0)
+		for current != 0 {
+			child, node_error := syntax.node(input.tree, current)
+			if node_error != .None {return false, .Invalid_Value}
+			if child.kind != .Empty_Statement {last = current}
+			current, child_error = syntax.next_sibling(input.tree, current)
+			if child_error != .None {return false, .Invalid_Value}
+		}
+		if last == 0 {return false, .None}
+		nested := input
+		nested.node = last
+		return retained_statement_terminates(nested, report)
+	case .If_Statement:
+		operator, operator_error := syntax.first_child(input.tree, input.node)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		condition, condition_error := syntax.next_sibling(input.tree, operator)
+		if condition_error != .None || condition == 0 {return false, .Invalid_Value}
+		body, body_error := syntax.next_sibling(input.tree, condition)
+		if body_error != .None || body == 0 {return false, .Invalid_Value}
+		otherwise, otherwise_error := syntax.next_sibling(input.tree, body)
+		if otherwise_error != .None {return false, .Invalid_Value}
+		if otherwise == 0 {return false, .None}
+		alternative, alternative_error := syntax.next_sibling(input.tree, otherwise)
+		if alternative_error != .None || alternative == 0 {return false, .Invalid_Value}
+		nested := input
+		nested.node = body
+		then_terminates, then_error := retained_statement_terminates(nested, report)
+		if then_error != .None {return false, then_error}
+		if !then_terminates {return false, .None}
+		nested.node = alternative
+		return retained_statement_terminates(nested, report)
+	case .For_Statement:
+		operator, operator_error := syntax.first_child(input.tree, input.node)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		body, body_error := syntax.next_sibling(input.tree, operator)
+		if body_error != .None || body == 0 {return false, .Invalid_Value}
+		part, part_error := syntax.node(input.tree, body)
+		if part_error != .None {return false, .Invalid_Value}
+		if part.kind == .Condition {return false, .None}
+		if part.kind != .Block_Statement {return false, retained_uncovered_node(input, report)}
+		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
+		flow := (^Retained_Control_Flow_Data)(input.control_flow)
+		if !flow.complete {return false, .Invalid_Value}
+		for target in flow.break_targets {
+			if target == input.node {return false, .None}
+		}
+		return true, .None
+	case .Switch_Statement:
+		return retained_switch_terminates(input, report)
+	case .Expression_Statement:
+		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
+		flow := (^Retained_Control_Flow_Data)(input.control_flow)
+		if !flow.complete {return false, .Invalid_Value}
+		for statement in flow.statements {
+			if statement.node == input.node {return statement.terminates, .None}
+		}
+		return false, retained_uncovered_node(input, report)
+	case .Empty_Statement, .Assignment_Statement,
+	     .Local_Declaration, .Defer_Statement, .Range_For_Statement:
+		return false, .None
+	}
+	return false, retained_uncovered_node(input, report)
+}
+
+@(private="package", require_results)
+retained_switch_terminates :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
+	part, error := syntax.first_child(input.tree, input.node)
+	if error != .None {return false, .Invalid_Value}
+	body := syntax.Node_ID(0)
+	for part != 0 {
+		node, node_error := syntax.node(input.tree, part)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Switch_Body {body = part; break}
+		part, error = syntax.next_sibling(input.tree, part)
+		if error != .None {return false, .Invalid_Value}
+	}
+	if body == 0 {return false, .Invalid_Value}
+	clause, clause_error := syntax.first_child(input.tree, body)
+	if clause_error != .None {return false, .Invalid_Value}
+	has_default := false
+	all_terminate := true
+	for clause != 0 {
+		clause_node, clause_node_error := syntax.node(input.tree, clause)
+		if clause_node_error != .None || clause_node.kind != .Case_Clause {return false, .Invalid_Value}
+		operator, operator_error := syntax.first_child(input.tree, clause)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		part, error = syntax.next_sibling(input.tree, operator)
+		if error != .None || part == 0 {return false, .Invalid_Value}
+		part_node, part_error := syntax.node(input.tree, part)
+		if part_error != .None {return false, .Invalid_Value}
+		if part_node.kind == .Operator {has_default = true}
+		case_body := syntax.Node_ID(0)
+		for part != 0 {
+			part_node, part_error = syntax.node(input.tree, part)
+			if part_error != .None {return false, .Invalid_Value}
+			if part_node.kind == .Case_Body {case_body = part; break}
+			part, error = syntax.next_sibling(input.tree, part)
+			if error != .None {return false, .Invalid_Value}
+		}
+		if case_body == 0 {
+			all_terminate = false
+		} else if all_terminate {
+			nested := input
+			nested.node = case_body
+			terminates, termination_error := retained_statement_terminates(nested, report)
+			if termination_error != .None {return false, termination_error}
+			all_terminate = terminates
+		}
+		clause, clause_error = syntax.next_sibling(input.tree, clause)
+		if clause_error != .None {return false, .Invalid_Value}
+	}
+	return has_default && all_terminate, .None
+}

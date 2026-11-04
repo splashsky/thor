@@ -18,6 +18,9 @@ Retained_Source_Location_File :: struct {
 	path: string,
 }
 
+@(private="package")
+Retained_Control_Flow :: distinct rawptr
+
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
 	tree: syntax.Tree,
@@ -49,6 +52,8 @@ Retained_Check_Input :: struct {
 	conditional_lookup_guard: bool,
 	conditional_epoch: u64,
 	unverified_package_scope: bool,
+	control_flow: Retained_Control_Flow,
+	unverified_local_usage: bool,
 }
 
 Builtin_Uncovered :: struct {

@@ -18,6 +18,37 @@ retained_body_accepts_matching_assigned_owner_signature :: proc(t: ^testing.T) {
 		{kind = .Open_Brace, span = {1, 9, 10}}, {kind = .Close_Brace, span = {1, 10, 11}},
 		{kind = .EOF, span = {1, 11, 11}},
 	}
+
+	@(test)
+	retained_body_binds_parameters_and_named_results :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		file, _ := artifact_scope(artifact, 0, .File)
+		params, _ := artifact_scope(artifact, file, .Block)
+		results, _ := artifact_scope(artifact, params, .Block)
+		integer, _ := retained_typed_basic(artifact, .Int)
+		testing.expect_value(t, retained_proc_add(artifact, params, results, false, "arg", integer, {}), Error.None)
+		testing.expect_value(t, retained_proc_add(artifact, params, results, true, "result", integer, {}), Error.None)
+		signature, signature_error := retained_proc_type(artifact, params, results, "")
+		if !testing.expect_value(t, signature_error, Error.None) {return}
+		scope, _ := artifact_scope(artifact, file, .Procedure)
+		input := Retained_Check_Input{checker = checker, scratch = context.allocator}
+		if !testing.expect_value(t, retained_body_bind_signature(input, signature, scope), Error.None) {return}
+		for example in ([?]struct {name: string, mode: Addressing_Mode}{
+			{"arg", .Value}, {"result", .Variable},
+		}) {
+			symbol, lookup_error := lookup_name(artifact, scope, example.name)
+			if !testing.expect_value(t, lookup_error, Error.None) {return}
+			operand, operand_error := retained_lexical_operand(checker, scope, symbol)
+			if !testing.expect_value(t, operand_error, Error.None) {return}
+			testing.expect_value(t, operand.mode, example.mode)
+			testing.expect_value(t, operand.type, integer)
+		}
+	}
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 11}, tokens = {0, 9}},
 		{kind = .Value_Declaration, parent = 1, span = {1, 0, 11}, tokens = {0, 8}},

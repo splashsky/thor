@@ -52,7 +52,10 @@ retained_for_nonboolean_condition_reports_reference_diagnostic :: proc(t: ^testi
 @(test)
 retained_for_fixed_array_binds_immutable_values_and_indices :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, vet: bool, error: semantic.Error, element_count: u64}{
+		{"package p\niterate :: proc(values: [3]int) {for 1 == 1 {_ = values}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for (1 == 1) {_ = values}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value, index in values {_, _ = value, index}}\n", false, .None, 0},
+		{"package p\niterate :: proc(values: [3]int) {for value, index in (values) {_, _ = value, index}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for _, index in values {_ = index}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for values in values {_ = values}}\n", false, .None, 0},
 		{"package p\niterate :: proc(values: [3]int) {for value in values {for index in values {_, _ = value, index}}}\n", false, .None, 0},
@@ -104,6 +107,7 @@ retained_for_fixed_array_binds_immutable_values_and_indices :: proc(t: ^testing.
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = block, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}
 		if example.vet {input.options.vet = {.Unused_Variables}}
 		report: semantic.Uncovered_Report

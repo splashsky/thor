@@ -8,6 +8,8 @@ import "core:testing"
 retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, vet: bool, error: semantic.Error}{
 		{"package p\nmain :: proc() {x := 1; _ = 2}\n", false, .None},
+		{"package p\nmain :: proc() {x := size_of(int); _ = x}\n", false, .None},
+		{"package p\nmain :: proc() {x := (size_of(int)); _ = x}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; y := x; _ = y}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; _, _ = x, 2}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; x = 2; _ = x}\n", false, .None},
@@ -25,7 +27,7 @@ retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for {_ = 1}}\n", false, .None},
 		{"package p\nmain :: proc() {for {x := 1}}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 < 2 {x := 1}}\n", false, .Uncovered_Construct},
-		{"package p\nmain :: proc() {for 1 < 2 {}}\n", false, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for 1 < 2 {}}\n", false, .None},
 		{"package p\nmain :: proc() {for ;; {}}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {_, _ = 1, 2, 3}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; x, missing = 2, 3}\n", false, .Uncovered_Construct},
@@ -53,10 +55,12 @@ retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
 		defer semantic.destroy_artifact(&artifact)
-		scope, _ := semantic.artifact_scope(artifact, 0, .Procedure)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		scope, _ := semantic.artifact_scope(artifact, universe, .Procedure)
 		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
 		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
 		defer semantic.destroy_retained_checker(&checker)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = block, snapshot = bundle.snapshot,
 			description = default_check_description(),

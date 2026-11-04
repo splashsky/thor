@@ -43,9 +43,6 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None || next != 0 {return .Invalid_Value}
-	expression_node, expression_node_error := syntax.node(input.tree, expression)
-	if expression_node_error != .None {return .Invalid_Value}
-	if expression_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
 	names: [2]string
@@ -98,5 +95,6 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		}
 	}
 	nested.node = body
+	nested.unverified_local_usage = true
 	return check_retained_statement(nested, report)
 }

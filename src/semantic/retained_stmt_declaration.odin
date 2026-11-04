@@ -6,6 +6,9 @@ import "../syntax"
 
 @(private="package")
 retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	known, known_error := retained_block_local_options_known(input)
+	if known_error != .None {return known_error}
+	if !known {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return artifact_error}
@@ -32,12 +35,39 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	name := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if name == "" {return .Invalid_Value}
+	if input.unverified_local_usage && name != "_" {return retained_uncovered_node(input, report)}
+	result_shadow := false
 	if name != "_" {
 		if scope_member(artifact, input.scope, name, false) != 0 {
 			return retained_uncovered_node(input, report)
 		}
 		for edge in artifact.usings {
 			if edge.scope == input.scope {return retained_uncovered_node(input, report)}
+		}
+		if input.enclosing_procedure != 0 && scope.parent != 0 &&
+		   artifact.scopes[int(scope.parent) - 1].kind == .Procedure {
+			signature := artifact.types[int(input.enclosing_procedure) - 1]
+			for result in artifact.symbols {
+				if result.scope != signature.results || member_name(artifact, result) != name {continue}
+				if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+				prefix, suffix := "Direct shadowing of the named return value '", "' in this scope"
+				if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+				message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+				if message == nil {return .Allocation_Failed}
+				at := copy(message, prefix)
+				at += copy(message[at:], name)
+				at += copy(message[at:], suffix)
+				labels := [1]diagnostic.Label{{result.span, ""}}
+				record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM030", severity = .Error,
+					primary = {name_node.span.file, name_node.span.start, name_node.span.start},
+					message = string(message[:at]), labels = labels[:],
+				})
+				delete(message, input.scratch)
+				if record_error != .None {return record_error}
+				result_shadow = true
+				break
+			}
 		}
 	}
 
@@ -79,14 +109,6 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
 	if next != 0 {return retained_uncovered_node(input, report)}
-	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
-	if scalar_error != .None {return scalar_error}
-	if !scalar {
-		uncovered := input
-		uncovered.node = expression
-		return retained_uncovered_node(uncovered, report)
-	}
-
 	if name == "_" {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		node, statement_error := syntax.node(input.tree, input.node)
@@ -123,7 +145,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
 	if assignment_error != .None {return assignment_error}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}
-	if name == "_" {return .None}
+	if name == "_" || result_shadow {return .None}
 	type := destination if destination != 0 else assigned.type
 	if type == 0 {return .Invalid_Type}
 	basic, basic_error := retained_underlying_basic(data.artifact, type)

@@ -22,11 +22,6 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 		if part_error != .None || expression == 0 {return .Invalid_Value}
 		extra, extra_error := syntax.next_sibling(input.tree, expression)
 		if extra_error != .None || extra != 0 {return .Invalid_Value}
-		expression_node, expression_error := syntax.node(input.tree, expression)
-		if expression_error != .None {return .Invalid_Value}
-		if expression_node.kind != .Identifier_Expression && expression_node.kind != .Literal_Expression {
-			return retained_uncovered_node(input, report)
-		}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None || part == 0 {return .Invalid_Value}
 		part_node, part_node_error = syntax.node(input.tree, part)
@@ -62,5 +57,6 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 		}
 	}
 	nested.node = part
+	nested.unverified_local_usage = true
 	return check_retained_statement(nested, report)
 }

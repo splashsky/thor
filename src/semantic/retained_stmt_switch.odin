@@ -59,15 +59,11 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if extra_error != .None || extra != 0 {return .Invalid_Value}
 	first, first_error := syntax.first_child(input.tree, statements)
 	if first_error != .None {return .Invalid_Value}
+	nonempty_count := 0
 	for current := first; current != 0; {
 		statement, statement_error := syntax.node(input.tree, current)
 		if statement_error != .None {return .Invalid_Value}
-		if statement.kind != .Empty_Statement && statement.kind != .Expression_Statement &&
-		   statement.kind != .Block_Statement {
-			nested := input
-			nested.node = current
-			return retained_uncovered_node(nested, report)
-		}
+		if statement.kind != .Empty_Statement {nonempty_count += 1}
 		current, statement_error = syntax.next_sibling(input.tree, current)
 		if statement_error != .None {return .Invalid_Value}
 	}
@@ -75,13 +71,6 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
 	nested := input
-	nested.scope, nested.expected_type = scope, 0
-	for current := first; current != 0; {
-		nested.node = current
-		if error := retained_body_check_no_effect_statement(nested, report); error != .None {return error}
-		next, next_error := syntax.next_sibling(input.tree, current)
-		if next_error != .None {return .Invalid_Value}
-		current = next
-	}
-	return .None
+	nested.scope, nested.node, nested.expected_type = scope, statements, 0
+	return retained_check_statement_sequence(nested, report, first, nonempty_count)
 }

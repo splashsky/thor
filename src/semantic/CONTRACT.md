@@ -4076,41 +4076,31 @@ procedure expression. `input.node` is that expression, `input.scope` is its
 declaring file scope, `input.retention_owner` is its registered procedure
 symbol, and `declaration_files` must contain the matching live tree and
 snapshot. `enclosing_procedure` must be zero on entry. The checker prepares
-and verifies the source-associated signature before inspecting the body.
-If the owner already has a type, it must equal that prepared signature.
-Currently it covers only fixed, untagged procedures with no parameters or
-results, with vet/style options and file tags absent. Empty statements and a
-final bare return are no-ops; a final return with one literal is checked only
-when it records a new error. An expression statement is checked only when its
-expression is rooted in a literal through zero or more unary or parenthesized
-expressions and it records a new error in the supplied diagnostic sink. This
-restriction also applies inside defers and default switch cases: the caller's
-scope is not proof that all declarations selected by package `when` statements
-have been collected. As a diagnostic-only exception, an `or_return` expression
-statement with a scope-independent literal/unary/binary operand can report the
-missing procedure result when its checked operand splits to a scalar boolean.
-The same operand restriction permits unlabeled `or_break` and `or_continue`
-to report a missing target when no matching enclosing loop or switch body
-exists. The missing-result finding also takes precedence for a deferred
-`or_return` in this void body. A deferred scalar-boolean branch reports its
-defer and missing-target errors separately. Successful control exits, other
-deferred exits, labeled exits and type
-switches remain uncovered by this body entry.
-Name-dependent statements fail closed before lookup.
-A headerless switch with a sole default clause is checked when its case
-contains only empty statements or expression statements recording errors, or
-nested no-effect blocks.
-Nested blocks may contain only such switches, empty statements, expression
-errors, diagnostic-only defers, diagnostic-only `if` statements, and further
-nested blocks. A defer is covered only when its direct child is an expression
-statement or a declaration and checking it records a new error, or when its
-block contains exactly one return and otherwise only empty statements.
-The latter reports the error at the return without evaluating expressions.
-An `if` is covered only when its condition is
-a literal, its body contains no nonempty statements, it has no `else`, and
-checking it records a new error. Successful defers and conditionals, nested
-returns and other statements fail closed. Other signatures and policies
-return `Uncovered_Construct`. Context availability is not inferred.
+and verifies the source-associated procedure handle before inspecting the body,
+using the signature and body authenticated by that handle. Its current
+root-handle contract covers only empty parameter and result lists. If the owner
+already has a type, it must equal that prepared signature.
+The entry creates a procedure scope beneath the declaring file scope, binds
+parameters as values and named results as variables, and dispatches the body
+block through `check_retained_statement`. It always marks package/file scope as
+unverified; lookups beyond a complete lexical scope therefore fail closed
+until a separate completeness proof is integrated. Signature preparation obeys
+the same rule, so signatures whose types need such lookups also fail closed.
+Vet/style options and file tags are not assumed absent. Context availability is
+not inferred. Diverging signatures remain uncovered.
+
+The statement termination analysis recognizes final returns, nested blocks,
+`if` with two terminating branches,
+unconditional loops without unproven exits, and switches with a terminating
+default and terminating cases are recognized. Conditional loops fall through.
+Checked optional breaks record their resolved target; an exit targeting a
+loop makes that loop fall through, while exits targeting an inner construct do
+not. Expression statements without divergence evidence fall through. Calls
+and exits whose termination is not proven fail closed. A proven
+fallthrough reports the reference's missing-return finding at the closing
+brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
+prevents the body entry from applying this result-bearing check. This is
+diagnostic evidence only and does not publish checked-body or lowering evidence.
 
 The call borrows the tree, snapshot, declaration files, report and diagnostic
 buffers for its duration. Signature types and procedure/body scopes belong to
@@ -4123,9 +4113,20 @@ allocate new types and scopes and repeat diagnostics, so callers must manage
 diagnostic state. `None` means the covered body was semantically checked,
 not that compilation or artifact publication is authorized.
 Allocation, invalid-input and diagnostic-capacity failures propagate; an
-uncovered construct updates the report; return-value forms rejected during
-body preflight are reported at the return statement. Calls are deterministic
+uncovered construct updates the report. Calls are deterministic
 and perform no I/O; cancellation is between calls.
+
+`Retained_Check_Input.control_flow` is reserved for statement checking and must
+be zero at external entry points. The body entry creates and destroys its own
+call-scoped collector, which records only checked branch targets and statement
+completion and never exposes storage or retains syntax. The body uses those
+facts only after successful full dispatch; allocation failure or incomplete
+checking cannot establish termination. `unverified_local_usage` means the
+surrounding control scope's unused-name obligations have not been established.
+The body starts with it clear, and control-body checking sets it while that
+proof is unavailable. Direct statement callers must set it whenever those
+obligations are unverified. A named declaration in that scope reports uncovered
+instead of guessing whether a scope-exit diagnostic is required.
 
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The
@@ -4142,19 +4143,17 @@ feature settings. Context-sensitive expression and call checks must report
 uncovered for `Unknown` and also enforce any independent calling-convention
 rules; a signature alone does not establish context availability.
 
-Statement dispatch accepts empty statements and checks ordinary blocks containing
-empty statements, nested blocks, expression statements, simple blank assignments,
-restricted initialized local variables, defer and if statements. Each checked block
-creates an artifact-owned block scope with the supplied scope as parent. The
-checker first rejects other direct statement kinds as uncovered, before checking
-the block's contents. A block with locals accepts only mutable declarations,
-with no vet flags, strict-style setting, or file tags, so the unimplemented
-constant precollection and scope-exit checks cannot be silently skipped.
+Statement dispatch checks each statement through its corresponding general
+handler. Each checked block creates an artifact-owned block scope with the
+supplied scope as parent, then checks its statements in order. Unsupported
+statements and expressions report uncovered through their own handlers. Local
+declarations require known vet/style options and file tags, and declarations
+whose scope-exit usage obligations are unverified fail closed.
 Direct returns are checked in any block. Outside a defer, each return followed
 by another nonempty statement reports the unreachable-statements error at the
 return before checking its operands and subsequent statements. Returns inside a
 defer report their own defer error instead and do not imply unreachable code.
-This does not establish procedure-wide return-path or control-flow evidence.
+The body entry separately derives the termination evidence described above.
 
 An if without an initializer or `do` body opens a scope, checks its condition,
 then checks both its block body and any block or nested-if alternative in order.
@@ -4170,8 +4169,9 @@ status also check their nearest lexical target: `or_break` accepts a non-unrolle
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
 error, and a deferred block hides targets outside it while retaining nested
-targets. Labeled and type-switch cases remain uncovered. Checking does not
-retain control-flow or lowering evidence.
+targets. Labeled and type-switch cases remain uncovered. A checked `or_break`
+records its resolved target in the call-scoped collector when one is active;
+it does not publish control-flow or lowering evidence.
 A boolean-status `or_return` statement also accepts a boolean final procedure
 result, allowing conversion among boolean types, and other final result types
 when the assignment predicate proves the conversion, including `any`. Multiple results must be named;
@@ -4206,7 +4206,9 @@ branches fail closed. Invalid provenance and resource errors propagate, and
 uncovered results update the report. The operation borrows all inputs for the
 call, retains no syntax storage, and returns artifact-scoped types; it may
 allocate in the artifact through the split. It does not retain evaluation,
-conversion, control-flow or effect evidence and does not authorize lowering.
+conversion or effect evidence and does not authorize lowering.
+When the body collector is active, a checked `or_break` records its resolved
+target there. This transient fact is not published or sufficient for lowering.
 Calls perform no I/O, are deterministic for the same checker state, and permit
 cancellation between calls.
 
@@ -4218,14 +4220,16 @@ declared or inferred basic type. A blank name records the no-new-declarations fi
 and its suggestion, still checks the initializer, and adds no binding.
 Redeclarations, using imports in the same scope, constants, multiple names or
 values, omitted initializers, and unsupported conversions report uncovered.
+A direct procedure-body declaration that shadows a named result reports the
+reference finding with a label at the result declaration, checks its
+initializer, and leaves the result binding unchanged.
 An error can leave diagnostics, types, or exact values, but no new symbol is
 added until initializer checking succeeds. Procedure-level declaration
 precollection and usage checks remain the caller's obligations. After inserting
 a successfully initialized variable, statement checking registers its mutable
 lexical operand with the retained checker. A registration failure can leave
-the symbol inserted but unregistered. Block preflight rejects any constant
-before it inserts any same-block variable. No syntax or source pointer is
-retained in the symbol.
+the symbol inserted but unregistered. No syntax or source pointer is retained
+in the symbol.
 
 For simple assignment to `_`, the statement checker evaluates the right-hand
 side and applies the assignment checker without evaluating `_` as a value.
@@ -4247,17 +4251,15 @@ traps and a diagnostic sink is present. Non-error literal operands remain
 uncovered because their converted values and operator policy lack owned
 lowering evidence. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,
-and unsupported calls remain uncovered. Scalar blank
-assignments and initialized local declarations accept single-valued literal,
-identifier, unary and binary expressions, including parentheses around them.
+and unsupported calls remain uncovered. Blank assignments and initialized local
+declarations use the general expression checker; operand mode, type, and
+assignment checking determine whether the value is covered.
 
-For statements with no header or one identifier or literal condition and a
+For statements with no header or one checked boolean condition and a
 block body are checked in a new loop scope. A non-boolean condition records
-the reference diagnostic when a sink is present. More complex conditions and
-init/post headers remain uncovered, including comparisons that can produce
-loop-specific warnings. A control-statement body consisting solely of a local
-declaration remains uncovered because it needs the block's unused-name check.
-Range-for checks a fixed array named by an identifier and binds up to two
+the reference diagnostic when a sink is present. Expressions are checked
+through the general expression dispatcher. Init/post headers remain uncovered.
+Range-for checks an expression yielding a fixed array and binds up to two
 non-addressable identifier or blank elements in the new loop scope, after
 checking the iterable and before checking the body. The element has the
 array element type and the index has the target `int` type. Vet/style
@@ -4265,17 +4267,9 @@ options, file tags, initializers, addressed bindings, other iterable forms,
 and range-specific diagnostics remain uncovered.
 
 A headerless switch directly inside a block can check its sole default clause
-when vet/style options and file tags are absent. An empty case or a case with
-only empty statements is a no-op. Expression statements are checked only when
-rooted in a literal through unary or parenthesized expressions, and only to
-record their errors in a diagnostic sink; the diagnostic-only `or_return`
-exception described above also applies. Every such statement must add an
-error. This avoids name-dependent diagnostics without a complete scope.
-Nested blocks may also contain the restricted no-effect statements
-covered by `retained_check_procedure_body`. Successful effectful statements
-remain uncovered because their lowering evidence is not retained. Selectors,
-initializers, multiple clauses, case values, directives, direct case
-declarations, and control flow remain uncovered.
+when vet/style options and file tags are absent. Its case body uses the general
+statement-sequence checker in its own scope. Selectors, initializers, multiple
+clauses, case values, directives and unsupported control flow remain uncovered.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure
@@ -4288,18 +4282,15 @@ or more scalar expressions is checked against the ordered result tuple: all
 expressions are checked before assignments are checked in order. A single call
 can supply a result tuple when its arity and each element type exactly match
 the signature. Other call results, optional values and other nonempty arity
-mismatches report uncovered. Return dispatch does not establish control-flow
-termination or missing-return behavior. Block traversal checks a return only
-when it is the last nonempty statement of the direct procedure body; nested
-returns and any later nonempty statements remain uncovered until termination
-and unreachable-statement checking are modeled.
+mismatches report uncovered. Block traversal checks returns in nested blocks
+and reports statements after a direct return as described above; procedure
+completion is checked by the body entry.
 
 Defer dispatch checks a block, expression statement, blank assignment, or if
 through the same statement dispatcher. A direct local declaration records the
 reference error without checking its initializer. Other deferred statements
-report uncovered. Deferred blocks follow the block restrictions above,
-including the restriction on nested returns; named-result assignments remain
-uncovered.
+report uncovered. Deferred blocks follow the block restrictions above;
+named-result assignments remain uncovered.
 
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave

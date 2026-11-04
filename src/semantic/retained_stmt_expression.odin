@@ -27,22 +27,21 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 		value, error := retained_stmt_optional_exit(nested, report)
 		if error != .None {return error}
 		if value.mode != .No_Value && value.mode != .Value {return retained_uncovered_node(nested, report)}
-		return .None
+		return retained_flow_statement(input, false)
 	}
 
+	nested := input
+	nested.node, nested.expected_type = expression, 0
+	operand, error := check_retained_expression(nested, report)
+	if error != .None {return error}
+	if operand.mode == .Invalid {return retained_flow_statement(input, false)}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	buffer := make([]u8, max(1, int(expression_node.span.end - expression_node.span.start)), input.scratch)
 	if buffer == nil {return .Allocation_Failed}
 	defer delete(buffer, input.scratch)
 	spelling, spelling_error := retained_simple_expression_text(input, expression, buffer)
 	if spelling_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
 	if spelling_error != .None {return spelling_error}
-
-	nested := input
-	nested.node, nested.expected_type = expression, 0
-	operand, error := check_retained_expression(nested, report)
-	if error != .None {return error}
-	if operand.mode == .Invalid {return .None}
-	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	prefix, suffix := "Expression is not used: '", "'"
 	if operand.mode == .Type {
 		data := (^Retained_Checker_Data)(input.checker)
@@ -67,7 +66,8 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 	at += copy(message[at:], suffix)
 	node, statement_error := syntax.node(input.tree, input.node)
 	if statement_error != .None {return .Invalid_Value}
-	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+	if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM010", severity = .Error, primary = node.span, message = string(message[:at]),
-	})
+	}); record_error != .None {return record_error}
+	return retained_flow_statement(input, false)
 }

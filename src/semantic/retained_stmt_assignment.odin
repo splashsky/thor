@@ -80,19 +80,9 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_stmt_scalar_assignments(input, report, first_target, expression, target_count)
 	}
 	if target_count > 1 {
-		node, node_error := syntax.node(input.tree, expression)
-		if node_error != .None {return .Invalid_Value}
-		if node.kind != .Call_Expression {return retained_uncovered_node(input, report)}
 		first_target, first_error := syntax.first_child(input.tree, left)
 		if first_error != .None || first_target == 0 {return .Invalid_Value}
 		return retained_stmt_tuple_assignment(input, report, first_target, expression, target_count)
-	}
-	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
-	if scalar_error != .None {return scalar_error}
-	if !scalar {
-		uncovered := input
-		uncovered.node = expression
-		return retained_uncovered_node(uncovered, report)
 	}
 	nested := input
 	destination := Type_ID(0)
@@ -220,13 +210,6 @@ retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^U
 	if target_count < 2 {return retained_uncovered_node(input, report)}
 	count := 0
 	for expression := first; expression != 0; {
-		scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
-		if scalar_error != .None {return scalar_error}
-		if !scalar {
-			nested := input
-			nested.node = expression
-			return retained_uncovered_node(nested, report)
-		}
 		count += 1
 		next, next_error := syntax.next_sibling(input.tree, expression)
 		if next_error != .None {return .Invalid_Value}

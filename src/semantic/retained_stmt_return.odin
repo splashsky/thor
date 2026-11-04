@@ -84,21 +84,10 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
 	if next == 0 && result_count > 1 {
-		node, node_error := syntax.node(input.tree, expression)
-		if node_error != .None {return .Invalid_Value}
-		if node.kind == .Call_Expression {
-			return retained_stmt_return_tuple(input, report, expression, first_type, result_count)
-		}
+		return retained_stmt_return_tuple(input, report, expression, first_type, result_count)
 	}
 	if next != 0 || result_count > 1 {
 		return retained_stmt_return_values(input, report, expression, result_count)
-	}
-	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
-	if scalar_error != .None {return scalar_error}
-	if !scalar {
-		uncovered := input
-		uncovered.node = expression
-		return retained_uncovered_node(uncovered, report)
 	}
 	nested := input
 	nested.node, nested.expected_type = expression, first_type
@@ -155,13 +144,6 @@ retained_stmt_return_values :: proc(input: Retained_Check_Input, report: ^Uncove
 	if result_count < 2 {return retained_uncovered_node(input, report)}
 	count := 0
 	for expression := first; expression != 0; {
-		scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
-		if scalar_error != .None {return scalar_error}
-		if !scalar {
-			uncovered := input
-			uncovered.node = expression
-			return retained_uncovered_node(uncovered, report)
-		}
 		count += 1
 		next, next_error := syntax.next_sibling(input.tree, expression)
 		if next_error != .None {return .Invalid_Value}

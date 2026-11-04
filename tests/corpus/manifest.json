@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3stmt_general_loop_wrappers",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_general_loop_wrappers",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_missing_return_branch",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_missing_return_branch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'probe'",
+      "diagnostic_position": {"offset": 103, "line": 7, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_named_result_shadow",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_named_result_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Direct shadowing of the named return value 'value' in this scope",
+      "diagnostic_position": {"offset": 71, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_incomplete_scope_shadow",
       "category": "checker_statements",
       "path": "cases/m3stmt_incomplete_scope_shadow",

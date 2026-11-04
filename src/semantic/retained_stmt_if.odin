@@ -70,6 +70,7 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 		}
 	}
 	nested.node = body
+	nested.unverified_local_usage = true
 	if body_check_error := check_retained_statement(nested, report); body_check_error != .None {return body_check_error}
 	if alternative != 0 {
 		nested.node = alternative

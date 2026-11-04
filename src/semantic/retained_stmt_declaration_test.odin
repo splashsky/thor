@@ -88,8 +88,75 @@ retained_local_variable_checks_initializer_and_binds_name :: proc(t: ^testing.T)
 	}
 }
 
+// Reference: m3stmt_named_result_shadow.
 @(test)
-retained_block_preflights_local_constants_and_vet :: proc(t: ^testing.T) {
+retained_local_declaration_checks_named_result_shadow :: proc(t: ^testing.T) {
+	for nested in ([2]bool{false, true}) {
+		snapshot, snapshot_error := source.create_snapshot(1, "input", "x:=1", context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [5]syntax.Token{
+			{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}, origin = 1},
+			{kind = .Assign, span = {1, 2, 3}, origin = 2}, {kind = .Integer, span = {1, 3, 4}, origin = 3},
+			{kind = .EOF, span = {1, 4, 4}, origin = 4},
+		}
+		nodes := [8]syntax.Node{
+			{kind = .File, span = {1, 0, 4}, tokens = {0, 5}},
+			{kind = .Local_Declaration, parent = 1, span = {1, 0, 4}, tokens = {0, 4}},
+			{kind = .Name_List, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+			{kind = .Name, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+			{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+			{kind = .Operator, parent = 2, span = {1, 2, 3}, tokens = {2, 3}},
+			{kind = .Expression_List, parent = 2, span = {1, 3, 4}, tokens = {3, 4}},
+			{kind = .Literal_Expression, parent = 7, span = {1, 3, 4}, tokens = {3, 4}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		procedure, _ := artifact_scope(artifact, 0, .Procedure)
+		params, _ := artifact_scope(artifact, procedure, .Block)
+		results, _ := artifact_scope(artifact, params, .Block)
+		integer, _ := retained_typed_basic(artifact, .Int)
+		testing.expect_value(t, retained_proc_add(artifact, params, results, true, "x", integer, {1, 0, 1}), Error.None)
+		signature, signature_error := retained_proc_type(artifact, params, results, "")
+		if !testing.expect_value(t, signature_error, Error.None) {return}
+		scope, _ := artifact_scope(artifact, procedure, .Block)
+		if nested {scope, _ = artifact_scope(artifact, scope, .Block)}
+		messages: [1]diagnostic.Message
+		labels: [1]diagnostic.Label
+		text: [128]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], text = text[:]}
+		digits := [1]u8{1}
+		number := literal.Number{kind = .Integer, base = 10, digits = digits[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), diagnostics = &sink, enclosing_procedure = signature,
+			number_reader = {user_data = &number, decode = retained_literal_test_operand_number}, scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		testing.expect_value(t, check_retained_statement(input, &report), Error.None)
+		if nested {
+			testing.expect_value(t, sink.message_count, 0)
+		} else if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Direct shadowing of the named return value 'x' in this scope")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 0})
+			if testing.expect_value(t, len(messages[0].labels), 1) {
+				testing.expect_value(t, messages[0].labels[0].span, source.Span{1, 0, 1})
+			}
+			_, lookup_error := lookup_name(artifact, scope, "x")
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+		}
+	}
+}
+
+@(test)
+retained_block_dispatches_local_constants_and_vet :: proc(t: ^testing.T) {
 	for example in ([?]struct {constant, vet: bool, error: Error}{
 		{false, false, .None},
 		{true, false, .Uncovered_Construct},
@@ -159,7 +226,7 @@ retained_block_preflights_local_constants_and_vet :: proc(t: ^testing.T) {
 			testing.expect_value(t, data.symbols[0].scope, data.symbols[1].scope)
 			testing.expect_value(t, data.scopes[int(data.symbols[0].scope) - 1].parent, scope)
 		} else {
-			testing.expect_value(t, len(data.symbols), 0)
+			testing.expect_value(t, len(data.symbols), 1 if example.constant else 0)
 			testing.expect_value(t, report.node_counts[int(syntax.Kind.Local_Declaration)], u64(1))
 		}
 	}
@@ -286,7 +353,7 @@ retained_local_explicit_type_checks_conversion :: proc(t: ^testing.T) {
 }
 
 @(test)
-retained_local_call_requires_known_result_arity :: proc(t: ^testing.T) {
+retained_local_call_accepts_proven_result_arity :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "x := (size_of(int))", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -337,8 +404,8 @@ retained_local_call_requires_known_result_arity :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, operand.mode, Addressing_Mode.Constant)
 	input.node = 2
-	testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
-	testing.expect_value(t, report.node_counts[int(syntax.Kind.Parenthesized_Expression)], u64(1))
+	testing.expect_value(t, check_retained_statement(input, &report), Error.None)
+	testing.expect_value(t, report.node_total, u64(0))
 	_, lookup_error := lookup_name(artifact, scope, "x")
-	testing.expect_value(t, lookup_error, Error.Unresolved)
+	testing.expect_value(t, lookup_error, Error.None)
 }

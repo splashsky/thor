@@ -1,0 +1,125 @@
+package semantic
+
+import "../source"
+import "../syntax"
+import "core:testing"
+
+@(private="package")
+Retained_Flow_Test_Node :: struct {
+	kind: syntax.Kind,
+	parent: syntax.Node_ID,
+}
+
+@(private="package", require_results)
+retained_flow_test_tree :: proc(spec: []Retained_Flow_Test_Node) -> (source.Snapshot, syntax.Tree, bool) {
+	nodes: [32]syntax.Node
+	tokens: [33]syntax.Token
+	text: [32]u8
+	if len(spec) < 2 || len(spec) > len(nodes) {return nil, nil, false}
+	count := 0
+	for item, index in spec {
+		nodes[index].kind, nodes[index].parent = item.kind, item.parent
+		if index == 0 {continue}
+		has_child := index + 1 < len(spec) && spec[index + 1].parent == syntax.Node_ID(index + 1)
+		if has_child {continue}
+		text[count] = 'x'
+		tokens[count] = {kind = .Identifier, span = {1, u64(count), u64(count + 1)}}
+		nodes[index].tokens = {syntax.Token_Index(count), syntax.Token_Index(count + 1)}
+		count += 1
+	}
+	tokens[count] = {kind = .EOF, span = {1, u64(count), u64(count)}}
+	for index := len(spec) - 1; index > 0; index -= 1 {
+		if nodes[index].tokens.end == 0 {
+			first, last := -1, -1
+			for child in index + 1..<len(spec) {
+				if nodes[child].parent != syntax.Node_ID(index + 1) {continue}
+				if first < 0 {first = child}
+				last = child
+			}
+			if first < 0 {return nil, nil, false}
+			nodes[index].tokens = {nodes[first].tokens.start, nodes[last].tokens.end}
+		}
+		nodes[index].span = {1, u64(nodes[index].tokens.start), u64(nodes[index].tokens.end)}
+	}
+	nodes[0].span, nodes[0].tokens = {1, 0, u64(count)}, {0, syntax.Token_Index(count + 1)}
+	snapshot, snapshot_error := source.create_snapshot(1, "input", string(text[:count]), context.allocator)
+	if snapshot_error != .None {return nil, nil, false}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:count + 1], nodes[:len(spec)], context.allocator)
+	if tree_error != .None {source.destroy_snapshot(&snapshot); return nil, nil, false}
+	return snapshot, tree, true
+}
+
+@(test)
+retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
+	if_statement := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.If_Statement, 2},
+		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5},
+		{.Block_Statement, 3}, {.Return_Statement, 7}, {.Operator, 8},
+		{.Operator, 3}, {.Block_Statement, 3}, {.Return_Statement, 11}, {.Operator, 12},
+	}
+	loop := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
+		{.Operator, 3}, {.Block_Statement, 3},
+	}
+	conditional_loop := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
+		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5}, {.Block_Statement, 3},
+	}
+	loop_with_break := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
+		{.Operator, 3}, {.Block_Statement, 3}, {.Branch_Statement, 5},
+	}
+	nested_loop_with_break := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
+		{.Operator, 3}, {.Block_Statement, 3}, {.For_Statement, 5},
+		{.Operator, 6}, {.Block_Statement, 6}, {.Branch_Statement, 8},
+	}
+	switch_default := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Expression_List, 6},
+		{.Identifier_Expression, 8}, {.Operator, 6}, {.Case_Body, 6},
+		{.Return_Statement, 11}, {.Operator, 12}, {.Case_Clause, 5},
+		{.Operator, 14}, {.Operator, 14}, {.Case_Body, 14}, {.Return_Statement, 17}, {.Operator, 18},
+	}
+	switch_no_default := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Expression_List, 6},
+		{.Identifier_Expression, 8}, {.Operator, 6}, {.Case_Body, 6},
+		{.Return_Statement, 11}, {.Operator, 12}, {.Case_Clause, 5}, {.Operator, 14},
+		{.Expression_List, 14}, {.Identifier_Expression, 16}, {.Operator, 14}, {.Case_Body, 14},
+		{.Return_Statement, 19}, {.Operator, 20},
+	}
+	for example in ([?]struct {spec: []Retained_Flow_Test_Node, terminates: bool, break_target: syntax.Node_ID, error: Error}{
+		{if_statement[:], true, 0, .None},
+		{if_statement[:9], false, 0, .None},
+		{loop[:], true, 0, .None},
+		{conditional_loop[:], false, 0, .None},
+		{loop_with_break[:], false, 3, .None},
+		{nested_loop_with_break[:], true, 6, .None},
+		{switch_default[:], true, 0, .None},
+		{switch_no_default[:], false, 0, .None},
+	}) {
+		snapshot, tree, valid := retained_flow_test_tree(example.spec)
+		if !testing.expect(t, valid) {return}
+		defer source.destroy_snapshot(&snapshot)
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		scope, _ := artifact_scope(artifact, 0, .Procedure)
+		breaks := make([dynamic]syntax.Node_ID, 0, 0, context.allocator)
+		defer delete(breaks)
+		if example.break_target != 0 {append(&breaks, example.break_target)}
+		flow := Retained_Control_Flow_Data{break_targets = breaks, complete = true}
+		input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2,
+		                              snapshot = snapshot, scratch = context.allocator,
+		                              control_flow = Retained_Control_Flow(&flow)}
+		report: Uncovered_Report
+		terminates, error := retained_statement_terminates(input, &report)
+		testing.expect_value(t, error, example.error)
+		testing.expect_value(t, terminates, example.terminates)
+	}
+}

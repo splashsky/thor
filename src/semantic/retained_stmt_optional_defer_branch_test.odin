@@ -85,12 +85,20 @@ retained_optional_branch_defer_preserves_target_boundaries :: proc(t: ^testing.T
 		messages: [2]diagnostic.Message
 		buffer: [192]u8
 		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		breaks := make([dynamic]syntax.Node_ID, 0, 0, context.allocator)
+		statements := make([dynamic]Retained_Control_Flow_Statement, 0, 0, context.allocator)
+		flow := Retained_Control_Flow_Data{break_targets = breaks, statements = statements}
+		defer delete(flow.break_targets)
+		defer delete(flow.statements)
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = statement, snapshot = snapshot,
 			enclosing_procedure = signature, diagnostics = &sink, scratch = context.allocator,
+			control_flow = Retained_Control_Flow(&flow),
 		}
 		report: Uncovered_Report
 		testing.expect_value(t, check_retained_statement(input, &report), Error.None)
+		testing.expect_value(t, len(flow.break_targets), 1 if example.target && !example.continuation else 0)
+		if len(flow.break_targets) == 1 {testing.expect_value(t, flow.break_targets[0], syntax.Node_ID(3))}
 		if !testing.expect_value(t, sink.message_count, 1 if example.target else 2) {return}
 		message := "'or_break' cannot be used within a 'defer'"
 		if example.continuation {message = "'or_continue' cannot be used within a 'defer'"}

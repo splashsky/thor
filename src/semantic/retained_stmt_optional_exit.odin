@@ -50,6 +50,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		return {}, .Invalid_Value
 	}
 	found_procedure, target_found, case_body, in_defer, targets_closed := false, false, false, false, false
+	branch_target := syntax.Node_ID(0)
 	path := input.node
 	for parent := node.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)
@@ -65,13 +66,15 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			if ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement {
 				return retained_expr_uncovered(input, report)
 			}
-			if !targets_closed && (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
+			if !target_found && !targets_closed && (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
 			   path_node.kind == .Block_Statement {
 				target_found = true
+				branch_target = parent
 			}
 			if ancestor.kind == .Switch_Statement {
-				if !targets_closed && path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
+				if !target_found && !targets_closed && path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
 					target_found = true
+					branch_target = parent
 				}
 				case_body = false
 			}
@@ -91,6 +94,9 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}
 	if success != 0 {result.mode, result.type = .Value, success}
 	if node.kind == .Or_Branch_Expression {
+		if target_found && token.kind == .Kw_Or_Break {
+			if flow_error := retained_flow_break(input, branch_target); flow_error != .None {return {}, flow_error}
+		}
 		if in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			message := "'or_break' cannot be used within a 'defer'"
