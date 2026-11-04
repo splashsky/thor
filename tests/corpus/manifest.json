@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_dynamic",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_dynamic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_dynamic_wrapped",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_dynamic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
       "id": "m3builtin_package_imported",
       "category": "checking_directives",
       "path": "cases/m3builtin_package_imported",

@@ -164,6 +164,27 @@ retained_unroll_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 }
 
 @(private="package")
+retained_unroll_iterable :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, amount: i64) -> (Type_ID, i64, Error) {
+	if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
+		return 0, 0, retained_uncovered_node(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	if base_error != .None {return 0, 0, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return 0, 0, info_error}
+	if info.elem_a == 0 {return 0, 0, retained_uncovered_node(input, report)}
+	if (info.kind == .Slice || info.kind == .Array || info.kind == .Dynamic_Array ||
+	    info.kind == .Fixed_Dynamic_Array) && amount > 0 {
+		return info.elem_a, amount, .None
+	}
+	if info.kind == .Array && info.count > 0 && info.count <= u64(max(i64)) {
+		return info.elem_a, i64(info.count), .None
+	}
+	return 0, 0, retained_uncovered_node(input, report)
+}
+
+@(private="package")
 retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, amount: i64) -> Error {
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
@@ -193,24 +214,8 @@ retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovere
 				} else {
 					operand, operand_error := check_retained_expression(nested, report)
 					if operand_error != .None {return operand_error}
-					if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
-						return retained_uncovered_node(input, report)
-					}
-					data := (^Retained_Checker_Data)(input.checker)
-					base, base_error := retained_underlying_type(data.artifact, operand.type)
-					if base_error != .None {return base_error}
-					info, info_error := type_info(data.artifact, base)
-					if info_error != .None {return info_error}
-					if info.elem_a == 0 {return retained_uncovered_node(input, report)}
-					if (info.kind == .Slice || info.kind == .Array) && amount > 0 {
-						count = amount
-					} else if info.kind == .Array {
-						if info.count == 0 || info.count > u64(max(i64)) {return retained_uncovered_node(input, report)}
-						count = i64(info.count)
-					} else {
-						return retained_uncovered_node(input, report)
-					}
-					value_type = info.elem_a
+					value_type, count, operand_error = retained_unroll_iterable(input, report, operand, amount)
+					if operand_error != .None {return operand_error}
 				}
 				names, names_error := retained_unroll_bindings(input, report, bindings)
 				if names_error != .None {return names_error}

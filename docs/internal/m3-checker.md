@@ -1017,6 +1017,10 @@ Slice reference cases passed 2/2 (`artifacts\corpus\20261104T093443Z-9015cb96`);
 the old production candidate passed 0/2
 (`artifacts\corpus\20261104T093443Z-729b7b7f`). Slices without an amount
 remain uncovered.
+Dynamic and fixed-capacity dynamic arrays also use a required explicit factor.
+Their reference cases passed 2/2 (`artifacts\corpus\20261104T094507Z-5feba540`);
+the old production candidate passed 0/2
+(`artifacts\corpus\20261104T094837Z-035420ea`).
 `intrinsics.is_package_imported` now consumes an explicitly attested complete
 selected-package-name inventory; missing evidence remains uncovered. Reference
 cases passed 4/4 (`artifacts\corpus\20261104T093949Z-21fcbcdf`); the old
