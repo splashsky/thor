@@ -22,6 +22,7 @@ retained_builtin_byte_swap :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		class, class_error := retained_value_class(data.artifact, info.elem_a)
 		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 		if class_error != .None {return {}, class_error}
+		if class == .Float {return retained_builtin_bit_type_error(input, id, report, node, operand, true)}
 		if class != .Bool && class != .Integer || operand.mode == .Constant {
 			return {}, retained_uncovered_builtin(input, id, report)
 		}

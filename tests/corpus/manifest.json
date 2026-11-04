@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_byte_swap_simd_float",
+      "category": "call_checking",
+      "path": "cases/m3builtin_byte_swap_simd_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#simd values passed to 'byte_swap' must have an element of an integer-like type (integer, boolean, enum, bit_set), got #simd[4]f32"
+    },
+    {
       "id": "m3builtin_byte_swap_simd",
       "category": "type_acceptance",
       "path": "cases/m3builtin_byte_swap_simd",

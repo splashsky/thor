@@ -80,6 +80,19 @@ retained_builtin_byte_swap_preserves_simd_type :: proc(t: ^testing.T) {
 		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), &report)
 		if kind == .F32 {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
+			messages: [1]diagnostic.Message
+			text: [192]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input := retained_builtin_test_input(&f)
+			input.diagnostics = &sink
+			result, error = check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.type, vector)
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "#simd values passed to 'byte_swap' must have an element of an integer-like type (integer, boolean, enum, bit_set), got #simd[4]f32")
+				testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+			}
 		} else if testing.expect_value(t, error, Error.None) {
 			testing.expect_value(t, result.type, vector)
 			testing.expect_value(t, result.mode, Addressing_Mode.Value)

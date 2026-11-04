@@ -115,6 +115,7 @@ retained_builtin_bit_type_error :: proc(input: Retained_Check_Input, id: Builtin
 	case .Intrinsic_Count_Leading_Ones: name = "count_leading_ones"
 	case .Intrinsic_Count_Trailing_Ones: name = "count_trailing_ones"
 	case .Intrinsic_Reverse_Bits: name = "reverse_bits"
+	case .Intrinsic_Byte_Swap: name = "byte_swap"
 	case: return {}, .Invalid_Value
 	}
 	data := (^Retained_Checker_Data)(input.checker)

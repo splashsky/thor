@@ -2340,7 +2340,9 @@ and checks untyped values, returns a value of that type, and uses the selected
 target's byte extent. It also covers nonconstant SIMD integer/boolean vectors
 whose total target extent is at least two bytes. One-byte basic types report
 an error at the argument; named one-byte types, smaller SIMD vectors, other
-domains, and conversion diagnostics fail closed.
+domains, and conversion diagnostics fail closed. SIMD floating elements
+report the reference's integer-like-element diagnostic and retain a vector
+value for recovery.
 The retained bit-count intrinsics `count_ones`, `count_zeros`,
 `count_leading_zeros`, `count_trailing_zeros`, `count_leading_ones`, and
 `count_trailing_ones`, and `reverse_bits`, accept represented scalar integer
