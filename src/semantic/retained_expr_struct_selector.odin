@@ -212,6 +212,42 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_any_selector(input, report, node, base, indirect, member_name)
 	}
 	if info.kind == .Array {return retained_array_selector(input, report, node, base, array_identity, info, indirect, member_name)}
+	if info.kind == .Union && info.retained_union {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		scratch := mem.dynamic_arena_allocator(&arena)
+		outer, outer_error := type_identity(data.artifact, base.type)
+		if outer_error != .None {return {}, outer_error}
+		outer_info, outer_info_error := type_info(data.artifact, outer)
+		if outer_info_error != .None {return {}, outer_info_error}
+		type_name: string
+		if indirect && outer_info.kind == .Distinct {
+			rendered: bool
+			type_name, rendered = render_member_nominal(data.artifact, outer, scratch)
+			if !rendered {return retained_expr_uncovered(input, report)}
+		} else {
+			identity, identity_error := type_identity(data.artifact, array_identity)
+			if identity_error != .None {return {}, identity_error}
+			named, rendered := render_member_nominal(data.artifact, identity, scratch)
+			if !rendered {return retained_expr_uncovered(input, report)}
+			type_name = named
+			if indirect {
+				if len(named) == max(int) {return {}, .Too_Large}
+				pointer_name := make([]u8, len(named) + 1, scratch)
+				if pointer_name == nil {return {}, .Allocation_Failed}
+				pointer_name[0] = '^'
+				copy(pointer_name[1:], named)
+				type_name = string(pointer_name)
+			}
+		}
+		return retained_value_selector_error(input, report, node, base_id, type_name, member_name)
+	}
 	if info.kind == .Dynamic_Array && member_name == "allocator" {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}

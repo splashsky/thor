@@ -2667,6 +2667,9 @@ Missing selectors on proven boolean, integer, floating-point, string, cstring
 and UTF-16 string values report at a simply rendered base with the proven type
 spelling, including aliases, named types and one pointer layer. Unrenderable
 types and bases remain uncovered.
+Missing selectors on proven named unions and one pointer layer report with the
+named union or named-pointer spelling at a simply rendered value base.
+Anonymous or unrenderable union identities remain uncovered.
 Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are

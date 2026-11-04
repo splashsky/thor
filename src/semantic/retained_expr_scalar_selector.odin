@@ -6,8 +6,6 @@ import "core:mem"
 
 @(private="package")
 retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, base: Retained_Operand, source_type: Type_ID, member: string) -> (Retained_Operand, Error) {
-	base_node, base_error := syntax.node(input.tree, base_id)
-	if base_error != .None {return {}, .Invalid_Value}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	info, info_error := type_info(data.artifact, source_type)
@@ -28,6 +26,14 @@ retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Unc
 	defer mem.dynamic_arena_destroy(&arena)
 	type_name, rendered := render_member_type(data.artifact, base.type, input.description, mem.dynamic_arena_allocator(&arena))
 	if !rendered {return retained_expr_uncovered(input, report)}
+	return retained_value_selector_error(input, report, node, base_id, type_name, member)
+}
+
+@(private="package")
+retained_value_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, type_name, member: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	base_node, base_error := syntax.node(input.tree, base_id)
+	if base_error != .None {return {}, .Invalid_Value}
 	if base_node.span.end < base_node.span.start || base_node.span.end - base_node.span.start > u64(max(int)) {
 		return {}, .Invalid_Value
 	}
