@@ -367,6 +367,17 @@ obligation; initializers must still be checked where the reference checks them.
 Inputs are borrowed, diagnostic text is copied, no extra storage is retained,
 and cancellation and failures follow the foreign body check.
 
+`retained_prepare_foreign_variable_type(input: Retained_Check_Input, symbol:
+Symbol_ID, report: ^Uncovered_Report) -> (Type_ID, Error)` resolves the explicit
+type of one registered active foreign variable through the retained type
+checker in foreign syntax. The same source, scope and active-branch evidence as
+the member library check is required. Grouped names resolve their shared type;
+inferred types and unsupported type constructs fail closed. The returned
+artifact-scoped handle does not publish an operand or establish variable
+validity: initializer, arity, attributes, library, link metadata and other
+obligations remain independent. Inputs are borrowed for the call, allocation
+uses the checker and scratch allocators, and cancellation is between calls.
+
 `retained_check_foreign_block_attributes(input: Retained_Check_Input, report:
 ^Uncovered_Report) -> (Retained_Foreign_Block_Attributes, bool, Error)` checks
 attributes on one active namespace foreign block. The input node is the block;
