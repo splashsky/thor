@@ -12,3 +12,10 @@ when #config(LOC_MODE, 0) == 1 {
 }
 
 main :: proc() {}
+
+when #config(LOC_MODE, 0) == 1 || #config(LOC_MODE, 0) == 2 {
+	#assert(#directory == "")
+} else {
+	#assert(#directory != "")
+	#assert(#file == #directory + "main.odin")
+}

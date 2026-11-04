@@ -27,9 +27,9 @@ retained_expr_basic_directive :: proc(input: Retained_Check_Input, report: ^Unco
 	spelling := view.text[int(name.span.start):int(name.span.end)]
 	must_call := false
 	switch spelling {
-	case "file", "line":
+	case "file", "directory", "line":
 		return retained_source_location_directive(input, report, node, hash.span, spelling)
-	case "directory", "procedure", "caller_location", "caller_expression", "branch_location", "location":
+	case "procedure", "caller_location", "caller_expression", "branch_location", "location":
 		return retained_expr_uncovered(input, report)
 	case "assert", "defined", "config", "exists", "load", "load_hash", "load_directory", "load_or":
 		must_call = true

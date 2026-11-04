@@ -6,11 +6,16 @@ import "core:testing"
 
 // Reference: m3expr_location_normal, m3expr_location_filename, m3expr_location_none.
 @(test)
-retained_file_and_line_directive_policy :: proc(t: ^testing.T) {
+retained_source_location_directive_policy :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, want: string, policy: Retained_Source_Location_Policy, missing, duplicate: bool, error: Error}{
 		{"#file", "C:/pkg/main.odin", .Normal, false, false, .None},
 		{"#file", "main.odin", .Filename, false, false, .None},
 		{"#file", "", .None, true, false, .None},
+		{"#directory", "C:/pkg/", .Normal, false, false, .None},
+		{"#directory", "", .Filename, false, false, .None},
+		{"#directory", "", .None, true, false, .None},
+		{"#directory", "", .Normal, true, false, .Uncovered_Construct},
+		{"#directory", "", .Normal, false, true, .Invalid_Value},
 		{"\n#line", "2", .Normal, true, false, .None},
 		{"\n#line", "2", .Filename, true, false, .None},
 		{"\n#line", "0", .None, true, false, .None},
@@ -62,7 +67,7 @@ retained_file_and_line_directive_policy :: proc(t: ^testing.T) {
 		basic, basic_error := retained_basic_info(artifact, value.type)
 		if !testing.expect_value(t, basic_error, Error.None) {return}
 		stored := (^Retained_Checker_Data)(checker).values[int(value.exact) - 1].value
-		if example.text[hash + 1] == 'f' {
+		if example.text[hash + 1] != 'l' {
 			testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.String)
 			testing.expect_value(t, stored.string_value, example.want)
 		} else {

@@ -1526,7 +1526,10 @@ must keep it stable during the call; paths are not canonicalized or otherwise
 normalized by the checker. A missing file mapping fails closed, and duplicate
 or empty mappings for the selected file are invalid. For `#file`, `Normal`
 returns those exact bytes, `Filename` returns their final slash-separated
-component, and `None` returns an empty string. For `#line`, `Normal` and
+component, and `None` returns an empty string. For `#directory`, `Normal`
+returns the prefix through the last slash or backslash, `Filename` returns
+the final slash-separated component of that prefix, and `None` returns an
+empty string. For `#line`, `Normal` and
 `Filename` return the hash token's one-based source line and `None` returns
 zero. These are untyped checker-owned exact string or integer values. Invalid
 positions and allocation failures propagate; lines beyond signed 32-bit range
@@ -1534,7 +1537,7 @@ fail closed. `Unknown` and `Obfuscated` fail closed. The pinned Windows
 reference's normal file paths use forward slashes; filename mode strips the
 directory, while none clears both fields. Corpus path normalization applies
 only to documented machine-specific diagnostic paths, never these values.
-`#directory`, `#procedure`, `#location`, caller and other context-dependent
+`#procedure`, `#location`, caller and other context-dependent
 directives remain uncovered.
 
 Selectors on a known SIMD value or pointer with an identifier base record the

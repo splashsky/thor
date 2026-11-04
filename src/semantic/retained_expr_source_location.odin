@@ -19,7 +19,7 @@ retained_source_location_directive :: proc(input: Retained_Check_Input, report: 
 		}
 		return retained_builtin_integer(input, node, line)
 	}
-	if spelling != "file" {return {}, .Invalid_Value}
+	if spelling != "file" && spelling != "directory" {return {}, .Invalid_Value}
 	path := ""
 	if policy != .None {
 		found := false
@@ -29,6 +29,13 @@ retained_source_location_directive :: proc(input: Retained_Check_Input, report: 
 			path, found = file.path, true
 		}
 		if !found {return retained_expr_uncovered(input, report)}
+		if spelling == "directory" {
+			end := 0
+			for char, index in path {
+				if char == '/' || char == '\\' {end = index + 1}
+			}
+			path = path[:end]
+		}
 		if policy == .Filename {
 			start := 0
 			for char, index in path {
