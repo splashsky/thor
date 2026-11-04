@@ -66454,6 +66454,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_duplicate_mutual_cycle",
+      "category": "type_rejection",
+      "path": "cases/m3_duplicate_mutual_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type '[2]B'",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_self_mutual_cycle",
       "category": "type_rejection",
       "path": "cases/m3_self_mutual_cycle",

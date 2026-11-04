@@ -29,19 +29,27 @@ retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (boo
 }
 
 @(private="package", require_results)
-retained_union_recovery_variant :: proc "contextless" (data: ^Artifact_Data, variant, invalid: Type_ID) -> bool {
-	if invalid == 0 {return false}
+retained_union_recovery_variant :: proc "contextless" (checker: ^Retained_Checker_Data, data: ^Artifact_Data, variant, invalid: Type_ID) -> (Type_ID, string, bool) {
 	current := variant
 	for _ in 0..=len(data.types) {
 		id, valid := canonical_id(data, current)
-		if !valid {return false}
-		if id == invalid {return true}
+		if !valid {return 0, "", false}
+		if invalid != 0 && id == invalid {return id, "", true}
+		for declaration, index in checker.declarations {
+			if declaration.named_type_owner == id && declaration.state == .Constructed &&
+			   retained_type_cycle_includes(checker, index) {
+				symbol := declaration.collected.symbol
+				if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {return 0, "", false}
+				name := member_name(data, data.symbols[int(symbol) - 1])
+				return id, name, name != ""
+			}
+		}
 		info := data.types[int(id) - 1]
-		if info.kind != .Array || !retained_array_count_proven(info.count) {return false}
-		if info.elem_a == 0 || u64(info.elem_a) >= u64(id) {return false}
+		if info.kind != .Array || !retained_array_count_proven(info.count) {return 0, "", false}
+		if info.elem_a == 0 || u64(info.elem_a) >= u64(id) {return 0, "", false}
 		current = info.elem_a
 	}
-	return false
+	return 0, "", false
 }
 
 @(private="package", require_results)
@@ -57,8 +65,8 @@ retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: S
 		if equal_error != .None {return false, equal_error}
 		if equal {
 			path: [65]Type_ID
-			if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) &&
-			   !retained_union_recovery_variant(data, variant, invalid) {
+			recovery_leaf, recovery_name, recovery := retained_union_recovery_variant(checker, data, variant, invalid)
+			if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) && !recovery {
 				return false, retained_uncovered_node(input, report)
 			}
 			current, node_error := syntax.node(input.tree, input.node)
@@ -75,6 +83,13 @@ retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: S
 			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 			defer mem.dynamic_arena_destroy(&arena)
 			spelling, rendered := render_deref_type(checker.artifact, variant, input.description, mem.dynamic_arena_allocator(&arena))
+			if !rendered && recovery_name != "" {
+				if variant == recovery_leaf {
+					spelling, rendered = recovery_name, true
+				} else {
+					spelling, rendered = retained_render_type_chain(checker.artifact, variant, input.description, mem.dynamic_arena_allocator(&arena), 0, recovery_leaf, recovery_name)
+				}
+			}
 			if !rendered {return false, retained_uncovered_node(input, report)}
 			prefix, suffix := "Duplicate variant type '", "'"
 			if len(spelling) > max(int) - len(prefix) - len(suffix) {return false, .Too_Large}

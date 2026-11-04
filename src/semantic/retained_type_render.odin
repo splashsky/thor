@@ -46,7 +46,7 @@ retained_render_linear_prefix :: proc(info: Type_Info, buffer: ^[128]u8) -> (str
 }
 
 @(private="package", require_results)
-retained_render_type_chain :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+retained_render_type_chain :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth: int, recovery_leaf: Type_ID = 0, recovery_name: string = "") -> (string, bool) {
 	data, error := artifact_data(artifact)
 	if error != .None {return "", false}
 	sides := make([dynamic]string, 0, 0, scratch)
@@ -81,7 +81,12 @@ retained_render_type_chain :: proc(artifact: Artifact, id: Type_ID, description:
 		if element == 0 || u64(element) >= u64(canonical) {return "", false}
 		current = element
 	}
-	element, element_ok := render_member_depth(artifact, current, description, scratch, depth + 1)
+	element, element_ok := "", false
+	if current == recovery_leaf && recovery_name != "" {
+		element, element_ok = recovery_name, true
+	} else {
+		element, element_ok = render_member_depth(artifact, current, description, scratch, depth + 1)
+	}
 	if !element_ok || len(element) > max(int) - total {return "", false}
 	out := make([]u8, total + len(element), scratch)
 	if out == nil {return "", false}
