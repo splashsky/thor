@@ -14,6 +14,7 @@ Retained_Type_Frame :: struct {
 	results: Scope_ID,
 	result_list: syntax.Node_ID,
 	invalid_union_nil: bool,
+	invalid_aggregate: bool,
 	in_results: bool,
 	enclosing_scope: Scope_ID,
 	convention: string,
@@ -281,6 +282,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					frame.invalid_union_nil = true
 				}
 				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy, frame.alignment, input.description, frame.invalid_union_nil)
+				if error == .None && frame.invalid_aggregate {
+					(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true
+				}
 				if error == .Invalid_Value || error == .Invalid_Kind || error == .Invalid_Type || error == .Dangling_Reference || error == .Overflow {
 					uncovered := input
 					uncovered.node = frame.node
@@ -348,6 +352,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					continue
 				}
 				result, error = retained_struct_finish(input, frame.node, frame.members, frame.packed, frame.raw_union, frame.all_or_none, frame.simple, frame.alignment, report)
+				if error == .None && frame.invalid_aggregate {
+					(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true
+				}
 			case .Map_Type:
 				covered, key_error := retained_map_key_covered(data.artifact, frame.key, input.description)
 				if key_error != .None {return 0, key_error}
@@ -871,9 +878,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if fields_node_error != .None {return 0, .Invalid_Value}
 			nil_policy := Nil_Policy.Tagged
 			alignment: u64
+			invalid_aggregate := false
 			if fields_node.kind == .Aggregate_Tag_List {
+				before := 0
+				if input.diagnostics != nil {before = input.diagnostics.message_count}
 				policy, align, tag_error := retained_union_tags(input, fields, report)
 				if tag_error != .None {return 0, tag_error}
+				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
 				nil_policy = policy
 				alignment = align
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
@@ -904,11 +915,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					return 0, retained_uncovered_node(uncovered, report)
 				}
 				if scope_error != .None {return 0, scope_error}
+				if invalid_aggregate {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true}
 				continue
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy, alignment = alignment})
+			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy, alignment = alignment, invalid_aggregate = invalid_aggregate})
 			current = variant
 		case .Struct_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
@@ -922,9 +934,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if fields_node_error != .None {return 0, .Invalid_Value}
 			packed, raw_union, all_or_none, simple := false, false, false, false
 			alignment: u64
+			invalid_aggregate := false
 			if fields_node.kind == .Aggregate_Tag_List {
+				before := 0
+				if input.diagnostics != nil {before = input.diagnostics.message_count}
 				tags_packed, tags_raw_union, tags_all_or_none, tags_simple, tags_alignment, tag_error := retained_struct_tags(input, fields, report)
 				if tag_error != .None {return 0, tag_error}
+				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
 				packed, raw_union, all_or_none, simple, alignment = tags_packed, tags_raw_union, tags_all_or_none, tags_simple, tags_alignment
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
 				if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
@@ -944,13 +960,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if field == 0 {
 				result, scope_error = retained_struct_finish(input, current, members, packed, raw_union, all_or_none, simple, alignment, report)
 				if scope_error != .None {return 0, scope_error}
+				if invalid_aggregate {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true}
 				continue
 			}
 			type_node, type_error := retained_struct_field_type(input, field, report)
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Struct_Type, node = current, value = field, members = members, packed = packed, raw_union = raw_union, all_or_none = all_or_none, simple = simple, alignment = alignment})
+			append(&frames, Retained_Type_Frame{kind = .Struct_Type, node = current, value = field, members = members, packed = packed, raw_union = raw_union, all_or_none = all_or_none, simple = simple, alignment = alignment, invalid_aggregate = invalid_aggregate})
 			current = type_node
 		case:
 			uncovered := input

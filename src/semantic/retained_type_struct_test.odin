@@ -80,6 +80,8 @@ retained_packed_struct_ignores_conflicting_alignment_expression :: proc(t: ^test
 	testing.expect_value(t, info_error, Error.None)
 	testing.expect(t, info.retained_struct_packed)
 	testing.expect_value(t, info.retained_struct_align, u64(0))
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 21, 30})
 		testing.expect_value(t, messages[0].message, "'#align' cannot be applied with '#packed'")
@@ -414,6 +416,28 @@ retained_type_resolves_custom_struct_alignment :: proc(t: ^testing.T) {
 	testing.expect_value(t, size, u64(4))
 	testing.expect_value(t, alignment, u64(4))
 	testing.expect_value(t, report.node_total, u64(0))
+	bad_snapshot, bad_snapshot_error := source.create_snapshot(1, "input.odin", "struct #align(3) {x:u32}", context.allocator)
+	if !testing.expect_value(t, bad_snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&bad_snapshot)
+	bad_tree, bad_tree_error := syntax.create_tree(bad_snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, bad_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&bad_tree)
+	digits[0] = 3
+	input.tree, input.snapshot = bad_tree, bad_snapshot
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	recovered, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), recovered, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 13, 16})
+		testing.expect_value(t, messages[0].message, "#align must be a power of 2, got 3")
+	}
 }
 
 @(test)

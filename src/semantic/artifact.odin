@@ -70,6 +70,7 @@ Type_Info :: struct {
 	typeid_name_len: u32,
 	basic: Retained_Basic,
 	retained_struct: bool,
+	retained_aggregate_invalid: bool,
 	retained_struct_packed: bool,
 	retained_struct_raw_union: bool,
 	retained_struct_all_or_none: bool,

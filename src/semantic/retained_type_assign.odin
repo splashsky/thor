@@ -94,7 +94,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		}
 		return true
 	case .Struct, .Union:
-		if info.kind == .Struct && !info.retained_struct ||
+		if info.retained_aggregate_invalid || info.kind == .Struct && !info.retained_struct ||
 		   info.kind == .Union && (!info.retained_union || info.retained_union_invalid_nil) || info.members == 0 ||
 		   u64(info.members) > u64(len(data.scopes)) {return false}
 		if _, found := find_policy(data, canonical); found {return false}

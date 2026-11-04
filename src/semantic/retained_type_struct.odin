@@ -255,7 +255,46 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 	if operand_error != .None {return 0, operand_error}
 	value, covered, value_error := retained_struct_alignment(input, operand)
 	if value_error != .None {return 0, value_error}
-	if !covered {return 0, retained_uncovered_node(argument_input, report)}
+	if !covered {
+		data := (^Retained_Checker_Data)(input.checker)
+		if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 ||
+		   u64(operand.exact) > u64(len(data.values)) {
+			return 0, retained_uncovered_node(argument_input, report)
+		}
+		exact := data.values[int(operand.exact) - 1].value
+		class, class_error := retained_value_class(data.artifact, operand.type)
+		if class_error == .Invalid_Kind || class_error == .Invalid_Type ||
+		   class_error == .None && (class != .Integer || exact.kind != .Integer) {
+			return 0, retained_uncovered_node(argument_input, report)
+		}
+		if class_error != .None {return 0, class_error}
+		text := exact.components[0].text
+		raw, number_error := const_to_integer(text, true, 64, input.description, input.scratch)
+		if number_error == .Overflow || number_error == .Invalid_Value {
+			return 0, retained_uncovered_node(argument_input, report)
+		}
+		if number_error != .None {return 0, number_error}
+		number := i64(raw)
+		if number <= -(1 << 28) || number >= (1 << 28) ||
+		   number > 0 && raw & (raw - 1) == 0 {
+			return 0, retained_uncovered_node(argument_input, report)
+		}
+		if input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
+		part, part_error := syntax.node(input.tree, argument)
+		if part_error != .None {return 0, .Invalid_Value}
+		prefix := "#align must be a power of 2, got "
+		if len(text) > max(int) - len(prefix) {return 0, .Too_Large}
+		message := make([]u8, len(prefix) + len(text), input.scratch)
+		if message == nil {return 0, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, prefix)
+		at += copy(message[at:], text)
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM073", severity = .Error, primary = part.span, message = string(message[:at]),
+		})
+		if record_error != .None {return 0, record_error}
+		return 0, .None
+	}
 	return value, .None
 }
 

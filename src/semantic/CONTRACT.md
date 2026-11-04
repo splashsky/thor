@@ -656,6 +656,9 @@ valid type. Missing diagnostic storage or an unproven non-nil variant remains un
 An empty or single-variant `#no_nil` union reports the minimum-variant
 diagnostic and recovers an unproven union. Missing diagnostic storage remains
 uncovered.
+Aggregate alignments that are proven one-limb integers but are not positive
+powers of two report the reference diagnostic and recover without an alignment
+override. The recovered aggregate is not a proven valid type.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
