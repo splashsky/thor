@@ -118,11 +118,22 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				result = 0
 				continue
 			}
-			if frame.kind == .Bit_Set_Type && frame.key == 0 && frame.value != 0 {
-				frame.key = result
-				current = frame.value
-				result = 0
-				continue
+			if frame.kind == .Bit_Set_Type && !frame.range && frame.key == 0 {
+				element_input := input
+				element_input.node = frame.bit_set_interval
+				recovery, invalid, element_error := retained_bit_set_invalid_element(element_input, frame.bit_set_interval, result, report)
+				if element_error != .None {return 0, element_error}
+				if invalid {
+					result = recovery
+					resize(&frames, len(frames) - 1)
+					continue
+				}
+				if frame.value != 0 {
+					frame.key = result
+					current = frame.value
+					result = 0
+					continue
+				}
 			}
 			error: Error
 			#partial switch frame.kind {
@@ -905,7 +916,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Bit_Set_Type, node = current, value = backing})
+			append(&frames, Retained_Type_Frame{kind = .Bit_Set_Type, node = current, value = backing, bit_set_interval = element})
 			current = element
 		case .Map_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)

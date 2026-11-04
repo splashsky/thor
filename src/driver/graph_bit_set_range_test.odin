@@ -14,6 +14,8 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 		{"package p\nA :: bit_set[-1..=3; u8]\n", "bit_set does not allow a negative lower bound (-1) when an underlying type is set", 23, 29, false},
 		{"package p\nA :: (bit_set[((-1)..=(3)); ([2]u8)])\n", "bit_set does not allow a negative lower bound (-1) when an underlying type is set", 24, 36, false},
 		{"package p\nA :: bit_set[-1..=3; bool]\n", "Expected an underlying integer or array of integers for the bit set, got bool", 31, 35, false},
+		{"package p\nA :: bit_set[int; Missing]\n", "Expected an enum type for a bit_set", 23, 26, false},
+		{"package p\nA :: bit_set[(^int); bool]\n", "Expected an enum type for a bit_set", 23, 29, false},
 		{"package p\nA :: bit_set[(0..<0)]\n", "", 0, 0, true},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)

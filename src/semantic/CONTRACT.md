@@ -1372,6 +1372,8 @@ reversed integer interval reports both exact bounds at the original interval
 span and does not check the backing type; a missing sink leaves it uncovered.
 An explicit proven integer or integer-array backing rejects a negative lower
 bound at the interval span, after validating that backing's type.
+Proven non-enum bit-set element types are rejected at the element span before
+checking an explicit backing; incomplete element types remain uncovered.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent

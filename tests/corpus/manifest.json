@@ -65469,6 +65469,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_bit_set_non_enum",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_non_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an enum type for a bit_set",
+      "diagnostic_position": {"offset": 26, "line": 2, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_bit_set_negative_backing",
       "category": "type_rejection",
       "path": "cases/m3_bit_set_negative_backing",

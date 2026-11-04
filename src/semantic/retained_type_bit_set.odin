@@ -6,6 +6,26 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
+retained_bit_set_invalid_element :: proc(input: Retained_Check_Input, element: syntax.Node_ID, type: Type_ID, report: ^Uncovered_Report) -> (Type_ID, bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	path: [65]Type_ID
+	if !retained_type_proven(data, type, &path, 0) {return 0, false, retained_uncovered_node(input, report)}
+	base, valid := retained_enum_underlying(data, type)
+	if !valid {return 0, false, retained_uncovered_node(input, report)}
+	if data.types[int(base) - 1].kind == .Enum {return 0, false, .None}
+	if input.diagnostics == nil {return 0, false, retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, element)
+	if node_error != .None {return 0, false, .Invalid_Value}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM067", severity = .Error, primary = node.span, message = "Expected an enum type for a bit_set",
+	})
+	if error != .None {return 0, false, error}
+	recovery, append_error := append_type(data, Type_Info{kind = .Bit_Set, retained_bit_set = true})
+	return recovery, true, append_error
+}
+
+@(private="package", require_results)
 retained_range_bit_set_negative :: proc(input: Retained_Check_Input, interval: syntax.Node_ID, lower: i64, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	if input.diagnostics == nil {return 0, retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, interval)
