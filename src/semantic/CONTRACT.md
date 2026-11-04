@@ -2609,6 +2609,9 @@ enum bit set and reports non-type and non-bit-set operands.
 dynamic-array, or SIMD types and selects the component type of represented
 complex and quaternion basics. Other proven types remain unchanged; unproved
 types and operand diagnostics fail closed.
+Mixed untyped string/numeric operands converted to one represented basic
+domain report the reference's conversion error at the argument, preserving
+its rendered spelling and exact value. Unproved conversion order fails closed.
 `sqrt` checks represented runtime scalar and SIMD floating operands with
 target-compatible byte order and preserves their defaulted type. Nonnegative
 scalar constants fold to the reference's double-precision square root while

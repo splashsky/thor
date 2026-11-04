@@ -356,6 +356,7 @@ retained_builtin_ordered_reports_converted_untyped_mismatch :: proc(t: ^testing.
 				testing.expect_value(t, messages[0].primary, expected)
 			}
 		}
+
 		retained_builtin_test_destroy(&f)
 	}
 }
@@ -454,6 +455,19 @@ retained_builtin_ordered_truncation_preserves_wrapper :: proc(t: ^testing.T) {
 		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
 		if testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, "'(y)' truncated to 'i32', got 6.0/5")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 4, 7})
+		}
+	}
+	untyped_string, _ := retained_untyped_basic(f.artifact, .String)
+	string_value, _ := retained_store_exact(data, 0, exact_string("hello"))
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	operand := Retained_Operand{mode = .Constant, type = untyped_string, exact = string_value, provenance = {6, {1, 4, 7}}}
+	node, _ := syntax.node(input.tree, input.node)
+	result, error = retained_builtin_ordered_invalid_conversion(input, Builtin_ID(Builtin_Kind.Min), &report, node, operand, integer)
+	if testing.expect_value(t, error, Error.None) {
+		testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Cannot convert '(y)' to 'i32' from 'untyped string', got \"hello\"")
 			testing.expect_value(t, messages[0].primary, source.Span{1, 4, 7})
 		}
 	}

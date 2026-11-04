@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_minmax_incompatible_untyped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_incompatible_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert 'bad' to 'i8' from 'untyped string'"
+    },
+    {
+      "id": "m3builtin_minmax_incompatible_untyped_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_minmax_incompatible_untyped_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert '(bad)' to 'i8' from 'untyped string'"
+    },
+    {
       "id": "m3builtin_sqrt_nan",
       "category": "constant_evaluation",
       "path": "cases/m3builtin_sqrt_nan",
