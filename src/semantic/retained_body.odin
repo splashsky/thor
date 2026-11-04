@@ -41,7 +41,8 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 			if value_error != .None {return .Invalid_Value}
 			if value != 0 {return retained_uncovered_node(input, report)}
 			returned = true
-		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement {
+		} else if node.kind != .Empty_Statement && node.kind != .Expression_Statement &&
+		          node.kind != .Switch_Statement {
 			nested := input
 			nested.node = current
 			return retained_uncovered_node(nested, report)

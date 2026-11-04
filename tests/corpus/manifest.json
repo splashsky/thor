@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_body_switch",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_switch_unused",
       "category": "checker_statements",
       "path": "cases/m3stmt_switch_unused",
