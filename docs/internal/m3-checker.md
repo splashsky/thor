@@ -1566,7 +1566,8 @@ source order; inactive locals do not. Conditional constants and other
 nonsequential bindings remain uncovered.
 Supported labels bind only around their target and maintain procedure-local
 uniqueness; labeled break and continue track the loops and switches they exit.
-Invalid targets, duplicate labels, and deferred labeled branches fail closed.
+Duplicate labels report at the later name. Invalid targets and deferred
+labeled branches fail closed.
 Literal-only `using` statements without file tags or vet/style options produce
 the reference's disabled-feature diagnostic; other operands and enabled
 `using` remain uncovered.

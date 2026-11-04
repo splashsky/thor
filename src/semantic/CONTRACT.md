@@ -4828,8 +4828,9 @@ invalid outside that call.
 
 A supported labeled statement binds its label in a scope enclosing only its
 attached target, so it shadows outer names there but not afterward. The live
-body records each label's symbol and target and refuses duplicate names within
-that procedure. Labeled branches resolve through the same checked lexical
+body records each label's symbol and target; repeated names in the same
+procedure receive the reference duplicate-label diagnostic at the later name.
+Labeled branches resolve through the same checked lexical
 lookup, require an enclosing associated target, and fail closed for absent,
 shadowed, invalid, deferred or unsupported targets. A labeled break records
 the target and each exited loop or switch; a labeled continue records only

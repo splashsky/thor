@@ -1,6 +1,16 @@
 {
   "cases": [
     {
+      "id": "m3stmt_duplicate_labels",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_duplicate_labels",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate label with the name 'outer'",
+      "diagnostic_position": {"offset": 70, "line": 6, "column": 3}
+    },
+    {
       "id": "m3stmt_labeled_flow",
       "category": "control_directives",
       "path": "cases/m3stmt_labeled_flow",

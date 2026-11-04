@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -39,7 +40,21 @@ retained_stmt_labeled :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	for prior in body.labels {
 		prior_name, prior_error := symbol_name(data.artifact, prior.symbol)
 		if prior_error != .None {return prior_error}
-		if prior_name == text {return retained_uncovered_node(input, report)}
+		if prior_name != text {continue}
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		prefix, suffix := "Duplicate label with the name '", "'"
+		if len(text) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+		message := make([]u8, len(prefix) + len(text) + len(suffix), input.scratch)
+		if message == nil {return .Allocation_Failed}
+		at := copy(message, prefix)
+		at += copy(message[at:], text)
+		at += copy(message[at:], suffix)
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = name_node.span, message = string(message[:at]),
+		})
+		delete(message, input.scratch)
+		if record_error != .None {return record_error}
+		break
 	}
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
