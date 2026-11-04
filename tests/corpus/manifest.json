@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3_retained_builtin_enum_blank",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_builtin_enum_blank",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_enum_blank_iota",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_enum_blank_iota",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_matrix_limit_row_major",
       "category": "type_rejection",
       "path": "cases/m3_retained_matrix_limit_row_major",

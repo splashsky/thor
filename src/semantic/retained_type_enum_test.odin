@@ -33,6 +33,59 @@ retained_enum_copies_name_before_releasing_scratch :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, symbol)
 }
 
+// Reference: m3_retained_builtin_enum_blank and m3_retained_enum_blank_iota.
+@(test)
+retained_enum_source_and_synthetic_blank_members :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	base, _ := retained_typed_basic(artifact, .U8)
+	description := target.windows_amd64()
+	data := (^Artifact_Data)(artifact)
+	for synthetic in ([?]bool{false, true}) {
+		scope, _ := artifact_scope(artifact, 0, .Block)
+		enum_type, enum_error := retained_enum_type(artifact, scope, base, description)
+		if !testing.expect_value(t, enum_error, Error.None) {return}
+		named, named_error := artifact_distinct(artifact, enum_type)
+		if !testing.expect_value(t, named_error, Error.None) {return}
+		_, first_error := retained_enum_add(artifact, enum_type, named, "A", exact_test_int("0"), false, {}, description, context.allocator)
+		testing.expect_value(t, first_error, Error.None)
+		blank: Symbol_ID
+		if synthetic {
+			blank, error = retained_enum_add_synthetic(artifact, enum_type, named, "_", exact_test_int("5"), {}, description, context.allocator)
+		} else {
+			blank, error = retained_enum_add(artifact, enum_type, named, "_", exact_test_int("5"), false, {}, description, context.allocator)
+		}
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, blank != 0, synthetic)
+		info := data.types[int(enum_type) - 1]
+		testing.expect_value(t, pool_text(data, data.constants[int(info.enum_last) - 1].text_off, data.constants[int(info.enum_last) - 1].text_len), "5")
+		_, last_error := retained_enum_add(artifact, enum_type, named, "B", exact_test_int("6"), true, {}, description, context.allocator)
+		testing.expect_value(t, last_error, Error.None)
+		testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+		info = data.types[int(enum_type) - 1]
+		testing.expect_value(t, info.enum_next_index, u32(3))
+		testing.expect_value(t, info.enum_max_index, u32(2))
+		count := 0
+		for row in data.enum_values {
+			if row.owner == enum_type {count += 1}
+		}
+		testing.expect_value(t, count, 3 if synthetic else 2)
+		_, lookup_error := retained_enum_member(artifact, enum_type, "_")
+		testing.expect_value(t, lookup_error, Error.Unresolved)
+		testing.expect_value(t, scope_member(data, scope, "_", false), Symbol_ID(0))
+		if synthetic {
+			symbol := data.symbols[int(blank) - 1]
+			testing.expect_value(t, pool_text(data, symbol.name_off, symbol.name_len), "_")
+			testing.expect_value(t, data.symbols[int(blank) - 1].scope, scope)
+			spelling := make([dynamic]u8, context.allocator)
+			defer delete(spelling)
+			testing.expect_value(t, retained_typeid_write(data, enum_type, &spelling, 0), Error.None)
+			testing.expect_value(t, string(spelling[:]), "enum u8 {A=0,_=5,B=6}")
+		}
+	}
+}
+
 @(test)
 retained_enum_identity_and_exact_members :: proc(t: ^testing.T) {
 	artifact, error := create_artifact(context.allocator)

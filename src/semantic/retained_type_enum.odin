@@ -68,6 +68,16 @@ retained_enum_underlying :: proc(data: ^Artifact_Data, id: Type_ID) -> (Type_ID,
 
 @(private="package", require_results)
 retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, name: string, value: Exact_Value, implicit: bool, span: source.Span, description: target.Description, scratch: mem.Allocator) -> (Symbol_ID, Error) {
+	return retained_enum_add_field(artifact, enum_type, value_type, name, value, implicit, span, description, scratch, !is_blank(name))
+}
+
+@(private="package", require_results)
+retained_enum_add_synthetic :: proc(artifact: Artifact, enum_type, value_type: Type_ID, name: string, value: Exact_Value, span: source.Span, description: target.Description, scratch: mem.Allocator) -> (Symbol_ID, Error) {
+	return retained_enum_add_field(artifact, enum_type, value_type, name, value, false, span, description, scratch, true)
+}
+
+@(private="package", require_results)
+retained_enum_add_field :: proc(artifact: Artifact, enum_type, value_type: Type_ID, name: string, value: Exact_Value, implicit: bool, span: source.Span, description: target.Description, scratch: mem.Allocator, member: bool) -> (Symbol_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if scratch.procedure == nil {return 0, .Invalid_Allocator}
@@ -96,14 +106,13 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 	converted, convert_error := exact_convert(value, destination, buffer[:], scratch)
 	if convert_error != .None {return 0, convert_error}
 	text := converted.components[0].text
-	blank := is_blank(name)
-	if !blank {
+	if member {
 		for symbol in data.symbols {
-			if symbol.scope == info.members && member_name(data, symbol) == name {return 0, .Invalid_Value}
+			if symbol.scope == info.members && pool_text(data, symbol.name_off, symbol.name_len) == name {return 0, .Invalid_Value}
 		}
 	}
 	new_min, new_max := info.enum_min == 0, info.enum_max == 0
-	if !blank && info.enum_min != 0 {
+	if member && info.enum_min != 0 {
 		minimum := data.constants[int(info.enum_min) - 1]
 		order, compare_error := const_cmp(text, pool_text(data, minimum.text_off, minimum.text_len), scratch)
 		if compare_error != .None {return 0, compare_error}
@@ -114,7 +123,7 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 		new_max = order > 0
 	}
 	name_copy: []u8
-	if !blank {
+	if member {
 		name_copy = make([]u8, len(name), scratch)
 		if name_copy == nil {return 0, .Allocation_Failed}
 		copy(name_copy, name)
@@ -124,12 +133,12 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 	pool_extra := len(text) + len(name_copy)
 	if u64(len(data.pool)) + u64(pool_extra) > u64(max(u32)) ||
 	   u64(len(data.constants)) >= u64(max(u32)) ||
-	   !blank && (u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.enum_values)) >= u64(max(u32))) {
+	   member && (u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.enum_values)) >= u64(max(u32))) {
 		return 0, .Too_Large
 	}
 	if reserve(&data.pool, len(data.pool) + pool_extra) != nil ||
 	   reserve(&data.constants, len(data.constants) + 1) != nil ||
-	   !blank && (reserve(&data.symbols, len(data.symbols) + 1) != nil ||
+	   member && (reserve(&data.symbols, len(data.symbols) + 1) != nil ||
 	              reserve(&data.enum_values, len(data.enum_values) + 1) != nil) {
 		return 0, .Allocation_Failed
 	}
@@ -138,7 +147,7 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 	append(&data.constants, Constant{type = constant_type, kind = .Integer, text_off = text_offset, text_len = u32(len(text))})
 	constant := Constant_ID(len(data.constants))
 	symbol := Symbol_ID(0)
-	if !blank {
+	if member {
 		name_offset := u32(len(data.pool))
 		append(&data.pool, string(name_copy))
 		append(&data.symbols, Symbol{name_off = name_offset, name_len = u32(len(name_copy)), scope = info.members, kind = .Constant, type = constant_type, span = span})
@@ -146,8 +155,8 @@ retained_enum_add :: proc(artifact: Artifact, enum_type, value_type: Type_ID, na
 		append(&data.enum_values, Enum_Value{enum_type, symbol, constant})
 	}
 	entry := &data.types[int(enum_type) - 1]
-	if !blank && new_min {entry.enum_min, entry.enum_min_index = constant, info.enum_next_index}
-	if !blank && new_max {entry.enum_max, entry.enum_max_index = constant, info.enum_next_index}
+	if member && new_min {entry.enum_min, entry.enum_min_index = constant, info.enum_next_index}
+	if member && new_max {entry.enum_max, entry.enum_max_index = constant, info.enum_next_index}
 	entry.enum_last = constant
 	entry.enum_next_index += 1
 	return symbol, .None
@@ -187,7 +196,7 @@ retained_enum_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Typ
 		}
 		ls, rs := data.symbols[int(left.symbol) - 1], data.symbols[int(right.symbol) - 1]
 		lc, rc := data.constants[int(left.value) - 1], data.constants[int(right.value) - 1]
-		if member_name(data, ls) != member_name(data, rs) ||
+		if pool_text(data, ls.name_off, ls.name_len) != pool_text(data, rs.name_off, rs.name_len) ||
 		   pool_text(data, lc.text_off, lc.text_len) != pool_text(data, rc.text_off, rc.text_len) {
 			return false
 		}

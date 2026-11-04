@@ -172,7 +172,7 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 				if error := retained_typeid_append(buffer, ","); error != .None {return error}
 			}
 			first = false
-			if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
+			if error := retained_typeid_append(buffer, pool_text(data, symbol.name_off, symbol.name_len)); error != .None {return error}
 			if error := retained_typeid_append(buffer, "="); error != .None {return error}
 			if error := retained_typeid_append(buffer, pool_text(data, value.text_off, value.text_len)); error != .None {return error}
 		}

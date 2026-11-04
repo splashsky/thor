@@ -604,6 +604,10 @@ element-count-limit diagnostic. These errors recover the matrix with the
 written dimensions and a proven valid element; that matrix is not a proven
 valid type. Missing diagnostic storage, unrenderable dimensions, counts not
 proven valid by the array-count check and invalid elements remain uncovered.
+Source enum blanks advance the exact next value and ordinal but are not scope
+members. Internally constructed enum fields can explicitly retain their names,
+including `_`, as members; this distinction comes from the declaration data,
+not the spelling of a source field. Blank selector names remain unresolved.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
