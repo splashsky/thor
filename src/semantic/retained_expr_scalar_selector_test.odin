@@ -30,83 +30,7 @@ retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 			{kind = .EOF, span = {1, 5, 5}, origin = 3},
 		}
 
-		// Reference: m3expr_scalar_selector and m3expr_simd_selector.
-		@(test)
-		retained_scalar_and_simd_selector_accept_wrapped_base :: proc(t: ^testing.T) {
-			artifact, artifact_error := create_artifact(context.allocator)
-			if !testing.expect_value(t, artifact_error, Error.None) {return}
-			defer destroy_artifact(&artifact)
-			checker, checker_error := create_retained_checker(artifact, context.allocator)
-			if !testing.expect_value(t, checker_error, Error.None) {return}
-			defer destroy_retained_checker(&checker)
-			universe, _ := artifact_scope(artifact, 0, .Universe)
-			scope, _ := artifact_scope(artifact, universe, .Package)
-			description := target.windows_amd64()
-			if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
-			integer, _ := retained_typed_basic(artifact, .Int)
-			element, _ := retained_typed_basic(artifact, .F32)
-			vector, _ := retained_simd_type(artifact, element, 4)
-			data := (^Retained_Checker_Data)(checker)
-			for binding in ([?]struct {name: string, type: Type_ID}{{"v", integer}, {"w", vector}}) {
-				_, add_error := retained_universe_add(data, binding.name, .Variable, {mode = .Variable, type = binding.type})
-				if !testing.expect_value(t, add_error, Error.None) {return}
-			}
-			for simd in ([2]bool{false, true}) {
-				for wrapped in ([2]bool{false, true}) {
-					text := "( w ).foo" if simd else "( v ).foo"
-					if !wrapped {text = "w.foo" if simd else "v.foo"}
-					snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
-					if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
-					bare_tokens := [?]syntax.Token{
-						{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}},
-						{kind = .Identifier, span = {1, 2, 5}}, {kind = .EOF, span = {1, 5, 5}},
-					}
-					bare_nodes := [?]syntax.Node{
-						{kind = .File, span = {1, 0, 5}, tokens = {0, 4}},
-						{kind = .Selector_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 3}},
-						{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-						{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
-						{kind = .Name, parent = 2, span = {1, 2, 5}, tokens = {2, 3}},
-					}
-					wrapped_tokens := [?]syntax.Token{
-						{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 2, 3}},
-						{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Dot, span = {1, 5, 6}},
-						{kind = .Identifier, span = {1, 6, 9}}, {kind = .EOF, span = {1, 9, 9}},
-					}
-					wrapped_nodes := [?]syntax.Node{
-						{kind = .File, span = {1, 0, 9}, tokens = {0, 6}},
-						{kind = .Selector_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 5}},
-						{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 5}, tokens = {0, 3}},
-						{kind = .Identifier_Expression, parent = 3, span = {1, 2, 3}, tokens = {1, 2}},
-						{kind = .Operator, parent = 2, span = {1, 5, 6}, tokens = {3, 4}},
-						{kind = .Name, parent = 2, span = {1, 6, 9}, tokens = {4, 5}},
-					}
-					tokens := wrapped_tokens[:] if wrapped else bare_tokens[:]
-					nodes := wrapped_nodes[:] if wrapped else bare_nodes[:]
-					tree, tree_error := syntax.create_tree(snapshot, tokens, nodes, context.allocator)
-					if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-					messages: [1]diagnostic.Message
-					message_text: [128]u8
-					sink := Retained_Diagnostic_Sink{messages = messages[:], text = message_text[:]}
-					input := Retained_Check_Input{
-						checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-						description = description, scratch = context.allocator, diagnostics = &sink,
-					}
-					report: Uncovered_Report
-					value, error := check_retained_expression(input, &report)
-					testing.expect_value(t, error, Error.None)
-					testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
-					if testing.expect_value(t, sink.message_count, 1) {
-						expected := "'(v)' of type 'int' has no field 'foo'" if wrapped else "'v' of type 'int' has no field 'foo'"
-						if simd {expected = "Extracting elements from a #simd array using .foo syntax is disallowed, prefer `swizzle`"}
-						testing.expect_value(t, messages[0].message, expected)
-						testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5} if wrapped else source.Span{1, 0, 1})
-					}
-					syntax.destroy_tree(&tree)
-					source.destroy_snapshot(&snapshot)
-				}
-			}
-		}
+
 		nodes := [5]syntax.Node{
 			{kind = .File, span = {1, 0, 5}, tokens = {0, 4}},
 			{kind = .Selector_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 3}},
@@ -160,5 +84,83 @@ retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 		destroy_artifact(&artifact)
 		syntax.destroy_tree(&tree)
 		source.destroy_snapshot(&snapshot)
+	}
+}
+
+// Reference: m3expr_scalar_selector and m3expr_simd_selector.
+@(test)
+retained_scalar_and_simd_selector_accept_wrapped_base :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	scope, _ := artifact_scope(artifact, universe, .Package)
+	description := target.windows_amd64()
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+	integer, _ := retained_typed_basic(artifact, .Int)
+	element, _ := retained_typed_basic(artifact, .F32)
+	vector, _ := retained_simd_type(artifact, element, 4)
+	data := (^Retained_Checker_Data)(checker)
+	for binding in ([?]struct {name: string, type: Type_ID}{{"v", integer}, {"w", vector}}) {
+		_, add_error := retained_universe_add(data, binding.name, .Variable, {mode = .Variable, type = binding.type})
+		if !testing.expect_value(t, add_error, Error.None) {return}
+	}
+	for simd in ([2]bool{false, true}) {
+		for wrapped in ([2]bool{false, true}) {
+			text := "( w ).foo" if simd else "( v ).foo"
+			if !wrapped {text = "w.foo" if simd else "v.foo"}
+			snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+			bare_tokens := [?]syntax.Token{
+				{kind = .Identifier, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}},
+				{kind = .Identifier, span = {1, 2, 5}}, {kind = .EOF, span = {1, 5, 5}},
+			}
+			bare_nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 5}, tokens = {0, 4}},
+				{kind = .Selector_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 3}},
+				{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+				{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+				{kind = .Name, parent = 2, span = {1, 2, 5}, tokens = {2, 3}},
+			}
+			wrapped_tokens := [?]syntax.Token{
+				{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 2, 3}},
+				{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Dot, span = {1, 5, 6}},
+				{kind = .Identifier, span = {1, 6, 9}}, {kind = .EOF, span = {1, 9, 9}},
+			}
+			wrapped_nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 9}, tokens = {0, 6}},
+				{kind = .Selector_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 5}},
+				{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 5}, tokens = {0, 3}},
+				{kind = .Identifier_Expression, parent = 3, span = {1, 2, 3}, tokens = {1, 2}},
+				{kind = .Operator, parent = 2, span = {1, 5, 6}, tokens = {3, 4}},
+				{kind = .Name, parent = 2, span = {1, 6, 9}, tokens = {4, 5}},
+			}
+			tokens := wrapped_tokens[:] if wrapped else bare_tokens[:]
+			nodes := wrapped_nodes[:] if wrapped else bare_nodes[:]
+			tree, tree_error := syntax.create_tree(snapshot, tokens, nodes, context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			messages: [1]diagnostic.Message
+			message_text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = message_text[:]}
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+				description = description, scratch = context.allocator, diagnostics = &sink,
+			}
+			report: Uncovered_Report
+			value, error := check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				expected := "'(v)' of type 'int' has no field 'foo'" if wrapped else "'v' of type 'int' has no field 'foo'"
+				if simd {expected = "Extracting elements from a #simd array using .foo syntax is disallowed, prefer `swizzle`"}
+				testing.expect_value(t, messages[0].message, expected)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5} if wrapped else source.Span{1, 0, 1})
+			}
+			syntax.destroy_tree(&tree)
+			source.destroy_snapshot(&snapshot)
+		}
 	}
 }
