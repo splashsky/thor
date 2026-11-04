@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_sqrt_runtime",
+      "category": "call_checking",
+      "path": "cases/m3builtin_sqrt_runtime",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_sqrt_runtime_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_sqrt_runtime_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_simd_reduce_minmax",
       "category": "call_checking",
       "path": "cases/m3builtin_simd_reduce_minmax",

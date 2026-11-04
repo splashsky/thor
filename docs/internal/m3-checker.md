@@ -1083,6 +1083,14 @@ deferred link paths.
 
 ## Builtin checkpoint
 
+Runtime `sqrt` now preserves represented scalar and SIMD float types, including
+distinct elements, when their byte order matches the explicit target. Scalar
+constant folding and unproved or invalid operands remain uncovered. Both
+reference cases passed (`artifacts\corpus\20261104T130940Z-85d6e96a`); focused
+tests and `python tools\check.py` passed. A distinct production candidate passed
+0/2 (`artifacts\corpus\20261104T130954Z-1966fa36`). The appended ID needs its
+intrinsics-scope binding.
+
 `simd_reduce_min` and `simd_reduce_max` preserve represented integer and float
 element identities. Both reference cases passed
 (`artifacts\corpus\20261104T130302Z-0e14385c`); focused tests and
@@ -1117,6 +1125,13 @@ reachability or coverage measure. Names and counts are retained in
 families include `type_is_comparable` 0/14/14, `type_is_float` 0/13/14,
 `type_is_numeric` 0/13/15, `simd_indices` 6/8/8, `simd_select` 6/7/7,
 `simd_reduce_min` 6/7/7, and `sqrt` 6/11/11.
+Subtracting names present in the current dispatch leaves 33/164/194 syntactic
+selectors across 15/114/116 names, respectively. These still include non-call
+members such as `Fast_Math_Flag`, so they are not uncovered builtin-call
+counts. The largest remaining names include `simd_indices` 6/8/8,
+`simd_select` 6/7/7, `type_map_info` 3/4/4, `type_map_cell_info` 3/3/3,
+`read_cycle_counter` 1/6/6, and `atomic_sub` 0/1/11. Dispatch presence does
+not prove support for any particular operand.
 
 Runtime reflection of a dynamic `typeid` can now resolve a collected
 `__type_info_of` helper declaration through the checked runtime scope before

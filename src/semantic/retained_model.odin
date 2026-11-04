@@ -125,6 +125,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Is_Enum,
 	Intrinsic_SIMD_Reduce_Min,
 	Intrinsic_SIMD_Reduce_Max,
+	Intrinsic_Sqrt,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
