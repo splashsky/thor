@@ -105,6 +105,32 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 					for example in 0..<3 {
 						f: Retained_Builtin_Test
 						if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
+						if example == 1 {
+							syntax.destroy_tree(&f.tree)
+							source.destroy_snapshot(&f.snapshot)
+							snapshot, snapshot_error := source.create_snapshot(1, "input", "L(x,(y))", context.allocator)
+							if !testing.expect_value(t, snapshot_error, source.Error.None) {retained_builtin_test_destroy(&f); return}
+							f.snapshot = snapshot
+							tokens := [9]syntax.Token{
+								{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+								{kind = .Identifier, span = {1, 2, 3}, origin = 2}, {kind = .Comma, span = {1, 3, 4}, origin = 3},
+								{kind = .Open_Paren, span = {1, 4, 5}, origin = 4}, {kind = .Identifier, span = {1, 5, 6}, origin = 5},
+								{kind = .Close_Paren, span = {1, 6, 7}, origin = 6}, {kind = .Close_Paren, span = {1, 7, 8}, origin = 7},
+								{kind = .EOF, span = {1, 8, 8}, origin = 8},
+							}
+							nodes := [7]syntax.Node{
+								{kind = .File, span = {1, 0, 8}, tokens = {0, 9}},
+								{kind = .Call_Expression, parent = 1, span = {1, 0, 8}, tokens = {0, 8}},
+								{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+								{kind = .Argument_List, parent = 2, span = {1, 1, 8}, tokens = {1, 8}},
+								{kind = .Identifier_Expression, parent = 4, span = {1, 2, 3}, tokens = {2, 3}},
+								{kind = .Parenthesized_Expression, parent = 4, span = {1, 4, 7}, tokens = {4, 7}},
+								{kind = .Identifier_Expression, parent = 6, span = {1, 5, 6}, tokens = {5, 6}},
+							}
+							tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+							if !testing.expect_value(t, tree_error, syntax.Error.None) {retained_builtin_test_destroy(&f); return}
+							f.tree = tree
+						}
 						data := (^Retained_Checker_Data)(f.checker)
 						members, _ := artifact_scope(f.artifact, 0, .Block)
 						struct_type, _ := retained_struct_type(f.artifact, members)
@@ -133,7 +159,9 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 							if testing.expect_value(t, sink.message_count, 1) {
 								testing.expect_value(t, messages[0].message, "Expected a constant (non-empty) string for field argument")
 								testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
-								testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+								expected := source.Span{1, 4, 5}
+								if example == 1 {expected = {1, 5, 6}}
+								testing.expect_value(t, messages[0].primary, expected)
 							}
 						}
 						retained_builtin_test_destroy(&f)
