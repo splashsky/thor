@@ -2653,8 +2653,10 @@ element unless its type matches the declared element type.
 C-vararg calls without defaults use the same checked matching and missing-parameter
 diagnostics for positional fixed arguments, and check positional variadic
 elements, including expanded tuple elements, against their declared element
-type. After the positional-after-named ordering check, C-vararg named and
-spread bindings fail closed.
+type. A C-vararg spread whose argument is a checked matching slice and whose
+other required arguments are valid reports the reference spread error at the
+marker. The callee's resolved symbol supplies the diagnostic name. Other
+spread errors and C-vararg named bindings fail closed.
 Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.
 On successful checking of a resolved callee with no new error diagnostics, a

@@ -63612,6 +63612,28 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_c_vararg_spread",
+      "category": "call_checking",
+      "path": "cases/m3expr_c_vararg_spread",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot use '..' in call to a '#c_vararg' variadic procedure: 'f'",
+      "diagnostic_position": {"offset": 87, "line": 3, "column": 33},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_c_vararg_spread_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3expr_c_vararg_spread_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot use '..' in call to a '#c_vararg' variadic procedure: 'f'",
+      "diagnostic_position": {"offset": 87, "line": 3, "column": 33},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_or_else_deferred_call",
       "category": "expression_rejection",
       "path": "cases/m3expr_or_else_deferred_call",

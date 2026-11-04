@@ -24,6 +24,7 @@ retained_variadic_named_conflict :: proc(input: Retained_Check_Input, name: stri
 retained_variadic_call :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
 	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node, c_vararg: bool,
+	callee: Symbol_ID,
 ) -> (Retained_Operand, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
@@ -51,6 +52,7 @@ retained_variadic_call :: proc(
 	at = 0
 	variadic_used := false
 	variadic_conflict := false
+	spread_span: source.Span
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
@@ -58,7 +60,7 @@ retained_variadic_call :: proc(
 		if next_error != .None {return {}, .Invalid_Value}
 		named := arg_node.kind == .Named_Argument
 		spread := arg_node.kind == .Spread_Argument
-		if c_vararg && (named || spread) {return retained_expr_uncovered(input, report)}
+		if c_vararg && named {return retained_expr_uncovered(input, report)}
 		value_id, slot := current, at
 		name := ""
 		if named {
@@ -88,6 +90,14 @@ retained_variadic_call :: proc(
 			value, spread_error := retained_spread_call_argument(input, current)
 			if spread_error != .None {return {}, spread_error}
 			value_id = value
+			if c_vararg {
+				marker, marker_error := syntax.first_child(input.tree, current)
+				if marker_error != .None || marker == 0 {return {}, .Invalid_Value}
+				marker_node, marker_node_error := syntax.node(input.tree, marker)
+				if marker_node_error != .None {return {}, .Invalid_Value}
+				spread_span = marker_node.span
+				spread_span.end = spread_span.start
+			}
 		} else if !retained_is_expression(arg_node.kind) {
 			return retained_expr_uncovered(input, report)
 		}
@@ -176,6 +186,26 @@ retained_variadic_call :: proc(
 			if missing == 0 {missing = parameter.symbol}
 			missing_count += 1
 		}
+	}
+	if spread_span.file != 0 {
+		if missing_count != 0 || len(binding_errors) != 0 || variadic_conflict ||
+		   input.diagnostics == nil || callee == 0 {return retained_expr_uncovered(input, report)}
+		name, name_error := symbol_name(checker.artifact, callee)
+		if name_error != .None {return {}, name_error}
+		if len(name) == 0 {return retained_expr_uncovered(input, report)}
+		prefix := "Cannot use '..' in call to a '#c_vararg' variadic procedure: '"
+		suffix := "'"
+		if len(name) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+		message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		write_at := copy(message, prefix)
+		write_at += copy(message[write_at:], name)
+		write_at += copy(message[write_at:], suffix)
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = spread_span, message = string(message[:write_at]),
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if missing_count > 0 || len(binding_errors) > 0 || variadic_conflict {
 		if input.diagnostics == nil || len(binding_errors) > 0 && missing_count > 1 ||
