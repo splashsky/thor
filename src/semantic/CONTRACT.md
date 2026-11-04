@@ -3152,8 +3152,11 @@ expression order before their corresponding assignments. Plain identifier
 targets can receive scalar expressions when they resolve to registered mutable
 lexical operands, vet/style options and file tags are absent, and they are not
 inside a defer; each destination type is its right-hand expression's hint.
-Other targets, compound assignments, other multiple-operand forms, optional
-values, deferred variable assignments, and unsupported calls remain uncovered. Scalar blank
+Compound arithmetic and bitwise assignment accepts registered mutable integer
+locals with a same-type registered mutable local as right operand; shifts,
+constants, conversions, and other operators remain uncovered. Other targets,
+other multiple-operand forms, optional values, deferred variable assignments,
+and unsupported calls remain uncovered. Scalar blank
 assignments and initialized local declarations accept single-valued literal,
 identifier, unary and binary expressions, including parentheses around them.
 

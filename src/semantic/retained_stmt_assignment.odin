@@ -36,7 +36,23 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return .Invalid_Value}
 	operator, token_error := syntax.token(input.tree, operator_node.tokens.start)
 	if token_error != .None {return .Invalid_Value}
-	if operator.kind != .Assign {return retained_uncovered_node(input, report)}
+	compound := operator.kind != .Assign
+	compound_op: Exact_Binary
+	if compound {
+		#partial switch operator.kind {
+		case .Add_Assign: compound_op = .Add
+		case .Subtract_Assign: compound_op = .Sub
+		case .Multiply_Assign: compound_op = .Mul
+		case .Divide_Assign: compound_op = .Div
+		case .Remainder_Assign: compound_op = .Rem
+		case .Modulo_Assign: compound_op = .Modulo
+		case .And_Assign: compound_op = .And
+		case .Or_Assign: compound_op = .Or
+		case .Xor_Assign: compound_op = .Xor
+		case .And_Not_Assign: compound_op = .And_Not
+		case: return retained_uncovered_node(input, report)
+		}
+	}
 	right, right_error := syntax.next_sibling(input.tree, operator_id)
 	if right_error != .None || right == 0 {return .Invalid_Value}
 	right_node, right_node_error := syntax.node(input.tree, right)
@@ -47,6 +63,13 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
+	if compound {
+		if target_count != 1 || variable_target == 0 || next != 0 {return retained_uncovered_node(input, report)}
+		node, node_error := syntax.node(input.tree, expression)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
+		return retained_stmt_compound_integer(input, report, variable_target, expression, compound_op)
+	}
 	if next != 0 {
 		first_target, first_error := syntax.first_child(input.tree, left)
 		if first_error != .None || first_target == 0 {return .Invalid_Value}
@@ -83,6 +106,37 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, destination, context_name, false, report)
 	return assignment_error
+}
+
+@(private="package")
+retained_stmt_compound_integer :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target, expression: syntax.Node_ID, op: Exact_Binary) -> Error {
+	destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+	if target_error != .None {return target_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	basic, basic_error := retained_underlying_basic(data.artifact, destination)
+	if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+	if basic_error != .None {return basic_error}
+	if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(input, report)}
+	class, class_error := retained_value_class(data.artifact, destination)
+	if class_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+	if class_error != .None {return class_error}
+	if class != .Integer {return retained_uncovered_node(input, report)}
+	nested := input
+	nested.node, nested.expected_type = expression, 0
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode != .Variable || operand.symbol == 0 {return retained_uncovered_node(nested, report)}
+	registered, registered_error := retained_lexical_operand(input.checker, input.scope, operand.symbol)
+	if registered_error == .Unresolved {return retained_uncovered_node(nested, report)}
+	if registered_error != .None {return registered_error}
+	if registered.mode != .Variable || registered.type != operand.type {return retained_uncovered_node(nested, report)}
+	equal, equal_error := types_equal(data.artifact, destination, operand.type)
+	if equal_error != .None {return equal_error}
+	if !equal {return retained_uncovered_node(nested, report)}
+	allowed, allowed_error := retained_binary_allowed(data.artifact, destination, op)
+	if allowed_error != .None {return allowed_error}
+	if !allowed {return retained_uncovered_node(input, report)}
+	return .None
 }
 
 @(private="package")
