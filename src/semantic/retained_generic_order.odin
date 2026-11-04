@@ -4,6 +4,7 @@ package semantic
 Retained_Generic_Rank :: struct {
 	member: Retained_Operand,
 	score:  i64,
+	signature: string,
 }
 
 @(private="package")

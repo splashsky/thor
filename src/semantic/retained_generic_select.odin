@@ -1,6 +1,7 @@
 package semantic
 
 import "../syntax"
+import "core:mem"
 
 @(private="package", require_results)
 retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, args: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
@@ -15,6 +16,10 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 	ranks, allocation_error := make([dynamic]Retained_Generic_Rank, 0, 0, input.scratch)
 	if allocation_error != nil {return {}, .Allocation_Failed}
 	defer delete(ranks)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
 	count := 0
 	for entry, index in artifact.group_members {
 		if entry.group != callee.symbol {continue}
@@ -25,10 +30,11 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		member, member_error := retained_resolved_entity(input.checker, entry.member)
 		matched := false
 		score: i64
+		signature := ""
 		trial_error: Error
 		if member_error == .Unresolved {
 			member = {mode = .Value, symbol = entry.member}
-			matched, score, trial_error = retained_generic_group_trial_template(input, entry.member, callee_id, args)
+			matched, score, trial_error = retained_generic_group_trial_template(input, entry.member, callee_id, args, &signature, scratch)
 		} else {
 			if member_error != .None {return {}, member_error}
 			if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
@@ -37,7 +43,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		if trial_error != .None {return {}, trial_error}
 		if !matched {continue}
 		if len(ranks) == max(int) {return {}, .Too_Large}
-		if append(&ranks, {member, score}) != 1 {return {}, .Allocation_Failed}
+		if append(&ranks, {member, score, signature}) != 1 {return {}, .Allocation_Failed}
 	}
 	if count > 1 && len(ranks) == 0 {
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
@@ -49,12 +55,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		tied_count += 1
 	}
 	if tied_count > 1 {
-		for rank in ranks[:tied_count] {if rank.member.type == 0 {return {}, .Uncovered_Construct}}
-		tied_members := make([]Retained_Operand, tied_count, input.scratch)
-		if tied_members == nil {return {}, .Allocation_Failed}
-		defer delete(tied_members, input.scratch)
-		for i in 0..<tied_count {tied_members[i] = ranks[i].member}
-		return retained_generic_group_ambiguous(input, tied_members, callee_id, first, report)
+		return retained_generic_group_ambiguous(input, ranks[:tied_count], callee_id, first, report)
 	}
 	return ranks[0].member, .None
 }

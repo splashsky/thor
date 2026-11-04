@@ -5596,7 +5596,8 @@ scored in an isolated checker and artifact; an unconstrained template receives
 the reference's score adjustment of -2. Only the winner is prepared in the
 caller and checked through ordinary call and instance-body handling. When all
 members provably fail, the no-match listing renders each original template
-signature in declaration order. Generic ties remain uncovered.
+signature in declaration order. Equal best ranks list instantiated signatures
+in the reference's candidate order; trial-owned type handles do not escape.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.

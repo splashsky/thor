@@ -1,9 +1,10 @@
 package semantic
 
 import "../syntax"
+import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner: Symbol_ID, callee_id, args_id: syntax.Node_ID) -> (bool, i64, Error) {
+retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner: Symbol_ID, callee_id, args_id: syntax.Node_ID, signature: ^string, scratch: mem.Allocator) -> (bool, i64, Error) {
 	first, first_error := syntax.first_child(input.tree, args_id)
 	if first_error != .None {return false, 0, .Invalid_Value}
 	count := 0
@@ -38,6 +39,9 @@ retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner
 	if !generic || callee.type == 0 {return false, 0, .Uncovered_Construct}
 	matched, score, trial_error := retained_generic_group_trial(trial, callee.type, first)
 	if trial_error != .None || !matched {return matched, score, trial_error}
+	text, text_error := retained_generic_group_instance_text(trial, callee.type, scratch)
+	if text_error != .None {return false, 0, text_error}
+	signature^ = text
 	if score < min(i64) + 2 {return false, 0, .Too_Large}
 	return true, score - 2, .None
 }

@@ -2047,10 +2047,12 @@ caller. The reference passed `m3generics_group_poly_mixed`
 (`artifacts\corpus\20261104T140822Z-3d778a5b`); the distinct production
 candidate failed (`artifacts\corpus\20261104T140905Z-e357a0ab`). Proven
 no-match listings render generic template signatures in declaration order;
-generic ties remain uncovered. Reference case `m3generics_group_poly_no_match`
+ambiguities list tied instantiated signatures in ranking order. Reference case `m3generics_group_poly_no_match`
 passed (`artifacts\corpus\20261104T141743Z-4865cc47`); the distinct production
 comparison failed (`artifacts\corpus\20261104T142008Z-ce7f1246`). A public
 retained-input test checks the complete listing and its order.
+The ambiguity reference case passed (`artifacts\corpus\20261104T142414Z-48a5232d`);
+the distinct production comparison failed (`artifacts\corpus\20261104T142543Z-702e31ff`).
 
 A final `..T` parameter can receive zero or multiple positional arguments when
 an earlier parameter already deduced `T`. Normal call checking validates the

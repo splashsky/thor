@@ -5,7 +5,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Generic_Rank, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
 	if len(selected) < 2 {return {}, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, callee_id)
@@ -21,8 +21,8 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: 
 	if spelling_error != .None {return {}, .Uncovered_Construct}
 	members := make([]Call_Group_Member, len(selected), scratch)
 	if members == nil {return {}, .Allocation_Failed}
-	for member, index in selected {
-		candidate, candidate_error := retained_generic_candidate(input, member, scratch, report)
+	for rank, index in selected {
+		candidate, candidate_error := retained_generic_candidate(input, rank.member, scratch, report, rank.signature)
 		if candidate_error != .None {return {}, candidate_error}
 		members[index] = candidate
 	}

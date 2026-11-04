@@ -4,6 +4,7 @@ import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
+import "core:mem"
 import "core:testing"
 
 // Reference: m3generics_group_poly_mixed.
@@ -101,6 +102,15 @@ retained_generic_group_ranks_concrete_and_template :: proc(t: ^testing.T) {
 	testing.expect_value(t, print_error, Error.None)
 	testing.expect_value(t, printed, "proc(x: $T) -> T")
 	delete(printed, context.allocator)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	trial_text := ""
+	matched, _, trial_error := retained_generic_group_trial_template(input, generic, 31, 32, &trial_text, mem.dynamic_arena_allocator(&arena))
+	testing.expect_value(t, trial_error, Error.None)
+	testing.expect(t, matched)
+	testing.expect_value(t, trial_text, "proc(bool) -> bool")
+	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
 	declared, _ := artifact_symbol(artifact, "h", pkg, .Constant, 0, false, {})
 	definition := input
 	definition.retention_owner = declared

@@ -5,10 +5,22 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3generics_group_poly_no_match.
+// Reference: m3generics_group_poly_no_match and m3generics_group_poly_ambiguous.
 @(test)
 retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
-	text := "package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n"
+	for example in ([?]struct {text, message: string, notes: [6]string, count: int}{
+		{
+			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
+			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6,
+		},
+		{
+			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(3, 3)}\n",
+			"Ambiguous procedure group call 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • untyped integer", "\t • untyped integer", "\ta :: proc(int, int) -> bool at main.odin(2:1)", "\tb :: proc(int, int) -> int at main.odin(3:1)", ""}, 5,
+		},
+	}) {
+	text := example.text
 	bundle := check_text("main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -61,8 +73,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	_, error := semantic.check_retained_expression(input, &report)
 	testing.expectf(t, error == .None, "call: %v %v", error, report.first_kind)
 	if testing.expect_value(t, sink.message_count, 1) {
-		testing.expect_value(t, messages[0].message, "No procedures or ambiguous call for procedure group 'g' that match with the given arguments")
-		testing.expect_value(t, messages[0].notes[4], "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)")
-		testing.expect_value(t, messages[0].notes[5], "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)")
+		testing.expect_value(t, messages[0].message, example.message)
+		if testing.expect_value(t, len(messages[0].notes), example.count) {
+			for i in 0..<example.count {testing.expect_value(t, messages[0].notes[i], example.notes[i])}
+		}
+	}
 	}
 }

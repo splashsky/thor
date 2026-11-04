@@ -66341,6 +66341,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_group_poly_ambiguous",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_poly_ambiguous",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'g'",
+      "diagnostic_position": {"offset": 141, "line": 6, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_poly_no_match",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_poly_no_match",
