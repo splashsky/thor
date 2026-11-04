@@ -154,7 +154,8 @@ then destroys its cache; it forwards the source-file and collection path
 semantics documented for `Retained_Check_Input.file_reader`.
 Its optional binary output
 contains the program result, rendered source/graph errors or an explicit
-tool-failure status; it never converts any of these into a successful
+tool-failure status; an invalid selected target-feature list produces a
+distinct uncovered-configuration status. It never converts any of these into a successful
 compilation or invokes a compiler. A source or graph error stops checking,
 and source and graph findings collected so far are sorted, merged
 and rendered in the requested text or JSON format. This is the candidate's
@@ -203,6 +204,9 @@ Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target
 requests remain uncovered. The harness also transports
+an authenticated build-mode target-feature list as a lowercase override on
+the explicit target description; unknown target features stay uncovered, and
+check-mode feature flags are not forwarded. It also transports
 conservatively validated definition, custom-attribute and vet-package names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values
 are preserved verbatim after command-line outer-quote handling. The

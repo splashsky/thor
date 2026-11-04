@@ -2051,7 +2051,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -2066,12 +2066,27 @@ when #config(THOR_M3_COVERAGE, false) {
 		style_size, style_error := environment.read("THOR_M3_ERROR_POS_STYLE", style_storage[:])
 		panic_size, panic_error := environment.read("THOR_M3_PANIC_POLICY", panic_storage[:])
 		intrinsic_size, intrinsic_error := environment.read("THOR_M3_INTRINSICS_PROFILE", intrinsic_storage[:])
+		feature_size, feature_error := environment.read("THOR_M3_TARGET_FEATURES", feature_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
 		config := Build_Config{string(os_storage[:os_size]), string(arch_storage[:arch_size])}
 		description, description_ok := check_description_for_config(config)
 		if !testing.expect(t, description_ok) {return}
+		if feature_error == .None {
+			description.feature_overrides = string(feature_storage[:feature_size])
+			if !target.valid_description(description) {
+				graph: Package_Graph
+				if output_error == .None && output_size > 0 {
+					testing.expect(t, graph_retained_write_result(string(output_storage[:output_size]), &graph, 4, {}))
+				} else {
+					testing.expect(t, false)
+				}
+				return
+			}
+		} else if !testing.expect(t, feature_error == .Not_Found) {
+			return
+		}
 		intrinsics: semantic.Retained_Intrinsics_Metadata
 		if intrinsic_error == .None {
 			profile, valid := graph_retained_intrinsics_profile(string(intrinsic_storage[:intrinsic_size]), description)

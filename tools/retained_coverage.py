@@ -59,7 +59,7 @@ def positive_error_limit(value: str) -> int | None:
 
 def checking_options(flags: list[str], target_os: str | None = None,
                      target_arch: str | None = None, source: Path | None = None,
-                     thread_warning_proven: bool = False) -> tuple[str, str, bytes, list[str]]:
+                     thread_warning_proven: bool = False, mode: str = "check") -> tuple[str, str, bytes, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
@@ -70,6 +70,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     location = None
     error_pos_seen = False
     target_seen = False
+    features_seen = False
     definitions = set()
     collection_names = {"base", "core", "vendor", "shared", "system"}
     string_options = bytearray()
@@ -84,6 +85,13 @@ def checking_options(flags: list[str], target_os: str | None = None,
         if word.startswith("-target:") and not target_seen:
             target_seen = True
             if target_os and target_arch and word == f"-target:{target_os}_{target_arch}":
+                continue
+            unsupported.append(flag)
+            continue
+        if word.startswith("-target-features:") and not features_seen:
+            features_seen = True
+            features = word[len("-target-features:"):]
+            if mode == "run" and re.fullmatch(r"[A-Za-z0-9_+.,-]+", features):
                 continue
             unsupported.append(flag)
             continue
@@ -243,6 +251,11 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
     if len(data) < HEADER.size:
         raise ToolError("The retained probe returned a truncated record.")
     status, stage, kind, start, end, file_id, builtin, is_builtin = HEADER.unpack_from(data)
+    if status == 4:
+        if any((stage, kind, start, end, file_id, builtin, is_builtin)) or len(data) != HEADER.size:
+            raise ToolError("The retained probe returned an invalid configuration record.")
+        return {"status": "uncovered", "construct": "Checking_Options", "owner": "compose",
+                "source": None, "tool_failure": False}
     if status == 3:
         if any((stage, kind, start, end, file_id, builtin, is_builtin)):
             raise ToolError("The retained probe returned an invalid checked record.")
@@ -370,7 +383,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
              arguments_probe: Path | None = None, intrinsics_profile: str | None = None) -> dict:
     record = {"id": case["id"]}
     source = ROOT / "tests" / "corpus" / case["path"]
-    bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch, source)
+    bits, limit, string_options, unsupported = checking_options(
+        case["flags"], target_os, target_arch, source, mode=case["mode"])
     library = source / case["library_root"] if "library_root" in case else root
     binary = output / "records" / f"{case['id']}.bin"
     binary.unlink(missing_ok=True)
@@ -418,7 +432,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
         if result is not None and result["status"] == "warning":
             argument_warning = result["stderr"]
             bits, limit, string_options, unsupported = checking_options(
-                case["flags"], target_os, target_arch, source, thread_warning_proven=True)
+                case["flags"], target_os, target_arch, source, thread_warning_proven=True, mode=case["mode"])
             result = None
         if (result is None and arguments_probe is not None
                 and any(flag in ("-no-rtti", "--no-rtti") for flag in unsupported)):
@@ -432,7 +446,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                 if thread is not None and thread["status"] == "warning":
                     argument_warning = thread["stderr"]
                     bits, limit, string_options, unsupported = checking_options(
-                        case["flags"], target_os, target_arch, source, thread_warning_proven=True)
+                        case["flags"], target_os, target_arch, source, thread_warning_proven=True, mode=case["mode"])
         if (result is None and arguments_probe is not None and case["mode"] == "check"
                 and all("\n" not in flag and "\x00" not in flag for flag in case["flags"])
                 and len("\n".join(case["flags"]).encode("utf-8")) < 32768):
@@ -453,6 +467,11 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                        flag in ("-internal-ignore-panic", "--internal-ignore-panic")
                        for flag in case["flags"]) else "report",
                    THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
+        env.pop("THOR_M3_TARGET_FEATURES", None)
+        for flag in case["flags"]:
+            word = flag[1:] if flag.startswith("--") else flag
+            if word.startswith("-target-features:"):
+                env["THOR_M3_TARGET_FEATURES"] = word[len("-target-features:"):].lower()
         if string_options:
             options_file = output / "records" / f"{case['id']}-options.bin"
             options_file.write_bytes(string_options)

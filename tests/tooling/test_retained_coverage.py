@@ -139,6 +139,18 @@ class RetainedCoverageTests(unittest.TestCase):
             ["-default-to-nil-allocator", "-default-to-panic-allocator", "--debug", "-debug"])
         self.assertEqual(unsupported, ["-default-to-panic-allocator", "-debug"])
 
+    def test_target_features_require_build_mode_and_one_flag(self):
+        flags = ["-target-features:-SSE2,+AVX"]
+        _, _, _, unsupported = retained_coverage.checking_options(flags, mode="run")
+        self.assertEqual(unsupported, [])
+        _, _, _, unsupported = retained_coverage.checking_options(flags, mode="check")
+        self.assertEqual(unsupported, flags)
+        _, _, _, unsupported = retained_coverage.checking_options(
+            flags + ["--target-features:sse2"], mode="run")
+        self.assertEqual(unsupported, ["--target-features:sse2"])
+        _, _, _, unsupported = retained_coverage.checking_options(["-target-features:?"], mode="run")
+        self.assertEqual(unsupported, ["-target-features:?"])
+
     def test_string_options_preserve_values_and_reject_unproven_flags(self):
         _, _, data, unsupported = retained_coverage.checking_options(
             ["-define:X=a=b", "-custom-attribute:first,second", "--define:Y=é"])
@@ -204,6 +216,12 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertIsNone(reject(["-no-rtti"], "windows", "amd64", root, {"ODIN_ROOT": str(root / "missing")}, b""))
 
     def test_uncovered_record_preserves_kind_and_location(self):
+        invalid_configuration = retained_coverage.HEADER.pack(4, 0, 0, 0, 0, 0, 0, 0)
+        result = retained_coverage.decode_result(invalid_configuration, ["File", "Region"])
+        self.assertEqual((result["status"], result["construct"], result["tool_failure"]),
+                         ("uncovered", "Checking_Options", False))
+        with self.assertRaises(ToolError):
+            retained_coverage.decode_result(invalid_configuration + b"x", ["File", "Region"])
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
         result = retained_coverage.decode_result(data, ["File", "Region"])
         self.assertEqual(result["status"], "uncovered")
