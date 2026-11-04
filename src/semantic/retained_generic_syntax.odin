@@ -108,6 +108,65 @@ retained_generic_syntax_count :: proc(input: Retained_Check_Input, id: syntax.No
 }
 
 @(private="package", require_results)
+retained_generic_syntax_record :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int) -> (bool, bool, Error) {
+	callee, callee_error := syntax.first_child(input.tree, id)
+	if callee_error != .None || callee == 0 {return false, false, .Invalid_Value}
+	args, args_error := syntax.next_sibling(input.tree, callee)
+	if args_error != .None || args == 0 {return false, false, .Invalid_Value}
+	args_node, args_node_error := syntax.node(input.tree, args)
+	after, after_error := syntax.next_sibling(input.tree, args)
+	if args_node_error != .None || args_node.kind != .Argument_List || after_error != .None || after != 0 {
+		return false, false, .Invalid_Value
+	}
+	callee_input := input
+	callee_input.node, callee_input.expected_type, callee_input.diagnostics = callee, 0, nil
+	operand, operand_error := check_retained_expression(callee_input, report)
+	if operand_error != .None {return false, false, operand_error}
+	if operand.mode != .Generic_Record || operand.generic_record_owner == 0 {return false, false, .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, true, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, argument, &path, 0) {return false, true, .Uncovered_Construct}
+	current := argument
+	instance_index := -1
+	for _ in 0..=len(artifact.types) {
+		canonical, canonical_error := type_identity(data.artifact, current)
+		if canonical_error != .None {return false, true, canonical_error}
+		for instance, index in artifact.generic_instances {
+			if instance.kind == .Record && instance.type == canonical && instance.owner == operand.generic_record_owner {
+				if instance.state != .Complete {return false, true, .Uncovered_Construct}
+				instance_index = index
+				break
+			}
+		}
+		if instance_index >= 0 {break}
+		info := artifact.types[int(canonical) - 1]
+		if info.kind != .Distinct {return false, true, .None}
+		if info.elem_a == 0 {return false, true, .Invalid_Type}
+		current = info.elem_a
+	}
+	if instance_index < 0 {return false, true, .Dangling_Reference}
+	instance := artifact.generic_instances[instance_index]
+	if u64(instance.first) + u64(instance.count) > u64(len(artifact.generic_arguments)) {
+		return false, true, .Dangling_Reference
+	}
+	part, part_error := syntax.first_child(input.tree, args)
+	if part_error != .None {return false, true, .Invalid_Value}
+	for i in 0..<int(instance.count) {
+		if part == 0 {return false, true, .Uncovered_Construct}
+		stored := artifact.generic_arguments[int(instance.first) + i]
+		if stored.mode != .Type {return false, true, .Uncovered_Construct}
+		matched, match_error := retained_generic_syntax_match(input, part, stored.type, bindings, count, report, depth + 1)
+		if match_error != .None || !matched {return matched, true, match_error}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return false, true, .Invalid_Value}
+	}
+	if part != 0 {return false, true, .Uncovered_Construct}
+	return true, true, .None
+}
+
+@(private="package", require_results)
 retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int, array_kind := Type_Kind.Array) -> (bool, Error) {
 	if depth >= 64 {return false, .Uncovered_Construct}
 	node, error := syntax.node(input.tree, id)
@@ -180,9 +239,14 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 				if after_child_error != .None || after_child != 0 {return false, .Invalid_Value}
 				shape_id = child
 			}
-			if shape.kind != .Slice_Type {return false, .Uncovered_Construct}
-			base, base_error := retained_underlying_type(data.artifact, actual)
-			if base_error != .None {return false, base_error}
+			base := actual
+			if shape.kind == .Slice_Type {
+				base_error: Error
+				base, base_error = retained_underlying_type(data.artifact, actual)
+				if base_error != .None {return false, base_error}
+			} else if shape.kind != .Call_Expression {
+				return false, .Uncovered_Construct
+			}
 			matched, match_error := retained_generic_syntax_match(input, specialization, base, bindings, count, report, depth + 1)
 			if match_error != .None || !matched {return matched, match_error}
 		}
@@ -195,6 +259,9 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 			if binding.kind != .Type {return false, .Uncovered_Construct}
 			return types_equal(data.artifact, binding.type, argument)
 		}
+	case .Call_Expression:
+		matched, handled, match_error := retained_generic_syntax_record(input, id, argument, bindings, count, report, depth)
+		if handled || match_error != .None {return matched, match_error}
 	case .Pointer_Type:
 		operator, operator_error := syntax.first_child(input.tree, id)
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}

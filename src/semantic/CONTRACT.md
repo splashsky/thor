@@ -2124,6 +2124,10 @@ identity. Named aggregate instances must match their nominal identity, not
 merely the structure of their fields. Unproven or mismatched bindings and other
 specialization shapes remain uncovered; this check does not diagnose generic
 argument mismatches.
+Syntax deduction matches type-valued generic-record arguments against the
+same record declaration's completed nominal instance, following distinct
+wrappers. Type arguments are deduced recursively; unsupported constant
+arguments remain uncovered. Failed matching does not publish bindings.
 For an instance, the caller must evaluate its `where` clause before entering
 the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.

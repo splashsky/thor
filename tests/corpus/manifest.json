@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_record_pattern_deduction",
+      "category": "type_acceptance",
+      "path": "cases/m3_record_pattern_deduction",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_body_specialized_record",
       "category": "type_acceptance",
       "path": "cases/m3_body_specialized_record",

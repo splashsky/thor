@@ -136,6 +136,30 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 				wrapped, _ := artifact_distinct(artifact, value.type)
 				other_record, _ := artifact_distinct(artifact, info.elem_a)
 				other_element, _ := retained_typed_basic(artifact, .F32)
+				inferred: [2]Retained_Polymorphic_Syntax_Binding
+				inferred_count := 0
+				matched, deduction_error := retained_deduce_polymorphic_syntax(input, 24, wrapped, inferred[:], &inferred_count, &report)
+				testing.expect_value(t, deduction_error, Error.None)
+				testing.expect(t, matched)
+				if testing.expect_value(t, inferred_count, 2) {
+					testing.expect_value(t, inferred[0].name, "E")
+					testing.expect_value(t, inferred[0].type, integer)
+					testing.expect_value(t, inferred[1].name, "T")
+					testing.expect_value(t, inferred[1].type, wrapped)
+				}
+				matched, deduction_error = retained_deduce_polymorphic_syntax(input, 24, other_record, inferred[:], &inferred_count, &report)
+				testing.expect_value(t, deduction_error, Error.None)
+				testing.expect(t, !matched)
+				testing.expect_value(t, inferred_count, 2)
+				inferred = {}
+				inferred_count = 0
+				matched, deduction_error = retained_deduce_polymorphic_syntax(input, 28, wrapped, inferred[:], &inferred_count, &report)
+				testing.expect_value(t, deduction_error, Error.None)
+				testing.expect(t, matched)
+				if testing.expect_value(t, inferred_count, 1) {
+					testing.expect_value(t, inferred[0].name, "E")
+					testing.expect_value(t, inferred[0].type, integer)
+				}
 				for example, index in ([3]struct {actual, element: Type_ID}{
 					{wrapped, integer}, {wrapped, other_element}, {other_record, integer},
 				}) {
