@@ -1078,13 +1078,18 @@ reference compiler and invocation, and that all bindings and values have been
 established and remain unmodified.
 
 `retained_initialize_intrinsics` installs the `mem_copy`,
-`mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
-`unaligned_store`, `simd_add`, `simd_lanes_ne`, `simd_reduce_or`,
+`mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `count_ones`,
+`count_zeros`, `count_trailing_zeros`, `count_leading_zeros`,
+`count_trailing_ones`, `count_leading_ones`, `reverse_bits`, `unaligned_load`,
+`unaligned_store`, `simd_add`, `simd_lanes_ne`, `simd_reduce_or`, `simd_reduce_min`,
+`simd_reduce_max`, `sqrt`,
 `simd_bit_xor`, `simd_shl`, `simd_shr`, `has_target_feature`, `is_package_imported`, `overflow_add`,
 `overflow_sub`, `overflow_mul`, `type_is_array`, `type_struct_field_count`,
 `type_map_cell_info`, `type_map_info`, `type_is_internally_pointer_like`,
 `type_is_unsigned`, `type_bit_set_underlying_type`, `type_field_type`,
-`type_has_field`, `type_is_integer`, `type_is_proc`,
+`type_has_field`, `type_is_integer`, `type_is_proc`, `type_is_comparable`,
+`type_is_enum`, `type_is_float`, `type_is_numeric`, `type_is_ordered`,
+`type_is_ordered_numeric`,
 `atomic_exchange_explicit`, `atomic_compare_exchange_weak_explicit`, and
 `atomic_load` builtin entities in an empty package scope whose parent is the
 initialized universe. Their distinct, stable IDs are in `Builtin_Kind`. The

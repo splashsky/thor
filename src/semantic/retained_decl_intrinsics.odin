@@ -28,6 +28,8 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"simd_add", .Intrinsic_SIMD_Add},
 	{"simd_lanes_ne", .Intrinsic_SIMD_Lanes_Ne},
 	{"simd_reduce_or", .Intrinsic_SIMD_Reduce_Or},
+	{"simd_reduce_min", .Intrinsic_SIMD_Reduce_Min},
+	{"simd_reduce_max", .Intrinsic_SIMD_Reduce_Max},
 	{"simd_bit_xor", .Intrinsic_SIMD_Bit_Xor},
 	{"simd_shl", .Intrinsic_SIMD_Shl},
 	{"simd_shr", .Intrinsic_SIMD_Shr},
@@ -37,6 +39,12 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"overflow_sub", .Intrinsic_Overflow_Sub},
 	{"overflow_mul", .Intrinsic_Overflow_Mul},
 	{"type_is_array", .Intrinsic_Type_Is_Array},
+	{"type_is_comparable", .Intrinsic_Type_Is_Comparable},
+	{"type_is_enum", .Intrinsic_Type_Is_Enum},
+	{"type_is_float", .Intrinsic_Type_Is_Float},
+	{"type_is_numeric", .Intrinsic_Type_Is_Numeric},
+	{"type_is_ordered", .Intrinsic_Type_Is_Ordered},
+	{"type_is_ordered_numeric", .Intrinsic_Type_Is_Ordered_Numeric},
 	{"type_struct_field_count", .Intrinsic_Type_Struct_Field_Count},
 	{"type_map_cell_info", .Intrinsic_Type_Map_Cell_Info},
 	{"type_map_info", .Intrinsic_Type_Map_Info},
@@ -50,6 +58,7 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"atomic_exchange_explicit", .Intrinsic_Atomic_Exchange_Explicit},
 	{"atomic_compare_exchange_weak_explicit", .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit},
 	{"atomic_load", .Intrinsic_Atomic_Load},
+	{"sqrt", .Intrinsic_Sqrt},
 }
 
 @(private="package")
