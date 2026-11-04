@@ -38,6 +38,7 @@ Retained_Declaration :: struct {
 	variable: bool,
 	conditional_epoch: u64,
 	conditional_clean: bool,
+	conditional_selected: bool,
 	type_parent_indirect: bool,
 	type_parent_known: bool,
 	incomplete_type_dependency: bool,

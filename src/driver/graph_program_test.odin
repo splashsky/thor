@@ -219,6 +219,79 @@ retained_program_collects_runtime_builtin_declarations :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_when_forward_condition.
+@(test)
+retained_program_defers_forward_when_conditions :: proc(t: ^testing.T) {
+	cases := [?]struct{text: string, deferred: bool}{
+		{"package p\nwhen enabled { selected :: true }\nwhen true { enabled :: true }\n", false},
+		{"package p\nwhen a { selected :: true }\nwhen b { a :: true }\nwhen true { b :: true }\n", false},
+		{"package p\nwhen enabled { selected :: true }\nwhen true { when true { enabled :: true } }\n", false},
+		{"package p\nwhen enabled { selected :: true }\nwhen false { enabled :: true }\n", true},
+		{"package p\nwhen a { b :: true }\nwhen b { a :: true }\n", true},
+	}
+	for example in cases {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                    inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree,
+			declaration_capacity = len(nodes), statement_capacity = len(nodes),
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.When if example.deferred else .Resolution
+		testing.expectf(t, result.stage == expected, "%q: got %v at %v", example.text, result.stage, result.first_kind)
+	}
+}
+
+// Reference: m3decl_when_forward_condition.
+@(test)
+retained_program_defers_when_across_package_files :: proc(t: ^testing.T) {
+	texts := [?]string{
+		"package p\nwhen enabled { selected :: true }\n",
+		"package p\nwhen true { enabled :: true }\n",
+	}
+	bundles: [2]Check_Bundle
+	trees: [2]syntax.Tree
+	files: [2]semantic.Retained_Program_File
+	defer {
+		for &tree in trees {if tree != nil {syntax.destroy_tree(&tree)}}
+		for &bundle in bundles {check_free(&bundle)}
+	}
+	for text, index in texts {
+		bundle := &bundles[index]
+		bundle^ = check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                    inspect_package = true, file_id = source.File_ID(index + 1), keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		trees[index] = tree
+		files[index] = {
+			package_index = 0, snapshot = bundle.snapshot, tree = tree,
+			declaration_capacity = len(nodes), statement_capacity = len(nodes),
+			number_reader = {user_data = bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = bundle, decode = graph_decode_text_literal},
+		}
+	}
+	result, error := semantic.retained_check_program({
+		package_count = 1, files = files[:], description = default_check_description(),
+		options = {no_entry_point = true}, conditional_sources_complete = true, scratch = context.allocator,
+	})
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+}
+
 @(test)
 retained_program_selected_statements_require_capacity :: proc(t: ^testing.T) {
 	text := "package p\nwhen 1 == 1 { #assert(false) }\n"

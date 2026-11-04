@@ -710,7 +710,8 @@ identifier, selector-base and type-name lookups, not to the written shape of
 an expression; directive keys that are data are not lookups. Each guarded lookup
 currently succeeds for an unshadowed universe entity, an unconditionally
 collected, registered constant whose initializer's actual lookups also pass
-the guard, or an authenticated direct file import with a resolved target and
+the guard, a constant registered by `retained_check_program` from a selected
+branch under the same restriction, or an authenticated direct file import with a resolved target and
 no competing file binding. Every relevant source is scanned for possible
 shadowing. An imported member still requires its own normal entity checks.
 A constant
@@ -748,8 +749,8 @@ provenance match collection. The selected graph, sources, scopes, imports and
 bindings remain immutable throughout each check. Incomplete or duplicate
 contexts, missing path/import evidence, unhandled namespace syntax, and
 potentially shadowing declarations fail closed. The guard overapproximates
-potential conditional declarations, including inactive branches, and does not
-solve interdependent conditions; a false result is not a language diagnostic.
+potential conditional declarations, including inactive branches; a false
+result is not a language diagnostic.
 Only the selected block is collected. For a foreign-block condition, selected
 members retain the enclosing block's visibility and the file's default
 visibility; member attributes, foreign libraries, types and bodies remain
@@ -4681,6 +4682,13 @@ Otherwise the call checks collected names, selects file-level and
 recorded foreign conditional declarations and pending active statements,
 registers their resulting names, rechecks names, and checks every retained
 foreign block before resolving other declarations.
+For top-level file conditionals it retries a condition that cannot yet be
+proved after other conditions in the same package have selected their branches;
+runtime precedes other packages. Only successfully selected declarations are
+registered. If no condition advances, or a nested selection remains
+uncovered after collection has begun, the call stops uncovered. This does not
+implement the reference's cyclic global-when search or authorize diagnostics
+for an absent conditional name.
 `conditional_sources_complete` is the
 caller's graph and import provenance attestation described for conditional
 collection above; false leaves guarded lookups uncovered. The call retains
