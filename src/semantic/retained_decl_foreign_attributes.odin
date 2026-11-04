@@ -7,10 +7,11 @@ import "../target"
 
 Retained_Foreign_Block_Attributes :: struct {
 	default_convention: string,
+	require_results: bool,
 }
 
 @(require_results)
-retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Foreign_Block_Attributes, bool, Error) {
+retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (attributes: Retained_Foreign_Block_Attributes, ok: bool, failure: Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, false, error}
 	if node.kind != .Foreign_Block_Declaration {return {}, false, .Invalid_Value}
@@ -47,9 +48,10 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 	saved: Retained_Diagnostic_Sink
 	if sink != nil {saved = sink^}
 	complete := false
-	defer if !complete && sink != nil {sink^ = saved}
+	defer if !complete && failure != .Diagnostic_Limit && sink != nil {sink^ = saved}
 	result: Retained_Foreign_Block_Attributes
 	seen := false
+	seen_require_results := false
 	valid := true
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return {}, false, .Invalid_Value}
@@ -86,6 +88,56 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				return {}, false, .Invalid_Value
 			}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if spelling == "require_results" {
+				if seen_require_results {
+					if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+					diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false)
+					if diagnostic_error != .None {return {}, false, diagnostic_error}
+					valid = false
+				} else {
+					seen_require_results = true
+					result.require_results = true
+					if !single {
+						op, op_error := syntax.next_sibling(input.tree, name)
+						if op_error != .None {return {}, false, .Invalid_Value}
+						if op != 0 {
+							operator_node, operator_node_error := syntax.node(input.tree, op)
+							value, value_error := syntax.next_sibling(input.tree, op)
+							if operator_node_error != .None || operator_node.kind != .Operator || value_error != .None || value == 0 {
+								return {}, false, .Invalid_Value
+							}
+							next, next_error = syntax.next_sibling(input.tree, value)
+							if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+							region, region_error := syntax.node(input.tree, value)
+							expression, expression_error := syntax.first_child(input.tree, value)
+							if region_error != .None || region.kind != .Value_Region || expression_error != .None || expression == 0 {
+								return {}, false, .Invalid_Value
+							}
+							next, next_error = syntax.next_sibling(input.tree, expression)
+							if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+							if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+							diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
+								code = "SEM070", severity = .Error, primary = entry_node.span,
+								message = "Expected no value for 'require_results'",
+							})
+							if diagnostic_error != .None {return {}, false, diagnostic_error}
+							valid = false
+							nested := input
+							nested.node, nested.expected_type = expression, 0
+							before := sink.message_count
+							operand, check_error := check_retained_expression(nested, report)
+							if check_error != .None {return {}, false, check_error}
+							if sink.message_count != before || operand.mode != .Constant || operand.exact == 0 {
+								return {}, false, retained_uncovered_node(nested, report)
+							}
+						}
+					}
+				}
+				if single {break}
+				entry, entry_error = syntax.next_sibling(input.tree, entry)
+				if entry_error != .None {return {}, false, .Invalid_Value}
+				continue
+			}
 			if spelling != "default_calling_convention" {return {}, false, retained_uncovered_node(input, report)}
 			if seen {
 				if sink == nil {return {}, false, retained_uncovered_node(input, report)}

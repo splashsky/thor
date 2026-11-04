@@ -361,10 +361,13 @@ requires the same scope evidence as other retained expressions. A successful
 result with `valid = true` has `default_convention` empty when absent and
 otherwise the canonical convention spelling to pass as
 `foreign_default_convention` for each member's signature. The spelling is
-immutable and remains valid independently of checker storage. Invalid values
-or duplicates record reference diagnostics and return `valid = false`;
+immutable and remains valid independently of checker storage.
+`require_results` records the block's inherited requirement for procedure
+members. Invalid values or duplicates record reference diagnostics and return
+`valid = false`;
 unhandled attributes, expressions, targets or absent diagnostic capacity fail
-closed. On an error no partial diagnostics remain in the sink. Attribute
+closed. On failure the sink is restored, except that `Diagnostic_Limit` keeps
+already recorded diagnostics and the stopped budget. Attribute
 validation alone is not proof of complete block checking: library identity,
 members, types, bodies, link names, and all other obligations remain separate.
 The call borrows its inputs, uses the supplied scratch allocator and copies

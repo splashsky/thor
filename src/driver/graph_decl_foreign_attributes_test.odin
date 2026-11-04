@@ -9,19 +9,25 @@ import "core:testing"
 retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		attributes, convention, message: string,
-		valid: bool,
+		valid, require_results: bool,
 		error: semantic.Error,
 	}{
-		{"", "", "", true, .None},
-		{"@(default_calling_convention=\"c\")", "cdecl", "", true, .None},
-		{"@(default_calling_convention=(\"context\" + \"less\"))", "contextless", "", true, .None},
-		{"@(default_calling_convention=\"odin\")", "odin", "", true, .None},
-		{"@(default_calling_convention)", "", "Expected a string value for 'default_calling_convention'", false, .None},
-		{"@(default_calling_convention=123)", "", "Expected a string value for 'default_calling_convention'", false, .None},
-		{"@(default_calling_convention=\"bad\")", "", "Unknown procedure calling convention: 'bad'", false, .None},
-		{"@(default_calling_convention=\"\")", "", "Unknown procedure calling convention: ''", false, .None},
-		{"@(default_calling_convention=\"c\", default_calling_convention=\"system\")", "cdecl", "Previous declaration of 'default_calling_convention'", false, .None},
-		{"@(default_calling_convention=123, link_prefix=\"x\")", "", "", false, .Uncovered_Construct},
+		{"", "", "", true, false, .None},
+		{"@(default_calling_convention=\"c\")", "cdecl", "", true, false, .None},
+		{"@(default_calling_convention=(\"context\" + \"less\"))", "contextless", "", true, false, .None},
+		{"@(default_calling_convention=\"odin\")", "odin", "", true, false, .None},
+		{"@(default_calling_convention)", "", "Expected a string value for 'default_calling_convention'", false, false, .None},
+		{"@(default_calling_convention=123)", "", "Expected a string value for 'default_calling_convention'", false, false, .None},
+		{"@(default_calling_convention=\"bad\")", "", "Unknown procedure calling convention: 'bad'", false, false, .None},
+		{"@(default_calling_convention=\"\")", "", "Unknown procedure calling convention: ''", false, false, .None},
+		{"@(default_calling_convention=\"c\", default_calling_convention=\"system\")", "cdecl", "Previous declaration of 'default_calling_convention'", false, false, .None},
+		{"@(default_calling_convention=123, link_prefix=\"x\")", "", "", false, false, .Uncovered_Construct},
+		{"@(require_results)", "", "", true, true, .None},
+		{"@(default_calling_convention=\"system\", require_results)", "stdcall", "", true, true, .None},
+		{"@(require_results=1)", "", "Expected no value for 'require_results'", false, true, .None},
+		{"@(require_results, require_results)", "", "Previous declaration of 'require_results'", false, true, .None},
+		{"@(require_results=missing)", "", "", false, false, .Uncovered_Construct},
+		{"@(default_calling_convention=123, default_calling_convention=\"c\")", "", "Expected a string value for 'default_calling_convention'", false, false, .Diagnostic_Limit},
 	}) {
 		buffer := make([]u8, len("package p\n") + len(example.attributes) + len(" foreign {}\n"), context.allocator)
 		defer delete(buffer, context.allocator)
@@ -50,6 +56,7 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		messages: [2]diagnostic.Message
 		storage: [256]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = 10}
+		if example.error == .Diagnostic_Limit {sink.error_limit = 1}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
 			declaration_files = files[:], diagnostics = &sink,
@@ -66,14 +73,17 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, example.error)
 		testing.expect_value(t, valid, example.valid)
 		testing.expect_value(t, result.default_convention, example.convention)
+		testing.expect_value(t, result.require_results, example.require_results)
 		if example.message != "" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
 				span := messages[0].primary
 				name := "default_calling_convention"
+				if example.require_results {name = "require_results"}
 				testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
 					text[int(span.start):int(span.start) + len(name)] == name)
 			}
+			if example.error == .Diagnostic_Limit {testing.expect(t, sink.budget_stopped && sink.error_count == 2)}
 		} else {
 			testing.expect(t, sink.message_count == 0 && sink.error_count == 0 && !sink.budget_stopped)
 		}
