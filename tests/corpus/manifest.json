@@ -215,6 +215,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_body_diagnostic_order",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_diagnostic_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expression is not used: '1'",
+      "diagnostic_position": {"offset": 29, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_return_value",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_return_value",

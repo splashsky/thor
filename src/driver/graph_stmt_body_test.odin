@@ -7,6 +7,7 @@ import "core:testing"
 
 @(test)
 retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T) {
+	ordered_source :: "package p\nmain :: proc() {1; {if 1 {}}}\n"
 	for example in ([?]struct {text, message: string, error: semantic.Error}{
 		{"package p\nmain :: proc() {}\n", "", .None},
 		{"package p\nmain :: proc() {return}\n", "", .None},
@@ -27,6 +28,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {if 1 {_ = 1}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 {} else {}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {if true {}}\n", "", .Uncovered_Construct},
+		{ordered_source, "", .None},
 		{"package p\nmain :: proc() {switch {case:}; return}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: 1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", .Uncovered_Construct},
@@ -99,6 +101,20 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 			}
 			input.diagnostics = nil
 			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+		}
+		if example.text == ordered_source && testing.expect_value(t, sink.message_count, 2) {
+			testing.expect_value(t, messages[0].message, "Expression is not used: '1'")
+			testing.expect_value(t, messages[1].message, "Non-boolean condition in 'if' statement")
+			index := 0
+			for node in nodes {
+				if node.kind == .Literal_Expression {
+					testing.expect_value(t, messages[index].severity, diagnostic.Severity.Error)
+					testing.expect_value(t, messages[index].primary, node.span)
+					index += 1
+					if index == 2 {break}
+				}
+			}
+			testing.expect_value(t, index, 2)
 		}
 		if example.text == "package p\nmain :: proc() {}\n" {
 			input.diagnostics = nil
