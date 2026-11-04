@@ -60,10 +60,10 @@ retained_generic_record_from_parsed_declaration :: proc(t: ^testing.T) {
 	testing.expect_value(t, alias_error, semantic.Error.Uncovered_Construct)
 }
 
-// Reference: m3generics_record_constant_parameter.
+// Reference: m3generics_record_constant_parameter and m3generics_record_where.
 @(test)
 retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
-	text := "package p\nBuffer :: struct(T: typeid, N: int) {data: [N]T}\nx :: Buffer(i32, 3)\ny :: (Buffer)(i32, (1 + 2))\nz :: Buffer(i32, 4)\nnegative :: Buffer(i32, -1)\nbad :: Buffer(i32, true)\n"
+	text := "package p\nBuffer :: struct(T: typeid, N: int) where N > 0, (N < 5) {data: [N]T}\nx :: Buffer(i32, 3)\ny :: (Buffer)(i32, (1 + 2))\nz :: Buffer(i32, 4)\nzero :: Buffer(i32, 0)\nexcess :: Buffer(i32, 5)\nbad :: Buffer(i32, true)\n"
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -71,7 +71,7 @@ retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
 	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
-	calls: [5]syntax.Node_ID
+	calls: [6]syntax.Node_ID
 	count := 0
 	for node, i in nodes {
 		if node.kind == .Call_Expression && count < len(calls) {
@@ -79,7 +79,7 @@ retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
 			count += 1
 		}
 	}
-	if !testing.expect_value(t, count, 5) {return}
+	if !testing.expect_value(t, count, 6) {return}
 	artifact, _ := semantic.create_artifact(context.allocator)
 	defer semantic.destroy_artifact(&artifact)
 	checker, _ := semantic.create_retained_checker(artifact, context.allocator)
@@ -88,9 +88,9 @@ retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
 	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
-	declarations: [6]semantic.Collected_Declaration
+	declarations: [7]semantic.Collected_Declaration
 	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 6) {return}
+	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 7) {return}
 	testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
 	reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
 	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, number_reader = reader}}
@@ -124,7 +124,7 @@ retained_generic_record_binds_constant_parameters :: proc(t: ^testing.T) {
 		dependency, _ := semantic.retention_dependency_at(artifact, i)
 		testing.expect_value(t, dependency.symbol, declarations[0].symbol)
 	}
-	for i in 3..<5 {
+	for i in 3..<6 {
 		input.node = calls[i]
 		_, unsupported := semantic.check_retained_expression(input, &report)
 		testing.expect_value(t, unsupported, semantic.Error.Uncovered_Construct)

@@ -1166,7 +1166,11 @@ distinct types. Unsupported headers, fields, argument forms and in-progress
 recursive calls remain uncovered. Integer constant parameters are checked and
 converted to their declared type before keying the instance; their checker-owned
 synthetic bindings can be used in field types such as `[N]T`. Equal converted
-values reuse the instance independently of argument spelling.
+values reuse the instance independently of argument spelling. A new record
+instance checks each `where` expression in source order after binding and before
+fields. Constant true conditions permit the instance; false, nonconstant, or
+unsupported conditions remain uncovered until their complete reference
+diagnostics can be produced.
 
 The pinned reference distinguishes `T: typeid` from `T: (typeid)` in a record
 parameter list: the former accepts `Box(i32)` as a type parameter, while the

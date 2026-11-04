@@ -8,6 +8,7 @@ Retained_Generic_Record :: struct {
 	owner: Symbol_ID,
 	kind: syntax.Kind,
 	fields: syntax.Node_ID,
+	constraint: syntax.Node_ID,
 	parameters: [dynamic]Retained_Generic_Record_Parameter,
 }
 
@@ -111,6 +112,14 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 	fields, fields_error := syntax.next_sibling(file.tree, parameters)
 	if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
 	fields_node, fields_node_error := syntax.node(file.tree, fields)
+	if fields_node_error != .None {return {}, true, .Invalid_Value}
+	constraint := syntax.Node_ID(0)
+	if fields_node.kind == .Where_Clause {
+		constraint = fields
+		fields, fields_error = syntax.next_sibling(file.tree, fields)
+		if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
+		fields_node, fields_node_error = syntax.node(file.tree, fields)
+	}
 	after_fields, after_fields_error := syntax.next_sibling(file.tree, fields)
 	if fields_node_error != .None || after_fields_error != .None {return {}, true, .Invalid_Value}
 	if fields_node.kind != .Field_List || after_fields != 0 {
@@ -118,7 +127,7 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 	}
 	bindings, bindings_error := retained_generic_record_parameters(declaration_input, parameters, report)
 	if bindings_error != .None {return {}, true, bindings_error}
-	return {declaration_input, symbol, root_node.kind, fields, bindings}, true, .None
+	return {declaration_input, symbol, root_node.kind, fields, constraint, bindings}, true, .None
 }
 
 @(private="package", require_results)
@@ -198,6 +207,13 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	for parameter, i in record.parameters {
 		if bind_error := retained_generic_bind(input.checker, bindings, parameter.name, args[i], parameter.span); bind_error != .None {
 			return {}, true, bind_error
+		}
+	}
+	if record.constraint != 0 {
+		where_input := record.input
+		where_input.scope = bindings
+		if where_error := retained_generic_record_where(where_input, record.constraint, report); where_error != .None {
+			return {}, true, where_error
 		}
 	}
 	members, member_error := artifact_scope(data.artifact, bindings, .Block)

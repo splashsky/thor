@@ -4118,7 +4118,11 @@ remain uncovered. The call checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,
-constraints, tags or defaults. Field types are checked in an instance-local
+parameter specializations, tags or defaults. An optional `where` expression
+list is checked in source order after instance parameters are bound and before
+fields are checked. Every condition must be a checked constant boolean true;
+false, nonconstant and unsupported conditions remain uncovered, not valid
+rejections. Field types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
 positional type arguments. Covered arguments are
