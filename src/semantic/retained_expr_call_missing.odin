@@ -5,7 +5,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package")
-retained_call_signature_supported :: proc(input: Retained_Check_Input, params, results: Scope_ID, allow_any_int := false) -> (bool, Error) {
+retained_call_signature_supported :: proc(input: Retained_Check_Input, params, results: Scope_ID, allow_any_int := false, allow_defaults := false) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return false, artifact_error}
@@ -20,20 +20,20 @@ retained_call_signature_supported :: proc(input: Retained_Check_Input, params, r
 		if !retained_type_proven(artifact, parameter.type, &path, 0) {return false, .None}
 		if parameter.scope != params {continue}
 		id := Symbol_ID(index + 1)
-		_, _, found, default_error := parameter_default_value(checker.artifact, id)
+		found, proven, default_error := retained_proven_parameter_default(input, id)
 		if default_error != .None {return false, default_error}
-		if found {return false, .None}
+		if found && (!allow_defaults || !proven) {return false, .None}
 	}
 	return true, .None
 }
 
 @(private="package")
-retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node, allow_any_int := false) -> (Retained_Operand, Error) {
+retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node, allow_any_int := false, allow_defaults := false) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	supported, signature_error := retained_call_signature_supported(input, params, results, allow_any_int)
+	supported, signature_error := retained_call_signature_supported(input, params, results, allow_any_int, allow_defaults)
 	if signature_error != .None {return {}, signature_error}
 	if !supported {return retained_expr_uncovered(input, report)}
 	if missing == 0 || u64(missing) > u64(len(artifact.symbols)) ||

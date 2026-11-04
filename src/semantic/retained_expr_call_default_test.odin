@@ -1,0 +1,188 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(private="package")
+retained_call_test_default :: proc(f: ^Retained_Builtin_Test, symbol: Symbol_ID, type: Type_ID) -> Error {
+	text := "1"
+	snapshot, source_error := source.create_snapshot(1, "default", text, context.allocator)
+	if source_error != .None {return .Invalid_Value}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{{kind = .Integer, span = {1, 0, 1}}, {kind = .EOF, span = {1, 1, 1}}}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 1}, tokens = {0, 2}},
+		{kind = .Literal_Expression, parent = 1, span = {1, 0, 1}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if tree_error != .None {return .Invalid_Value}
+	defer syntax.destroy_tree(&tree)
+	input := retained_builtin_test_input(f)
+	input.snapshot, input.tree, input.node = snapshot, tree, 2
+	input.number_reader = {user_data = &text, decode = retained_conditional_test_number}
+	report: Uncovered_Report
+	value, error := retained_checked_parameter_default(input, type, &report)
+	if error != .None {return error}
+	return retained_record_parameter_default(input, symbol, value, &report)
+}
+
+// Reference: m3expr_default_constant and m3expr_default_missing.
+@(test)
+retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
+	for example in ([?]struct {wrapped, missing, tombstone, changed: bool}{
+		{false, false, false, false}, {true, false, false, false},
+		{false, true, false, false}, {true, true, false, false},
+		{false, false, true, false}, {false, false, false, true},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+		if example.wrapped {
+			syntax.destroy_tree(&f.tree)
+			source.destroy_snapshot(&f.snapshot)
+			f.snapshot, _ = source.create_snapshot(1, "input", "(f)()", context.allocator)
+			tokens := [?]syntax.Token{
+				{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+				{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+				{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .EOF, span = {1, 5, 5}},
+			}
+
+			// Reference: m3expr_default_named.
+			@(test)
+			retained_named_call_uses_proven_earlier_default :: proc(t: ^testing.T) {
+				for example in ([?]struct {wrapped, tombstone: bool}{
+					{false, false}, {true, false}, {false, true},
+				}) {
+					f: Retained_Builtin_Test
+					if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+					syntax.destroy_tree(&f.tree)
+					source.destroy_snapshot(&f.snapshot)
+					text := "(f)(b=(x))" if example.wrapped else "f(b=x)"
+					f.snapshot, _ = source.create_snapshot(1, "input", text, context.allocator)
+					bare_tokens := [?]syntax.Token{
+						{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+						{kind = .Identifier, span = {1, 2, 3}}, {kind = .Assign, span = {1, 3, 4}},
+						{kind = .Identifier, span = {1, 4, 5}}, {kind = .Close_Paren, span = {1, 5, 6}},
+						{kind = .EOF, span = {1, 6, 6}},
+					}
+					bare_nodes := [?]syntax.Node{
+						{kind = .File, span = {1, 0, 6}, tokens = {0, 7}},
+						{kind = .Call_Expression, parent = 1, span = {1, 0, 6}, tokens = {0, 6}},
+						{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+						{kind = .Argument_List, parent = 2, span = {1, 1, 6}, tokens = {1, 6}},
+						{kind = .Named_Argument, parent = 4, span = {1, 2, 5}, tokens = {2, 5}},
+						{kind = .Identifier_Expression, parent = 5, span = {1, 2, 3}, tokens = {2, 3}},
+						{kind = .Operator, parent = 5, span = {1, 3, 4}, tokens = {3, 4}},
+						{kind = .Identifier_Expression, parent = 5, span = {1, 4, 5}, tokens = {4, 5}},
+					}
+					wrapped_tokens := [?]syntax.Token{
+						{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+						{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+						{kind = .Identifier, span = {1, 4, 5}}, {kind = .Assign, span = {1, 5, 6}},
+						{kind = .Open_Paren, span = {1, 6, 7}}, {kind = .Identifier, span = {1, 7, 8}},
+						{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+						{kind = .EOF, span = {1, 10, 10}},
+					}
+					wrapped_nodes := [?]syntax.Node{
+						{kind = .File, span = {1, 0, 10}, tokens = {0, 11}},
+						{kind = .Call_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 10}},
+						{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+						{kind = .Identifier_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+						{kind = .Argument_List, parent = 2, span = {1, 3, 10}, tokens = {3, 10}},
+						{kind = .Named_Argument, parent = 5, span = {1, 4, 9}, tokens = {4, 9}},
+						{kind = .Identifier_Expression, parent = 6, span = {1, 4, 5}, tokens = {4, 5}},
+						{kind = .Operator, parent = 6, span = {1, 5, 6}, tokens = {5, 6}},
+						{kind = .Parenthesized_Expression, parent = 6, span = {1, 6, 9}, tokens = {6, 9}},
+						{kind = .Identifier_Expression, parent = 9, span = {1, 7, 8}, tokens = {7, 8}},
+					}
+					f.tree, _ = syntax.create_tree(f.snapshot, wrapped_tokens[:] if example.wrapped else bare_tokens[:],
+					                                wrapped_nodes[:] if example.wrapped else bare_nodes[:], context.allocator)
+					universe, _ := artifact_scope(f.artifact, 0, .Universe)
+					f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+					testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+					integer, _ := retained_typed_basic(f.artifact, .Int)
+					params, _ := artifact_scope(f.artifact, f.scope, .Block)
+					results, _ := artifact_scope(f.artifact, f.scope, .Block)
+					_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+					symbol := Symbol_ID(len((^Artifact_Data)(f.artifact).symbols))
+					if example.tombstone {
+						_ = artifact_param_default(f.artifact, symbol, 0, "")
+					} else {
+						testing.expect_value(t, retained_call_test_default(&f, symbol, integer), Error.None)
+					}
+					_ = retained_proc_add(f.artifact, params, results, false, "b", integer, {})
+					_ = retained_proc_add(f.artifact, params, results, true, "", integer, {})
+					procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+					data := (^Retained_Checker_Data)(f.checker)
+					_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
+					_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+					report: Uncovered_Report
+					value, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+					if example.tombstone {
+						testing.expect_value(t, error, Error.Uncovered_Construct)
+					} else {
+						testing.expect_value(t, error, Error.None)
+						testing.expect_value(t, value.mode, Addressing_Mode.Value)
+						testing.expect_value(t, value.type, integer)
+					}
+					retained_builtin_test_destroy(&f)
+				}
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
+				{kind = .Call_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},
+				{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+				{kind = .Identifier_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+				{kind = .Argument_List, parent = 2, span = {1, 3, 5}, tokens = {3, 5}},
+			}
+			f.tree, _ = syntax.create_tree(f.snapshot, tokens[:], nodes[:], context.allocator)
+		}
+		universe, _ := artifact_scope(f.artifact, 0, .Universe)
+		f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+		testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+		integer, _ := retained_typed_basic(f.artifact, .Int)
+		params, _ := artifact_scope(f.artifact, f.scope, .Block)
+		results, _ := artifact_scope(f.artifact, f.scope, .Block)
+		_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+		symbol := Symbol_ID(len((^Artifact_Data)(f.artifact).symbols))
+		if example.tombstone {
+			testing.expect_value(t, artifact_param_default(f.artifact, symbol, 0, ""), Error.None)
+		} else {
+			testing.expect_value(t, retained_call_test_default(&f, symbol, integer), Error.None)
+		}
+		if example.changed {
+			other, _ := retained_typed_basic(f.artifact, .I8)
+			testing.expect_value(t, artifact_assign_symbol_type(f.artifact, symbol, other), Error.None)
+		}
+		if example.missing {_ = retained_proc_add(f.artifact, params, results, false, "b", integer, {})}
+		_ = retained_proc_add(f.artifact, params, results, true, "", integer, {})
+		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+		_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
+		messages: [1]diagnostic.Message
+		text: [128]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input := retained_builtin_test_input(&f)
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		value, error := check_retained_expression(input, &report)
+		if example.tombstone || example.changed {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, sink.message_count, 0)
+		} else if example.missing {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5} if example.wrapped else source.Span{1, 0, 3})
+				testing.expect_value(t, messages[0].message, "Parameter 'b' of type 'int' is missing in procedure call")
+			}
+		} else {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Value)
+			testing.expect_value(t, value.type, integer)
+			testing.expect_value(t, sink.message_count, 0)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}

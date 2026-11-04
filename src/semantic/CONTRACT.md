@@ -2438,9 +2438,12 @@ For a supported fixed procedure call whose provided positional and named values
 bind distinct parameters with matching types, an available diagnostic sink receives the
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
-when their element types match the corresponding positional parameters. All parameter and
-result types must be proven, and defaults and unsupported parameter modifiers
-remain uncovered. With no sink this case remains uncovered.
+when their element types match the corresponding positional parameters.
+Unbound parameters with a checker-proven constant default are satisfied by
+that default; the first remaining unbound parameter receives the missing
+diagnostic. Default proof must still match the symbol, type and artifact-owned
+constant. Tombstones, unchecked defaults, stale proof, and unsupported
+parameter modifiers fail closed. With no sink a missing diagnostic is uncovered.
 A fixed non-polymorphic procedure with no parameter defaults and too many
 positional arguments records the reference count error after all arguments
 check as ordinary values, counting the elements of tuple-valued arguments.

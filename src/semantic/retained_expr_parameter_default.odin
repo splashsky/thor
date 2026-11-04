@@ -78,3 +78,28 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant})
 	return .None
 }
+
+@(private="package")
+retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: Symbol_ID) -> (present, proven: bool, error: Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, false, artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return false, false, .Invalid_Symbol}
+	value, is_nil, found, default_error := parameter_default_value(data.artifact, symbol)
+	if default_error != .None {return false, false, default_error}
+	matched := false
+	proof := Retained_Parameter_Default{}
+	for entry in data.parameter_defaults {
+		if entry.symbol != symbol {continue}
+		if matched {return true, false, .Invalid_Value}
+		proof, matched = entry, true
+	}
+	if !found && !matched {return false, false, .None}
+	if !found || !matched || is_nil || value == 0 || value != proof.value {return true, false, .None}
+	parameter := artifact.symbols[int(symbol) - 1]
+	if parameter.kind != .Variable || parameter.type != proof.type ||
+	   u64(value) > u64(len(artifact.constants)) || artifact.constants[int(value) - 1].type != proof.type {
+		return true, false, .None
+	}
+	return true, true, .None
+}

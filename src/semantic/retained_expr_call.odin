@@ -237,14 +237,6 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if count > parameter_count && !seen_named {
 		return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
 	}
-	if count == 0 && parameter_count > 0 {
-		for parameter, index in artifact.symbols {
-			if parameter.scope == info.params {
-				return retained_call_missing(input, report, info.params, info.results, Symbol_ID(index + 1), node)
-			}
-		}
-		return {}, .Invalid_Value
-	}
 	if seen_named || count < parameter_count {
 		result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
 		if partial_error != .None {return {}, partial_error}
