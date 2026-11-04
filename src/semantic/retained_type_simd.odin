@@ -60,7 +60,7 @@ retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, directive,
 }
 
 @(private="package", require_results)
-retained_simd_count_diagnostic :: proc(input: Retained_Check_Input, directive, array: syntax.Node_ID, count: u64, report: ^Uncovered_Report) -> Error {
+retained_simd_count_diagnostic :: proc(input: Retained_Check_Input, directive, array: syntax.Node_ID, count: u64, limit: bool, report: ^Uncovered_Report) -> Error {
 	uncovered := input
 	uncovered.node = directive
 	node, node_error := syntax.node(input.tree, array)
@@ -74,11 +74,11 @@ retained_simd_count_diagnostic :: proc(input: Retained_Check_Input, directive, a
 	if part_error != .None {return .Invalid_Value}
 	digits: [32]u8
 	number := render_u64(count, digits[:])
-	prefix := "Invalid length for #simd, expected a power of two length, got '"
+	prefix := "#simd support a maximum element count of 64, got " if limit else "Invalid length for #simd, expected a power of two length, got '"
 	text: [96]u8
 	at := copy(text[:], prefix)
 	at += copy(text[at:], number)
-	at += copy(text[at:], "'")
+	if !limit {at += copy(text[at:], "'")}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM064", severity = .Error, primary = part.span, message = string(text[:at]),
 	})

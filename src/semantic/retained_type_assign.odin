@@ -17,6 +17,9 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 			if (info.kind == .Array || info.kind == .Fixed_Dynamic_Array ||
 			    info.kind == .Enumerated_Array || info.kind == .SIMD) &&
 			   !retained_array_count_proven(info.count) {return false}
+			if info.kind == .SIMD && (info.count == 0 || info.count > 64 || info.count & (info.count - 1) != 0) {
+				return false
+			}
 			if info.kind == .Matrix &&
 			   (info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
 			    info.rows * info.cols > 64 || !retained_matrix_element_proven(data, info.elem_a)) {

@@ -154,7 +154,17 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							continue
 						}
 						if info.count == 0 || info.count & (info.count - 1) != 0 {
-							error = retained_simd_count_diagnostic(input, frame.node, frame.value, info.count, report)
+							error = retained_simd_count_diagnostic(input, frame.node, frame.value, info.count, false, report)
+							if error != .None {return 0, error}
+							resize(&frames, len(frames) - 1)
+							continue
+						}
+						if info.count > 64 {
+							error = retained_simd_count_diagnostic(input, frame.node, frame.value, info.count, true, report)
+							if error != .None {return 0, error}
+							result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
+								kind = .SIMD, elem_a = info.elem_a, count = info.count,
+							})
 							if error != .None {return 0, error}
 							resize(&frames, len(frames) - 1)
 							continue

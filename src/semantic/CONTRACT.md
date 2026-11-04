@@ -593,8 +593,10 @@ When a direct `#simd` array has a proven but unsupported element type, type
 resolution records the reference diagnostic at the element and recovers as the
 ordinary array. With a supported element and a zero or non-power-of-two count,
 it records the length diagnostic at the count and likewise recovers as the
-ordinary array. Missing diagnostic storage, unproven elements and non-direct
-array syntax remain uncovered; the recovered type does not erase the finding.
+ordinary array. A power-of-two count above 64 emits the limit diagnostic and
+recovers a SIMD type with that count; this type is not a proven valid type.
+Missing diagnostic storage, unproven elements and non-direct array syntax remain
+uncovered; recovered types do not erase findings.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

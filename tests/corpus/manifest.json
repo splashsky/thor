@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_retained_simd_limit_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_limit_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#simd support a maximum element count of 64, got 128"
+    },
+    {
       "id": "m3_retained_simd_zero",
       "category": "type_rejection",
       "path": "cases/m3_retained_simd_zero",
