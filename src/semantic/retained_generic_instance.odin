@@ -95,6 +95,10 @@ retained_generic_key_reserve :: proc(checker: Retained_Checker, owner: Symbol_ID
 	text_size := 0
 	for argument in arguments {
 		if argument.type == 0 || u64(argument.type) > u64(len(data.types)) {return 0, false, .Invalid_Type}
+		if kind == .Procedure {
+			path: [65]Type_ID
+			if !retained_type_proven(data, argument.type, &path, 0) {return 0, false, .Uncovered_Construct}
+		}
 		if argument.mode == .Type {
 			if argument.exact != 0 {return 0, false, .Invalid_Value}
 			continue

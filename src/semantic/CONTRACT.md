@@ -4297,7 +4297,9 @@ procedure owner but returns an artifact-scoped
 include every resolved type and converted constant that can affect the
 specialization. Type comparison also includes procedure parameter and result
 tuple names recursively; when this cannot be proven it returns
-`Uncovered_Construct` instead of reusing an instance. The caller must
+`Uncovered_Construct` instead of reusing an instance. Before reserving any
+procedure key, each argument type must pass the retained complete-type proof.
+Blank tuple names are equivalent to unnamed elements. The caller must
 additionally establish that the substituted signature and the reference's
 tuple-name and procedure-property identity agree before reusing a checked body
 or generated procedure. `retained_generic_unique_type_equal(artifact, left,

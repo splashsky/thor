@@ -2,10 +2,17 @@ package semantic
 
 @(private="package", require_results)
 retained_generic_unique_type_equal :: proc(artifact: Artifact, left, right: Type_ID) -> (bool, Error) {
-	equal, error := types_equal(artifact, left, right)
-	if error != .None || !equal {return equal, error}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {return false, data_error}
+	_, left_error := type_identity(artifact, left)
+	if left_error != .None {return false, left_error}
+	_, right_error := type_identity(artifact, right)
+	if right_error != .None {return false, right_error}
+	path: [65]Type_ID
+	if !retained_type_proven(data, left, &path, 0) ||
+	   !retained_type_proven(data, right, &path, 0) {return false, .Uncovered_Construct}
+	equal, error := types_equal(artifact, left, right)
+	if error != .None || !equal {return equal, error}
 	return retained_generic_unique_type_names(data, left, right, 0)
 }
 
@@ -72,8 +79,11 @@ retained_generic_unique_type_names :: proc(data: ^Artifact_Data, left, right: Ty
 			   u64(other.name_off) + u64(other.name_len) > u64(len(data.pool)) {
 				return false, .Dangling_Reference
 			}
-			if string(data.pool[item.name_off:item.name_off + item.name_len]) !=
-			   string(data.pool[other.name_off:other.name_off + other.name_len]) {return false, .None}
+			first := string(data.pool[item.name_off:item.name_off + item.name_len])
+			second := string(data.pool[other.name_off:other.name_off + other.name_len])
+			if is_blank(first) {first = ""}
+			if is_blank(second) {second = ""}
+			if first != second {return false, .None}
 			equal, error := retained_generic_unique_type_names(data, item.type, other.type, depth + 1)
 			if error != .None || !equal {return equal, error}
 		}

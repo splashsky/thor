@@ -374,8 +374,31 @@ retained_generic_procedure_key_rejects_unproven_constant_tuple_values :: proc(t:
 	defer destroy_retained_checker(&checker)
 	args := [?]Retained_Operand{{mode = .Type, type = first}}
 	_, _, first_error := retained_generic_procedure_reserve(checker, owner, args[:], context.allocator)
-	testing.expect_value(t, first_error, Error.None)
+	testing.expect_value(t, first_error, Error.Uncovered_Construct)
 	args[0].type = second
 	_, _, second_error := retained_generic_procedure_reserve(checker, owner, args[:], context.allocator)
 	testing.expect_value(t, second_error, Error.Uncovered_Construct)
+	_, same_error := retained_generic_unique_type_equal(artifact, first, first)
+	testing.expect_value(t, same_error, Error.Uncovered_Construct)
+	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
+}
+
+@(test)
+retained_generic_procedure_key_normalizes_blank_tuple_names :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "apply", scope, .Procedure, 0, false, {})
+	integer, _ := artifact_integer(artifact, true, 32)
+	first, _ := artifact_tuple(artifact, []Tuple_Element{{type = integer, name = "_"}})
+	second, _ := artifact_tuple(artifact, []Tuple_Element{{type = integer, name = ""}})
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	args := [?]Retained_Operand{{mode = .Type, type = first}}
+	instance, _, error := retained_generic_procedure_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	args[0].type = second
+	repeated, created, repeated_error := retained_generic_procedure_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, repeated_error, Error.None)
+	testing.expect(t, !created && repeated == instance)
 }
