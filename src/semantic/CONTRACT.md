@@ -2672,6 +2672,8 @@ Unspecialized templates, unrelated types and unrepresented diagnostics fail clos
 `type_polymorphic_record_parameter_value` selects a checked type or copied
 exact constant argument from such an instance at an in-range constant integer
 index; invalid indices and unrepresented diagnostics fail closed.
+`atomic_compare_exchange_strong_explicit` shares the weak form's nominal
+memory-order checks, ordering-pair rules and direct read-modify-write effect.
 Fixed-point multiply/divide and saturating variants accept matching represented
 typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that

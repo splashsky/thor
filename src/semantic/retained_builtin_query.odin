@@ -101,6 +101,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit) ||
 		retained_builtin_is_atomic_arithmetic(id) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported) ||
@@ -322,7 +323,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_atomic_arithmetic(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||
-	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) {
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit) {
 		want := 3 if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) else 5
 		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
 		if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) {

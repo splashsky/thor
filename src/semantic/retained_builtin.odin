@@ -85,6 +85,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Ones), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Zeros), retained_builtin_query},
@@ -159,7 +160,8 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 		if handler_error == .None && operand.mode != .Invalid && retained_call_diagnostics_clean(input, diagnostic_start) {
 			#partial switch Builtin_Kind(id) {
 			case .Intrinsic_Atomic_Load: operand.intrinsic_effect = .Atomic_Load
-			case .Intrinsic_Atomic_Exchange_Explicit, .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit:
+			case .Intrinsic_Atomic_Exchange_Explicit, .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit,
+			     .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit:
 				operand.intrinsic_effect = .Atomic_Read_Modify_Write
 			case .Intrinsic_Atomic_Add, .Intrinsic_Atomic_Sub, .Intrinsic_Atomic_And,
 			     .Intrinsic_Atomic_Nand, .Intrinsic_Atomic_Or, .Intrinsic_Atomic_Xor:

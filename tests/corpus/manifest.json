@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_atomic_strong",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_strong",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_strong_order",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_strong_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal memory order pairing for 'atomic_compare_exchange_strong_explicit', success = .Release, failure = .Acquire"
+    },
+    {
       "id": "m3builtin_generic_record_value",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_value",

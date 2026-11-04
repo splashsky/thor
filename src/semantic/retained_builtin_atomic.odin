@@ -6,6 +6,16 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
+retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Atomic_Exchange_Explicit: return "atomic_exchange_explicit"
+	case .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit: return "atomic_compare_exchange_weak_explicit"
+	case .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit: return "atomic_compare_exchange_strong_explicit"
+	}
+	return ""
+}
+
+@(private="package")
 retained_builtin_atomic_pointee :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, name: string) -> (Retained_Operand, Error) {
 	argument, argument_error := syntax.node(input.tree, first)
 	if argument_error != .None {return {}, .Invalid_Value}
@@ -129,7 +139,8 @@ retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_I
 		defer mem.dynamic_arena_destroy(&arena)
 		type_name, rendered := render_member_type(data.artifact, order.type, input.description, mem.dynamic_arena_allocator(&arena))
 		if !rendered {return 0, retained_uncovered_builtin(input, id, report)}
-		name := "atomic_exchange_explicit" if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) else "atomic_compare_exchange_weak_explicit"
+		name := retained_builtin_atomic_name(id)
+		if name == "" {return 0, retained_uncovered_builtin(input, id, report)}
 		if len(type_name) > max(int) - 256 {return 0, .Too_Large}
 		buffer := make([]u8, len(type_name) + 256, input.scratch)
 		if buffer == nil {return 0, .Allocation_Failed}
@@ -176,7 +187,9 @@ retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_I
 
 @(private="package")
 retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
-	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_compare_exchange_weak_explicit")
+	name := retained_builtin_atomic_name(id)
+	if name == "" {return {}, retained_uncovered_builtin(input, id, report)}
+	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, name)
 	if pointer_error != .None || pointer.mode == .Invalid {return pointer, pointer_error}
 	arguments: [4]syntax.Node_ID
 	current := first
@@ -200,7 +213,7 @@ retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id
 	}
 	for argument_id, i in arguments[:2] {
 		nested.node = argument_id
-		assigned, assignment_error := retained_check_assignment(nested, values[i], pointer.type, "atomic_compare_exchange_weak_explicit", false, report)
+		assigned, assignment_error := retained_check_assignment(nested, values[i], pointer.type, name, false, report)
 		if assignment_error != .None {return {}, assignment_error}
 		if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
 	}
@@ -228,7 +241,9 @@ retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id
 		if node_error != .None {return {}, .Invalid_Value}
 		order_names := RETAINED_ATOMIC_ORDER_FIELDS
 		buffer: [256]u8
-		at := copy(buffer[:], "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .")
+		at := copy(buffer[:], "Illegal memory order pairing for '")
+		at += copy(buffer[at:], name)
+		at += copy(buffer[at:], "', success = .")
 		at += copy(buffer[at:], order_names[success].name)
 		at += copy(buffer[at:], ", failure = .")
 		at += copy(buffer[at:], order_names[failure].name)
