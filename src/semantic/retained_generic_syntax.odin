@@ -3,12 +3,14 @@ package semantic
 import "../source"
 import "../syntax"
 
+@(private="package")
 Retained_Polymorphic_Syntax_Kind :: enum {
 	Invalid,
 	Type,
 	Count,
 }
 
+@(private="package")
 Retained_Polymorphic_Syntax_Binding :: struct {
 	name: string,
 	span: source.Span,
@@ -328,7 +330,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 	return types_equal(data.artifact, resolved, argument)
 }
 
-@(require_results)
+@(private="package", require_results)
 retained_deduce_polymorphic_syntax :: proc(input: Retained_Check_Input, pattern: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error) {
 	if binding_count == nil || binding_count^ < 0 || binding_count^ > len(bindings) {return false, .Invalid_Value}
 	pattern_input := input

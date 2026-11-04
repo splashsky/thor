@@ -102,7 +102,7 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	})
 }
 
-@(require_results)
+@(private="package", require_results)
 retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: syntax.Node_ID, bindings: []Retained_Polymorphic_Syntax_Binding, caller: source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
 	where_input := input
 	where_input.node = clause

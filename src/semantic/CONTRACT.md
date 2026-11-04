@@ -5532,54 +5532,6 @@ obligations, and pairwise parameter distinctions are proven. Unsupported or
 duplicate members and incomplete signature obligations remain uncovered;
 failed construction does not publish a partial group.
 
-`Retained_Polymorphic_Syntax_Kind` distinguishes type and unsigned count
-bindings. `Retained_Polymorphic_Syntax_Binding` is a caller-owned value: its
-name and span borrow the live pattern snapshot, its type is an artifact-owned
-handle, and its count is in 0..32767. Type bindings have a zero count; count
-bindings have a zero type. Names supplied in an existing prefix must be unique.
-
-`retained_deduce_polymorphic_syntax(input: Retained_Check_Input, pattern:
-syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding,
-binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error)` unifies an
-authenticated pattern from the input tree with one artifact-owned argument
-type. The caller must authenticate declaration scope and header, and separately
-check type obligations, argument conversion and diagnostics. The present
-covered patterns include type variables, pointers, slices, maps, fixed arrays,
-SIMD vectors and matrices whose dimensions are polymorphic, previously bound, or independently
-constant. A slice specialization `$T/[]$E` matches the underlying slice but
-binds `T` to the original nominal type; an ordinary slice pattern does not
-strip distinct identity.
-Matrix matching deduces dimensions and element type; the caller checks the
-substituted matrix layout during argument conversion. Previously bound
-type names and independently resolved proven types compare by identity;
-parentheses and type regions are transparent. New bindings append in deduction
-order, with specialization variables before their enclosing variable. On mismatch
-or error neither the caller's binding prefix nor count changes; insufficient
-capacity returns `Too_Small`. It borrows inputs for the call and scratch for
-staging, and may append default types to the writable artifact. A speculative
-caller must use an isolated artifact fork and discard its handles. The caller
-must keep snapshots and the artifact alive while using returned bindings.
-Unsupported pattern semantics return `Uncovered_Construct`, not a guessed
-match or diagnostic. No I/O occurs; cancellation is between calls.
-
-`retained_check_polymorphic_where(input: Retained_Check_Input, clause:
-syntax.Node_ID, bindings: []Retained_Polymorphic_Syntax_Binding, caller:
-source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> (bool,
-Error)` evaluates each procedure constraint in source order in a fresh scope
-containing authenticated type and count bindings. The input describes the
-template's declaring file and scope, with no active lexical or control-flow
-context; the caller authenticates the header, the complete ordered set of
-instance bindings including unused parameters, and the call-site span. Both
-snapshots remain live for the call. A true
-result proves only the covered constraints, not the signature or body.
-The first false condition records the reference-shaped finding and caller
-location when a sink is supplied. Unknown expressions, unrenderable types,
-duplicate findings and false conditions without a sink remain uncovered.
-Bindings are borrowed; scopes, constants and binding symbols are allocated in
-the writable artifact and checker. Speculative callers must use isolated forks.
-Scratch allocations and input borrows last only through the call; no I/O
-occurs and cancellation is between calls.
-
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete
 signature through ordinary call checking, evaluate its `where` conditions and
