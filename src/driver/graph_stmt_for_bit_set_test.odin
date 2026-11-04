@@ -2,6 +2,7 @@ package driver
 
 import "../semantic"
 import "../syntax"
+import "../diagnostic"
 import "core:testing"
 
 @(test)
@@ -12,6 +13,9 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits do _ = value}\n", .None},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in (S{.A}) {_ = value}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[1..<4]\nf :: proc() {for value in bits {_ = value + 1}}\n", .None},
+		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, _ in bits {_ = value}}\n", .None},
+		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, value in bits {_ = value}}\n", .None},
+		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index + 1}}\n", .None},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in S {_ = value}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits {value = .A}}\n", .Uncovered_Construct},
@@ -46,6 +50,10 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 			description = default_check_description(), scratch = context.allocator,
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}
+		messages: [4]diagnostic.Message
+		buffer: [512]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input.diagnostics = &sink
 		report: semantic.Uncovered_Report
 		enum_operand, enum_error := semantic.check_retained_expression(input, &report)
 		if !testing.expect_value(t, enum_error, semantic.Error.None) {return}
@@ -59,8 +67,39 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 		symbol, symbol_error := semantic.artifact_symbol(artifact, "bits", scope, .Variable, set_operand.type, false, {})
 		if !testing.expect(t, type_error == .None && symbol_error == .None) {return}
 		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
+		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index + 1}}\n" {
+			integer_symbol, _ := semantic.lookup_name(artifact, universe, "int")
+			integer_type, _ := semantic.symbol_type(artifact, integer_symbol)
+			outer, outer_error := semantic.artifact_symbol(artifact, "index", scope, .Variable, integer_type, false, {})
+			if !testing.expect_value(t, outer_error, semantic.Error.None) ||
+			   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, outer, .Value), semantic.Error.None) {return}
+		}
 		input.node = block
 		got := semantic.check_retained_statement(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v (uncovered %v %v)", example.text, got, example.error, report.first_kind, report.first)
+		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, _ in bits {_ = value}}\n" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Expected a maximum of 1 identifier, got 2")
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				start := u64(len("package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, "))
+				testing.expect_value(t, messages[0].primary.start, start)
+				testing.expect_value(t, messages[0].primary.end, start + 1)
+			}
+			input.diagnostics = nil
+			testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		}
+		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, value in bits {_ = value}}\n" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Expected a maximum of 1 identifier, got 2")
+				start := u64(len("package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, "))
+				testing.expect_value(t, messages[0].primary.start, start)
+				testing.expect_value(t, messages[0].primary.end, start + u64(len("value")))
+			}
+		}
+		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index + 1}}\n" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Expected a maximum of 1 identifier, got 2")
+			}
+		}
 	}
 }

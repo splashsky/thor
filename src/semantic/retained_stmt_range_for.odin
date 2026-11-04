@@ -49,6 +49,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	names: [2]string
 	spans: [2]source.Span
 	count := 0
+	duplicate := false
 	for name, name_error := syntax.first_child(input.tree, bindings); name != 0; {
 		if name_error != .None {return .Invalid_Value}
 		if count == len(names) {return retained_uncovered_node(input, report)}
@@ -65,7 +66,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		spans[count] = node.span
 		if names[count] == "" {return .Invalid_Value}
 		if count > 0 && names[count] != "_" && names[count] == names[0] {
-			return retained_uncovered_node(input, report)
+			duplicate = true
 		}
 		count += 1
 		name, name_error = syntax.next_sibling(input.tree, name)
@@ -84,6 +85,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if unparen_error != .None {return unparen_error}
 	element, index := Type_ID(0), Type_ID(0)
 	if expression_node.kind == .Range_Expression {
+		if duplicate {return retained_uncovered_node(input, report)}
 		nested.node = unwrapped
 		checked, range_error := retained_check_range(nested, report, true, false)
 		if range_error != .None {return range_error}
@@ -110,6 +112,9 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if base_error != .None {return base_error}
 		info, info_error := type_info(data.artifact, base)
 		if info_error != .None {return info_error}
+		if duplicate && (operand.mode == .Type || info.kind != .Bit_Set) {
+			return retained_uncovered_node(input, report)
+		}
 		message := ""
 		if reverse && operand.mode == .Type && info.kind == .Enum {
 			message = "#reverse for is not supported for enum types"
@@ -140,9 +145,16 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			element, index = info.elem_a, info.elem_b
 		} else if info.kind == .Bit_Set {
 			path: [65]Type_ID
-			if count != 1 || info.elem_a == 0 ||
+			if info.elem_a == 0 ||
 			   !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
 				return retained_uncovered_node(nested, report)
+			}
+			if count > 1 {
+				if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+				finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = spans[1],
+					message = "Expected a maximum of 1 identifier, got 2"}
+				if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return error}
+				count = 1
 			}
 			element = info.elem_a
 		} else if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {

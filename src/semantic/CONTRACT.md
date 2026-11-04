@@ -5273,8 +5273,9 @@ and an `int` index; invalid or unproved intervals fail closed after any
 reference finding. A proven map operand instead binds its key type first and
 its value type second, including when only the key is named. A proven enum
 type operand binds the enum type and an `int` index. Iterator bindings
-for a proven bit-set value bind one element of its element type; multiple
-bindings and bit-set type operands fail closed. Iterator bindings are read-only
+for a proven bit-set value bind one element of its element type; a second
+binding reports the reference limit at its name and is not introduced. A
+bit-set type operand fails closed. Iterator bindings are read-only
 and apply to block and single-statement `do` bodies. The body retains the existing
 unverified-local-usage restriction.
 
