@@ -312,6 +312,17 @@ validation, an import-target proof, declaration kind or validity, checked
 attributes, universe completeness, lexical-scope completeness or permission
 to diagnose an undeclared name. It does not authorize compilation.
 
+For an unqualified identifier inside a body, the statement owner must establish
+complete, correctly ordered lexical scopes at the identifier's source position
+and chain them to that file scope; parameters, local declarations, active
+conditional branches, `using` edges and shadowing must all be accounted for.
+The eventual diagnostic decision also needs the complete selected package/file
+and universe scopes, validated imports and a lookup from the nearest lexical
+scope through the file, package and universe scopes in visibility order. The
+body proof and package/file evidence must refer to the same live
+artifact, selected graph and source; mutation invalidates their composition.
+Neither this enumeration result nor lexical evidence alone establishes absence.
+
 The call borrows inputs for its duration and performs no I/O. It uses scratch
 storage proportional to artifact symbols and selected nesting, and its
 scope-independent conditional evaluation can append checker-owned exact
