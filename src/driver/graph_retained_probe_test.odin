@@ -1467,6 +1467,42 @@ graph_retained_reports_missing_entry_without_authorizing_compilation :: proc(t: 
 	}
 }
 
+@(private="package", require_results)
+graph_retained_options :: proc(encoded: string) -> (semantic.Check_Options, bool) {
+	if len(encoded) != 4 && len(encoded) != 4 + int(semantic.Vet_Flag.When_Shadowing) + 1 {
+		return {}, false
+	}
+	for value in encoded {
+		if value != '0' && value != '1' {return {}, false}
+	}
+	options := semantic.Check_Options{
+		no_entry_point = encoded[0] == '1', strict_style = encoded[1] == '1',
+		warnings_as_errors = encoded[3] == '1',
+	}
+	if encoded[2] == '1' {
+		options.vet = {.Unused_Variables, .Unused_Imports, .Shadowing, .Using_Statement, .Deprecated, .Cast, .When_Shadowing}
+	}
+	for value, index in encoded[4:] {
+		if value == '1' {options.vet += {semantic.Vet_Flag(index)}}
+	}
+	return options, true
+}
+
+@(test)
+graph_retained_options_preserve_individual_vet_flags :: proc(t: ^testing.T) {
+	bits: [4 + int(semantic.Vet_Flag.When_Shadowing) + 1]u8
+	for &value in bits {value = '0'}
+	bits[0], bits[3] = '1', '1'
+	bits[4 + int(semantic.Vet_Flag.Style)] = '1'
+	bits[4 + int(semantic.Vet_Flag.Unused_Imports)] = '1'
+	options, ok := graph_retained_options(string(bits[:]))
+	testing.expect(t, ok && options.no_entry_point && options.warnings_as_errors)
+	testing.expect(t, .Style in options.vet && .Unused_Imports in options.vet)
+	testing.expect(t, .Unused_Variables not_in options.vet && .Cast not_in options.vet)
+	_, invalid := graph_retained_options("001x")
+	testing.expect(t, !invalid)
+}
+
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
@@ -1490,17 +1526,10 @@ when #config(THOR_M3_COVERAGE, false) {
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
 		if option_error == .None {
-			if !testing.expect(t, option_size == 4) {return}
-			for value in option_storage[:option_size] {
-				if !testing.expect(t, value == '0' || value == '1') {return}
-			}
-			graph.options.no_entry_point = option_storage[0] == '1'
-			graph.options.strict_style = option_storage[1] == '1'
-			if option_storage[2] == '1' {
-				graph.options.vet = {.Unused_Variables, .Unused_Imports, .Shadowing, .Using_Statement, .Deprecated, .Cast, .When_Shadowing}
-			}
-			graph.warnings_as_errors = option_storage[3] == '1'
-			graph.options.warnings_as_errors = graph.warnings_as_errors
+			options, options_ok := graph_retained_options(string(option_storage[:option_size]))
+			if !testing.expect(t, options_ok) {return}
+			graph.options = options
+			graph.warnings_as_errors = options.warnings_as_errors
 		}
 		if limit_error == .None {
 			if !testing.expect(t, limit_size > 0) {return}

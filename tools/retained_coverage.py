@@ -20,24 +20,45 @@ from corpus import expectations, fingerprint, load_cases, normalized, read_case_
 HEADER = struct.Struct("<BBHQQIIB")
 NEUTRAL_FLAGS = {"-json-errors", "-thread-count:1"}
 CHECK_FLAGS = ("-no-entry-point", "-strict-style", "-vet", "-warnings-as-errors")
+VET_FLAGS = (
+    "unused-variables", "unused-imports", "unused-procedures", "shadowing",
+    "using-stmt", "using-param", "style", "semicolon", "deprecated", "cast",
+    "tabs", "explicit-allocators", "when-shadowing",
+)
+VET_GROUPS = {"-vet-unused": ("unused-variables", "unused-imports")}
+VET_INDIVIDUAL = {f"-vet-{name}": (name,) for name in VET_FLAGS
+                  if name not in {"unused-procedures", "deprecated", "explicit-allocators"}}
 
 
 def checking_options(flags: list[str]) -> tuple[str, str, list[str]]:
     unsupported = []
     limit = "36"
     limit_seen = False
+    seen = set()
+    enabled = set()
+    vet = set()
     for flag in flags:
-        if flag in NEUTRAL_FLAGS or flag in CHECK_FLAGS:
+        word = flag[1:] if flag.startswith("--") else flag
+        if word in seen:
+            unsupported.append(flag)
+            continue
+        seen.add(word)
+        if word in NEUTRAL_FLAGS or word in CHECK_FLAGS:
+            enabled.add(word)
+            continue
+        if word in VET_GROUPS or word in VET_INDIVIDUAL:
+            vet.update((VET_GROUPS | VET_INDIVIDUAL)[word])
             continue
         prefix = "-max-error-count:"
-        if flag.startswith(prefix) and not limit_seen:
-            value = flag[len(prefix):]
+        if word.startswith(prefix) and not limit_seen:
+            value = word[len(prefix):]
             if re.fullmatch(r"[0-9]+", value) and 0 < int(value) <= 2**31 - 1:
                 limit = value
                 limit_seen = True
                 continue
         unsupported.append(flag)
-    bits = "".join("1" if flag in flags else "0" for flag in CHECK_FLAGS)
+    bits = "".join("1" if flag in enabled else "0" for flag in CHECK_FLAGS)
+    bits += "".join("1" if name in vet else "0" for name in VET_FLAGS)
     return bits, limit, unsupported
 
 

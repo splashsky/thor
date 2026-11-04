@@ -16,9 +16,20 @@ class RetainedCoverageTests(unittest.TestCase):
     def test_checking_options_preserve_limits_and_fail_closed(self):
         bits, limit, unsupported = retained_coverage.checking_options(
             ["-json-errors", "-no-entry-point", "-vet", "-warnings-as-errors", "-max-error-count:2"])
-        self.assertEqual((bits, limit, unsupported), ("1011", "2", []))
+        self.assertEqual((bits[:4], limit, unsupported), ("1011", "2", []))
+        bits, _, unsupported = retained_coverage.checking_options(
+            ["--no-entry-point", "-vet-unused", "--vet-style", "-vet-cast"])
+        self.assertEqual(unsupported, [])
+        self.assertEqual(bits[0], "1")
+        for name in ("unused-variables", "unused-imports", "style", "cast"):
+            self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index(name)], "1")
+        self.assertEqual(bits[4 + retained_coverage.VET_FLAGS.index("shadowing")], "0")
         _, _, unsupported = retained_coverage.checking_options(["-target:linux_amd64"])
         self.assertEqual(unsupported, ["-target:linux_amd64"])
+        _, _, unsupported = retained_coverage.checking_options(["-vet-style", "--vet-style"])
+        self.assertEqual(unsupported, ["--vet-style"])
+        _, _, unsupported = retained_coverage.checking_options(["-vet-unused-procedures"])
+        self.assertEqual(unsupported, ["-vet-unused-procedures"])
 
     def test_uncovered_record_preserves_kind_and_location(self):
         data = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 0, 0) + b"source.odin"
