@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_generic_qualified",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_type_switch_generic_qualified",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown variant type, got 'Box($T=string)'"
+    },
+    {
+      "id": "m3stmt_type_switch_generic_variants",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_type_switch_generic_variants",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unhandled switch case: Box($T=int)"
+    },
+    {
       "id": "m3stmt_lexical_before_decl",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_lexical_before_decl",

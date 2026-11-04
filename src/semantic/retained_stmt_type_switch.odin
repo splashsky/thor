@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 Retained_Type_Switch_Variant :: struct {
@@ -309,6 +310,22 @@ retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncov
 	defer delete(spelling, input.scratch)
 	node, node_error := syntax.node(input.tree, value)
 	if node_error != .None {return .Invalid_Value}
+	span := node.span
+	if node.kind == .Call_Expression {
+		callee, callee_error := syntax.first_child(input.tree, value)
+		if callee_error != .None || callee == 0 {return .Invalid_Value}
+		callee_node, callee_node_error := syntax.node(input.tree, callee)
+		if callee_node_error != .None {return .Invalid_Value}
+		nested := input
+		nested.node, nested.diagnostics, nested.retention_owner = callee, nil, 0
+		callee_value, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if callee_value.mode == .Generic_Record {
+			span = callee_node.span
+		} else if callee_value.mode != .Builtin {
+			return retained_uncovered_node(input, report)
+		}
+	}
 	prefix := "Unknown variant type, got '"
 	if len(spelling) > max(int) - len(prefix) - 1 {return .Too_Large}
 	message := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
@@ -318,7 +335,7 @@ retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncov
 	at += copy(message[at:], spelling)
 	at += copy(message[at:], "'")
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM021", severity = .Error, primary = node.span, message = string(message[:at]),
+		code = "SEM021", severity = .Error, primary = span, message = string(message[:at]),
 	})
 }
 
@@ -327,6 +344,9 @@ retained_type_switch_scalar_pointer_text :: proc(input: Retained_Check_Input, ty
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return "", artifact_error}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
 	current := type
 	depth := 0
 	for depth <= len(artifact.types) {
@@ -339,20 +359,30 @@ retained_type_switch_scalar_pointer_text :: proc(input: Retained_Check_Input, ty
 			depth += 1
 			continue
 		}
-		basic, basic_error := retained_underlying_basic(checker.artifact, canonical)
-		if basic_error == .Invalid_Kind {return "", .Uncovered_Construct}
-		if basic_error != .None {return "", basic_error}
-		spelling := retained_basic_spelling(basic)
-		if basic.untyped != .Invalid || spelling == "" {return "", .Uncovered_Construct}
+		spelling := ""
 		nominal := ""
 		defer if nominal != "" {delete(nominal, input.scratch)}
-		if info.kind == .Distinct {
-			found, nominal_ok: bool
-			nominal, found, nominal_ok = render_member_nominal_select(checker.artifact, canonical, input.scratch, true)
-			if !nominal_ok || !found {return "", .Uncovered_Construct}
-			spelling = nominal
-		} else if info.kind != .Basic {
-			return "", .Uncovered_Construct
+		instance, instance_error := retained_generic_instance_state(checker.artifact, canonical)
+		if instance_error == .None {
+			if instance != .Complete {return "", .Uncovered_Construct}
+			generic, rendered := render_member_type(checker.artifact, canonical, input.description, mem.dynamic_arena_allocator(&arena))
+			if !rendered {return "", .Uncovered_Construct}
+			spelling = generic
+		} else {
+			if instance_error != .Unresolved {return "", instance_error}
+			basic, basic_error := retained_underlying_basic(checker.artifact, canonical)
+			if basic_error == .Invalid_Kind {return "", .Uncovered_Construct}
+			if basic_error != .None {return "", basic_error}
+			spelling = retained_basic_spelling(basic)
+			if basic.untyped != .Invalid || spelling == "" {return "", .Uncovered_Construct}
+			if info.kind == .Distinct {
+				found, nominal_ok: bool
+				nominal, found, nominal_ok = render_member_nominal_select(checker.artifact, canonical, input.scratch, true)
+				if !nominal_ok || !found {return "", .Uncovered_Construct}
+				spelling = nominal
+			} else if info.kind != .Basic {
+				return "", .Uncovered_Construct
+			}
 		}
 		if depth > max(int) - len(spelling) {return "", .Too_Large}
 		buffer := make([]u8, depth + len(spelling), input.scratch)
