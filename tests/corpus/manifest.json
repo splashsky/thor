@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_map_allocator_selector",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_map_allocator_selector",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_union_missing_selector",
       "category": "expression_rejection",
       "path": "cases/m3expr_union_missing_selector",

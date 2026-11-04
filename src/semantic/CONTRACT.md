@@ -2658,11 +2658,11 @@ the original array identity when lengths match. Context operands, invalid
 swizzles and missing components remain uncovered. Swizzle assignment and
 addressability require separate consumer checks and this result does not
 authorize lowering.
-Dynamic-array values expose an `allocator` component of the explicitly
+Dynamic-array and map values expose an `allocator` component of the explicitly
 injected runtime `Allocator` type. Proven array and allocator types are
 required; aliases, distinct wrappers and one pointer layer follow the same
 addressing and provenance rules as array components. Missing runtime identity
-and other dynamic-array fields remain uncovered.
+and other dynamic-array or map fields remain uncovered.
 Missing selectors on proven boolean, integer, floating-point, string, cstring
 and UTF-16 string values report at a simply rendered base with the proven type
 spelling, including aliases, named types and one pointer layer. Unrenderable

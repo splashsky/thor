@@ -248,7 +248,7 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}
 		return retained_value_selector_error(input, report, node, base_id, type_name, member_name)
 	}
-	if info.kind == .Dynamic_Array && member_name == "allocator" {
+	if (info.kind == .Dynamic_Array || info.kind == .Map) && member_name == "allocator" {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}
 		path: [65]Type_ID

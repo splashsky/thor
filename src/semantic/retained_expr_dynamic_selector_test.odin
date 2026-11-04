@@ -5,7 +5,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_dynamic_allocator_selector.
+// Reference: m3expr_dynamic_allocator_selector and m3expr_map_allocator_selector.
 @(test)
 retained_dynamic_allocator_selector :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", "v.allocator", context.allocator)
@@ -25,10 +25,13 @@ retained_dynamic_allocator_selector :: proc(t: ^testing.T) {
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
-	for example in ([?]struct {mode, expected: Addressing_Mode, pointer, named: bool}{
-		{.Variable, .Variable, false, false},
-		{.Value, .Value, false, true},
-		{.Value, .Variable, true, true},
+	for example in ([?]struct {mode, expected: Addressing_Mode, pointer, named, is_map: bool}{
+		{.Variable, .Variable, false, false, false},
+		{.Value, .Value, false, true, false},
+		{.Value, .Variable, true, true, false},
+		{.Variable, .Variable, false, false, true},
+		{.Value, .Value, false, true, true},
+		{.Value, .Variable, true, true, true},
 	}) {
 		artifact, artifact_error := create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, Error.None) {return}
@@ -46,6 +49,7 @@ retained_dynamic_allocator_selector :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
 		element, _ := retained_typed_basic(artifact, .Int)
 		array, _ := retained_dynamic_array(artifact, element)
+		if example.is_map {array, _ = artifact_map(artifact, element, element)}
 		if example.named {array, _ = artifact_distinct(artifact, array)}
 		if example.pointer {array, _ = artifact_pointer(artifact, array)}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "v", .Variable, {mode = example.mode, type = array})
