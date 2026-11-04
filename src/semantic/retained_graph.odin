@@ -87,6 +87,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		source_location_policy = input.source_location_policy,
 		source_location_files = input.source_location_files,
 		conditional_sources_complete = input.conditional_sources_complete,
+		unverified_package_scope = true,
 	}
 }
 
@@ -353,7 +354,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	for file, index in input.files {
 		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
 		check.node = 1
-		complete, complete_error := retained_package_bindings_complete(check)
+		evidence := Retained_Package_Scope_Evidence{
+			selected_graph_complete = input.conditional_sources_complete,
+			import_bindings_complete = input.conditional_sources_complete,
+		}
+		complete, complete_error := retained_package_bindings_complete(check, evidence)
 		if complete_error != .None {return {}, complete_error}
 		if !complete {
 			root, root_error := syntax.node(file.tree, 1)

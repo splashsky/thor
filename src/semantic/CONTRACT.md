@@ -3894,16 +3894,19 @@ Collection defers conditional and file-level expression checking. Resolved direc
 imports are bound after collection; unprovided or unresolved imports remain
 uncovered. The call checks collected names, selects file-level conditional
 declarations and pending active statements, rechecks names, and invokes the
-package/file binding enumeration check. `conditional_sources_complete` is the
+strict package/file/universe binding check. `conditional_sources_complete` is the
 caller's graph and import provenance attestation described for conditional
 collection above; false leaves guarded lookups uncovered. The call retains
 pending IDs in owned per-file buffers, merges them with direct file statements
 in source/preorder order, and checks them while the input trees remain live.
 Inactive statements are not checked. Insufficient capacity propagates
 `Exhausted` and never authorizes a result. An emitted finding without the whole-program ordering proof, an
-uncovered conditional, or a failed binding enumeration remains uncovered at
-its corresponding stage. Binding enumeration is not a universe or lexical
-scope proof.
+uncovered conditional, or insufficient binding evidence remains uncovered at
+its corresponding stage. The graph and import attestations come from
+`conditional_sources_complete` only after collection and import binding.
+No authoritative universe inventory is supplied, so binding completeness
+remains unproved. Subchecks retain `unverified_package_scope`; conditional
+collection alone does not waive that independent lookup guard.
 The optional `foreign_import_paths` supplies the exact provenance-checked
 foreign-path facts required by retained collection and conditional checking;
 the call borrows them read-only and does not resolve paths.
@@ -3930,11 +3933,12 @@ distinct notes. These operations do not make an uncovered run a source
 rejection or prove global reference emission order.
 The first unsupported binding-affecting item in input file order is reported
 with stage `Collection`, syntax kind, and source byte span. A complete
-collection alone is not evidence that the program has been checked: in the
-absence of the remaining obligations, the result is `Uncovered_Construct`
-with stage `Completeness` and the first file's root span. Neither result
-authorizes success or source diagnostics. Allocation and collection order are
-deterministic for identical ordered inputs.
+collection alone is not evidence that the program has been checked. Missing
+package-scope or universe evidence stops at `Bindings` with the first file's
+root span; even if all earlier obligations are established, remaining
+whole-program obligations stop at `Completeness`. Neither result authorizes
+success or source diagnostics. Allocation and collection order are deterministic
+for identical ordered inputs.
 
 `Raw_Pointer` is a plain artifact-scoped type identity. Construction and
 publication use the same ownership, allocation, invalid-ID, and lifetime

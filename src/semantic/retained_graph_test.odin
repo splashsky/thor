@@ -48,7 +48,7 @@ retained_program_empty_collection_is_not_success :: proc(t: ^testing.T) {
 	files := [?]Retained_Program_File{{package_index = 0, snapshot = snapshot, tree = tree, declaration_capacity = 1}}
 	result, error := retained_check_program({package_count = 1, files = files[:], description = target.windows_amd64(), options = {no_entry_point = true}, scratch = context.allocator})
 	testing.expect_value(t, error, Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, Retained_Program_Stage.Completeness)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Bindings)
 	testing.expect_value(t, result.first_kind, syntax.Kind.File)
 }
 
@@ -84,7 +84,7 @@ retained_program_requires_resolved_import :: proc(t: ^testing.T) {
 	input.imports = imports[:]
 	result, error = retained_check_program(input)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
-	testing.expect_value(t, result.stage, Retained_Program_Stage.Completeness)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Bindings)
 }
 
 @(test)
