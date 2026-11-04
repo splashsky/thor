@@ -518,11 +518,11 @@ graph_directory_finding_prefix :: proc(graph: ^Package_Graph, status: Graph_Pack
 
 @(private="package")
 graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config, retain_all := false, retain_invalid_imaginary := false) {
-	files := make([]Discovery_File, 16, graph.allocator)
+	files := make([]Discovery_File, 64, graph.allocator)
 	identities := make([]u8, 4096, graph.allocator)
-	contents := make([]u8, 65536, graph.allocator)
-	entries := make([]platform.Directory_Entry, 32, graph.allocator)
-	names := make([]u8, 4096, graph.allocator)
+	contents := make([]u8, 524288, graph.allocator)
+	entries := make([]platform.Directory_Entry, 128, graph.allocator)
+	names := make([]u8, 16384, graph.allocator)
 	scratch := make([]u8, 4096, graph.allocator)
 	if files == nil || identities == nil || contents == nil || entries == nil || names == nil || scratch == nil {
 		graph.tool_failure = true
