@@ -84,15 +84,15 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 				if basic_error != .None {return basic_error}
 				if basic.typed != .String {return retained_uncovered_node(nested, report)}
 			}
-			if partial {
-				if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-				tag_node, tag_node_error := syntax.node(input.tree, tag)
-				if tag_node_error != .None {return .Invalid_Value}
-				if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-					code = "SEM010", severity = .Error, primary = tag_node.span,
-					message = "#partial switch statement can be only used with an enum type",
-				}); record_error != .None {return record_error}
-			}
+		}
+		if partial && !is_enum {
+			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+			tag_node, tag_node_error := syntax.node(input.tree, tag)
+			if tag_node_error != .None {return .Invalid_Value}
+			if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = tag_node.span,
+				message = "#partial switch statement can be only used with an enum type",
+			}); record_error != .None {return record_error}
 		}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None || part == 0 {return .Invalid_Value}

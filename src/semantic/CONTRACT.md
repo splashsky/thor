@@ -5553,8 +5553,9 @@ the unparenthesized repeated expression and label the first equal case;
 unrenderable duplicates, incompatible case assignments and unsupported comparisons
 fail closed instead of silently accepting them.
 Subsequent defaults diagnose at their `case` token and label the first default.
-Vet/style options and file tags must be known, and unproven
-enum exhaustiveness, directives, type switches, and unsupported control flow
+Vet/style options and file tags must be known. A `#partial` value switch over
+a complete retained enum checks cases using that enum as their expected type.
+Non-partial enum exhaustiveness, type switches, and unsupported control flow
 remain uncovered. Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

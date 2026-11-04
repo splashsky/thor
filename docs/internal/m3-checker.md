@@ -1988,6 +1988,8 @@ Value switches check initializers, boolean/integer/float/string selectors,
 case expressions and case bodies through general checking. Duplicate constants,
 duplicate defaults, directives and enum exhaustiveness remain uncovered where
 their diagnostics or semantics are not proven.
+Partial switches over complete retained enums check their case expressions
+and bodies with the enum as the expected case type.
 Unlabeled break/continue resolve their nearest checked loop or switch target,
 respect defer boundaries, report invalid targets and unreachable statements,
 and record their targets as transient loop and switch termination evidence.
