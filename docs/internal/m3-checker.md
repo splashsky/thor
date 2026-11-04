@@ -111,9 +111,10 @@ type, with widths computed from the member bounds and supplied target. Integer
 and rune range bit sets retain their element type, inclusive bounds and backing.
 Enumerated arrays retain their enum index type, inclusive named-value extent
 and sparse flag; ordinary forms require a contiguous enumeration. The
-type-expression resolver builds anonymous enums and their bit sets; named
-declarations construct enum members with the reserved nominal wrapper, rather
-than wrapping an already completed anonymous result.
+type-expression resolver builds anonymous enums and their bit sets. A named
+declaration can pass its reserved wrapper and exact enum node; the resolver
+binds and retargets members only after all fields succeed, so a failed attempt
+leaves the wrapper reusable. Declaration-side wiring remains separate work.
 Anonymous unions compare their ordered variant types and nil policy; named
 wrappers remain nominal. Layout uses the target's variant alignment and tag
 policy, including the tagless single-pointer representation. Explicit `#align`

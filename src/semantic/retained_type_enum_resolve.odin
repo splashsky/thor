@@ -61,6 +61,7 @@ retained_enum_fields :: proc(input: Retained_Check_Input, fields: syntax.Node_ID
 			if after_error != .None || after != 0 {return 0, .Invalid_Value}
 			expression_input := input
 			expression_input.node = expression
+			expression_input.scope = members
 			expression_input.expected_type = 0
 			operand, operand_error := check_retained_expression(expression_input, report)
 			if operand_error != .None {return 0, operand_error}
@@ -82,7 +83,31 @@ retained_enum_fields :: proc(input: Retained_Check_Input, fields: syntax.Node_ID
 		if field_error != .None {return 0, .Invalid_Value}
 	}
 	if error := retained_enum_finish(checker.artifact, enum_type); error != .None {return 0, error}
+	if input.named_enum_owner != 0 && input.node == input.named_enum_root {
+		if error := retained_enum_complete_named(checker.artifact, enum_type, input.named_enum_owner); error != .None {
+			return 0, error
+		}
+	}
 	return enum_type, .None
+}
+
+@(private="package", require_results)
+retained_enum_complete_named :: proc(artifact: Artifact, enum_type, owner: Type_ID) -> Error {
+	data, error := artifact_writable(artifact)
+	if error != .None {return error}
+	if enum_type == 0 || u64(enum_type) > u64(len(data.types)) {return .Invalid_Type}
+	info := data.types[int(enum_type) - 1]
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return .Invalid_Type}
+	if complete_error := artifact_complete_named(artifact, owner, enum_type); complete_error != .None {return complete_error}
+	for &constant in data.constants {
+		if constant.type == enum_type {constant.type = owner}
+	}
+	for &symbol in data.symbols {
+		if symbol.scope == info.members && symbol.kind == .Constant && symbol.type == enum_type {
+			symbol.type = owner
+		}
+	}
+	return .None
 }
 
 @(private="package", require_results)

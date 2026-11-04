@@ -41,6 +41,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 	input := original
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return 0, input_error}
+	if input.node != input.named_enum_root {
+		input.named_enum_owner = 0
+		input.named_enum_root = 0
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	_, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}

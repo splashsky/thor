@@ -746,12 +746,25 @@ The retained type resolver accepts anonymous enum syntax with an optional intege
 base and ordered fields, and enum-element bit sets with optional backing. It
 resolves the base before the fields and checks explicit field values with the
 expression dispatcher; implicit values start at zero and follow the previous
-value, including blanks. Unsupported expressions and invalid enum or bit-set operands are uncovered
-rather than accepted. The
-resolver produces anonymous enum members; a named declaration must construct
-members with its reserved named wrapper instead of wrapping this completed
-anonymous result. A selector through a distinct wrapper determines its operand
-type from that wrapper, not from the stored member symbol's original type.
+value, including blanks. Earlier fields shadow enclosing names while checking
+later values. Unsupported expressions and invalid enum or bit-set operands
+are uncovered rather than accepted.
+
+For a named enum declaration, `Retained_Check_Input.named_enum_owner` and
+`named_enum_root` are either both zero or respectively an unbound reserved
+named type in the checker artifact and the exact `Enum_Type` node in the input
+tree. The declaration owner reserves the handle and clears both fields for
+unrelated work. Only a type-resolution call whose input node is that exact
+root may complete the owner; traversing the enum from an enclosing type leaves
+it unbound. On successful resolution of that exact enum, the resolver
+atomically completes the named wrapper and retargets all enum-owned constants
+and member symbols, including blank values, to it; the returned type is the
+enum base and the caller must not complete the wrapper again. Nested or other
+enum nodes do not consume the pair. Failure before completion leaves the owner
+unbound, including on retries; partially built anonymous types remain
+artifact-owned. No callback observes a completed wrapper during field checking.
+The pair is borrowed for the call, retains no syntax storage, and must not be
+reused after successful completion. Invalid pairs are rejected.
 
 `retained_range_bit_set` constructs a bit set with a typed integer or rune
 element, inclusive signed 64-bit bounds and optional integer or integer-array
