@@ -60,3 +60,39 @@ retained_program_sorts_and_merges_reference_positions :: proc(t: ^testing.T) {
 	invalid.messages[0].primary.file = 3
 	testing.expect_value(t, retained_program_sort_findings(&invalid, files[:]), Error.Invalid_Value)
 }
+
+// Reference: m3_overlapping_cycle_heads with -max-error-count:4 and :10.
+@(test)
+retained_program_cycle_ties_follow_reference_sort :: proc(t: ^testing.T) {
+	text := "package main\nA :: struct{b:B}\nB :: struct{c:C}\nC :: struct{a:A,b:B}\nmain :: proc() {}\n"
+	snapshot, snapshot_error := source.create_snapshot(1, "main.odin", text, context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	files := [?]Retained_Declaration_File{{file = 1, snapshot = snapshot}}
+	items := [?]diagnostic.Message{
+		{"TEST", .Error, {1, 13, 13}, "Illegal declaration cycle of `A`", nil, nil, ""},
+		{"TEST", .Error, {1, 13, 13}, "\tA refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 13, 13}, "\tA refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 30, 30}, "\tB refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 30, 30}, "\tB refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 47, 47}, "\tC refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 47, 47}, "\tC refers to", nil, nil, ""},
+		{"TEST", .Error, {1, 13, 13}, "\tA", nil, nil, ""},
+		{"TEST", .Error, {1, 61, 62}, "'A' is not a type", nil, nil, ""},
+		{"TEST", .Error, {1, 30, 30}, "Illegal declaration cycle of `B`", nil, nil, ""},
+	}
+	for example in ([?]struct {limit: int, b_headline: string}{
+		{4, "\tB refers to"}, {10, "Illegal declaration cycle of `B`"},
+	}) {
+		messages: [10]diagnostic.Message
+		storage: [1024]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = example.limit}
+		for item in items[:example.limit] {
+			if !testing.expect_value(t, retained_record_diagnostic(&sink, item), Error.None) {return}
+		}
+		if !testing.expect_value(t, retained_program_sort_findings(&sink, files[:]), Error.None) {return}
+		if !testing.expect(t, sink.message_count >= 2) {return}
+		testing.expect_value(t, sink.messages[0].message, "Illegal declaration cycle of `A`")
+		testing.expect_value(t, sink.messages[1].message, example.b_headline)
+	}
+}

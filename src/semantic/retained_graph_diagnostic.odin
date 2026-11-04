@@ -65,21 +65,62 @@ retained_program_position_before :: proc(left, right: Retained_Program_Position)
 }
 
 @(private="package", require_results)
+retained_program_finding_before :: proc(left, right: diagnostic.Message, files: []Retained_Declaration_File) -> bool {
+	left_position, _ := retained_program_position(left, files)
+	right_position, _ := retained_program_position(right, files)
+	return retained_program_position_before(left_position, right_position)
+}
+
+@(private="package")
+retained_program_order_findings :: proc(messages: []diagnostic.Message, files: []Retained_Declaration_File) {
+	pending := messages
+	for len(pending) > 8 {
+		last := len(pending) - 1
+		pending[0], pending[len(pending) / 2] = pending[len(pending) / 2], pending[0]
+		if retained_program_finding_before(pending[last], pending[1], files) {
+			pending[1], pending[last] = pending[last], pending[1]
+		}
+		if retained_program_finding_before(pending[last], pending[0], files) {
+			pending[0], pending[last] = pending[last], pending[0]
+		}
+		if retained_program_finding_before(pending[0], pending[1], files) {
+			pending[1], pending[0] = pending[0], pending[1]
+		}
+		pivot := pending[0]
+		left, right := 1, last
+		for {
+			left += 1
+			for retained_program_finding_before(pending[left], pivot, files) {left += 1}
+			right -= 1
+			for retained_program_finding_before(pivot, pending[right], files) {right -= 1}
+			if left > right {break}
+			pending[left], pending[right] = pending[right], pending[left]
+		}
+		pending[0], pending[right] = pending[right], pending[0]
+		before, after := pending[:right], pending[left:]
+		if len(before) < len(after) {
+			retained_program_order_findings(before, files)
+			pending = after
+		} else {
+			retained_program_order_findings(after, files)
+			pending = before
+		}
+	}
+	for i in 1..<len(pending) {
+		for j := i; j > 0 && retained_program_finding_before(pending[j], pending[j - 1], files); j -= 1 {
+			pending[j], pending[j - 1] = pending[j - 1], pending[j]
+		}
+	}
+}
+
+@(private="package", require_results)
 retained_program_sort_findings :: proc(sink: ^Retained_Diagnostic_Sink, files: []Retained_Declaration_File) -> Error {
 	if sink == nil || sink.message_count < 0 || sink.message_count > len(sink.messages) ||
 	   sink.note_count < 0 || sink.note_count > len(sink.notes) {return .Invalid_Value}
 	for message in sink.messages[:sink.message_count] {
 		if _, error := retained_program_position(message, files); error != .None {return error}
 	}
-	for i in 1..<sink.message_count {
-		for j := i; j > 0; j -= 1 {
-			left, left_error := retained_program_position(sink.messages[j], files)
-			right, right_error := retained_program_position(sink.messages[j - 1], files)
-			if left_error != .None || right_error != .None {return .Invalid_Value}
-			if !retained_program_position_before(left, right) {break}
-			sink.messages[j], sink.messages[j - 1] = sink.messages[j - 1], sink.messages[j]
-		}
-	}
+	retained_program_order_findings(sink.messages[:sink.message_count], files)
 	write := 0
 	for i in 0..<sink.message_count {
 		current := sink.messages[i]
