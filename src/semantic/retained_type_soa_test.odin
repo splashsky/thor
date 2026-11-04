@@ -301,3 +301,57 @@ retained_soa_dynamic_uses_runtime_allocator :: proc(t: ^testing.T) {
 	_, conflict_error := retained_soa_type(artifact, conflict, 0, false, context.allocator, true, allocator_type)
 	testing.expect_value(t, conflict_error, Error.Invalid_Value)
 }
+
+@(test)
+retained_nested_dynamic_soa_metadata :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	rawptr, _ := retained_typed_basic(artifact, .Rawptr)
+	allocator_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "procedure", allocator_members, .Variable, rawptr, false, {})
+	_, _ = artifact_symbol(artifact, "data", allocator_members, .Variable, rawptr, false, {})
+	allocator_type, _ := retained_struct_type(artifact, allocator_members)
+	members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", members, .Variable, integer, false, {})
+	element, _ := retained_struct_type(artifact, members)
+	inner, inner_error := retained_soa_type(artifact, element, 0, false, context.allocator, true, allocator_type)
+	if !testing.expect_value(t, inner_error, Error.None) {return}
+	nested, nested_error := retained_soa_type(artifact, inner, 0, false, context.allocator, true, allocator_type)
+	if !testing.expect_value(t, nested_error, Error.None) {return}
+	triple, triple_error := retained_soa_type(artifact, nested, 0, false, context.allocator, true, allocator_type)
+	if !testing.expect_value(t, triple_error, Error.None) {return}
+	slice, slice_error := retained_soa_type(artifact, nested, 0, true, context.allocator)
+	if !testing.expect_value(t, slice_error, Error.None) {return}
+	for item in ([?]struct {type: Type_ID, size: u64}{{nested, 64}, {triple, 88}, {slice, 64}}) {
+		size, alignment, extent_error := type_extent(artifact, item.type, target.windows_amd64())
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, item.size)
+		testing.expect_value(t, alignment, u64(8))
+		info, _ := type_info(artifact, item.type)
+		field, field_error := lookup_name(artifact, info.members, "allocator")
+		testing.expect_value(t, field_error, Error.None)
+		field_type, _ := symbol_type(artifact, field)
+		pointer, _ := type_info(artifact, field_type)
+		testing.expect_value(t, pointer.kind, Type_Kind.Multi_Pointer)
+		offset, offset_error := field_offset(artifact, item.type, field, target.windows_amd64())
+		testing.expect_value(t, offset_error, Error.None)
+		testing.expect_value(t, offset, u64(24))
+	}
+	info, _ := type_info(artifact, nested)
+	data := (^Artifact_Data)(artifact)
+	expected := [?]string{"x", "__$len", "__$cap", "allocator", "__$len", "__$cap", "allocator"}
+	index := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.members {continue}
+		if !testing.expect(t, index < len(expected)) {break}
+		testing.expect_value(t, member_name(data, symbol), expected[index])
+		index += 1
+	}
+	testing.expect_value(t, index, len(expected))
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 0)
+}

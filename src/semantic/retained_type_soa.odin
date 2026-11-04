@@ -96,7 +96,7 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 			if symbol.scope != info.members {continue}
 			if symbol.kind != .Variable || symbol.type == 0 {return 0, .Invalid_Kind}
 			name := member_name(data, symbol)
-			if name == "Base_Type" || dynamic_form && name == "allocator" {return 0, .Invalid_Value}
+			if name == "Base_Type" || dynamic_form && name == "allocator" && !symbol.soa_metadata {return 0, .Invalid_Value}
 		}
 	}
 	members, scope_error := artifact_scope(artifact, 0, .Block)
@@ -104,7 +104,7 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 	if info.kind == .Array {
 		coordinates := [?]string{"x", "y", "z", "w"}
 		for i in 0..<int(info.count) {
-			field_error := retained_soa_add_field(artifact, members, coordinates[i], "", info.elem_a, count, slice || dynamic_form, {}, scratch)
+			field_error := retained_soa_add_field(artifact, members, coordinates[i], "", info.elem_a, count, slice || dynamic_form, {}, scratch, false)
 			if field_error != .None {return 0, field_error}
 		}
 	} else {
@@ -113,20 +113,23 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 			if symbol.scope != info.members {continue}
 			name := member_name(data, symbol)
 			tag := retained_field_tag_text(data, Symbol_ID(i + 1))
-			field_error := retained_soa_add_field(artifact, members, name, tag, symbol.type, count, slice || dynamic_form, symbol.span, scratch)
+			field_error := retained_soa_add_field(artifact, members, name, tag, symbol.type, count, slice || dynamic_form, symbol.span, scratch, symbol.soa_metadata)
 			if field_error != .None {return 0, field_error}
 		}
 	}
 	if slice || dynamic_form {
 		integer, integer_error := retained_typed_basic(artifact, .Int)
 		if integer_error != .None {return 0, integer_error}
-		_, symbol_error := artifact_symbol(artifact, "__$len", members, .Variable, integer, false, {})
+		length, symbol_error := artifact_symbol(artifact, "__$len", members, .Variable, integer, false, {})
 		if symbol_error != .None {return 0, symbol_error}
+		data.symbols[int(length) - 1].soa_metadata = true
 		if dynamic_form {
-			_, capacity_error := artifact_symbol(artifact, "__$cap", members, .Variable, integer, false, {})
+			capacity, capacity_error := artifact_symbol(artifact, "__$cap", members, .Variable, integer, false, {})
 			if capacity_error != .None {return 0, capacity_error}
-			_, allocator_error := artifact_symbol(artifact, "allocator", members, .Variable, allocator_type, false, {})
+			data.symbols[int(capacity) - 1].soa_metadata = true
+			allocator, allocator_error := artifact_symbol(artifact, "allocator", members, .Variable, allocator_type, false, {})
 			if allocator_error != .None {return 0, allocator_error}
+			data.symbols[int(allocator) - 1].soa_metadata = true
 		}
 	}
 	id, type_error := retained_struct_type(artifact, members)
@@ -140,7 +143,7 @@ retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slic
 }
 
 @(private="package", require_results)
-retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name, tag: string, element: Type_ID, count: u64, slice: bool, span: source.Span, scratch: mem.Allocator) -> Error {
+retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name, tag: string, element: Type_ID, count: u64, slice: bool, span: source.Span, scratch: mem.Allocator, metadata: bool) -> Error {
 	name_copy, allocation_error := make([]u8, len(name), scratch)
 	if allocation_error != nil {return .Allocation_Failed}
 	defer delete(name_copy, scratch)
@@ -159,5 +162,7 @@ retained_soa_add_field :: proc(artifact: Artifact, members: Scope_ID, name, tag:
 	if type_error != .None {return type_error}
 	symbol, symbol_error := artifact_symbol(artifact, string(name_copy), members, .Variable, field_type, false, span)
 	if symbol_error != .None {return symbol_error}
+	data := (^Artifact_Data)(artifact)
+	data.symbols[int(symbol) - 1].soa_metadata = metadata
 	return retained_field_tag_set(artifact, symbol, string(tag_copy))
 }

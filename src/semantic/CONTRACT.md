@@ -2068,8 +2068,8 @@ nonnegative and at most `max(i32)`; a slice or dynamic record uses count zero.
 The dynamic form requires an explicitly supplied allocator type from the selected
 runtime; other forms reject that argument. It copies struct
 field tags onto the corresponding generated fields. It rejects a
-field named `Base_Type`, a dynamic record field named `allocator`, nested SOA
-records, invalid handles, and unsupported
+field named `Base_Type`, a dynamic record's ordinary field named `allocator`,
+invalid handles, and unsupported
 element kinds. It copies generated field names and types into artifact-owned
 storage, using caller scratch only for the call. A failed operation may leave
 an unused prefix of generated scopes, symbols, and types, but returns no SOA
@@ -2078,6 +2078,9 @@ are multi-pointers followed by an integer length. Dynamic records additionally
 contain an integer capacity and the supplied allocator. Extent uses the injected target
 description. Identity compares the SOA form, count, source element identity,
 and generated field identities; slice and dynamic forms are nilable and fixed forms are not.
+Nested SOA records retain every generated metadata field, including duplicate
+names, in physical field order. Name validation ignores collisions between
+generated metadata fields only; direct name lookup selects the first field.
 The resolver accepts the corresponding fixed, slice and dynamic syntax, including
 repeated `#soa`. Dynamic syntax requires an already resolved `Allocator` in the
 explicitly selected runtime scope; otherwise it is uncovered.

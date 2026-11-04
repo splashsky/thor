@@ -45,6 +45,7 @@ Symbol :: struct {
 	by_ptr:   bool,
 	no_capture: bool,
 	any_int: bool,
+	soa_metadata: bool,
 }
 
 Type_Info :: struct {

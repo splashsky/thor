@@ -305,7 +305,7 @@ check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope:
 			if previous.scope != scope || previous.kind == .Import_Name && !file_scope {
 				continue
 			}
-			if member_name(data, previous) == name {
+			if member_name(data, previous) == name && !(symbol.soa_metadata && previous.soa_metadata) {
 				later, earlier := symbol.span, previous.span
 				if later.file != 0 && later.file == earlier.file && later.start < earlier.start {
 					later, earlier = earlier, later

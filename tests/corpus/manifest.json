@@ -66484,6 +66484,14 @@
       "flags": ["-thread-count:1", "-target:windows_amd64"]
     },
     {
+      "id": "m3_nested_dynamic_soa",
+      "category": "type_acceptance",
+      "path": "cases/m3_nested_dynamic_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-target:windows_amd64"]
+    },
+    {
       "id": "m3_soa_invalid_element_dynamic",
       "category": "type_rejection",
       "path": "cases/m3_soa_invalid_element_dynamic",
