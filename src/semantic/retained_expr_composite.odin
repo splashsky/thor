@@ -4,16 +4,29 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package", require_results)
-retained_composite_basic :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
-	basic, basic_error := retained_underlying_basic(artifact, type)
-	if basic_error == .Invalid_Kind {return false, .None}
-	if basic_error != .None {return false, basic_error}
-	if basic.untyped != .Invalid || basic.typed == .Any {return false, .None}
-	class, class_error := retained_value_class(artifact, type)
-	if class_error == .Invalid_Kind {return false, .None}
-	if class_error != .None {return false, class_error}
-	return class == .Bool || class == .Integer || class == .Float || class == .Complex ||
-	       class == .Quaternion || class == .String, .None
+retained_composite_type_supported :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return false, data_error}
+	current := type
+	for _ in 0..=len(data.types) {
+		basic, basic_error := retained_underlying_basic(artifact, current)
+		if basic_error == .None {
+			if basic.untyped != .Invalid || basic.typed == .Any {return false, .None}
+			class, class_error := retained_value_class(artifact, current)
+			if class_error == .Invalid_Kind {return false, .None}
+			if class_error != .None {return false, class_error}
+			return class == .Bool || class == .Integer || class == .Float || class == .Complex ||
+			       class == .Quaternion || class == .String, .None
+		}
+		if basic_error != .Invalid_Kind {return false, basic_error}
+		base, base_error := retained_underlying_type(artifact, current)
+		if base_error != .None {return false, base_error}
+		info, info_error := type_info(artifact, base)
+		if info_error != .None {return false, info_error}
+		if info.kind != .Array || info.count == 0 || info.elem_a == 0 {return false, .None}
+		current = info.elem_a
+	}
+	return false, .Dangling_Reference
 }
 
 @(private="package", require_results)
@@ -82,7 +95,7 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if !is_array && info.kind != .Slice || is_array && info.count == 0 {
 		return retained_expr_uncovered(input, report)
 	}
-	supported, support_error := retained_composite_basic(data.artifact, info.elem_a)
+	supported, support_error := retained_composite_type_supported(data.artifact, info.elem_a)
 	if support_error != .None {return {}, support_error}
 	if !supported {return retained_expr_uncovered(input, report)}
 	element, element_error := syntax.first_child(input.tree, list)

@@ -2242,8 +2242,8 @@ be rendered; named types, aliases, pointers, other basic types, unrenderable
 expressions and missing sinks fail closed.
 
 Fixed-array composite literals with an explicit or contextual type, scalar
-basic element type, and exactly the required number of positional values are
-checked in source order. Each value receives the element hint and must have
+basic element type (or a chain of nonempty arrays of such elements), and exactly
+the required number of positional values are checked in source order. Each value receives the element hint and must have
 the identical element type after covered untyped conversion. If at least one
 element is nonconstant, the result is a runtime value of the array type with
 whole-literal provenance. A nonempty short positional literal whose array count
@@ -2256,14 +2256,14 @@ Explicitly typed composites also fail closed with a nonzero retention owner:
 the type-expression resolver does not record written type-name dependencies.
 The caller supplies contextual type hints and is responsible for dependencies
 from their written declaration or type expression.
-Positional slice composites with scalar basic elements use the same element
+Positional slice composites with the same supported element types use the same element
 checks and produce a runtime slice operand when any element is nonconstant;
 empty and wholly constant slices remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 
 Retained non-SOA, non-raw-union struct composites cover positional initialization
-of every non-private, nonblank scalar basic field and direct keyed initialization
+of every non-private, nonblank supported field and direct keyed initialization
 of any subset of such fields when at least one value is nonconstant. The caller
 must supply a completed struct type.
 For too many positional values, an available diagnostic sink receives the

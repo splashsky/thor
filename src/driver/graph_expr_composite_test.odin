@@ -76,10 +76,10 @@ retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 4)
 }
 
-// Reference: m3expr_slice_runtime.
+// Reference: m3expr_slice_runtime and m3expr_nested_array_runtime.
 @(test)
 retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
-	text := "package p\nf :: proc(x: int) {\n _ = []int{1,x}\n value: []int = {(x),1}\n _ = value\n _ = []int{1,2}\n _ = []int{}\n _ = []int{x,true}\n}\n"
+	text := "package p\nf :: proc(x: int) {\n _ = []int{1,x}\n value: []int = {(x),1}\n _ = value\n _ = []int{1,2}\n _ = []int{}\n _ = []int{x,true}\n _ = [2][2]int{{x,1},{2,(x)}}\n nested: [2][2]int = {{(x),1},{2,x}}\n _ = nested\n _ = [2][2]int{{x,1},{2,3}}\n _ = struct {a:[2]int,b:int}{a={x,1}}\n}\n"
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -101,6 +101,8 @@ retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
 	int_symbol, _ := semantic.lookup_name(artifact, scope, "int")
 	integer, _ := semantic.symbol_type(artifact, int_symbol)
 	slice, _ := semantic.artifact_slice(artifact, integer)
+	row, _ := semantic.artifact_array(artifact, integer, 2)
+	nested_array, _ := semantic.artifact_array(artifact, row, 2)
 	x, _ := semantic.artifact_symbol(artifact, "x", scope, .Variable, integer, false, {})
 	if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, x, .Value), semantic.Error.None) {return}
 	view, _ := source.view(bundle.snapshot)
@@ -112,9 +114,13 @@ retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
 	found := 0
 	for node, i in nodes {
 		if node.kind != .Composite_Expression {continue}
+		parent, parent_error := syntax.node(tree, node.parent)
+		if !testing.expect_value(t, parent_error, syntax.Error.None) {return}
+		if parent.kind == .Element_List || parent.kind == .Element_Value {continue}
 		spelling := view.text[int(node.span.start):int(node.span.end)]
 		input.node, input.expected_type = syntax.Node_ID(i + 1), 0
 		if spelling == "{(x),1}" {input.expected_type = slice}
+		if spelling == "{{(x),1},{2,x}}" {input.expected_type = nested_array}
 		report: semantic.Uncovered_Report
 		result, error := semantic.check_retained_expression(input, &report)
 		switch spelling {
@@ -127,9 +133,20 @@ retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.provenance, syntax.Node_Ref{input.node, node.span})
 		case "[]int{1,2}", "[]int{}", "[]int{x,true}":
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		case "[2][2]int{{x,1},{2,(x)}}", "{{(x),1},{2,x}}":
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
+			equal, equal_error := semantic.types_equal(artifact, result.type, nested_array)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+		case "[2][2]int{{x,1},{2,3}}":
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		case "struct {a:[2]int,b:int}{a={x,1}}":
+			testing.expect_value(t, error, semantic.Error.None)
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
 		case: continue
 		}
 		found += 1
 	}
-	testing.expect_value(t, found, 5)
+	testing.expect_value(t, found, 9)
 }

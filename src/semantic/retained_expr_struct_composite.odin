@@ -99,7 +99,7 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 		if field.kind != .Variable || field.type == 0 || field.private || len(name) == 0 || is_blank(name) {
 			return retained_expr_uncovered(input, report)
 		}
-		supported, support_error := retained_composite_basic(data.artifact, field.type)
+		supported, support_error := retained_composite_type_supported(data.artifact, field.type)
 		if support_error != .None {return {}, support_error}
 		if !supported {return retained_expr_uncovered(input, report)}
 		fields[index] = field.type
