@@ -389,6 +389,11 @@ single_element_type :: proc "contextless" (kind: Type_Kind) -> bool {
 }
 
 @(private="package", require_results)
+value_chain_type :: proc "contextless" (kind: Type_Kind) -> bool {
+	return single_element_type(kind) || kind == .Enumerated_Array || kind == .Map
+}
+
+@(private="package", require_results)
 single_element_attributes_equal :: proc "contextless" (a, b: Type_Info) -> bool {
 	#partial switch a.kind {
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
@@ -416,8 +421,7 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		if a_id == b_id {return true}
 		a_info = data.types[int(a_id) - 1]
 		b_info = data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind ||
-		   (!single_element_type(a_info.kind) && a_info.kind != .Enumerated_Array) {
+		if a_info.kind != b_info.kind || !value_chain_type(a_info.kind) {
 			break
 		}
 		if !single_element_attributes_equal(a_info, b_info) {return false}
@@ -427,9 +431,15 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 			   b_info.elem_b == 0 || u64(b_info.elem_b) >= u64(b_id) ||
 			   !shape_equal(data, a_info.elem_b, b_info.elem_b) {return false}
 		}
-		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
-		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
-		left, right = a_info.elem_a, b_info.elem_a
+		if a_info.kind == .Map {
+			if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
+			   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) ||
+			   !shape_equal(data, a_info.elem_a, b_info.elem_a) {return false}
+			left, right = a_info.elem_b, b_info.elem_b
+		} else {
+			left, right = a_info.elem_a, b_info.elem_a
+		}
+		if left == 0 || u64(left) >= u64(a_id) || right == 0 || u64(right) >= u64(b_id) {return false}
 	}
 	if a_info.kind == .Poly && b_info.kind == .Poly {
 		return true
@@ -597,7 +607,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return a.rows == b.rows && a.cols == b.cols &&
 		       a.matrix_row_major == b.matrix_row_major && operands_equal(data, a.elem_a, b.elem_a)
 	case .Map:
-		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
+		return operands_equal(data, a_id, b_id)
 	case .Struct:
 		return retained_struct_members_equal(data, a_id, b_id, a, b, false)
 	case .Union:
@@ -639,8 +649,7 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 		if a_id == b_id {return true}
 		a_info := data.types[int(a_id) - 1]
 		b_info := data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind ||
-		   (!single_element_type(a_info.kind) && a_info.kind != .Enumerated_Array) {
+		if a_info.kind != b_info.kind || !value_chain_type(a_info.kind) {
 			return equal_infos(data, a_id, b_id, a_info, b_info)
 		}
 		if !single_element_attributes_equal(a_info, b_info) {return false}
@@ -650,9 +659,15 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 			   b_info.elem_b == 0 || u64(b_info.elem_b) >= u64(b_id) ||
 			   !operands_equal(data, a_info.elem_b, b_info.elem_b) {return false}
 		}
-		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
-		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
-		left, right = a_info.elem_a, b_info.elem_a
+		if a_info.kind == .Map {
+			if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
+			   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) ||
+			   !operands_equal(data, a_info.elem_a, b_info.elem_a) {return false}
+			left, right = a_info.elem_b, b_info.elem_b
+		} else {
+			left, right = a_info.elem_a, b_info.elem_a
+		}
+		if left == 0 || u64(left) >= u64(a_id) || right == 0 || u64(right) >= u64(b_id) {return false}
 	}
 }
 

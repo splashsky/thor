@@ -309,6 +309,7 @@ retained_deep_array_identity_and_comparability :: proc(t: ^testing.T) {
 		right, _ = artifact_array(artifact, right, 1)
 		different, _ = artifact_array(artifact, different, 2 if i == 2048 else 1)
 	}
+
 	equal, equal_error := types_equal(artifact, left, right)
 	testing.expect_value(t, equal_error, Error.None)
 	testing.expect(t, equal)
@@ -335,4 +336,55 @@ retained_deep_array_identity_and_comparability :: proc(t: ^testing.T) {
 	testing.expect_value(t, artifact_complete_named(artifact, named, cyclic_array), Error.None)
 	_, cyclic_error := retained_type_comparable(artifact, cyclic_array)
 	testing.expect_value(t, cyclic_error, Error.Uncovered_Construct)
+}
+
+// Reference: m3_type_deep_map_identity.
+@(test)
+retained_deep_map_identity_and_comparability :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	boolean, _ := retained_typed_basic(artifact, .Bool)
+	left, right, different, different_key := integer, integer, boolean, integer
+	for i in 0..<1024 {
+		left, _ = artifact_map(artifact, integer, left)
+		right, _ = artifact_map(artifact, integer, right)
+		different, _ = artifact_map(artifact, integer, different)
+		key := boolean if i == 64 else integer
+		different_key, _ = artifact_map(artifact, key, different_key)
+		if i == 64 {
+			right, _ = artifact_alias(artifact, right)
+			left, _ = artifact_array(artifact, left, 1)
+			right, _ = artifact_array(artifact, right, 1)
+			different, _ = artifact_array(artifact, different, 1)
+			different_key, _ = artifact_array(artifact, different_key, 1)
+		}
+	}
+	for example in ([?]struct {other: Type_ID, equal: bool}{
+		{right, true}, {different, false}, {different_key, false},
+	}) {
+		equal, equal_error := types_equal(artifact, left, example.other)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect_value(t, equal, example.equal)
+	}
+	assignable, assign_error := retained_type_assignable(artifact, left, right)
+	testing.expect_value(t, assign_error, Error.None)
+	testing.expect(t, assignable)
+	comparable, comparable_error := retained_type_comparable(artifact, left)
+	testing.expect_value(t, comparable_error, Error.None)
+	testing.expect(t, !comparable)
+	left_proc, _ := retained_assign_test_proc(artifact, left, 0, "")
+	right_proc, _ := retained_assign_test_proc(artifact, right, 0, "")
+	different_proc, _ := retained_assign_test_proc(artifact, different_key, 0, "")
+	params, _, shape_error := proc_shape_match(artifact, left_proc, right_proc)
+	testing.expect_value(t, shape_error, Error.None)
+	testing.expect(t, params)
+	params, _, shape_error = proc_shape_match(artifact, left_proc, different_proc)
+	testing.expect_value(t, shape_error, Error.None)
+	testing.expect(t, !params)
+	corrupt, _ := artifact_map(artifact, integer, integer)
+	(^Artifact_Data)(artifact).types[int(corrupt) - 1].elem_a = corrupt
+	_, corrupt_error := retained_type_assignable(artifact, corrupt, corrupt)
+	testing.expect_value(t, corrupt_error, Error.Uncovered_Construct)
 }

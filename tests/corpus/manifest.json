@@ -59411,6 +59411,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_type_deep_map_identity",
+      "category": "type_checking",
+      "path": "cases/m3_type_deep_map_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+     },
+     {
       "id": "m3_type_deep_enumerated_array_identity",
       "category": "type_checking",
       "path": "cases/m3_type_deep_enumerated_array_identity",
