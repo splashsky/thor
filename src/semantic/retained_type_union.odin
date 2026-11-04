@@ -29,6 +29,57 @@ retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (boo
 }
 
 @(private="package", require_results)
+retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: Scope_ID, variant: Type_ID, report: ^Uncovered_Report) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	index := 0
+	for symbol in data.symbols {
+		if symbol.scope != members {continue}
+		if symbol.kind != .Variable || member_name(data, symbol) != "" {return false, .Invalid_Scope}
+		equal, equal_error := retained_union_variants_equal(checker.artifact, symbol.type, variant)
+		if equal_error != .None {return false, equal_error}
+		if equal {
+			path: [65]Type_ID
+			if !retained_type_proven(data, variant, &path, 0) || input.diagnostics == nil {
+				return false, retained_uncovered_node(input, report)
+			}
+			current, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None || current.parent == 0 {return false, .Invalid_Value}
+			previous, previous_error := syntax.first_child(input.tree, current.parent)
+			if previous_error != .None || previous == 0 {return false, .Invalid_Value}
+			for _ in 0..<index {
+				previous, previous_error = syntax.next_sibling(input.tree, previous)
+				if previous_error != .None || previous == 0 {return false, .Invalid_Value}
+			}
+			previous_node, previous_node_error := syntax.node(input.tree, previous)
+			if previous_node_error != .None {return false, .Invalid_Value}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+			defer mem.dynamic_arena_destroy(&arena)
+			spelling, rendered := render_deref_type(checker.artifact, variant, input.description, mem.dynamic_arena_allocator(&arena))
+			if !rendered {return false, retained_uncovered_node(input, report)}
+			prefix, suffix := "Duplicate variant type '", "'"
+			if len(spelling) > max(int) - len(prefix) - len(suffix) {return false, .Too_Large}
+			message := make([]u8, len(prefix) + len(spelling) + len(suffix), input.scratch)
+			if message == nil {return false, .Allocation_Failed}
+			defer delete(message, input.scratch)
+			at := copy(message, prefix)
+			at += copy(message[at:], spelling)
+			at += copy(message[at:], suffix)
+			labels := [?]diagnostic.Label{{span = previous_node.span, message = "Previous found"}}
+			error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM005", severity = .Error, primary = current.span,
+				message = string(message[:at]), labels = labels[:],
+			})
+			return true, error
+		}
+		index += 1
+	}
+	return false, .None
+}
+
+@(private="package", require_results)
 retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_ID, span: source.Span) -> Error {
 	data, error := artifact_writable(artifact)
 	if error != .None {return error}

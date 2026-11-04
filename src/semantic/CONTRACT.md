@@ -1362,6 +1362,11 @@ are diagnosed as described above when their other variant obligations are proven
 A repeated direct union variant with an invalid self-reference is omitted from
 variant uniqueness checks so each invalid use is reported; nested variants still
 require ordinary uniqueness proof and remain uncovered when it fails.
+For proven duplicate union variants, type checking reports the reference's
+rendered type and previous source location, skips the duplicate, and continues
+checking subsequent variants. Previous locations follow the reference's
+variant-index rule even when earlier duplicates were skipped. An absent sink,
+an unproven type or an unrenderable spelling remains uncovered.
 A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent

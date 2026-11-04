@@ -65406,6 +65406,39 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_union_duplicate_variant",
+      "category": "type_rejection",
+      "path": "cases/m3_union_duplicate_variant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type 'int'",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_union_duplicate_variant_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_union_duplicate_variant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type 'int'",
+      "diagnostic_position": {"offset": 32, "line": 2, "column": 20},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_union_duplicate_variant_array",
+      "category": "type_rejection",
+      "path": "cases/m3_union_duplicate_variant_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type '[2]int'",
+      "diagnostic_position": {"offset": 32, "line": 2, "column": 20},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",
