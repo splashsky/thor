@@ -41,6 +41,18 @@ retained_pending_foreign_import_records_each_binding :: proc(t: ^testing.T) {
 	exported, exported_error := semantic.lookup_name(artifact, other, "b")
 	testing.expect_value(t, unexported_error, semantic.Error.Unresolved)
 	testing.expect(t, exported_error == .None && exported == declarations[1].symbol)
+	short_artifact, short_artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, short_artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&short_artifact)
+	short_pkg, _ := semantic.artifact_scope(short_artifact, 0, .Package)
+	short_file, _ := semantic.artifact_scope(short_artifact, short_pkg, .File)
+	short_pending := semantic.Retained_Pending_Foreign{imports = imports[:1]}
+	short, short_error := semantic.collect_retained_pending_file_foreign_declarations(
+		short_artifact, short_pkg, short_file, bundle.snapshot, tree, declarations[:], &short_pending,
+	)
+	testing.expect(t, short_error == .Exhausted && short.count == 1 && short_pending.import_count == 1)
+	_, unbound_error := semantic.lookup_name(short_artifact, short_file, "b")
+	testing.expect_value(t, unbound_error, semantic.Error.Unresolved)
 }
 
 @(test)
