@@ -5270,7 +5270,8 @@ the element type and an `int` index; `string` and `string16` iteration binds a
 `rune` and an `int` index. String constants are accepted as well as runtime
 values. Checked interval operands bind a value of the unified endpoint type
 and an `int` index; invalid or unproved intervals fail closed after any
-reference finding. A proven map operand instead binds its key type first and
+reference finding. A proven enumerated array binds its element type and its
+enum index type. A proven map operand instead binds its key type first and
 its value type second, including when only the key is named. A proven enum
 type operand binds the enum type and an `int` index. Iterator bindings
 for a proven bit-set value bind one element of its element type; a second

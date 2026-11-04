@@ -2076,7 +2076,8 @@ does not yet use this retained body checker.
 
 Ordinary range-for additionally checks strings and string16, slices, dynamic
 arrays, fixed dynamic arrays and checked intervals, binding reference element
-and index types. Proven maps bind keys and values in that order, and proven
+and index types. Proven enumerated arrays retain their enum index type. Proven
+maps bind keys and values in that order, and proven
 enum types bind enum values and integer indices. Proven bit-set values bind
 one value of the element type. Their block and single-statement bodies use
 the same scoped checking. A second bit-set loop name reports the reference
