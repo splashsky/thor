@@ -47,7 +47,12 @@ retained_builtin_overflow :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	if x_untyped && y_untyped {
 		same, same_error := types_equal(data.artifact, x.type, y.type)
 		if same_error != .None {return {}, same_error}
-		if !same {return {}, retained_uncovered_builtin(input, id, report)}
+		if !same {
+			x_rank := retained_ordered_untyped_rank(x_basic.untyped)
+			y_rank := retained_ordered_untyped_rank(y_basic.untyped)
+			if x_rank == 0 || y_rank == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+			if x_rank < y_rank {x.type = y.type}
+		}
 	}
 	if y_untyped && !x_untyped {
 		y, y_error = retained_convert_to_typed(nested, y, x.type)

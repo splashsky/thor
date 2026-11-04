@@ -5,6 +5,50 @@ import "../source"
 import "../target"
 import "core:testing"
 
+// Reference: m3builtin_overflow_mixed_untyped.
+@(test)
+retained_builtin_overflow_promotes_mixed_untyped_diagnostics :: proc(t: ^testing.T) {
+	for kind in ([?]Builtin_Kind{.Intrinsic_Overflow_Add, .Intrinsic_Overflow_Sub, .Intrinsic_Overflow_Mul}) {
+		for example in ([?]struct {float_first, rune: bool}{
+			{true, false}, {false, false}, {true, true}, {false, true},
+		}) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+			data := (^Retained_Checker_Data)(f.checker)
+			integer, _ := retained_untyped_basic(f.artifact, .Rune if example.rune else .Integer)
+			float, _ := retained_untyped_basic(f.artifact, .Float)
+			integer_value, _ := retained_store_exact(data, 0, exact_test_int("1"))
+			float_value, _ := retained_store_exact(data, 0, exact_test_int("2"))
+			a := Retained_Operand{mode = .Constant, type = integer, exact = integer_value}
+			b := Retained_Operand{mode = .Constant, type = float, exact = float_value}
+			_, _ = retained_universe_add(data, "x", .Constant, b if example.float_first else a)
+			_, _ = retained_universe_add(data, "y", .Constant, a if example.float_first else b)
+			input := retained_builtin_test_input(&f)
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			report: Uncovered_Report
+			result, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+			if testing.expect_value(t, error, Error.None) {
+				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				if testing.expect_value(t, sink.message_count, 1) {
+					message := "Expected a typed integer for 'overflow_add', got untyped float"
+					if kind == .Intrinsic_Overflow_Sub {message = "Expected a typed integer for 'overflow_sub', got untyped float"}
+					if kind == .Intrinsic_Overflow_Mul {message = "Expected a typed integer for 'overflow_mul', got untyped float"}
+					if example.rune {
+						message = "Expected a typed integer for 'overflow_add', got untyped rune"
+						if kind == .Intrinsic_Overflow_Sub {message = "Expected a typed integer for 'overflow_sub', got untyped rune"}
+						if kind == .Intrinsic_Overflow_Mul {message = "Expected a typed integer for 'overflow_mul', got untyped rune"}
+					}
+					testing.expect_value(t, messages[0].message, message)
+				}
+			}
+			retained_builtin_test_destroy(&f)
+		}
+	}
+}
+
 // Reference: m3builtin_intrinsic_overflow.
 @(test)
 retained_builtin_overflow_returns_value_and_boolean_tuple :: proc(t: ^testing.T) {

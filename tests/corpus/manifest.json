@@ -480,6 +480,33 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_overflow_mixed_rune",
+      "category": "call_checking",
+      "path": "cases/m3builtin_overflow_mixed_rune",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a typed integer for 'overflow_mul', got untyped rune"
+    },
+    {
+      "id": "m3builtin_overflow_mixed_untyped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_overflow_mixed_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a typed integer for 'overflow_add', got untyped float"
+    },
+    {
+      "id": "m3builtin_overflow_mixed_untyped_reverse",
+      "category": "call_checking",
+      "path": "cases/m3builtin_overflow_mixed_untyped_reverse",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a typed integer for 'overflow_sub', got untyped float"
+    },
+    {
       "id": "m3builtin_byte_swap_integer_like",
       "category": "call_checking",
       "path": "cases/m3builtin_byte_swap_integer_like",

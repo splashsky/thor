@@ -2606,8 +2606,9 @@ check the first operand before checking both operands in order, and convert
 untyped values toward a typed counterpart. Matching native-endian integer
 operands produce an artifact-owned two-element tuple of the integer type and
 `bool`. Matching untyped and basic non-integer, wrong-endian and mismatched
-types report at the first operand; mixed untyped types, other diagnostics and
-tuple operands fail closed.
+types report at the first operand. Mixed untyped integer, rune and float operands
+follow reference numeric promotion before that diagnostic; other mixed untyped
+types, other diagnostics and tuple operands fail closed.
 `saturating_add` and `saturating_sub` apply the same represented operand and
 diagnostic rules, returning a runtime value of the original integer type rather
 than an overflow tuple.
