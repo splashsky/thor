@@ -332,5 +332,16 @@ retained_simd_invalid_element_recovers_as_array :: proc(t: ^testing.T) {
 		testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 		testing.expect_value(t, messages[0].message, "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got 'i32le'")
 	}
+	u8_type, _ := retained_typed_basic(artifact, .U8)
+	slice, slice_error := artifact_slice(artifact, u8_type)
+	if !testing.expect_value(t, slice_error, Error.None) {return}
+	slice_scope, _ := artifact_scope(artifact, universe, .File)
+	_, _ = artifact_symbol(artifact, "i32le", slice_scope, .Type_Name, slice, false, {1, 8, 13})
+	input.scope = slice_scope
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	_, slice_error = retained_resolve_type(input, &report)
+	testing.expect_value(t, slice_error, Error.None)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got '[]u8'")
+	}
 }
-

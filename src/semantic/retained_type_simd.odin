@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../syntax"
 import "../target"
+import "core:mem"
 
 @(private="package", require_results)
 retained_simd_element_valid :: proc(artifact: Artifact, element: Type_ID) -> (bool, Error) {
@@ -44,7 +45,10 @@ retained_simd_element_diagnostic :: proc(input: Retained_Check_Input, directive,
 	data := (^Artifact_Data)(checker.artifact)
 	path: [65]Type_ID
 	if !retained_type_proven(data, element, &path, 0) {return retained_uncovered_node(uncovered, report)}
-	spelling, ok := render_deref_type(checker.artifact, element, input.description, input.scratch)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, element, input.description, mem.dynamic_arena_allocator(&arena))
 	if !ok {return retained_uncovered_node(uncovered, report)}
 	prefix := "Invalid element type for #simd, expected an integer, float, boolean, or 'rawptr' with no specific endianness, got '"
 	if len(spelling) > max(int) - len(prefix) - 1 {return .Too_Large}

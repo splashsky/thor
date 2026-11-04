@@ -15,7 +15,10 @@ retained_range_bit_set_invalid_backing :: proc(input: Retained_Check_Input, back
 	}
 	part, part_error := syntax.node(input.tree, backing_node)
 	if part_error != .None {return 0, .Invalid_Value}
-	spelling, ok := render_deref_type(checker.artifact, backing, input.description, input.scratch)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, backing, input.description, mem.dynamic_arena_allocator(&arena))
 	if !ok {return 0, retained_uncovered_node(input, report)}
 	prefix := "Expected an underlying integer or array of integers for the bit set, got "
 	if len(spelling) > max(int) - len(prefix) {return 0, .Too_Large}

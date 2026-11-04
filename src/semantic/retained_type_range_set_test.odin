@@ -149,6 +149,17 @@ retained_range_bit_set_resolves_syntax :: proc(t: ^testing.T) {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 15, 17})
 		testing.expect_value(t, messages[0].message, "Expected an underlying integer or array of integers for the bit set, got b8")
 	}
+	slice, slice_error := artifact_slice(artifact, u8_type)
+	if !testing.expect_value(t, slice_error, Error.None) {return}
+	slice_scope, _ := artifact_scope(artifact, universe, .File)
+	_, _ = artifact_symbol(artifact, "b8", slice_scope, .Type_Name, slice, false, {1, 15, 17})
+	input.scope = slice_scope
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	_, slice_error = retained_resolve_type(input, &report)
+	testing.expect_value(t, slice_error, Error.None)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Expected an underlying integer or array of integers for the bit set, got []u8")
+	}
 }
 
 @(test)
