@@ -141,10 +141,7 @@ descent_using :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 }
 
 @(private="package", require_results)
-descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
-	start := state.position
-	name := descent_node(state, .Name, start, start + 1)
-	descent_advance(state)
+descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool, start, name: int) -> int {
 	colon_position := state.position
 	colon := descent_node(state, .Operator, state.position, state.position + 1)
 	descent_expect_after(state, .Colon, ":", "identifier list")
@@ -156,6 +153,7 @@ descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	if target == 0 || state.nodes[target - 1].kind == .Invalid {
 		descent_error(state, colon_position, "Syntax Error: Labels can only be applied to a loop or switch statement")
 	}
+
 	if !in_procedure && state.halted {
 		position, previous := state.position, state.previous
 		state.position, state.previous, state.halted = body_position, body_previous, false
@@ -166,4 +164,16 @@ descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	result := descent_node(state, .Labeled_Statement, start, state.position, children[:])
 	descent_separator(state)
 	return result
+}
+
+@(private="package", require_results)
+descent_label_attachment :: proc(state: ^Descent) -> bool {
+	if state.tokens[state.position].kind != .Colon || state.position + 1 >= len(state.tokens) {return false}
+	after := state.tokens[state.position + 1].kind
+	if after == .Open_Brace || after == .Kw_If || after == .Kw_For || after == .Kw_Switch {return true}
+	if after != .Hash || state.position + 3 >= len(state.tokens) ||
+	   state.tokens[state.position + 2].kind != .Identifier {return false}
+	directive := descent_spelling(state, state.position + 2)
+	following := state.tokens[state.position + 3].kind
+	return directive == "partial" && following == .Kw_Switch || directive == "reverse" && following == .Kw_For
 }

@@ -24,8 +24,6 @@ label_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, list: int,
 		data.used -= 1
 		if name != 0 && data.nodes[name - 1].node.kind == .Identifier_Expression && data.tokens[int(data.nodes[name - 1].node.tokens.start)].kind == .Identifier {
 			data.nodes[name - 1].node.kind = .Name
-		} else {
-			expression_message(data, "PAR072", "A label needs a plain identifier as its name.", "Write a name without parentheses, selectors, or other expressions before ':'.", frame.start)
 		}
 	} else {
 		expression_message(data, "PAR072", "A labeled statement needs exactly one label name.", "Write one name before ':'.", frame.start)

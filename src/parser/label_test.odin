@@ -127,8 +127,7 @@ label_recognition_keeps_declarations_headers_and_opaque_directives_distinct :: p
 label_recovery_preserves_invalid_names_prefixes_and_attachments :: proc(t: ^testing.T) {
 	Example :: struct {text, code: string}
 	for example in ([?]Example{
-		{"{(exit): for {break}}", "PAR072"}, {"{1: for {break}}", "PAR072"},
-		{"{thing.exit: for {break}}", "PAR072"}, {"{a,b: for {break}}", "PAR072"},
+		{"{a,b: for {break}}", "PAR072"},
 		{"{using exit: for {break}}", "PAR073"}, {"{exit: when ready {}}", "PAR073"},
 		{"{exit: return}", "PAR073"}, {"{exit: do return}", "PAR073"},
 		{"{exit: defer effect()}", "PAR073"}, {"{exit: break}", "PAR073"},
@@ -139,6 +138,27 @@ label_recovery_preserves_invalid_names_prefixes_and_attachments :: proc(t: ^test
 			testing.expect_value(t, f.result.region_count, 0)
 			testing.expect(t, f.result.diagnostic_count > 0)
 			testing.expect_value(t, f.messages[0].code, example.code)
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
+label_names_preserve_single_expressions_for_semantic_validation :: proc(t: ^testing.T) {
+	Example :: struct {text: string, kind: syntax.Kind}
+	for example in ([?]Example{
+		{"{(exit): for {break}}", .Parenthesized_Expression},
+		{"{1: for {break}}", .Literal_Expression},
+		{"{thing.exit: for {break}}", .Selector_Expression},
+	}) {
+		f: Expression_Fixture
+		if make_expression(t, example.text, &f, body_context = true) {
+			testing.expect(t, !f.result.has_errors)
+			statement, _ := syntax.first_child(f.tree, f.result.expression)
+			declaration, _ := syntax.first_child(f.tree, statement)
+			name, _ := syntax.first_child(f.tree, declaration)
+			node, _ := syntax.node(f.tree, name)
+			testing.expect_value(t, node.kind, example.kind)
 		}
 		destroy_expression_fixture(&f)
 	}
@@ -172,7 +192,7 @@ labeled_constructs_keep_nested_body_regions_and_prior_errors :: proc(t: ^testing
 label_publication_is_atomic_and_survives_workspace_reuse :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)
-	if !make_expression(t, "{(exit): for {break}}", &f, body_context = true) {return}
+	if !make_expression(t, "{a,b: for {break}}", &f, body_context = true) {return}
 	nodes := make([]syntax.Node, f.result.node_count)
 	defer delete(nodes)
 	nodes[0].kind = .Invalid
@@ -202,7 +222,7 @@ deep_labels_and_invalid_label_chains_use_only_explicit_scratch :: proc(t: ^testi
 		bytes[length] = '}'; length += 1
 		f: Expression_Fixture
 		if make_expression(t, string(bytes[:length]), &f, body_context = true) {
-			testing.expect_value(t, f.result.has_errors, form == 2)
+			testing.expect(t, !f.result.has_errors)
 			testing.expect_value(t, f.result.region_count, 0)
 		}
 		destroy_expression_fixture(&f)

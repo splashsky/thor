@@ -130,6 +130,9 @@ parsing its parentheses already produced a finding. A foreign block's opening
 brace may follow on the next line, but not after an intervening line.
 Assignment placement within a foreign block's nested statements uses the
 enclosing procedure context, independently of the block's declaration scope.
+For a label followed by an eligible attachment, a single parsed expression
+before the colon is retained as the label name; whether it is an identifier is
+a semantic obligation. The regional body parser preserves the same role.
 
 `normalize_import_path` trims surrounding spaces, tabs, CR, and LF and validates decoded
 ordinary or single foreign import paths without filesystem access. It returns

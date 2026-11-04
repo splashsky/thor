@@ -531,6 +531,33 @@ descent_foreign_conditional_assignment_uses_enclosing_procedure_scope :: proc(t:
 }
 
 @(test)
+descent_labels_preserve_expression_names_for_checking :: proc(t: ^testing.T) {
+	Example :: struct {text: string, kind: syntax.Kind}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { (exit): for {} }\n", .Parenthesized_Expression},
+		{"package p\nf :: proc() { 1: for {} }\n", .Literal_Expression},
+		{"package p\nf :: proc() { thing.exit: for {} }\n", .Selector_Expression},
+	}) {
+		fixture: Outline_Fixture
+		if !make_outline(t, example.text, &fixture) {continue}
+		messages: [8]diagnostic.Message
+		message_text: [1024]u8
+		nodes: [128]Descent_Node
+		state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+		_ = descent_file(&state)
+		testing.expect_value(t, state.message_count, 0)
+		found := false
+		for node in state.nodes[:state.node_count] {
+			if node.kind != .Label_Declaration || node.first == 0 {continue}
+			testing.expect_value(t, state.nodes[node.first - 1].kind, example.kind)
+			found = true
+		}
+		testing.expect(t, found)
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 descent_foreign_statement_span_respects_line_boundaries :: proc(t: ^testing.T) {
 	Example :: struct {body: string, width: u64}
 	examples := [?]Example{

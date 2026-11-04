@@ -101,7 +101,7 @@ control_attachment_errors_preserve_label_and_statement_context :: proc(t: ^testi
 	for text in ([?]string{"{(outer): #reverse for x in values {break outer}}", "{using outer: #partial switch x {case:}}", "{outer:\n#reverse for x in values {break outer}}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, body_context = true) {
-			testing.expect_value(t, f.result.has_errors, text[1] != 'o')
+			testing.expect_value(t, f.result.has_errors, text[1] == 'u')
 		}
 		destroy_expression_fixture(&f)
 	}

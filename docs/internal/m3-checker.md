@@ -2167,6 +2167,16 @@ legacy production checker returns `thor: check pipeline failed` after parsing;
 it no longer reports the incorrect file-scope syntax errors. The retained
 coverage metric must not count this legacy tool failure as a match.
 
+For labels, `parser.cpp` 4510–4629 parses the complete left expression list,
+then permits one expression before `:` on an eligible attachment; only
+`check_stmt.cpp` 731–738 requires the label name to be an identifier. The
+file and regional parsers now retain a non-identifier expression for that
+semantic obligation instead of emitting syntax errors. Focused parser tests
+cover parenthesized, literal and selector expressions. The distinct-candidate
+comparison `artifacts\corpus\20261104T100459Z-05a9f64a` still fails 0/3:
+the legacy production checker reports a tool failure after the parser accepts
+the forms. This parser fix does not claim that checker diagnostic completion.
+
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it
 reports 0 covered-match, 0 covered-mismatch and 5,304 uncovered, including

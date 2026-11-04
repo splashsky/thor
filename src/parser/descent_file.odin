@@ -198,12 +198,20 @@ descent_count_text :: proc "contextless" (value: int, storage: ^[24]u8) -> strin
 }
 
 @(private="package", require_results)
-descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declaration: ^bool = nil, in_procedure := false) -> int {
+descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declaration: ^bool = nil, in_procedure := false, allow_label := false) -> int {
 	start := state.position
 	left, left_count := descent_expression_list(state, true, lhs = true)
 	if left == 0 {return 0}
 	kind := state.tokens[state.position].kind
 	if kind == .Colon {
+		if allow_label && left_count == 1 && descent_label_attachment(state) {
+			name := state.nodes[left - 1].first
+			if name != 0 && state.nodes[name - 1].kind == .Identifier_Expression &&
+			   state.tokens[state.nodes[name - 1].start].kind == .Identifier {
+				state.nodes[name - 1].kind = .Name
+			}
+			return descent_label(state, file_scope, in_procedure, start, name)
+		}
 		colon := descent_node(state, .Operator, state.position, state.position + 1)
 		descent_advance(state)
 		first := state.nodes[left - 1].first
@@ -418,19 +426,8 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		statement_expression = true
 	}
 	if statement_expression {
-		if kind == .Identifier && state.tokens[start + 1].kind == .Colon {
-			after := state.tokens[start + 2].kind
-			directed_label := false
-			if after == .Hash && start + 4 < len(state.tokens) && state.tokens[start + 3].kind == .Identifier {
-				directive := descent_spelling(state, start + 3)
-				following := state.tokens[start + 4].kind
-				directed_label = directive == "partial" && following == .Kw_Switch || directive == "reverse" && following == .Kw_For
-			}
-			if after == .Open_Brace || after == .Kw_If || after == .Kw_For || after == .Kw_Switch || directed_label {
-				return descent_label(state, file_scope, in_procedure)
-			}
-		}
-		node := descent_simple_statement(state, file_scope, in_procedure = in_procedure)
+		node := descent_simple_statement(state, file_scope, in_procedure = in_procedure, allow_label = true)
+		if node != 0 && state.nodes[node - 1].kind == .Labeled_Statement {return node}
 		descent_separator(state)
 		return node
 	}

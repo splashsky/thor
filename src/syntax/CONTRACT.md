@@ -433,8 +433,9 @@ scope, branch edge, or retention effect. Definitions and branch-name references
 are independent source nodes; matching spelling does not establish a target.
 Ranges retain the declaration and attached construct, including any terminator
 consumed inside a 'do' child. Outer statement separators remain normalized tokens.
-Recovery can retain a non-name expression/list, a 'using' prefix, an invalid
-attachment, or omitted children with producer findings. These nodes do not bind
+An expression-shaped single label name is retained for semantic validation;
+it need not produce a parser finding. Recovery can retain a list, a 'using'
+prefix, an invalid attachment, or omitted children with producer findings. These nodes do not bind
 names, validate blank/duplicate labels, resolve scope/procedure boundaries or
 forward references, determine break/continue applicability, schedule defers, or
 authorize removing syntax. Nested grammar obligations and required semantic
