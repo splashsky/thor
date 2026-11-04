@@ -346,6 +346,8 @@ def uncovered_owner(stage: int, kind: str) -> str:
     if stage in {3, 6}:
         return "decl_or_expr"
     if stage == 5:
+        if kind == "Foreign_Block_Declaration":
+            return "decl"
         if kind == "Field_Declaration":
             return "core_or_decl"
         if kind in {"Call_Expression", "Identifier_Expression", "Name",
