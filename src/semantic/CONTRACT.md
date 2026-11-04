@@ -822,7 +822,7 @@ and artifact rather than retry. They must
 outlive the resulting handles. Calls are deterministic, perform no I/O, and
 allow cancellation between calls.
 The optional `Retained_Intrinsics_Metadata{target_known, description,
-atomic_memory_order_known}` supplies the same validated target used to
+atomic_memory_order_known, fast_math_known}` supplies the same validated target used to
 initialize the universe. The caller sets `atomic_memory_order_known` only after
 establishing that the selected reference's atomic enum matches the verified
 member layout below. When that fact and the target are known,
@@ -831,8 +831,17 @@ initialization also creates the reference's integer-backed nominal
 `Acq_Rel` and `Seq_Cst` members, with respective values 0 through 5, in the
 intrinsics package. Unknown layout or target creates no such type; a known
 layout without a target, or an invalid known target, is rejected before mutation.
-The description is borrowed only for the
-call. These bindings do not attest completeness of the intrinsics package.
+The caller sets `fast_math_known` only after establishing that the selected
+reference has the verified `Fast_Math_Flag` and `Fast_Math_Flags` profile:
+a nominal `u8`-backed enum with members `Allow_Reassoc`, `No_NaNs`,
+`No_Infs`, `No_Signed_Zeros`, `Allow_Reciprocal`, `Allow_Contract`, and
+`Approx_Func` at values 0 through 6, and a distinct enum-element bit set
+with explicit `u32` backing. With this attestation initialization installs
+both package type entities; without it neither is installed. A known profile
+without a target is rejected before mutation. Selector operand lookup validates
+each type entity's scope, kind, type and unique package spelling. The
+description is borrowed only for the call. These bindings do not attest
+completeness of the intrinsics package.
 
 `retained_intrinsics_atomic_memory_order(checker) -> (Symbol_ID, Type_ID, Error)`
 returns that single initialized package entity and its nominal type, or

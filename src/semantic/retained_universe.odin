@@ -171,10 +171,10 @@ retained_universe_integer :: proc(data: ^Retained_Checker_Data, name: string, va
 }
 
 @(private="package", require_results)
-retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field, start: i64 = 0) -> (Type_ID, Symbol_ID, Error) {
+retained_universe_named_enum :: proc(data: ^Retained_Checker_Data, description: target.Description, scope: Scope_ID, type_name: string, fields: []Retained_Target_Enum_Field, start: i64 = 0, base_kind := target.Basic_Kind.Int) -> (Type_ID, Symbol_ID, Error) {
 	members, scope_error := artifact_scope(data.artifact, 0, .Block)
 	if scope_error != .None {return 0, 0, scope_error}
-	base, base_error := retained_typed_basic(data.artifact, .Int)
+	base, base_error := retained_typed_basic(data.artifact, base_kind)
 	if base_error != .None {return 0, 0, base_error}
 	enum_type, enum_error := retained_enum_type(data.artifact, members, base, description)
 	if enum_error != .None {return 0, 0, enum_error}

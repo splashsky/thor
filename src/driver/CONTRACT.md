@@ -117,8 +117,11 @@ and passes those explicit values to universe initialization; it
 does not infer them from the host. An optional caller-supplied universe
 metadata record replaces those defaults for a probe; its string slices and
 other inputs are borrowed only during initialization, which copies their
-values. Missing build identity and timestamp values remain unbound. Its syntactic dispatch inventory includes inactive
-branches and is not a semantic-checking result. An uncovered dispatch remains a
+values. Missing build identity and timestamp values remain unbound. Its
+development invocation attests the pinned reference's fast-math intrinsic
+types, but other intrinsic entities remain separately unchecked. Its
+syntactic dispatch inventory includes inactive branches and is not a
+semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 For census only, it can advance past pending collection when all uncovered
 items have complete *pending bindings*: foreign blocks and resolved

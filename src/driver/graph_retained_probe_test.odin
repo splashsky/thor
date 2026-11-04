@@ -407,7 +407,7 @@ graph_retained_source_provenance_does_not_authorize_rejection :: proc(t: ^testin
 }
 
 @(private="package", require_results)
-graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil) -> (result: Retained_Graph_Probe, error: semantic.Error) {
+graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
 	   diagnostics == nil || diagnostics.message_count != 0 || diagnostics.label_count != 0 ||
@@ -807,6 +807,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				if error != .None {return result, error}
 				if init_error := semantic.retained_initialize_intrinsics(checker, intrinsics, {
 					target_known = true, description = description, atomic_memory_order_known = atomic_order_known,
+					fast_math_known = fast_math_known,
 				}); init_error != .None {return result, init_error}
 			}
 			if is_builtin && builtin == 0 {
@@ -1098,6 +1099,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
+	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
@@ -1143,6 +1145,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-intrinsic-atomic/a.odin":
 		text = "package p\nimport i \"base:intrinsics\"\nX :: i.Atomic_Memory_Order\nY :: (i.Atomic_Memory_Order)\n"
 	case "/retained-intrinsic-atomic/b.odin":
+		text = "package p\n"
+	case "/retained-intrinsic-fast/a.odin", "/retained-intrinsic-fast-unknown/a.odin":
+		text = "package p\nimport i \"base:intrinsics\"\nX :: i.Fast_Math_Flag\nY :: (i.Fast_Math_Flags)\n"
+	case "/retained-intrinsic-fast/b.odin", "/retained-intrinsic-fast-unknown/b.odin":
 		text = "package p\n"
 	case "/retained-builtin/a.odin":
 		text = "package p\nimport b \"base:builtin\"\nX :: 1\n"
@@ -1313,7 +1319,7 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-intrinsic-atomic", "/retained-builtin", "/retained-builtin-missing", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-intrinsic-atomic", "/retained-intrinsic-fast", "/retained-intrinsic-fast-unknown", "/retained-builtin", "/retained-builtin-missing", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -1337,7 +1343,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		report := semantic.Uncovered_Report{builtins = builtins[:]}
 		coverage := make([]Retained_Graph_Package_Coverage, graph.package_count, context.allocator)
 		if !testing.expect_value(t, len(coverage), graph.package_count) {graph_free(&graph); return}
-		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage, true)
+		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage, true, fast_math_known = path == "/retained-intrinsic-fast")
 		testing.expectf(t, error == .Uncovered_Construct, "graph %s returned %v", path, error)
 		testing.expectf(t, result.pending_collection_complete, "graph %s did not complete pending collection", path)
 		switch path {
@@ -1388,6 +1394,13 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, result.resolved, 2)
+		case "/retained-intrinsic-fast":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.imports, 1)
+			testing.expect_value(t, result.resolved, 2)
+		case "/retained-intrinsic-fast-unknown":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.resolved, 0)
 		case "/retained-builtin":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 2)
@@ -1828,7 +1841,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		                      len(coverage) == graph.package_count) {return}
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
-		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage)
+		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, fast_math_known = true)
 		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)

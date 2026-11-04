@@ -14839,6 +14839,22 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_intrinsics_fast_math_identity",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_intrinsics_fast_math_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_intrinsics_fast_math",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_intrinsics_fast_math",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_when_private_universe",
       "category": "checker_declarations",
       "path": "cases/m3decl_when_private_universe",
