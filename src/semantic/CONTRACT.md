@@ -1558,6 +1558,9 @@ Callers must set it whenever package/file completeness is unproven, and must
 separately establish lexical-scope completeness. This is a conservative lookup
 policy, not a package-completeness proof or permission to diagnose undeclared
 names. It is inherited by nested checks.
+`lexical_body` is reserved for the body checker and must be zero at external
+entry points. It identifies call-scoped lexical evidence, not artifact-owned
+storage or permission to retain a pointer after the body call.
 `default_target_features` is false when the selected features are unknown.
 It may be true only when the caller has established that the selected
 reference/compiler metadata and target match the target component's recorded
@@ -4141,6 +4144,19 @@ The body starts with it clear, and control-body checking sets it while that
 proof is unavailable. Direct statement callers must set it whenever those
 obligations are unverified. A named declaration in that scope reports uncovered
 instead of guessing whether a scope-exit diagnostic is required.
+
+The body checker also supplies call-scoped lexical lookup evidence. It checks
+the current node against the same immutable tree and snapshot, verifies the
+enclosing artifact scope chain and rejects unaccounted `using` edges. Each
+enclosing statement sequence is examined for declarations or directives that
+can introduce bindings outside ordinary sequential variable declarations.
+Uncollected constants, conditional declarations, using statements, labels and
+other unclassified binding effects prevent the proof, and a lookup then fails
+closed before a diagnostic can rely on a shadowed name. The current proof
+accepts only an empty procedure signature; it is not package/universe
+completeness or an undeclared-name proof. The caller must not mutate source,
+scopes or bindings during the body call. Proof is recomputed for each lookup,
+retains no syntax or scope storage, and is invalid outside that call.
 
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The

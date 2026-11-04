@@ -54,6 +54,7 @@ Retained_Check_Input :: struct {
 	unverified_package_scope: bool,
 	control_flow: Retained_Control_Flow,
 	unverified_local_usage: bool,
+	lexical_body: Retained_Lexical_Body,
 }
 
 Builtin_Uncovered :: struct {
@@ -75,6 +76,11 @@ Uncovered_Report :: struct {
 retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> (Symbol_ID, Error) {
 	if input.checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
+	if input.lexical_body != nil {
+		proven, proof_error := retained_body_lexical_bindings_proven(input)
+		if proof_error != .None {return 0, proof_error}
+		if !proven {return 0, .Unresolved}
+	}
 	symbol, error := lookup_name(data.artifact, input.scope, name)
 	if error != .None && error != .Unresolved {return 0, error}
 	if input.conditional_lookup_guard {

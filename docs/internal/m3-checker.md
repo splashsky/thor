@@ -1138,7 +1138,11 @@ The total events were 26740 for runtime and 152468 for fmt in both inventories.
 a lexical procedure scope, binds parameters and named results, and dispatches
 the body through the general statement checker. Incomplete package/file scopes
 make nonlocal lookups uncovered, including signature type lookups; lexical
-bindings can still resolve. No checked-body or lowering evidence is published.
+bindings can still resolve when the call-scoped body proof accounts for their
+scope chain and forward-visible bindings. Local constants, conditional
+declarations, `using` and labels currently prevent that proof rather than
+allowing premature lookup or diagnostics. No checked-body or lowering evidence
+is published.
 The terminating-statement analysis covers final
 returns, blocks, both arms of conditionals, unconditional loops without
 unproven exits, and default switches with terminating cases. Calls and unresolved

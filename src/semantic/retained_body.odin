@@ -5,7 +5,7 @@ import "../syntax"
 
 @(require_results)
 retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
-	if input.control_flow != nil {return .Invalid_Value}
+	if input.control_flow != nil || input.lexical_body != nil {return .Invalid_Value}
 	checked := input
 	checked.unverified_package_scope = true
 	procedure, procedure_error := retained_prepare_procedure_handle(checked, report)
@@ -31,6 +31,11 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	nested.enclosing_procedure = signature
 	nested.context_availability = .Unknown
 	nested.unverified_local_usage = false
+	lexical := Retained_Lexical_Body_Data{
+		tree = input.tree, snapshot = input.snapshot, body = body,
+		procedure_scope = procedure_scope, signature = signature,
+	}
+	nested.lexical_body = Retained_Lexical_Body(&lexical)
 	breaks, breaks_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
 	if breaks_error != nil {return .Allocation_Failed}
 	statements, statements_error := make([dynamic]Retained_Control_Flow_Statement, 0, 0, input.scratch)

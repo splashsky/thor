@@ -1,0 +1,106 @@
+package semantic
+
+import "../source"
+import "../syntax"
+
+@(private="package")
+Retained_Lexical_Body :: distinct rawptr
+
+@(private="package")
+Retained_Lexical_Body_Data :: struct {
+	tree: syntax.Tree,
+	snapshot: source.Snapshot,
+	body: syntax.Node_ID,
+	procedure_scope: Scope_ID,
+	signature: Type_ID,
+}
+
+@(private="package", require_results)
+retained_body_lexical_items_proven :: proc(tree: syntax.Tree, block: syntax.Node_ID) -> (bool, Error) {
+	child, child_error := syntax.first_child(tree, block)
+	if child_error != .None {return false, .Invalid_Value}
+	for child != 0 {
+		node, node_error := syntax.node(tree, child)
+		if node_error != .None {return false, .Invalid_Value}
+		#partial switch node.kind {
+		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
+		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
+		     .For_Statement, .Range_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		case .Local_Declaration:
+			names, names_error := syntax.first_child(tree, child)
+			if names_error != .None || names == 0 {return false, .Invalid_Value}
+			names_node, names_node_error := syntax.node(tree, names)
+			if names_node_error != .None || names_node.kind != .Name_List {return false, .None}
+			colon, colon_error := syntax.next_sibling(tree, names)
+			if colon_error != .None || colon == 0 {return false, .Invalid_Value}
+			colon_node, colon_node_error := syntax.node(tree, colon)
+			if colon_node_error != .None || colon_node.kind != .Operator ||
+			   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return false, .Invalid_Value}
+			colon_token, colon_token_error := syntax.token(tree, colon_node.tokens.start)
+			if colon_token_error != .None || colon_token.kind != .Colon {return false, .Invalid_Value}
+			part, part_error := syntax.next_sibling(tree, colon)
+			if part_error != .None || part == 0 {return false, .Invalid_Value}
+			part_node, part_node_error := syntax.node(tree, part)
+			if part_node_error != .None {return false, .Invalid_Value}
+			if part_node.kind != .Operator {
+				part, part_error = syntax.next_sibling(tree, part)
+				if part_error != .None {return false, .Invalid_Value}
+				if part == 0 {return false, .None}
+				part_node, part_node_error = syntax.node(tree, part)
+				if part_node_error != .None {return false, .Invalid_Value}
+			}
+			if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
+				return false, .None
+			}
+			token, token_error := syntax.token(tree, part_node.tokens.start)
+			if token_error != .None {return false, .Invalid_Value}
+			if token.kind != .Assign {return false, .None}
+		case:
+			return false, .None
+		}
+		child, child_error = syntax.next_sibling(tree, child)
+		if child_error != .None {return false, .Invalid_Value}
+	}
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (bool, Error) {
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	if body == nil || body.tree != input.tree || body.snapshot != input.snapshot {return false, .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if body.signature == 0 || body.signature != input.enclosing_procedure ||
+	   u64(body.signature) > u64(len(artifact.types)) {return false, .None}
+	signature := artifact.types[int(body.signature) - 1]
+	if signature.kind != .Proc || !signature.retained_proc {return false, .None}
+	for symbol in artifact.symbols {
+		if symbol.scope == signature.params || symbol.scope == signature.results {return false, .None}
+	}
+	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(body.procedure_scope) - 1].kind != .Procedure {return false, .Invalid_Scope}
+	for scope := input.scope; scope != 0; {
+		if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		info := artifact.scopes[int(scope) - 1]
+		if scope != body.procedure_scope && info.kind != .Block {return false, .None}
+		for edge in artifact.usings {
+			if edge.scope == scope {return false, .None}
+		}
+		if scope == body.procedure_scope {break}
+		scope = info.parent
+		if scope == 0 {return false, .None}
+	}
+	for id := input.node; id != 0; {
+		node, node_error := syntax.node(input.tree, id)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Procedure_Expression {return false, .None}
+		if node.kind == .Block_Statement || node.kind == .Case_Body {
+			proven, proof_error := retained_body_lexical_items_proven(input.tree, id)
+			if proof_error != .None || !proven {return false, proof_error}
+		}
+		if id == body.body {return true, .None}
+		id = node.parent
+	}
+	return false, .None
+}
