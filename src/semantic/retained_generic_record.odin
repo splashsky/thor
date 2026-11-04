@@ -274,7 +274,19 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	}
 	if base_error != .None {return {}, true, base_error}
 	_, _, extent_error := type_extent(data.artifact, base, input.description)
-	if extent_error != .None {return {}, true, retained_uncovered_node(record.input, report)}
+	if extent_error != .None {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, true, artifact_error}
+		path: [65]Type_ID
+		cycle, known := retained_generic_self_cycle(record.input, artifact, base, instance, &path, 0)
+		if !cycle || !known {return {}, true, retained_uncovered_node(record.input, report)}
+		if cycle_error := retained_generic_cycle_error(record.input, report, record.owner, record.parameters[:], args[:]); cycle_error != .None {
+			return {}, true, cycle_error
+		}
+		call_node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return {}, true, .Invalid_Value}
+		return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+	}
 	if complete_error := retained_generic_instance_complete(data.artifact, instance, base); complete_error != .None {
 		return {}, true, complete_error
 	}

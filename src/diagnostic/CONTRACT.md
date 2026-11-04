@@ -85,9 +85,10 @@ errors; unpromoted warnings retain their excerpt-free presentation.
 Deprecated-import warnings are likewise excerpt-free until promoted to errors.
 A reference record borrows its message and snapshot only during
 the call. Semantic text uses the standard message presentation above except
-`SEM060`, whose multiline false-constraint finding uses reference text
-presentation. Its single-space note represents the reference's blank separator:
-reference text renders a blank line and reference JSON renders an empty string.
+`SEM060` and `SEM061`, whose false-constraint and type-cycle findings use
+reference text presentation. A single-space `SEM060` note represents the
+reference's blank separator: reference text renders a blank line and reference
+JSON renders an empty string.
 
 Rendering and measurement perform no allocations, require no context, and have
 no I/O. The output buffer must not alias message strings, slices, or source

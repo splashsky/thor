@@ -138,12 +138,17 @@ retained_generic_union_reuses_recursive_pointer_instance :: proc(t: ^testing.T) 
 	retained_generic_recursive_record_test(t, header + "x :: List(int)\ny :: (List)((int))\n", len(header), true)
 }
 
+// Reference: m3generics_cycle_bare, m3generics_cycle_wrapped, m3generics_cycle_zero_array and m3generics_cycle_union.
 @(test)
-retained_generic_record_never_completes_value_cycles :: proc(t: ^testing.T) {
-	for text in ([?]string{
-		"package p\nBad :: struct(T: typeid) {value: Bad(T)}\na :: Bad(int)\n",
-		"package p\nBad :: struct(T: typeid) {value: (Bad)(T)}\na :: Bad(int)\n",
+retained_generic_record_reports_value_cycles :: proc(t: ^testing.T) {
+	for text, index in ([?]string{
+		"package p\nBad :: struct(T: typeid, N: i8) {value: Bad(T, N)}\na :: Bad(int, -1)\n",
+		"package p\nBad :: struct(T: typeid, N: i8) {value: (Bad)((T), (N))}\na :: (Bad)((int), (-1))\n",
 		"package p\nBad :: struct(T: typeid) {value: [0]Bad(T)}\na :: Bad(int)\n",
+		"package p\nBad :: union(T: typeid) {T, Bad(T)}\na :: Bad(int)\n",
+		"package p\nBad :: union(T: typeid) {T, (Bad)((T))}\na :: (Bad)((int))\n",
+		"package p\nBad :: struct(T: typeid) {value: Bad(T), huge: [268435456]u8}\na :: Bad(int)\n",
+		"package p\nBad :: struct(T: typeid) {value: Bad(T), huge: ^[268435456]u8}\na :: Bad(int)\n",
 	}) {
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
@@ -171,6 +176,39 @@ retained_generic_record_never_completes_value_cycles :: proc(t: ^testing.T) {
 			report: semantic.Uncovered_Report
 			_, error := semantic.check_retained_expression(input, &report)
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			messages: [1]diagnostic.Message
+			storage: [1024]u8
+			sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			input.diagnostics = &sink
+			value, diagnosed := semantic.check_retained_expression(input, &report)
+			if index >= 5 {
+				testing.expect_value(t, diagnosed, semantic.Error.Uncovered_Construct)
+				testing.expect_value(t, sink.message_count, 0)
+			} else if testing.expect_value(t, diagnosed, semantic.Error.None) &&
+			          testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid) &&
+			          testing.expect_value(t, sink.message_count, 1) {
+				expected := "Illegal type declaration cycle of `Bad($T=int, $N=-1)`" if index < 2 else "Illegal type declaration cycle of `Bad($T=int)`"
+				testing.expect_value(t, messages[0].message, expected)
+				testing.expect_value(t, messages[0].primary.start, u64(17))
+				testing.expect_value(t, messages[0].primary.end, u64(17))
+				if index == 0 {
+					output: [1024]u8
+					size, render_error := diagnostic.render_reference_text(messages[0], bundle.snapshot, false, true, output[:])
+					testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+					expected_text := "input.odin(2:8) Error: Illegal type declaration cycle of `Bad($T=int, $N=-1)` \n\tBad :: struct(T: typeid, N: i8) {value: Bad(T, N)} \n\t       ^ \n"
+					testing.expect_value(t, string(output[:size]), expected_text)
+					records := [?]diagnostic.Reference_Record{{messages[0], bundle.snapshot, false}}
+					size, render_error = diagnostic.render_reference_json(records[:], output[:])
+					testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+					expected_json := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"input.odin\",\n\t\t\t\t\"offset\": 17,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 8,\n\t\t\t\t\"end_column\": 8\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Illegal type declaration cycle of `Bad($T=int, $N=-1)`\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+					testing.expect_value(t, string(output[:size]), expected_json)
+				}
+				_, repeated := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, repeated, semantic.Error.Uncovered_Construct)
+				messages[0].primary = {1, 0, 0}
+				_, other_cycle := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, other_cycle, semantic.Error.Uncovered_Construct)
+			}
 		}
 		semantic.destroy_retained_checker(&checker)
 		semantic.destroy_artifact(&artifact)

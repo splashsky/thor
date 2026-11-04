@@ -810,6 +810,60 @@
       "diagnostic_contains": "'typeid_of' has been disallowed"
     },
     {
+      "id": "m3generics_cycle_union",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle"
+    },
+    {
+      "id": "m3generics_cycle_union_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_union_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle"
+    },
+    {
+      "id": "m3generics_cycle_order",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Error: \tWrapped($T=int)"
+    },
+    {
+      "id": "m3generics_cycle_bare",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_bare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle"
+    },
+    {
+      "id": "m3generics_cycle_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle"
+    },
+    {
+      "id": "m3generics_cycle_zero_array",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3generics_cycle_zero_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Illegal type declaration cycle"
+    },
+    {
       "id": "m3generics_union_recursive",
       "category": "polymorphic_records",
       "path": "cases/m3generics_union_recursive",

@@ -1290,8 +1290,8 @@ checking dispatches that operand to the generic call path, including transparent
 callee parentheses. Type arguments and parenthesized definitions use the
 ordinary type and declaration-shape resolvers. Each new instance checks its field
 types in a scope binding typed scalar arguments or their completed aliases or
-distinct types. Unsupported headers, fields, argument forms and in-progress
-recursive value layouts remain uncovered. A resolving key may supply its
+distinct types. Unsupported headers, fields and argument forms remain uncovered.
+Recursive value layouts require cycle proof. A resolving key may supply its
 reserved handle during field construction, allowing self and mutual pointer
 recursion (`m3generics_record_recursive`,
 `m3generics_record_mutual_recursive`, and `m3generics_union_recursive`).
@@ -1309,6 +1309,17 @@ text and JSON finding, including the record keyword as caller location;
 and growth. Multiple failures at the same condition remain uncovered because the
 reference combines distinct failures into one finding and suppresses duplicate
 instances. Nonconstant or unsupported conditions also remain uncovered.
+
+Direct value-layout self-cycles produce the reference cycle diagnostic at the
+record keyword when all other represented type obligations are proven. The
+bare, wrapped, and zero-length array cases are retained in
+`m3generics_cycle_bare`, `m3generics_cycle_wrapped`, and
+`m3generics_cycle_zero_array`; unions use the same presentation
+(`m3generics_cycle_union` and `m3generics_cycle_union_wrapped`). The reference
+may change a subsequent cycle's message when several cycles are checked
+together (`m3generics_cycle_order`);
+additional cycle findings in one sink therefore remain uncovered. Longer
+named-type paths and incomplete sibling obligations also remain uncovered.
 
 Procedure-instance keys now share the artifact-owned argument storage but use
 separate instance IDs, not nominal type IDs. Completion stores a retained

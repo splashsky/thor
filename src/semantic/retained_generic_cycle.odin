@@ -1,0 +1,122 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "core:mem"
+
+@(private="package", require_results)
+retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact_Data, current, instance: Type_ID, path: ^[65]Type_ID, depth: int, layout := true) -> (bool, bool) {
+	if current == instance {return layout, true}
+	if current == 0 || u64(current) > u64(len(data.types)) || depth >= len(path) {return false, false}
+	for previous in path[:depth] {if previous == current {return false, false}}
+	path[depth] = current
+	info := data.types[int(current) - 1]
+	#partial switch info.kind {
+	case .Distinct:
+		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
+		if found && is_reserved_named(data, current) {return false, false}
+		return found, known
+	case .Alias, .Array, .Enumerated_Array:
+		// The reference accepts an array count only when it fits one 28-bit exact-integer limb.
+		if info.kind != .Alias && info.count >= 1 << 28 {return false, false}
+		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
+		if !known {return false, false}
+		if !found {
+			_, _, extent_error := type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
+			if extent_error != .None {return false, false}
+		}
+		return found, true
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
+		_, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
+		return false, known
+	case .Map:
+		_, key_known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
+		_, value_known := retained_generic_self_cycle(input, data, info.elem_b, instance, path, depth + 1, false)
+		return false, key_known && value_known
+	case .Struct, .Union:
+		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {return false, false}
+		cycle := false
+		for member in data.symbols {
+			if member.scope != info.members {continue}
+			if member.kind != .Variable {return false, false}
+			found, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, layout)
+			if !known {return false, false}
+			cycle = cycle || found
+		}
+		if !cycle {
+			_, _, extent_error := type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
+			if extent_error != .None {return false, false}
+		}
+		return cycle, true
+	case .Basic, .Boolean, .Integer, .Float, .String, .CString, .Typeid, .Any, .Raw_Pointer:
+		return false, true
+	case:
+		return false, false
+	}
+}
+
+@(private="package", require_results)
+retained_generic_cycle_append :: proc(buffer: ^[dynamic]u8, text: string) -> Error {
+	if len(text) > max(int) - len(buffer^) {return .Too_Large}
+	if reserve(buffer, len(buffer^) + len(text)) != nil {return .Allocation_Failed}
+	append(buffer, text)
+	return .None
+}
+
+@(private="package", require_results)
+retained_generic_cycle_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, owner: Symbol_ID, parameters: []Retained_Generic_Record_Parameter, arguments: []Retained_Operand) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	if len(parameters) != len(arguments) {return .Invalid_Value}
+	if input.diagnostics.message_count < 0 || input.diagnostics.message_count > len(input.diagnostics.messages) {
+		return .Invalid_Value
+	}
+	for previous in input.diagnostics.messages[:input.diagnostics.message_count] {
+		if previous.code == "SEM061" {return retained_uncovered_node(input, report)}
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	name, name_error := symbol_name(data.artifact, owner)
+	if name_error != .None {return name_error}
+	operator, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	keyword, keyword_error := syntax.node(input.tree, operator)
+	if keyword_error != .None || keyword.kind != .Operator {return .Invalid_Value}
+	point := source.Span{keyword.span.file, keyword.span.start, keyword.span.start}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	text, allocation_error := make([dynamic]u8, 0, 128, scratch)
+	if allocation_error != nil || cap(text) < 128 {return .Allocation_Failed}
+	for part in ([?]string{"Illegal type declaration cycle of `", name, "("}) {
+		if error := retained_generic_cycle_append(&text, part); error != .None {return error}
+	}
+	for parameter, i in parameters {
+		if i != 0 {
+			if error := retained_generic_cycle_append(&text, ", "); error != .None {return error}
+		}
+		for part in ([?]string{"$", parameter.name, "="}) {
+			if error := retained_generic_cycle_append(&text, part); error != .None {return error}
+		}
+		argument := arguments[i]
+		value := ""
+		exact_buffer: [256]u8
+		if argument.mode == .Type {
+			rendered: bool
+			value, rendered = render_deref_type(data.artifact, argument.type, input.description, scratch)
+			if !rendered {return retained_uncovered_node(input, report)}
+		} else if argument.mode == .Constant {
+			format_error: Error
+			value, format_error = retained_exact_format(input.checker, argument.exact, 32, exact_buffer[:], scratch)
+			if format_error == .Too_Small {return retained_uncovered_node(input, report)}
+			if format_error != .None {return format_error}
+		} else {
+			return .Invalid_Value
+		}
+		if error := retained_generic_cycle_append(&text, value); error != .None {return error}
+	}
+	if error := retained_generic_cycle_append(&text, ")`"); error != .None {return error}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM061", severity = .Error, primary = point, message = string(text[:]),
+	})
+}
