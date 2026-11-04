@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3_type_recovery_invalid_direct",
+      "category": "type_rejection",
+      "path": "cases/m3_type_recovery_invalid_direct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'false' used as a type when not a type",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_recovery_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_type_recovery_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'false' used as a type when not a type",
+      "diagnostic_position": {"offset": 39, "line": 4, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_recovery_invalid_siblings",
+      "category": "type_rejection",
+      "path": "cases/m3_type_recovery_invalid_siblings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'false' used as a type when not a type",
+      "diagnostic_position": {"offset": 38, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_recovery_invalid_map",
+      "category": "type_rejection",
+      "path": "cases/m3_type_recovery_invalid_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map, got 'invalid type'",
+      "diagnostic_position": {"offset": 21, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_anonymous_literal_bodies",
       "category": "checker_statements",
       "path": "cases/m3stmt_anonymous_literal_bodies",
