@@ -51,106 +51,107 @@ retained_typeid_canonical_values :: proc(t: ^testing.T) {
 		testing.expect_value(t, masked, example.value & 0x7fffffffffffffff)
 	}
 
-	// Reference: m3_typeid_aggregates and m3_typeid_aggregates_wrapped.
-	@(test)
-	retained_typeid_aggregate_values :: proc(t: ^testing.T) {
-		artifact, artifact_error := create_artifact(context.allocator)
-		if !testing.expect_value(t, artifact_error, Error.None) {return}
-		defer destroy_artifact(&artifact)
-		description := target.windows_amd64()
-		integer, _ := retained_typed_basic(artifact, .Int)
-		byte_type, _ := retained_typed_basic(artifact, .U8)
-		string_type, _ := retained_typed_basic(artifact, .String)
-		default_members, _ := artifact_scope(artifact, 0, .Block)
-		default_enum, _ := retained_enum_type(artifact, default_members, integer, description)
-		_, _ = retained_enum_add(artifact, default_enum, 0, "A", exact_test_int("0"), false, {}, description, context.allocator)
-		_, _ = retained_enum_add(artifact, default_enum, 0, "B", exact_test_int("1"), false, {}, description, context.allocator)
-		_ = retained_enum_finish(artifact, default_enum)
-		byte_members, _ := artifact_scope(artifact, 0, .Block)
-		byte_enum, _ := retained_enum_type(artifact, byte_members, byte_type, description)
-		_, _ = retained_enum_add(artifact, byte_enum, 0, "A", exact_test_int("1"), false, {}, description, context.allocator)
-		_, _ = retained_enum_add(artifact, byte_enum, 0, "B", exact_test_int("3"), false, {}, description, context.allocator)
-		_ = retained_enum_finish(artifact, byte_enum)
-		named, _ := artifact_distinct(artifact, byte_enum)
-		_ = retained_typeid_bind_name(artifact, named, "main::E")
-		union_members, _ := artifact_scope(artifact, 0, .Block)
-		_ = retained_union_add(artifact, union_members, integer, {})
-		_ = retained_union_add(artifact, union_members, string_type, {})
-		union_type, _ := retained_union_type(artifact, union_members)
-		no_nil_members, _ := artifact_scope(artifact, 0, .Block)
-		_ = retained_union_add(artifact, no_nil_members, integer, {})
-		_ = retained_union_add(artifact, no_nil_members, string_type, {})
-		no_nil, _ := retained_union_type(artifact, no_nil_members, .No_Nil)
-		range_set, _ := retained_range_bit_set(artifact, integer, 0, 0, 7, description)
-		enum_set, _ := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
-		sparse, _ := retained_enumerated_array(artifact, byte_type, named, context.allocator, true)
-		fields := [?]Retained_Bit_Field{{name = "a", type = byte_type, bits = 1}}
-		bit_field_type, _ := retained_bit_field_type(artifact, byte_type, fields[:], description)
-		for example in ([?]struct {type: Type_ID, value: u64}{
-			{default_enum, 5485490454973486435},
-			{byte_enum, 13609382249883784178},
-			{union_type, 13697806900140550434},
-			{no_nil, 18211195212916426595},
-			{range_set, 10947902793286977477},
-			{enum_set, 8677602885925542754},
-			{sparse, 15707554869451873848},
-			{bit_field_type, 12563749198306705617},
-		}) {
-			value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
-			testing.expect_value(t, error, Error.None)
-			testing.expect_value(t, value, example.value)
-		}
+}
 
-		// Reference: m3_typeid_soa_proc and m3_typeid_parameters.
-		@(test)
-		retained_typeid_soa_procedure_and_tuple_values :: proc(t: ^testing.T) {
-			artifact, artifact_error := create_artifact(context.allocator)
-			if !testing.expect_value(t, artifact_error, Error.None) {return}
-			defer destroy_artifact(&artifact)
-			integer, _ := retained_typed_basic(artifact, .Int)
-			boolean, _ := retained_typed_basic(artifact, .Bool)
-			i32_type, _ := retained_typed_basic(artifact, .I32)
-			byte_type, _ := retained_typed_basic(artifact, .U8)
-			members, _ := artifact_scope(artifact, 0, .Block)
-			_, _ = artifact_symbol(artifact, "x", members, .Variable, i32_type, false, {})
-			_, _ = artifact_symbol(artifact, "y", members, .Variable, byte_type, false, {})
-			record, _ := retained_struct_type(artifact, members)
-			named, _ := artifact_distinct(artifact, record)
-			_ = retained_typeid_bind_name(artifact, named, "main::R")
-			fixed, _ := retained_soa_type(artifact, named, 4, false, context.allocator)
-			slice, _ := retained_soa_type(artifact, named, 0, true, context.allocator)
-			soa_pointer, _ := retained_soa_pointer(artifact, fixed)
-			unnamed_params, _ := artifact_scope(artifact, 0, .Block)
-			unnamed_results, _ := artifact_scope(artifact, 0, .Block)
-			_ = retained_proc_add(artifact, unnamed_params, unnamed_results, false, "", integer, {})
-			_ = retained_proc_add(artifact, unnamed_params, unnamed_results, true, "", integer, {})
-			unnamed_proc, _ := retained_proc_type(artifact, unnamed_params, unnamed_results, "")
-			c_params, _ := artifact_scope(artifact, 0, .Block)
-			c_results, _ := artifact_scope(artifact, 0, .Block)
-			_ = retained_proc_add(artifact, c_params, c_results, false, "a", i32_type, {})
-			_ = retained_proc_add(artifact, c_params, c_results, true, "", i32_type, {})
-			c_proc, _ := retained_proc_type(artifact, c_params, c_results, "c")
-			variadic_params, _ := artifact_scope(artifact, 0, .Block)
-			variadic_results, _ := artifact_scope(artifact, 0, .Block)
-			variadic_slice, _ := artifact_slice(artifact, integer)
-			_ = retained_proc_add(artifact, variadic_params, variadic_results, false, "x", variadic_slice, {})
-			variadic_proc, _ := retained_proc_type(artifact, variadic_params, variadic_results, "", 0)
-			parameters, _ := artifact_tuple(artifact, []Tuple_Element{{integer, "first"}})
-			results, _ := artifact_tuple(artifact, []Tuple_Element{{integer, "result"}, {boolean, "okay"}})
-			for example in ([?]struct {type: Type_ID, value: u64}{
-				{fixed, 2305353897758743658},
-				{slice, 8000534680469506685},
-				{soa_pointer, 11896333746896711023},
-				{unnamed_proc, 1268544606821164922},
-				{c_proc, 8942794582167299920},
-				{variadic_proc, 5133534160104871160},
-				{parameters, 11457153177738376139},
-				{results, 9599215207293187735},
-			}) {
-				value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
-				testing.expect_value(t, error, Error.None)
-				testing.expect_value(t, value, example.value)
-			}
-		}
+// Reference: m3_typeid_aggregates and m3_typeid_aggregates_wrapped.
+@(test)
+retained_typeid_aggregate_values :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	description := target.windows_amd64()
+	integer, _ := retained_typed_basic(artifact, .Int)
+	byte_type, _ := retained_typed_basic(artifact, .U8)
+	string_type, _ := retained_typed_basic(artifact, .String)
+	default_members, _ := artifact_scope(artifact, 0, .Block)
+	default_enum, _ := retained_enum_type(artifact, default_members, integer, description)
+	_, _ = retained_enum_add(artifact, default_enum, 0, "A", exact_test_int("0"), false, {}, description, context.allocator)
+	_, _ = retained_enum_add(artifact, default_enum, 0, "B", exact_test_int("1"), false, {}, description, context.allocator)
+	_ = retained_enum_finish(artifact, default_enum)
+	byte_members, _ := artifact_scope(artifact, 0, .Block)
+	byte_enum, _ := retained_enum_type(artifact, byte_members, byte_type, description)
+	_, _ = retained_enum_add(artifact, byte_enum, 0, "A", exact_test_int("1"), false, {}, description, context.allocator)
+	_, _ = retained_enum_add(artifact, byte_enum, 0, "B", exact_test_int("3"), false, {}, description, context.allocator)
+	_ = retained_enum_finish(artifact, byte_enum)
+	named, _ := artifact_distinct(artifact, byte_enum)
+	_ = retained_typeid_bind_name(artifact, named, "main::E")
+	union_members, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_union_add(artifact, union_members, integer, {})
+	_ = retained_union_add(artifact, union_members, string_type, {})
+	union_type, _ := retained_union_type(artifact, union_members)
+	no_nil_members, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_union_add(artifact, no_nil_members, integer, {})
+	_ = retained_union_add(artifact, no_nil_members, string_type, {})
+	no_nil, _ := retained_union_type(artifact, no_nil_members, .No_Nil)
+	range_set, _ := retained_range_bit_set(artifact, integer, 0, 0, 7, description)
+	enum_set, _ := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
+	sparse, _ := retained_enumerated_array(artifact, byte_type, named, context.allocator, true)
+	fields := [?]Retained_Bit_Field{{name = "a", type = byte_type, bits = 1}}
+	bit_field_type, _ := retained_bit_field_type(artifact, byte_type, fields[:], description)
+	for example in ([?]struct {type: Type_ID, value: u64}{
+		{default_enum, 5485490454973486435},
+		{byte_enum, 13609382249883784178},
+		{union_type, 13697806900140550434},
+		{no_nil, 18211195212916426595},
+		{range_set, 10947902793286977477},
+		{enum_set, 8677602885925542754},
+		{sparse, 15707554869451873848},
+		{bit_field_type, 12563749198306705617},
+	}) {
+		value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, example.value)
+	}
+}
+
+// Reference: m3_typeid_soa_proc and m3_typeid_parameters.
+@(test)
+retained_typeid_soa_procedure_and_tuple_values :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	boolean, _ := retained_typed_basic(artifact, .Bool)
+	i32_type, _ := retained_typed_basic(artifact, .I32)
+	byte_type, _ := retained_typed_basic(artifact, .U8)
+	members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", members, .Variable, i32_type, false, {})
+	_, _ = artifact_symbol(artifact, "y", members, .Variable, byte_type, false, {})
+	record, _ := retained_struct_type(artifact, members)
+	named, _ := artifact_distinct(artifact, record)
+	_ = retained_typeid_bind_name(artifact, named, "main::R")
+	fixed, _ := retained_soa_type(artifact, named, 4, false, context.allocator)
+	slice, _ := retained_soa_type(artifact, named, 0, true, context.allocator)
+	soa_pointer, _ := retained_soa_pointer(artifact, fixed)
+	unnamed_params, _ := artifact_scope(artifact, 0, .Block)
+	unnamed_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, unnamed_params, unnamed_results, false, "", integer, {})
+	_ = retained_proc_add(artifact, unnamed_params, unnamed_results, true, "", integer, {})
+	unnamed_proc, _ := retained_proc_type(artifact, unnamed_params, unnamed_results, "")
+	c_params, _ := artifact_scope(artifact, 0, .Block)
+	c_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, c_params, c_results, false, "a", i32_type, {})
+	_ = retained_proc_add(artifact, c_params, c_results, true, "", i32_type, {})
+	c_proc, _ := retained_proc_type(artifact, c_params, c_results, "c")
+	variadic_params, _ := artifact_scope(artifact, 0, .Block)
+	variadic_results, _ := artifact_scope(artifact, 0, .Block)
+	variadic_slice, _ := artifact_slice(artifact, integer)
+	_ = retained_proc_add(artifact, variadic_params, variadic_results, false, "x", variadic_slice, {})
+	variadic_proc, _ := retained_proc_type(artifact, variadic_params, variadic_results, "", 0)
+	parameters, _ := artifact_tuple(artifact, []Tuple_Element{{integer, "first"}})
+	results, _ := artifact_tuple(artifact, []Tuple_Element{{integer, "result"}, {boolean, "okay"}})
+	for example in ([?]struct {type: Type_ID, value: u64}{
+		{fixed, 2305353897758743658},
+		{slice, 8000534680469506685},
+		{soa_pointer, 11896333746896711023},
+		{unnamed_proc, 1268544606821164922},
+		{c_proc, 8942794582167299920},
+		{variadic_proc, 5133534160104871160},
+		{parameters, 11457153177738376139},
+		{results, 9599215207293187735},
+	}) {
+		value, error := retained_typeid_value(artifact, example.type, false, context.allocator)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, example.value)
 	}
 }
