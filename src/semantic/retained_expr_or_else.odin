@@ -26,16 +26,12 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	left_input.node = left
 	value, value_error := check_retained_expression(left_input, report)
 	if value_error != .None {return {}, value_error}
-	if value.mode != .Value || value.type == 0 {return retained_expr_uncovered(input, report)}
+	if value.type == 0 {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
-	count, count_error := tuple_count(data.artifact, value.type)
-	if count_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
-	if count_error != .None {return {}, count_error}
-	if count != 2 {return retained_expr_uncovered(input, report)}
-	result_type, result_error := tuple_element(data.artifact, value.type, 0)
-	status_type, status_error := tuple_element(data.artifact, value.type, 1)
-	if result_error != .None {return {}, result_error}
-	if status_error != .None {return {}, status_error}
+	result_type, status_type, split_error := retained_optional_split(input.checker, input.tree, value)
+	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+	if split_error != .None {return {}, split_error}
+	if result_type == 0 {return retained_expr_uncovered(input, report)}
 	status_class, status_class_error := retained_value_class(data.artifact, status_type)
 	if status_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if status_class_error != .None {return {}, status_class_error}

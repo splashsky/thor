@@ -2430,8 +2430,9 @@ type or artifact-owned named tuple from `procedure_result_type`. A tuple denotes
 multiple result values, not a scalar; consumers must account for its arity.
 Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
-`or_else` supports a two-result value whose last type is boolean, using the
-first type as the fallback hint and producing a value of that type. Supported
+`or_else` supports checked optional operands with a success value and boolean
+failure status, including a two-result value or map index, using the success
+type as the fallback hint and producing a value of that type. Supported
 fallbacks have the same type after representable untyped conversion; calls in
 the fallback remain uncovered because associated deferred procedures are not represented.
 Other tuple arities, optional values, nilable status types, diverging fallbacks,

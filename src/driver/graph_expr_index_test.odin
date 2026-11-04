@@ -36,10 +36,10 @@ retained_constant_string_indices_match_reference :: proc(t: ^testing.T) {
 		text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 	}
 
-	// Reference: m3expr_map_index_runtime.
+	// Reference: m3expr_map_index_runtime and m3expr_map_or_else.
 	@(test)
 	retained_map_indices_check_key_and_preserve_optional_mode :: proc(t: ^testing.T) {
-		text := "package p\nf :: proc(m: map[int]int, p: ^map[int]int, key: int, other: i8) {\n _ = m[key]\n _ = (m)[(key)]\n _ = p[key]\n _ = m[1]\n _ = m[true]\n _ = m[other]\n}\n"
+		text := "package p\nf :: proc(m: map[int]int, p: ^map[int]int, key: int, other: i8) {\n _ = m[key]\n _ = (m)[(key)]\n _ = p[key]\n _ = m[1]\n _ = m[true]\n _ = m[other]\n _ = m[key] or_else key\n _ = ((m)[(key)]) or_else (1)\n _ = m[key] or_else true\n _ = key or_else 1\n}\n"
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
 		if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -75,7 +75,26 @@ retained_constant_string_indices_match_reference :: proc(t: ^testing.T) {
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}
 		found := 0
+		found_else := 0
 		for node, i in nodes {
+			if node.kind == .Or_Else_Expression {
+				spelling := view.text[int(node.span.start):int(node.span.end)]
+				input.node = syntax.Node_ID(i + 1)
+				report: semantic.Uncovered_Report
+				value, error := semantic.check_retained_expression(input, &report)
+				switch spelling {
+				case "m[key] or_else key", "((m)[(key)]) or_else (1)":
+					testing.expect_value(t, error, semantic.Error.None)
+					testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
+					testing.expect_value(t, value.type, integer)
+					testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})
+				case "m[key] or_else true", "key or_else 1":
+					testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+				case: continue
+				}
+				found_else += 1
+				continue
+			}
 			if node.kind != .Index_Expression {continue}
 			spelling := view.text[int(node.span.start):int(node.span.end)]
 			input.node = syntax.Node_ID(i + 1)
@@ -93,7 +112,8 @@ retained_constant_string_indices_match_reference :: proc(t: ^testing.T) {
 			}
 			found += 1
 		}
-		testing.expect_value(t, found, 6)
+		testing.expect_value(t, found, 9)
+		testing.expect_value(t, found_else, 4)
 	}
 	found := 0
 	for node, i in nodes {
