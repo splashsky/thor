@@ -3836,7 +3836,8 @@ error, and a deferred block hides targets outside it while retaining nested
 targets. Labeled and type-switch cases remain uncovered. Checking does not
 retain control-flow or lowering evidence.
 A boolean-status `or_return` statement also accepts a boolean final procedure
-result, allowing conversion among boolean types. Multiple results must be named;
+result, allowing conversion among boolean types, and other final result types
+when the assignment predicate proves the conversion, including `any`. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
 The operand may be scalar or a checked two-value tuple; statement position
 discards its successful value. Other status types and result conversions remain uncovered.
@@ -3858,7 +3859,9 @@ must preserve its diagnostics and contextual type hint; matching node provenance
 is validated, but the operation cannot authenticate the checking transaction.
 It splits the operand using `retained_optional_split` and checks the boolean
 status, enclosing procedure results, lexical branch target, and defer restrictions
-described above. A scalar produces `No_Value`; a two-value tuple or represented
+described above. A boolean failure is also accepted when assignment to the final
+result type is independently proven, including an `any` result; other unproven
+conversions fail closed. A scalar produces `No_Value`; a two-value tuple or represented
 optional mode produces a `Value` of the split success type, with the outer
 expression's provenance. Diagnostics may accompany either result, so callers
 must honor the sink. Unsupported statuses, targets, conversions and labeled

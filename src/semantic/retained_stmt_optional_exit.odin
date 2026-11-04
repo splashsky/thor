@@ -124,9 +124,15 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		}
 		if last == 0 {return retained_expr_uncovered(input, report)}
 		last_class, last_error := retained_value_class(data.artifact, last)
-		if last_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
-		if last_error != .None {return {}, last_error}
-		if last_class != .Bool {return retained_expr_uncovered(input, report)}
+		if last_error != .None && last_error != .Invalid_Kind {return {}, last_error}
+		if last_error == .Invalid_Kind || last_class != .Bool {
+			assignable, assign_error := retained_is_assignable_to(input, {mode = .Value, type = failure}, last, false)
+			if assign_error == .Invalid_Kind || assign_error == .Uncovered_Construct {
+				return retained_expr_uncovered(input, report)
+			}
+			if assign_error != .None {return {}, assign_error}
+			if !assignable {return retained_expr_uncovered(input, report)}
+		}
 		if count > 1 && !named {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{

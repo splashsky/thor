@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_return_any",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_optional_return_any",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_optional_tuple_exit",
       "category": "checker_statements",
       "path": "cases/m3stmt_optional_tuple_exit",
