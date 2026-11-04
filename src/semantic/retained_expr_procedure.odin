@@ -8,36 +8,12 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 
 @(private="package", require_results)
 retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: syntax.Node_ID, results: bool, report: ^Uncovered_Report) -> Error {
-	data := (^Retained_Checker_Data)(input.checker)
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None {return .Invalid_Value}
 	part, part_error := syntax.first_child(input.tree, list)
 	if part_error != .None {return .Invalid_Value}
 	for part != 0 {
 		info, info_error := retained_proc_part_type(input, part, results, report)
 		if info_error != .None {return info_error}
 		if info.variadic || info.c_vararg || info.any_int {return retained_uncovered_node(input, report)}
-		type_node, type_error := syntax.node(input.tree, info.type_node)
-		if type_error != .None {return .Invalid_Value}
-		if type_node.kind != .Identifier_Expression ||
-		   type_node.span.end < type_node.span.start || type_node.span.end > u64(len(view.text)) {
-			return retained_uncovered_node(input, report)
-		}
-		name := view.text[int(type_node.span.start):int(type_node.span.end)]
-		guard_input := input
-		guard_input.node = info.type_node
-		if guard_error := retained_when_guard_lookup(guard_input, name, report); guard_error != .None {return guard_error}
-		symbol, lookup_error := lookup_name(data.artifact, input.scope, name)
-		if lookup_error == .Unresolved {return retained_uncovered_node(input, report)}
-		if lookup_error != .None {return lookup_error}
-		value, universe_error := retained_universe_operand(input.checker, symbol)
-		if universe_error == .Unresolved {return retained_uncovered_node(input, report)}
-		if universe_error != .None {return universe_error}
-		if value.mode != .Type {return retained_uncovered_node(input, report)}
-		basic, basic_error := retained_basic_info(data.artifact, value.type)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
-		if basic_error != .None {return basic_error}
-		if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(input, report)}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return .Invalid_Value}
 	}

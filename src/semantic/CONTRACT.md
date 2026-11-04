@@ -2073,8 +2073,8 @@ symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
 registered declaration's sole value is that expression. It accepts a direct
 block or a region containing one block, and a fixed, untagged, non-polymorphic
-signature with no defaults or explicit calling convention whose parameter and
-result types are simple universe basic type names. Unsupported associations,
+signature with no defaults or explicit calling convention. Parameter and result
+types are checked by the retained type resolver. Unsupported associations,
 types and syntax record an uncovered event; malformed handles and allocation
 failures return their errors. On success it returns an artifact-owned retained
 procedure `Type_ID` and the real body `Node_ID` in the borrowed same-file tree.
