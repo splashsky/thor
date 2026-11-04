@@ -5,6 +5,14 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+@(test)
+retained_program_stage_wire_values :: proc(t: ^testing.T) {
+	testing.expect_value(t, u8(Retained_Program_Stage.Collection), u8(0))
+	testing.expect_value(t, u8(Retained_Program_Stage.When), u8(3))
+	testing.expect_value(t, u8(Retained_Program_Stage.Resolution), u8(5))
+	testing.expect_value(t, u8(Retained_Program_Stage.Completeness), u8(9))
+}
+
 @(private="package")
 retained_program_test_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error) {
 	called := (^bool)(user_data)

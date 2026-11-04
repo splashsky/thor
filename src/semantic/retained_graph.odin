@@ -50,7 +50,7 @@ Retained_Program_Stage :: enum {
 	Imports,
 	Names,
 	When,
-	Resolution,
+	Resolution = 5,
 	Directives,
 	Bodies,
 	Entry,
