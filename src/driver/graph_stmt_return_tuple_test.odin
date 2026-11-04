@@ -10,6 +10,7 @@ retained_procedure_body_checks_tuple_return_counts :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, start, end: u64}{
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (T, T, T) {_ = x; return pair()}\n", "Expected 3 return values, got 2", 87, 100},
 		{"package p\nf :: proc(x: $T, triple: proc \"contextless\" () -> (T, T, T)) -> (T, T) {_ = x; return triple()}\n", "Expected 2 return values, got 3", 89, 104},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> T {_ = x; return (pair())}\n", "Expected 1 return values, got 2", 79, 94},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)

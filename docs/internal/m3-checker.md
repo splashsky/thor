@@ -1750,7 +1750,8 @@ positions through plain blocks are accepted. A terminal fallthrough contributes
 the reference's procedure-completion evidence, including error recovery.
 Single basic scalar returns in multiple-result procedures report the count
 and scalar type, including named-result signatures.
-Single tuple returns report their expanded arity at the return statement.
+Single tuple returns report their expanded arity at the return statement,
+including when the procedure declares one result.
 The single missing-enum finding has its reference location-only text rendering.
 Missing union type-switch variants are diagnosed before repeated cases.
 Unmatched basic type cases are diagnosed in case order after exhaustiveness;

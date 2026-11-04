@@ -91,6 +91,13 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	nested := input
 	nested.node, nested.expected_type = expression, first_type
+	previous_messages, previous_errors := 0, 0
+	previous_stopped := false
+	if input.diagnostics != nil {
+		previous_messages = input.diagnostics.message_count
+		previous_errors = input.diagnostics.error_count
+		previous_stopped = input.diagnostics.budget_stopped
+	}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
@@ -105,6 +112,19 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 			code = "SEM010", severity = .Error, primary = expression_node.span, message = "No return values expected",
 		})
+	}
+	if operand.mode == .Value {
+		count, count_error := tuple_count(data.artifact, operand.type)
+		if count_error == .None {
+			if count == 1 || input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+			if input.diagnostics.message_count != previous_messages ||
+			   input.diagnostics.error_count != previous_errors ||
+			   input.diagnostics.budget_stopped != previous_stopped {
+				return retained_uncovered_node(nested, report)
+			}
+			return retained_stmt_return_count_diagnostic(input, report, expression, result_count, count)
+		}
+		if count_error != .Invalid_Kind {return count_error}
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, first_type, "return statement", false, report)
 	return assignment_error
@@ -309,6 +329,7 @@ retained_stmt_return_count_diagnostic :: proc(input: Retained_Check_Input, repor
 		digits: [20]u8
 		at := len(digits)
 		remaining := number
+		if remaining == 0 {at -= 1; digits[at] = '0'}
 		for remaining > 0 {
 			at -= 1
 			digits[at] = u8('0') + u8(remaining % 10)
