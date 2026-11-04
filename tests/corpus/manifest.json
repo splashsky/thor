@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_offset_string_empty",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_offset_string_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant (non-empty) string for field argument"
+    },
+    {
       "id": "m3builtin_offset_string_bad_constant",
       "category": "type_rejection",
       "path": "cases/m3builtin_offset_string_bad_constant",

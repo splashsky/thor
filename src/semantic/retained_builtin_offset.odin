@@ -133,8 +133,9 @@ retained_builtin_offset_by_string :: proc(input: Retained_Check_Input, id: Built
 	}
 	if field.exact == 0 || u64(field.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
 	value := data.values[int(field.exact) - 1].value
-	if value.kind != .String {return retained_builtin_offset_string_invalid(input, id, report, node, field_node)}
-	if len(value.string_value) == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	if value.kind != .String || len(value.string_value) == 0 {
+		return retained_builtin_offset_string_invalid(input, id, report, node, field_node)
+	}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	selection, selection_error := retained_lookup_field(data.artifact, type, value.string_value, input.description, input.scratch)
 	if selection_error == .Unresolved || selection_error == .Invalid_Kind {

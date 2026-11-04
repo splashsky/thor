@@ -77,7 +77,7 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 		retained_builtin_offset_by_string_selects_fields :: proc(t: ^testing.T) {
 			for example in ([?]struct {name, offset: string, indirect: bool}{
 				{"pad", "0", false}, {"y", "12", false},
-				{"y", "", true}, {"missing", "", false}, {"", "", false},
+				{"y", "", true}, {"missing", "", false},
 			}) {
 				f: Retained_Builtin_Test
 				if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
@@ -99,20 +99,24 @@ retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
 					return
 				}
 
-				// Reference: m3builtin_offset_string_bad_constant and bystring_string.
+				// Reference: m3builtin_offset_string_bad_constant, m3builtin_offset_string_empty, and bystring_string.
 				@(test)
 				retained_builtin_offset_by_string_rejects_bad_fields :: proc(t: ^testing.T) {
-					for constant in ([2]bool{false, true}) {
+					for example in 0..<3 {
 						f: Retained_Builtin_Test
 						if !retained_builtin_offset_test_make(t, &f, false) {retained_builtin_test_destroy(&f); return}
 						data := (^Retained_Checker_Data)(f.checker)
 						members, _ := artifact_scope(f.artifact, 0, .Block)
 						struct_type, _ := retained_struct_type(f.artifact, members)
 						_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = struct_type})
-						if constant {
+						if example == 1 {
 							integer, _ := retained_untyped_basic(f.artifact, .Integer)
 							exact, _ := retained_store_exact(data, 0, exact_test_int("42"))
 							_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = integer, exact = exact})
+						} else if example == 2 {
+							string_type, _ := retained_untyped_basic(f.artifact, .String)
+							exact, _ := retained_store_exact(data, 0, exact_string(""))
+							_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
 						} else {
 							string_type, _ := retained_typed_basic(f.artifact, .String)
 							_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = string_type})
