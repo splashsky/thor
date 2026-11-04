@@ -41,8 +41,8 @@ Retained_Graph_File :: struct {
 Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
-	nested_imports, blocked_bodies: u64,
-	first_collection, first_blocked_body: source.Span,
+	attributed_imports, nested_imports, blocked_bodies: u64,
+	first_collection, first_attributed_import, first_nested_import, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
 }
 
@@ -118,8 +118,10 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	}
 	if coverage != nil && len(coverage) != graph.package_count {return {}, .Invalid_Value}
 	for stats in coverage {
-		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.nested_imports != 0 || stats.blocked_bodies != 0 ||
-		   stats.first_collection.file != 0 || stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
+		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
+		   stats.nested_imports != 0 || stats.blocked_bodies != 0 || stats.first_collection.file != 0 ||
+		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
+		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
 		for count in stats.collection_kinds {
 			if count != 0 {return {}, .Invalid_Value}
 		}
@@ -189,7 +191,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	}
 	order_count, context_count, node_count, text_count, direct_imports := 0, 0, 0, 0, 0
 	first_import: source.Span
-	nested_import: source.Span
+	unsupported_import: source.Span
 	for package_index in package_order {
 		for file_index := graph.file_count - 1; file_index >= 0; file_index -= 1 {
 			file := &graph.files[file_index]
@@ -238,9 +240,19 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						result.stage, result.first, result.first_kind = .Imports, node.span, node.kind
 						return result, .Uncovered_Construct
 					}
-					if coverage[package_index].nested_imports == max(u64) {return result, .Too_Large}
-					coverage[package_index].nested_imports += 1
-					if nested_import.file == 0 {nested_import = node.span}
+					if node.parent == 0 || int(node.parent) > len(nodes) {return result, .Invalid_Value}
+					parent := nodes[int(node.parent) - 1]
+					entry := &coverage[package_index]
+					if parent.kind == .Attributed_Declaration && parent.parent == 1 {
+						if entry.attributed_imports == max(u64) {return result, .Too_Large}
+						entry.attributed_imports += 1
+						if entry.first_attributed_import.file == 0 {entry.first_attributed_import = node.span}
+					} else {
+						if entry.nested_imports == max(u64) {return result, .Too_Large}
+						entry.nested_imports += 1
+						if entry.first_nested_import.file == 0 {entry.first_nested_import = node.span}
+					}
+					if unsupported_import.file == 0 {unsupported_import = node.span}
 					continue
 				}
 				if first_import.file == 0 {first_import = node.span}
@@ -290,10 +302,10 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		}
 	}
 	result.collection_complete = true
-	if nested_import.file != 0 {
+	if unsupported_import.file != 0 {
 		if result.uncovered == max(u64) {return result, .Too_Large}
 		result.uncovered += 1
-		result.stage, result.first, result.first_kind = .Imports, nested_import, .Import_Declaration
+		result.stage, result.first, result.first_kind = .Imports, unsupported_import, .Import_Declaration
 		return result, .Uncovered_Construct
 	}
 	if result.first.file != 0 {
@@ -554,7 +566,14 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
-		if !testing.expect(t, !graph.tool_failure && graph.finding_count == 0) {graph_free(&graph); return}
+		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0,
+			"graph %s failed: %s (%d findings)", path, graph.tool_message, graph.finding_count) {
+			for finding in graph.findings[:graph.finding_count] {
+				testing.expectf(t, false, "graph finding: %s", finding.message.message)
+			}
+			graph_free(&graph)
+			return
+		}
 		messages: [8]diagnostic.Message
 		labels: [16]diagnostic.Label
 		notes: [16]string
@@ -620,7 +639,9 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		case "/retained-census-import":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Imports)
 			testing.expect_value(t, result.first_kind, syntax.Kind.Import_Declaration)
-			testing.expect_value(t, coverage[0].nested_imports, u64(1))
+			testing.expect_value(t, coverage[0].attributed_imports, u64(1))
+			testing.expect(t, coverage[0].first_attributed_import.file != 0)
+			testing.expect_value(t, coverage[0].nested_imports, u64(0))
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(1))
 			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
 			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
@@ -737,8 +758,20 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expectf(t, false, "retained package collection first: %s kind=%v %s:%d:%d",
 					path, stats.first_collection_kind, view.name, position.line, position.column)
 			}
-			if stats.nested_imports != 0 {
-				testing.expectf(t, false, "retained package potential blocker: %s kind=Import_Declaration owner=declaration_import count=%d", path, stats.nested_imports)
+			imports := [?]struct{count: u64, first: source.Span, owner: string}{
+				{stats.attributed_imports, stats.first_attributed_import, "declaration_import_attributes"},
+				{stats.nested_imports, stats.first_nested_import, "declaration_nested_import"},
+			}
+			for imp in imports {
+				if imp.count == 0 {continue}
+				index := int(imp.first.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, imp.first.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package potential blocker: %s kind=Import_Declaration owner=%s count=%d first=%s:%d:%d",
+					path, imp.owner, imp.count, view.name, position.line, position.column)
 			}
 			if stats.blocked_bodies != 0 {
 				index := int(stats.first_blocked_body.file) - 1

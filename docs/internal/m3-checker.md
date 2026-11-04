@@ -263,7 +263,7 @@ bindings across the graph, registers declarations and imports, selects
 file-level `when` branches, and resolves declarations in source order. The
 runtime is not trusted or excluded. It reports its stopping stage, source
 location, partial findings and uncovered counts, and always fails as a tool
-probe rather than authorizing compilation. Nested imports, unresolved
+probe rather than authorizing compilation. File-attributed and nested imports, unresolved
 collection items, duplicate-name diagnostic ordering, package variables, and
 procedure declaration/body checking currently stop it uncovered. Intrinsics
 imports use their explicit virtual package scope; other unlinked virtual
@@ -274,9 +274,11 @@ not evidence of semantic traversal.
 
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind and declaration-collection ownership.
-Separately, it counts syntactically present procedure bodies and nested imports
-as potential blockers, including inactive `when` branches; these counts do not
-represent attempted checks or active declarations. Bodies are blocked on
+Separately, it counts syntactically present procedure bodies, file-attributed
+imports and nested imports as potential blockers. Body and nested-import counts
+include inactive `when` branches; these counts do not represent attempted
+checks or active declarations. A file-attributed import is not classified as
+a nested import, and its attributes remain unchecked. Bodies are blocked on
 source-procedure signature/owner preparation before statement checking. Zero
 events in a stage not reached are not evidence of coverage. A completion flag
 distinguishes a whole-graph collection census from a partial failure. The walk
@@ -319,9 +321,11 @@ checking. The runtime package contributed six uncovered `Region`, five
 in each graph; its 471 syntactic procedure bodies are potential blockers, not
 observed failed body checks. The fmt and demo root packages contributed no
 pending-collection events and respectively have 112 and 97 syntactic procedure
-bodies. Nested import counts are similarly potential blockers; the graph
-stops on the first such import. Per-package counts for all loaded dependencies
-and raw output are retained under the local `build\m3-decl-census-*` artifacts.
+bodies. The fmt and demo graphs respectively contain three and four
+file-attributed imports, and no nested imports; the probe stops at the first
+file-attributed import without claiming its attributes were checked.
+Per-package counts for all loaded dependencies and raw output are retained
+under the local `build\m3-decl-import-census-*` artifacts.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 
