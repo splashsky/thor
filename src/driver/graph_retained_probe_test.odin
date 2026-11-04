@@ -1361,7 +1361,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
 	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
-	   path != "/retained-import-when" && path != "/retained-import-when-shadow" &&
+	   path != "/retained-import-when" && path != "/retained-import-when-shadow" && path != "/retained-package-inventory" &&
+	   path != "/retained-policy-init" && path != "/retained-policy-fini" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
@@ -1433,7 +1434,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nimport i \"base:intrinsics\"\nwhen i.type_is_integer(int) { X :: 1 }\n"
 	case "/retained-import-when-shadow/a.odin":
 		text = "package p\nimport i \"base:intrinsics\"\nwhen i.type_is_integer(int) { X :: 1 }\nwhen false { i :: 1 }\n"
-	case "/retained-import-when/b.odin", "/retained-import-when-shadow/b.odin":
+	case "/retained-package-inventory/a.odin":
+		text = "package p\nimport i \"base:intrinsics\"\nwhen !i.is_package_imported(\"p\") { X :: Missing }\nwhen !i.is_package_imported(\"runtime\") { Y :: Missing }\nwhen i.is_package_imported(\"i\") { Z :: Missing }\nwhen i.is_package_imported(\"intrinsics\") { W :: Missing }\n"
+	case "/retained-policy-init/a.odin":
+		text = "package p\n@(init) f :: proc() {}\n"
+	case "/retained-policy-fini/a.odin":
+		text = "package p\n@(fini) f :: proc() {}\n"
+	case "/retained-import-when/b.odin", "/retained-import-when-shadow/b.odin", "/retained-package-inventory/b.odin",
+	     "/retained-policy-init/b.odin", "/retained-policy-fini/b.odin":
 		text = "package p\n"
 	case "/retained-builtin/a.odin":
 		text = "package p\nimport b \"base:builtin\"\nX :: 1\n"
@@ -1599,6 +1607,47 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 	graph.files[sibling].unit.complete = false
 	proven, proof_error = graph_retained_plain_bindings(&graph, 0, retained, artifact, packages, files)
 	testing.expect(t, proof_error == .None && !proven)
+}
+
+@(test)
+graph_retained_program_uses_complete_package_inventory :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-package-inventory", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+}
+
+@(test)
+graph_retained_program_applies_init_fini_policy :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	for path in ([?]string{"/retained-policy-init", "/retained-policy-fini"}) {
+		graph := graph_create(fs, context.allocator)
+		graph.options.no_entry_point = true
+		graph.options.disable_init_fini = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
+			graph_free(&graph)
+			return
+		}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		testing.expect_value(t, result.first.start, u64(18))
+		testing.expect_value(t, result.first.end, u64(19))
+		graph_free(&graph)
+	}
 }
 
 @(test)
