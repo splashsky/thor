@@ -3037,8 +3037,10 @@ alias; unrepresented decorations and anything else not rendered exactly fail
 closed) on caller scratch. Anonymous records with more than 16 fields use
 the reference shorthand. Procedure signatures render every parameter and result
 in declaration order, and union spellings render every variant in declaration
-order, without fixed member-count limits. Intermediate spellings and the result
-use caller scratch, and allocation failure returns false.
+order, without fixed member-count limits. `render_group_signature` likewise
+renders each parameter and result in order without a fixed count limit.
+Intermediate spellings and the result use caller scratch, and allocation failure
+returns false.
 `render_deref_type` renders one
 dereference-operand type for the `Cannot dereference` diagnostic:
 unions keep their nominal name instead of expanding, procedures

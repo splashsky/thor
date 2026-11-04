@@ -121,6 +121,44 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 					if !testing.expect_value(t, array_error, Error.None) {return}
 					if !testing.expect_value(t, retained_union_add(artifact, members, array, {}), Error.None) {return}
 				}
+
+				// Reference: m3_type_render_long_group.
+				@(test)
+				retained_type_long_group_signature_spelling :: proc(t: ^testing.T) {
+					storage: [8192]u8
+					arena: mem.Arena
+					mem.arena_init(&arena, storage[:])
+					scratch := mem.arena_allocator(&arena)
+					artifact, artifact_error := create_artifact(context.allocator)
+					if !testing.expect_value(t, artifact_error, Error.None) {return}
+					defer destroy_artifact(&artifact)
+					integer, integer_error := retained_typed_basic(artifact, .Int)
+					if !testing.expect_value(t, integer_error, Error.None) {return}
+					params, _ := artifact_scope(artifact, 0, .Block)
+					results, _ := artifact_scope(artifact, 0, .Block)
+					for i in 0..<33 {
+						name := [3]u8{'a', u8('0' + i / 10), u8('0' + i % 10)}
+						if !testing.expect_value(t, retained_proc_add(artifact, params, results, false, string(name[:]), integer, {}), Error.None) {return}
+					}
+					procedure, procedure_error := retained_proc_type(artifact, params, results, "")
+					if !testing.expect_value(t, procedure_error, Error.None) {return}
+					rendered, ok := render_group_signature(artifact, procedure, target.windows_amd64(), scratch)
+					testing.expect(t, ok)
+					testing.expect_value(t, rendered, "proc(a00: int, a01: int, a02: int, a03: int, a04: int, a05: int, a06: int, a07: int, a08: int, a09: int, a10: int, a11: int, a12: int, a13: int, a14: int, a15: int, a16: int, a17: int, a18: int, a19: int, a20: int, a21: int, a22: int, a23: int, a24: int, a25: int, a26: int, a27: int, a28: int, a29: int, a30: int, a31: int, a32: int)")
+					result_params, _ := artifact_scope(artifact, 0, .Block)
+					result_scope, _ := artifact_scope(artifact, 0, .Block)
+					boolean, _ := retained_typed_basic(artifact, .Bool)
+					testing.expect_value(t, retained_proc_add(artifact, result_params, result_scope, false, "x", boolean, {}), Error.None)
+					for i in 0..<33 {
+						name := [3]u8{'r', u8('0' + i / 10), u8('0' + i % 10)}
+						if !testing.expect_value(t, retained_proc_add(artifact, result_params, result_scope, true, string(name[:]), integer, {}), Error.None) {return}
+					}
+					result_procedure, result_error := retained_proc_type(artifact, result_params, result_scope, "")
+					if !testing.expect_value(t, result_error, Error.None) {return}
+					rendered_results, results_ok := render_group_signature(artifact, result_procedure, target.windows_amd64(), scratch)
+					testing.expect(t, results_ok)
+					testing.expect_value(t, rendered_results, "proc(x: bool) -> (r00: int, r01: int, r02: int, r03: int, r04: int, r05: int, r06: int, r07: int, r08: int, r09: int, r10: int, r11: int, r12: int, r13: int, r14: int, r15: int, r16: int, r17: int, r18: int, r19: int, r20: int, r21: int, r22: int, r23: int, r24: int, r25: int, r26: int, r27: int, r28: int, r29: int, r30: int, r31: int, r32: int)")
+				}
 				union_type, union_error := retained_union_type(artifact, members)
 				if !testing.expect_value(t, union_error, Error.None) {return}
 				rendered, ok := render_member_type(artifact, union_type, target.windows_amd64(), scratch)

@@ -2408,7 +2408,7 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: tar
 // explicit names — including `result` — keep their parentheses.
 // Unnamed defaulted parameters render bare without their default;
 // unrenderable types, empty default spellings on named defaulted
-// parameters, overfull scopes, and unreadable members fail closed.
+// parameters, and unreadable members fail closed.
 @(require_results)
 render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
 	data, data_error := artifact_data(artifact)
@@ -2425,33 +2425,33 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 		copy(out, written)
 		return string(out), true
 	}
-	param_ids: [32]Symbol_ID
-	param_count := 0
-	for symbol, i in data.symbols {
-		if symbol.scope != info.params {
-			continue
-		}
-		if param_count >= len(param_ids) {
-			return "", false
-		}
-		param_ids[param_count] = Symbol_ID(i + 1)
-		param_count += 1
-	}
-	results: [32]Symbol
-	result_count := 0
+	param_count, result_count := 0, 0
 	for symbol in data.symbols {
-		if symbol.scope != info.results {
-			continue
-		}
-		if result_count >= len(results) {
-			return "", false
-		}
-		results[result_count] = symbol
-		result_count += 1
+		if symbol.scope == info.params {param_count += 1}
+		if symbol.scope == info.results {result_count += 1}
 	}
-	param_names: [32]string
-	param_texts: [32]string
-	param_defaults: [32]string
+	param_ids := make([]Symbol_ID, param_count, scratch)
+	results := make([]Symbol, result_count, scratch)
+	param_names := make([]string, param_count, scratch)
+	param_texts := make([]string, param_count, scratch)
+	param_defaults := make([]string, param_count, scratch)
+	result_names := make([]string, result_count, scratch)
+	result_texts := make([]string, result_count, scratch)
+	if param_count != 0 && (param_ids == nil || param_names == nil || param_texts == nil || param_defaults == nil) ||
+	   result_count != 0 && (results == nil || result_names == nil || result_texts == nil) {
+		return "", false
+	}
+	param_index, result_index := 0, 0
+	for symbol, i in data.symbols {
+		if symbol.scope == info.params {
+			param_ids[param_index] = Symbol_ID(i + 1)
+			param_index += 1
+		}
+		if symbol.scope == info.results {
+			results[result_index] = symbol
+			result_index += 1
+		}
+	}
 	need := len("proc(")
 	for i in 0..<param_count {
 		symbol := data.symbols[int(param_ids[i]) - 1]
@@ -2462,9 +2462,14 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 		}
 		param_names[i] = name
 		param_texts[i] = spelling
-		if symbol.any_int { need += len("#any_int ") }
+		if symbol.any_int {
+			if need > max(int) - len("#any_int ") {return "", false}
+			need += len("#any_int ")
+		}
+		if len(spelling) > max(int) - 2 || need > max(int) - len(spelling) - 2 {return "", false}
 		need += len(spelling) + 2
 		if len(name) > 0 {
+			if len(name) > max(int) - 2 || need > max(int) - len(name) - 2 {return "", false}
 			need += len(name) + 2
 			if has_param_default(data, param_ids[i]) {
 				written, written_ok := group_default_text(data, param_ids[i])
@@ -2472,13 +2477,14 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 					return "", false
 				}
 				param_defaults[i] = written
+				if len(written) > max(int) - len(" = ") ||
+				   need > max(int) - len(written) - len(" = ") {return "", false}
 				need += len(" = ") + len(written)
 			}
 		}
 	}
+	if need == max(int) {return "", false}
 	need += 1
-	result_names: [32]string
-	result_texts: [32]string
 	bare := result_count == 1 && results[0].span.start == 0 && results[0].span.end == 0
 	for i in 0..<result_count {
 		name := member_name(data, results[i])
@@ -2488,18 +2494,24 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 		}
 		result_names[i] = name
 		result_texts[i] = spelling
+		if len(spelling) > max(int) - 2 || need > max(int) - len(spelling) - 2 {return "", false}
 		need += len(spelling) + 2
 		if bare {
 			continue
 		}
+		if need > max(int) - 2 {return "", false}
 		need += 2
 		if len(name) > 0 {
+			if len(name) > max(int) - need {return "", false}
 			need += len(name)
 		}
 	}
 	if bare {
+		if len(result_texts[0]) > max(int) - len(" -> ") ||
+		   need > max(int) - len(result_texts[0]) - len(" -> ") {return "", false}
 		need += len(" -> ") + len(result_texts[0])
 	} else if result_count > 0 {
+		if need > max(int) - len(" -> (") - len(")") {return "", false}
 		need += len(" -> (") + len(")")
 	}
 	out := make([]u8, need, scratch)

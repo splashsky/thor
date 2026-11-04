@@ -201,6 +201,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3_type_render_long_group",
+      "category": "type_rejection",
+      "path": "cases/m3_type_render_long_group",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "a31: int, a32: int)",
+      "diagnostic_position": {"offset": 772, "line": 8, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_type_render_long_union",
       "category": "type_rejection",
       "path": "cases/m3_type_render_long_union",
