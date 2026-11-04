@@ -1488,3 +1488,37 @@ After rebase all ten composition fixtures passed their reference expectations
 candidate matched 2/10 (`artifacts\corpus\20261104T064325Z-da4de921`);
 this is not a retained-checker comparison. A focused whole-program test also
 checks that the held budget is applied before sorting across two files.
+
+The integration-k full manifest measurement has 5,146 cases: 599
+covered-match, 5 covered-mismatch and 4,542 uncovered, including 11 tool
+failures (`build\m3compose-k-coverage`). The reference was
+`dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+All covered records are earlier parse-phase rejections, not semantic
+completion. The five mismatches are two foreign unroll cases, which the
+reference accepts, and three label-name cases with different diagnostics.
+
+After adding definition, custom-attribute and source-location option transport,
+a serial rerun of the 85 configuration stops and 11 tool failures is retained
+separately in `build\m3compose-k-final-retest`. Replacing only those records
+in the original measurement gives 603 covered-match, 5 covered-mismatch and
+4,538 uncovered (`build\m3compose-k-composite.json`). This is a composite of
+two probes, not a second full run. Its complete non-tool-failure breakdown
+has only three groups, so there are no additional top-15 entries to report:
+
+| First stop | Owner | Cases |
+|---|---|---:|
+| `Foreign_Block_Declaration` | decl | 4,454 |
+| `Checking_Options` | compose | 54 |
+| `Graph_Diagnostic` | compose | 19 |
+
+The foreign-block result refines a structural file-level `Region` to its
+actual declaration; it does not skip the pending block. Eleven persistent
+tool failures are separate: two imaginary-number cases and nine assembly
+cases. Minimal probes show, respectively, an error state without emitted
+findings and an incomplete parsed source owner; neither is a source rejection.
+The remaining graph findings lack sufficient ordering/provenance evidence to
+publish. The program entry still cannot authorize a successful compilation:
+foreign declarations, full binding and universe provenance, body/flow,
+initialization and liveness proofs remain obligations even for an empty root
+package because its runtime graph must also be checked.
