@@ -115,7 +115,7 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 }
 
 @(private="package", require_results)
-retained_generic_group_no_arguments :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
 	node, node_error := syntax.node(input.tree, callee_id)
 	if node_error != .None || node.span.end < node.span.start ||
@@ -146,16 +146,46 @@ retained_generic_group_no_arguments :: proc(input: Retained_Check_Input, callee:
 		locations += len(candidate.location)
 	}
 	if len(members) < 2 {return {}, .Uncovered_Construct}
+	types, types_error := retained_generic_group_argument_types(input, first, scratch)
+	if types_error != .None {return {}, types_error}
 	if max_name > max(int) - max_signature - 16 {return {}, .Too_Large}
 	each := max_name + max_signature + 16
 	if locations > max(int) - length - 256 {return {}, .Too_Large}
 	if each > 0 && len(members) > (max(int) - locations - length - 256) / each {return {}, .Too_Large}
-	text := make([]u8, len(members) * each + locations + length + 256, scratch)
-	if text == nil {return {}, .Allocation_Failed}
+	need := len(members) * each + locations + length + 256
+	for type_text in types {
+		if len(type_text) > max(int) - need - 16 {return {}, .Too_Large}
+		need += len(type_text) + 16
+	}
+	if len(types) > max(int) - len(members) - 2 {return {}, .Too_Large}
+	text := make([]u8, need, scratch)
+	notes := make([]string, len(members) + len(types) + 2, scratch)
+	if text == nil || notes == nil {return {}, .Allocation_Failed}
 	messages: [1]diagnostic.Message
 	state := name_check_state{messages = messages[:], text = text}
-	emit_no_match_multi(&state, node.span, string(spelling[:length]), members[:], nil, input.description, scratch, checker.artifact)
-	if state.exhausted || state.diagnostics != 1 {return {}, .Uncovered_Construct}
-	if error := retained_record_diagnostic(input.diagnostics, messages[0]); error != .None {return {}, error}
+	message, message_ok := compose_message(&state, "No procedures or ambiguous call for procedure group '", string(spelling[:length]), "' that match with the given arguments")
+	if !message_ok {return {}, .Uncovered_Construct}
+	at := 0
+	if len(types) == 0 {
+		notes[at], at = "\tNo given arguments", at + 1
+	} else {
+		notes[at], at = "\tGiven argument types:", at + 1
+		for type_text in types {
+			bullet, bullet_ok := compose_message(&state, "\t • ", type_text, "")
+			if !bullet_ok {return {}, .Uncovered_Construct}
+			notes[at], at = bullet, at + 1
+		}
+	}
+	notes[at], at = "Did you mean one of the following overloads?", at + 1
+	for member in members {
+		line, line_ok := compose_candidate_line(&state, member.qualified, member.signature, member.location, max_name - len(member.qualified), max_signature - len(member.signature))
+		if !line_ok {return {}, .Uncovered_Construct}
+		notes[at], at = line, at + 1
+	}
+	if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM015", severity = .Error, primary = node.span, message = message, notes = notes[:at],
+		help = "Pass arguments matching one group member.",
+	}); error != .None {return {}, error}
 	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

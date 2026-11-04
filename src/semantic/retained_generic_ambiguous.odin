@@ -34,30 +34,12 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 		count += 1
 	}
 	if count != len(members) {return {}, .Uncovered_Construct}
-	fork, fork_error := fork_artifact(checker.artifact, scratch)
-	if fork_error != .None {return {}, fork_error}
-	defer destroy_artifact(&fork)
-	trial_checker, checker_error := retained_generic_trial_checker(input.checker, fork, scratch)
-	if checker_error != .None {return {}, checker_error}
-	defer destroy_retained_checker(&trial_checker)
-	trial := input
-	trial.checker, trial.diagnostics, trial.expected_type = trial_checker, nil, 0
-	trial_report: Uncovered_Report
-	types := make([dynamic]string, 0, 0, scratch)
+	types, types_error := retained_generic_group_argument_types(input, first, scratch)
+	if types_error != .None {return {}, types_error}
 	need := length + 256
-	for argument := first; argument != 0; {
-		value, value_error := retained_generic_trial_operand(trial, argument, &trial_report)
-		if value_error != .None {return {}, value_error}
-		basic, basic_error := retained_basic_info(fork, value.type)
-		if basic_error != .None {return {}, .Uncovered_Construct}
-		type_text := retained_basic_spelling(basic)
-		if type_text == "" {return {}, .Uncovered_Construct}
+	for type_text in types {
 		if len(type_text) > max(int) - need - 16 {return {}, .Too_Large}
 		need += len(type_text) + 16
-		if append(&types, type_text) != 1 {return {}, .Allocation_Failed}
-		next, next_error := syntax.next_sibling(input.tree, argument)
-		if next_error != .None {return {}, .Invalid_Value}
-		argument = next
 	}
 	if len(types) == 0 {return {}, .Uncovered_Construct}
 	for member in members {
@@ -88,15 +70,7 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, callee: Re
 		if !line_ok {return {}, .Uncovered_Construct}
 		notes[at], at = line, at + 1
 	}
-	recheck := input
-	recheck.diagnostics, recheck.expected_type = nil, 0
-	for argument := first; argument != 0; {
-		_, argument_error := retained_generic_trial_operand(recheck, argument, report)
-		if argument_error != .None {return {}, argument_error}
-		next, next_error := syntax.next_sibling(input.tree, argument)
-		if next_error != .None {return {}, .Invalid_Value}
-		argument = next
-	}
+	if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
 	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM015", severity = .Error, primary = node.span, message = message, notes = notes,
 	}); error != .None {return {}, error}

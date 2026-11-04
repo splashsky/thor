@@ -5506,10 +5506,11 @@ use distance one for their default type and two for another type; representable
 cross-family numeric constants use distance three. A unique winner is rechecked through ordinary
 call checking and recorded as a retention dependency. A mismatch among these
 typed scalar types eliminates a candidate. When at least two proven members
-all reject an empty argument list, dispatch emits the reference no-match finding
-with qualified, aligned candidates, provided the declaration files, exact
-reference paths and candidate signature spelling are authenticated. Unrenderable
-candidate metadata and all other no-match results remain uncovered. A tied
+all reject a positional scalar argument list, dispatch emits the reference
+no-match finding with unhinted argument types and qualified, aligned candidates,
+provided the declaration files, exact reference paths and candidate signature
+spelling are authenticated. Unrenderable candidate metadata and other no-match
+results remain uncovered. A tied
 two-member group reports the unhinted argument types and both unqualified
 candidate lines after checking argument references once on the real checker.
 Other ties, unsupported arguments and features remain uncovered. Trials borrow immutable source

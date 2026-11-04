@@ -1864,6 +1864,8 @@ passed.
  Empty calls that match no proven scalar group member produce the reference
  candidate list using authenticated declaration locations
  (`m3generics_group_no_arguments` and its wrapped form).
+ Positional scalar arguments rejected by every member retain their unhinted
+ types before the aligned list (`m3generics_group_arity_no_match`).
  Two equally ranked scalar members produce an ambiguity with untyped argument
  spelling and the tied declarations (`m3generics_group_ambiguous_int`).
  Array length variables are inferred from the source parameter syntax against

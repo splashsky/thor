@@ -8,26 +8,36 @@ import "core:testing"
 // Reference: m3generics_group_no_arguments and m3generics_group_ambiguous_int.
 @(test)
 retained_generic_group_reports_failure_candidates :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, message: string, notes: [4]string}{
+	for example in ([?]struct {text, message: string, notes: [5]string, note_count: int}{
 		{
 			"package p\na :: proc(x: int) {}\nlonger :: proc(y: i32, z: bool) {}\ng :: proc{a, longer}\nu :: proc(){g()}\n",
 			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
-			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)"},
+			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)", ""}, 4,
 		},
 		{
 			"package p\na :: (proc(x: int) {})\nlonger :: (proc(y: i32, z: bool) {})\ng :: (proc{a, longer})\nu :: proc(){(g)()}\n",
 			"No procedures or ambiguous call for procedure group '(g)' that match with the given arguments",
-			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)"},
+			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)", ""}, 4,
 		},
 		{
 			"package p\na :: proc(x: i32) {}\nb :: proc(x: u32) {}\ng :: proc{a, b}\nu :: proc(){g(1)}\n",
 			"Ambiguous procedure group call 'g' that match with the given arguments",
-			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)"},
+			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)", ""}, 4,
 		},
 		{
 			"package p\na :: (proc(x: i32) {})\nb :: (proc(x: u32) {})\ng :: (proc{a, b})\nu :: proc(){(g)((1))}\n",
 			"Ambiguous procedure group call '(g)' that match with the given arguments",
-			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)"},
+			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)", ""}, 4,
+		},
+		{
+			"package p\na :: proc() {}\nb :: proc(x: int, y: int) {}\ng :: proc{a, b}\nu :: proc(){g(1)}\n",
+			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • untyped integer", "Did you mean one of the following overloads?", "\tp.a :: proc()               at input.odin(2:1)", "\tp.b :: proc(x: int, y: int) at input.odin(3:1)"}, 5,
+		},
+		{
+			"package p\na :: (proc() {})\nb :: (proc(x: int, y: int) {})\ng :: (proc{a, b})\nu :: proc(){(g)((1))}\n",
+			"No procedures or ambiguous call for procedure group '(g)' that match with the given arguments",
+			{"\tGiven argument types:", "\t • untyped integer", "Did you mean one of the following overloads?", "\tp.a :: proc()               at input.odin(2:1)", "\tp.b :: proc(x: int, y: int) at input.odin(3:1)"}, 5,
 		},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
@@ -77,8 +87,8 @@ retained_generic_group_reports_failure_candidates :: proc(t: ^testing.T) {
 			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid)
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
-				if testing.expect_value(t, len(messages[0].notes), 4) {
-					for note, i in example.notes {testing.expect_value(t, messages[0].notes[i], note)}
+				if testing.expect_value(t, len(messages[0].notes), example.note_count) {
+					for i in 0..<example.note_count {testing.expect_value(t, messages[0].notes[i], example.notes[i])}
 				}
 			}
 			input.source_location_files = nil

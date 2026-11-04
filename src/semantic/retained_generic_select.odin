@@ -35,8 +35,8 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 			tied = true
 		}
 	}
-	if count > 1 && best.symbol == 0 && first == 0 {
-		return retained_generic_group_no_arguments(input, callee, callee_id, report)
+	if count > 1 && best.symbol == 0 {
+		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
 	if count == 2 && tied {
 		return retained_generic_group_ambiguous(input, callee, callee_id, first, report)
