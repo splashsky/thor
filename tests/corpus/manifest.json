@@ -1744,6 +1744,102 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3compose_files_duplicate",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_files_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration"
+    },
+    {
+      "id": "m3compose_imported_errors",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_imported_errors",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero"
+    },
+    {
+      "id": "m3compose_global_body",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_global_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero"
+    },
+    {
+      "id": "m3compose_import_cycle",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_import_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'child' refers to"
+    },
+    {
+      "id": "m3compose_error_limit",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_error_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Division by zero"
+    },
+    {
+      "id": "m3compose_held_default",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_held_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'using' is not allowed at the file scope"
+    },
+    {
+      "id": "m3compose_held_limit",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_held_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'using' is not allowed at the file scope"
+    },
+    {
+      "id": "m3compose_parse_suppresses_held",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_parse_suppresses_held",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 24, "line": 4, "column": 0},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3compose_warning_limit",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "old is deprecated: use replacement",
+      "diagnostic_position": {"offset": 80, "line": 3, "column": 19},
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "m3compose_warning_promoted_limit",
+      "category": "checker_ordering",
+      "path": "cases/m3_order_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors", "-max-error-count:1", "-warnings-as-errors"],
+      "diagnostic_contains": "Undeclared name: missing_two",
+      "diagnostic_position": {"offset": 126, "line": 4, "column": 22},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_simd_shift",
       "category": "type_acceptance",
       "path": "cases/m3builtin_simd_shift",

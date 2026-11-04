@@ -1377,3 +1377,75 @@ declaration operand. Until those seams exist, the call paths must remain
 uncovered rather than fabricate a checked instance. The existing legacy generic
 checker does not by itself establish retained exact-value, scope or publication
 correctness.
+
+## Composition
+
+The pinned reference's `check_parsed_files`, `check_import_entities`, and
+`check_all_global_entities` establish the following order; it is not equivalent
+to resolving each file and its bodies before moving to the next file:
+
+1. Parsing and per-file declaration collection can overlap. Collection workers
+   hold their semantic findings while parsing proceeds. If parsing reports an
+   error, the held findings are not published and checking does not begin.
+2. Collected package exports are installed, global conditional and foreign
+   sources are scanned, and the import graph is ordered. The global/runtime
+   scope is first; remaining packages are selected by dependency count and then
+   path, decrementing dependants as packages are removed. A cycle also reports
+   import-path findings; the reference continues after them.
+3. Imports are bound across the graph before conditional and foreign sources
+   are resolved. Type aliases and package entities are assembled, newly exposed
+   exports are installed, and package/file scopes become read-only. Source
+   ordering of entities uses package order, sorted filename within a package,
+   declaration order, then byte offset.
+4. Global declarations are checked in strongly connected dependency groups.
+   Group members retain source order; dependencies may be resolved on demand,
+   and lazy entities are checked only when used. File-scope directives follow
+   globals. Queued procedure bodies follow preload initialization; nested
+   procedures wait for their parent body. Foreign paths, deferred procedures,
+   scope usage, type/inline cycle checks and initialization/liveness analysis
+   are separate later obligations. A checked signature is not a checked body;
+   library bodies cannot be exempted merely because they are library sources.
+
+The emission budget and the published order are different. In `error.cpp`,
+the hold flag is per worker but held findings and their counts belong to a
+shared collector. On a clean parse, releasing held findings keeps the first
+limit errors in held emission order and all held warnings, adds *all* held
+counts to the normal counts, and exits before checking if the total errors
+exceed the limit. Ordinary errors increment the count before publication; the
+first exceeding the limit triggers printing and exit without being appended.
+Warnings do not consume the limit unless promoted to errors; ignoring warnings
+suppresses them. The default is 36 and `-max-error-count` must be positive.
+Storage capacity is not the budget. A sink truncated to 36 messages, a
+post-sort truncation, or treating each worker as an independently bounded sink
+does not implement this model.
+
+At publication the reference sorts findings by tokenizer byte offset, line,
+column, then full path, not by phase, package, or file ID. Same-position
+records are merged: the retained record supplies the headline and severity,
+and distinct remaining continuation text can be appended. The sort provides
+no source-level guarantee about which same-position finding becomes the
+headline. JSON's `error_count` is the number of records after merging,
+including warnings. In the probes below text mode prints findings without an
+additional `N errors` summary; no such summary is added by `print_all_errors`.
+
+Evidence uses the corpus fixtures and the actual reference
+`dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`,
+Windows/amd64, with `-thread-count:1`:
+
+| Fixture | Observation |
+|---|---|
+| `m3compose_files_duplicate` | The redeclaration in `b.odin` points to `a.odin`; subsequent errors from both files interleave by offsets 38, 39, 42, 43 rather than by file. |
+| `m3compose_imported_errors` | Dependency and root errors interleave at equal or nearby offsets; at offset 44 with the same line and column the dependency's path sorts before the root's path. The root body error is also present. |
+| `m3compose_global_body` | Body errors at offsets 32 and 35 print before global errors at 50, 54, 65 and 69, although globals are checked first. |
+| `m3compose_error_limit` | With limit 2 only the global errors at 50 and 54 survive; the earlier-positioned body errors never enter the collector. |
+| `m3compose_import_cycle` | Both import-path records and independent global/body errors are present. Same-position merging leaves the `refers to` headlines in this run rather than the cycle headline. |
+| `m3compose_held_default`, `m3compose_held_limit` | Forty collection errors yield 36 and 2 records respectively; checking the body does not run once held error counts exceed the limit. |
+| `m3compose_parse_suppresses_held` | The parse error in `b.odin` is the sole published record; file-scope `using` errors from the other file are absent. |
+| `m3compose_warning_limit`, `m3compose_warning_promoted_limit` | At limit 1 the former publishes two warnings and one error; promotion makes the first budgeted record an error and stops the next error. The budgeted error is at offset 126, not the earliest source error. |
+
+The corpus JSON reports and raw streams for these runs are under local
+`artifacts\corpus\20261104T053534Z-d4cb1224`; additional text, repeat
+and promotion probes with command, version and digest are under
+`build\m3compose-ordering`. These observations do not establish deterministic
+parallel scheduling or comprehensive semantic compatibility.
