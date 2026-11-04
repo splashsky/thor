@@ -129,6 +129,9 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 				matched, match_error := retained_body_constants_registered(input, scope, statement, names)
 				if match_error != .None || !matched {return false, match_error}
 			}
+		case .When_Statement:
+			binding_free, when_error := retained_body_when_binding_free(tree, child, 0)
+			if when_error != .None || !binding_free {return false, when_error}
 		case:
 			return false, .None
 		}

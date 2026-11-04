@@ -73,6 +73,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	flow := Retained_Control_Flow_Data{break_targets = breaks, statements = statements}
 	defer delete(flow.break_targets)
 	defer delete(flow.statements)
+	defer delete(flow.selections)
 	nested.control_flow = Retained_Control_Flow(&flow)
 	if statement_error := check_retained_statement(nested, report); statement_error != .None {return statement_error}
 	flow.complete = true

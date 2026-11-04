@@ -58,6 +58,18 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		if !then_terminates {return false, .None}
 		nested.node = alternative
 		return retained_statement_terminates(nested, report)
+	case .When_Statement:
+		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
+		flow := (^Retained_Control_Flow_Data)(input.control_flow)
+		if !flow.complete {return false, .Invalid_Value}
+		for selection in flow.selections {
+			if selection.node != input.node {continue}
+			if selection.selected == 0 {return false, .None}
+			nested := input
+			nested.node = selection.selected
+			return retained_statement_terminates(nested, report)
+		}
+		return false, retained_uncovered_node(input, report)
 	case .For_Statement:
 		operator, operator_error := syntax.first_child(input.tree, input.node)
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}

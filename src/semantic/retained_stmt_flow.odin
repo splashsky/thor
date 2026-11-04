@@ -9,9 +9,15 @@ Retained_Control_Flow_Statement :: struct {
 }
 
 @(private="package")
+Retained_Control_Flow_Selection :: struct {
+	node, selected: syntax.Node_ID,
+}
+
+@(private="package")
 Retained_Control_Flow_Data :: struct {
 	break_targets: [dynamic]syntax.Node_ID,
 	statements: [dynamic]Retained_Control_Flow_Statement,
+	selections: [dynamic]Retained_Control_Flow_Selection,
 	complete: bool,
 }
 

@@ -5008,6 +5008,15 @@ procedure variable also requires a directly or parenthesized literal whose
 matching owner, expression and signature have a checked body association;
 explicit procedure types and other inferred non-basic values remain uncovered.
 
+Body `when` checks a selected constant branch using declaration-condition
+evaluation, when neither branch can add bindings to the enclosing scope.
+Nested conditionals follow the same restriction; direct local declarations,
+labels, `using` and other unproven binding forms fail closed even in an
+unselected branch. The selected branch is recorded in the call-scoped flow
+collector so termination uses the checked selection rather than reevaluating
+after later declarations. Branch blocks add no bindings to the surrounding
+scope in this restricted form.
+
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general
 statement and expression dispatchers. A non-boolean condition records the

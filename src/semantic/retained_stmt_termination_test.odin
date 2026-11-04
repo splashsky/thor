@@ -10,6 +10,54 @@ Retained_Flow_Test_Node :: struct {
 	parent: syntax.Node_ID,
 }
 
+@(test)
+retained_when_termination_uses_checked_selection :: proc(t: ^testing.T) {
+	spec := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.When_Statement, 2},
+		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5},
+		{.Block_Statement, 3}, {.Return_Statement, 7}, {.Operator, 8},
+		{.Operator, 3}, {.Block_Statement, 3}, {.Assignment_Statement, 11}, {.Operator, 12},
+	}
+	snapshot, tree, valid := retained_flow_test_tree(spec[:])
+	if !testing.expect(t, valid) {return}
+	defer source.destroy_snapshot(&snapshot)
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Procedure)
+	flow := Retained_Control_Flow_Data{}
+	flow.selections = make([dynamic]Retained_Control_Flow_Selection, 0, 0, context.allocator)
+	defer delete(flow.selections)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 3, snapshot = snapshot,
+		scratch = context.allocator, control_flow = Retained_Control_Flow(&flow),
+	}
+	report: Uncovered_Report
+	terminates, error := retained_statement_terminates(input, &report)
+	testing.expect(t, !terminates)
+	testing.expect_value(t, error, Error.Invalid_Value)
+	flow.complete = true
+	terminates, error = retained_statement_terminates(input, &report)
+	testing.expect(t, !terminates)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	append(&flow.selections, Retained_Control_Flow_Selection{3, 7})
+	terminates, error = retained_statement_terminates(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, terminates)
+	flow.selections[0].selected = 11
+	terminates, error = retained_statement_terminates(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, !terminates)
+	flow.selections[0].selected = 0
+	terminates, error = retained_statement_terminates(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, !terminates)
+}
+
 @(private="package", require_results)
 retained_flow_test_tree :: proc(spec: []Retained_Flow_Test_Node) -> (source.Snapshot, syntax.Tree, bool) {
 	nodes: [32]syntax.Node
