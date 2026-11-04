@@ -35,6 +35,7 @@ Retained_Declaration :: struct {
 	attribute_errors: bool,
 	variable: bool,
 	conditional_epoch: u64,
+	conditional_clean: bool,
 }
 
 @(require_results)
@@ -244,6 +245,8 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	case .Resolving: return retained_declaration_cycle(input, index, report)
 	case .Unresolved:
 	}
+	diagnostics_before := 0
+	if input.diagnostics != nil {diagnostics_before = input.diagnostics.message_count}
 	file_index := -1
 	for file, i in input.declaration_files {
 		if file.file != entry.collected.file {continue}
@@ -400,6 +403,8 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	data.declarations[index].state = .Resolved
 	if input.conditional_lookup_guard {
 		data.declarations[index].conditional_epoch = input.conditional_epoch
+		data.declarations[index].conditional_clean =
+			input.diagnostics == nil || input.diagnostics.message_count == diagnostics_before
 	}
 	return operand, .None
 }

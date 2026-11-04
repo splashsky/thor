@@ -42,19 +42,21 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -
 	if lookup_error != .None {return false, lookup_error}
 	is_universe := true
 	declaration := Retained_Declaration{}
+	declaration_index := -1
 	if _, universe_error := retained_universe_operand(input.checker, symbol); universe_error != .None {
 		if universe_error != .Unresolved {return false, universe_error}
 		is_universe = false
 		binding := artifact.symbols[int(symbol) - 1]
 		if binding.kind != .Constant || (binding.scope != pkg && binding.scope != input.scope) {return false, .None}
 		found := false
-		for entry in checker.declarations {
+		for entry, index in checker.declarations {
 			if entry.collected.symbol != symbol {continue}
 			if found || entry.variable || entry.declaring_scope != entry.file_scope {return false, .None}
-			declaration, found = entry, true
+			declaration, declaration_index, found = entry, index, true
 		}
 		if !found || declaration.state == .Failed || declaration.state == .Resolving ||
-		   (declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch) {
+		   (declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch &&
+		    (declaration.conditional_epoch == 0 || !declaration.conditional_clean)) {
 			return false, .None
 		}
 	}
@@ -218,7 +220,13 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -
 	for entry in artifact.scopes {
 		if entry.kind == .File && entry.parent == pkg {actual_files += 1}
 	}
-	return actual_files == file_count, .None
+	if actual_files != file_count {return false, .None}
+	if !is_universe && declaration.state == .Resolved && declaration.conditional_epoch != input.conditional_epoch {
+		checker.declarations[declaration_index].state = .Unresolved
+		checker.declarations[declaration_index].conditional_epoch = 0
+		checker.declarations[declaration_index].conditional_clean = false
+	}
+	return true, .None
 }
 
 @(private="package", require_results)

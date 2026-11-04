@@ -649,6 +649,16 @@ test entry; `tools\check.py` passed. The old-driver candidate failed all three
 comparisons (`artifacts\corpus\20261104T065831Z-e96856a3`), including two flag
 invocations that it does not accept.
 
+After injecting those default modes, runtime collection and imports remain
+complete, and conditional selection advances to `MAP_ENABLED` at
+`core_builtin.odin:616`. That declaration was already evaluated by an earlier
+`when`; the guarded cache now invalidates and re-evaluates diagnostic-free
+prior guarded results under the current epoch rather than trusting stale
+dependencies. New tests cover repeated bare/wrapped conditions, newly shadowed
+dependencies, and avoiding diagnostic replay. The reference case passed;
+the old-driver candidate failed comparison
+(`artifacts\corpus\20261104T070251Z-c3260712`).
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

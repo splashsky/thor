@@ -469,8 +469,13 @@ an expression; directive keys that are data are not lookups. Each guarded lookup
 currently succeeds for an unshadowed universe entity or an unconditionally
 collected, registered constant whose initializer's actual lookups also pass the
 guard. Every relevant source is scanned for possible shadowing. A constant
-cached outside the current condition evaluation is uncovered rather than trusted;
-this avoids reusing unchecked or stale dependency evidence. Other bindings and
+cached without guarded provenance is uncovered rather than trusted. A
+diagnostic-free result from an earlier guarded condition is invalidated and
+re-evaluated in the new condition, so all of its actual dependency lookups are
+proved again; a prior result that emitted diagnostics remains uncovered rather
+than replaying them. Evaluation may update the checker-owned declaration cache
+and symbol type, and callers must maintain the same source, target and options
+for the checker's lifetime. Other bindings and
 insufficient evidence are uncovered. It does not diagnose an absent name or prove
 a complete scope.
 
