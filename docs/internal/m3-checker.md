@@ -1024,6 +1024,14 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+`atomic_compare_exchange_weak_explicit` now checks represented operands and
+nominal constant success/failure orders, verifies the allowed pairing and
+comparable pointee, and returns the optional-ok pointee type. Invalid pairing,
+non-comparability and order diagnostics remain uncovered. A focused parsed
+test exercises all 36 order pairs. Reference cases passed 3/3
+(`artifacts\corpus\20261104T112324Z-da5338a0`); the distinct production
+candidate passed 0/3 (`artifacts\corpus\20261104T112341Z-a59e9b74`).
+
 `atomic_exchange_explicit` now checks represented pointer and replacement
 operands, and accepts a constant of the verified nominal intrinsic
 `Atomic_Memory_Order` type with value 0 through 5. Missing identity and
@@ -1306,7 +1314,7 @@ and invalid-feature diagnostics remain uncovered.
 pointer-like types, with non-pointer and struct-pointee diagnostics. Its
 atomic read must remain an effect when graph composition and lowering consume it.
 `atomic_exchange_explicit` and `atomic_compare_exchange_weak_explicit` check
-represented arity errors. Correct-arity compare-exchange remains uncovered.
+represented arity errors and covered correct-arity forms as described above.
 `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` cover represented
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.

@@ -76,28 +76,33 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 			}
 		}
 
-		// Reference: m3builtin_atomic_exchange_pointer.
+		// Reference: m3builtin_atomic_exchange_pointer and m3builtin_atomic_compare_pointer.
 		@(test)
-		retained_builtin_atomic_exchange_reports_nonpointer_before_order_lookup :: proc(t: ^testing.T) {
-			f: Retained_Builtin_Test
-			if !retained_builtin_simd_test_make(t, &f, 2, true) {retained_builtin_test_destroy(&f); return}
-			defer retained_builtin_test_destroy(&f)
-			data := (^Retained_Checker_Data)(f.checker)
-			element, _ := retained_typed_basic(f.artifact, .I32)
-			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = element})
-			input := retained_builtin_test_input(&f)
-			messages: [1]diagnostic.Message
-			text: [128]u8
-			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
-			input.diagnostics = &sink
-			report: Uncovered_Report
-			result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report)
-			if testing.expect_value(t, error, Error.None) {
-				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
-				if testing.expect_value(t, sink.message_count, 1) {
-					testing.expect_value(t, messages[0].message, "Expected a pointer for 'atomic_exchange_explicit'")
-					testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+		retained_builtin_atomic_reports_nonpointer_before_order_lookup :: proc(t: ^testing.T) {
+			for example in ([2]struct {kind: Builtin_Kind, count: int, message: string}{
+				{.Intrinsic_Atomic_Exchange_Explicit, 2, "Expected a pointer for 'atomic_exchange_explicit'"},
+				{.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit, 4, "Expected a pointer for 'atomic_compare_exchange_weak_explicit'"},
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_simd_test_make(t, &f, example.count) {retained_builtin_test_destroy(&f); return}
+				data := (^Retained_Checker_Data)(f.checker)
+				element, _ := retained_typed_basic(f.artifact, .I32)
+				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = element})
+				input := retained_builtin_test_input(&f)
+				messages: [1]diagnostic.Message
+				text: [128]u8
+				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+				input.diagnostics = &sink
+				report: Uncovered_Report
+				result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+				if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].message, example.message)
+						testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+					}
 				}
+				retained_builtin_test_destroy(&f)
 			}
 		}
 

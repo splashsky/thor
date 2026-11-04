@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_atomic_compare_pointer",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_compare_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a pointer for 'atomic_compare_exchange_weak_explicit'"
+    },
+    {
+      "id": "m3builtin_atomic_compare_orders",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_compare_orders",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_atomic_compare_invalid_pair",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_compare_invalid_pair",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .Relaxed, failure = .Acquire"
+    },
+    {
       "id": "m3builtin_atomic_exchange_explicit",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_exchange_explicit",

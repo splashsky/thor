@@ -90,29 +90,85 @@ retained_builtin_atomic_exchange :: proc(input: Retained_Check_Input, id: Builti
 	assigned, assignment_error := retained_check_assignment(nested, value, pointer.type, "atomic_exchange_explicit", false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	_, check_error := retained_builtin_atomic_order(input, id, report, order_id)
+	if check_error != .None {return {}, check_error}
+	return pointer, .None
+}
+
+@(private="package")
+retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, order_id: syntax.Node_ID) -> (int, Error) {
 	_, order_type, identity_error := retained_intrinsics_atomic_memory_order(input.checker)
-	if identity_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
-	if identity_error != .None {return {}, identity_error}
+	if identity_error == .Unresolved {return 0, retained_uncovered_builtin(input, id, report)}
+	if identity_error != .None {return 0, identity_error}
+	nested := input
 	nested.node, nested.expected_type = order_id, order_type
 	order, check_error := check_retained_expression(nested, report)
-	if check_error != .None {return {}, check_error}
+	if check_error != .None {return 0, check_error}
 	if order.mode != .Constant || order.type == 0 || order.exact == 0 {
-		return {}, retained_uncovered_builtin(input, id, report)
+		return 0, retained_uncovered_builtin(input, id, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
 	equal, equal_error := types_equal(data.artifact, order.type, order_type)
-	if equal_error != .None {return {}, equal_error}
-	if !equal || u64(order.exact) > u64(len(data.values)) {return {}, retained_uncovered_builtin(input, id, report)}
+	if equal_error != .None {return 0, equal_error}
+	if !equal || u64(order.exact) > u64(len(data.values)) {return 0, retained_uncovered_builtin(input, id, report)}
 	actual := data.values[int(order.exact) - 1].value
-	minimum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
-	maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "5"}, {}, {}, {}}}
-	low, low_error := exact_compare(.Greater_Equal, actual, minimum, input.scratch)
-	high, high_error := exact_compare(.Less_Equal, actual, maximum, input.scratch)
-	if low_error != .None || high_error != .None {
-		if low_error == .Invalid_Kind || high_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
-		if low_error != .None {return {}, low_error}
-		return {}, high_error
+	for text, index in ([6]string{"0", "1", "2", "3", "4", "5"}) {
+		expected := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
+		matches, compare_error := exact_compare(.Equal, actual, expected, input.scratch)
+		if compare_error == .Invalid_Kind {return 0, retained_uncovered_builtin(input, id, report)}
+		if compare_error != .None {return 0, compare_error}
+		if matches {return index, .None}
 	}
-	if !low || !high {return {}, retained_uncovered_builtin(input, id, report)}
+	return 0, retained_uncovered_builtin(input, id, report)
+}
+
+@(private="package")
+retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_compare_exchange_weak_explicit")
+	if pointer_error != .None || pointer.mode == .Invalid {return pointer, pointer_error}
+	arguments: [4]syntax.Node_ID
+	current := first
+	for &argument_id in arguments {
+		next, next_error := syntax.next_sibling(input.tree, current)
+		if next_error != .None || next == 0 {return {}, .Invalid_Value}
+		argument, argument_error := syntax.node(input.tree, next)
+		if argument_error != .None {return {}, .Invalid_Value}
+		if !retained_is_expression(argument.kind) || argument.kind == .Named_Argument || argument.kind == .Spread_Argument {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		argument_id, current = next, next
+	}
+	nested := input
+	values: [2]Retained_Operand
+	for argument_id, i in arguments[:2] {
+		nested.node, nested.expected_type = argument_id, pointer.type
+		value, value_error := check_retained_expression(nested, report)
+		if value_error != .None {return {}, value_error}
+		values[i] = value
+	}
+	for argument_id, i in arguments[:2] {
+		nested.node = argument_id
+		assigned, assignment_error := retained_check_assignment(nested, values[i], pointer.type, "atomic_compare_exchange_weak_explicit", false, report)
+		if assignment_error != .None {return {}, assignment_error}
+		if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	}
+	success, success_error := retained_builtin_atomic_order(input, id, report, arguments[2])
+	if success_error != .None {return {}, success_error}
+	failure, failure_error := retained_builtin_atomic_order(input, id, report, arguments[3])
+	if failure_error != .None {return {}, failure_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	comparable, comparable_error := retained_type_comparable(data.artifact, pointer.type)
+	if comparable_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}
+	if comparable_error != .None {return {}, comparable_error}
+	if !comparable {return {}, retained_uncovered_builtin(input, id, report)}
+	valid := false
+	switch success {
+	case 0, 3: valid = failure == 0
+	case 1: valid = failure == 0 || failure == 1
+	case 2, 4: valid = failure == 0 || failure == 1 || failure == 2
+	case 5: valid = failure == 0 || failure == 1 || failure == 2 || failure == 5
+	}
+	if !valid {return {}, retained_uncovered_builtin(input, id, report)}
+	pointer.mode = .Optional_Ok
 	return pointer, .None
 }
