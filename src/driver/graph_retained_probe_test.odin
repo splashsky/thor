@@ -230,7 +230,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -357,11 +357,21 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
 		foreign_import_paths = foreign_paths[:foreign_count],
-		options = graph.options, universe_metadata = metadata, source_location_policy = location,
+		options = graph.options, universe_metadata = metadata, intrinsics_metadata = intrinsics, source_location_policy = location,
 		file_reader = {user_data = &reader, read = graph_file_read},
 		error_limit = limit, scratch = allocator,
 		panic_policy = panic_policy,
 	})
+}
+
+@(private="package", require_results)
+graph_retained_intrinsics_profile :: proc(encoded: string, description: target.Description) -> (semantic.Retained_Intrinsics_Metadata, bool) {
+	if len(encoded) != 2 || (encoded[0] != '0' && encoded[0] != '1') ||
+	   (encoded[1] != '0' && encoded[1] != '1') {return {}, false}
+	return {
+		target_known = true, description = description,
+		atomic_memory_order_known = encoded[0] == '1', fast_math_known = encoded[1] == '1',
+	}, true
 }
 
 @(private="package", require_results)
@@ -492,6 +502,32 @@ graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
 	graph.findings[0].message.severity = .Error
 	_, rejected := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, rejected, semantic.Error.Invalid_Value)
+}
+
+@(test)
+graph_retained_program_forwards_intrinsics_profile :: proc(t: ^testing.T) {
+	description := default_check_description()
+	_, valid := graph_retained_intrinsics_profile("1", description)
+	testing.expect(t, !valid)
+	_, valid = graph_retained_intrinsics_profile("1x", description)
+	testing.expect(t, !valid)
+	profile, ok := graph_retained_intrinsics_profile("01", description)
+	if !testing.expect(t, ok && profile.target_known && !profile.atomic_memory_order_known && profile.fast_math_known) {return}
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-intrinsic-fast", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	missing, missing_error := graph_retained_program(&graph, description, context.allocator)
+	testing.expect_value(t, missing_error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, missing.stage, semantic.Retained_Program_Stage.Resolution)
+	known, known_error := graph_retained_program(&graph, description, context.allocator, intrinsics = profile)
+	testing.expect_value(t, known_error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, known.stage, semantic.Retained_Program_Stage.Completeness)
 }
 
 @(test)
@@ -2009,7 +2045,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -2023,12 +2059,19 @@ when #config(THOR_M3_COVERAGE, false) {
 		string_size, string_error := environment.read("THOR_M3_STRING_OPTIONS", string_storage[:])
 		style_size, style_error := environment.read("THOR_M3_ERROR_POS_STYLE", style_storage[:])
 		panic_size, panic_error := environment.read("THOR_M3_PANIC_POLICY", panic_storage[:])
+		intrinsic_size, intrinsic_error := environment.read("THOR_M3_INTRINSICS_PROFILE", intrinsic_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
 		config := Build_Config{string(os_storage[:os_size]), string(arch_storage[:arch_size])}
 		description, description_ok := check_description_for_config(config)
 		if !testing.expect(t, description_ok) {return}
+		intrinsics: semantic.Retained_Intrinsics_Metadata
+		if intrinsic_error == .None {
+			profile, valid := graph_retained_intrinsics_profile(string(intrinsic_storage[:intrinsic_size]), description)
+			if !testing.expect(t, valid) {return}
+			intrinsics = profile
+		} else if !testing.expect(t, intrinsic_error == .Not_Found) {return}
 		definitions: [dynamic]semantic.Definition
 		attributes: [dynamic]string
 		vet_packages: [dynamic]string
@@ -2116,13 +2159,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1', metadata.error_pos_style == .Unix))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy)
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {

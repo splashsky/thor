@@ -292,6 +292,13 @@ tool failures have separate statuses. A proven parse-phase rejection can instead
 carry the rendered diagnostics for comparison. Without that variable, it also
 runs the older census described below. Neither mode authorizes a successful
 compilation. See Composition for the whole-program entry and corpus measurement.
+The optional `THOR_M3_INTRINSICS_PROFILE` is a two-character binary attestation:
+the first bit is the atomic-memory-order enum and the second is the fast-math
+type profile. Set a bit only after verifying that the selected reference has
+the exact profile in the semantic contract. Unknown profiles are omitted.
+`tools\retained_coverage.py --intrinsics-profile` passes and records the same
+attestation alongside the selected reference fingerprint; without the option
+it ignores any inherited value.
 
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind, first source location and

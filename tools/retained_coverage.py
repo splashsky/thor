@@ -367,7 +367,7 @@ def windows_no_rtti_rejection(unsupported: list[str], target_os: str, target_arc
 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str,
-             arguments_probe: Path | None = None) -> dict:
+             arguments_probe: Path | None = None, intrinsics_profile: str | None = None) -> dict:
     record = {"id": case["id"]}
     source = ROOT / "tests" / "corpus" / case["path"]
     bits, limit, string_options, unsupported = checking_options(case["flags"], target_os, target_arch, source)
@@ -376,6 +376,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     binary.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update(config["environment"])
+    env.pop("THOR_M3_INTRINSICS_PROFILE", None)
+    if intrinsics_profile is not None:
+        env["THOR_M3_INTRINSICS_PROFILE"] = intrinsics_profile
     error_pos_style = selected_error_pos_style(case["flags"], env)
     if error_pos_style is None:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
@@ -508,6 +511,8 @@ def main() -> int:
     parser.add_argument("--case-list", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--intrinsics-profile", choices=("00", "01", "10", "11"),
+                        help="Attest selected-reference atomic-order and fast-math profiles, respectively.")
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 4:
         raise ToolError("Use between one and four coverage jobs.")
@@ -533,12 +538,14 @@ def main() -> int:
               "probe_sha256": digest(probe),
               "arguments_probe_sha256": digest(arguments_probe) if arguments_probe else None,
               "reference": fingerprint(reference, config["reference"], config, env),
+              "intrinsics_profile": args.intrinsics_profile,
               "target": {"os": args.target_os, "arch": args.target_arch}, "cases": []}
     write_json(output / "report.json", report)
     def run(case: dict) -> dict:
         return evaluate(case, probe=probe, reference=reference, root=args.library_root.resolve(),
                         output=output, config=config, kinds=kinds,
-                        target_os=args.target_os, target_arch=args.target_arch, arguments_probe=arguments_probe)
+                        target_os=args.target_os, target_arch=args.target_arch, arguments_probe=arguments_probe,
+                        intrinsics_profile=args.intrinsics_profile)
     with (output / "cases.jsonl").open("w", encoding="utf-8", newline="\n") as evidence:
         with ThreadPoolExecutor(max_workers=args.jobs) as executor:
             for record in executor.map(run, cases):

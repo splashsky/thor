@@ -1,6 +1,7 @@
 """Tests for fail-closed retained coverage classification."""
 
 import base64
+import os
 from pathlib import Path
 import struct
 import sys
@@ -14,6 +15,25 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_intrinsics_attestation_is_explicit(self):
+        case = {"id": "test-intrinsics-profile", "path": "cases/example", "mode": "check", "flags": []}
+        config = {"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1}}
+        environments = []
+
+        def timeout(*args, **kwargs):
+            environments.append(kwargs["env"])
+            raise retained_coverage.subprocess.TimeoutExpired(args[0], 1)
+
+        with patch.dict(os.environ, {"THOR_M3_INTRINSICS_PROFILE": "11"}), \
+             patch.object(retained_coverage.subprocess, "run", side_effect=timeout):
+            for profile in (None, "01"):
+                retained_coverage.evaluate(
+                    case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                    output=retained_coverage.ROOT / "build", config=config, kinds=["File"],
+                    target_os="windows", target_arch="amd64", intrinsics_profile=profile)
+        self.assertNotIn("THOR_M3_INTRINSICS_PROFILE", environments[0])
+        self.assertEqual(environments[1]["THOR_M3_INTRINSICS_PROFILE"], "01")
+
     def test_error_position_style_selection_and_fail_closed_options(self):
         select = retained_coverage.selected_error_pos_style
         self.assertEqual(select([], {}), "default")
