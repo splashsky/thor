@@ -1837,10 +1837,12 @@ scope. The caller creates a `.Procedure` scope under the input file scope and
 then a `.Block` under that procedure consecutively, with no intervening artifact
 allocations or bindings, and calls immediately with the original input. The
 operation verifies their kinds, parents, freshness, absence of symbols, using
-edges and type ownership, and repeats direct signature preparation. It returns
-the freshly prepared signature and real body node; the body checker must use
-that returned signature, not a structurally equal earlier one, as its enclosing
-procedure. It stores the association only after every check succeeds. Repeating
+edges and type ownership, and repeats direct signature preparation. If a
+source procedure handle was prepared before registration, it authenticates
+that handle and returns its signature; otherwise it returns the freshly
+prepared signature. The body checker must use that returned signature, not a
+structurally equal earlier one, as its enclosing procedure. It stores the
+association only after every check succeeds. Repeating
 the identical registration returns the same signature and body; attempting to
 associate the scope with a different owner, file, expression, tree, snapshot
 or enclosing procedure is uncovered. Each checker owns its association table,
@@ -3544,14 +3546,35 @@ registered declaration and the matching file, tree and snapshot, and
 independently prepares a scope-independent empty-parameter, no-result signature.
 It rejects an existing owner type that differs from that signature. Identical
 retries return the same handle and signature; distinct owners have distinct
-handles even when their signatures are identical. Other syntax, local literals,
-and unresolved associations remain uncovered. Preparation checks no body,
+handles even when their signatures are identical. Other syntax and unresolved
+associations remain uncovered. Preparation checks no body,
 attributes, effects, declaration completeness or lowering, and publishes no
 resolved declaration.
 
+`retained_prepare_nested_procedure_handle(input, parent, owner, report)`
+prepares an empty-parameter, no-result literal directly in an associated
+procedure body. The caller first prepares the parent handle, registers its
+body scope using the exact returned signature, registers the child's lexical
+constant declaration with that signature, and supplies the same input used
+by `retained_prepare_nested_procedure`. `parent` identifies the immediate
+enclosing literal; `owner` identifies the actual child declaration, while
+`input.retention_owner` remains the root package procedure. The operation
+authenticates the live body association, declaration file, source name, value
+node and parent signature, and records the child handle only after preparing
+its real signature and nested capture-boundary scope. Name-dependent signatures,
+other declaration shapes and unproved scopes remain uncovered. An error may
+leave unused types, scopes or a checker-owned nested association but never
+the attempted artifact record. Repeating an identical preparation returns
+the same handle while that body association remains live. The caller must
+separately check parameters, bodies, declaration timing, capture diagnostics
+and completeness before treating a literal as checked.
+
 `retained_procedure_info(artifact, procedure)` returns a copy of the owner,
 declaring file scope, file ID, declaration/expression/body node IDs and
-prepared signature. `retained_procedure_for_owner(artifact, owner)` returns
+prepared signature for a root. For a nested literal, the declaring scope is
+the lexical body scope, `parent` is its immediate enclosing procedure handle
+and `procedure_scope` is its artifact-owned `.Nested` capture boundary; those
+two fields are zero for roots. `retained_procedure_for_owner(artifact, owner)` returns
 the recorded handle or `Unresolved`. Queries revalidate the owner, its scope
 and any subsequently assigned type, and the empty signature shape; invalid
 handles or changed invariants return an error. No mutable storage or tree
@@ -3561,7 +3584,7 @@ reuse a file ID for different contents or substitute a different tree when
 interpreting these IDs. The artifact owns the record and signature, which
 survive checker destruction; a fork copies the records and preserves their
 numeric handles in independently owned storage. A failed preparation can leave
-unused types but never a partial record. It allocates with the checker, artifact
+unused types but never a partial record. Preparation allocates with the checker, artifact
 and caller scratch allocators; queries allocate and retain nothing. Calls are
 deterministic for identical input and artifact state, perform no I/O, and allow
 cancellation between calls. Legacy publication still rejects retained

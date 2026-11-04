@@ -115,6 +115,15 @@ retained_register_procedure_body_scope :: proc(input: Retained_Check_Input, body
 		if !entry.nested && entry.tree == input.tree && entry.snapshot == input.snapshot &&
 		   entry.parent_scope == input.scope && entry.owner == input.retention_owner &&
 		   entry.expression == input.node && input.enclosing_procedure == 0 && !input.foreign_syntax {
+			procedure, procedure_error := retained_procedure_for_owner(data.artifact, input.retention_owner)
+			if procedure_error != .None && procedure_error != .Unresolved {return 0, 0, procedure_error}
+			if procedure_error == .None {
+				info, info_error := retained_procedure_info(data.artifact, procedure)
+				if info_error != .None {return 0, 0, info_error}
+				if info.signature != entry.signature || info.body != entry.body {
+					return 0, 0, retained_uncovered_node(input, report)
+				}
+			}
 			return entry.signature, entry.body, .None
 		}
 		return 0, 0, retained_uncovered_node(input, report)
@@ -141,6 +150,15 @@ retained_register_procedure_body_scope :: proc(input: Retained_Check_Input, body
 	if reserve(&data.procedure_bodies, len(data.procedure_bodies) + 1) != nil {return 0, 0, .Allocation_Failed}
 	signature, body_node, signature_error := retained_prepare_procedure_signature(input, report)
 	if signature_error != .None {return 0, 0, signature_error}
+	procedure_handle, handle_error := retained_procedure_for_owner(data.artifact, input.retention_owner)
+	if handle_error != .None && handle_error != .Unresolved {return 0, 0, handle_error}
+	if handle_error == .None {
+		procedure_handle, handle_error = retained_prepare_procedure_handle(input, report)
+		if handle_error != .None {return 0, 0, handle_error}
+		info, info_error := retained_procedure_info(data.artifact, procedure_handle)
+		if info_error != .None {return 0, 0, info_error}
+		signature, body_node = info.signature, info.body
+	}
 	append(&data.procedure_bodies, Retained_Procedure_Body_Scope{
 		input.tree, input.snapshot, input.scope, input.retention_owner, input.node, body_node, signature, body_scope, false,
 	})
