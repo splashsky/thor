@@ -25,6 +25,30 @@ retained_when_namespace_item :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (
 }
 
 @(private="package", require_results)
+retained_when_other_file_private_value :: proc(file: Retained_Declaration_File, node: syntax.Node, text: string) -> (bool, Error) {
+	private, file_private := false, false
+	if node.parent != 0 {
+		parent, parent_error := syntax.node(file.tree, node.parent)
+		if parent_error != .None {return false, .Invalid_Value}
+		if parent.kind == .Attributed_Declaration {
+			attributes, attribute_error := syntax.first_child(file.tree, node.parent)
+			if attribute_error != .None || attributes == 0 {return false, .Invalid_Value}
+			supported: bool
+			error: Error
+			private, file_private, supported, error = retained_attributed_visibility(file.tree, attributes, text, file.text_reader)
+			if error != .None || !supported {return false, error}
+		}
+	}
+	if !private {
+		supported: bool
+		error: Error
+		private, file_private, supported, error = retained_file_visibility(file.tree, text)
+		if error != .None || !supported {return false, error}
+	}
+	return private && file_private, .None
+}
+
+@(private="package", require_results)
 retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, symbol: Symbol_ID) -> (bool, Error) {
 	if !input.conditional_sources_complete {return false, .None}
 	if input.conditional_epoch == 0 {return false, .None}
@@ -158,19 +182,27 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 							if item.kind == .Name {
 								if item.span.end < item.span.start || item.span.end > u64(len(view.text)) {return false, .Invalid_Value}
 								if view.text[int(item.span.start):int(item.span.end)] == name {
-									if is_universe || file.file != declaration.collected.file ||
-									   id != declaration.collected.declaration ||
-									   item.span != artifact.symbols[int(symbol) - 1].span || matched_declaration {
-										return false, .None
+									hidden := false
+									if file.scope != input.scope && node.kind == .Value_Declaration {
+										private_value, private_error := retained_when_other_file_private_value(file, node, view.text)
+										if private_error != .None {return false, private_error}
+										hidden = private_value
 									}
-									ancestor := node.parent
-									for ancestor != 0 {
-										parent, parent_error := syntax.node(file.tree, ancestor)
-										if parent_error != .None {return false, .Invalid_Value}
-										if parent.kind == .When_Statement {return false, .None}
-										ancestor = parent.parent
+									if !hidden {
+										if is_universe || file.file != declaration.collected.file ||
+										   id != declaration.collected.declaration ||
+										   item.span != artifact.symbols[int(symbol) - 1].span || matched_declaration {
+											return false, .None
+										}
+										ancestor := node.parent
+										for ancestor != 0 {
+											parent, parent_error := syntax.node(file.tree, ancestor)
+											if parent_error != .None {return false, .Invalid_Value}
+											if parent.kind == .When_Statement {return false, .None}
+											ancestor = parent.parent
+										}
+										matched_declaration = true
 									}
-									matched_declaration = true
 								}
 							}
 							if item.kind == .Name_List {

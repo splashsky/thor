@@ -490,6 +490,11 @@ an expression; directive keys that are data are not lookups. Each guarded lookup
 currently succeeds for an unshadowed universe entity or an unconditionally
 collected, registered constant whose initializer's actual lookups also pass the
 guard. Every relevant source is scanned for possible shadowing. A constant
+declaration in another file is excluded from that scan only when its explicit
+or file-default visibility is proven file-private; an explicit package-private
+attribute overrides the file default. Unknown visibility remains a possible
+shadow. The exclusion also applies to declarations in inactive `when` branches.
+A constant
 cached without guarded provenance is uncovered rather than trusted. A
 diagnostic-free result from an earlier guarded condition is invalidated and
 re-evaluated in the new condition, so all of its actual dependency lookups are

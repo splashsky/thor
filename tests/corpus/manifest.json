@@ -14839,6 +14839,22 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_when_private_universe",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_private_universe",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-target:windows_amd64"]
+    },
+    {
+      "id": "m3decl_when_file_private",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_file_private",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_import_value_types",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_import_value_types",
