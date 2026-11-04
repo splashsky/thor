@@ -288,9 +288,10 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The separate opt-in `driver.graph_retained_development` test uses the same
 environment and define. With `THOR_M3_OUTPUT`, it calls the whole-program entry
 and writes the first uncovered event as a binary record; graph findings and
-tool failures have separate statuses. Without that variable, it also runs the
-older census described below. Neither mode authorizes compilation. See
-Composition for the whole-program entry and corpus measurement.
+tool failures have separate statuses. A proven parse-phase rejection can instead
+carry the rendered diagnostics for comparison. Without that variable, it also
+runs the older census described below. Neither mode authorizes a successful
+compilation. See Composition for the whole-program entry and corpus measurement.
 
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind, first source location and
@@ -1459,9 +1460,15 @@ the entire manifest. It writes binary records, per-case JSONL, a summary and
 reference fingerprint under `build\`; unsupported checking options are
 uncovered and process/graph failures are separately counted as tool failures.
 Its checked-result comparison requires exact exit status and diagnostic streams
-apart from documented path normalization. The current program entry never emits
-a checked-result record, so covered-match and covered-mismatch counts remain
-zero and cannot establish compatibility.
+apart from documented path normalization. The program entry itself never emits
+a checked-result record. The probe can emit a checked rejection only for a
+complete graph whose findings all come from source parse phases; warnings,
+stopped budgets and incomplete graph evidence fail closed.
+This earlier-phase result does not prove semantic compatibility.
+The owner breakdown assigns collection events to declaration checking and
+resolved builtin events to builtins. Other events remain assigned to compose
+until their producing subcheck is authenticated; this is an instrumentation
+owner, not a guess about an expression or statement implementation.
 
 On the manifest based on `43570aec`, the first complete run recorded
 0 covered-match, 0 covered-mismatch and 5,112 uncovered records. The leading

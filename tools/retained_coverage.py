@@ -100,9 +100,10 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
         raise ToolError("The retained probe returned inconsistent source identity.")
     construct = (f"Builtin#{builtin}" if is_builtin else kinds[kind]) if status == 0 else (
         "Graph_Diagnostic" if status == 1 else "Graph_Failure")
+    owner = "builtins" if is_builtin else "decl" if status == 0 and stage == 0 else "compose"
     return {"status": "uncovered", "construct": construct, "stage": stage,
             "source": path or None, "file": file_id, "start": start, "end": end,
-            "tool_failure": status == 2}
+            "owner": owner, "tool_failure": status == 2}
 
 
 def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: Path) -> list[str]:
@@ -124,7 +125,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     bits, limit, unsupported = checking_options(case["flags"])
     if unsupported:
         return {**record, "status": "uncovered", "construct": "Checking_Options",
-                "flags": unsupported, "source": None, "tool_failure": False}
+                "owner": "compose", "flags": unsupported, "source": None, "tool_failure": False}
     source = ROOT / "tests" / "corpus" / case["path"]
     library = source / case["library_root"] if "library_root" in case else root
     binary = output / "records" / f"{case['id']}.bin"
@@ -134,7 +135,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
                THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
                THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),
-               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit)
+               THOR_M3_OPTIONS=bits, THOR_M3_ERROR_LIMIT=limit,
+               THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
     try:
         completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
                                    timeout=config["timeouts"]["compile_seconds"], check=False)
@@ -220,9 +222,14 @@ def main() -> int:
     report["summary"] = dict(Counter(record["status"] for record in report["cases"]))
     report["uncovered_constructs"] = dict(Counter(record["construct"] for record in report["cases"]
                                                   if record["status"] == "uncovered").most_common())
+    owners = Counter((record["owner"], record["construct"]) for record in report["cases"]
+                     if record["status"] == "uncovered" and not record.get("tool_failure"))
+    report["uncovered_by_owner"] = [{"owner": owner, "construct": construct, "cases": count}
+                                     for (owner, construct), count in owners.most_common(15)]
     report["tool_failures"] = sum(bool(record.get("tool_failure")) for record in report["cases"])
     write_json(output / "report.json", report)
-    print(json.dumps({key: report[key] for key in ("summary", "uncovered_constructs", "tool_failures")}, indent=2))
+    print(json.dumps({key: report[key] for key in ("summary", "uncovered_constructs", "uncovered_by_owner",
+                                                   "tool_failures")}, indent=2))
     return 0 if report["tool_failures"] == 0 else 1
 
 

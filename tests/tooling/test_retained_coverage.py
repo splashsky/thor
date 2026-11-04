@@ -37,10 +37,12 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual(result["status"], "uncovered")
         self.assertEqual((result["construct"], result["source"], result["start"], result["end"]),
                          ("Region", "source.odin", 4, 9))
+        self.assertEqual(result["owner"], "decl")
         with self.assertRaises(ToolError):
             retained_coverage.decode_result(data[:10], ["File", "Region"])
         builtin = struct.pack("<BBHQQIIB", 0, 0, 1, 4, 9, 2, 17, 1) + b"source.odin"
-        self.assertEqual(retained_coverage.decode_result(builtin, ["File", "Region"])["construct"], "Builtin#17")
+        result = retained_coverage.decode_result(builtin, ["File", "Region"])
+        self.assertEqual((result["construct"], result["owner"]), ("Builtin#17", "builtins"))
 
     def test_checked_output_requires_exact_diagnostics_and_real_reference_result(self):
         payload = struct.pack("<BBHQQIIB", 3, 0, 0, 0, 0, 0, 0, 0) + struct.pack("<iI", 1, 0) + b"diagnostic"
