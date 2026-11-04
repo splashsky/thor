@@ -17262,6 +17262,15 @@
       "diagnostic_contains": "Expected a constant string value, got 'path'"
     },
     {
+      "id": "m3decl_foreign_import_nonconstant_parenthesized",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_import_nonconstant_parenthesized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string value, got '(path)'"
+    },
+    {
       "id": "m3decl_foreign_import_duplicate",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_import_duplicate",

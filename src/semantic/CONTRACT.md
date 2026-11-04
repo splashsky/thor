@@ -298,7 +298,9 @@ establishes that this import is active and checks its attributes separately.
 It evaluates entries in source order using retained expression checking.
 Proven constant strings of any retained string width are accepted; proven
 constant nonstrings receive the reference's type diagnostic at each
-expression. Other operand modes, expression failures with diagnostics and
+expression. Proven nonconstant variable or value operands with representable
+simple spellings receive the reference's constant-value diagnostic.
+Other operand modes, expression failures with diagnostics and
 missing evidence return `Uncovered_Construct` instead
 of guessing. The boolean is true only when every entry passes this value
 check; false with `None` means diagnostics were recorded. Failure rolls back

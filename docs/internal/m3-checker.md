@@ -1021,6 +1021,11 @@ confirm that a nonexistent relative library passes `check`, constant expression
 lists and the represented attributes are accepted, and invalid attributes,
 nonconstant paths, and duplicate library names are rejected (5/5,
 `artifacts\corpus\20261104T114743Z-f7c0e113`). This is not yet a checked import.
+The retained path-value checker now handles single literals and reports proven
+nonconstant variable/value operands with representable source spellings,
+including parenthesized names. The reference passed those two cases 2/2
+(`artifacts\corpus\20261104T120158Z-0f88c7d4`); the distinct production
+candidate passed 0/2 (`artifacts\corpus\20261104T120327Z-1504071b`).
 
 ## Builtin checkpoint
 

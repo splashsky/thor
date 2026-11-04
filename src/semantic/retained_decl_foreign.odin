@@ -55,6 +55,46 @@ retained_check_foreign_import_values :: proc(input: Retained_Check_Input, report
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return false, check_error}
 		if sink != nil && sink.message_count != before {return false, retained_uncovered_node(input, report)}
+		if (operand.mode == .Variable || operand.mode == .Value) && operand.exact == 0 {
+			if sink == nil || expression_node.span.end < expression_node.span.start ||
+			   expression_node.span.end - expression_node.span.start > u64(max(int)) {
+				return false, retained_uncovered_node(nested, report)
+			}
+			size := int(expression_node.span.end - expression_node.span.start)
+			spelling_buffer := make([]u8, size, input.scratch)
+			if len(spelling_buffer) != size {return false, .Allocation_Failed}
+			spelling, spelling_error := retained_simple_expression_text(input, expression, spelling_buffer)
+			if spelling_error != .None {
+				delete(spelling_buffer, input.scratch)
+				if spelling_error == .Invalid_Kind || spelling_error == .Too_Small {
+					return false, retained_uncovered_node(nested, report)
+				}
+				return false, spelling_error
+			}
+			prefix := "Expected a constant string value, got '"
+			if len(spelling) > max(int) - len(prefix) - 1 {
+				delete(spelling_buffer, input.scratch)
+				return false, .Too_Large
+			}
+			message := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
+			if message == nil {
+				delete(spelling_buffer, input.scratch)
+				return false, .Allocation_Failed
+			}
+			at := copy(message, prefix)
+			at += copy(message[at:], spelling)
+			at += copy(message[at:], "'")
+			diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
+				code = "SEM064", severity = .Error, primary = expression_node.span, message = string(message[:at]),
+			})
+			delete(message, input.scratch)
+			delete(spelling_buffer, input.scratch)
+			if diagnostic_error != .None {return false, diagnostic_error}
+			valid = false
+			expression, expression_error = syntax.next_sibling(input.tree, expression)
+			if expression_error != .None {return false, .Invalid_Value}
+			continue
+		}
 		if operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
 			return false, retained_uncovered_node(input, report)
 		}

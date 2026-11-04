@@ -19,6 +19,12 @@ retained_foreign_import_expression_values :: proc(t: ^testing.T) {
 		{"package p\nforeign import lib {string16(\"system:example\")}\n", false, .Uncovered_Construct, {}},
 		{"package p\nforeign import lib {cstring(\"system:example\")}\n", false, .Uncovered_Construct, {}},
 		{"package p\nforeign import lib {17, missing}\n", false, .Uncovered_Construct, {}},
+		{"package p\nforeign import lib {path}\n", false, .None, {
+			"Expected a constant string value, got 'path'", "", "",
+		}},
+		{"package p\nforeign import lib {(path)}\n", false, .None, {
+			"Expected a constant string value, got '(path)'", "", "",
+		}},
 		{"package p\nforeign import lib \"system:example\"\n", true, .None, {}},
 		{"package p\nforeign import lib `system:example`\n", true, .None, {}},
 	}) {
@@ -44,6 +50,11 @@ retained_foreign_import_expression_values :: proc(t: ^testing.T) {
 		package_scope, _ := semantic.artifact_scope(artifact, universe, .Package)
 		file, _ := semantic.artifact_scope(artifact, package_scope, .File)
 		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}, {}), semantic.Error.None) {return}
+		string_symbol, string_error := semantic.lookup_name(artifact, universe, "string")
+		string_type, type_error := semantic.symbol_type(artifact, string_symbol)
+		path, path_error := semantic.artifact_symbol(artifact, "path", package_scope, .Variable, string_type, false, {})
+		if !testing.expect(t, string_error == .None && type_error == .None && path_error == .None) {return}
+		if !testing.expect_value(t, semantic.retained_register_resolved_entity(checker, path, .Variable), semantic.Error.None) {return}
 		messages: [3]diagnostic.Message
 		text: [512]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
