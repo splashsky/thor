@@ -12,6 +12,7 @@ retained_for_enumerated_array_binds_enum_index :: proc(t: ^testing.T) {
 		{"package p\nE :: enum {A = 1, B = 4}\nA :: #sparse[E]int\nf :: proc() {#reverse for value, index in values {_, _ = value, index}}\n", .None},
 		{"package p\nE :: enum {A, B}\nA :: [E]int\nf :: proc() {for value, index in values {index = .A; _ = value}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nA :: [E]int\nf :: proc() {for value, index in values {_, _ = value, index}; _ = index}\n", .Uncovered_Construct},
+		{"package p\nE :: enum {A, B}\nA :: [E]int\nf :: proc(values: ^A) {for value, index in values {_ = value + 1; _ = index == .A}}\n", .None},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -53,7 +54,12 @@ retained_for_enumerated_array_binds_enum_index :: proc(t: ^testing.T) {
 		array_operand, array_error := semantic.check_retained_expression(input, &report)
 		if !testing.expect_value(t, array_error, semantic.Error.None) ||
 		   !testing.expect_value(t, array_operand.mode, semantic.Addressing_Mode.Type) {return}
-		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, array_operand.type, false, {})
+		array_type := array_operand.type
+		if example.text == "package p\nE :: enum {A, B}\nA :: [E]int\nf :: proc(values: ^A) {for value, index in values {_ = value + 1; _ = index == .A}}\n" {
+			array_type, array_error = semantic.artifact_pointer(artifact, array_type)
+			if !testing.expect_value(t, array_error, semantic.Error.None) {return}
+		}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, array_type, false, {})
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
 		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
 		input.node = block

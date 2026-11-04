@@ -128,6 +128,13 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if base_error != .None {return base_error}
 		info, info_error := type_info(data.artifact, base)
 		if info_error != .None {return info_error}
+		if operand.mode != .Type && info.kind == .Pointer {
+			if info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+			base, base_error = retained_underlying_type(data.artifact, info.elem_a)
+			if base_error != .None {return base_error}
+			info, info_error = type_info(data.artifact, base)
+			if info_error != .None {return info_error}
+		}
 		if duplicate && (operand.mode == .Type || info.kind != .Bit_Set) {
 			return retained_uncovered_node(input, report)
 		}

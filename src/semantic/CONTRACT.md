@@ -5276,11 +5276,12 @@ its value type second, including when only the key is named. A proven enum
 type operand binds the enum type and an `int` index. Iterator bindings
 for a proven bit-set value bind one element of its element type; a second
 binding reports the reference limit at its name and is not introduced. A
-bit-set type operand fails closed. Iterator bindings are read-only
-and apply to block and single-statement `do` bodies. An initializer is
-checked in the loop scope before the iteration expression, under the same
-unverified-local-usage restriction as ordinary for-loop initializers. The body retains the existing
-unverified-local-usage restriction.
+bit-set type operand fails closed. A value pointer to a supported iterable is
+implicitly dereferenced once before classifying it; another pointer layer
+remains uncovered. Iterator bindings are read-only and apply to block and
+single-statement `do` bodies. An initializer is checked in the loop scope
+before the iteration expression, under the same unverified-local-usage
+restriction as ordinary for-loop initializers. The body retains that restriction.
 
 Nested body evidence composes the inner capture-boundary scope with the live
 parent body proof at the literal's source position. The parent must remain

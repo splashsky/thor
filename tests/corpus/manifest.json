@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_double_pointer",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_double_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot iterate over"
+    },
+    {
+      "id": "m3stmt_for_pointer",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_for_initial_assignment",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_initial_assignment",

@@ -65,11 +65,12 @@ retained_reverse_rejects_enum_types :: proc(t: ^testing.T) {
 // Reference: control_directive_reverse_map and m3directive_reverse_map_wrapped.
 @(test)
 retained_reverse_rejects_checked_maps :: proc(t: ^testing.T) {
-	for text in ([?]string{
-		"package p\nf :: proc() {#reverse for key, value in values {_, _ = key, value}}\n",
-		"package p\nf :: proc() {#reverse #no_bounds_check for key, value in (values) {_, _ = key, value}}\n",
+	for example in ([?]struct {text: string, pointer: bool}{
+		{"package p\nf :: proc() {#reverse for key, value in values {_, _ = key, value}}\n", false},
+		{"package p\nf :: proc() {#reverse #no_bounds_check for key, value in (values) {_, _ = key, value}}\n", false},
+		{"package p\nf :: proc(values: ^map[int]int) {#reverse for key, value in values {_, _ = key, value}}\n", true},
 	}) {
-		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
 		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
@@ -90,6 +91,10 @@ retained_reverse_rejects_checked_maps :: proc(t: ^testing.T) {
 		integer, _ := semantic.artifact_integer(artifact, true, 64)
 		map_type, map_error := semantic.artifact_map(artifact, integer, integer)
 		if !testing.expect_value(t, map_error, semantic.Error.None) {return}
+		if example.pointer {
+			map_type, map_error = semantic.artifact_pointer(artifact, map_type)
+			if !testing.expect_value(t, map_error, semantic.Error.None) {return}
+		}
 		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, map_type, false, {})
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
 		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)

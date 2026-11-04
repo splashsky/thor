@@ -15,6 +15,7 @@ retained_for_map_binds_immutable_keys_and_values :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {_ = key; value = true}}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for &key, value in values {_, _ = key, value}}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for key in values {_ = key}; _ = key}\n", .Uncovered_Construct},
+		{"package p\nf :: proc(values: ^map[int]bool) {for key, value in values {_ = key + 1; if value {}}}\n", .None},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -45,6 +46,10 @@ retained_for_map_binds_immutable_keys_and_values :: proc(t: ^testing.T) {
 		bool_symbol, _ := semantic.symbol_info(artifact, bool_id)
 		map_type, map_error := semantic.artifact_map(artifact, int_symbol.type, bool_symbol.type)
 		if !testing.expect_value(t, map_error, semantic.Error.None) {return}
+		if example.text == "package p\nf :: proc(values: ^map[int]bool) {for key, value in values {_ = key + 1; if value {}}}\n" {
+			map_type, map_error = semantic.artifact_pointer(artifact, map_type)
+			if !testing.expect_value(t, map_error, semantic.Error.None) {return}
+		}
 		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, map_type, false, {})
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
 		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}

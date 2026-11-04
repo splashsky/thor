@@ -2084,6 +2084,12 @@ the same scoped checking. A second bit-set loop name reports the reference
 binding-limit error and is not introduced. Range-loop initializers are checked
 before the iteration expression in the loop scope; the ordinary loop's
 unverified-local-usage restriction remains in force.
+Value pointers to supported iterables are implicitly dereferenced once;
+double pointers remain uncovered. Pointer-to-map reverse loops use the same
+unordered-map finding. The valid and double-pointer fixtures passed the
+selected reference (`artifacts\corpus\20261104T142819Z-180db64a`); a distinct
+production candidate matched the rejection but not the valid case
+(`artifacts\corpus\20261104T143130Z-ca7961d0`).
 Unlabeled branch resolution now stops at an `#unroll` body but retains inner
 loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants and enabled statement `using` have the restrictions above;
@@ -2107,6 +2113,10 @@ these fixtures and the four tuple-return fixtures, all six stop at the
 runtime target-constant identifier before body checking, with no tool
 failures (`build\stmt-work\retained-coverage`). Direct retained-input tests
 exercise the changed bodies independently of that graph blocker.
+After integration q, a fresh retained probe covering 15 statement and existing
+enum-exhaustiveness cases stops instead at stage 4, `File`, in runtime
+`core.odin`, with no tool failures (`build\stmt-work\q-coverage`). These cases
+therefore do not demonstrate whole-graph retained coverage.
 
 The body entry now accepts a call-borrowed `polymorphic_bindings` mapping and
 checks bodies using a scope constructed from authenticated parameter names.

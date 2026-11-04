@@ -20,6 +20,7 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in S {_ = value}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits {value = .A}}\n", .Uncovered_Construct},
 		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value in bits {_ = value}; _ = value}\n", .Uncovered_Construct},
+		{"package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc(bits: ^S) {for value in bits {_ = value == .A}}\n", .None},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -64,7 +65,12 @@ retained_for_bit_set_binds_one_element :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, bit_set_error, semantic.Error.None) ||
 		   !testing.expect_value(t, set_operand.mode, semantic.Addressing_Mode.Type) {return}
 		_, type_error := semantic.artifact_symbol(artifact, "S", scope, .Type_Name, set_operand.type, false, {})
-		symbol, symbol_error := semantic.artifact_symbol(artifact, "bits", scope, .Variable, set_operand.type, false, {})
+		set_type := set_operand.type
+		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc(bits: ^S) {for value in bits {_ = value == .A}}\n" {
+			set_type, bit_set_error = semantic.artifact_pointer(artifact, set_type)
+			if !testing.expect_value(t, bit_set_error, semantic.Error.None) {return}
+		}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, "bits", scope, .Variable, set_type, false, {})
 		if !testing.expect(t, type_error == .None && symbol_error == .None) {return}
 		if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
 		if example.text == "package p\nE :: enum {A, B}\nS :: bit_set[E]\nf :: proc() {for value, index in bits {_, _ = value, index + 1}}\n" {
