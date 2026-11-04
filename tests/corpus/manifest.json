@@ -67611,6 +67611,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_call_wrong_bool",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_call_wrong_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'",
+      "diagnostic_position": {"offset": 53, "line": 3, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_value_call_nonconstant_wrong_type",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_call_nonconstant_wrong_type",

@@ -124,3 +124,24 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	})
 	return error == .None, error
 }
+
+@(private="package", require_results)
+retained_generic_value_bool_mismatch :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+	if input.diagnostics == nil {return false, .None}
+	trial := input
+	trial.diagnostics, trial.retention_owner, trial.expected_type = nil, 0, 0
+	value, value_error := retained_generic_trial_operand(trial, id, report)
+	if value_error == .Uncovered_Construct {return false, .None}
+	if value_error != .None {return false, value_error}
+	if value.mode != .Constant {return false, .None}
+	checker := (^Retained_Checker_Data)(input.checker)
+	basic, basic_error := retained_basic_info(checker.artifact, value.type)
+	if basic_error == .Invalid_Kind {return false, .None}
+	if basic_error != .None {return false, basic_error}
+	if basic.untyped != .Bool {return false, .None}
+	class, class_error := retained_value_class(checker.artifact, destination)
+	if class_error != .None {return false, class_error}
+	if class != .Integer {return false, .None}
+	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	return retained_generic_bool_conversion(input, id, value, destination)
+}

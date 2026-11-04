@@ -5784,8 +5784,10 @@ instance key. A proven nonnegative bound value can match the count in a later
 array pattern such as `[N]$T`; a different concrete count is an inference miss.
 For a checked identifier used as an integer value parameter, a nonconstant
 argument diagnoses the reference message at that identifier before checking
-type compatibility; without a diagnostic sink it remains uncovered. Other
-nonconstant or mismatched values remain uncovered. `where` evaluation binds
+type compatibility; without a diagnostic sink it remains uncovered. A
+single-parameter positional call with an untyped Boolean constant reports the
+ordinary reference conversion error at the argument. Other nonconstant or
+mismatched values remain uncovered. `where` evaluation binds
 integer value arguments as constants and renders their type and exact value in
 false-condition definitions. Positional or named calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;

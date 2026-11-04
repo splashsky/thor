@@ -68,5 +68,15 @@ retained_generic_group_scores_untyped_boolean_before_conversion :: proc(t: ^test
 			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 6})
 			testing.expect_value(t, messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
 		}
+		if !invalid {
+			sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			handled, mismatch_error := retained_generic_value_bool_mismatch(input, 5, int_type, group, {1, 0, 1}, &report)
+			testing.expect_value(t, mismatch_error, Error.None)
+			testing.expect(t, handled)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 2, 6})
+				testing.expect_value(t, messages[0].message, "Cannot convert untyped value 'true' to 'int' from 'untyped bool'")
+			}
+		}
 	}
 }
