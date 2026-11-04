@@ -83,7 +83,8 @@ retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.N
 }
 
 @(private="package", require_results)
-retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID) -> (bool, i64, Error) {
+retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID, deferred_failure: ^bool) -> (bool, i64, Error) {
+	if deferred_failure == nil {return false, 0, .Invalid_Value}
 	original := (^Retained_Checker_Data)(input.checker)
 	fork, fork_error := fork_artifact(original.artifact, input.scratch)
 	if fork_error != .None {return false, 0, fork_error}
@@ -154,6 +155,10 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		}
 		if actual.untyped != .Invalid {
 			if value.mode != .Constant {return false, 0, .Uncovered_Construct}
+			if (class == .Bool) != (destination_class == .Bool) {
+				deferred_failure^ = true
+				return false, 0, .None
+			}
 			_, conversion_error := retained_convert_to_typed(trial, value, parameter.type)
 			if conversion_error == .Overflow {return false, 0, .None}
 			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {

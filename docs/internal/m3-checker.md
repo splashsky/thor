@@ -1912,6 +1912,11 @@ passed.
  remains below an exact typed match (`m3generics_group_any_int`).
  An out-of-range constant rejects its candidate without suppressing a later
  representable match (`m3generics_group_overflow_trial`).
+ Untyped booleans and numeric constants reject incompatible scalar candidates
+ without suppressing a successful candidate (`m3generics_group_bool_numeric`
+ and its wrapped form). If no candidate survives such a rejection, the
+ reference can report a conversion instead of a group no-match; that path
+ remains uncovered (`m3generics_group_bool_no_match` and its wrapped form).
  Array length variables are inferred from the source parameter syntax against
  the concrete argument type rather than encoded as nominal type-table counts.
  Both the count and element binding commit atomically

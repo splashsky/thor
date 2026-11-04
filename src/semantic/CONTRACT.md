@@ -5530,6 +5530,10 @@ and lexical state, perform no external I/O, and discard all trial-owned IDs.
 The producer of the group operand must have authenticated its complete member
 set and all declaration obligations; dispatch does not establish that proof.
 Published group membership and member signatures must remain unchanged.
+An incompatible untyped boolean/numeric candidate cannot suppress a surviving
+scalar candidate. If no candidate survives after such a rejection, the
+reference may surface a conversion diagnostic, so dispatch remains uncovered
+rather than emitting a group no-match.
 The declaration resolver can publish groups of already registered procedure
 entities when all memberships, fixed scalar signatures, independent type
 obligations, and pairwise parameter distinctions are proven. Unsupported or

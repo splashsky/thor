@@ -16,6 +16,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 	if allocation_error != nil {return {}, .Allocation_Failed}
 	defer delete(ranks)
 	count := 0
+	deferred_failure := false
 	for entry, index in artifact.group_members {
 		if entry.group != callee.symbol {continue}
 		for earlier in artifact.group_members[:index] {
@@ -26,13 +27,14 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		if member_error == .Unresolved {return {}, .Uncovered_Construct}
 		if member_error != .None {return {}, member_error}
 		if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
-		matched, score, trial_error := retained_generic_group_trial(input, member.type, first)
+		matched, score, trial_error := retained_generic_group_trial(input, member.type, first, &deferred_failure)
 		if trial_error != .None {return {}, trial_error}
 		if !matched {continue}
 		if len(ranks) == max(int) {return {}, .Too_Large}
 		if append(&ranks, {member, score}) != 1 {return {}, .Allocation_Failed}
 	}
 	if count > 1 && len(ranks) == 0 {
+		if deferred_failure {return {}, .Uncovered_Construct}
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
 	if len(ranks) == 0 {return {}, .Uncovered_Construct}
