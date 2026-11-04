@@ -2118,7 +2118,11 @@ Call dispatch routes a direct `#config` directive by its parsed name to
 `#defined`, and `#assert`, it diagnoses incorrect argument counts at the call.
 For `#assert`, the first argument is checked before the arity diagnostic when
 present; uncovered checking or unproven error recovery fails closed. A missing
-sink fails closed. A correct-arity `#defined` with its reference-required
+sink fails closed. `#load`, `#load_hash`, `#load_directory` and `#exists`
+diagnose wrong argument counts without checking operands. Their finding points
+at the first argument, or at the closing parenthesis when there is no argument;
+`#exists` always points at the closing parenthesis. Other semantics of these
+directives are independent of this count check. A correct-arity `#defined` with its reference-required
 identifier or selector grammar reports the reference procedure-only error when
 the current file or package scope and tree prove it is outside a procedure.
 Otherwise it remains uncovered without complete scope and definition-usage

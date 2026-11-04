@@ -33,12 +33,31 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 	at += copy(buffer[at:], name)
 	at += copy(buffer[at:], "' expects ")
 	if minimum != maximum {
-		at += copy(buffer[at:], "either 1 or 2 arguments, got ")
+		at += copy(buffer[at:], "1 or 2 arguments, got " if name == "load" else "either 1 or 2 arguments, got ")
 	} else {
-		at += copy(buffer[at:], "1 argument, got " if minimum == 1 else "2 arguments, got ")
+		if minimum == 1 {
+			at += copy(buffer[at:], "1 argument, got ")
+		} else {
+			at += copy(buffer[at:], "2 argument, got " if name == "load_hash" else "2 arguments, got ")
+		}
 	}
 	at += copy(buffer[at:], number)
-	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(buffer[:at])}
+	primary := node.span
+	if name == "load" || name == "load_hash" || name == "load_directory" || name == "exists" {
+		if first != 0 && name != "exists" {
+			argument, argument_error := syntax.node(input.tree, first)
+			if argument_error != .None {return false, {}, .Invalid_Value}
+			primary = argument.span
+		} else {
+			list, list_error := syntax.node(input.tree, arguments)
+			if list_error != .None || list.tokens.end <= list.tokens.start {return false, {}, .Invalid_Value}
+			close, close_error := syntax.token(input.tree, list.tokens.end - 1)
+			if close_error != .None || close.kind != .Close_Paren {return false, {}, .Invalid_Value}
+			primary = close.span
+			primary.end = primary.start
+		}
+	}
+	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = primary, message = string(buffer[:at])}
 	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return true, {}, error}
 	return true, {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

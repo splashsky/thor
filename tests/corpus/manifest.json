@@ -460,6 +460,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_file_arity",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_file_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#load' expects 1 or 2 arguments, got 0",
+      "diagnostic_position": {"offset": 38, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3directive_file_arity_wrapped",
+      "category": "basic_directive_error",
+      "path": "cases/m3directive_file_arity_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#load' expects 1 or 2 arguments, got 3",
+      "diagnostic_position": {"offset": 39, "line": 3, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_config_invalid_name",
       "category": "checker_directives",
       "path": "cases/m3decl_config_invalid_name",
