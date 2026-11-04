@@ -4102,13 +4102,13 @@ state.
 
 The package-private `retained_generic_record_call(input, report, callee_id,
 args_id)` recognizes a direct identifier naming a collected top-level struct or
-union declaration with one ordinary `typeid` parameter. It reports whether that
+union declaration with one or more ordinary `typeid` parameters. It reports whether that
 declaration shape was recognized; unrecognized callees continue through the
 ordinary call checker. Recognized declarations must have no attributes,
 constraints, tags or defaults. Field types are checked in an instance-local
-scope that binds the parameter to its supplied type. The declaration's own
-file and scope supply its header and
-fields; the call's scope supplies its one type argument. Covered arguments are
+scope that binds the parameters to their supplied types. The declaration's own
+file and scope supply its header and fields; the call's scope supplies the
+positional type arguments. Covered arguments are
 typed scalar types and aliases or completed distinct types based on them.
 Other shapes, recursive or incomplete type arguments, and argument mismatches
 remain uncovered. The operation checks and constructs the fields for each new

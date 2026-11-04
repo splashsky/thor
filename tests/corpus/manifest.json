@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3generics_record_multiple_types",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_multiple_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3generics_record_union",
       "category": "polymorphic_records",
       "path": "cases/m3generics_record_union",

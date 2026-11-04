@@ -156,3 +156,60 @@ retained_generic_union_checks_instantiated_variants :: proc(t: ^testing.T) {
 	_, duplicate_error := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, duplicate_error, semantic.Error.Uncovered_Construct)
 }
+
+// Reference: m3generics_record_multiple_types.
+@(test)
+retained_generic_record_orders_type_parameters :: proc(t: ^testing.T) {
+	for grouped in ([?]bool{true, false}) {
+		text := "package p\nPair :: struct(T, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: Pair(i32, u64)\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n" if grouped else
+		        "package p\nPair :: struct(T: typeid, U: typeid) {first: T, second: U}\nx :: Pair(i32, u64)\ny :: Pair(i32, u64)\nz :: Pair(u64, i32)\nbad :: Pair(i32)\n"
+		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+		calls: [4]syntax.Node_ID
+		count := 0
+		for node, i in nodes {
+			if node.kind == .Call_Expression && count < len(calls) {
+				calls[count] = syntax.Node_ID(i + 1)
+				count += 1
+			}
+		}
+		artifact, _ := semantic.create_artifact(context.allocator)
+		checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [5]semantic.Collected_Declaration
+		collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if testing.expect_value(t, count, 4) &&
+		   testing.expect_value(t, collection_error, semantic.Error.None) &&
+		   testing.expect_value(t, collected.count, 5) {
+			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+			files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+			}
+			report: semantic.Uncovered_Report
+			results: [3]semantic.Retained_Operand
+			for i in 0..<3 {
+				input.node = calls[i]
+				value, error := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, error, semantic.Error.None)
+				results[i] = value
+			}
+			testing.expect(t, results[0].type != 0 && results[0].type == results[1].type)
+			testing.expect(t, results[0].type != results[2].type)
+			input.node = calls[3]
+			_, missing_error := semantic.check_retained_expression(input, &report)
+			testing.expect_value(t, missing_error, semantic.Error.Uncovered_Construct)
+		}
+		semantic.destroy_retained_checker(&checker)
+		semantic.destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		check_free(&bundle)
+	}
+}

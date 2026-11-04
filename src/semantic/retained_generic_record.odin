@@ -9,8 +9,7 @@ Retained_Generic_Record :: struct {
 	owner: Symbol_ID,
 	kind: syntax.Kind,
 	fields: syntax.Node_ID,
-	parameter: string,
-	parameter_span: source.Span,
+	parameters: [dynamic]Retained_Generic_Record_Parameter,
 }
 
 @(private="package", require_results)
@@ -116,68 +115,6 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	value, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, true, value_error}
 	if value != root || type_node != 0 {return {}, true, retained_uncovered_node(declaration_input, report)}
-	part, part_error := syntax.first_child(file.tree, parameters)
-	if part_error != .None {return {}, true, .Invalid_Value}
-	if part == 0 {return {}, true, retained_uncovered_node(declaration_input, report)}
-	part_node, part_node_error := syntax.node(file.tree, part)
-	after_part, after_part_error := syntax.next_sibling(file.tree, part)
-	if part_node_error != .None || after_part_error != .None {return {}, true, .Invalid_Value}
-	if part_node.kind != .Parameter_Declaration || after_part != 0 {
-		return {}, true, retained_uncovered_node(declaration_input, report)
-	}
-	names, names_error := syntax.first_child(file.tree, part)
-	if names_error != .None || names == 0 {return {}, true, .Invalid_Value}
-	names_node, names_node_error := syntax.node(file.tree, names)
-	if names_node_error != .None {return {}, true, .Invalid_Value}
-	if names_node.kind != .Name_List {return {}, true, retained_uncovered_node(declaration_input, report)}
-	parameter, parameter_error := syntax.first_child(file.tree, names)
-	if parameter_error != .None || parameter == 0 {return {}, true, .Invalid_Value}
-	parameter_node, parameter_node_error := syntax.node(file.tree, parameter)
-	after_parameter, after_parameter_error := syntax.next_sibling(file.tree, parameter)
-	if parameter_node_error != .None || after_parameter_error != .None {return {}, true, .Invalid_Value}
-	if parameter_node.kind != .Name || after_parameter != 0 {
-		return {}, true, retained_uncovered_node(declaration_input, report)
-	}
-	colon, colon_error := syntax.next_sibling(file.tree, names)
-	if colon_error != .None || colon == 0 {return {}, true, .Invalid_Value}
-	colon_node, colon_node_error := syntax.node(file.tree, colon)
-	if colon_node_error != .None || colon_node.kind != .Operator ||
-	   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return {}, true, .Invalid_Value}
-	colon_token, colon_token_error := syntax.token(file.tree, colon_node.tokens.start)
-	if colon_token_error != .None || colon_token.kind != .Colon || colon_token.span != colon_node.span {
-		return {}, true, .Invalid_Value
-	}
-	type_name, type_name_error := syntax.next_sibling(file.tree, colon)
-	if type_name_error != .None || type_name == 0 {return {}, true, .Invalid_Value}
-	type_name_node, type_name_node_error := syntax.node(file.tree, type_name)
-	after_type, after_type_error := syntax.next_sibling(file.tree, type_name)
-	if type_name_node_error != .None || after_type_error != .None {return {}, true, .Invalid_Value}
-	if type_name_node.kind != .Identifier_Expression || after_type != 0 {
-		return {}, true, retained_uncovered_node(declaration_input, report)
-	}
-	definition_view, definition_view_error := source.view(file.snapshot)
-	if definition_view_error != .None || parameter_node.span.end < parameter_node.span.start ||
-	   parameter_node.span.end > u64(len(definition_view.text)) ||
-	   type_name_node.span.end < type_name_node.span.start || type_name_node.span.end > u64(len(definition_view.text)) {
-		return {}, true, .Invalid_Value
-	}
-	parameter_text := definition_view.text[int(parameter_node.span.start):int(parameter_node.span.end)]
-	type_text := definition_view.text[int(type_name_node.span.start):int(type_name_node.span.end)]
-	if parameter_text == "" || parameter_text == "_" || type_text != "typeid" {
-		return {}, true, retained_uncovered_node(declaration_input, report)
-	}
-	type_symbol, type_error := lookup_name(data.artifact, entry.declaring_scope, type_text)
-	if type_error == .Unresolved {return {}, true, retained_uncovered_node(declaration_input, report)}
-	if type_error != .None {return {}, true, type_error}
-	type_operand, universe_error := retained_universe_operand(input.checker, type_symbol)
-	if universe_error == .Unresolved {return {}, true, retained_uncovered_node(declaration_input, report)}
-	if universe_error != .None {return {}, true, universe_error}
-	basic, basic_error := retained_basic_info(data.artifact, type_operand.type)
-	if basic_error == .Invalid_Kind {return {}, true, retained_uncovered_node(declaration_input, report)}
-	if basic_error != .None {return {}, true, basic_error}
-	if type_operand.mode != .Type || basic.typed != .Typeid {
-		return {}, true, retained_uncovered_node(declaration_input, report)
-	}
 	fields, fields_error := syntax.next_sibling(file.tree, parameters)
 	if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
 	fields_node, fields_node_error := syntax.node(file.tree, fields)
@@ -186,32 +123,40 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, callee:
 	if fields_node.kind != .Field_List || after_fields != 0 {
 		return {}, true, retained_uncovered_node(declaration_input, report)
 	}
-	return {declaration_input, symbol, root_node.kind, fields, parameter_text, parameter_node.span}, true, .None
+	bindings, bindings_error := retained_generic_record_parameters(declaration_input, parameters, report)
+	if bindings_error != .None {return {}, true, bindings_error}
+	return {declaration_input, symbol, root_node.kind, fields, bindings}, true, .None
 }
 
 @(private="package", require_results)
 retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, callee_id, args_id: syntax.Node_ID) -> (Retained_Operand, bool, Error) {
 	record, recognized, error := retained_generic_record_declaration(input, callee_id, report)
 	if error != .None || !recognized {return {}, recognized, error}
+	defer delete(record.parameters)
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, true, .Invalid_Value}
-	if argument == 0 {return {}, true, retained_uncovered_node(input, report)}
-	after_argument, after_error := syntax.next_sibling(input.tree, argument)
-	if after_error != .None {return {}, true, .Invalid_Value}
-	if after_argument != 0 {return {}, true, retained_uncovered_node(input, report)}
 	field, field_error := syntax.first_child(record.input.tree, record.fields)
 	if field_error != .None {return {}, true, .Invalid_Value}
-	argument_input := input
-	argument_input.node, argument_input.expected_type = argument, 0
-	argument_type, type_error := retained_resolve_type(argument_input, report)
-	if type_error != .None {return {}, true, type_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	callee_node, callee_error := syntax.node(input.tree, callee_id)
 	if callee_error != .None {return {}, true, .Invalid_Value}
-	covered, covered_error := retained_generic_record_scalar_argument(data.artifact, argument_type)
-	if covered_error != .None {return {}, true, covered_error}
-	if !covered {return {}, true, retained_uncovered_node(argument_input, report)}
-	args := [?]Retained_Operand{{mode = .Type, type = argument_type}}
+	args := make([]Retained_Operand, len(record.parameters), input.scratch)
+	if args == nil {return {}, true, .Allocation_Failed}
+	defer delete(args, input.scratch)
+	for _, i in record.parameters {
+		if argument == 0 {return {}, true, retained_uncovered_node(input, report)}
+		argument_input := input
+		argument_input.node, argument_input.expected_type = argument, 0
+		argument_type, type_error := retained_resolve_type(argument_input, report)
+		if type_error != .None {return {}, true, type_error}
+		covered, covered_error := retained_generic_record_scalar_argument(data.artifact, argument_type)
+		if covered_error != .None {return {}, true, covered_error}
+		if !covered {return {}, true, retained_uncovered_node(argument_input, report)}
+		args[i] = {mode = .Type, type = argument_type}
+		argument, argument_error = syntax.next_sibling(input.tree, argument)
+		if argument_error != .None {return {}, true, .Invalid_Value}
+	}
+	if argument != 0 {return {}, true, retained_uncovered_node(input, report)}
 	instance, created, reserve_error := retained_generic_instance_reserve(input.checker, record.owner, args[:], input.scratch)
 	if reserve_error != .None {return {}, true, reserve_error}
 	if !created {
@@ -235,8 +180,10 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	defer if !completed { _ = retained_generic_instance_suspend(data.artifact, instance) }
 	bindings, scope_error := artifact_scope(data.artifact, record.input.scope, .Block)
 	if scope_error != .None {return {}, true, scope_error}
-	if bind_error := retained_generic_bind_type(input.checker, bindings, record.parameter, argument_type, record.parameter_span); bind_error != .None {
-		return {}, true, bind_error
+	for parameter, i in record.parameters {
+		if bind_error := retained_generic_bind_type(input.checker, bindings, parameter.name, args[i].type, parameter.span); bind_error != .None {
+			return {}, true, bind_error
+		}
 	}
 	members, member_error := artifact_scope(data.artifact, bindings, .Block)
 	if member_error != .None {return {}, true, member_error}
