@@ -1760,6 +1760,8 @@ requiring exhaustiveness; `#partial` reports the reference error and continues.
 Nil cases retain the original binding type and do not cover union variants;
 repeated cases identify the first nil expression.
 Single-pointer union and any tags use their pointee type for case bindings.
+Addressable bindings are mutable for any and pointer tags; non-pointer union
+tags report the name-point error while retaining reference recovery.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.

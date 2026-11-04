@@ -54,6 +54,22 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	binding_node, binding_node_error := syntax.node(input.tree, binding)
 	next, next_error := syntax.next_sibling(input.tree, binding)
 	if binding_node_error != .None || next_error != .None {return .Invalid_Value}
+	addressable := false
+	if binding_node.kind == .Unary_Expression {
+		address_operator, address_error := syntax.first_child(input.tree, binding)
+		if address_error != .None || address_operator == 0 {return .Invalid_Value}
+		address_node, address_node_error := syntax.node(input.tree, address_operator)
+		if address_node_error != .None || address_node.kind != .Operator ||
+		   u64(address_node.tokens.end) != u64(address_node.tokens.start) + 1 {return .Invalid_Value}
+		address_token, address_token_error := syntax.token(input.tree, address_node.tokens.start)
+		if address_token_error != .None || address_token.kind != .And {return retained_uncovered_node(input, report)}
+		binding, binding_error = syntax.next_sibling(input.tree, address_operator)
+		if binding_error != .None || binding == 0 {return .Invalid_Value}
+		binding_node, binding_node_error = syntax.node(input.tree, binding)
+		child_next, child_next_error := syntax.next_sibling(input.tree, binding)
+		if binding_node_error != .None || child_next_error != .None || child_next != 0 {return .Invalid_Value}
+		addressable = true
+	}
 	if binding_node.kind != .Identifier_Expression || next != 0 ||
 	   u64(binding_node.tokens.end) != u64(binding_node.tokens.start) + 1 {
 		return retained_uncovered_node(input, report)
@@ -93,7 +109,8 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	info := artifact.types[int(base) - 1]
-	if info.kind == .Pointer {
+	pointer_tag := info.kind == .Pointer
+	if pointer_tag {
 		value_type = info.elem_a
 		base, base_error = retained_underlying_type(data.artifact, value_type)
 		if base_error != .None {return base_error}
@@ -207,6 +224,23 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 			}
 		}
 	}
+	if addressable && !pointer_tag && !any_tag {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		prefix, suffix := "The element variable '", "' cannot be made addressable"
+		if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+		message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+		if message == nil {return .Allocation_Failed}
+		at := copy(message, prefix)
+		at += copy(message[at:], name)
+		at += copy(message[at:], suffix)
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error,
+			primary = {binding_node.span.file, binding_node.span.start, binding_node.span.start},
+			message = string(message[:at]),
+		})
+		delete(message, input.scratch)
+		if record_error != .None {return record_error}
+	}
 	for finding in findings {
 		if finding.previous_nil != 0 {
 			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
@@ -237,7 +271,8 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		if name != "_" {
 			symbol, symbol_error := artifact_symbol(data.artifact, name, case_scope, .Variable, entry.binding_type, false, binding_node.span)
 			if symbol_error != .None {return symbol_error}
-			if register_error := retained_register_lexical_operand(input.checker, symbol, .Value); register_error != .None {
+			mode := Addressing_Mode.Variable if addressable else Addressing_Mode.Value
+			if register_error := retained_register_lexical_operand(input.checker, symbol, mode); register_error != .None {
 				return register_error
 			}
 		}

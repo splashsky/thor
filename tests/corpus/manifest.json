@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_addressable",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_addressable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_type_switch_nonaddressable",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_nonaddressable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "The element variable 'v' cannot be made addressable"
+    },
+    {
       "id": "m3stmt_named_return_type_mismatch",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_named_return_type_mismatch",

@@ -5574,7 +5574,7 @@ current `case` token, matching the reference location. Exhaustiveness
 diagnostics precede duplicate-case and unmatched-case diagnostics, which
 follow case order. An unmatched basic or pointer-to-basic type reports its canonical spelling and
 the case retains the original union binding. Unrenderable unmatched types,
-unrenderable duplicate cases, pointer bindings and unsupported control flow remain
+unrenderable duplicate cases and unsupported control flow remain
 uncovered.
 An `any` type switch accepts represented case types without an exhaustiveness
 requirement, checks duplicates by type identity, and binds single-type cases to
@@ -5586,6 +5586,9 @@ the reference finding with a label at the first `nil` expression, after any
 exhaustiveness finding. `nil` for a no-nil union remains uncovered.
 An ordinary single pointer to an `any` or represented union tag is implicitly
 dereferenced for case matching and binding types; deeper pointers remain uncovered.
+An `&` binding is a variable of each clause's type for `any` tags and pointer
+union tags. For non-pointer union tags it reports the reference point error at
+the binding name and retains variable-mode recovery.
 Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

@@ -16,6 +16,10 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case nil, int: _ = v}}\n", .None, "", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1; case nil: _ = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch &v in x {case int: v = 1}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch &v in (x) {case int, bool: v = v}}\n", .None, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch &q in x {case int: q = 1}}\n", .None, "The element variable 'q' cannot be made addressable", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch &q in x {case int: q = 1; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
@@ -42,7 +46,6 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 			if node.kind == .Control_Directive_Statement ||
 			   node.kind == .Type_Switch_Statement && statement == 0 {statement = syntax.Node_ID(i + 1)}
 		}
-
 		@(test)
 		retained_any_type_switch_checks_cases :: proc(t: ^testing.T) {
 			for example in ([?]struct {text, message: string, count: int}{
@@ -51,6 +54,9 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				{"package p\nmain :: proc() {switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case nil, int: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case bool: _ = !v; case: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch &v in x {case int: v = 1}}\n", "", 0},
+				{"package p\nmain :: proc() {switch &q in x {case int: q = 1}}\n", "", 0},
+				{"package p\nmain :: proc() {switch &v in (x) {case int, bool: v = v; case: v = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case (nil):; case nil:}}\n", "'nil' case has already been handled previously", 1},
 				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'", 1},
 				{"package p\nmain :: proc() {#partial switch v in x {case int:; case (int):}}\n", "#partial switch statement may only be used with a union", 2},
@@ -81,7 +87,8 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
 				any_type, type_error := semantic.symbol_type(artifact, any_symbol)
 				if !testing.expect_value(t, type_error, semantic.Error.None) {return}
-				if example.text == "package p\nmain :: proc() {switch v in x {case bool: _ = !v; case: _ = v}}\n" {
+				if example.text == "package p\nmain :: proc() {switch v in x {case bool: _ = !v; case: _ = v}}\n" ||
+				   example.text == "package p\nmain :: proc() {switch &q in x {case int: q = 1}}\n" {
 					any_type, type_error = semantic.artifact_pointer(artifact, any_type)
 					if !testing.expect_value(t, type_error, semantic.Error.None) {return}
 				}
@@ -152,7 +159,9 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, union_error, semantic.Error.None) ||
 		   !testing.expect_value(t, union_operand.mode, semantic.Addressing_Mode.Type) {return}
 		x_type := union_operand.type
-		if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1; case nil: _ = v}}\n" {
+		if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int: _ = v + 1; case nil: _ = v}}\n" ||
+		   example.text == "package p\nU :: union {int, bool}\nmain :: proc() {#partial switch &v in x {case int: v = 1}}\n" ||
+		   example.text == "package p\nU :: union {int, bool}\nmain :: proc() {#partial switch &v in (x) {case int, bool: v = v}}\n" {
 			pointer, type_error := semantic.artifact_pointer(artifact, x_type)
 			if !testing.expect_value(t, type_error, semantic.Error.None) {return}
 			x_type = pointer
@@ -166,8 +175,12 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		                example.text, got, example.error, report.first_kind, report.first)
 		if example.message == "" {
 			testing.expect_value(t, sink.message_count, 0)
-		} else if testing.expect_value(t, sink.message_count, 2 if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n" || example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" else 1) {
+		} else if testing.expect_value(t, sink.message_count, 3 if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch &q in x {case int: q = 1; case int:}}\n" else 2 if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n" || example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" else 1) {
 			testing.expect_value(t, messages[0].message, example.message)
+			if sink.message_count == 3 {
+				testing.expect_value(t, messages[1].message, "The element variable 'q' cannot be made addressable")
+				testing.expect_value(t, messages[2].message, "Duplicate type case 'int'")
+			}
 			if sink.message_count == 2 && example.text != "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" {
 				testing.expect_value(t, messages[1].message, "Duplicate type case 'int'")
 				if testing.expect_value(t, len(messages[1].labels), 1) {
@@ -183,6 +196,10 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				testing.expect_value(t, messages[0].primary.start, u64(78))
 				testing.expect_value(t, messages[0].primary.end, u64(86))
 			}
+			if example.message == "The element variable 'q' cannot be made addressable" {
+				testing.expect_value(t, messages[0].primary.start, u64(66))
+				testing.expect_value(t, messages[0].primary.end, u64(66))
+			}
 			if example.notes[0] != "" {
 				note_count := 0
 				for note in example.notes {if note != "" {note_count += 1}}
@@ -197,6 +214,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				}
 			} else if example.message != "Unknown variant type, got 'string'" &&
 			          example.message != "Unknown variant type, got '^int'" &&
+			          example.message != "The element variable 'q' cannot be made addressable" &&
 			          testing.expect_value(t, len(messages[0].labels), 1) {
 				testing.expect_value(t, messages[0].labels[0].message, "previous type case")
 				for node, i in nodes {
