@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3builtin_atomic_nonconstant_order",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_nonconstant_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant Atomic_Memory_Order value for 'atomic_exchange_explicit'"
+    },
+    {
+      "id": "m3builtin_atomic_wrong_failure_order",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_wrong_failure_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant Atomic_Memory_Order value for the failure ordering of 'atomic_compare_exchange_weak_explicit', got bool"
+    },
+    {
       "id": "m3builtin_atomic_exchange_order_wrapped",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_exchange_order_wrapped",

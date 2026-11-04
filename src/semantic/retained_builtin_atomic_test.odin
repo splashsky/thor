@@ -55,7 +55,7 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 				order_type := element
 				if example.known {
 					_, order_type, _ = retained_intrinsics_atomic_memory_order(f.checker)
-					if example.other_type {order_type, _ = artifact_distinct(f.artifact, order_type)}
+					if example.other_type {order_type = element}
 				}
 				order, _ := retained_store_exact(data, 0, exact_test_int(example.number))
 				mode := Addressing_Mode.Variable if example.variable else Addressing_Mode.Constant
@@ -84,6 +84,22 @@ retained_builtin_atomic_load_checks_pointee :: proc(t: ^testing.T) {
 					if testing.expect_value(t, sink.message_count, 1) {
 						expected := "Illegal Atomic_Memory_Order value, got -1" if example.number == "-1" else
 						            "Illegal Atomic_Memory_Order value, got 6"
+						testing.expect_value(t, messages[0].message, expected)
+						testing.expect_value(t, messages[0].primary, source.Span{1, 6, 7})
+					}
+				}
+				if example.known && (example.other_type || example.variable) {
+					input := retained_builtin_test_input(&f)
+					messages: [1]diagnostic.Message
+					text: [192]u8
+					sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+					input.diagnostics = &sink
+					result, error = check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), &report)
+					testing.expect_value(t, error, Error.None)
+					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+					if testing.expect_value(t, sink.message_count, 1) {
+						expected := "Expected a constant Atomic_Memory_Order value for 'atomic_exchange_explicit', got i32" if example.other_type else
+						            "Expected a constant Atomic_Memory_Order value for 'atomic_exchange_explicit', got Atomic_Memory_Order"
 						testing.expect_value(t, messages[0].message, expected)
 						testing.expect_value(t, messages[0].primary, source.Span{1, 6, 7})
 					}

@@ -1,5 +1,7 @@
 package semantic
 
+import "core:mem"
+
 import "../diagnostic"
 import "../syntax"
 
@@ -90,14 +92,14 @@ retained_builtin_atomic_exchange :: proc(input: Retained_Check_Input, id: Builti
 	assigned, assignment_error := retained_check_assignment(nested, value, pointer.type, "atomic_exchange_explicit", false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
-	checked_order, check_error := retained_builtin_atomic_order(input, id, report, order_id)
+	checked_order, check_error := retained_builtin_atomic_order(input, id, report, order_id, "")
 	if check_error != .None {return {}, check_error}
 	if checked_order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	return pointer, .None
 }
 
 @(private="package")
-retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, order_id: syntax.Node_ID) -> (int, Error) {
+retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, order_id: syntax.Node_ID, role: string) -> (int, Error) {
 	_, order_type, identity_error := retained_intrinsics_atomic_memory_order(input.checker)
 	if identity_error == .Unresolved {return 0, retained_uncovered_builtin(input, id, report)}
 	if identity_error != .None {return 0, identity_error}
@@ -105,13 +107,39 @@ retained_builtin_atomic_order :: proc(input: Retained_Check_Input, id: Builtin_I
 	nested.node, nested.expected_type = order_id, order_type
 	order, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return 0, check_error}
-	if order.mode != .Constant || order.type == 0 || order.exact == 0 {
-		return 0, retained_uncovered_builtin(input, id, report)
-	}
+	if order.mode == .Invalid {return -1, .None}
+	if order.type == 0 {return 0, retained_uncovered_builtin(input, id, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	equal, equal_error := types_equal(data.artifact, order.type, order_type)
 	if equal_error != .None {return 0, equal_error}
-	if !equal || u64(order.exact) > u64(len(data.values)) {return 0, retained_uncovered_builtin(input, id, report)}
+	if !equal || order.mode != .Constant {
+		if input.diagnostics == nil {return 0, retained_uncovered_builtin(input, id, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		type_name, rendered := render_member_type(data.artifact, order.type, input.description, mem.dynamic_arena_allocator(&arena))
+		if !rendered {return 0, retained_uncovered_builtin(input, id, report)}
+		name := "atomic_exchange_explicit" if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) else "atomic_compare_exchange_weak_explicit"
+		if len(type_name) > max(int) - 256 {return 0, .Too_Large}
+		buffer := make([]u8, len(type_name) + 256, input.scratch)
+		if buffer == nil {return 0, .Allocation_Failed}
+		defer delete(buffer, input.scratch)
+		at := copy(buffer, "Expected a constant Atomic_Memory_Order value for ")
+		if role != "" {
+			at += copy(buffer[at:], "the ")
+			at += copy(buffer[at:], role)
+			at += copy(buffer[at:], " of ")
+		}
+		at += copy(buffer[at:], "'")
+		at += copy(buffer[at:], name)
+		at += copy(buffer[at:], "', got ")
+		at += copy(buffer[at:], type_name)
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = order.provenance.span, message = string(buffer[:at]),
+		}); error != .None {return 0, error}
+		return -1, .None
+	}
+	if order.exact == 0 || u64(order.exact) > u64(len(data.values)) {return 0, retained_uncovered_builtin(input, id, report)}
 	actual := data.values[int(order.exact) - 1].value
 	for text, index in ([6]string{"0", "1", "2", "3", "4", "5"}) {
 		expected := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
@@ -166,10 +194,10 @@ retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id
 		if assignment_error != .None {return {}, assignment_error}
 		if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
 	}
-	success, success_error := retained_builtin_atomic_order(input, id, report, arguments[2])
+	success, success_error := retained_builtin_atomic_order(input, id, report, arguments[2], "success ordering")
 	if success_error != .None {return {}, success_error}
 	if success < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
-	failure, failure_error := retained_builtin_atomic_order(input, id, report, arguments[3])
+	failure, failure_error := retained_builtin_atomic_order(input, id, report, arguments[3], "failure ordering")
 	if failure_error != .None {return {}, failure_error}
 	if failure < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	data := (^Retained_Checker_Data)(input.checker)

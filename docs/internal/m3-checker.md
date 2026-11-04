@@ -1024,6 +1024,14 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Nonconstant and wrong-type atomic orders now emit the reference diagnostic
+with the checked type and the appropriate compare-exchange ordering role.
+The two cases passed reference checking (2/2,
+`artifacts\corpus\20261104T113908Z-6c096865`); a freshly built distinct
+production candidate passed 0/2 (`artifacts\corpus\20261104T114145Z-4e4bda2c`).
+Focused retained tests cover both ordering roles, wrapped spans, missing
+metadata, and missing diagnostic sinks; repository checks passed.
+
 Out-of-range constant atomic orders now emit the reference value diagnostic
 and return an invalid recovery operand. Bare and wrapped reference cases
 passed 2/2 (`artifacts\corpus\20261104T113608Z-fb358d62`); the distinct

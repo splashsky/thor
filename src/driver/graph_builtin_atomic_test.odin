@@ -49,6 +49,7 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 					at += copy(buffer[at:], ")\n")
 				}
 			}
+			at += copy(buffer[at:], "_ = L(p, 1, 2, b, .Relaxed)\n_ = L(p, 1, 2, .Relaxed, (b))\n")
 			at += copy(buffer[at:], "}\n")
 			bundle := check_text("input.odin", string(buffer[:at]), context.allocator, Build_Config{"windows", "amd64"},
 			                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -78,6 +79,10 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 			pointer, _ := semantic.artifact_pointer(artifact, element)
 			p, _ := semantic.artifact_symbol(artifact, "p", scope, .Variable, pointer, false, {})
 			if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, p, .Variable), semantic.Error.None) {return}
+			bool_symbol, _ := semantic.lookup_name(artifact, universe, "bool")
+			bool_type, _ := semantic.symbol_type(artifact, bool_symbol)
+			b, _ := semantic.artifact_symbol(artifact, "b", scope, .Variable, bool_type, false, {})
+			if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, b, .Variable), semantic.Error.None) {return}
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
 				description = description, scratch = context.allocator,
@@ -86,16 +91,32 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 			found := 0
 			for node, i in nodes {
 				if node.kind != .Call_Expression {continue}
-				if !testing.expect(t, found < 36) {return}
+				if !testing.expect(t, found < 38) {return}
 				input.node = syntax.Node_ID(i + 1)
 				uncovered: [1]semantic.Builtin_Uncovered
 				report := semantic.Uncovered_Report{builtins = uncovered[:]}
-				success, failure := found / 6, found % 6
 				messages: [1]diagnostic.Message
 				storage: [256]u8
 				sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 				input.diagnostics = &sink
 				result, error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), &report)
+				if found >= 36 {
+					testing.expect_value(t, error, semantic.Error.None)
+					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Invalid)
+					if !testing.expect_value(t, sink.message_count, 1) {return}
+					expected := "Expected a constant Atomic_Memory_Order value for the success ordering of 'atomic_compare_exchange_weak_explicit', got bool" if found == 36 else
+					            "Expected a constant Atomic_Memory_Order value for the failure ordering of 'atomic_compare_exchange_weak_explicit', got bool"
+					testing.expect_value(t, messages[0].message, expected)
+					callee, _ := syntax.first_child(tree, input.node)
+					list, _ := syntax.next_sibling(tree, callee)
+					order_node, _ := syntax.first_child(tree, list)
+					for _ in 0..<(3 if found == 36 else 4) {order_node, _ = syntax.next_sibling(tree, order_node)}
+					order, _ := syntax.node(tree, order_node)
+					testing.expect_value(t, messages[0].primary, order.span)
+					found += 1
+					continue
+				}
+				success, failure := found / 6, found % 6
 				if valid[success][failure] {
 					if !testing.expectf(t, error == .None, "%s/%s: %v at %v", orders[success], orders[failure], error, report.first_kind) {return}
 					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Optional_Ok)
@@ -126,7 +147,7 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 				}
 				found += 1
 			}
-			testing.expect_value(t, found, 36)
+			testing.expect_value(t, found, 38)
 		}
 		if !testing.expect(t, call != 0) {return}
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
