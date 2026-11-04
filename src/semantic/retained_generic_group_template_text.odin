@@ -1,0 +1,52 @@
+package semantic
+
+import "core:mem"
+
+@(private="package", require_results)
+retained_generic_group_template_text :: proc(input: Retained_Check_Input, template: Retained_Generic_Group_Template, scratch: mem.Allocator) -> (string, Error) {
+	artifact := (^Retained_Checker_Data)(input.checker).artifact
+	types: [16]string
+	need := len("proc()")
+	for i in 0..<template.count {
+		if i == template.polymorphic_index {
+			types[i] = template.polymorphic_name
+			need += 1
+		} else {
+			ok: bool
+			types[i], ok = render_member_type(artifact, template.parameters[i], input.description, scratch)
+			if !ok {return "", .Uncovered_Construct}
+		}
+		if len(template.names[i]) > max(int) - need - 4 {return "", .Too_Large}
+		need += len(template.names[i]) + 4
+		if len(types[i]) > max(int) - need {return "", .Too_Large}
+		need += len(types[i])
+	}
+	result := ""
+	if template.has_result {
+		if template.result_polymorphic {
+			result = template.polymorphic_name
+		} else {
+			ok: bool
+			result, ok = render_member_type(artifact, template.result, input.description, scratch)
+			if !ok {return "", .Uncovered_Construct}
+		}
+		if len(result) > max(int) - need - 4 {return "", .Too_Large}
+		need += len(result) + 4
+	}
+	buffer := make([]u8, need, scratch)
+	if buffer == nil {return "", .Allocation_Failed}
+	at := copy(buffer, "proc(")
+	for i in 0..<template.count {
+		if i != 0 {at += copy(buffer[at:], ", ")}
+		at += copy(buffer[at:], template.names[i])
+		at += copy(buffer[at:], ": ")
+		if i == template.polymorphic_index {at += copy(buffer[at:], "$")}
+		at += copy(buffer[at:], types[i])
+	}
+	at += copy(buffer[at:], ")")
+	if template.has_result {
+		at += copy(buffer[at:], " -> ")
+		at += copy(buffer[at:], result)
+	}
+	return string(buffer[:at]), .None
+}

@@ -6,8 +6,13 @@ import "../syntax"
 @(private="package")
 Retained_Generic_Group_Template :: struct {
 	parameters: [16]Type_ID,
+	names: [16]string,
 	count: int,
 	polymorphic_index: int,
+	polymorphic_name: string,
+	result: Type_ID,
+	result_polymorphic: bool,
+	has_result: bool,
 }
 
 @(private="package", require_results)
@@ -147,13 +152,14 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		if spelling == "" || spelling == "_" {return {}, false, .None}
 		for earlier in names[:template.count] {if earlier == spelling {return {}, false, .None}}
 		names[template.count] = spelling
+		template.names[template.count] = spelling
 		type_id, type_info, type_shape_error := retained_builtin_unparen(definition.tree, info.type_node)
 		if type_shape_error != .None {return {}, false, type_shape_error}
 		if type_info.kind == .Polymorphic_Type {
 			if template.polymorphic_index >= 0 {return {}, false, .None}
 			name, _, poly_error := retained_generic_syntax_name(definition, type_id)
 			if poly_error != .None {return {}, false, poly_error}
-			poly_name, template.polymorphic_index = name, template.count
+			poly_name, template.polymorphic_name, template.polymorphic_index = name, name, template.count
 		} else {
 			if type_info.kind != .Identifier_Expression {return {}, false, .None}
 			type_name, type_name_error := retained_generic_syntax_identifier(definition, type_id)
@@ -199,11 +205,14 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		if result_node.kind != .Identifier_Expression || next_result != 0 {return {}, false, .None}
 		name, name_error := retained_generic_syntax_identifier(definition, result)
 		if name_error != .None {return {}, false, name_error}
+		template.has_result = true
+		template.result_polymorphic = name == poly_name
 		if name != poly_name {
 			for parameter_name in names[:template.count] {if parameter_name == name {return {}, false, .None}}
-			_, known, type_error := retained_generic_group_basic_type(definition, result)
+			type, known, type_error := retained_generic_group_basic_type(definition, result)
 			if type_error != .None {return {}, false, type_error}
 			if !known {return {}, false, .None}
+			template.result = type
 		}
 	}
 	return template, true, .None

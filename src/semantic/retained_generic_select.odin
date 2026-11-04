@@ -40,12 +40,6 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		if append(&ranks, {member, score}) != 1 {return {}, .Allocation_Failed}
 	}
 	if count > 1 && len(ranks) == 0 {
-		for entry in artifact.group_members {
-			if entry.group != callee.symbol {continue}
-			_, error := retained_resolved_entity(input.checker, entry.member)
-			if error == .Unresolved {return {}, .Uncovered_Construct}
-			if error != .None {return {}, error}
-		}
 		return retained_generic_group_no_match(input, callee, callee_id, first, report)
 	}
 	if len(ranks) == 0 {return {}, .Uncovered_Construct}

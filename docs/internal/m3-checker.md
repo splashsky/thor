@@ -2045,8 +2045,12 @@ scalar parameters. Trial deduction and ranking use forked artifacts, subtract
 two for an unconstrained generic, and prepare only the winning instance in the
 caller. The reference passed `m3generics_group_poly_mixed`
 (`artifacts\corpus\20261104T140822Z-3d778a5b`); the distinct production
-candidate failed (`artifacts\corpus\20261104T140905Z-e357a0ab`). Generic
-tie and no-match listings remain uncovered.
+candidate failed (`artifacts\corpus\20261104T140905Z-e357a0ab`). Proven
+no-match listings render generic template signatures in declaration order;
+generic ties remain uncovered. Reference case `m3generics_group_poly_no_match`
+passed (`artifacts\corpus\20261104T141743Z-4865cc47`); the distinct production
+comparison failed (`artifacts\corpus\20261104T142008Z-ce7f1246`). A public
+retained-input test checks the complete listing and its order.
 
 A final `..T` parameter can receive zero or multiple positional arguments when
 an earlier parameter already deduced `T`. Normal call checking validates the

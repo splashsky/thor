@@ -94,6 +94,13 @@ retained_generic_group_ranks_concrete_and_template :: proc(t: ^testing.T) {
 		declaration_files = files[:], description = target.windows_amd64(), scratch = context.allocator,
 		diagnostics = &sink, runtime_scope = runtime, context_availability = .Available,
 	}
+	template, known, template_error := retained_generic_group_template(input, generic)
+	testing.expect_value(t, template_error, Error.None)
+	testing.expect(t, known)
+	printed, print_error := retained_generic_group_template_text(input, template, context.allocator)
+	testing.expect_value(t, print_error, Error.None)
+	testing.expect_value(t, printed, "proc(x: $T) -> T")
+	delete(printed, context.allocator)
 	declared, _ := artifact_symbol(artifact, "h", pkg, .Constant, 0, false, {})
 	definition := input
 	definition.retention_owner = declared

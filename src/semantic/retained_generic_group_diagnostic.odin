@@ -19,7 +19,7 @@ retained_generic_same_tokens :: proc(a, b: string) -> bool {
 }
 
 @(private="package", require_results)
-retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained_Operand, scratch: mem.Allocator, report: ^Uncovered_Report) -> (Call_Group_Member, Error) {
+retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained_Operand, scratch: mem.Allocator, report: ^Uncovered_Report, override_signature := "") -> (Call_Group_Member, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data, data_error := artifact_data(checker.artifact)
 	if data_error != .None {return {}, data_error}
@@ -63,9 +63,13 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 	signature_node, signature_node_error := syntax.node(file.tree, signature)
 	if signature_node_error != .None || signature_node.kind != .Procedure_Type ||
 	   source.validate_span(file.snapshot, signature_node.span) != .None {return {}, .Invalid_Value}
-	printed, printed_ok := render_group_signature(checker.artifact, member.type, input.description, scratch)
-	if !printed_ok || !retained_generic_same_tokens(view.text[int(signature_node.span.start):int(signature_node.span.end)], printed) {
-		return {}, .Uncovered_Construct
+	printed := override_signature
+	if printed == "" {
+		printed_ok: bool
+		printed, printed_ok = render_group_signature(checker.artifact, member.type, input.description, scratch)
+		if !printed_ok || !retained_generic_same_tokens(view.text[int(signature_node.span.start):int(signature_node.span.end)], printed) {
+			return {}, .Uncovered_Construct
+		}
 	}
 	package_name := ""
 	child, child_error := syntax.first_child(file.tree, 1)
@@ -136,8 +140,17 @@ retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Ret
 	for entry in data.group_members {
 		if entry.group != callee.symbol {continue}
 		member, member_error := retained_resolved_entity(input.checker, entry.member)
-		if member_error != .None {return {}, member_error}
-		candidate, candidate_error := retained_generic_candidate(input, member, scratch, report)
+		signature := ""
+		if member_error == .Unresolved {
+			template, known, template_error := retained_generic_group_template(input, entry.member)
+			if template_error != .None {return {}, template_error}
+			if !known {return {}, .Uncovered_Construct}
+			text_error: Error
+			signature, text_error = retained_generic_group_template_text(input, template, scratch)
+			if text_error != .None {return {}, text_error}
+			member = {mode = .Value, symbol = entry.member}
+		} else if member_error != .None {return {}, member_error}
+		candidate, candidate_error := retained_generic_candidate(input, member, scratch, report, signature)
 		if candidate_error != .None {return {}, candidate_error}
 		if append(&members, candidate) != 1 {return {}, .Allocation_Failed}
 		max_name = max(max_name, len(candidate.qualified))
