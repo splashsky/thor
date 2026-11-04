@@ -5570,8 +5570,10 @@ builtin variant types in union declaration order; default clauses do not
 cover variants. Unrenderable missing variant types remain uncovered. Repeated variant types with simple
 renderable spellings report the repeated type expression and label the
 current `case` token, matching the reference location. Exhaustiveness
-diagnostics precede duplicate-case diagnostics. Unmatched, nil and
-unrenderable duplicate cases, pointer bindings and unsupported control flow remain
+diagnostics precede duplicate-case and unmatched-case diagnostics, which
+follow case order. An unmatched basic type reports its canonical spelling and
+the case retains the original union binding. Unrenderable unmatched types,
+nil and unrenderable duplicate cases, pointer bindings and unsupported control flow remain
 uncovered.
 Checking does not retain lowering or whole-switch effects.
 

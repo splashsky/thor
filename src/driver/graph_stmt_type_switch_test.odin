@@ -17,7 +17,8 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool, string}\nmain :: proc() {switch v in x {case int:}}\n", .None, "Unhandled switch cases:", {"\tbool", "\tstring", ""}},
-		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case string:}}\n", .Uncovered_Construct, "", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (string): _ = v}}\n", .None, "Unknown variant type, got 'string'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int, int: _ = v}}\n", .None, "Duplicate type case 'int'", {}},
@@ -70,13 +71,22 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		                example.text, got, example.error, report.first_kind, report.first)
 		if example.message == "" {
 			testing.expect_value(t, sink.message_count, 0)
-		} else if testing.expect_value(t, sink.message_count, 2 if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n" else 1) {
+		} else if testing.expect_value(t, sink.message_count, 2 if example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n" || example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" else 1) {
 			testing.expect_value(t, messages[0].message, example.message)
-			if sink.message_count == 2 {
+			if sink.message_count == 2 && example.text != "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" {
 				testing.expect_value(t, messages[1].message, "Duplicate type case 'int'")
 				if testing.expect_value(t, len(messages[1].labels), 1) {
 					testing.expect_value(t, messages[1].labels[0].message, "previous type case")
 				}
+			}
+			if sink.message_count == 2 && example.text == "package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n" {
+				testing.expect_value(t, messages[1].message, "Unknown variant type, got 'string'")
+				testing.expect_value(t, messages[1].primary.start, u64(69))
+				testing.expect_value(t, messages[1].primary.end, u64(75))
+			}
+			if example.message == "Unknown variant type, got 'string'" {
+				testing.expect_value(t, messages[0].primary.start, u64(78))
+				testing.expect_value(t, messages[0].primary.end, u64(86))
 			}
 			if example.notes[0] != "" {
 				note_count := 0
@@ -90,7 +100,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].primary.end, node.span.start)
 					break
 				}
-			} else if testing.expect_value(t, len(messages[0].labels), 1) {
+			} else if example.message != "Unknown variant type, got 'string'" && testing.expect_value(t, len(messages[0].labels), 1) {
 				testing.expect_value(t, messages[0].labels[0].message, "previous type case")
 				for node, i in nodes {
 					if node.kind != .Case_Clause {continue}

@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_unknown_union_case",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_unknown_union_case",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown variant type, got 'string'"
+    },
+    {
       "id": "m3stmt_missing_duplicate_union_cases",
       "category": "checker_statements",
       "path": "cases/m3stmt_missing_duplicate_union_cases",

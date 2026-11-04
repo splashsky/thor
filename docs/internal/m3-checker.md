@@ -1751,6 +1751,8 @@ the reference's procedure-completion evidence, including error recovery.
 Single basic scalar returns in multiple-result procedures report the count
 and scalar type, including named-result signatures.
 Missing union type-switch variants are diagnosed before repeated cases.
+Unmatched basic type cases are diagnosed in case order after exhaustiveness;
+their bindings retain the original union type.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.
