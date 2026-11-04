@@ -5622,7 +5622,9 @@ basic and distinct-basic variants, completed generic record instances, and
 ordinary pointer chains to them in union declaration order; default clauses do not
 cover variants. Incomplete or unrenderable missing variant types remain uncovered. Repeated variant types with simple
 renderable spellings report the repeated type expression and label the
-current `case` token, matching the reference location. Exhaustiveness
+current `case` token, matching the reference location. A bare generic-instance
+call uses its callee for this diagnostic when that spelling is renderable.
+Exhaustiveness
 diagnostics precede duplicate-case and unmatched-case diagnostics, which
 follow case order. An unmatched basic, distinct-basic, completed generic
 instance, or pointer-to-those type reports its canonical spelling and the case

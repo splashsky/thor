@@ -12,7 +12,8 @@ retained_body_checks_generic_type_switch_cases :: proc(t: ^testing.T) {
 	        "#partial switch v in x {case Box(string): _ = v}\n" +
 	        "#partial switch v in x {case (Box(string)): _ = v}\n" +
 	        "#partial switch v in x {case ^Box(string): _ = v}\n" +
-	        "#partial switch v in x {case type_of(y): _ = v}\n}\n"
+	        "#partial switch v in x {case type_of(y): _ = v}\n" +
+	        "#partial switch v in x {case Box(int): _ = v; case Box(int): _ = v}\n}\n"
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 	                     inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -41,9 +42,10 @@ retained_body_checks_generic_type_switch_cases :: proc(t: ^testing.T) {
 	files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
 	files[0].text_reader = {user_data = &bundle, decode = graph_decode_text_literal}
 	messages: [8]diagnostic.Message
+	labels: [8]diagnostic.Label
 	notes: [8]string
 	buffer: [1024]u8
-	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
+	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = buffer[:]}
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, node = declarations[1].declaration, snapshot = bundle.snapshot,
 		declaration_files = files[:], description = default_check_description(), diagnostics = &sink,
@@ -61,14 +63,22 @@ retained_body_checks_generic_type_switch_cases :: proc(t: ^testing.T) {
 	report = {}
 	error := semantic.retained_check_procedure_body(input, &report)
 	if !testing.expectf(t, error == .None, "body: %v, first %v at %v", error, report.first_kind, report.first) {return}
-	if !testing.expect_value(t, sink.message_count, 5) {return}
+	if !testing.expect_value(t, sink.message_count, 6) {return}
 	testing.expect_value(t, messages[0].message, "Unhandled switch case: Box($T=int)")
 	testing.expect_value(t, messages[1].message, "Unknown variant type, got 'Box($T=string)'")
 	testing.expect_value(t, messages[2].message, messages[1].message)
 	testing.expect_value(t, messages[3].message, "Unknown variant type, got '^Box($T=string)'")
 	testing.expect_value(t, messages[4].message, "Unknown variant type, got 'int'")
+	testing.expect_value(t, messages[5].message, "Duplicate type case 'Box'")
 	testing.expect_value(t, messages[1].primary.end - messages[1].primary.start, u64(len("Box")))
 	testing.expect_value(t, messages[2].primary.end - messages[2].primary.start, u64(len("(Box(string))")))
 	testing.expect_value(t, messages[3].primary.end - messages[3].primary.start, u64(len("^Box(string)")))
 	testing.expect_value(t, messages[4].primary.end - messages[4].primary.start, u64(len("type_of(y)")))
+	testing.expect_value(t, messages[5].primary.start, u64(384))
+	testing.expect_value(t, messages[5].primary.end - messages[5].primary.start, u64(len("Box")))
+	if testing.expect_value(t, len(messages[5].labels), 1) {
+		testing.expect_value(t, messages[5].labels[0].message, "previous type case")
+		testing.expect_value(t, messages[5].labels[0].span.start, u64(379))
+		testing.expect_value(t, messages[5].labels[0].span.end, u64(383))
+	}
 }

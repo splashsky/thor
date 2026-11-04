@@ -302,30 +302,33 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 }
 
 @(private="package")
+retained_type_switch_case_root :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, value: syntax.Node_ID) -> (syntax.Node_ID, Error) {
+	node, node_error := syntax.node(input.tree, value)
+	if node_error != .None {return 0, .Invalid_Value}
+	if node.kind == .Call_Expression {
+		callee, callee_error := syntax.first_child(input.tree, value)
+		if callee_error != .None || callee == 0 {return 0, .Invalid_Value}
+		nested := input
+		nested.node, nested.diagnostics, nested.retention_owner = callee, nil, 0
+		callee_value, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return 0, check_error}
+		if callee_value.mode == .Generic_Record {return callee, .None}
+		if callee_value.mode != .Builtin {return 0, retained_uncovered_node(input, report)}
+	}
+	return value, .None
+}
+
+@(private="package")
 retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, value: syntax.Node_ID, type: Type_ID) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	spelling, spelling_error := retained_type_switch_scalar_pointer_text(input, type)
 	if spelling_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 	if spelling_error != .None {return spelling_error}
 	defer delete(spelling, input.scratch)
-	node, node_error := syntax.node(input.tree, value)
+	root, root_error := retained_type_switch_case_root(input, report, value)
+	if root_error != .None {return root_error}
+	node, node_error := syntax.node(input.tree, root)
 	if node_error != .None {return .Invalid_Value}
-	span := node.span
-	if node.kind == .Call_Expression {
-		callee, callee_error := syntax.first_child(input.tree, value)
-		if callee_error != .None || callee == 0 {return .Invalid_Value}
-		callee_node, callee_node_error := syntax.node(input.tree, callee)
-		if callee_node_error != .None {return .Invalid_Value}
-		nested := input
-		nested.node, nested.diagnostics, nested.retention_owner = callee, nil, 0
-		callee_value, check_error := check_retained_expression(nested, report)
-		if check_error != .None {return check_error}
-		if callee_value.mode == .Generic_Record {
-			span = callee_node.span
-		} else if callee_value.mode != .Builtin {
-			return retained_uncovered_node(input, report)
-		}
-	}
 	prefix := "Unknown variant type, got '"
 	if len(spelling) > max(int) - len(prefix) - 1 {return .Too_Large}
 	message := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
@@ -335,7 +338,7 @@ retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncov
 	at += copy(message[at:], spelling)
 	at += copy(message[at:], "'")
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM021", severity = .Error, primary = span, message = string(message[:at]),
+		code = "SEM021", severity = .Error, primary = node.span, message = string(message[:at]),
 	})
 }
 
@@ -451,13 +454,15 @@ retained_type_switch_missing :: proc(input: Retained_Check_Input, report: ^Uncov
 @(private="package")
 retained_type_switch_duplicate :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, clause, value: syntax.Node_ID) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-	node, node_error := syntax.node(input.tree, value)
+	root, root_error := retained_type_switch_case_root(input, report, value)
+	if root_error != .None {return root_error}
+	node, node_error := syntax.node(input.tree, root)
 	if node_error != .None || node.span.end < node.span.start ||
 	   node.span.end - node.span.start > u64(max(int) - len("Duplicate type case ''")) {return .Invalid_Value}
 	buffer := make([]u8, max(1, int(node.span.end - node.span.start)), input.scratch)
 	if buffer == nil {return .Allocation_Failed}
 	defer delete(buffer, input.scratch)
-	spelling, spelling_error := retained_simple_expression_text(input, value, buffer)
+	spelling, spelling_error := retained_simple_expression_text(input, root, buffer)
 	if spelling_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
 	if spelling_error != .None {return spelling_error}
 	message := make([]u8, len(spelling) + len("Duplicate type case ''"), input.scratch)

@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_generic_duplicate",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_type_switch_generic_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate type case 'Box'"
+    },
+    {
       "id": "m3stmt_optional_branch_flow",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_optional_branch_flow",
