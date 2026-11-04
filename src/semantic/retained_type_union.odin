@@ -53,6 +53,33 @@ retained_union_recovery_variant :: proc "contextless" (checker: ^Retained_Checke
 }
 
 @(private="package", require_results)
+retained_union_recovery_composite :: proc "contextless" (data: ^Artifact_Data, variant, invalid: Type_ID, depth: int) -> (valid, contains_invalid: bool) {
+	if invalid == 0 || depth >= 65 {return false, false}
+	id, ok := canonical_id(data, variant)
+	if !ok {return false, false}
+	if id == invalid {return true, true}
+	path: [65]Type_ID
+	if retained_type_proven(data, id, &path, 0) {return true, false}
+	info := data.types[int(id) - 1]
+	if info.kind == .Array && retained_array_count_proven(info.count) &&
+	   info.elem_a != 0 && u64(info.elem_a) < u64(id) {
+		return retained_union_recovery_composite(data, info.elem_a, invalid, depth + 1)
+	}
+	if info.kind != .Struct || !info.retained_struct || info.retained_soa || info.retained_aggregate_invalid ||
+	   info.members == 0 || u64(info.members) > u64(len(data.scopes)) {return false, false}
+	if _, found := find_policy(data, id); found {return false, false}
+	found_invalid := false
+	for field in data.symbols {
+		if field.scope != info.members {continue}
+		if field.kind != .Variable {return false, false}
+		field_valid, nested_invalid := retained_union_recovery_composite(data, field.type, invalid, depth + 1)
+		if !field_valid {return false, false}
+		found_invalid = found_invalid || nested_invalid
+	}
+	return true, found_invalid
+}
+
+@(private="package", require_results)
 retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: Scope_ID, variant: Type_ID, report: ^Uncovered_Report, invalid: Type_ID = 0) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data, artifact_error := artifact_data(checker.artifact)
@@ -66,7 +93,9 @@ retained_union_duplicate_variant :: proc(input: Retained_Check_Input, members: S
 		if equal {
 			path: [65]Type_ID
 			recovery_leaf, recovery_name, recovery := retained_union_recovery_variant(checker, data, variant, invalid)
-			if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) && !recovery {
+			composite_valid, composite_invalid := retained_union_recovery_composite(data, variant, invalid, 0)
+			if input.diagnostics == nil || !retained_type_proven(data, variant, &path, 0) &&
+			   !recovery && !(composite_valid && composite_invalid) {
 				return false, retained_uncovered_node(input, report)
 			}
 			current, node_error := syntax.node(input.tree, input.node)

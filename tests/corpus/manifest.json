@@ -66454,6 +66454,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_duplicate_cyclic_struct",
+      "category": "type_rejection",
+      "path": "cases/m3_duplicate_cyclic_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Duplicate variant type '[2]struct {a: [3]invalid type, b: int}'",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_simd_parenthesized_array",
       "category": "type_rejection",
       "path": "cases/m3_simd_parenthesized_array",

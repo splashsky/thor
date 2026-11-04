@@ -1433,6 +1433,9 @@ reuses an incomplete dependent type, preserving their discovery order.
 Duplicate variants can use a constructed named participant in a recorded cycle,
 including through fixed arrays, solely to report the source-spelled type; this
 does not publish the incomplete type or establish its validity.
+For duplicate diagnosis, composite fixed-array and struct variants may also
+contain the current cycle's invalid recovery type, provided every other field
+is proven; this recovery never makes the composite type valid.
 Matrix types reject proven nonnumeric element types at the column expression,
 even when dimensions also have errors; row/column directives preserve recovery.
 SOA arrays, slices and dynamic arrays diagnose proven element types other than
