@@ -310,6 +310,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						}
 					} else {
 						result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+						if error == .Too_Small {
+							element_input := input
+							element_input.node = frame.bit_set_interval
+							result, error = retained_enum_bit_set_negative_capacity(element_input, frame.bit_set_interval, element, report)
+						}
 					}
 				}
 				if error == .Invalid_Type || error == .Invalid_Kind || error == .Invalid_Value ||
@@ -914,6 +919,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				}
 				if backing == 0 {
 					result, range_error = retained_range_bit_set(data.artifact, range_type, 0, lower, upper, input.description)
+					if range_error == .Too_Small {
+						range_input.node = element
+						result, range_error = retained_bit_set_negative_capacity(range_input, element, lower, upper, report)
+					}
 					if range_error == .Invalid_Type || range_error == .Invalid_Kind || range_error == .Invalid_Value ||
 					   range_error == .Overflow || range_error == .Too_Small {
 						return 0, retained_uncovered_node(range_input, report)

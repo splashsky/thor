@@ -26,6 +26,64 @@ retained_bit_set_invalid_element :: proc(input: Retained_Check_Input, element: s
 }
 
 @(private="package", require_results)
+retained_bit_set_negative_capacity :: proc(input: Retained_Check_Input, element: syntax.Node_ID, lower, upper: i64, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	if lower >= 0 || upper < lower || input.diagnostics == nil {return 0, retained_uncovered_node(input, report)}
+	difference: u64
+	if upper < 0 {
+		difference = u64(-(lower + 1)) - u64(-(upper + 1))
+	} else {
+		negative := u64(-(lower + 1)) + 1
+		if u64(upper) > u64(max(i64) - 1) || negative > u64(max(i64) - 1) - u64(upper) {
+			return 0, retained_uncovered_node(input, report)
+		}
+		difference = u64(upper) + negative
+	}
+	if difference >= u64(max(i64)) {return 0, retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, element)
+	if node_error != .None {return 0, .Invalid_Value}
+	digits: [32]u8
+	required := render_u64(difference + 1, digits[:])
+	prefix, suffix := "bit_set range is greater than 128 bits, ", " bits are required"
+	message := make([]u8, len(prefix) + len(required) + len(suffix), input.scratch)
+	if message == nil {return 0, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], required)
+	at += copy(message[at:], suffix)
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM067", severity = .Error, primary = node.span, message = string(message[:at]),
+	})
+	if error != .None {return 0, error}
+	checker := (^Retained_Checker_Data)(input.checker)
+	return append_type((^Artifact_Data)(checker.artifact), Type_Info{kind = .Bit_Set, retained_bit_set = true})
+}
+
+@(private="package", require_results)
+retained_enum_bit_set_negative_capacity :: proc(input: Retained_Check_Input, element: syntax.Node_ID, type: Type_ID, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	base, valid := retained_enum_underlying(data, type)
+	if !valid {return 0, retained_uncovered_node(input, report)}
+	info := data.types[int(base) - 1]
+	if info.kind != .Enum || info.enum_min == 0 || info.enum_max == 0 ||
+	   u64(info.enum_min) > u64(len(data.constants)) || u64(info.enum_max) > u64(len(data.constants)) {
+		return 0, retained_uncovered_node(input, report)
+	}
+	bounds: [2]i64
+	for constant, i in ([2]Constant_ID{info.enum_min, info.enum_max}) {
+		stored := data.constants[int(constant) - 1]
+		text := pool_text(data, stored.text_off, stored.text_len)
+		value, value_error := const_to_integer(text, true, 64, input.description, input.scratch)
+		if value_error == .Overflow || value_error == .Invalid_Value || value_error == .Truncates {
+			return 0, retained_uncovered_node(input, report)
+		}
+		if value_error != .None {return 0, value_error}
+		bounds[i] = i64(value)
+	}
+	return retained_bit_set_negative_capacity(input, element, bounds[0], bounds[1], report)
+}
+
+@(private="package", require_results)
 retained_enum_bit_set_negative :: proc(input: Retained_Check_Input, element: syntax.Node_ID, type: Type_ID, report: ^Uncovered_Report) -> (Type_ID, bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data := (^Artifact_Data)(checker.artifact)

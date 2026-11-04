@@ -65469,6 +65469,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_bit_set_negative_too_wide",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_negative_too_wide",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "bit_set range is greater than 128 bits, 129 bits are required",
+      "diagnostic_position": {"offset": 26, "line": 2, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_bit_set_enum_negative_too_wide",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_enum_negative_too_wide",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "bit_set range is greater than 128 bits, 129 bits are required",
+      "diagnostic_position": {"offset": 54, "line": 3, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_bit_set_negative_enum",
       "category": "type_rejection",
       "path": "cases/m3_bit_set_negative_enum",
