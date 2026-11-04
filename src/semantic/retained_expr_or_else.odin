@@ -35,6 +35,9 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	valid_status, status_error := retained_optional_failure_valid(data.artifact, status_type)
 	if status_error != .None {return {}, status_error}
 	if !valid_status {return retained_expr_uncovered(input, report)}
+	has_call, call_error := retained_expression_contains_call(input.tree, right)
+	if call_error != .None {return {}, call_error}
+	if has_call {return retained_expr_uncovered(input, report)}
 	right_input := input
 	right_input.node, right_input.expected_type = right, result_type
 	fallback, fallback_error := check_retained_expression(right_input, report)
