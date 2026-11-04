@@ -77,6 +77,39 @@ retained_program_checks_anonymous_foreign_member_before_completeness :: proc(t: 
 }
 
 @(test)
+retained_program_inventories_foreign_imports_in_selected_branches :: proc(t: ^testing.T) {
+	text := "package p\nforeign import a \"system:a\"\nwhen 1 == 1 { foreign import b \"system:b\" } else { foreign import c \"system:c\" }\nforeign { external :: proc() --- }\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+	                     inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	files := [?]semantic.Retained_Program_File{{
+		package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+	}}
+	paths: [3]semantic.Retained_Foreign_Import_Path
+	count := 0
+	for node, i in nodes {
+		if node.kind != .Foreign_Import_Declaration {continue}
+		if !testing.expect(t, count < len(paths)) {return}
+		paths[count] = {file = 1, declaration = syntax.Node_ID(i + 1), path = "system"}
+		count += 1
+	}
+	if !testing.expect_value(t, count, 3) {return}
+	result, error := semantic.retained_check_program({
+		package_count = 1, files = files[:], description = default_check_description(),
+		options = {no_entry_point = true}, scratch = context.allocator, foreign_import_paths = paths[:],
+	})
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bindings)
+}
+
+@(test)
 retained_program_inventories_empty_foreign_blocks_without_declaration_capacity :: proc(t: ^testing.T) {
 	texts := [?]string{
 		"package p\nforeign {}\n",
