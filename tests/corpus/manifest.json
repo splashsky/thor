@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_universe_sanitizer_default",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_sanitizer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_universe_policy_enabled",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_policy_enabled",

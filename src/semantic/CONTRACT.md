@@ -650,6 +650,14 @@ values cover debug, disabled asserts, bounds/type-assert checks, CRT use,
 separate modules, test command, foreign error procedures and valgrind support.
 Values are copied into checker-owned exact constants; the slice is borrowed for
 the call only.
+When `sanitizer_known` is true, `sanitizer_mask` supplies the exact selected
+invocation's sanitizer bits: address 1, memory 2 and thread 4. Values outside
+0..7, or a nonzero mask without known evidence, are rejected before mutation.
+The installed `ODIN_SANITIZER_FLAGS` constant has the distinct named
+`Odin_Sanitizer_Flags` bit-set type with explicit `u32` backing and
+`Odin_Sanitizer_Flag` enum members Address=0, Memory=1 and Thread=2. The enum
+and bit-set names are not unqualified universe bindings. With unknown evidence
+the constant remains unbound; no host or target default is inferred.
 The enum values use the supplied
 target, not the compiler host; their nominal type names are available for
 diagnostic rendering but are not unqualified universe bindings. Input strings and options are

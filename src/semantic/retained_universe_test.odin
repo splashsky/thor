@@ -271,6 +271,61 @@ retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, absent_error, Error.Unresolved)
 }
 
+// Reference: m3decl_universe_sanitizer_default and selected sanitizer object builds.
+@(test)
+retained_universe_sanitizer_requires_selected_mask :: proc(t: ^testing.T) {
+	for example in ([?]struct {known: bool, mask: u32, text: string}{
+		{false, 0, ""}, {true, 0, "0"}, {true, 1, "1"},
+		{true, 2, "2"}, {true, 4, "4"}, {true, 7, "7"},
+	}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {sanitizer_mask = 1}), Error.Invalid_Value)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {sanitizer_known = true, sanitizer_mask = 8}), Error.Invalid_Value)
+		metadata := Retained_Universe_Metadata{sanitizer_known = example.known, sanitizer_mask = example.mask}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_SANITIZER_FLAGS")
+		if !example.known {
+			testing.expect_value(t, lookup_error, Error.Unresolved)
+			continue
+		}
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect(t, operand_error == .None && operand.mode == .Constant) {return}
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		testing.expect(t, value.kind == .Integer && value.components[0].text == example.text)
+		data, data_error := artifact_data(artifact)
+		if !testing.expect_value(t, data_error, Error.None) {return}
+		named := data.types[int(operand.type) - 1]
+		if !testing.expect_value(t, named.kind, Type_Kind.Distinct) {return}
+		set := data.types[int(named.elem_a) - 1]
+		backing, backing_error := retained_basic_info(artifact, set.elem_b)
+		testing.expect(t, set.kind == .Bit_Set && set.retained_bit_set && set.count == 3 &&
+		                  backing_error == .None && backing.typed == .U32)
+		for member_name, i in ([?]string{"Address", "Memory", "Thread"}) {
+			member, member_error := retained_enum_member(artifact, set.elem_a, member_name)
+			if !testing.expect_value(t, member_error, Error.None) {return}
+			exact, exact_error := retained_enum_member_exact(checker, set.elem_a, member)
+			if !testing.expect_value(t, exact_error, Error.None) {return}
+			member_value := (^Retained_Checker_Data)(checker).values[int(exact) - 1].value
+			digits: [32]u8
+			testing.expect_value(t, member_value.components[0].text, render_u64(u64(i), digits[:]))
+		}
+		_, hidden_error := lookup_name(artifact, universe, "Odin_Sanitizer_Flag")
+		testing.expect_value(t, hidden_error, Error.Unresolved)
+		rendered, render_ok := render_member_nominal(artifact, operand.type, context.allocator)
+		if testing.expect(t, render_ok) {
+			testing.expect_value(t, rendered, "Odin_Sanitizer_Flags")
+			delete(rendered)
+		}
+	}
+}
+
 // Reference: m3decl_target_enums.
 @(test)
 retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {

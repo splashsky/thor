@@ -84,6 +84,11 @@ RETAINED_BUILD_MODE_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Object", "Object"}, {"Assembly", "Assembly"}, {"LLVM_IR", "LLVM_IR"},
 }
 
+@(private="package")
+RETAINED_SANITIZER_FIELDS :: [?]Retained_Target_Enum_Field{
+	{"Address", ""}, {"Memory", ""}, {"Thread", ""},
+}
+
 @(private="package", require_results)
 retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: Symbol_Kind, operand: Retained_Operand) -> (Symbol_ID, Error) {
 	if len(data.universe) == max(int) {return 0, .Too_Large}
@@ -202,6 +207,8 @@ Retained_Universe_Metadata :: struct {
 	panic_allocator: bool,
 	build_mode: Retained_Build_Mode,
 	flags: []Retained_Universe_Flag_Value,
+	sanitizer_known: bool,
+	sanitizer_mask: u32,
 }
 
 @(require_results)
@@ -209,7 +216,9 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if checker == nil {return .Invalid_Value}
 	if !metadata.bedrock_known && metadata.bedrock ||
 	   !metadata.nil_allocator_known && metadata.nil_allocator ||
-	   !metadata.panic_allocator_known && metadata.panic_allocator {return .Invalid_Value}
+	   !metadata.panic_allocator_known && metadata.panic_allocator ||
+	   !metadata.sanitizer_known && metadata.sanitizer_mask != 0 ||
+	   metadata.sanitizer_mask > 7 {return .Invalid_Value}
 	build_mode := ""
 	switch metadata.build_mode {
 	case .Unknown:
@@ -294,6 +303,27 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 		fields := RETAINED_BUILD_MODE_FIELDS
 		build_error := retained_universe_target_enum(data, description, "Odin_Build_Mode_Type", "ODIN_BUILD_MODE", build_mode, fields[:])
 		if build_error != .None {return build_error}
+	}
+	if metadata.sanitizer_known {
+		names, names_error := artifact_scope(data.artifact, 0, .Block)
+		if names_error != .None {return names_error}
+		fields := RETAINED_SANITIZER_FIELDS
+		element, _, enum_error := retained_universe_named_enum(data, description, names, "Odin_Sanitizer_Flag", fields[:])
+		if enum_error != .None {return enum_error}
+		backing, backing_error := retained_typed_basic(data.artifact, .U32)
+		if backing_error != .None {return backing_error}
+		set, set_error := retained_enum_bit_set(data.artifact, element, backing, description, data.allocator)
+		if set_error != .None {return set_error}
+		named, named_error := artifact_distinct(data.artifact, set)
+		if named_error != .None {return named_error}
+		_, name_error := artifact_symbol(data.artifact, "Odin_Sanitizer_Flags", names, .Type_Name, named, false, {})
+		if name_error != .None {return name_error}
+		digits: [32]u8
+		text := render_u64(u64(metadata.sanitizer_mask), digits[:])
+		if len(text) == 0 {return .Too_Large}
+		value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
+		constant_error := retained_universe_constant(data, "ODIN_SANITIZER_FLAGS", named, value)
+		if constant_error != .None {return constant_error}
 	}
 	nil_type, nil_error := retained_untyped_basic(data.artifact, .Nil)
 	if nil_error != .None {return nil_error}

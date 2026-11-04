@@ -407,6 +407,20 @@ validates every virtual package; existing callers therefore cannot claim this
 proof. Unit tests use a synthetic universe inventory to verify the evidence
 mechanism, not as evidence about the selected reference compiler.
 
+The selected sanitizer mask is injected explicitly into the named,
+`u32`-backed `ODIN_SANITIZER_FLAGS` bit set. The default corpus assertion
+passed the pinned reference. Address on Windows and memory and thread on
+Linux were additionally verified by reference object builds of that fixture,
+because `odin check` does not accept `-sanitize`. The graph probe supplies the
+verified unsanitized default. This is only one part of the universe inventory.
+
+After policy flag injection, the runtime, fmt and demo graphs all reach `When`
+and stop at the same `Binary_Expression` in `base/runtime/internal.odin:1199:6`
+(`.Address in ODIN_SANITIZER_FLAGS`). Pending collection is complete and direct
+imports are 16/16, 236/236 and 274/274 respectively. The observed uncovered
+collection-event totals are 18, 127 and 134; these do not prove checking or
+scope completeness. Raw streams are in `build\m3-decl-policy-*.stderr`.
+
 The census does record a narrower, ephemeral proof of **source binding
 enumeration** for a plain package. Immediately after its own pending scan,
 with its freshly constructed artifact and no external mutator, it examines
