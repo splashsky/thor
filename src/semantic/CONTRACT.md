@@ -1959,6 +1959,13 @@ provenance to the wrapper.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
+The retained `#reverse` statement delegates represented fixed-array iteration
+to the range checker, preserving nested checking policies. Other iteration
+domains and `#partial` switches remain uncovered. Enclosing lexical and
+termination analysis must also prove the directive wrapper before accepting a
+whole procedure. The package-private `retained_control_directive_parts`
+borrows a tree and snapshot for the call and returns the directive spelling
+and attached statement, or a malformed-tree error.
 The retained `#unroll` statement checks the argument count before the first
 argument, then named-argument syntax and the first value in reference emission
 order. It records supported non-constant, non-integer, below-one and

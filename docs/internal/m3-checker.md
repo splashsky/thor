@@ -981,6 +981,9 @@ retained-checker successes and must not be hidden as baselines.
 
 ## Builtin checkpoint
 
+`#reverse` over represented fixed-array range loops now delegates the range
+checker with scoped checking policies. Whole-procedure lexical and termination
+wrapper proof is still required. Bare and wrapped reference cases passed 2/2.
 Ordinary array, slice and struct `#partial` composites now preserve the
 underlying runtime-value checks; enumerated arrays remain uncovered. The
 bare and wrapped reference cases passed 2/2; the distinct old-driver candidate

@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3directive_reverse_array",
+      "category": "control_directives",
+      "path": "cases/m3directive_reverse_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point"
+      ]
+    },
+    {
+      "id": "m3directive_reverse_array_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_reverse_array_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1",
+        "-no-entry-point"
+      ]
+    },
+    {
       "id": "m3directive_partial_composite",
       "category": "control_directives",
       "path": "cases/m3directive_partial_composite",
