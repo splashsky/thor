@@ -149,6 +149,49 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		matched, binding_error := retained_generic_syntax_count(input, dimension, info.count, bindings, count, report)
 		if binding_error != .None || !matched {return matched, binding_error}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
+	case .Matrix_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator || parameters_error != .None ||
+		   parameters == 0 || u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {
+			return false, .Invalid_Value
+		}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		if token_error != .None || token.kind != .Kw_Matrix || token.span != operator_node.span {return false, .Invalid_Value}
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		element, element_error := syntax.next_sibling(input.tree, parameters)
+		if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   element_error != .None || element == 0 {return false, .Invalid_Value}
+		after_element, after_element_error := syntax.next_sibling(input.tree, element)
+		rows, rows_error := syntax.first_child(input.tree, parameters)
+		if after_element_error != .None || after_element != 0 || rows_error != .None || rows == 0 {
+			return false, .Invalid_Value
+		}
+		comma, comma_error := syntax.next_sibling(input.tree, rows)
+		if comma_error != .None || comma == 0 {return false, .Invalid_Value}
+		comma_node, comma_node_error := syntax.node(input.tree, comma)
+		columns, columns_error := syntax.next_sibling(input.tree, comma)
+		if comma_node_error != .None || comma_node.kind != .Operator || columns_error != .None ||
+		   columns == 0 || u64(comma_node.tokens.end) != u64(comma_node.tokens.start) + 1 {
+			return false, .Invalid_Value
+		}
+		comma_token, comma_token_error := syntax.token(input.tree, comma_node.tokens.start)
+		after_columns, after_columns_error := syntax.next_sibling(input.tree, columns)
+		if comma_token_error != .None || comma_token.kind != .Comma || comma_token.span != comma_node.span ||
+		   after_columns_error != .None || after_columns != 0 {return false, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
+		actual, actual_error := type_identity(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		info := artifact.types[int(actual) - 1]
+		if info.kind != .Matrix {return false, .Uncovered_Construct}
+		matched, match_error := retained_generic_syntax_count(input, rows, info.rows, bindings, count, report)
+		if match_error != .None || !matched {return matched, match_error}
+		matched, match_error = retained_generic_syntax_count(input, columns, info.cols, bindings, count, report)
+		if match_error != .None || !matched {return matched, match_error}
+		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
 	}
 	nested := input
 	nested.node, nested.expected_type, nested.diagnostics = id, 0, nil

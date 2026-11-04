@@ -1493,6 +1493,9 @@ point spans, matching the reference's token-position diagnostics.
  Fixed array patterns can reuse an earlier count and type binding or resolve
  a concrete element type (`m3generics_syntax_array_reuse` and
  `m3generics_syntax_array_concrete`).
+ Matrix patterns bind rows, columns and element type in one atomic unification;
+ a reused dimension mismatch leaves earlier bindings unchanged
+ (`m3generics_syntax_matrix_conflict`).
 
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained
