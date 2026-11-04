@@ -4985,6 +4985,12 @@ ties, and no-match results remain uncovered. Trials borrow immutable source
 and lexical state, perform no external I/O, and discard all trial-owned IDs.
 The producer of the group operand must have authenticated its complete member
 set and all declaration obligations; dispatch does not establish that proof.
+Published group membership and member signatures must remain unchanged.
+The declaration resolver can publish groups of already registered procedure
+entities when all memberships, fixed scalar signatures, independent type
+obligations, and pairwise parameter distinctions are proven. Unsupported or
+duplicate members and incomplete signature obligations remain uncovered;
+failed construction does not publish a partial group.
 
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->

@@ -1981,6 +1981,24 @@
       "flags": []
     },
     {
+      "id": "m3generics_group_same_signature",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_same_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3generics_group_same_signature_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_same_signature_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3generics_header_duplicate_type",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_header_duplicate_type",

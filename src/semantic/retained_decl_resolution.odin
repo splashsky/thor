@@ -291,7 +291,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 		operand, group_error := retained_generic_group(declaration_input, report)
 		if group_error != .None {return {}, group_error}
 		data.declarations[index].operand = operand
-		data.declarations[index].state = .Failed
+		data.declarations[index].state = .Resolved if operand.mode == .Procedure_Group else .Failed
 		return operand, .None
 	}
 	if type_node == 0 && (type_shape.kind == .Struct_Type || type_shape.kind == .Union_Type) &&

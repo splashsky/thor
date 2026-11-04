@@ -46,9 +46,11 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if token_error != .None || token.kind != .Kw_Proc || token.span != operator_node.span {return {}, .Invalid_Value}
 	entry, entry_error := syntax.next_sibling(input.tree, operator)
 	if entry_error != .None {return {}, .Invalid_Value}
-	if entry == 0 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if entry == 0 {return retained_expr_uncovered(input, report)}
 	findings := make([dynamic]Retained_Generic_Group_Finding, 0, 0, input.scratch)
 	defer delete(findings)
+	members := make([dynamic]Symbol_ID, 0, 0, input.scratch)
+	defer delete(members)
 	for entry != 0 {
 		member_id := entry
 		member, member_error := syntax.node(input.tree, member_id)
@@ -116,6 +118,20 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			operand, operand_error := check_retained_expression(argument, report)
 			if operand_error != .None {return {}, operand_error}
 			#partial switch operand.mode {
+			case .Value:
+				checker := (^Retained_Checker_Data)(input.checker)
+				kind, kind_error := symbol_kind(checker.artifact, operand.symbol)
+				if kind_error != .None {return {}, kind_error}
+				if kind != .Procedure {return retained_expr_uncovered(argument, report)}
+				registered, registered_error := retained_resolved_entity(input.checker, operand.symbol)
+				if registered_error == .Unresolved {return retained_expr_uncovered(argument, report)}
+				if registered_error != .None {return {}, registered_error}
+				if registered.mode != .Value || registered.type != operand.type {return retained_expr_uncovered(argument, report)}
+				if reserve(&members, len(members) + 1) != nil {return {}, .Allocation_Failed}
+				append(&members, operand.symbol)
+				entry, entry_error = syntax.next_sibling(input.tree, entry)
+				if entry_error != .None {return {}, .Invalid_Value}
+				continue
 			case .Type:
 				checker := (^Retained_Checker_Data)(input.checker)
 				artifact, artifact_error := artifact_data(checker.artifact)
@@ -151,7 +167,14 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		entry, entry_error = syntax.next_sibling(input.tree, entry)
 		if entry_error != .None {return {}, .Invalid_Value}
 	}
-	if len(findings) == 0 {return retained_expr_uncovered(input, report)}
+	if len(findings) == 0 {
+		operand, declare_error := retained_generic_group_declare(input, members[:])
+		if declare_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+		if declare_error != .None {return {}, declare_error}
+		operand.provenance = {input.node, node.span}
+		return operand, .None
+	}
+	if len(members) != 0 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	sink := input.diagnostics
 	if sink.message_count < 0 || sink.message_count > len(sink.messages) ||
 	   sink.label_count < 0 || sink.label_count > len(sink.labels) ||
