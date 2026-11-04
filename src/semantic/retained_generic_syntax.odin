@@ -1,0 +1,147 @@
+package semantic
+
+import "../source"
+import "../syntax"
+
+Retained_Polymorphic_Syntax_Kind :: enum {
+	Invalid,
+	Type,
+	Count,
+}
+
+Retained_Polymorphic_Syntax_Binding :: struct {
+	name: string,
+	span: source.Span,
+	kind: Retained_Polymorphic_Syntax_Kind,
+	type: Type_ID,
+	count: u64,
+}
+
+@(private="package", require_results)
+retained_generic_syntax_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (string, source.Span, Error) {
+	node, error := syntax.node(input.tree, id)
+	if error != .None || node.kind != .Polymorphic_Type {return "", {}, .Invalid_Value}
+	marker, marker_error := syntax.first_child(input.tree, id)
+	if marker_error != .None || marker == 0 {return "", {}, .Invalid_Value}
+	name, name_error := syntax.next_sibling(input.tree, marker)
+	if name_error != .None || name == 0 {return "", {}, .Invalid_Value}
+	after, after_error := syntax.next_sibling(input.tree, name)
+	marker_node, marker_node_error := syntax.node(input.tree, marker)
+	name_node, name_node_error := syntax.node(input.tree, name)
+	view, view_error := source.view(input.snapshot)
+	if after_error != .None || marker_node_error != .None || name_node_error != .None || view_error != .None ||
+	   marker_node.kind != .Operator || name_node.kind != .Name ||
+	   u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 ||
+	   name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
+	   name_node.span.end > u64(len(view.text)) {return "", {}, .Invalid_Value}
+	token, token_error := syntax.token(input.tree, marker_node.tokens.start)
+	if token_error != .None || token.kind != .Dollar || token.span != marker_node.span {return "", {}, .Invalid_Value}
+	if after != 0 {return "", {}, .Uncovered_Construct}
+	text := view.text[int(name_node.span.start):int(name_node.span.end)]
+	if text == "" || text == "_" {return "", {}, .Uncovered_Construct}
+	return text, name_node.span, .None
+}
+
+@(private="package", require_results)
+retained_generic_syntax_binding :: proc(input: Retained_Check_Input, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, binding: Retained_Polymorphic_Syntax_Binding) -> (bool, Error) {
+	for previous in bindings[:count^] {
+		if previous.name != binding.name {continue}
+		if previous.kind != binding.kind {return false, .Uncovered_Construct}
+		if binding.kind == .Count {return previous.count == binding.count, .None}
+		data := (^Retained_Checker_Data)(input.checker)
+		return types_equal(data.artifact, previous.type, binding.type)
+	}
+	if count^ == len(bindings) {return false, .Too_Small}
+	bindings[count^] = binding
+	count^ += 1
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int) -> (bool, Error) {
+	if depth >= 64 {return false, .Uncovered_Construct}
+	node, error := syntax.node(input.tree, id)
+	if error != .None {return false, .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	#partial switch node.kind {
+	case .Parenthesized_Expression, .Type_Region:
+		child, child_error := syntax.first_child(input.tree, id)
+		if child_error != .None || child == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, child)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		return retained_generic_syntax_match(input, child, argument, bindings, count, report, depth + 1)
+	case .Polymorphic_Type:
+		name, span, name_error := retained_generic_syntax_name(input, id)
+		if name_error != .None {return false, name_error}
+		actual, actual_error := retained_default_type(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, actual, &path, 0) {return false, .Uncovered_Construct}
+		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Type, actual, 0})
+	case .Array_Type:
+		parameters, parameters_error := syntax.first_child(input.tree, id)
+		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		element, element_error := syntax.next_sibling(input.tree, parameters)
+		if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   element_error != .None || element == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, element)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		dimension, dimension_error := syntax.first_child(input.tree, parameters)
+		if dimension_error != .None || dimension == 0 {return false, .Invalid_Value}
+		after_dimension, after_dimension_error := syntax.next_sibling(input.tree, dimension)
+		if after_dimension_error != .None || after_dimension != 0 {return false, .Invalid_Value}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
+		actual, actual_error := type_identity(data.artifact, argument)
+		if actual_error != .None {return false, actual_error}
+		info := artifact.types[int(actual) - 1]
+		if info.kind != .Array {return false, .Uncovered_Construct}
+		inner_dimension, dimension_node, shape_error := retained_builtin_unparen(input.tree, dimension)
+		if shape_error != .None {return false, shape_error}
+		if dimension_node.kind != .Polymorphic_Type {return false, .Uncovered_Construct}
+		name, span, name_error := retained_generic_syntax_name(input, inner_dimension)
+		if name_error != .None {return false, name_error}
+		matched, binding_error := retained_generic_syntax_binding(input, bindings, count, {name, span, .Count, 0, info.count})
+		if binding_error != .None || !matched {return matched, binding_error}
+		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
+	}
+	return false, .Uncovered_Construct
+}
+
+@(require_results)
+retained_deduce_polymorphic_syntax :: proc(input: Retained_Check_Input, pattern: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error) {
+	if binding_count == nil || binding_count^ < 0 || binding_count^ > len(bindings) {return false, .Invalid_Value}
+	pattern_input := input
+	pattern_input.node = pattern
+	if _, error := retained_check_node(pattern_input, report); error != .None {return false, error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if argument == 0 || u64(argument) > u64(len(artifact.types)) {return false, .Invalid_Type}
+	for binding, index in bindings[:binding_count^] {
+		if binding.name == "" || binding.kind != .Type && binding.kind != .Count {return false, .Invalid_Value}
+		for earlier in bindings[:index] {
+			if earlier.name == binding.name {return false, .Invalid_Value}
+		}
+		if binding.kind == .Count {
+			if binding.type != 0 || !retained_array_count_proven(binding.count) {return false, .Invalid_Value}
+		} else {
+			path: [65]Type_ID
+			if binding.count != 0 || !retained_type_proven(artifact, binding.type, &path, 0) {return false, .Invalid_Type}
+		}
+	}
+	work := make([]Retained_Polymorphic_Syntax_Binding, len(bindings), input.scratch)
+	if len(bindings) > 0 && work == nil {return false, .Allocation_Failed}
+	defer delete(work, input.scratch)
+	copy(work, bindings[:binding_count^])
+	next := binding_count^
+	matched, error := retained_generic_syntax_match(input, pattern, argument, work, &next, report, 0)
+	if error == .None && matched {
+		copy(bindings, work[:next])
+		binding_count^ = next
+	}
+	return matched, error
+}

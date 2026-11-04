@@ -1483,6 +1483,11 @@ point spans, matching the reference's token-position diagnostics.
 
 ## Generics
 
+ Array length variables are inferred from the source parameter syntax against
+ the concrete argument type rather than encoded as nominal type-table counts.
+ Both the count and element binding commit atomically
+ (`m3generics_syntax_array_count` and its wrapped form).
+
 Fully proven duplicate polymorphic parameter declarations can be diagnosed
 before instantiation, with the original name location retained
 (`m3generics_header_duplicate_type` and `m3generics_header_duplicate_value`,

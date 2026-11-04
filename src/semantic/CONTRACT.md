@@ -4994,6 +4994,28 @@ obligations, and pairwise parameter distinctions are proven. Unsupported or
 duplicate members and incomplete signature obligations remain uncovered;
 failed construction does not publish a partial group.
 
+`Retained_Polymorphic_Syntax_Kind` distinguishes type and unsigned count
+bindings. `Retained_Polymorphic_Syntax_Binding` is a caller-owned value: its
+name and span borrow the live pattern snapshot, its type is an artifact-owned
+handle, and its count is in 0..32767. Type bindings have a zero count; count
+bindings have a zero type. Names supplied in an existing prefix must be unique.
+
+`retained_deduce_polymorphic_syntax(input: Retained_Check_Input, pattern:
+syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding,
+binding_count: ^int, report: ^Uncovered_Report) -> (bool, Error)` unifies an
+authenticated pattern from the input tree with one artifact-owned argument
+type. The caller must authenticate declaration scope and header, and separately
+check type obligations, argument conversion and diagnostics. The present
+covered patterns are type variables and arrays with a polymorphic count;
+parentheses are transparent. New bindings append in source order. On mismatch
+or error neither the caller's binding prefix nor count changes; insufficient
+capacity returns `Too_Small`. It borrows inputs for the call and scratch for
+staging, and may append default types to the writable artifact. A speculative
+caller must use an isolated artifact fork and discard its handles. The caller
+must keep snapshots and the artifact alive while using returned bindings.
+Unsupported pattern semantics return `Uncovered_Construct`, not a guessed
+match or diagnostic. No I/O occurs; cancellation is between calls.
+
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type

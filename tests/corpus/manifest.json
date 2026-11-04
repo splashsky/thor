@@ -2056,6 +2056,22 @@
       "flags": []
     },
     {
+      "id": "m3generics_syntax_array_count",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_count",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_syntax_array_count_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_syntax_array_count_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
       "id": "m3generics_group_cross_family",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_cross_family",
