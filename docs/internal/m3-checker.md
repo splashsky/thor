@@ -2084,3 +2084,7 @@ only the five examples or particular source shapes would not be a general
 rule. This requires reference-compatible parsing and recovery, or an
 independently justified completeness proof, before these findings can
 authorize retained results.
+For example, `label_name_group` reaches the reference checker, which reports
+an invalid label name and an undeclared name; the production parser instead
+reports two syntax errors at different offsets. `unroll_foreign_procedure`
+exits 0 in the reference but exits 1 with production syntax errors.
