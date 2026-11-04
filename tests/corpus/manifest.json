@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_canonical",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_canonical",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "17938259813835572428\n14523576177115490335\n826980088580348337\n6239123549150905343\n1268139871176936835\n1221724553870386585\n10065861285051620499\n8361410662692934698\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_canonical_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_canonical_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "17938259813835572428\n14523576177115490335\n826980088580348337\n6239123549150905343\n1268139871176936835\n1221724553870386585\n10065861285051620499\n8361410662692934698\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_type_matrix_proof",
       "category": "type_acceptance",
       "path": "cases/m3_type_matrix_proof",

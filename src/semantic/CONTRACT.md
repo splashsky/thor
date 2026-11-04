@@ -1069,6 +1069,20 @@ artifact only for the call, allocates nothing, does not mutate it, and requires
 that its type and scope data remain unchanged during the call. It is
 deterministic and cancellation is between calls.
 
+`retained_typeid_bind_name(artifact, type, canonical_name)` attaches a copied
+canonical entity name to one nominal type; the caller must supply the exact
+reference-canonical package, lexical, file and specialization provenance for the
+selected build. Repeating the same binding is harmless; a conflicting binding
+fails. `retained_typeid_value(artifact, type, webkit, scratch)` computes the
+selected reference's numeric typeid from complete retained type data and an
+explicit WebKit switch workaround flag. It borrows the artifact for the call,
+allocates canonicalization scratch from the supplied allocator, and retains no
+scratch or cache. It fails closed for missing name provenance or unrepresented
+canonical type facts; it does not prove runtime initialization or authorize
+reflection lowering. Both operations are package-private and deterministic;
+cancellation is between calls. Name bindings allocate in the artifact pool and
+therefore invalidate previously borrowed pool views.
+
 The package-private `retained_proc_set_target_features(artifact, procedure,
 required, enabled)` records the exact decoded comma-separated attribute text
 for one direct retained procedure type owned exclusively by its declaration;

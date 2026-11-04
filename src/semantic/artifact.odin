@@ -66,6 +66,8 @@ Type_Info :: struct {
 	// Pooled `$` name for Poly variables; zero for every other kind.
 	poly_off: u32,
 	poly_len: u32,
+	typeid_name_off: u32,
+	typeid_name_len: u32,
 	basic: Retained_Basic,
 	retained_struct: bool,
 	retained_struct_packed: bool,
