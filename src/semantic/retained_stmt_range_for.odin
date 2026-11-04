@@ -82,7 +82,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if reverse_error != .None {return reverse_error}
 	unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
 	if unparen_error != .None {return unparen_error}
-	element := Type_ID(0)
+	element, index := Type_ID(0), Type_ID(0)
 	if expression_node.kind == .Range_Expression {
 		nested.node = unwrapped
 		checked, range_error := retained_check_range(nested, report, true, false)
@@ -125,7 +125,14 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			return retained_uncovered_node(input, report)
 		}
 		if operand.mode == .Type {return retained_uncovered_node(nested, report)}
-		if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
+		if info.kind == .Map {
+			path: [65]Type_ID
+			if operand.mode == .Constant || info.elem_a == 0 || info.elem_b == 0 ||
+			   !retained_type_proven((^Artifact_Data)(data.artifact), operand.type, &path, 0) {
+				return retained_uncovered_node(nested, report)
+			}
+			element, index = info.elem_a, info.elem_b
+		} else if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 			if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
 			element = info.elem_a
 		} else {
@@ -139,8 +146,11 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			if basic_error != .None {return basic_error}
 		}
 	}
-	index, index_error := retained_typed_basic(data.artifact, .Int)
-	if index_error != .None {return index_error}
+	if index == 0 {
+		index_error: Error
+		index, index_error = retained_typed_basic(data.artifact, .Int)
+		if index_error != .None {return index_error}
+	}
 	types := [2]Type_ID{element, index}
 	for i in 0..<count {
 		if names[i] == "_" {continue}

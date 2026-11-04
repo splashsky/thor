@@ -5270,7 +5270,9 @@ the element type and an `int` index; `string` and `string16` iteration binds a
 `rune` and an `int` index. String constants are accepted as well as runtime
 values. Checked interval operands bind a value of the unified endpoint type
 and an `int` index; invalid or unproved intervals fail closed after any
-reference finding. Iterator bindings are read-only and the body retains the existing
+reference finding. A proven map operand instead binds its key type first and
+its value type second, including when only the key is named. Iterator bindings
+are read-only and the body retains the existing
 unverified-local-usage restriction.
 
 Nested body evidence composes the inner capture-boundary scope with the live
