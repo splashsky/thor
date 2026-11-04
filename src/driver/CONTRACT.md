@@ -83,6 +83,13 @@ source and literal readers and installs universe bindings before creating
 package scopes. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
+The retained graph census separately counts syntax-only nodes by package,
+kind and possible owner, and records actual collection, signature, body,
+conditional and resolution attempts where reached. Its plain-package binding
+enumeration is a one-time observation over the selected graph and this probe's
+fresh artifact, not a scope-completeness capability: it excludes non-plain
+file items and does not prove unique names, universe bindings or lexical
+scopes. Graph, snapshot, artifact or binding mutations invalidate it.
 Graph consumers that resolve declarations supply retained trees, snapshots,
 file scopes and literal-reader contexts for each declaring file through the
 semantic check input; these remain live through nested resolution.

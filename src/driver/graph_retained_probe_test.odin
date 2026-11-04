@@ -42,6 +42,9 @@ Retained_Graph_File :: struct {
 @(private="package")
 Retained_Graph_Package_Coverage :: struct {
 	walk_rank, files, declarations: int,
+	plain_bindings_proven: bool,
+	syntax_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	syntax_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	collection_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	signature_kinds: [int(syntax.Kind.Invalid) + 1]u64,
@@ -51,9 +54,116 @@ Retained_Graph_Package_Coverage :: struct {
 	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
 	signatures_attempted, signatures_prepared: u64,
 	bodies_attempted, bodies_checked, bodies_deferred: u64,
+	whens_attempted, whens_checked, resolution_attempted, resolution_checked: u64,
+	resolution_attempted_kinds, resolution_checked_kinds: [int(semantic.Symbol_Kind.Label) + 1]u64,
 	directives_attempted, directives_checked: u64,
 	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
+}
+
+@(private="package", require_results)
+graph_retained_plain_bindings :: proc(graph: ^Package_Graph, package_index: int, retained: []Retained_Graph_File, artifact: semantic.Artifact, packages, files: []semantic.Scope_ID) -> (bool, semantic.Error) {
+	if graph == nil || package_index < 0 || package_index >= graph.package_count ||
+	   graph.package_count > len(graph.packages) || graph.file_count > len(graph.files) ||
+	   len(packages) != graph.package_count || len(files) != graph.file_count ||
+	   len(retained) != graph.file_count {
+		return false, .Invalid_Value
+	}
+	if graph.tool_failure || graph.finding_count != 0 || graph.packages[package_index].status != .Loaded {
+		return false, .None
+	}
+	selected := 0
+	for file, index in graph.files[:graph.file_count] {
+		if file.package_index != package_index || file.unit.excluded {continue}
+		selected += 1
+		owner := retained[index]
+		if !file.unit.complete || file.unit.has_errors || file.unit.front_parsed == nil ||
+		   owner.tree == nil || files[index] == 0 || owner.count < 0 || owner.count > len(owner.declarations) {
+			return false, .None
+		}
+		parent, parent_error := semantic.scope_parent(artifact, files[index])
+		if parent_error != .None {return false, parent_error}
+		if parent != packages[package_index] {return false, .None}
+		view, view_error := source.view(file.unit.snapshot)
+		root, root_error := syntax.node(owner.tree, 1)
+		if view_error != .None || root_error != .None || root.kind != .File ||
+		   root.span.file != view.file || root.span.start != 0 || root.span.end != u64(len(view.text)) {
+			return false, .Invalid_Value
+		}
+		expected := 0
+		item, item_error := syntax.first_child(owner.tree, 1)
+		if item_error != .None {return false, .Invalid_Value}
+		for item != 0 {
+			node, node_error := syntax.node(owner.tree, item)
+			if node_error != .None {return false, .Invalid_Value}
+			#partial switch node.kind {
+			case .Package_Clause, .Empty_Statement:
+			case .Value_Declaration:
+				ordinal := 0
+				part, part_error := syntax.first_child(owner.tree, item)
+				if part_error != .None {return false, .Invalid_Value}
+				for part != 0 {
+					name, name_error := syntax.node(owner.tree, part)
+					if name_error != .None {return false, .Invalid_Value}
+					#partial switch name.kind {
+					case .Name:
+						if expected >= owner.count || name.span.file != view.file ||
+						   name.span.end < name.span.start || name.span.end > u64(len(view.text)) {
+							return false, .None
+						}
+						text := view.text[int(name.span.start):int(name.span.end)]
+						if text == "_" || text == "" {return false, .None}
+						declaration := owner.declarations[expected]
+						if declaration.file != view.file || declaration.declaration != item ||
+						   declaration.value_index != ordinal {return false, .None}
+						symbol_name, symbol_name_error := semantic.symbol_name(artifact, declaration.symbol)
+						symbol_scope, symbol_scope_error := semantic.symbol_scope(artifact, declaration.symbol)
+						symbol_span, symbol_span_error := semantic.symbol_span(artifact, declaration.symbol)
+						if symbol_name_error != .None {return false, symbol_name_error}
+						if symbol_scope_error != .None {return false, symbol_scope_error}
+						if symbol_span_error != .None {return false, symbol_span_error}
+						if symbol_name != text || symbol_scope != packages[package_index] || symbol_span != name.span {
+							return false, .None
+						}
+						expected += 1
+						ordinal += 1
+					case .Type_Region, .Value_Region:
+					case:
+						return false, .None
+					}
+					part, part_error = syntax.next_sibling(owner.tree, part)
+					if part_error != .None {return false, .Invalid_Value}
+				}
+			case:
+				return false, .None
+			}
+			item, item_error = syntax.next_sibling(owner.tree, item)
+			if item_error != .None {return false, .Invalid_Value}
+		}
+		if expected != owner.count {return false, .None}
+	}
+	return selected != 0, .None
+}
+
+@(private="package", require_results)
+graph_retained_syntax_owner :: proc(kind: syntax.Kind) -> string {
+	#partial switch kind {
+	case .Procedure_Expression: return "declaration_or_expression"
+	case .Call_Expression: return "expression_or_builtin"
+	case .When_Statement, .Expression_Statement: return "declaration_or_statement"
+	case .Import_Declaration, .Value_Declaration, .Attributed_Declaration,
+	     .Foreign_Import_Declaration, .Foreign_Block_Declaration, .Foreign_Value_Declaration:
+		return "declaration"
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Dynamic_Array_Type,
+	     .Fixed_Dynamic_Array_Type, .Map_Type, .Distinct_Type, .Struct_Type, .Union_Type,
+	     .Enum_Type, .Procedure_Type, .Variadic_Type, .Matrix_Type, .Bit_Set_Type,
+	     .Bit_Field_Type, .Polymorphic_Type, .Typeid_Specialization, .Type_Directive,
+	     .Helper_Type:
+		return "type"
+	}
+	if semantic.retained_is_expression(kind) {return "expression"}
+	if semantic.retained_is_statement(kind) {return "statement"}
+	return "syntax_structure"
 }
 
 @(private="package", require_results)
@@ -128,18 +238,24 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	}
 	if coverage != nil && len(coverage) != graph.package_count {return {}, .Invalid_Value}
 	for stats in coverage {
-		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
+		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.plain_bindings_proven || stats.attributed_imports != 0 ||
 		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
 		   stats.signatures_attempted != 0 || stats.signatures_prepared != 0 ||
 		   stats.bodies_attempted != 0 || stats.bodies_checked != 0 || stats.bodies_deferred != 0 ||
+		   stats.whens_attempted != 0 || stats.whens_checked != 0 ||
+		   stats.resolution_attempted != 0 || stats.resolution_checked != 0 ||
 		   stats.directives_attempted != 0 || stats.directives_checked != 0 ||
 		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
 		for count, i in stats.collection_kinds {
 			if count != 0 || stats.collection_first[i].file != 0 ||
+			   stats.syntax_kinds[i] != 0 || stats.syntax_first[i].file != 0 ||
 			   stats.signature_kinds[i] != 0 || stats.signature_first[i].file != 0 ||
 			   stats.body_kinds[i] != 0 || stats.body_first[i].file != 0 {return {}, .Invalid_Value}
+		}
+		for count, i in stats.resolution_attempted_kinds {
+			if count != 0 || stats.resolution_checked_kinds[i] != 0 {return {}, .Invalid_Value}
 		}
 	}
 	defer if error == .Uncovered_Construct {
@@ -240,6 +356,14 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			context_count += 1
 			if coverage != nil {coverage[package_index].files += 1}
 			for node in nodes {
+				if coverage != nil {
+					entry := &coverage[package_index]
+					index := int(node.kind)
+					if index < 0 || index >= len(entry.syntax_kinds) {return result, .Invalid_Value}
+					if entry.syntax_kinds[index] == max(u64) {return result, .Too_Large}
+					if entry.syntax_kinds[index] == 0 {entry.syntax_first[index] = node.span}
+					entry.syntax_kinds[index] += 1
+				}
 				if coverage != nil && node.kind == .Block_Statement && node.parent != 0 && int(node.parent) <= len(nodes) {
 					region := nodes[int(node.parent) - 1]
 					if region.kind == .Region && region.parent != 0 && int(region.parent) <= len(nodes) &&
@@ -411,6 +535,13 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		}
 	}
 	result.pending_collection_complete = true
+	if coverage != nil {
+		for _, package_index in graph.packages[:graph.package_count] {
+			proven, proof_error := graph_retained_plain_bindings(graph, package_index, retained, artifact, packages, files)
+			if proof_error != .None {return result, proof_error}
+			coverage[package_index].plain_bindings_proven = proven
+		}
+	}
 	if coverage != nil && (unsupported_import.file != 0 || result.first.file != 0 && !only_file_directives) {
 		has_nested_import := false
 		for stats in coverage {
@@ -498,6 +629,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if node.kind == .When_Statement {
 				result.stage = .When
 				input.node = item
+				if coverage != nil {
+					entry := &coverage[file.package_index]
+					if entry.whens_attempted == max(u64) {return result, .Too_Large}
+					entry.whens_attempted += 1
+				}
 				count, when_error := semantic.retained_collect_when(input, owner.declarations[owner.count:], report)
 				owner.count += count
 				result.declarations += count
@@ -506,6 +642,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				if diagnostics.message_count != 0 {
 					result.first, result.first_kind = diagnostics.messages[0].primary, node.kind
 					return result, .Uncovered_Construct
+				}
+				if coverage != nil {
+					entry := &coverage[file.package_index]
+					if entry.whens_checked == max(u64) {return result, .Too_Large}
+					entry.whens_checked += 1
 				}
 				first, duplicate, name_error = graph_retained_names(artifact, name_messages, name_labels, name_text)
 				if name_error != .None {return result, name_error}
@@ -555,11 +696,25 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				result.first, result.first_kind = node.span, node.kind
 				return result, .Uncovered_Construct
 			}
+			if coverage != nil {
+				entry := &coverage[file.package_index]
+				if entry.resolution_attempted == max(u64) ||
+				   entry.resolution_attempted_kinds[int(kind)] == max(u64) {return result, .Too_Large}
+				entry.resolution_attempted += 1
+				entry.resolution_attempted_kinds[int(kind)] += 1
+			}
 			_, resolve_error := semantic.retained_resolve_declaration(input, declaration.symbol, report)
 			if resolve_error != .None {result.first, result.first_kind = node.span, node.kind; return result, resolve_error}
 			if diagnostics.message_count != 0 {
 				result.first, result.first_kind = diagnostics.messages[0].primary, node.kind
 				return result, .Uncovered_Construct
+			}
+			if coverage != nil {
+				entry := &coverage[file.package_index]
+				if entry.resolution_checked == max(u64) ||
+				   entry.resolution_checked_kinds[int(kind)] == max(u64) {return result, .Too_Large}
+				entry.resolution_checked += 1
+				entry.resolution_checked_kinds[int(kind)] += 1
 			}
 			result.resolved += 1
 		}
@@ -656,7 +811,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
-	   path != "/retained-signatures" && path != "/retained-bodies" {
+	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
+	   path != "/retained-conditional-shadow" && path != "/retained-using" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -718,6 +874,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nempty :: proc() {}\nreturned :: proc() { return }\ndeferred :: proc() { unknown() }\nlocal :: proc() { x := 1; _ = x }\nnested :: proc() { { unknown() } }\n"
 	case "/retained-bodies/b.odin":
 		text = "package p\n"
+	case "/retained-shadow/a.odin":
+		text = "package p\ntyped :: proc(x: int) {}\n"
+	case "/retained-shadow/b.odin":
+		text = "package p\nint :: 1\n"
+	case "/retained-conditional-shadow/a.odin":
+		text = "package p\ntyped :: proc(x: int) {}\n"
+	case "/retained-conditional-shadow/b.odin":
+		text = "package p\nwhen true { int :: 1 }\n"
+	case "/retained-using/a.odin":
+		text = "package p\ntyped :: proc(x: int) {}\n"
+	case "/retained-using/b.odin":
+		text = "package p\nusing item: int\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -762,9 +930,76 @@ graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
 }
 
 @(test)
+graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-shadow", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && graph.finding_count == 0) {return}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
+	if !testing.expect_value(t, universe_error, semantic.Error.None) {return}
+	packages := make([]semantic.Scope_ID, graph.package_count, context.allocator)
+	files := make([]semantic.Scope_ID, graph.file_count, context.allocator)
+	retained := make([]Retained_Graph_File, graph.file_count, context.allocator)
+	defer {
+		for &file in retained {
+			if file.tree != nil {syntax.destroy_tree(&file.tree)}
+			if file.declarations != nil {delete(file.declarations)}
+		}
+		delete(retained)
+		delete(files)
+		delete(packages)
+	}
+	if !testing.expect(t, len(packages) == graph.package_count && len(files) == graph.file_count &&
+	                      len(retained) == graph.file_count) {return}
+	for &pkg in packages {
+		scope_error: semantic.Error
+		pkg, scope_error = semantic.artifact_scope(artifact, universe, .Package)
+		if !testing.expect_value(t, scope_error, semantic.Error.None) {return}
+	}
+	sibling := -1
+	for file, index in graph.files[:graph.file_count] {
+		if file.package_index != 0 || file.unit.excluded {continue}
+		unit := &graph.files[index].unit
+		scope_error: semantic.Error
+		files[index], scope_error = semantic.artifact_scope(artifact, packages[0], .File)
+		if !testing.expect_value(t, scope_error, semantic.Error.None) {return}
+		nodes := (^Parsed_Unit_Data)(unit.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(unit.snapshot, unit.front_input[:unit.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		retained[index].tree = tree
+		retained[index].declarations = make([]semantic.Collected_Declaration, len(nodes), context.allocator)
+		if !testing.expect_value(t, len(retained[index].declarations), len(nodes)) {return}
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(
+			artifact, packages[0], files[index], unit.snapshot, tree, retained[index].declarations,
+			{user_data = unit, decode = graph_decode_text_literal},
+		)
+		if !testing.expect_value(t, collect_error, semantic.Error.None) {return}
+		retained[index].count = collected.count
+		if collected.count != 0 {sibling = index}
+	}
+	if !testing.expect(t, sibling >= 0) {return}
+	proven, proof_error := graph_retained_plain_bindings(&graph, 0, retained, artifact, packages, files)
+	testing.expect(t, proof_error == .None && proven)
+	retained[sibling].count -= 1
+	proven, proof_error = graph_retained_plain_bindings(&graph, 0, retained, artifact, packages, files)
+	testing.expect(t, proof_error == .None && !proven)
+	retained[sibling].count += 1
+	graph.files[sibling].unit.complete = false
+	proven, proof_error = graph_retained_plain_bindings(&graph, 0, retained, artifact, packages, files)
+	testing.expect(t, proof_error == .None && !proven)
+}
+
+@(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -789,26 +1024,37 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		coverage := make([]Retained_Graph_Package_Coverage, graph.package_count, context.allocator)
 		if !testing.expect_value(t, len(coverage), graph.package_count) {graph_free(&graph); return}
 		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage)
-		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect(t, result.pending_collection_complete)
+		testing.expectf(t, error == .Uncovered_Construct, "graph %s returned %v", path, error)
+		testing.expectf(t, result.pending_collection_complete, "graph %s did not complete pending collection", path)
 		switch path {
 		case "/retained":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect_value(t, result.files, 3)
 			testing.expect_value(t, result.whens, 1)
+			testing.expect_value(t, coverage[0].whens_attempted, u64(1))
+			testing.expect_value(t, coverage[0].whens_checked, u64(1))
 			testing.expect_value(t, result.declarations, 3)
 			testing.expect_value(t, result.resolved, 3)
+			testing.expect_value(t, coverage[0].resolution_attempted, u64(3))
+			testing.expect_value(t, coverage[0].resolution_checked, u64(3))
+			testing.expect_value(t, coverage[0].resolution_attempted_kinds[int(semantic.Symbol_Kind.Constant)], u64(3))
+			testing.expect_value(t, coverage[0].resolution_checked_kinds[int(semantic.Symbol_Kind.Constant)], u64(3))
 			testing.expect_value(t, sink.message_count, 0)
 			testing.expect_value(t, report.node_total, u64(0))
 		case "/multi":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Names)
 			testing.expect(t, result.first.file != 0)
 		case "/retained-unknown":
+			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.When)
 			testing.expect_value(t, result.declarations, 1)
 			testing.expect_value(t, result.resolved, 0)
 			testing.expect_value(t, result.first_kind, syntax.Kind.When_Statement)
+			testing.expect_value(t, coverage[0].whens_attempted, u64(1))
+			testing.expect_value(t, coverage[0].whens_checked, u64(0))
 		case "/retained-intrinsic":
+			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, result.resolved, 1)
@@ -818,6 +1064,7 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.first.start, u64(24))
 			testing.expect_value(t, sink.message_count, 0)
 		case "/retained-enum":
+			testing.expect(t, coverage[0].plain_bindings_proven)
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
 			testing.expect_value(t, result.resolved, 2)
 			testing.expect_value(t, sink.message_count, 0)
@@ -827,6 +1074,8 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
 			testing.expect_value(t, coverage[0].files, 2)
 			testing.expect_value(t, coverage[0].blocked_bodies, u64(3))
+			testing.expect_value(t, coverage[0].syntax_kinds[int(syntax.Kind.Procedure_Expression)], u64(3))
+			testing.expect(t, coverage[0].syntax_first[int(syntax.Kind.Procedure_Expression)].file != 0)
 			testing.expect_value(t, coverage[0].source_procedures, u64(1))
 			testing.expect(t, coverage[0].first_source_procedure.file != 0)
 			testing.expect_value(t, coverage[0].signatures_attempted, u64(1))
@@ -886,16 +1135,29 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
 		case "/retained-signatures":
+			testing.expect(t, !coverage[0].plain_bindings_proven)
 			testing.expect_value(t, coverage[0].source_procedures, u64(3))
 			testing.expect_value(t, coverage[0].signatures_attempted, u64(3))
 			testing.expect_value(t, coverage[0].signatures_prepared, u64(1))
 			testing.expect_value(t, coverage[0].signature_kinds[int(syntax.Kind.Procedure_Type)], u64(1))
 		case "/retained-bodies":
+			testing.expect(t, coverage[0].plain_bindings_proven)
 			testing.expect_value(t, coverage[0].signatures_attempted, u64(5))
 			testing.expect_value(t, coverage[0].signatures_prepared, u64(5))
 			testing.expect_value(t, coverage[0].bodies_attempted, u64(2))
 			testing.expect_value(t, coverage[0].bodies_checked, u64(2))
 			testing.expect_value(t, coverage[0].bodies_deferred, u64(3))
+		case "/retained-shadow":
+			testing.expect(t, coverage[0].plain_bindings_proven)
+			testing.expect_value(t, coverage[0].signatures_attempted, u64(1))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(0))
+		case "/retained-conditional-shadow", "/retained-using":
+			testing.expect(t, !coverage[0].plain_bindings_proven)
+			testing.expect_value(t, coverage[0].signatures_attempted, u64(1))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(0))
+			if path == "/retained-using" {
+				testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Value_Declaration)], u64(1))
+			}
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)
@@ -987,7 +1249,29 @@ when #config(THOR_M3_COVERAGE, false) {
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
 		for stats, i in coverage {
 			path := graph.packages[i].path
-			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d", path, stats.walk_rank, stats.files, stats.declarations)
+			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d plain_bindings_proven=%v",
+				path, stats.walk_rank, stats.files, stats.declarations, stats.plain_bindings_proven)
+			for count, kind in stats.syntax_kinds {
+				if count == 0 {continue}
+				span := stats.syntax_first[kind]
+				index := int(span.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, span.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package syntax-only: %s kind=%v possible_owner=%s count=%d first=%s:%d:%d",
+					path, syntax.Kind(kind), graph_retained_syntax_owner(syntax.Kind(kind)), count, view.name, position.line, position.column)
+			}
+			if stats.whens_attempted != 0 || stats.resolution_attempted != 0 {
+				testing.expectf(t, false, "retained package declaration probes: %s when_attempted=%d when_checked=%d resolution_attempted=%d resolution_checked=%d",
+					path, stats.whens_attempted, stats.whens_checked, stats.resolution_attempted, stats.resolution_checked)
+			}
+			for count, kind in stats.resolution_attempted_kinds {
+				if count == 0 {continue}
+				testing.expectf(t, false, "retained package resolution: %s kind=%v owner=declaration_resolution attempted=%d checked=%d",
+					path, semantic.Symbol_Kind(kind), count, stats.resolution_checked_kinds[kind])
+			}
 			for count, kind in stats.collection_kinds {
 				if count != 0 {
 					owner := "declaration_collection"

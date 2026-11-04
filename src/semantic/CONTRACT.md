@@ -249,6 +249,9 @@ members before adding bindings; allocation failures can leave a collected prefix
 The block contributes one uncovered event, and each unsupported member
 contributes another at its own node. Unknown block visibility prevents all
 member bindings, while unknown member visibility suppresses only that member.
+An unsupported file-level `using` value declaration contributes one uncovered
+event without registering its names; its legality and any resulting bindings
+are not inferred by collection.
 
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope

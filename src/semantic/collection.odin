@@ -254,6 +254,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
 			value_region := syntax.Node_ID(0)
+			using_declaration := false
 			child, child_error := syntax.first_child(tree, declaration)
 			if child_error != .None {return result, .Invalid_Value}
 			for child != 0 {
@@ -269,11 +270,24 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					} else if marker.kind != .Assign {
 						return result, .Invalid_Value
 					}
+				} else if part.kind == .Operator && retain_attributes {
+					if u64(part.tokens.end) != u64(part.tokens.start) + 1 {return result, .Invalid_Value}
+					token, token_error := syntax.token(tree, part.tokens.start)
+					if token_error != .None || token.span != part.span || token.kind != .Kw_Using {
+						return result, .Invalid_Value
+					}
+					using_declaration = true
 				} else if part.kind != .Name && part.kind != .Type_Region {
 					return result, .Invalid_Value
 				}
 				child, child_error = syntax.next_sibling(tree, child)
 				if child_error != .None {return result, .Invalid_Value}
+			}
+			if using_declaration {
+				record_collection_uncovered(&result, item, node)
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return result, .Invalid_Value}
+				continue
 			}
 			child, child_error = syntax.first_child(tree, declaration)
 			if child_error != .None {return result, .Invalid_Value}

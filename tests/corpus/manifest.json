@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3decl_file_scope_using",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_file_scope_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'using' is not allowed at the file scope",
+      "diagnostic_position": {"offset": 59, "line": 3, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_target_features_default",
       "category": "type_acceptance",
       "path": "cases/m3builtin_target_features_default",

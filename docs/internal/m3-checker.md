@@ -275,6 +275,14 @@ not evidence of semantic traversal.
 Its per-package census reports uncovered events actually observed during pending
 declaration collection by syntax kind, first source location and
 declaration-collection ownership.
+It also inventories every retained syntax node by package and kind, with a
+possible owner and first location. These `syntax-only` counts include inactive
+branches and structural nodes; their owner labels are classifications, not
+proof that a particular handler was entered. Direct `when` collection and
+declaration-resolution calls have separate per-package attempted and checked
+counts. A checked `when` means branch collection returned without a finding;
+it does not assert that the containing package has complete scope or that
+later checking will succeed. Unreached stages have no attempts.
 It also counts collected, registered procedure symbols from direct file-level
 unconditional value declarations, excluding foreign declarations and
 declarations inside attribute wrappers. The opt-in census independently
@@ -328,6 +336,38 @@ An observed semantic or builtin uncovered kind with exactly one event can also
 be attributed to the package of its recorded span. Multiple events of the same
 kind remain global totals because the report retains only their first span.
 
+A scope-completeness proof must be tied to the exact selected graph, target,
+options, snapshots, artifact and scope hierarchy, and must cease to be usable
+after any relevant binding or graph mutation. It must account for every selected
+file, active conditional and foreign declaration, import and its visibility,
+`using` injection and other generated bindings, as well as duplicate-name
+validation. Universe lookup additionally requires the corresponding reference
+universe binding to have been installed; a complete package alone is not a
+complete universe. A procedure lookup additionally requires its parameter,
+result and nested lexical scopes, including shadowing, to be established.
+Unselected branches can only be excluded after their selection is justified,
+not by resolving a name against the current partial scope. The pending scan
+deliberately defers imports and conditional branches and the present universe
+is a subset, so it cannot produce that proof. There is currently no such
+capability or consumer: the scope-independent signature and body restrictions
+remain in force, and no census count authorizes compilation.
+
+The census does record a narrower, ephemeral proof of **source binding
+enumeration** for a plain package. Immediately after its own pending scan,
+with its freshly constructed artifact and no external mutator, it examines
+every selected file and accepts only package clauses, empty items and direct
+unattributed value declarations. It verifies every nonblank name against the
+collected symbol's spelling, span and package scope; missing/incomplete files,
+file tags, `when`, imports, foreign blocks, `using` and other items prevent the
+proof. The report's `plain_bindings_proven` is only a historical census
+observation, not a reusable capability. Even when true, it neither proves
+unique names nor handles universe or lexical scopes, so a sibling declaration
+may shadow a universe type and name-sensitive signatures stay blocked. Any
+change to the graph, selected files, snapshots, artifact or scope bindings
+invalidates the observation; a fresh stage-owned scan is required. The proof
+assumes the graph loader's selected file list is complete and the artifact has
+only the bindings created by this probe's construction and pending collection.
+
 On the Windows/amd64 selected graphs, using reference
 `dev-2026-10-nightly:84bc3fc` (SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
@@ -338,6 +378,21 @@ the complete pending-collection census produced:
 | `base:runtime` | 2 | 31 | 703 | Collection | 18 |
 | `core:fmt` | 27 | 203 | 13174 | Imports | 130 |
 | `examples/demo` | 30 | 219 | 13900 | Imports | 137 |
+
+No package in any of these graphs met the restricted plain-binding proof.
+The syntax-only inventory, which is not an attempted or checked count, grouped
+by possible owner is:
+
+| Possible owner | runtime | fmt | demo |
+|---|---:|---:|---:|
+| syntax structure | 43190 | 301287 | 342741 |
+| declaration | 1214 | 15825 | 16619 |
+| declaration or expression | 549 | 4423 | 4935 |
+| declaration or statement | 1126 | 3199 | 4907 |
+| expression | 23324 | 160612 | 186496 |
+| expression or builtin | 3480 | 14894 | 18035 |
+| statement | 5479 | 32434 | 38872 |
+| type | 1878 | 11100 | 12384 |
 
 These are partial probes: none reached `when` selection, declaration resolution,
 directive checking or body checking. Where no nested import is present, the
@@ -367,7 +422,8 @@ are 0/0/0 for runtime, 0/0/2 for fmt, and 0/0/40 for demo. The deferred bodies
 are in `core:os` for fmt, and `core:os`, `core:thread`, and the demo package
 for demo.
 Per-package counts, first locations and raw output are retained under the local
-`build\m3-decl-target-enum-census-*` artifacts.
+`build\m3-decl-binding-census-*` artifacts; the JSON summary includes each
+package's construct kinds and possible owners.
 Checking signatures that use names requires a stage-owned completeness or
 exclusion proof for conditional, foreign, import, using, generated, universe,
 and lexical bindings, with explicit invalidation. Existing lookups only prove
