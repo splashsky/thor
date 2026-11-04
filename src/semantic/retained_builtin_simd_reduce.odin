@@ -24,7 +24,9 @@ retained_builtin_simd_reduce :: proc(input: Retained_Check_Input, id: Builtin_ID
 	class, class_error := retained_value_class(data.artifact, vector.elem_a)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) {
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_And) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Xor) {
 		if class != .Bool && class != .Integer {return {}, retained_uncovered_builtin(input, id, report)}
 	} else if class != .Integer && class != .Float {
 		return {}, retained_uncovered_builtin(input, id, report)

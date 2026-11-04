@@ -2520,7 +2520,8 @@ and unsigned elements of the same target byte width. Constructed mask types
 belong to the semantic artifact. Scalar broadcasts, named vector wrappers,
 mismatches, unsupported element widths and unrepresented diagnostics fail
 closed.
-The retained `simd_reduce_or` intrinsic returns the original element type,
+The retained `simd_reduce_and`, `simd_reduce_or`, and `simd_reduce_xor`
+intrinsics return the original element type,
 including distinct identity, for represented SIMD boolean and integer values.
 Named vector wrappers, other element types, argument forms and unrepresented
 diagnostics fail closed.

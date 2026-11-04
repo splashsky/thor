@@ -143,6 +143,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Bit_And,
 	Intrinsic_SIMD_Bit_Or,
 	Intrinsic_SIMD_Bit_And_Not,
+	Intrinsic_SIMD_Reduce_And,
+	Intrinsic_SIMD_Reduce_Xor,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
