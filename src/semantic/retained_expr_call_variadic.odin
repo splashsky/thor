@@ -2,6 +2,23 @@ package semantic
 
 import "../syntax"
 import "../source"
+import "../diagnostic"
+
+@(private="package")
+retained_variadic_named_conflict :: proc(input: Retained_Check_Input, name: string, span: source.Span) -> Error {
+	prefix := "Variadic parameters already handled with a named argument '"
+	suffix := "' in procedure call"
+	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], suffix)
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = span, message = string(message[:at]),
+	})
+}
 
 @(private="package")
 retained_variadic_call :: proc(
@@ -33,6 +50,7 @@ retained_variadic_call :: proc(
 	if slice.kind != .Slice || slice.elem_a == 0 {return retained_expr_uncovered(input, report)}
 	at = 0
 	variadic_used := false
+	variadic_conflict := false
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
@@ -57,10 +75,15 @@ retained_variadic_call :: proc(
 					}
 				}
 			}
-			if slot == last && variadic_used {return retained_expr_uncovered(input, report)}
+			if slot == last && variadic_used {variadic_conflict = true}
 			value_id = named_value
 		} else if spread {
-			if at != last || variadic_used || next != 0 {return retained_expr_uncovered(input, report)}
+			if at != last || variadic_used {return retained_expr_uncovered(input, report)}
+			if next != 0 {
+				next_node, next_node_error := syntax.node(input.tree, next)
+				if next_node_error != .None {return {}, .Invalid_Value}
+				if next_node.kind != .Named_Argument {return retained_expr_uncovered(input, report)}
+			}
 			value, spread_error := retained_spread_call_argument(input, current)
 			if spread_error != .None {return {}, spread_error}
 			value_id = value
@@ -124,7 +147,9 @@ retained_variadic_call :: proc(
 			equal, equal_error := types_equal(checker.artifact, value.type, expected)
 			if equal_error != .None {return {}, equal_error}
 			if !equal {return retained_expr_uncovered(input, report)}
-			if named || spread {
+			if spread {
+				variadic_used = true
+			} else if named {
 				parameters[slot].bound = true
 			} else if slot == last {
 				variadic_used = true
@@ -143,8 +168,9 @@ retained_variadic_call :: proc(
 			missing_count += 1
 		}
 	}
-	if missing_count > 0 || len(binding_errors) > 0 {
-		if input.diagnostics == nil || len(binding_errors) > 0 && missing_count > 1 {
+	if missing_count > 0 || len(binding_errors) > 0 || variadic_conflict {
+		if input.diagnostics == nil || len(binding_errors) > 0 && missing_count > 1 ||
+		   variadic_conflict && missing_count > 0 {
 			return retained_expr_uncovered(input, report)
 		}
 		sink := input.diagnostics
@@ -155,6 +181,12 @@ retained_variadic_call :: proc(
 			sink.message_count, sink.label_count = message_count, label_count
 			sink.note_count, sink.text_count = note_count, text_count
 		}
+		if variadic_conflict {
+			name := member_name(artifact, artifact.symbols[int(parameters[last].symbol) - 1])
+			if conflict_error := retained_variadic_named_conflict(input, name, node.span); conflict_error != .None {
+				return {}, conflict_error
+			}
+		}
 		if missing != 0 {
 			_, missing_error := retained_call_missing(input, report, params, results, missing, node)
 			if missing_error != .None {return {}, missing_error}
@@ -164,7 +196,7 @@ retained_variadic_call :: proc(
 				return {}, binding_error
 			}
 		}
-		if missing != 0 {
+		if missing != 0 || variadic_conflict {
 			committed = true
 			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 		}
