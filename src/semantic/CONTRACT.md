@@ -1463,6 +1463,8 @@ instead, and also recovers an unproven signature when following parameters
 have checked defaults.
 An explicit variadic default is diagnosed at the element type before the
 default itself is checked. Checked recovery signatures remain unproven.
+Blank named results are diagnosed before resolving their type; recovered
+signatures are unproven, while blank input parameter names remain valid.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly
@@ -1473,7 +1475,8 @@ The resolver obtains it from `runtime_scope` and fails closed if unavailable.
 Typed assignment and comparability fail closed if a signature's result scope
 no longer matches its retained result type or violates its diverging or
 optional-result count invariant, or if its variadic metadata no longer denotes
-a final slice parameter and a valid C-vararg convention.
+a slice parameter followed only by defaulted parameters, or a C-vararg is not
+final or uses an invalid convention.
 It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
 must validate target-specific conventions against the selected target first.
@@ -1583,9 +1586,8 @@ the parameter type. It records the typed constant, nil marker, or a zero-valued
 runtime marker and original spelling in the artifact, and a separate checker-owned
 proof tied to the exact symbol, type and default kind.
 The proof contains only artifact-scoped handles and lasts as long as the checker;
-neither the borrowed tree nor snapshot is retained. Other default values remain
-uncovered. Non-final variadics, polymorphic parameters and other procedure flags remain
-uncovered. `procedure_variadic`
+neither the borrowed tree nor snapshot is retained. Other default values,
+polymorphic parameters and other procedure flags remain uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
 Call consumers must distinguish variadic and C-vararg signatures from fixed

@@ -337,6 +337,40 @@ retained_type_resolves_named_multiple_results :: proc(t: ^testing.T) {
 	length, name_error := tuple_element_name(artifact, result, 1, name[:])
 	testing.expect_value(t, name_error, Error.None)
 	testing.expect_value(t, string(name[:length]), "second")
+
+	blank_text := "proc() -> (_    :u8, _     :u32)"
+	blank_snapshot, blank_source_error := source.create_snapshot(1, "blank.odin", blank_text, context.allocator)
+	if !testing.expect_value(t, blank_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&blank_snapshot)
+	blank_tokens := tokens
+	blank_tokens[5].span.end = 12
+	blank_tokens[9].span.end = 22
+	blank_nodes := nodes
+	blank_nodes[7].span.end = 12
+	blank_nodes[8].span.end = 12
+	blank_nodes[12].span.end = 22
+	blank_nodes[13].span.end = 22
+	blank_tree, blank_tree_error := syntax.create_tree(blank_snapshot, blank_tokens[:], blank_nodes[:], context.allocator)
+	if !testing.expect_value(t, blank_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&blank_tree)
+	input.snapshot = blank_snapshot
+	input.tree = blank_tree
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	recovered, blank_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, blank_error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), recovered, &path, 0))
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 11, 12})
+		testing.expect_value(t, messages[1].primary, source.Span{1, 21, 22})
+		testing.expect_value(t, messages[0].message, "Result value cannot be a blank identifer `_`")
+		testing.expect_value(t, messages[1].message, messages[0].message)
+	}
 }
 
 @(test)

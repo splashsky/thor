@@ -683,6 +683,15 @@
       "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
     },
     {
+      "id": "m3_proc_blank_results",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_blank_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Result value cannot be a blank identifer `_`"
+    },
+    {
       "id": "m3_proc_variadic_default",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_variadic_default",

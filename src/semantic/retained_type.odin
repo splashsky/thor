@@ -331,6 +331,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if next != 0 {
 					part, type_error := retained_proc_part_type(input, next, frame.in_results, report)
 					if type_error != .None {return 0, type_error}
+					if frame.in_results {
+						before_names := 0
+						if input.diagnostics != nil {before_names = input.diagnostics.message_count}
+						name_error := retained_proc_result_name_diagnostics(input, next, report)
+						if name_error != .None {return 0, name_error}
+						if input.diagnostics != nil && input.diagnostics.message_count != before_names {frame.invalid_procedure = true}
+					}
 					if !frame.in_results && frame.variadic_index >= 0 && part.default_node == 0 {
 						uncovered := input
 						uncovered.node = next
@@ -900,9 +907,17 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			signature_part, type_error := retained_proc_part_type(input, first, in_results, report)
 			if type_error != .None {return 0, type_error}
+			invalid_names := false
+			if in_results {
+				before := 0
+				if input.diagnostics != nil {before = input.diagnostics.message_count}
+				name_error := retained_proc_result_name_diagnostics(input, first, report)
+				if name_error != .None {return 0, name_error}
+				invalid_names = input.diagnostics != nil && input.diagnostics.message_count != before
+			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, invalid_procedure = invalid_names, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
 			input.scope = results if in_results else params
 			current = signature_part.type_node
 		case .Union_Type:

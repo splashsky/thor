@@ -306,6 +306,41 @@ retained_proc_c_vararg_diagnostic :: proc(input: Retained_Check_Input, part: syn
 }
 
 @(private="package", require_results)
+retained_proc_result_name_diagnostics :: proc(input: Retained_Check_Input, part: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+	node, error := syntax.node(input.tree, part)
+	if error != .None {return .Invalid_Value}
+	if node.kind != .Parameter_Declaration {return .None}
+	first, first_error := syntax.first_child(input.tree, part)
+	if first_error != .None || first == 0 {return .Invalid_Value}
+	first_node, node_error := syntax.node(input.tree, first)
+	if node_error != .None {return .Invalid_Value}
+	if first_node.kind != .Name_List {return .None}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	name, name_error := syntax.first_child(input.tree, first)
+	if name_error != .None || name == 0 {return .Invalid_Value}
+	for name != 0 {
+		name_node, name_node_error := syntax.node(input.tree, name)
+		if name_node_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
+		   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+		if is_blank(spelling) {
+			uncovered := input
+			uncovered.node = name
+			if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+			diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM081", severity = .Error, primary = name_node.span,
+				message = "Result value cannot be a blank identifer `_`",
+			})
+			if diagnostic_error != .None {return diagnostic_error}
+		}
+		name, name_error = syntax.next_sibling(input.tree, name)
+		if name_error != .None {return .Invalid_Value}
+	}
+	return .None
+}
+
+@(private="package", require_results)
 retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report) -> Error {
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
