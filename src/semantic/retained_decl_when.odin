@@ -25,7 +25,7 @@ retained_when_namespace_item :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (
 }
 
 @(private="package", require_results)
-retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -> (bool, Error) {
+retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, symbol: Symbol_ID) -> (bool, Error) {
 	if !input.conditional_sources_complete {return false, .None}
 	if input.conditional_epoch == 0 {return false, .None}
 	checker := (^Retained_Checker_Data)(input.checker)
@@ -37,9 +37,8 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -
 	if u64(pkg) > u64(len(artifact.scopes)) || artifact.scopes[int(pkg) - 1].kind != .Package {
 		return false, .Invalid_Scope
 	}
-	symbol, lookup_error := lookup_name(checker.artifact, input.scope, name)
-	if lookup_error == .Unresolved {return false, .None}
-	if lookup_error != .None {return false, lookup_error}
+	if symbol == 0 {return false, .None}
+	if u64(symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
 	is_universe := true
 	declaration := Retained_Declaration{}
 	declaration_index := -1
@@ -230,9 +229,9 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string) -
 }
 
 @(private="package", require_results)
-retained_when_guard_lookup :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> Error {
+retained_when_guard_lookup :: proc(input: Retained_Check_Input, name: string, symbol: Symbol_ID, report: ^Uncovered_Report) -> Error {
 	if !input.conditional_lookup_guard {return .None}
-	proven, error := retained_when_lookup_proven(input, name)
+	proven, error := retained_when_lookup_proven(input, name, symbol)
 	if error != .None {return error}
 	if !proven {return retained_uncovered_node(input, report)}
 	return .None

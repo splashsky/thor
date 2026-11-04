@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_combined_scope_guards",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_combined_scope_guards",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_do_body_returns",
       "category": "checker_statements",
       "path": "cases/m3stmt_do_body_returns",

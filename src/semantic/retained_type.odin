@@ -307,10 +307,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			name := view.text[int(node.span.start):int(node.span.end)]
 			guard_input := input
 			guard_input.node = current
-			if guard_error := retained_when_guard_lookup(guard_input, name, report); guard_error != .None {
-				return 0, guard_error
-			}
-			symbol, lookup_error := retained_lookup_checked(guard_input, name)
+			symbol, lookup_error := retained_lookup_checked(guard_input, name, report)
 			if lookup_error != .None && lookup_error != .Unresolved {return 0, lookup_error}
 			if lookup_error == .None {
 				kind, kind_error := symbol_kind(data.artifact, symbol)

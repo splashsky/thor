@@ -54,7 +54,9 @@ retained_generic_record_parameters :: proc(input: Retained_Check_Input, list: sy
 			}
 			type_text := view.text[int(type_node.span.start):int(type_node.span.end)]
 			if type_text == "typeid" {
-				type_symbol, type_error := lookup_name(data.artifact, input.scope, type_text)
+				type_input := input
+				type_input.node = type_name
+				type_symbol, type_error := retained_lookup_checked(type_input, type_text, report)
 				if type_error == .Unresolved {return nil, retained_uncovered_node(input, report)}
 				if type_error != .None {return nil, type_error}
 				type_operand, universe_error := retained_universe_operand(input.checker, type_symbol)

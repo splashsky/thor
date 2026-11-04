@@ -72,10 +72,17 @@ Uncovered_Report :: struct {
 }
 
 @(private="package", require_results)
-retained_lookup_checked :: proc(input: Retained_Check_Input, name: string) -> (Symbol_ID, Error) {
+retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> (Symbol_ID, Error) {
 	if input.checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
 	symbol, error := lookup_name(data.artifact, input.scope, name)
+	if error != .None && error != .Unresolved {return 0, error}
+	if input.conditional_lookup_guard {
+		if report == nil {return 0, .Invalid_Value}
+		if guard_error := retained_when_guard_lookup(input, name, symbol, report); guard_error != .None {
+			return 0, guard_error
+		}
+	}
 	if error != .None || !input.unverified_package_scope {return symbol, error}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}

@@ -101,7 +101,10 @@ retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, r
 		}
 		spelling := view.text[int(node.span.start):int(node.span.end)]
 		if spelling == "_" {return {}, retained_uncovered_node(input, report)}
-		target, lookup_error := lookup_name(data.artifact, file.scope, spelling)
+		lookup_input := input
+		lookup_input.scope, lookup_input.tree, lookup_input.snapshot, lookup_input.node =
+			file.scope, file.tree, file.snapshot, current
+		target, lookup_error := retained_lookup_checked(lookup_input, spelling, report)
 		if lookup_error != .None {return {}, lookup_error}
 		next := repeated if i == count - 1 else path[i + 1].declaration
 		if target != data.declarations[next].collected.symbol {return {}, retained_uncovered_node(input, report)}

@@ -49,7 +49,8 @@ retained_lexical_operand :: proc(checker: Retained_Checker, scope: Scope_ID, sym
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	info := artifact.symbols[int(symbol) - 1]
 	if info.kind != .Variable {return {}, .Invalid_Kind}
-	found, lookup_error := lookup_name(data.artifact, scope, member_name(artifact, info))
+	lookup_input := Retained_Check_Input{checker = checker, scope = scope}
+	found, lookup_error := retained_lookup_checked(lookup_input, member_name(artifact, info), nil)
 	if lookup_error != .None {return {}, lookup_error}
 	if found != symbol {return {}, .Unresolved}
 	for binding in data.lexical_operands {
