@@ -47,6 +47,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				{"package p\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case nil: _ = v; case int: _ = v + 1}}\n", "", 0},
 				{"package p\nmain :: proc() {switch v in x {case nil, int: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case (nil):; case nil:}}\n", "'nil' case has already been handled previously", 1},
 				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'", 1},
 				{"package p\nmain :: proc() {#partial switch v in x {case int:; case (int):}}\n", "#partial switch statement may only be used with a union", 2},
 			}) {
@@ -105,7 +106,14 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 					}
 					last := messages[example.count - 1]
 					if testing.expect_value(t, len(last.labels), 1) {
-						testing.expect_value(t, last.labels[0].message, "previous type case")
+						if example.message == "'nil' case has already been handled previously" {
+							testing.expect_value(t, last.labels[0].message, " 'nil' was already previously seen")
+							testing.expect_value(t, last.labels[0].span.start, u64(46))
+							testing.expect_value(t, last.primary.start, u64(59))
+							testing.expect_value(t, last.primary.end, u64(62))
+						} else {
+							testing.expect_value(t, last.labels[0].message, "previous type case")
+						}
 					}
 				}
 			}

@@ -5574,15 +5574,16 @@ current `case` token, matching the reference location. Exhaustiveness
 diagnostics precede duplicate-case and unmatched-case diagnostics, which
 follow case order. An unmatched basic type reports its canonical spelling and
 the case retains the original union binding. Unrenderable unmatched types,
-duplicate nil or unrenderable duplicate cases, pointer bindings and unsupported control flow remain
+unrenderable duplicate cases, pointer bindings and unsupported control flow remain
 uncovered.
 An `any` type switch accepts represented case types without an exhaustiveness
 requirement, checks duplicates by type identity, and binds single-type cases to
 that type and multi-type or default cases to `any`. `#partial` on `any` reports
 the reference error over the switch and then continues checking its clauses.
-One `nil` case is accepted for `any` and nilable represented unions; it binds
-the original type and does not cover union variants. `nil` for a no-nil union
-remains uncovered.
+`nil` cases are accepted for `any` and nilable represented unions; they bind
+the original type and do not cover union variants. Repeated `nil` cases report
+the reference finding with a label at the first `nil` expression, after any
+exhaustiveness finding. `nil` for a no-nil union remains uncovered.
 Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

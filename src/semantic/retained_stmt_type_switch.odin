@@ -118,10 +118,10 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	cases := make([dynamic]Retained_Type_Switch_Case, 0, 0, input.scratch)
 	defer delete(cases)
-	findings := make([dynamic]struct {clause, value: syntax.Node_ID, unknown: Type_ID}, 0, 0, input.scratch)
+	findings := make([dynamic]struct {clause, value, previous_nil: syntax.Node_ID, unknown: Type_ID}, 0, 0, input.scratch)
 	defer delete(findings)
 	have_default := false
-	have_nil := false
+	first_nil := syntax.Node_ID(0)
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
 		values, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
@@ -144,10 +144,16 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 					basic, basic_error := retained_basic_info(data.artifact, case_operand.type)
 					if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
 					if basic_error != .None {return basic_error}
-					if basic.untyped != .Nil || have_nil || !any_tag && info.retained_union_nil == .No_Nil {
+					if basic.untyped != .Nil || !any_tag && info.retained_union_nil == .No_Nil {
 						return retained_uncovered_node(nested, report)
 					}
-					have_nil = true
+					if first_nil == 0 {
+						first_nil = value
+					} else {
+						if len(findings) == max(int) {return .Too_Large}
+						if reserve(&findings, len(findings) + 1) != nil {return .Allocation_Failed}
+						append(&findings, {clause = clause, value = value, previous_nil = first_nil})
+					}
 					count += 1
 					binding_type = operand.type
 					value, value_error = syntax.next_sibling(input.tree, value)
@@ -169,7 +175,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 					if len(findings) == max(int) {return .Too_Large}
 					if reserve(&findings, len(findings) + 1) != nil {return .Allocation_Failed}
 					unknown := case_operand.type if match < 0 else Type_ID(0)
-					append(&findings, {clause, value, unknown})
+					append(&findings, {clause = clause, value = value, unknown = unknown})
 				} else {
 					variants[match].seen = true
 				}
@@ -195,7 +201,17 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 		}
 	}
 	for finding in findings {
-		if finding.unknown != 0 {
+		if finding.previous_nil != 0 {
+			if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+			node, node_error := syntax.node(input.tree, finding.value)
+			previous, previous_error := syntax.node(input.tree, finding.previous_nil)
+			if node_error != .None || previous_error != .None {return .Invalid_Value}
+			labels := [1]diagnostic.Label{{previous.span, " 'nil' was already previously seen"}}
+			if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM021", severity = .Error, primary = node.span,
+				message = "'nil' case has already been handled previously", labels = labels[:],
+			}); record_error != .None {return record_error}
+		} else if finding.unknown != 0 {
 			if unknown_error := retained_type_switch_unknown(input, report, finding.value, finding.unknown); unknown_error != .None {
 				return unknown_error
 			}

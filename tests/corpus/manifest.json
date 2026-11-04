@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_duplicate_nil",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_duplicate_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'nil' case has already been handled previously"
+    },
+    {
       "id": "m3stmt_type_switch_nil",
       "category": "checker_statements",
       "path": "cases/m3stmt_type_switch_nil",
