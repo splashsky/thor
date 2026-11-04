@@ -339,6 +339,21 @@ where the reference does so. Inputs are borrowed for the call, diagnostics
 copy into the sink, no extra storage is retained and cancellation is between
 calls; resource and handle failures remain distinct.
 
+`retained_prepare_foreign_procedure(input: Retained_Check_Input, symbol:
+Symbol_ID, attributes: Retained_Foreign_Block_Attributes, report:
+^Uncovered_Report) -> (Type_ID, Error)` resolves one registered active foreign
+procedure's signature with the retained type checker. The caller supplies the
+same member authentication and active-branch evidence as the library check,
+and passes the successful block-attribute result for that exact block and
+unchanged checking environment. The block's default convention applies to the
+outer procedure unless the signature specifies one; nested procedure types
+retain their own foreign-syntax convention. It returns an artifact-scoped type
+handle or fails closed on uncovered signature forms. It does not publish an
+entity operand or prove the member valid: body, library, link metadata,
+attributes, result-use requirements and other obligations are independent.
+Inputs are borrowed, allocation uses the checker and scratch allocators, and
+cancellation is between calls.
+
 `retained_check_foreign_variable_initializer(input: Retained_Check_Input,
 symbol: Symbol_ID, report: ^Uncovered_Report) -> (bool, Error)` checks whether
 one registered, active file/package foreign variable has a corresponding
