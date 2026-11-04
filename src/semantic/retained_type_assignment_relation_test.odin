@@ -1,5 +1,6 @@
 package semantic
 
+import "../target"
 import "core:testing"
 
 // Reference: m3_type_assignment_relation.
@@ -117,4 +118,70 @@ retained_type_assignment_relation_fails_closed_for_unmodeled_variants :: proc(t:
 	testing.expect_value(t, unresolved_error, Error.Uncovered_Construct)
 	_, invalid_error := retained_type_assignment_relation(artifact, 0, integer)
 	testing.expect_value(t, invalid_error, Error.Invalid_Type)
+}
+
+// Reference: m3_type_proc_pointer_subtype and m3_type_proc_pointer_subtype_nonzero.
+@(test)
+retained_procedure_assignment_proves_only_zero_offset_subtypes :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	base_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "value", base_scope, .Variable, integer, false, {})
+	base, _ := retained_struct_type(artifact, base_scope)
+	named_base, _ := artifact_distinct(artifact, base)
+	base_pointer, _ := artifact_pointer(artifact, named_base)
+	zero_scope, _ := artifact_scope(artifact, 0, .Block)
+	zero_field, _ := artifact_symbol(artifact, "base", zero_scope, .Variable, named_base, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, zero_scope, zero_field, {}), Error.None)
+	_, _ = artifact_symbol(artifact, "tail", zero_scope, .Variable, integer, false, {})
+	zero, _ := retained_struct_type(artifact, zero_scope)
+	zero_pointer, _ := artifact_pointer(artifact, zero)
+	later_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "padding", later_scope, .Variable, integer, false, {})
+	later_field, _ := artifact_symbol(artifact, "base", later_scope, .Variable, named_base, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, later_scope, later_field, {}), Error.None)
+	later, _ := retained_struct_type(artifact, later_scope)
+	later_pointer, _ := artifact_pointer(artifact, later)
+	base_proc, _ := retained_assign_test_proc(artifact, base_pointer, 0, "")
+	zero_proc, _ := retained_assign_test_proc(artifact, zero_pointer, 0, "")
+	later_proc, _ := retained_assign_test_proc(artifact, later_pointer, 0, "")
+	named_base_proc, _ := artifact_distinct(artifact, base_proc)
+	named_zero_proc, _ := artifact_distinct(artifact, zero_proc)
+	for example in ([?]struct {source, destination: Type_ID, kind: Retained_Type_Assignment_Kind}{
+		{base_proc, base_proc, .Identity},
+		{zero_proc, base_proc, .Procedure},
+		{named_zero_proc, named_base_proc, .Procedure},
+		{later_proc, base_proc, .Not_Assignable},
+		{base_proc, zero_proc, .Not_Assignable},
+	}) {
+		relation, error := retained_procedure_assignment_on_target(artifact, example.source, example.destination, target.windows_amd64())
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, relation.kind, example.kind)
+	}
+	_, without_layout := retained_type_assignment_relation(artifact, zero_proc, base_proc)
+	testing.expect_value(t, without_layout, Error.Uncovered_Construct)
+}
+
+@(test)
+retained_procedure_assignment_fails_closed_for_using_pointer :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	base_scope, _ := artifact_scope(artifact, 0, .Block)
+	base, _ := retained_struct_type(artifact, base_scope)
+	named_base, _ := artifact_distinct(artifact, base)
+	base_pointer, _ := artifact_pointer(artifact, named_base)
+	fields, _ := artifact_scope(artifact, 0, .Block)
+	pointer, _ := artifact_symbol(artifact, "pointer", fields, .Variable, base_pointer, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, fields, pointer, {}), Error.None)
+	embedded, _ := artifact_symbol(artifact, "embedded", fields, .Variable, named_base, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, fields, embedded, {}), Error.None)
+	record, _ := retained_struct_type(artifact, fields, raw_union = true)
+	record_pointer, _ := artifact_pointer(artifact, record)
+	source, _ := retained_assign_test_proc(artifact, record_pointer, 0, "")
+	destination, _ := retained_assign_test_proc(artifact, base_pointer, 0, "")
+	_, error := retained_procedure_assignment_on_target(artifact, source, destination, target.windows_amd64())
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 }

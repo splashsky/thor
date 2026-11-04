@@ -1,5 +1,7 @@
 package semantic
 
+import "../target"
+
 @(private="package", require_results)
 retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, path: ^[65]Type_ID, depth: int) -> bool {
 	if depth >= len(path) {return false}
@@ -181,7 +183,7 @@ retained_type_assignable_proven :: proc(artifact: Artifact, source, destination:
 }
 
 @(private="package", require_results)
-retained_type_proc_assignable :: proc(data: ^Artifact_Data, from, to: Type_Info) -> (bool, Error) {
+retained_type_proc_assignable :: proc(data: ^Artifact_Data, from, to: Type_Info, use_layout := false, description := target.Description{}) -> (bool, Error) {
 	from_convention, from_ok := conv_canonical(data, from.conv_off, from.conv_len)
 	to_convention, to_ok := conv_canonical(data, to.conv_off, to.conv_len)
 	if !from_ok || !to_ok {return false, .Uncovered_Construct}
@@ -207,7 +209,17 @@ retained_type_proc_assignable :: proc(data: ^Artifact_Data, from, to: Type_Info)
 			if left_info.kind == .Pointer && right_info.kind == .Pointer {
 				elem, elem_error := retained_underlying_type(artifact, left_info.elem_a)
 				if elem_error != .None {return false, elem_error}
-				if data.types[int(elem) - 1].kind == .Struct {return false, .Uncovered_Construct}
+				if data.types[int(elem) - 1].kind == .Struct {
+					if !use_layout {return false, .Uncovered_Construct}
+					subtype, found, subtype_error := retained_find_pointer_subtype(artifact, left.type, right.type, description)
+					if subtype_error != .None {return false, subtype_error}
+					if found && subtype.load_pointer {return false, .Uncovered_Construct}
+					if found && subtype.offset == 0 {
+						fi += 1
+						ti += 1
+						continue
+					}
+				}
 			}
 			return false, .None
 		}

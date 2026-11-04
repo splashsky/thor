@@ -532,6 +532,25 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_type_proc_pointer_subtype",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_proc_pointer_subtype",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_proc_pointer_subtype_nonzero",
+      "category": "type_rejection",
+      "path": "cases/m3_type_proc_pointer_subtype_nonzero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'derived' of type 'Take_Derived' to 'Take_Base'",
+      "diagnostic_position": {"offset": 237, "line": 11, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_type_using_subtype_pointer_field",
       "category": "type_acceptance",
       "path": "cases/m3_type_using_subtype_pointer_field",

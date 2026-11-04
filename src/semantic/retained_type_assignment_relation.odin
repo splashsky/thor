@@ -1,5 +1,7 @@
 package semantic
 
+import "../target"
+
 @(private="package")
 Retained_Type_Assignment_Kind :: enum {
 	Not_Assignable,
@@ -21,6 +23,32 @@ Retained_Type_Assignment :: struct {
 @(private="package", require_results)
 retained_type_assignment_relation :: proc(artifact: Artifact, source, destination: Type_ID) -> (Retained_Type_Assignment, Error) {
 	return retained_type_assignment_relation_depth(artifact, source, destination, 0)
+}
+
+@(private="package", require_results)
+retained_procedure_assignment_on_target :: proc(artifact: Artifact, source, destination: Type_ID, description: target.Description) -> (Retained_Type_Assignment, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return {}, error}
+	_, source_error := type_identity(artifact, source)
+	if source_error != .None {return {}, source_error}
+	_, destination_error := type_identity(artifact, destination)
+	if destination_error != .None {return {}, destination_error}
+	path: [65]Type_ID
+	if !retained_type_proven(data, source, &path, 0) ||
+	   !retained_type_proven(data, destination, &path, 0) {return {}, .Uncovered_Construct}
+	from, from_error := retained_underlying_type(artifact, source)
+	if from_error != .None {return {}, from_error}
+	to, to_error := retained_underlying_type(artifact, destination)
+	if to_error != .None {return {}, to_error}
+	from_info, to_info := data.types[int(from) - 1], data.types[int(to) - 1]
+	if from_info.kind != .Proc || to_info.kind != .Proc {return {}, .Uncovered_Construct}
+	same, same_error := types_equal(artifact, source, destination)
+	if same_error != .None {return {}, same_error}
+	if same {return {kind = .Identity}, .None}
+	assignable, assign_error := retained_type_proc_assignable(data, from_info, to_info, true, description)
+	if assign_error != .None {return {}, assign_error}
+	if assignable {return {kind = .Procedure}, .None}
+	return {}, .None
 }
 
 @(private="package", require_results)

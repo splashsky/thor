@@ -103,6 +103,8 @@ direct terminal-pointer rule.
 Expression acceptance still needs
 to retain the selected conversion with the checked call or assignment;
 procedure-parameter compatibility has a separate zero-offset rule.
+`retained_procedure_assignment_on_target` covers that rule for proven
+by-value paths without broadening the layout-free assignment predicate.
 Procedure identity includes its signature and relevant convention and flags.
 The `-> !` result marks a diverging signature rather than an ordinary no-result
 procedure; it participates in identity and assignment. A type predicate exposes

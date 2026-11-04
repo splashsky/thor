@@ -1615,6 +1615,17 @@ Non-union results carry zero `variant` and `Not_Assignable`
 follow `retained_type_assignable`. The caller owns operand-specific checks,
 exact values, diagnostics, target-dependent lowering and retention.
 
+`retained_procedure_assignment_on_target(artifact, source, destination,
+description)` classifies typed procedure assignment as `Identity`,
+`Procedure`, or `Not_Assignable`. In addition to ordinary procedure signature
+rules, it proves a parameter pointer subtype only when its by-value `using`
+path has zero byte offset under the supplied target. Pointer-valued carriers
+and other unproven subtype paths fail closed; this is deliberately stricter
+than ordinary pointer-value subtype assignment. Both handles must belong to
+the borrowed artifact and denote proven procedure types. It allocates and
+retains nothing, is deterministic, and permits cancellation between calls.
+The result does not itself record a checked expression or authorize lowering.
+
 `retained_record_pointer_subtype(artifact, source, destination, description)`
 proves the reference's first depth-first `using` subtype path for a pointer to
 a retained struct converting to a pointer to an embedded struct. It covers
