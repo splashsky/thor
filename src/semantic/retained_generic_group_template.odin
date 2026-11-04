@@ -7,6 +7,7 @@ import "../syntax"
 Retained_Generic_Group_Template :: struct {
 	parameters: [16]Type_ID,
 	names: [16]string,
+	any_int: [16]bool,
 	count: int,
 	polymorphic_names: [16]string,
 	result: Type_ID,
@@ -15,10 +16,20 @@ Retained_Generic_Group_Template :: struct {
 }
 
 @(private="package", require_results)
-retained_generic_group_basic_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (Type_ID, bool, Error) {
+retained_generic_group_basic_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, scoped_trial := false) -> (Type_ID, bool, Error) {
 	nested := input
 	nested.node, nested.diagnostics = id, nil
 	report: Uncovered_Report
+	if scoped_trial {
+		name, name_error := retained_generic_syntax_identifier(nested, id)
+		if name_error != .None {return 0, false, name_error}
+		symbol, lookup_error := retained_lookup_checked(nested, name, &report)
+		if lookup_error == .Unresolved {return 0, false, .None}
+		if lookup_error != .None {return 0, false, lookup_error}
+		kind, kind_error := symbol_kind((^Retained_Checker_Data)(input.checker).artifact, symbol)
+		if kind_error != .None {return 0, false, kind_error}
+		if kind != .Type_Name {return 0, false, .None}
+	}
 	type, error := retained_resolve_type(nested, &report)
 	if error == .Uncovered_Construct || error == .Unresolved {return 0, false, .None}
 	if error != .None {return 0, false, error}
@@ -33,7 +44,7 @@ retained_generic_group_basic_type :: proc(input: Retained_Check_Input, id: synta
 }
 
 @(private="package", require_results)
-retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symbol_ID) -> (Retained_Generic_Group_Template, bool, Error) {
+retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symbol_ID, scoped_trial := false) -> (Retained_Generic_Group_Template, bool, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	kind, kind_error := symbol_kind(data.artifact, owner)
 	if kind_error != .None {return {}, false, kind_error}
@@ -130,13 +141,19 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		info, info_error := retained_proc_part_type(definition, part, false, &report)
 		if info_error == .Uncovered_Construct {return {}, false, .None}
 		if info_error != .None {return {}, false, info_error}
-		if info.any_int || info.c_vararg || info.variadic || info.using_param || info.default_node != 0 {
+		if info.c_vararg || info.variadic || info.using_param || info.default_node != 0 {
 			return {}, false, .None
 		}
 		name_list, name_list_error := syntax.first_child(definition.tree, part)
 		if name_list_error != .None || name_list == 0 {return {}, false, .Invalid_Value}
 		name_list_node, name_list_node_error := syntax.node(definition.tree, name_list)
 		if name_list_node_error != .None {return {}, false, .Invalid_Value}
+		if name_list_node.kind == .Parameter_Prefix_List {
+			name_list, name_list_error = syntax.next_sibling(definition.tree, name_list)
+			if name_list_error != .None || name_list == 0 {return {}, false, .Invalid_Value}
+			name_list_node, name_list_node_error = syntax.node(definition.tree, name_list)
+			if name_list_node_error != .None {return {}, false, .Invalid_Value}
+		}
 		if name_list_node.kind != .Name_List {return {}, false, .None}
 		name, name_error := syntax.first_child(definition.tree, name_list)
 		if name_error != .None || name == 0 {return {}, false, .Invalid_Value}
@@ -155,6 +172,7 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		type_id, type_info, type_shape_error := retained_builtin_unparen(definition.tree, info.type_node)
 		if type_shape_error != .None {return {}, false, type_shape_error}
 		if type_info.kind == .Polymorphic_Type {
+			if info.any_int {return {}, false, .None}
 			name, _, poly_error := retained_generic_syntax_name(definition, type_id)
 			if poly_error != .None {return {}, false, poly_error}
 			for earlier in template.polymorphic_names[:template.count] {if earlier == name {return {}, false, .None}}
@@ -165,11 +183,17 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 			type_name, type_name_error := retained_generic_syntax_identifier(definition, type_id)
 			if type_name_error != .None {return {}, false, type_name_error}
 			type_names[template.count] = type_name
-			type, known, type_error := retained_generic_group_basic_type(definition, type_id)
+			type, known, type_error := retained_generic_group_basic_type(definition, type_id, scoped_trial)
 			if type_error != .None {return {}, false, type_error}
 			if !known {return {}, false, .None}
+			if info.any_int {
+				valid, valid_error := is_any_int_parameter_type(data.artifact, type)
+				if valid_error != .None {return {}, false, valid_error}
+				if !valid {return {}, false, .None}
+			}
 			template.parameters[template.count] = type
 		}
+		template.any_int[template.count] = info.any_int
 		template.count += 1
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return {}, false, .Invalid_Value}
@@ -214,7 +238,7 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		}
 		if template.result_polymorphic == "" {
 			for parameter_name in names[:template.count] {if parameter_name == name {return {}, false, .None}}
-			type, known, type_error := retained_generic_group_basic_type(definition, result)
+			type, known, type_error := retained_generic_group_basic_type(definition, result, scoped_trial)
 			if type_error != .None {return {}, false, type_error}
 			if !known {return {}, false, .None}
 			template.result = type

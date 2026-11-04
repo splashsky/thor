@@ -40,8 +40,33 @@ retained_generic_call_polymorphic_count :: proc(input: Retained_Check_Input, roo
 }
 
 @(private="package", require_results)
+retained_generic_scoped_argument_type :: proc(input: Retained_Check_Input, argument: syntax.Node_ID) -> (Type_ID, Retained_Untyped_Kind, Error) {
+	checkpoint := retained_generic_checkpoint(input.checker)
+	defer retained_generic_rollback(input.checker, checkpoint)
+	trial := input
+	trial.diagnostics, trial.file_reader, trial.retention_owner, trial.expected_type = nil, {}, 0, 0
+	report: Uncovered_Report
+	value, error := retained_generic_trial_operand(trial, argument, &report)
+	if error != .None {return 0, .Invalid, error}
+	if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
+		return 0, .Invalid, .Uncovered_Construct
+	}
+	if value.type != 0 && u64(value.type) <= u64(checkpoint.types) {return value.type, .Invalid, .None}
+	artifact := (^Retained_Checker_Data)(input.checker).artifact
+	basic, basic_error := retained_basic_info(artifact, value.type)
+	if basic_error != .None || basic.untyped == .Invalid {return 0, .Invalid, .Uncovered_Construct}
+	return 0, basic.untyped, .None
+}
+
+@(private="package", require_results)
 retained_generic_call_argument_type :: proc(input: Retained_Check_Input, argument: syntax.Node_ID) -> (Type_ID, Error) {
 	original := (^Retained_Checker_Data)(input.checker)
+	type, untyped, scoped_error := retained_generic_scoped_argument_type(input, argument)
+	if scoped_error == .None {
+		if type != 0 {return type, .None}
+		return retained_untyped_basic(original.artifact, untyped)
+	}
+	if scoped_error != .Uncovered_Construct {return 0, scoped_error}
 	fork, fork_error := fork_artifact(original.artifact, input.scratch)
 	if fork_error != .None {return 0, fork_error}
 	defer destroy_artifact(&fork)
@@ -109,7 +134,7 @@ retained_generic_call_positional_argument :: proc(input: Retained_Check_Input, f
 }
 
 @(private="package", require_results)
-retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0)) -> (Retained_Operand, bool, Error) {
+retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0), scoped_trial := false) -> (Retained_Operand, bool, Error) {
 	callee, node, shape_error := retained_builtin_unparen(input.tree, callee_id)
 	if shape_error != .None {return {}, false, shape_error}
 	if node.kind != .Identifier_Expression {return {}, false, .None}
@@ -320,7 +345,17 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				}
 			}
 			if polymorphic != 0 {
-				actual, actual_error := retained_generic_call_argument_type(input, actual_argument)
+				actual: Type_ID
+				actual_error: Error
+				if scoped_trial {
+					value, value_error := retained_generic_trial_operand(input, actual_argument, report)
+					actual, actual_error = value.type, value_error
+					if actual_error == .None && value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
+						return {}, true, .Uncovered_Construct
+					}
+				} else {
+					actual, actual_error = retained_generic_call_argument_type(input, actual_argument)
+				}
 				if actual_error != .None {return {}, true, actual_error}
 				if info.variadic {
 					base, base_error := type_identity(data.artifact, actual)

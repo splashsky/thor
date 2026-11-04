@@ -106,10 +106,46 @@ retained_generic_group_ranks_concrete_and_template :: proc(t: ^testing.T) {
 	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
 	trial_text := ""
+	before := retained_generic_checkpoint(checker)
+	snapshot_artifact, snapshot_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, snapshot_error, Error.None) {return}
+	defer destroy_artifact(&snapshot_artifact)
+	snapshot_checker, snapshot_checker_error := retained_generic_trial_checker(checker, snapshot_artifact, context.allocator)
+	if !testing.expect_value(t, snapshot_checker_error, Error.None) {return}
+	defer destroy_retained_checker(&snapshot_checker)
 	matched, _, trial_error := retained_generic_group_trial_template(input, generic, 31, 32, &trial_text, mem.dynamic_arena_allocator(&arena))
 	testing.expect_value(t, trial_error, Error.None)
 	testing.expect(t, matched)
 	testing.expect_value(t, trial_text, "proc(bool) -> bool")
+	testing.expect_value(t, retained_generic_checkpoint(checker), before)
+	old_artifact := (^Artifact_Data)(snapshot_artifact)
+	current_artifact := (^Artifact_Data)(artifact)
+	for expected, i in old_artifact.symbols {
+		testing.expect_value(t, current_artifact.symbols[i], expected)
+	}
+	for expected, i in old_artifact.types {
+		testing.expect_value(t, current_artifact.types[i], expected)
+	}
+	for expected, i in old_artifact.scopes {
+		testing.expect_value(t, current_artifact.scopes[i], expected)
+	}
+	for expected, i in (^Retained_Checker_Data)(snapshot_checker).declarations {
+		testing.expect_value(t, data.declarations[i], expected)
+	}
+	missing := input
+	missing.scope = file
+	_, _, missing_error := retained_generic_group_trial_template(missing, generic, 31, 32, &trial_text, mem.dynamic_arena_allocator(&arena))
+	testing.expect_value(t, missing_error, Error.Uncovered_Construct)
+	testing.expect_value(t, retained_generic_checkpoint(checker), before)
+	for expected, i in old_artifact.symbols {
+		testing.expect_value(t, current_artifact.symbols[i], expected)
+	}
+	for expected, i in old_artifact.types {
+		testing.expect_value(t, current_artifact.types[i], expected)
+	}
+	for expected, i in (^Retained_Checker_Data)(snapshot_checker).declarations {
+		testing.expect_value(t, data.declarations[i], expected)
+	}
 	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
 	declared, _ := artifact_symbol(artifact, "h", pkg, .Constant, 0, false, {})
 	definition := input

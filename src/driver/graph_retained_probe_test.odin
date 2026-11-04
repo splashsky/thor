@@ -27,6 +27,8 @@ Retained_Graph_Probe :: struct {
 	stage: Retained_Graph_Stage,
 	files, declarations, imports, direct_imports, links, whens, resolved: int,
 	directives_attempted, directives_checked: int,
+	group_benchmark_total, group_benchmark_peak: i64,
+	group_benchmark_error: semantic.Error,
 	pending_collection_complete: bool,
 	uncovered: u64,
 	first: source.Span,
@@ -964,6 +966,10 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		}
 	}
 	result.pending_collection_complete = true
+	when #config(THOR_M3_GROUP_BENCH, false) {
+		result.group_benchmark_total, result.group_benchmark_peak, result.group_benchmark_error =
+			graph_generic_group_benchmark(graph, checker, artifact, files, retained, contexts[:context_count], description)
+	}
 	if coverage != nil {
 		for _, package_index in graph.packages[:graph.package_count] {
 			proven, proof_error := graph_retained_plain_bindings(graph, package_index, retained, artifact, packages, files)
@@ -2198,6 +2204,19 @@ when #config(THOR_M3_COVERAGE, false) {
 		census_flags: [10]semantic.Retained_Universe_Flag_Value
 		census_metadata := graph_retained_census_metadata(description, &census_flags, metadata)
 		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true, panic_policy = panic_policy)
+		when #config(THOR_M3_GROUP_BENCH, false) {
+			if !testing.expectf(t, result.group_benchmark_error == .None, "group benchmark: %v", result.group_benchmark_error) {return}
+			path_storage: [8192]u8
+			path_size, path_error := environment.read("THOR_M3_BENCH_OUTPUT", path_storage[:])
+			if !testing.expect(t, path_error == .None && path_size > 0) {return}
+			record := [?]i64{
+				result.group_benchmark_total, result.group_benchmark_peak, i64(graph.package_count),
+				i64(result.files), i64(result.declarations),
+			}
+			bytes := ([^]u8)(rawptr(&record[0]))[:size_of(record)]
+			testing.expect(t, os.write_entire_file(string(path_storage[:path_size]), bytes) == nil)
+			return
+		}
 		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d pending_collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d directives_attempted=%d directives_checked=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
 			result.stage, error, graph.package_count, result.files, result.declarations, result.pending_collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, result.directives_attempted, result.directives_checked, sink.message_count, result.uncovered, report.node_total, report.builtin_total)

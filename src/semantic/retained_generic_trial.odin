@@ -85,14 +85,11 @@ retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.N
 @(private="package", require_results)
 retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID) -> (bool, i64, Error) {
 	original := (^Retained_Checker_Data)(input.checker)
-	fork, fork_error := fork_artifact(original.artifact, input.scratch)
-	if fork_error != .None {return false, 0, fork_error}
-	defer destroy_artifact(&fork)
-	checker, checker_error := retained_generic_trial_checker(input.checker, fork, input.scratch)
-	if checker_error != .None {return false, 0, checker_error}
-	defer destroy_retained_checker(&checker)
+	checkpoint := retained_generic_checkpoint(input.checker)
+	defer retained_generic_rollback(input.checker, checkpoint)
 	trial := input
-	trial.checker, trial.diagnostics = checker, nil
+	trial.diagnostics, trial.file_reader, trial.retention_owner = nil, {}, 0
+	fork := original.artifact
 	report: Uncovered_Report
 	artifact, artifact_error := artifact_data(fork)
 	if artifact_error != .None {return false, 0, artifact_error}
@@ -117,8 +114,17 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 	for parameter in artifact.symbols {
 		if parameter.scope == info.params {parameter_count += 1}
 	}
-	count := 0
+	count, positional_count := 0, 0
+	named := false
 	for argument := first; argument != 0; {
+		node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return false, 0, .Invalid_Value}
+		if node.kind == .Named_Argument {
+			named = true
+		} else {
+			if named || node.kind == .Spread_Argument {return false, 0, .Uncovered_Construct}
+			positional_count += 1
+		}
 		count += 1
 		next, next_error := syntax.next_sibling(input.tree, argument)
 		if next_error != .None {return false, 0, .Invalid_Value}
@@ -127,8 +133,26 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 	if count != parameter_count {return false, 0, .None}
 	argument := first
 	score: i64
+	parameter_index := 0
 	for parameter in artifact.symbols {
 		if parameter.scope != info.params {continue}
+		actual_argument := argument
+		if named {
+			if parameter_index < positional_count {
+				positional_argument, positional_error := retained_generic_call_positional_argument(input, first, parameter_index)
+				if positional_error != .None {return false, 0, positional_error}
+				actual_argument = positional_argument
+			} else {
+				name := member_name(artifact, parameter)
+				if name == "" || name == "_" {return false, 0, .None}
+				matched_argument, match_error := retained_generic_call_named_argument(input, first, name)
+				if match_error == .Uncovered_Construct {return false, 0, .None}
+				if match_error != .None {return false, 0, match_error}
+				if matched_argument == 0 {return false, 0, .None}
+				actual_argument = matched_argument
+			}
+		}
+		parameter_index += 1
 		destination, destination_error := retained_basic_info(fork, parameter.type)
 		if destination_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if destination_error != .None {return false, 0, destination_error}
@@ -140,7 +164,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			return false, 0, .Uncovered_Construct
 		}
 		trial.expected_type = parameter.type
-		value, value_error := retained_generic_trial_operand(trial, argument, &report)
+		value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
 		if value_error != .None {return false, 0, value_error}
 		if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {return false, 0, .Uncovered_Construct}
 		actual, actual_error := retained_basic_info(fork, value.type)
@@ -155,8 +179,8 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		if actual.untyped != .Invalid {
 			if value.mode != .Constant {return false, 0, .Uncovered_Construct}
 			if class == .Bool && destination_class == .Integer {
-				if value.exact == 0 || u64(value.exact) > u64(len((^Retained_Checker_Data)(checker).values)) ||
-				   (^Retained_Checker_Data)(checker).values[int(value.exact) - 1].value.kind != .Bool {
+				if value.exact == 0 || u64(value.exact) > u64(len(original.values)) ||
+				   original.values[int(value.exact) - 1].value.kind != .Bool {
 					return false, 0, .Uncovered_Construct
 				}
 				if score > max(i64) - 292 {return false, 0, .Too_Large}

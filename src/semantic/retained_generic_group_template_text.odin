@@ -8,6 +8,10 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 	types: [16]string
 	need := len("proc()")
 	for i in 0..<template.count {
+		if template.any_int[i] {
+			if need > max(int) - len("#any_int ") {return "", .Too_Large}
+			need += len("#any_int ")
+		}
 		if template.polymorphic_names[i] != "" {
 			types[i] = template.polymorphic_names[i]
 			need += 1
@@ -38,6 +42,7 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 	at := copy(buffer, "proc(")
 	for i in 0..<template.count {
 		if i != 0 {at += copy(buffer[at:], ", ")}
+		if template.any_int[i] {at += copy(buffer[at:], "#any_int ")}
 		at += copy(buffer[at:], template.names[i])
 		at += copy(buffer[at:], ": ")
 		if template.polymorphic_names[i] != "" {at += copy(buffer[at:], "$")}

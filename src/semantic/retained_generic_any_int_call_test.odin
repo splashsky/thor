@@ -6,7 +6,7 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3generics_any_int_concrete.
+// Reference: m3generics_any_int_concrete, m3generics_group_poly_any_int.
 @(test)
 retained_generic_call_accepts_concrete_any_int :: proc(t: ^testing.T) {
 	text := "f::proc(#any_int x:int,y:$T)->T{return y}\nf(a,b)"
@@ -93,6 +93,19 @@ retained_generic_call_accepts_concrete_any_int :: proc(t: ^testing.T) {
 	concrete, concrete_error := retained_generic_concrete_any_int(definition, 18, shadow[:])
 	testing.expect_value(t, concrete_error, Error.None)
 	testing.expect(t, !concrete)
+	template, known, template_error := retained_generic_group_template(input, owner)
+	testing.expect_value(t, template_error, Error.None)
+	testing.expect(t, known)
+	printed, printed_error := retained_generic_group_template_text(input, template, context.allocator)
+	testing.expect_value(t, printed_error, Error.None)
+	testing.expect_value(t, printed, "proc(#any_int x: int, y: $T) -> T")
+	delete(printed, context.allocator)
+	trial_text := ""
+	matched, score, trial_error := retained_generic_group_trial_template(input, owner, 36, 37, &trial_text, context.allocator)
+	testing.expect_value(t, trial_error, Error.None)
+	testing.expect(t, matched)
+	testing.expect_value(t, score, i64(500))
+	if trial_text != "" {delete(trial_text, context.allocator)}
 	report: Uncovered_Report
 	instance: Retained_Generic_Call
 	value, error := retained_expr_call_inner(input, &report, &instance)

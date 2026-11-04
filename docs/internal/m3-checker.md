@@ -2208,7 +2208,7 @@ cases uncovered at `File` in the reference runtime, with zero tool failures
 (`build\generics-group-verdict-render`).
 
 Groups can publish simple templates with independent unconstrained type parameters and
-scalar parameters. Trial deduction and ranking use forked artifacts, subtract
+scalar parameters. Trial deduction and ranking use scoped append checkpoints, subtract
 two for an unconstrained generic, and prepare only the winning instance in the
 caller. The reference passed `m3generics_group_poly_mixed`
 (`artifacts\corpus\20261104T140822Z-3d778a5b`); the distinct production
@@ -2435,7 +2435,7 @@ including through nested slices (`m3generics_deduce_dynamic_conflict`).
 Representable cross-family numeric constants use distance three, behind
 same-family conversions (`m3generics_group_cross_family`).
 Group dispatch can trial fixed typed-scalar signatures against cached
-identifier operands in isolated artifact/checker copies. It rechecks a unique
+identifier operands using scoped rollback. It rechecks a unique
 exact-match winner on the owning checker; ties and unsupported candidates do
 not produce a speculative diagnostic (`m3generics_group_exact_trial`).
 Representable untyped constants prefer their default type over another basic
@@ -2443,6 +2443,35 @@ type in the same family (`m3generics_group_untyped_trial`).
 Registered procedures with distinct fixed scalar parameter signatures can be
 published as a group after all memberships and signature obligations are
 proven; invalid or incomplete groups do not publish partial memberships.
+
+The `m3generics_group_fmt_benchmark` fixture imports the real formatting
+package and selects a generic member. On Windows amd64 with the reference
+`dev-2026-10-nightly:84bc3fc` (SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+the collected graph had 28 packages, 204 files and 13,241 declarations.
+One successful call allocated 19,562,980 scratch bytes (6,373,298 peak)
+with copies and 67,985 bytes (66,368 peak) with scoped trials. The raw before
+log is `build\generics-fmt-generic-before.log`; the after log and five-i64
+record are `build\generics-fmt-generic-after-final.log` and
+`build\generics-fmt-generic-after.bin`. The census continues after the measured
+call and is not a full-program compliance result. The corresponding concrete
+winner measured 16,440,142/6,374,892 bytes before and 77,012/67,566 after.
+Allocation no longer copies the artifact per supported trial, but existing
+linear artifact scans still take time proportional to artifact size; general
+argument expressions retain the fork fallback. The benchmark is reproduced by
+running `driver.graph_retained_development` with `THOR_M3_COVERAGE` and
+`THOR_M3_GROUP_BENCH` enabled, the fixture as `THOR_M3_INPUT`, the selected
+compiler root as `THOR_M3_ROOT`, configured source suffix as `THOR_M3_SUFFIX`,
+`THOR_M3_OS=windows`, `THOR_M3_ARCH=amd64`, and a project-local
+`THOR_M3_BENCH_OUTPUT` path.
+
+Supported fixed scalar groups map named arguments independently for each
+candidate and render names in no-match bullets. Templates can contain a
+concrete integer `#any_int` parameter alongside independent generic
+parameters. A proven nested group is rejected as an identifier; recovery when
+valid siblings are present remains uncovered. The reference accepted or
+rejected all six focused benchmark, named, nested, and any-int cases
+(`artifacts\corpus\20261104T152254Z-2f14fcf7`).
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;

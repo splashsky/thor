@@ -32,6 +32,24 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 			"package main\na :: proc(x: $T) -> T {return x}\nb :: proc(x: int) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(z)}\n",
 			"", {}, 0, true, true,
 		},
+		{
+			"package main\na :: proc(left: $T, right: $U) -> T {return left}\nb :: proc(left: int, right: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(right=2, left=x)}\n",
+			"", {}, 0, true, true,
+		},
+		{
+			"package main\na :: proc(left: $T, right: int) -> T {return left}\nb :: proc(left: int, right: bool) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(right=y, left=z)}\n",
+			"", {}, 0, true, true,
+		},
+		{
+			"package main\na :: proc(left: $T, right: int) -> bool {return true}\nb :: proc(left: int, right: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(right=x, left=y)}\n",
+			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • right = bool", "\t • left = bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(left: $T, right: int) -> bool  at main.odin(2:1)", "\tmain.b :: proc(left: int, right: bool) -> int at main.odin(3:1)"}, 6, false, true,
+		},
+		{
+			"package main\na :: proc(#any_int x: int, y: $T) -> T {return y}\nb :: proc(x: int, y: bool) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
+			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(#any_int x: int, y: $T) -> T at main.odin(2:1)", "\tmain.b :: proc(x: int, y: bool) -> int      at main.odin(3:1)"}, 6, false, true,
+		},
 	}) {
 	text := example.text
 	bundle := check_text("main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
@@ -98,10 +116,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	}
 	input.node = declarations[2].declaration
 	_, group_error := semantic.retained_resolve_declaration(input, declarations[2].symbol, &report)
-	testing.expectf(t, group_error == .None, "group: %v %v", group_error, report.first_kind)
+	testing.expectf(t, group_error == .None, "group: %v %v; %s", group_error, report.first_kind, text)
 	for node, index in nodes {if node.kind == .Call_Expression {input.node = syntax.Node_ID(index + 1); break}}
 	value, error := semantic.check_retained_expression(input, &report)
-	testing.expectf(t, error == .None, "call: %v %v", error, report.first_kind)
+	testing.expectf(t, error == .None, "call: %v %v; %s", error, report.first_kind, text)
 	if example.accepted {
 		testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
 		equal, equal_error := semantic.types_equal(artifact, value.type, boolean)

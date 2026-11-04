@@ -5663,8 +5663,11 @@ same inputs and checker state, and allow cancellation between calls.
 ## Retained generic instance identity
 
 For an authenticated `Procedure_Group` operand, retained call dispatch trials
-registered procedure members against the arguments in isolated checker and
-artifact copies, with a scratch uncovered report and no diagnostic sink.
+registered procedure members against the arguments with a scratch uncovered
+report and no diagnostic sink. Supported trials use nested append checkpoints
+and roll back checker and artifact tables on every exit. They may only resolve
+already-resolved type names and evaluate literals or cached identifier operands;
+they must not mutate pre-existing entries. No trial-owned handle escapes.
 Only fixed, non-variadic signatures and cached identifier or literal arguments
 of boolean, integer, or float basic type are decided. Typed exact matches use
 reference distance zero; representable untyped constants of the same family
@@ -5677,7 +5680,7 @@ preparation of a source procedure declaration remains a separate obligation.
 A proven overflow in untyped constant conversion eliminates only that candidate.
 A mismatch among these
 typed scalar types eliminates a candidate. When at least two proven members
-all reject a positional scalar argument list, dispatch emits the reference
+all reject a supported positional or named scalar argument list, dispatch emits the reference
 no-match finding with unhinted argument types and qualified, aligned candidates,
 provided the declaration files, exact reference paths and candidate signature
 spelling are authenticated. Unrenderable candidate metadata and other no-match
@@ -5702,9 +5705,10 @@ Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete
 signature through ordinary call checking, evaluate its `where` conditions and
 check each proven instance body once. Argument type trials use private
-artifact and checker forks and cannot read external files; no fork-owned
-handles escape. General expression trials require no borrowed lexical body or
-control-flow state; otherwise only the isolated cached-operand trial is used.
+scoped checkpoints for literals and cached identifiers, with artifact and
+checker forks for other supported expressions, and cannot read external files;
+no trial-owned handles escape. General expression trials require no borrowed
+lexical body or control-flow state; otherwise only the cached-operand trial is used.
 The instance key is
 the template symbol and the ordered, exact type and count bindings. Count
 keys use the selected target's default integer while body bindings remain
@@ -5717,7 +5721,7 @@ declaration obligations before treating a whole-program result as covered.
 When inference can establish a concrete signature despite positional arguments
 after named arguments, ordinary call checking reports the ordering error; other
 unsupported argument combinations, parameter forms, and polymorphic group
-members remain uncovered. A compile-time value parameter with a proven integer
+shapes remain uncovered. A compile-time value parameter with a proven integer
 type can bind a constant integer argument after ordinary type deduction. Its
 typed exact value is copied from the isolated trial and participates in the
 instance key. A proven nonnegative bound value can match the count in a later
@@ -5926,7 +5930,8 @@ attributes must be proven valid before membership errors can be published;
 otherwise their independent findings leave the declaration uncovered.
 Reference-compatible group syntax rejects parenthesized entries themselves,
 without evaluating their contents, even though parentheses around the whole
-group are transparent. Invalid binary, call, index, and slice entries are
+group are transparent. A proven procedure-group member is rejected as an
+identifier, rather than flattened. Invalid binary, call, index, and slice entries are
 classified without evaluating their operands. A proven constant Boolean `where` condition is evaluated
 before its member: false omits the entry, and true checks the underlying member.
 An all-omitted group and unproven conditions remain uncovered. This operation
