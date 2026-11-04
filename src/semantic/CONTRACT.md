@@ -2663,9 +2663,10 @@ injected runtime `Allocator` type. Proven array and allocator types are
 required; aliases, distinct wrappers and one pointer layer follow the same
 addressing and provenance rules as array components. Missing runtime identity
 and other dynamic-array fields remain uncovered.
-Missing selectors on direct typed string, cstring and UTF-16 string values
-report at a simply rendered base with the corresponding basic type spelling;
-other string-base forms remain uncovered.
+Missing selectors on proven boolean, integer, floating-point, string, cstring
+and UTF-16 string values report at a simply rendered base with the proven type
+spelling, including aliases, named types and one pointer layer. Unrenderable
+types and bases remain uncovered.
 Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are

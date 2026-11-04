@@ -205,8 +205,8 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 			return retained_quaternion_selector(input, report, node, base, info.basic.typed, indirect, member_name)
 		}
 	}
-	if type == base.type && info.kind == .Basic && info.basic.typed != .Any {
-		return retained_scalar_selector_error(input, report, node, base_id, base, member_name)
+	if info.kind == .Basic && info.basic.typed != .Any {
+		return retained_scalar_selector_error(input, report, node, base_id, base, type, member_name)
 	}
 	if info.kind == .Basic && info.basic.typed == .Any && info.basic.untyped == .Invalid {
 		return retained_any_selector(input, report, node, base, indirect, member_name)

@@ -2,24 +2,32 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
-retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, base: Retained_Operand, member: string) -> (Retained_Operand, Error) {
+retained_scalar_selector_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, base: Retained_Operand, source_type: Type_ID, member: string) -> (Retained_Operand, Error) {
 	base_node, base_error := syntax.node(input.tree, base_id)
 	if base_error != .None {return {}, .Invalid_Value}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
-	info, info_error := type_info(data.artifact, base.type)
+	info, info_error := type_info(data.artifact, source_type)
 	if info_error != .None {return {}, info_error}
 	if info.kind != .Basic || info.basic.untyped != .Invalid {return retained_expr_uncovered(input, report)}
-	class, class_error := retained_value_class(data.artifact, base.type)
+	class, class_error := retained_value_class(data.artifact, source_type)
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
 	if class != .Bool && class != .Integer && class != .Float && class != .String {
 		return retained_expr_uncovered(input, report)
 	}
-	type_name := retained_basic_spelling(info.basic)
-	if type_name == "" {return retained_expr_uncovered(input, report)}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	type_name, rendered := render_member_type(data.artifact, base.type, input.description, mem.dynamic_arena_allocator(&arena))
+	if !rendered {return retained_expr_uncovered(input, report)}
 	if base_node.span.end < base_node.span.start || base_node.span.end - base_node.span.start > u64(max(int)) {
 		return {}, .Invalid_Value
 	}

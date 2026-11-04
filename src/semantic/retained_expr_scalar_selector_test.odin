@@ -6,23 +6,26 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_scalar_selector and m3expr_string_missing_selector.
+// Reference: m3expr_scalar_selector, m3expr_string_missing_selector and m3expr_scalar_pointer_selector.
 @(test)
 retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		kind: target.Basic_Kind,
-		alias, pointer, covered: bool,
+		alias, pointer, named, covered: bool,
 		message: string,
 	}{
-		{.Int, false, false, true, "'v' of type 'int' has no field 'foo'"},
-		{.Bool, false, false, true, "'v' of type 'bool' has no field 'foo'"},
-		{.F32, false, false, true, "'v' of type 'f32' has no field 'foo'"},
-		{.String, false, false, true, "'v' of type 'string' has no field 'foo'"},
-		{.CString, false, false, true, "'v' of type 'cstring' has no field 'foo'"},
-		{.String16, false, false, true, "'v' of type 'string16' has no field 'foo'"},
-		{.CString16, false, false, true, "'v' of type 'cstring16' has no field 'foo'"},
-		{.Int, true, false, false, ""},
-		{.Int, false, true, false, ""},
+		{.Int, false, false, false, true, "'v' of type 'int' has no field 'foo'"},
+		{.Bool, false, false, false, true, "'v' of type 'bool' has no field 'foo'"},
+		{.F32, false, false, false, true, "'v' of type 'f32' has no field 'foo'"},
+		{.String, false, false, false, true, "'v' of type 'string' has no field 'foo'"},
+		{.CString, false, false, false, true, "'v' of type 'cstring' has no field 'foo'"},
+		{.String16, false, false, false, true, "'v' of type 'string16' has no field 'foo'"},
+		{.CString16, false, false, false, true, "'v' of type 'cstring16' has no field 'foo'"},
+		{.Int, true, false, false, true, "'v' of type 'int' has no field 'foo'"},
+		{.Int, false, true, false, true, "'v' of type '^int' has no field 'foo'"},
+		{.String, false, true, false, true, "'v' of type '^string' has no field 'foo'"},
+		{.Int, false, false, true, true, "'v' of type 'Count' has no field 'foo'"},
+		{.Int, false, true, true, true, "'v' of type '^Count' has no field 'foo'"},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", "v.foo", context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -54,6 +57,10 @@ retained_scalar_selector_reports_missing_field :: proc(t: ^testing.T) {
 		type, type_error := retained_typed_basic(artifact, example.kind)
 		if !testing.expect_value(t, type_error, Error.None) {return}
 		if example.alias {type, _ = artifact_alias(artifact, type)}
+		if example.named {
+			type, _ = artifact_distinct(artifact, type)
+			_, _ = artifact_symbol(artifact, "Count", scope, .Type_Name, type, false, {})
+		}
 		if example.pointer {type, _ = artifact_pointer(artifact, type)}
 		data := (^Retained_Checker_Data)(checker)
 		_, add_error := retained_universe_add(data, "v", .Variable, {mode = .Variable, type = type})
