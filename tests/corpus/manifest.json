@@ -16795,6 +16795,23 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3decl_foreign_member_library",
+      "category": "foreign_declaration",
+      "path": "cases/m3decl_foreign_member_library",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_foreign_uncovered_neighbor",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_uncovered_neighbor",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown attribute"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",

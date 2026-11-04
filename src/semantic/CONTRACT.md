@@ -533,6 +533,9 @@ checked when their target is already a resolved, nondeferred procedure and its
 parameters match the selected source input/result tuple, including pointer
 forms. Unsupported attributes, unavailable targets, mismatches and unverified
 statements remain uncovered; no partial check establishes their validity.
+An uncovered member or shared member attribute does not prevent independent
+members in the same block from being checked and registered. The block still
+returns `Uncovered_Construct`, retaining its reports and any checked members.
 False with no error means a diagnostic was recorded. Even after a diagnostic,
 the caller must check independent declarations and expression/body obligations
 where the reference does so, subject to the error limit. Success does not
@@ -540,12 +543,14 @@ validate duplicate foreign link identities across declarations, foreign imports,
 other blocks, the enclosing package, target lowering or compilation. Inputs are
 borrowed, diagnostics are copied, and allocation, failures, cancellation and
 determinism follow the attribute checker and inventory contracts. Failed calls
-can leave checked types, exact strings and a registered member prefix.
+can leave checked types, exact strings and independently registered members.
 
 `retained_foreign_entity_attributes(checker: Retained_Checker, symbol:
 Symbol_ID) -> (Retained_Foreign_Entity_Attributes, Error)` reads facts for a
 registered foreign member, revalidating its symbol kind and assigned type.
-`link_name` is a checker-owned exact-string handle; `require_results` is the
+`link_name` is a checker-owned exact-string handle; `library` is the resolved
+artifact-owned library symbol, or zero for an anonymous foreign block.
+`require_results` is the
 effective procedure requirement, and `thread_local` is the variable's checked
 model. `deferred_kind` and `deferred_procedure` identify a checked deferred
 target, or are `.None` and zero when absent. `No_Arguments`, `Inputs`,

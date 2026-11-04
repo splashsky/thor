@@ -979,6 +979,35 @@ comparisons failed for the new retained-only cases: foreign list values 0/1
 0/1 (`artifacts\corpus\20261104T091533Z-cceeb088`). These failures are not
 retained-checker successes and must not be hidden as baselines.
 
+After integration o, checked foreign procedures and variables retain their
+resolved types, library identity, link names, result-use requirements,
+thread-local model and supported deferred-procedure facts. Unsupported member
+obligations remain uncovered without hiding independently checked neighbors.
+The inventory for empty blocks and conditionals no longer depends on the
+number of declarations. Package-import intrinsic lookup now reaches the
+inventory-based builtin dispatcher; unknown inventory remains uncovered.
+The reference passed the foreign-member and link-name cases 5/5
+(`artifacts\corpus\20261104T112853Z-02365622`) and the independent-member and
+library cases 2/2 (`artifacts\corpus\20261104T113702Z-68ff948c`). The distinct
+production candidate passed 0/9 selected retained cases
+(`artifacts\corpus\20261104T113352Z-a55fb2ce`).
+
+The two-file link-name cases show that `check` accepts sufficiently similar
+signatures but rejects different parameter counts, locating the later
+procedure and identifying the earlier source. The selected reference's
+`check_link_name_uses` runs after body checking
+(`upstream\odin\src\checker.cpp`, around line 7995) and compares link names in
+source order (`upstream\odin\src\check_decl.cpp`, around lines 1278–1342).
+The retained checker has not yet implemented graph-wide link-name validation,
+including non-foreign entities and the reference's ABI-similarity rules; block
+registration is not a proof of unique or compatible link identities.
+
+The final retained whole-program probe first stops for `base:runtime`,
+`core:fmt` and `examples\demo` at `Foreign_Import_Declaration` in
+`base\runtime\core.odin`, bytes 25533–25578, rather than at its earlier foreign
+block. This is a collection-stage first stop, not proof that imports, later
+foreign members, scope completeness or bodies have been checked.
+
 ## Builtin checkpoint
 
 Outside a proven procedure, a false constant `#assert` now reports the

@@ -6,7 +6,7 @@ import "../syntax"
 @(private="package")
 Retained_Foreign_Group_Check :: struct {
 	declaration: syntax.Node_ID,
-	require_results, local_require_results, valid: bool,
+	require_results, local_require_results, valid, uncovered: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 	deferred_kind: Retained_Foreign_Deferred_Kind,
 	deferred_procedure: Symbol_ID,
@@ -112,6 +112,8 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 	defer if groups != nil {delete(groups, input.scratch)}
 	group_count := 0
 	library_checked, library_valid := false, true
+	library_symbol := Symbol_ID(0)
+	uncovered := false
 	data := (^Retained_Checker_Data)(input.checker)
 	for record in pending.members[:pending.member_count] {
 		if record.block != block {continue}
@@ -120,12 +122,14 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 		member_input := input
 		member_input.node = record.declaration.declaration
 		member, member_error := retained_foreign_registered_member(member_input, record.declaration.symbol, report)
+		if member_error == .Uncovered_Construct {uncovered = true; continue}
 		if member_error != .None {return false, member_error}
 		if member.block != block.id || member.declaration.collected != record.declaration {return false, .Invalid_Value}
 		if !library_checked {
 			library, library_error := retained_check_foreign_member_library(member_input, record.declaration.symbol, report)
 			if library_error != .None {return false, library_error}
 			library_checked, library_valid = true, library.valid
+			library_symbol = library.library
 			if !library_valid {valid = false}
 		}
 		group_index := -1
@@ -142,9 +146,11 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 				member_input, member, attributes, &group.local_require_results,
 				&group.deferred_kind, &group.deferred_procedure, report,
 			)
+			if member_error == .Uncovered_Construct {group.uncovered, uncovered = true, true; continue}
 			if member_error != .None {return false, member_error}
 			if member.kind == .Variable {
 				model, thread_valid, thread_error := retained_check_foreign_variable_thread_local(member_input, record.declaration.symbol, report)
+				if thread_error == .Uncovered_Construct {group.uncovered, uncovered = true, true; continue}
 				if thread_error != .None {return false, thread_error}
 				group.thread_local = model
 				group.valid = group.valid && thread_valid
@@ -152,19 +158,23 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			if !group.valid {valid = false}
 		}
 		group := groups[group_index]
+		if group.uncovered {uncovered = true; continue}
 		member_valid := group.valid && library_valid && block_valid
 		member_type := Type_ID(0)
 		if member.kind == .Procedure {
 			body_valid, member_body_error := retained_check_foreign_procedure_body(member_input, record.declaration.symbol, report)
+			if member_body_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_body_error != .None {return false, member_body_error}
 			if !body_valid {valid, member_valid = false, false}
 			member_type, member_error = retained_prepare_foreign_procedure(member_input, record.declaration.symbol, attributes, report)
+			if member_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_error != .None {return false, member_error}
 			if group.local_require_results {
 				result, result_error := procedure_result_type(data.artifact, member_type)
 				if result_error != .None {return false, result_error}
 				if result == 0 {
 					signature, signature_error := retained_foreign_procedure_signature(member_input, member, report)
+					if signature_error == .Uncovered_Construct {uncovered = true; continue}
 					if signature_error != .None {return false, signature_error}
 					signature_node, signature_node_error := syntax.node(input.tree, signature)
 					if signature_node_error != .None {return false, .Invalid_Value}
@@ -178,14 +188,17 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			}
 		} else if member.kind == .Variable {
 			initializer_valid, initializer_error := retained_check_foreign_variable_initializer(member_input, record.declaration.symbol, report)
+			if initializer_error == .Uncovered_Construct {uncovered = true; continue}
 			if initializer_error != .None {return false, initializer_error}
 			if !initializer_valid {valid, member_valid = false, false}
 			member_type, member_error = retained_prepare_foreign_variable_type(member_input, record.declaration.symbol, report)
+			if member_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_error != .None {return false, member_error}
 		} else {
 			return false, .Invalid_Kind
 		}
 		name, link_valid, link_error := retained_check_foreign_member_link_name(member_input, record.declaration.symbol, attributes, report)
+		if link_error == .Uncovered_Construct {uncovered = true; continue}
 		if link_error != .None {return false, link_error}
 		if !link_valid {valid, member_valid = false, false}
 		if input.diagnostics != nil && input.diagnostics.message_count != diagnostic_start {
@@ -193,9 +206,10 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 		}
 		if member_valid {
 			deferred_error := retained_check_foreign_deferred(member_input, record.declaration.symbol, member_type, group.deferred_procedure, group.deferred_kind, report)
+			if deferred_error == .Uncovered_Construct {uncovered = true; continue}
 			if deferred_error != .None {return false, deferred_error}
 			facts := Retained_Foreign_Entity_Attributes{
-				link_name = name, require_results = group.require_results, thread_local = group.thread_local,
+				link_name = name, library = library_symbol, require_results = group.require_results, thread_local = group.thread_local,
 				deferred_kind = group.deferred_kind, deferred_procedure = group.deferred_procedure,
 			}
 			if registration_error := retained_register_foreign_entity(input.checker, record.declaration.symbol, member_type, facts); registration_error != .None {
@@ -203,5 +217,6 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			}
 		}
 	}
+	if uncovered {return false, .Uncovered_Construct}
 	return valid, .None
 }

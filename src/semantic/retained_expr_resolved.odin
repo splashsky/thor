@@ -12,6 +12,7 @@ Retained_Resolved_Entity :: struct {
 
 Retained_Foreign_Entity_Attributes :: struct {
 	link_name: Exact_ID,
+	library: Symbol_ID,
 	require_results: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 	deferred_kind: Retained_Foreign_Deferred_Kind,
@@ -93,6 +94,11 @@ retained_register_foreign_entity :: proc(checker: Retained_Checker, symbol: Symb
 		return .Invalid_Value
 	}
 	if info.kind == .Variable && attributes.require_results {return .Invalid_Kind}
+	if attributes.library != 0 &&
+	   (u64(attributes.library) > u64(len(artifact.symbols)) ||
+	    artifact.symbols[int(attributes.library) - 1].kind != .Library_Name) {
+		return .Invalid_Symbol
+	}
 	if (attributes.deferred_kind == .None) != (attributes.deferred_procedure == 0) ||
 	   info.kind == .Variable && attributes.deferred_kind != .None {
 		return .Invalid_Value
@@ -104,7 +110,8 @@ retained_register_foreign_entity :: proc(checker: Retained_Checker, symbol: Symb
 		new_name, new_error := retained_foreign_link_string(data, attributes.link_name)
 		if old_error != .None || new_error != .None {return .Invalid_Value}
 		if previous.kind == info.kind && previous.type == resolved_type && previous.mode == mode &&
-		   previous.is_foreign && old_name == new_name && old.require_results == attributes.require_results &&
+		   previous.is_foreign && old_name == new_name && old.library == attributes.library &&
+		   old.require_results == attributes.require_results &&
 		   old.thread_local == attributes.thread_local && old.deferred_kind == attributes.deferred_kind &&
 		   old.deferred_procedure == attributes.deferred_procedure {return .None}
 		return .Invalid_Value
