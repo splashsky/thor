@@ -1373,17 +1373,18 @@ stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
 uncovered. Bare procedures outside foreign syntax use the Odin default.
 The resolver records a lone `#any_int` parameter prefix for integer and enum
 parameters; incompatible types and combinations with other prefixes remain
-uncovered. Calls needing non-identical argument conversions remain uncovered
-until the lowering seam can retain those conversions. For an explicitly typed
+uncovered. Calls needing non-identical `#any_int` argument conversions remain
+uncovered when their conversion legality is not established. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
-constant, or untyped `nil` assignable to a type supported by both retained
-and artifact nilability checks. It records the typed constant or nil marker and
-original spelling in the artifact, and a separate checker-owned proof tied to
-the exact symbol, type and constant or nil marker.
+constant, untyped `nil` assignable to a type supported by both retained
+and artifact nilability checks, or a checked runtime operand assignable to
+the parameter type. It records the typed constant, nil marker, or a zero-valued
+runtime marker and original spelling in the artifact, and a separate checker-owned
+proof tied to the exact symbol, type and default kind.
 The proof contains only artifact-scoped handles and lasts as long as the checker;
-neither the borrowed tree nor snapshot is retained. Nonconstant defaults and
-other default values remain uncovered. Non-final variadics, polymorphic parameters and other procedure flags remain
+neither the borrowed tree nor snapshot is retained. Other default values remain
+uncovered. Non-final variadics, polymorphic parameters and other procedure flags remain
 uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
@@ -2385,15 +2386,15 @@ is diagnosed before checking any argument or comparing argument counts; the
 result is invalid. Variadic signatures must first pass the proof checks below.
 The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
-Mismatched `#any_int` arguments remain uncovered because this seam has no
-artifact-owned record of the runtime argument conversion.
-Ordinary variadic calls with proven signatures, proven constant or nil defaults, and no
+Mismatched `#any_int` arguments remain uncovered when their conversion legality
+is not established.
+Ordinary variadic calls with proven signatures, proven defaults, and no
 parameter modifiers other than `#any_int` bind each required parameter once, and zero or
 more positional variadic elements using the element type as their expected type. A final spread
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
 the fixed and variadic parameters in order. Unbound fixed parameters use proven
-constant or nil defaults. After the supplied arguments check without findings and bind
+defaults. After the supplied arguments check without findings and bind
 distinct parameters, an available sink receives the
 reference error for the first missing fixed parameter at the call span; the
 result is invalid. Unknown and duplicate named bindings are checked and
@@ -2447,10 +2448,10 @@ bind distinct parameters with matching types, an available diagnostic sink recei
 reference error for the first missing parameter at the call span; the
 resulting operand is invalid. Provided multiple-result tuples expand in order
 when their element types match the corresponding positional parameters.
-Unbound parameters with a checker-proven constant or nil default are satisfied by
+Unbound parameters with a checker-proven default are satisfied by
 that default; the first remaining unbound parameter receives the missing
 diagnostic. Default proof must still match the symbol, type and artifact-owned
-constant or nil marker. Tombstones, unchecked defaults, stale proof, and unsupported
+constant, nil, or runtime marker. Tombstones without proof, unchecked defaults, stale proof, and unsupported
 parameter modifiers fail closed. With no sink a missing diagnostic is uncovered.
 A fixed non-polymorphic procedure with no parameter defaults and too many
 positional arguments records the reference count error after all arguments
@@ -3894,8 +3895,9 @@ suggests `nil`; toward strings and cstrings it suggests the empty string.
 Untyped failures toward aggregate goals
 and multi-pointers take the reference head with no `got` tail. Recorded parameter defaults carry
 the written spelling as pool text alongside the constant for
-candidate signatures. A zero value marks an invalid default
-callers skip silently. Calling conventions are
+candidate signatures. The legacy call binder recognizes any recorded default;
+retained callers use the originating checker's proof to distinguish runtime
+defaults from unproved zero-valued tombstones. Calling conventions are
 syntax-owned. Signature violations report `SEM017`. Signature
 checking borrows operands and caller diagnostic buffers for the call,
 answers one type per binding with parameters first, and retains
@@ -4151,8 +4153,10 @@ nil default for an existing nilable variable parameter, retaining its spelling
 in the artifact. It rejects invalid symbols or non-nilable types and preserves
 the recorded prefix on allocation failure. `parameter_default_value` borrows
 the artifact for the call and returns a constant ID, a typed-nil flag, and a
-presence flag; an existing failed-default tombstone has zero ID and false
-nil flag, distinct from a typed nil default. Both values remain artifact-scoped
+presence flag; both a failed-default tombstone and a checker-proven runtime
+default have zero ID and false nil flag, distinct from a typed nil default.
+Only the originating retained checker can distinguish and prove a runtime default.
+Both values remain artifact-scoped
 and no internal storage is exposed. Reassignment cannot invalidate either a
 recorded nil default or a no-alias parameter policy.
 

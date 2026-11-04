@@ -8,6 +8,7 @@ Retained_Parameter_Default :: struct {
 	type: Type_ID,
 	value: Constant_ID,
 	is_nil: bool,
+	runtime: bool,
 }
 
 @(private="package")
@@ -28,6 +29,22 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 			value.type = destination
 			return value, true, .None
 		}
+	}
+	if value.mode != .Constant && value.type != 0 {
+		basic, basic_error := retained_basic_info(data.artifact, value.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
+		if basic_error == .None && basic.untyped != .Invalid {
+			return {}, false, retained_uncovered_node(input, report)
+		}
+		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, value)
+		if tuple_error != .None {return {}, false, tuple_error}
+		if is_tuple {return {}, false, retained_uncovered_node(input, report)}
+		assignable, assign_error := retained_is_assignable_to(input, value, destination, true)
+		if assign_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
+		if assign_error != .None {return {}, false, assign_error}
+		if !assignable {return {}, false, retained_uncovered_node(input, report)}
+		value.type = destination
+		return value, false, .None
 	}
 	if value.mode != .Constant || value.type == 0 || value.exact == 0 ||
 	   u64(value.exact) > u64(len(data.values)) {return {}, false, retained_uncovered_node(input, report)}
@@ -61,9 +78,10 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return .Invalid_Value}
 	if is_nil {
 		if value.mode != .Value || value.exact != 0 {return .Invalid_Value}
-	} else if value.mode != .Constant || value.exact == 0 || u64(value.exact) > u64(len(data.values)) {
+	} else if value.mode == .Constant && (value.exact == 0 || u64(value.exact) > u64(len(data.values))) {
 		return .Invalid_Value
 	}
+	runtime := !is_nil && value.mode != .Constant
 	entry := artifact.symbols[int(symbol) - 1]
 	if entry.kind != .Variable || entry.type != value.type {return .Invalid_Value}
 	_, _, found, default_error := parameter_default_value(data.artifact, symbol)
@@ -85,6 +103,8 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	constant: Constant_ID
 	if is_nil {
 		default_error = artifact_param_default_nil(data.artifact, symbol, written)
+	} else if runtime {
+		default_error = artifact_param_default(data.artifact, symbol, 0, written)
 	} else {
 		exact := data.values[int(value.exact) - 1].value
 		#partial switch exact.kind {
@@ -97,7 +117,7 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 		default_error = artifact_param_default(data.artifact, symbol, constant, written)
 	}
 	if default_error != .None {return default_error}
-	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant, is_nil})
+	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant, is_nil, runtime})
 	return .None
 }
 
@@ -120,6 +140,7 @@ retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if !found || !matched || is_nil != proof.is_nil || value != proof.value {return true, false, .None}
 	parameter := artifact.symbols[int(symbol) - 1]
 	if parameter.kind != .Variable || parameter.type != proof.type {return true, false, .None}
+	if proof.runtime {return true, !is_nil && value == 0, .None}
 	if is_nil {return true, value == 0 && goal_is_nilable(data.artifact, proof.type), .None}
 	if value == 0 || u64(value) > u64(len(artifact.constants)) || artifact.constants[int(value) - 1].type != proof.type {
 		return true, false, .None

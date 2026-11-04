@@ -52,10 +52,33 @@ retained_call_test_nil_default :: proc(f: ^Retained_Builtin_Test, symbol: Symbol
 	return retained_record_parameter_default(input, symbol, value, is_nil, &report)
 }
 
-// Reference: m3expr_default_constant, m3expr_default_missing, m3expr_variadic_default and m3expr_default_nil.
+@(private="package")
+retained_call_test_runtime_default :: proc(f: ^Retained_Builtin_Test, symbol: Symbol_ID, type: Type_ID) -> Error {
+	snapshot, _ := source.create_snapshot(1, "input", "x", context.allocator)
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .EOF, span = {1, 1, 1}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 1}, tokens = {0, 2}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 0, 1}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if tree_error != .None {return .Invalid_Value}
+	defer syntax.destroy_tree(&tree)
+	input := retained_builtin_test_input(f)
+	input.snapshot, input.tree, input.node = snapshot, tree, 2
+	report: Uncovered_Report
+	value, is_nil, error := retained_checked_parameter_default(input, type, &report)
+	if error != .None {return error}
+	if is_nil {return .Invalid_Value}
+	return retained_record_parameter_default(input, symbol, value, false, &report)
+}
+
+// Reference: m3expr_default_constant, m3expr_default_missing, m3expr_variadic_default, m3expr_default_nil, m3expr_default_runtime.
 @(test)
 retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
-	for example in ([?]struct {wrapped, missing, tombstone, changed, variadic, nil_default: bool}{
+	for example in ([?]struct {wrapped, missing, tombstone, changed, variadic, nil_default, runtime: bool}{
 		{}, {wrapped = true}, {missing = true}, {wrapped = true, missing = true},
 		{tombstone = true}, {changed = true},
 		{variadic = true}, {wrapped = true, variadic = true},
@@ -64,6 +87,9 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 		{nil_default = true}, {wrapped = true, nil_default = true},
 		{missing = true, nil_default = true}, {changed = true, nil_default = true},
 		{variadic = true, nil_default = true}, {wrapped = true, variadic = true, nil_default = true},
+		{runtime = true}, {wrapped = true, runtime = true}, {missing = true, runtime = true},
+		{variadic = true, runtime = true}, {wrapped = true, variadic = true, runtime = true},
+		{changed = true, runtime = true},
 	}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -92,6 +118,9 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 		integer, _ := retained_typed_basic(f.artifact, .Int)
 		parameter_type := integer
 		if example.nil_default {parameter_type, _ = artifact_pointer(f.artifact, integer)}
+		if example.runtime {
+			_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "x", .Variable, {mode = .Variable, type = integer})
+		}
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
 		_ = retained_proc_add(f.artifact, params, results, false, "n", parameter_type, {})
@@ -101,6 +130,8 @@ retained_call_checks_proven_defaults :: proc(t: ^testing.T) {
 		} else {
 			if example.nil_default {
 				testing.expect_value(t, retained_call_test_nil_default(&f, symbol, parameter_type), Error.None)
+			} else if example.runtime {
+				testing.expect_value(t, retained_call_test_runtime_default(&f, symbol, parameter_type), Error.None)
 			} else {
 				testing.expect_value(t, retained_call_test_default(&f, symbol, integer), Error.None)
 			}
