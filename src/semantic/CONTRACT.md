@@ -2667,8 +2667,10 @@ with such a type as its hint, resolves a direct enumerator and returns its
 artifact-owned type and checker-owned exact value.
 An absent member of a complete retained enum type, or a selector on another
 proven type, reports the reference's type-selector error at a simply rendered
-identifier or parenthesized type base. Incomplete types, unrenderable bases or
-a missing diagnostic sink remain uncovered.
+identifier, qualified selector, or parenthesized type base. Qualified bases
+are rendered from identifiers, dots, and parentheses without whitespace;
+other token kinds, incomplete types, unrenderable bases or a missing diagnostic
+sink remain uncovered.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the

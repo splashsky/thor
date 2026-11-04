@@ -1,7 +1,32 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
+
+@(private="package")
+retained_type_selector_text :: proc(input: Retained_Check_Input, id: syntax.Node_ID, output: []u8) -> (string, Error) {
+	node, node_error := syntax.node(input.tree, id)
+	view, view_error := source.view(input.snapshot)
+	if node_error != .None || view_error != .None || node.span.end > u64(len(view.text)) {
+		return "", .Invalid_Value
+	}
+	at := 0
+	for index := node.tokens.start; index < node.tokens.end; index += 1 {
+		token, token_error := syntax.token(input.tree, index)
+		if token_error != .None || token.span.file != node.span.file ||
+		   token.span.start < node.span.start || token.span.end > node.span.end ||
+		   token.span.end < token.span.start {return "", .Invalid_Value}
+		#partial switch token.kind {
+		case .Identifier, .Dot, .Open_Paren, .Close_Paren:
+		case: return "", .Invalid_Kind
+		}
+		part := view.text[int(token.span.start):int(token.span.end)]
+		if len(part) > len(output) - at {return "", .Too_Small}
+		at += copy(output[at:], part)
+	}
+	return string(output[:at]), .None
+}
 
 @(private="package")
 retained_missing_type_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member: string) -> (Retained_Operand, Error) {
@@ -13,6 +38,9 @@ retained_missing_type_selector :: proc(input: Retained_Check_Input, report: ^Unc
 	if buffer == nil {return {}, .Allocation_Failed}
 	defer delete(buffer, input.scratch)
 	spelling, spelling_error := retained_simple_expression_text(input, base_id, buffer)
+	if spelling_error == .Invalid_Kind {
+		spelling, spelling_error = retained_type_selector_text(input, base_id, buffer)
+	}
 	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if spelling_error != .None {return {}, spelling_error}
 	prefix, middle, suffix := "Type '", "' has no field '", "'"
