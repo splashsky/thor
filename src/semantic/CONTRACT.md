@@ -954,6 +954,8 @@ argument evaluation. `Unknown` proves neither purity nor absence of effects,
 and composite expressions do not aggregate child classifications. Consumers
 must preserve independently evaluated child effects, check the expression
 error and diagnostics, and must not use this field alone to eliminate code.
+`read_cycle_counter_frequency` checks arity and rejects proven non-arm64
+targets with the reference diagnostic; other target descriptions fail closed.
 `optional_exit_statement` is true only on an unchanged, checked optional-exit
 expression, a status-only `or_else` with a proven diverging no-value fallback,
 or a transparently parenthesized one of those; it proves that the expression

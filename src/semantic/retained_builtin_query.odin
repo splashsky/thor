@@ -134,6 +134,19 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if type_error != .None {return {}, type_error}
 		return Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}, .None
 	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter_Frequency) {
+		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
+		if !target.valid_description(input.description) {return {}, .Invalid_Value}
+		if input.description.architecture == "arm64" || input.diagnostics == nil {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		finding := diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = node.span,
+			message = "'read_cycle_counter_frequency' is only allowed on arm64 targets",
+		}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if retained_builtin_is_bit_count(id) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_bit_count(input, id, report, node, first)

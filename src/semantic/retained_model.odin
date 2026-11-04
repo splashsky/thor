@@ -137,6 +137,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Nand,
 	Intrinsic_Atomic_Or,
 	Intrinsic_Atomic_Xor,
+	Intrinsic_Read_Cycle_Counter_Frequency,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

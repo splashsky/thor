@@ -95,6 +95,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Nand), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Or), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Xor), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter_Frequency), retained_builtin_query},
 }
 
 @(require_results)

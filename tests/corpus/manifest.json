@@ -480,6 +480,33 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_cycle_frequency_target",
+      "category": "call_checking",
+      "path": "cases/m3builtin_cycle_frequency_target",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'read_cycle_counter_frequency' is only allowed on arm64 targets"
+    },
+    {
+      "id": "m3builtin_cycle_frequency_target_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_cycle_frequency_target_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'read_cycle_counter_frequency' is only allowed on arm64 targets"
+    },
+    {
+      "id": "m3builtin_cycle_frequency_arity",
+      "category": "call_checking",
+      "path": "cases/m3builtin_cycle_frequency_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Too many arguments"
+    },
+    {
       "id": "m3builtin_reflection_no_rtti_procedure",
       "category": "type_rejection",
       "path": "cases/m3builtin_reflection_no_rtti_procedure",
