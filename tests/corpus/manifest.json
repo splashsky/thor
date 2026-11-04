@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_directive_arity",
+      "category": "checker_directives",
+      "path": "cases/m3expr_directive_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#defined' expects 1 argument, got 0",
+      "diagnostic_position": {"offset": 38, "line": 3, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_type_of_proven",
       "category": "type_directives",
       "path": "cases/m3builtin_type_of_proven",

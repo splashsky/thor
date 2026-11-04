@@ -51,10 +51,16 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if hash_token_error != .None || hash_token.kind != .Hash || hash_token.span != hash.span {
 			return {}, .Invalid_Value
 		}
-		if view.text[int(name.span.start):int(name.span.end)] == "config" {
+		directive := view.text[int(name.span.start):int(name.span.end)]
+		if directive == "config" || directive == "defined" {
+			want := u64(2) if directive == "config" else u64(1)
+			handled, operand, arity_error := retained_directive_arity(input, report, node, args_id, directive, want)
+			if handled || arity_error != .None {return operand, arity_error}
+		}
+		if directive == "config" {
 			return retained_decl_config(input, report)
 		}
-		if view.text[int(name.span.start):int(name.span.end)] == "assert" {
+		if directive == "assert" {
 			return retained_expr_assert(input, args_id, report)
 		}
 		return retained_expr_uncovered(input, report)
