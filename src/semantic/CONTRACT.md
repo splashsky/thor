@@ -5607,6 +5607,9 @@ optional values, or other unproven operands remain uncovered. A single call
 can supply a result tuple when its arity and each element type exactly match
 the signature. A single basic scalar in a multiple-result signature reports
 the expected count, actual count and exact basic type at the return statement.
+When a single returned call supplies a represented tuple with an incorrect
+arity, the count is the tuple's element count and the diagnostic covers the
+return statement.
 Unrenderable scalar types, other call results, optional values and other
 nonempty arity mismatches report uncovered. Block traversal checks returns in nested blocks
 and reports statements after a direct return as described above; procedure

@@ -120,6 +120,13 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 	if expected_count != result_count {return .Invalid_Type}
 	nested := input
 	nested.node, nested.expected_type = expression, first_type
+	previous_messages, previous_errors := 0, 0
+	previous_stopped := false
+	if input.diagnostics != nil {
+		previous_messages = input.diagnostics.message_count
+		previous_errors = input.diagnostics.error_count
+		previous_stopped = input.diagnostics.budget_stopped
+	}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
 	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
@@ -156,7 +163,15 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 	}
 	if actual_error != .None {return actual_error}
 	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
-	if actual_count != expected_count {return retained_uncovered_node(input, report)}
+	if actual_count != expected_count {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if input.diagnostics.message_count != previous_messages ||
+		   input.diagnostics.error_count != previous_errors ||
+		   input.diagnostics.budget_stopped != previous_stopped {
+			return retained_uncovered_node(nested, report)
+		}
+		return retained_stmt_return_count_diagnostic(input, report, expression, result_count, actual_count)
+	}
 	for i in 0..<expected_count {
 		actual, element_error := tuple_element(data.artifact, operand.type, i)
 		if element_error != .None {return element_error}
@@ -273,6 +288,12 @@ retained_stmt_return_count_mismatch :: proc(input: Retained_Check_Input, report:
 		if next_error != .None {return .Invalid_Value}
 		expression = next
 	}
+	return retained_stmt_return_count_diagnostic(input, report, first, result_count, count)
+}
+
+@(private="package")
+retained_stmt_return_count_diagnostic :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, first: syntax.Node_ID, result_count, count: int) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	statement, statement_error := syntax.node(input.tree, input.node)
 	if statement_error != .None {return .Invalid_Value}
 	if result_count == 0 {

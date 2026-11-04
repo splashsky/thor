@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_tuple_count",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_return_tuple_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 3 return values, got 2"
+    },
+    {
       "id": "m3stmt_type_switch_qualified",
       "category": "checker_statements",
       "path": "cases/m3stmt_type_switch_qualified",
