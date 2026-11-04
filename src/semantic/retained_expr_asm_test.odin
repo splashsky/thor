@@ -7,7 +7,7 @@ import "../target"
 import "core:testing"
 
 @(private="package")
-retained_asm_argument_test :: proc(t: ^testing.T, text: string, tokens: []syntax.Token, nodes: []syntax.Node, expression: syntax.Node_ID, message: string, mode: Addressing_Mode) {
+retained_asm_argument_test :: proc(t: ^testing.T, text: string, tokens: []syntax.Token, nodes: []syntax.Node, expression: syntax.Node_ID, message: string, mode: Addressing_Mode, other_context_index: int = 3) {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -42,7 +42,7 @@ retained_asm_argument_test :: proc(t: ^testing.T, text: string, tokens: []syntax
 	_, without_sink := check_retained_expression(input, &report)
 	testing.expect_value(t, without_sink, Error.Uncovered_Construct)
 
-	nodes[3].kind = .Expression_List
+	nodes[other_context_index].kind = .Expression_List
 	other_tree, other_error := syntax.create_tree(snapshot, tokens, nodes, context.allocator)
 	if !testing.expect_value(t, other_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&other_tree)
@@ -50,6 +50,42 @@ retained_asm_argument_test :: proc(t: ^testing.T, text: string, tokens: []syntax
 	_, other_context := check_retained_expression(input, &report)
 	testing.expect_value(t, other_context, Error.Uncovered_Construct)
 	testing.expect_value(t, sink.message_count, 1)
+}
+
+// Reference: m3compose_asm_group_statement and asm_template_statement_reject.
+@(test)
+retained_asm_expression_statements_report_illegal_use :: proc(t: ^testing.T) {
+	group_tokens := [?]syntax.Token{
+		{kind = .Kw_Asm, span = {1, 0, 3}}, {kind = .Open_Brace, span = {1, 3, 4}},
+		{kind = .Identifier, span = {1, 4, 5}}, {kind = .Close_Brace, span = {1, 5, 6}},
+		{kind = .EOF, span = {1, 6, 6}},
+	}
+	group_nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 6}, tokens = {0, 5}},
+		{kind = .Expression_Statement, parent = 1, span = {1, 0, 6}, tokens = {0, 4}},
+		{kind = .Asm_Group, parent = 2, span = {1, 0, 6}, tokens = {0, 4}},
+		{kind = .Operator, parent = 3, span = {1, 0, 3}, tokens = {0, 1}},
+		{kind = .Identifier_Expression, parent = 3, span = {1, 4, 5}, tokens = {2, 3}},
+	}
+	retained_asm_argument_test(t, "asm{x}", group_tokens[:], group_nodes[:], 3, "Illegal use of a asm group", .Invalid, 1)
+
+	template_tokens := [?]syntax.Token{
+		{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Kw_Asm, span = {1, 1, 4}},
+		{kind = .Open_Paren, span = {1, 4, 5}}, {kind = .Close_Paren, span = {1, 5, 6}},
+		{kind = .Open_Brace, span = {1, 6, 7}}, {kind = .Close_Brace, span = {1, 7, 8}},
+		{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .EOF, span = {1, 9, 9}},
+	}
+	template_nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 9}, tokens = {0, 8}},
+		{kind = .Expression_Statement, parent = 1, span = {1, 0, 9}, tokens = {0, 7}},
+		{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 9}, tokens = {0, 7}},
+		{kind = .Asm_Template, parent = 3, span = {1, 1, 8}, tokens = {1, 6}},
+		{kind = .Operator, parent = 4, span = {1, 1, 4}, tokens = {1, 2}},
+		{kind = .Parameter_List, parent = 4, span = {1, 4, 6}, tokens = {2, 4}},
+		{kind = .Asm_Body_Region, parent = 4, span = {1, 6, 8}, tokens = {4, 6}},
+	}
+	retained_asm_argument_test(t, "(asm(){})", template_tokens[:], template_nodes[:], 4,
+		"'asm' templates must either be defined as a declaration or within a procedure call directly", .No_Value, 1)
 }
 
 // Reference: m3compose_asm_argument, asm_group_illegal_reject and asm_nested_call_reject.

@@ -2186,7 +2186,8 @@ dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
 builtin entity; the ID's meaning is stable across checker sessions, and spelling
 alone does not establish such an ID.
 When an assembly group or template is an ordinary positional or named call
-argument (including parenthesized arguments), expression checking records the
+argument or an expression statement (including parenthesized forms), expression
+checking records the
 reference's illegal-use diagnostic at the assembly node and returns,
 respectively, an invalid or no-value operand. It does not inspect the group's
 members or the template's signature and instructions in this context. Assembly

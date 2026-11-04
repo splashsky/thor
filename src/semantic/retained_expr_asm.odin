@@ -23,24 +23,32 @@ retained_expr_asm_argument :: proc(input: Retained_Check_Input, report: ^Uncover
 	if parent == 0 {return retained_expr_uncovered(input, report)}
 	arguments, arguments_error := syntax.node(input.tree, parent)
 	if arguments_error != .None {return {}, .Invalid_Value}
-	if arguments.kind == .Named_Argument {
-		_, value, named_error := retained_named_call_argument(input, parent)
-		if named_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
-		if named_error != .None {return {}, named_error}
-		if value != current || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
-		parent = arguments.parent
-		arguments, arguments_error = syntax.node(input.tree, parent)
-		if arguments_error != .None {return {}, .Invalid_Value}
+	if arguments.kind == .Expression_Statement {
+		child, child_error := syntax.first_child(input.tree, parent)
+		next, next_error := syntax.next_sibling(input.tree, current)
+		if child_error != .None || next_error != .None || child != current || next != 0 {
+			return {}, .Invalid_Value
+		}
+	} else {
+		if arguments.kind == .Named_Argument {
+			_, value, named_error := retained_named_call_argument(input, parent)
+			if named_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+			if named_error != .None {return {}, named_error}
+			if value != current || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
+			parent = arguments.parent
+			arguments, arguments_error = syntax.node(input.tree, parent)
+			if arguments_error != .None {return {}, .Invalid_Value}
+		}
+		if arguments.kind != .Argument_List || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
+		call, call_error := syntax.node(input.tree, arguments.parent)
+		if call_error != .None {return {}, .Invalid_Value}
+		if call.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
+		callee, callee_error := syntax.first_child(input.tree, arguments.parent)
+		if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
+		list, list_error := syntax.next_sibling(input.tree, callee)
+		if list_error != .None {return {}, .Invalid_Value}
+		if list != parent {return retained_expr_uncovered(input, report)}
 	}
-	if arguments.kind != .Argument_List || arguments.parent == 0 {return retained_expr_uncovered(input, report)}
-	call, call_error := syntax.node(input.tree, arguments.parent)
-	if call_error != .None {return {}, .Invalid_Value}
-	if call.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
-	callee, callee_error := syntax.first_child(input.tree, arguments.parent)
-	if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
-	list, list_error := syntax.next_sibling(input.tree, callee)
-	if list_error != .None {return {}, .Invalid_Value}
-	if list != parent {return retained_expr_uncovered(input, report)}
 	operator, operator_error := syntax.first_child(input.tree, input.node)
 	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)

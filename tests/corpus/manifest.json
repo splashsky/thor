@@ -2224,6 +2224,17 @@
       "diagnostic_contains": "#partial switch statement can be only used with an enum type"
     },
     {
+      "id": "m3compose_asm_group_statement",
+      "category": "asm_boundary_error",
+      "path": "cases/m3compose_asm_group_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal use of a asm group",
+      "diagnostic_position": {"offset": 32, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3compose_target_feature_overrides",
       "category": "checker",
       "path": "cases/m3compose_target_feature_overrides",
