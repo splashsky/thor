@@ -26,8 +26,9 @@ exponent into canonical rational text in caller-owned output. Digits, exponent
 and output are borrowed only during the call; the returned text aliases output.
 Digit input may overlap the output buffer.
 It returns invalid-value or insufficient-buffer errors for invalid input or
-insufficient capacity. Negative powers may allocate from caller scratch;
-nonnegative powers write directly without scratch allocation. Results are
+insufficient capacity. Negative powers allocate from caller scratch only if the
+coefficient, after cancellation of decimal trailing zeroes, still shares a
+factor with ten; other powers write directly without scratch allocation. Results are
 deterministic and cancellation is between calls.
 
 `check_if`, `check_for_cond`, and `check_when` accept boolean types through

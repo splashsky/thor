@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3exact_negative_boundary",
+      "category": "checker_literals",
+      "path": "cases/m3exact_negative_boundary",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_negative_overflow",
+      "category": "literal_rejection",
+      "path": "cases/m3exact_negative_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid float literal"
+    },
+    {
       "id": "m3stmt_for_double_pointer",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_double_pointer",

@@ -3,6 +3,7 @@ package semantic
 import "core:testing"
 
 import "../literal"
+import "core:mem"
 
 // Reference: m3exact_arithmetic.
 @(test)
@@ -88,6 +89,21 @@ exact_decimal_positive_limit_uses_net_exponent :: proc(t: ^testing.T) {
 	invalid := literal.Number{kind = .Decimal, base = 10, digits = []u8{1, 0}, fraction_digits = 1, exponent_digits = []u8{6, 5, 5, 3, 8}}
 	_, error := exact_number(invalid, true, buffer, scratch)
 	testing.expect_value(t, error, Error.Invalid_Value)
+}
+
+// Reference: m3exact_negative_boundary and m3exact_negative_overflow.
+@(test)
+exact_decimal_negative_limit_preserves_exactness :: proc(t: ^testing.T) {
+	buffer := make([]u8, 65550, context.allocator)
+	defer delete(buffer, context.allocator)
+	number := literal.Number{kind = .Decimal, base = 10, digits = []u8{1}, exponent_negative = true, exponent_digits = []u8{6, 5, 5, 3, 6}}
+	value, error := exact_number(number, false, buffer, mem.nil_allocator())
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.kind, Exact_Kind.Rational)
+	text := value.components[0].text
+	testing.expect_value(t, len(text), 65539)
+	testing.expect_value(t, text[:3], "1/1")
+	for i in 3..<len(text) {testing.expect_value(t, text[i], u8('0'))}
 }
 
 // Reference: m3exact_bit_patterns.

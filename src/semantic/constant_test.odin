@@ -1,6 +1,7 @@
 package semantic
 
 import "../target"
+import "core:mem"
 import "core:testing"
 
 @(private="package")
@@ -88,6 +89,33 @@ decimal_positive_power_supports_overlapping_output :: proc(t: ^testing.T) {
 	value, error = const_rational_from_parts(buffer[:4], 0, false, []u8{2}, false, buffer[2:], context.allocator)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, value, "12300")
+}
+
+@(test)
+decimal_negative_power_cancels_trailing_zeroes_without_scratch :: proc(t: ^testing.T) {
+	buffer: [32]u8
+	for item in ([?]struct {digits: []u8, fraction: u64, negative: bool, expected: string}{
+		{[]u8{0, 0, 1, 3, 0}, 4, false, "13/1000"},
+		{[]u8{0, 0, 1, 3, 0}, 1, true, "-13"},
+		{[]u8{0, 0}, 2, true, "0"},
+	}) {
+		value, error := const_rational_from_parts(item.digits, item.fraction, false, nil, item.negative, buffer[:], mem.nil_allocator())
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, item.expected)
+	}
+	copy(buffer[:4], []u8{0, 1, 3, 0})
+	value, error := const_rational_from_parts(buffer[:4], 3, false, nil, true, buffer[:], mem.nil_allocator())
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "-13/100")
+	copy(buffer[:4], []u8{0, 1, 3, 0})
+	value, error = const_rational_from_parts(buffer[:4], 3, false, nil, false, buffer[2:], mem.nil_allocator())
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "13/100")
+	value, error = const_rational_from_parts([]u8{2, 0}, 2, false, nil, false, buffer[:], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "1/5")
+	_, error = const_rational_from_parts([]u8{1}, 4, false, nil, false, buffer[:12], mem.nil_allocator())
+	testing.expect_value(t, error, Error.Too_Small)
 }
 
 @(test)

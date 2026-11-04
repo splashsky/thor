@@ -110,6 +110,49 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 		}
 		return string(out[:at]), .None
 	}
+	magnitude := u64(-(exponent + 1)) + 1
+	capacity := u64(len(out))
+	if magnitude > capacity || u64(len(digits)) > capacity - magnitude ||
+	   capacity - magnitude - u64(len(digits)) < 8 {
+		return "", .Too_Small
+	}
+	first := 0
+	for first < len(digits) && digits[first] == 0 {first += 1}
+	if first == len(digits) {
+		out[0] = '0'
+		return string(out[:1]), .None
+	}
+	last := len(digits)
+	power := magnitude
+	for power > 0 && last > first && digits[last - 1] == 0 {
+		last -= 1
+		power -= 1
+	}
+	final_digit := digits[last - 1]
+	if power == 0 || final_digit % 2 != 0 && final_digit != 5 {
+		sign := 1 if negative else 0
+		coefficient := digits[first:last]
+		src := cast(uintptr)raw_data(coefficient)
+		dst := cast(uintptr)&out[sign]
+		if dst > src && dst - src < uintptr(len(coefficient)) {
+			for i := len(coefficient) - 1; i >= 0; i -= 1 {
+				out[sign + i] = '0' + coefficient[i]
+			}
+		} else {
+			for digit, i in coefficient {out[sign + i] = '0' + digit}
+		}
+		if negative {out[0] = '-'}
+		at := sign + len(coefficient)
+		if power != 0 {
+			out[at], out[at + 1] = '/', '1'
+			at += 2
+			for _ in 0..<int(power) {
+				out[at] = '0'
+				at += 1
+			}
+		}
+		return string(out[:at]), .None
+	}
 	coefficient: big.Int
 	defer big.int_destroy(&coefficient)
 	for digit in digits {
@@ -124,15 +167,15 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 	defer big.int_destroy(&numerator)
 	denominator: big.Int
 	defer big.int_destroy(&denominator)
-	magnitude, magnitude_error := decimal_power(exponent, len(digits), len(out), scratch)
+	denominator_power, magnitude_error := decimal_power(exponent, len(digits), len(out), scratch)
 	if magnitude_error != .None {
 		return "", magnitude_error
 	}
-	defer big.int_destroy(&magnitude)
+	defer big.int_destroy(&denominator_power)
 	if error := map_big_error(big.int_copy(&numerator, &coefficient, false, scratch)); error != .None {
 		return "", error
 	}
-	if error := map_big_error(big.int_copy(&denominator, &magnitude, false, scratch)); error != .None {
+	if error := map_big_error(big.int_copy(&denominator, &denominator_power, false, scratch)); error != .None {
 		return "", error
 	}
 	if negative {
