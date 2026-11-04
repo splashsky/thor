@@ -300,6 +300,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3_record_constant_arguments",
+      "category": "type_rejection",
+      "path": "cases/m3_record_constant_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic type argument"
+    },
+    {
+      "id": "m3_record_constant_arguments_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_record_constant_arguments_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic type argument"
+    },
+    {
       "id": "m3_record_type_arguments",
       "category": "type_rejection",
       "path": "cases/m3_record_type_arguments",

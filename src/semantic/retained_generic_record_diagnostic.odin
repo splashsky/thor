@@ -11,6 +11,7 @@ retained_generic_record_type_argument_error :: proc(input: Retained_Check_Input,
 	if node_error != .None || node.span.end < node.span.start || node.span.end - node.span.start > u64(max(int)) {
 		return .Invalid_Value
 	}
+
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)
@@ -27,5 +28,16 @@ retained_generic_record_type_argument_error :: proc(input: Retained_Check_Input,
 	}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM_RECORD_ARGUMENT", severity = .Error, primary = node.span, message = string(message[:]),
+	})
+}
+
+@(private="package", require_results)
+retained_generic_record_constant_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	node, error := syntax.node(input.tree, input.node)
+	if error != .None {return .Invalid_Value}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM_RECORD_ARGUMENT", severity = .Error, primary = node.span,
+		message = "Expected a constant value for this polymorphic type argument",
 	})
 }

@@ -172,6 +172,19 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			if !obligations_known {return {}, true, retained_uncovered_node(argument_input, report)}
 			args[i] = {mode = .Type, type = argument_type}
 		} else {
+			if (operand.mode == .Value || operand.mode == .Variable) && operand.type != 0 {
+				assignable, assignment_error := retained_is_assignable_to(argument_input, operand, parameter.type, false)
+				if assignment_error == .Invalid_Kind {return {}, true, retained_uncovered_node(argument_input, report)}
+				if assignment_error != .None {return {}, true, assignment_error}
+				if !assignable {return {}, true, retained_uncovered_node(argument_input, report)}
+				if finding_error := retained_generic_record_constant_error(argument_input, report); finding_error != .None {
+					return {}, true, finding_error
+				}
+				invalid_arguments = true
+				argument, argument_error = syntax.next_sibling(input.tree, argument)
+				if argument_error != .None {return {}, true, .Invalid_Value}
+				continue
+			}
 			if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 {
 				return {}, true, retained_uncovered_node(argument_input, report)
 			}

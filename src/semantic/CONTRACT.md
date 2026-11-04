@@ -5933,7 +5933,9 @@ other argument errors and unsupported named forms remain uncovered. For matching
 arity, all supplied expressions are checked before parameter compatibility.
 Values passed for type parameters produce `SEM_RECORD_ARGUMENT` at each
 argument when its reference spelling is supported; checking continues through
-the other parameters and the call returns an invalid operand. Other unproven
+the other parameters and the call returns an invalid operand. An assignable
+runtime scalar passed to a constant parameter produces the reference
+constant-required finding at that argument. Other unproven
 argument mismatches remain uncovered. The call checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent

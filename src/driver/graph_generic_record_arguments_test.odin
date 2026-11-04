@@ -12,7 +12,10 @@ Record_Argument_Finding :: struct {
 }
 
 @(private="package")
-record_argument_diagnostic_test :: proc(t: ^testing.T, text: string, findings: []Record_Argument_Finding) {
+Record_Argument_Variable :: struct {name, type_name: string}
+
+@(private="package")
+record_argument_diagnostic_test :: proc(t: ^testing.T, text: string, findings: []Record_Argument_Finding, variables: []Record_Argument_Variable = nil) {
 	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
@@ -30,6 +33,15 @@ record_argument_diagnostic_test :: proc(t: ^testing.T, text: string, findings: [
 	testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	for variable in variables {
+		type_symbol, lookup_error := semantic.lookup_name(artifact, universe, variable.type_name)
+		if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+		type, type_error := semantic.symbol_type(artifact, type_symbol)
+		if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+		symbol, symbol_error := semantic.artifact_symbol(artifact, variable.name, file, .Variable, type, false, {})
+		if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
+		testing.expect_value(t, semantic.retained_register_resolved_entity(checker, symbol, .Variable), semantic.Error.None)
+	}
 	declarations: [2]semantic.Collected_Declaration
 	collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
 	if !testing.expect_value(t, collection_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
@@ -73,4 +85,17 @@ retained_generic_record_reports_type_arguments :: proc(t: ^testing.T) {
 	record_argument_diagnostic_test(t, "package p\nR :: struct(A, B, C: typeid) {}\nx :: (R)((int), (1), (bool))\n", []Record_Argument_Finding{
 		{1, "Expected a type for the argument 'B', got (1)"},
 	})
+}
+
+// Reference: m3_record_constant_arguments and m3_record_constant_arguments_wrapped.
+@(test)
+retained_generic_record_reports_runtime_arguments :: proc(t: ^testing.T) {
+	variables := [?]Record_Argument_Variable{{"a", "int"}, {"b", "bool"}, {"c", "int"}}
+	finding := "Expected a constant value for this polymorphic type argument"
+	record_argument_diagnostic_test(t, "package p\nR :: struct(A: int, B: bool, C: int) {}\nx :: R(a, b, c)\n", []Record_Argument_Finding{
+		{0, finding}, {1, finding}, {2, finding},
+	}, variables[:])
+	record_argument_diagnostic_test(t, "package p\nR :: struct(A: int, B: bool, C: int) {}\nx :: (R)((a), (true), (c))\n", []Record_Argument_Finding{
+		{0, finding}, {2, finding},
+	}, variables[:])
 }
