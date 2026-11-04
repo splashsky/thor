@@ -1,0 +1,81 @@
+package driver
+
+import "../diagnostic"
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+@(test)
+retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
+	for example in ([?]struct {
+		attributes, convention, message: string,
+		valid: bool,
+		error: semantic.Error,
+	}{
+		{"", "", "", true, .None},
+		{"@(default_calling_convention=\"c\")", "cdecl", "", true, .None},
+		{"@(default_calling_convention=(\"context\" + \"less\"))", "contextless", "", true, .None},
+		{"@(default_calling_convention=\"odin\")", "odin", "", true, .None},
+		{"@(default_calling_convention)", "", "Expected a string value for 'default_calling_convention'", false, .None},
+		{"@(default_calling_convention=123)", "", "Expected a string value for 'default_calling_convention'", false, .None},
+		{"@(default_calling_convention=\"bad\")", "", "Unknown procedure calling convention: 'bad'", false, .None},
+		{"@(default_calling_convention=\"\")", "", "Unknown procedure calling convention: ''", false, .None},
+		{"@(default_calling_convention=\"c\", default_calling_convention=\"system\")", "cdecl", "Previous declaration of 'default_calling_convention'", false, .None},
+		{"@(default_calling_convention=123, link_prefix=\"x\")", "", "", false, .Uncovered_Construct},
+	}) {
+		buffer := make([]u8, len("package p\n") + len(example.attributes) + len(" foreign {}\n"), context.allocator)
+		defer delete(buffer, context.allocator)
+		at := copy(buffer, "package p\n")
+		at += copy(buffer[at:], example.attributes)
+		copy(buffer[at:], " foreign {}\n")
+		text := string(buffer)
+		bundle := check_text("foreign_attributes.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		messages: [2]diagnostic.Message
+		storage: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:], error_limit = 10}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+			declaration_files = files[:], diagnostics = &sink,
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			description = default_check_description(), scratch = context.allocator,
+		}
+		for node, index in nodes {
+			if node.kind == .Foreign_Block_Declaration {input.node = syntax.Node_ID(index + 1)}
+		}
+		if !testing.expect(t, input.node != 0) {return}
+		report: semantic.Uncovered_Report
+		result, valid, error := semantic.retained_check_foreign_block_attributes(input, &report)
+		testing.expect_value(t, error, example.error)
+		testing.expect_value(t, valid, example.valid)
+		testing.expect_value(t, result.default_convention, example.convention)
+		if example.message != "" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				span := messages[0].primary
+				name := "default_calling_convention"
+				testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
+					text[int(span.start):int(span.start) + len(name)] == name)
+			}
+		} else {
+			testing.expect(t, sink.message_count == 0 && sink.error_count == 0 && !sink.budget_stopped)
+		}
+	}
+}

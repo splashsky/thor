@@ -1,0 +1,168 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "../target"
+
+Retained_Foreign_Block_Attributes :: struct {
+	default_convention: string,
+}
+
+@(require_results)
+retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Foreign_Block_Attributes, bool, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, false, error}
+	if node.kind != .Foreign_Block_Declaration {return {}, false, .Invalid_Value}
+	if !target.valid_description(input.description) {return {}, false, retained_uncovered_node(input, report)}
+	namespace, namespace_error := retained_when_namespace_item(input.tree, input.node)
+	if namespace_error != .None {return {}, false, namespace_error}
+	if !namespace {return {}, false, retained_uncovered_node(input, report)}
+	matched_file := false
+	for file in input.declaration_files {
+		if file.file != node.span.file {continue}
+		if matched_file || file.scope != input.scope || file.tree != input.tree || file.snapshot != input.snapshot {
+			return {}, false, .Invalid_Value
+		}
+		matched_file = true
+	}
+	if !matched_file {return {}, false, retained_uncovered_node(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return {}, false, .Invalid_Value}
+	parent := node.parent
+	if parent != 0 {
+		parent_node, parent_error := syntax.node(input.tree, parent)
+		if parent_error != .None {return {}, false, .Invalid_Value}
+		if parent_node.kind == .Region {parent = parent_node.parent}
+	}
+	if parent == 0 {return {}, false, .Invalid_Value}
+	parent_node, parent_error := syntax.node(input.tree, parent)
+	if parent_error != .None {return {}, false, .Invalid_Value}
+	if parent_node.kind != .Attributed_Declaration {return {}, true, .None}
+	list, list_error := syntax.first_child(input.tree, parent)
+	if list_error != .None || list == 0 {return {}, false, .Invalid_Value}
+	list_node, list_node_error := syntax.node(input.tree, list)
+	if list_node_error != .None || list_node.kind != .Attribute_List {return {}, false, .Invalid_Value}
+	sink := input.diagnostics
+	saved: Retained_Diagnostic_Sink
+	if sink != nil {saved = sink^}
+	complete := false
+	defer if !complete && sink != nil {sink^ = saved}
+	result: Retained_Foreign_Block_Attributes
+	seen := false
+	valid := true
+	group, group_error := syntax.first_child(input.tree, list)
+	if group_error != .None {return {}, false, .Invalid_Value}
+	for group != 0 {
+		group_node, group_node_error := syntax.node(input.tree, group)
+		operator, operator_error := syntax.first_child(input.tree, group)
+		if group_node_error != .None || group_node.kind != .Attribute_Group ||
+		   operator_error != .None || operator == 0 {return {}, false, .Invalid_Value}
+		contents, contents_error := syntax.next_sibling(input.tree, operator)
+		if contents_error != .None || contents == 0 {return {}, false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, contents)
+		if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+		contents_node, contents_node_error := syntax.node(input.tree, contents)
+		if contents_node_error != .None {return {}, false, .Invalid_Value}
+		single := contents_node.kind == .Name
+		entry := contents
+		if !single {
+			if contents_node.kind != .Attribute_Argument_List {return {}, false, .Invalid_Value}
+			entry, contents_error = syntax.first_child(input.tree, contents)
+			if contents_error != .None {return {}, false, .Invalid_Value}
+		}
+		for entry != 0 {
+			entry_node, entry_error := syntax.node(input.tree, entry)
+			if entry_error != .None {return {}, false, .Invalid_Value}
+			name := entry
+			if !single {
+				if entry_node.kind != .Attribute_Entry {return {}, false, .Invalid_Value}
+				name, entry_error = syntax.first_child(input.tree, entry)
+				if entry_error != .None || name == 0 {return {}, false, .Invalid_Value}
+			}
+			name_node, name_error := syntax.node(input.tree, name)
+			if name_error != .None || name_node.kind != .Name || name_node.span.file != view.file ||
+			   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return {}, false, .Invalid_Value
+			}
+			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if spelling != "default_calling_convention" {return {}, false, retained_uncovered_node(input, report)}
+			if seen {
+				if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+				diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false)
+				if diagnostic_error != .None {return {}, false, diagnostic_error}
+				valid = false
+			} else {
+				seen = true
+				value := syntax.Node_ID(0)
+				if !single {
+					op, op_error := syntax.next_sibling(input.tree, name)
+					if op_error != .None {return {}, false, .Invalid_Value}
+					if op != 0 {
+						op_node, op_node_error := syntax.node(input.tree, op)
+						value, op_error = syntax.next_sibling(input.tree, op)
+						if op_node_error != .None || op_node.kind != .Operator || op_error != .None || value == 0 {
+							return {}, false, .Invalid_Value
+						}
+						next, next_error = syntax.next_sibling(input.tree, value)
+						if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+					}
+				}
+				is_string := false
+				written := ""
+				if value != 0 {
+					region, region_error := syntax.node(input.tree, value)
+					expression, expression_error := syntax.first_child(input.tree, value)
+					if region_error != .None || region.kind != .Value_Region || expression_error != .None || expression == 0 {
+						return {}, false, .Invalid_Value
+					}
+					next, next_error = syntax.next_sibling(input.tree, expression)
+					if next_error != .None || next != 0 {return {}, false, .Invalid_Value}
+					nested := input
+					nested.node, nested.expected_type = expression, 0
+					before := 0
+					if sink != nil {before = sink.message_count}
+					operand, check_error := check_retained_expression(nested, report)
+					if check_error != .None {return {}, false, check_error}
+					if sink != nil && sink.message_count != before {return {}, false, retained_uncovered_node(nested, report)}
+					data := (^Retained_Checker_Data)(input.checker)
+					if operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
+						return {}, false, retained_uncovered_node(nested, report)
+					}
+					exact := data.values[int(operand.exact)-1].value
+					is_string = exact.kind == .String
+					if is_string {written = exact.string_value}
+				}
+				if !is_string {
+					if sink == nil {return {}, false, retained_uncovered_node(input, report)}
+					diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
+						code = "SEM070", severity = .Error, primary = entry_node.span,
+						message = "Expected a string value for 'default_calling_convention'",
+					})
+					if diagnostic_error != .None {return {}, false, diagnostic_error}
+					valid = false
+				} else {
+					convention, convention_error := retained_proc_convention(written, input.description)
+					if written == "" {convention_error = .Invalid_Value}
+					if convention_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
+					if convention_error == .Invalid_Value {
+						diagnostic_error := retained_feature_attribute_error(input, report, entry_node.span, "Unknown procedure calling convention: '", written, "'")
+						if diagnostic_error != .None {return {}, false, diagnostic_error}
+						valid = false
+					} else if convention_error != .None {
+						return {}, false, convention_error
+					} else {
+						result.default_convention = "odin" if convention == "" else convention
+					}
+				}
+			}
+			if single {break}
+			entry, entry_error = syntax.next_sibling(input.tree, entry)
+			if entry_error != .None {return {}, false, .Invalid_Value}
+		}
+		group, group_error = syntax.next_sibling(input.tree, group)
+		if group_error != .None {return {}, false, .Invalid_Value}
+	}
+	complete = true
+	return result, valid, .None
+}

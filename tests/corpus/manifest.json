@@ -15565,6 +15565,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_default_convention",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_default_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a string value for 'default_calling_convention'",
+      "diagnostic_position": {"offset": 13, "line": 3, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_foreign_variable_initializers",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_variable_initializers",

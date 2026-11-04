@@ -352,6 +352,25 @@ obligation; initializers must still be checked where the reference checks them.
 Inputs are borrowed, diagnostic text is copied, no extra storage is retained,
 and cancellation and failures follow the foreign body check.
 
+`retained_check_foreign_block_attributes(input: Retained_Check_Input, report:
+^Uncovered_Report) -> (Retained_Foreign_Block_Attributes, bool, Error)` checks
+attributes on one active namespace foreign block. The input node is the block;
+the caller supplies its matching live declaration-file record and proves that
+all enclosing `when` branches are active. Checked constant-expression lookup
+requires the same scope evidence as other retained expressions. A successful
+result with `valid = true` has `default_convention` empty when absent and
+otherwise the canonical convention spelling to pass as
+`foreign_default_convention` for each member's signature. The spelling is
+immutable and remains valid independently of checker storage. Invalid values
+or duplicates record reference diagnostics and return `valid = false`;
+unhandled attributes, expressions, targets or absent diagnostic capacity fail
+closed. On an error no partial diagnostics remain in the sink. Attribute
+validation alone is not proof of complete block checking: library identity,
+members, types, bodies, link names, and all other obligations remain separate.
+The call borrows its inputs, uses the supplied scratch allocator and copies
+diagnostic text to the sink. Cancellation is between calls; failures and
+determinism follow other retained checking entries.
+
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and namespace `when` statements, including those directly inside
