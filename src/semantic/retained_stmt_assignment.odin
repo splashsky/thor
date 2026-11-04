@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -86,16 +87,29 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	nested := input
 	destination := Type_ID(0)
+	immutable_using := Symbol_ID(0)
 	context_name := "assignment to '_' identifier"
 	if variable_target != 0 {
 		target_error: Error
-		destination, target_error = retained_stmt_local_assignment_destination(input, report, variable_target)
+		destination, immutable_using, target_error = retained_stmt_local_assignment_destination(input, report, variable_target)
 		if target_error != .None {return target_error}
 		context_name = "assignment"
 	}
 	nested.node, nested.expected_type = expression, destination
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
+	if immutable_using != 0 {
+		if input.diagnostics == nil || input.diagnostics.message_count != before || operand.mode == .Invalid {
+			return retained_uncovered_node(nested, report)
+		}
+		silent := nested
+		silent.diagnostics = nil
+		_, assignment_error := retained_check_assignment(silent, operand, destination, context_name, false, report)
+		if assignment_error != .None {return assignment_error}
+		return retained_stmt_immutable_using_diagnostic(input, variable_target, immutable_using, report)
+	}
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
@@ -105,8 +119,9 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 
 @(private="package")
 retained_stmt_compound_literal_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target, expression: syntax.Node_ID, operator: syntax.Token) -> Error {
-	destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+	destination, immutable_using, target_error := retained_stmt_local_assignment_destination(input, report, target)
 	if target_error != .None {return target_error}
+	if immutable_using != 0 {return retained_uncovered_node(input, report)}
 	nested := input
 	nested.node, nested.expected_type = target, 0
 	left, left_error := check_retained_expression(nested, report)
@@ -124,8 +139,9 @@ retained_stmt_compound_literal_error :: proc(input: Retained_Check_Input, report
 
 @(private="package")
 retained_stmt_compound_integer :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target, expression: syntax.Node_ID, op: Exact_Binary) -> Error {
-	destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+	destination, immutable_using, target_error := retained_stmt_local_assignment_destination(input, report, target)
 	if target_error != .None {return target_error}
+	if immutable_using != 0 {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	basic, basic_error := retained_underlying_basic(data.artifact, destination)
 	if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
@@ -154,33 +170,101 @@ retained_stmt_compound_integer :: proc(input: Retained_Check_Input, report: ^Unc
 }
 
 @(private="package")
-retained_stmt_local_assignment_destination :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target: syntax.Node_ID) -> (Type_ID, Error) {
+retained_stmt_local_assignment_destination :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target: syntax.Node_ID) -> (Type_ID, Symbol_ID, Error) {
 	known, known_error := retained_block_local_options_known(input)
-	if known_error != .None {return 0, known_error}
-	if !known {return 0, retained_uncovered_node(input, report)}
+	if known_error != .None {return 0, 0, known_error}
+	if !known {return 0, 0, retained_uncovered_node(input, report)}
 	statement, statement_error := syntax.node(input.tree, input.node)
-	if statement_error != .None {return 0, .Invalid_Value}
+	if statement_error != .None {return 0, 0, .Invalid_Value}
 	for parent := statement.parent; parent != 0; {
 		node, node_error := syntax.node(input.tree, parent)
-		if node_error != .None {return 0, .Invalid_Value}
-		if node.kind == .Defer_Statement {return 0, retained_uncovered_node(input, report)}
+		if node_error != .None {return 0, 0, .Invalid_Value}
+		if node.kind == .Defer_Statement {return 0, 0, retained_uncovered_node(input, report)}
 		if node.kind == .Procedure_Expression {break}
 		parent = node.parent
 	}
 	nested := input
 	nested.node, nested.expected_type = target, 0
 	operand, target_error := check_retained_expression(nested, report)
-	if target_error != .None {return 0, target_error}
+	if target_error != .None {return 0, 0, target_error}
+	if operand.mode == .Value && operand.symbol != 0 && input.lexical_body != nil {
+		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+		for field in body.using_fields {
+			if field.symbol == operand.symbol {return operand.type, operand.symbol, .None}
+		}
+	}
 	if operand.mode != .Variable || operand.symbol == 0 {
-		return 0, retained_uncovered_node(nested, report)
+		return 0, 0, retained_uncovered_node(nested, report)
 	}
 	registered, registered_error := retained_lexical_operand(input.checker, input.scope, operand.symbol)
-	if registered_error == .Unresolved {return 0, retained_uncovered_node(nested, report)}
-	if registered_error != .None {return 0, registered_error}
+	if registered_error == .Unresolved {return 0, 0, retained_uncovered_node(nested, report)}
+	if registered_error != .None {return 0, 0, registered_error}
 	if registered.mode != .Variable || registered.type != operand.type {
-		return 0, retained_uncovered_node(nested, report)
+		return 0, 0, retained_uncovered_node(nested, report)
 	}
-	return registered.type, .None
+	return registered.type, 0, .None
+}
+
+@(private="package", require_results)
+retained_stmt_immutable_using_diagnostic :: proc(input: Retained_Check_Input, target: syntax.Node_ID, symbol: Symbol_ID, report: ^Uncovered_Report) -> Error {
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	field := Retained_Lexical_Using_Field{}
+	for entry in body.using_fields {
+		if entry.symbol == symbol {field = entry; break}
+	}
+	if field.symbol == 0 || field.carrier == 0 || u64(field.carrier) > u64(len(artifact.symbols)) {
+		return retained_uncovered_node(input, report)
+	}
+	carrier := artifact.symbols[int(field.carrier) - 1]
+	signature := artifact.types[int(body.signature) - 1]
+	is_parameter := false
+	for parameter in artifact.symbols {
+		if parameter.scope == signature.params && parameter.type == carrier.type &&
+		   parameter.span == carrier.span && member_name(artifact, parameter) == member_name(artifact, carrier) {
+			is_parameter = true
+			break
+		}
+	}
+	if !is_parameter || carrier.scope != body.procedure_scope {return retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, target)
+	view, view_error := source.view(input.snapshot)
+	if node_error != .None || view_error != .None || node.kind != .Identifier_Expression ||
+	   node.span.end < node.span.start || node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	name := view.text[int(node.span.start):int(node.span.end)]
+	parameter_using := artifact.symbols[int(symbol) - 1].scope == body.procedure_scope
+	prefix, suffix := "Cannot assign to '", "'"
+	if !parameter_using {suffix = "' which is from a 'using' procedure parameter"}
+	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	copy(message[at:], suffix)
+	primary := node.span
+	notes: [1]string
+	note: []u8
+	if !parameter_using {
+		primary.end = primary.start
+		note_prefix, note_suffix := "\tSuggestion: Did you mean to pass '", "' by pointer?"
+		if len(name) > max(int) - len(note_prefix) - len(note_suffix) {return .Too_Large}
+		note = make([]u8, len(note_prefix) + len(name) + len(note_suffix), input.scratch)
+		if note == nil {return .Allocation_Failed}
+		at = copy(note, note_prefix)
+		at += copy(note[at:], name)
+		copy(note[at:], note_suffix)
+		notes[0] = string(note)
+	}
+	defer delete(note, input.scratch)
+	message_notes := notes[:]
+	if parameter_using {message_notes = nil}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = primary,
+		message = string(message), notes = message_notes,
+	})
 }
 
 @(private="package")
@@ -194,8 +278,9 @@ retained_stmt_assignment_destinations :: proc(input: Retained_Check_Input, repor
 			return .Invalid_Value
 		}
 		if view.text[int(node.span.start):int(node.span.end)] != "_" {
-			destination, target_error := retained_stmt_local_assignment_destination(input, report, target)
+			destination, immutable_using, target_error := retained_stmt_local_assignment_destination(input, report, target)
 			if target_error != .None {return target_error}
+			if immutable_using != 0 {return retained_uncovered_node(input, report)}
 			destinations[i] = destination
 		}
 		next, next_error := syntax.next_sibling(input.tree, target)

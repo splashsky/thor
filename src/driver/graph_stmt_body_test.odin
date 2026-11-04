@@ -13,6 +13,9 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		{"f :: proc(using s: $T) {{x := 1; _ = x}; _ = x}", .None},
 		{"f :: proc(using s: $T) {{using s; _ = x}; _ = x}", .None},
 		{"f :: proc(using s: $T) {x :: 1; _ = x}", .None},
+		{"f :: proc(using s: $T) {x = 1}", .None},
+		{"f :: proc(using s: $T) {x = \"text\"}", .Uncovered_Construct},
+		{"f :: proc(using s: $T) {x = missing_name}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct},
 		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .Uncovered_Construct},
@@ -87,7 +90,15 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
 		                example.source, got, example.expected, report.first_kind, report.first)
-		testing.expect_value(t, sink.message_count, 0)
+		if example.source == "f :: proc(using s: $T) {x = 1}" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Cannot assign to 'x'")
+				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(1))
+				testing.expect_value(t, len(messages[0].notes), 0)
+			}
+		} else {
+			testing.expect_value(t, sink.message_count, 0)
+		}
 	}
 }
 
@@ -101,7 +112,7 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 		{"using s; x = 1", true, .None},
 		{"x :: 1 == 1; {defer {using s; _ = x}; when x {_ = 1}}", false, .None},
 		{"x :: 1 == 1; {defer using s; when x {_ = 1}}", false, .Uncovered_Construct},
-		{"using s; x = 1", false, .Uncovered_Construct},
+		{"using s; x = 1", false, .None},
 		{"_ = x; using s", false, .Uncovered_Construct},
 		{"x := 1; using s; _ = x", false, .Uncovered_Construct},
 		{"using s; using s; _ = x", false, .Uncovered_Construct},
@@ -174,7 +185,17 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
 		                example.body, got, example.expected, report.first_kind, report.first)
-		testing.expect_value(t, sink.message_count, 0)
+		if example.body == "using s; x = 1" && !example.pointer {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Cannot assign to 'x' which is from a 'using' procedure parameter")
+				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(0))
+				if testing.expect_value(t, len(messages[0].notes), 1) {
+					testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean to pass 'x' by pointer?")
+				}
+			}
+		} else {
+			testing.expect_value(t, sink.message_count, 0)
+		}
 	}
 }
 

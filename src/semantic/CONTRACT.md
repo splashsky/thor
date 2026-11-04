@@ -5496,7 +5496,10 @@ their procedure-scope evidence respects capture boundaries. Parameter fields do
 not change structural procedure type identity. Root-body variable declarations
 and statement `using` collisions with these fields fail closed; nested scopes can
 shadow them, and direct body constants retain their own lookup behavior.
-Conditional preselection requiring name lookup fails closed in a body with these
+For a single direct identifier assignment to an immutable represented field,
+the checker reports the parameter-list or statement-`using` diagnostic after
+the right side is checked and assignment compatibility is proven; mismatched
+right sides and compound or multi-assignments fail closed. Conditional preselection requiring name lookup fails closed in a body with these
 parameter fields. Collisions, promoted struct fields, invalid parameter types,
 other operand kinds, standalone procedure-type prefixes and other file tags fail
 closed.

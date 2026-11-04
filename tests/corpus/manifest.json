@@ -1469,6 +1469,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_using_parameter_readonly",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_using_parameter_readonly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x'"
+    },
+    {
+      "id": "m3stmt_using_statement_readonly",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_using_statement_readonly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is from a 'using' procedure parameter"
+    },
+    {
       "id": "m3stmt_using_parameters",
       "category": "checker_statements",
       "path": "cases/m3stmt_using_parameters",
