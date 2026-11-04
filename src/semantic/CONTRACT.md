@@ -5198,6 +5198,9 @@ result when the assignment predicate proves the conversion, including `any`.
 Boolean statuses also allow conversion among boolean types. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
 Boxing into `any` remains uncovered when retention or no-RTTI policy applies.
+When a single final result is proven incompatible, it reports the reference
+assignment diagnostic and result-type note; incompatible multiple-result
+signatures remain uncovered.
 The operand may be scalar or a checked two-value tuple; statement position
 discards its successful value. Other status types and result conversions remain uncovered.
 In a defer, these status forms report the defer error at the expression;

@@ -1,5 +1,7 @@
 package semantic
 
+import "core:mem"
+
 import "../diagnostic"
 import "../syntax"
 
@@ -113,7 +115,26 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 				return retained_expr_uncovered(input, report)
 			}
 			if assign_error != .None {return {}, assign_error}
-			if !assignable {return retained_expr_uncovered(input, report)}
+			if !assignable {
+				if count != 1 || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+				arena: mem.Dynamic_Arena
+				mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+				defer mem.dynamic_arena_destroy(&arena)
+				scratch := mem.dynamic_arena_allocator(&arena)
+				actual, actual_ok := render_member_type(data.artifact, failure, input.description, scratch)
+				expected, expected_ok := render_member_type(data.artifact, last, input.description, scratch)
+				if !actual_ok || !expected_ok {return retained_expr_uncovered(input, report)}
+				messages: [1]diagnostic.Message
+				labels: [1]diagnostic.Label
+				text: [8192]u8
+				diagnostic_count, report_error := check_or_return_end(node.span, actual, expected, messages[:], labels[:], text[:], scratch)
+				if report_error != .None {return {}, report_error}
+				if diagnostic_count != 1 {return {}, .Invalid_Value}
+				if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+					return {}, record_error
+				}
+				return result, .None
+			}
 			if input.retention_owner != 0 || input.options.no_rtti {
 				equal, equal_error := types_equal(data.artifact, failure, last)
 				if equal_error != .None {return {}, equal_error}

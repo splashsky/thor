@@ -27,10 +27,11 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		{.Bool, .Any, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 		{.Bool, .Any, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
 		{.Bool, .Bool, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
-		{.Bool, .Int, false, false, false, false, false, .Uncovered_Construct, ""},
+		{.Bool, .Int, false, false, false, false, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
+		{.Bool, .Int, true, false, false, false, false, .None, "Cannot assign end value of type 'untyped bool' to 'int' in 'or_return'"},
 		{.Bool, .Bool, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
 		{.Bool, .Bool, false, false, false, true, true, .None, "'or_return' requires the current procedure to have at least one return value"},
-		{.Bool, .Int, false, false, false, true, false, .Uncovered_Construct, ""},
+		{.Bool, .Int, false, false, false, true, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
 		{.Bool, .Bool, false, true, false, true, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 	}) {
 		text := "b or_return"
@@ -103,11 +104,13 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "b", kind, operand)
 		if !testing.expect_value(t, add_error, Error.None) {return}
 		messages: [2]diagnostic.Message
+		notes: [2]string
 		buffer: [256]u8
-		sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = statement, snapshot = snapshot,
 			enclosing_procedure = signature, diagnostics = &sink, scratch = context.allocator,
+			description = target.windows_amd64(),
 		}
 		report: Uncovered_Report
 		testing.expect_value(t, check_retained_statement(input, &report), example.error)
@@ -119,6 +122,10 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})
+			if example.result == .Int {
+				testing.expect_value(t, len(messages[0].notes), 1)
+				if len(messages[0].notes) == 1 {testing.expect_value(t, messages[0].notes[0], "\tProcedure return value type: int")}
+			}
 			input.diagnostics = nil
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 		} else if example.message == "" {

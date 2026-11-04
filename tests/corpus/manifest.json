@@ -64677,6 +64677,15 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3expr_or_return_mismatch",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_return_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign end value of type 'bool' to 'int' in 'or_return'"
+    },
+    {
       "id": "m3expr_conditional_direct_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_conditional_direct_calls",
