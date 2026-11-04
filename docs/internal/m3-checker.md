@@ -2040,6 +2040,17 @@ passed.
 
 ## Generics
 
+A final `..T` parameter can receive zero or multiple positional arguments when
+an earlier parameter already deduced `T`. Normal call checking validates the
+remaining arguments, and repeated calls reuse the same instance. Reference case
+`m3generics_variadic_bound_type` passed
+(`artifacts\corpus\20261104T135002Z-f2c27be5`); the distinct production
+candidate failed (`artifacts\corpus\20261104T135125Z-8f21e7e6`).
+An incompatible element is still uncovered by retained call checking; the
+reference rejects `m3generics_variadic_bound_mismatch`
+(`artifacts\corpus\20261104T135307Z-efc389d6`); the distinct production
+comparison also fails (`artifacts\corpus\20261104T135350Z-006558ba`).
+
 Generic call preparation accepts independently resolved integer `#any_int`
 parameters and delegates conversion to ordinary calls. It does not treat a
 polymorphic type name as a concrete declaration-scope type. Instance bodies

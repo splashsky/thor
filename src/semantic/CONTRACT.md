@@ -5587,6 +5587,9 @@ a generic parameter; the ordinary call checker applies its conversion rule.
 A type name bound by the same polymorphic signature is not independently
 resolved. Instance body checking still fails closed when declaration-scope
 lookup cannot be authenticated.
+After earlier arguments deduce its element type, a final variadic parameter
+whose syntax introduces no new polymorphic name accepts zero or more positional
+arguments; ordinary variadic call checking validates each actual argument.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.

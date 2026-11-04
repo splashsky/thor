@@ -196,7 +196,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		current, current_error = syntax.next_sibling(input.tree, current)
 		if current_error != .None {return {}, true, .Invalid_Value}
 	}
-	parameter_count, omitted_defaults := 0, 0
+	parameter_count, omitted_defaults, variadic_adjustment := 0, 0, 0
 	part, part_error := syntax.first_child(definition.tree, parameters)
 	if part_error != .None {return {}, true, .Invalid_Value}
 	for part != 0 {
@@ -258,6 +258,18 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 					value_name, value_span, definition_error = retained_polymorphic_name(definition, name)
 					if definition_error != .None {return {}, true, definition_error}
 				}
+			}
+			if info.variadic && polymorphic == 0 && !named {
+				if names != 1 || value_parameter {return {}, true, .Uncovered_Construct}
+				actual_count := 0
+				for argument != 0 {
+					actual_count += 1
+					argument, argument_error = syntax.next_sibling(input.tree, argument)
+					if argument_error != .None {return {}, true, .Invalid_Value}
+				}
+				variadic_adjustment = actual_count - 1
+				parameter_count += 1
+				continue
 			}
 			if !named && argument == 0 && info.default_node != 0 && polymorphic == 0 && names == 1 {
 				parameter_count += 1
@@ -342,7 +354,9 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return {}, true, .Invalid_Value}
 	}
-	if (!named && argument != 0) || parameter_count - omitted_defaults != argument_count || count == 0 {return {}, true, .Uncovered_Construct}
+	if (!named && argument != 0) || parameter_count - omitted_defaults + variadic_adjustment != argument_count || count == 0 {
+		return {}, true, .Uncovered_Construct
+	}
 	instance.bindings = bindings[:count]
 	values := make([]Retained_Polymorphic_Binding, count, input.scratch)
 	if values == nil {return {}, true, .Allocation_Failed}

@@ -66341,6 +66341,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_variadic_bound_mismatch",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_variadic_bound_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot assign"
+    },
+    {
+      "id": "m3generics_variadic_bound_type",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_variadic_bound_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_any_int_concrete",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_any_int_concrete",
