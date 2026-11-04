@@ -3,6 +3,27 @@ package semantic
 import "../diagnostic"
 import "../syntax"
 
+@(private="package", require_results)
+retained_reflection_runtime_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
+	symbol, symbol_error := retained_runtime_entity(input, .Type_Info)
+	if symbol_error != .None {return 0, symbol_error}
+	runtime := input
+	runtime.scope = input.runtime_scope
+	runtime.lexical_body = nil
+	selected, lookup_error := retained_lookup_checked(runtime, RETAINED_RUNTIME_NAMES[.Type_Info], report)
+	if lookup_error != .None {return 0, lookup_error}
+	if selected != symbol {return 0, .Unresolved}
+	type, type_error := retained_runtime_type(input, .Type_Info)
+	if type_error != .Unresolved {return type, type_error}
+	resolved, resolve_error := retained_resolve_entity(runtime, symbol, report)
+	if resolve_error != .None {return 0, resolve_error}
+	if resolved.mode != .Type || resolved.type == 0 {return 0, .Unresolved}
+	type, type_error = retained_runtime_type(input, .Type_Info)
+	if type_error != .None {return 0, type_error}
+	if type != resolved.type {return 0, .Invalid_Value}
+	return type, .None
+}
+
 @(private="package")
 retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
@@ -32,7 +53,7 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	runtime_type, runtime_error := retained_runtime_type(input, .Type_Info)
+	runtime_type, runtime_error := retained_reflection_runtime_type(input, report)
 	if runtime_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if runtime_error != .None {return {}, runtime_error}
 	operand, operand_error := retained_builtin_expression_or_type(input, report, argument)

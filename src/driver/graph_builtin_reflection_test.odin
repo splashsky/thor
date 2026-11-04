@@ -6,6 +6,82 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
+// Reference: m3builtin_reflection_runtime_binding and m3builtin_reflection_runtime_binding_wrapped.
+@(test)
+retained_reflection_resolves_checked_runtime_declaration :: proc(t: ^testing.T) {
+	runtime_bundle := check_text("runtime.odin", "package r\nType_Info :: struct {}\n", context.allocator,
+	                             Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&runtime_bundle)
+	client_bundle := check_text("client.odin", "package p\nf :: proc() {_ = type_info_of(int); _ = typeid_of(int)}\n", context.allocator,
+	                            Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
+	defer check_free(&client_bundle)
+	if !testing.expect(t, runtime_bundle.front_parsed != nil && client_bundle.front_parsed != nil &&
+	                      !runtime_bundle.has_errors && !client_bundle.has_errors) {return}
+	runtime_nodes := (^Parsed_Unit_Data)(runtime_bundle.front_parsed).file_nodes
+	client_nodes := (^Parsed_Unit_Data)(client_bundle.front_parsed).file_nodes
+	runtime_tree, runtime_tree_error := syntax.create_tree(runtime_bundle.snapshot, runtime_bundle.front_input[:runtime_bundle.front_input_count], runtime_nodes, context.allocator)
+	if !testing.expect_value(t, runtime_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&runtime_tree)
+	client_tree, client_tree_error := syntax.create_tree(client_bundle.snapshot, client_bundle.front_input[:client_bundle.front_input_count], client_nodes, context.allocator)
+	if !testing.expect_value(t, client_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&client_tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	runtime, _ := semantic.artifact_scope(artifact, universe, .Package)
+	runtime_file, _ := semantic.artifact_scope(artifact, runtime, .File)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	scope, _ := semantic.artifact_scope(artifact, pkg, .Procedure)
+	description := default_check_description()
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+	declarations: [1]semantic.Collected_Declaration
+	collected, collect_error := semantic.collect_retained_file_declarations(artifact, runtime, runtime_file, runtime_bundle.snapshot, runtime_tree, declarations[:])
+	if !testing.expect_value(t, collect_error, semantic.Error.None) ||
+	   !testing.expect_value(t, collected.count, 1) {return}
+	if !testing.expect_value(t, semantic.retained_register_declaration(checker, runtime_file, declarations[0]), semantic.Error.None) {return}
+	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = runtime_file, snapshot = runtime_bundle.snapshot, tree = runtime_tree}}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = client_tree, scope = scope, snapshot = client_bundle.snapshot,
+		runtime_scope = runtime, declaration_files = files[:], description = description, scratch = context.allocator,
+	}
+	found := 0
+	for node, i in client_nodes {
+		if node.kind != .Call_Expression {continue}
+		input.node = syntax.Node_ID(i + 1)
+		uncovered: [4]semantic.Builtin_Uncovered
+		report := semantic.Uncovered_Report{builtins = uncovered[:]}
+		input.unverified_package_scope = true
+		id := semantic.Builtin_ID(semantic.Builtin_Kind.Type_Info_Of) if found == 0 else
+		      semantic.Builtin_ID(semantic.Builtin_Kind.Typeid_Of)
+		_, unproved := semantic.check_retained_builtin(input, id, &report)
+		testing.expect_value(t, unproved, semantic.Error.Uncovered_Construct)
+		input.unverified_package_scope = false
+		result, error := semantic.check_retained_expression(input, &report)
+		if !testing.expectf(t, error == .None, "call %d: %v at %v", found, error, report.first_kind) {return}
+		testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
+		if found == 0 {
+			info_type, info_error := semantic.symbol_type(artifact, declarations[0].symbol)
+			if !testing.expect_value(t, info_error, semantic.Error.None) {return}
+			expected, _ := semantic.artifact_pointer(artifact, info_type)
+			equal, equal_error := semantic.types_equal(artifact, result.type, expected)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+		} else {
+			typeid_symbol, _ := semantic.lookup_name(artifact, universe, "typeid")
+			expected, _ := semantic.symbol_type(artifact, typeid_symbol)
+			equal, equal_error := semantic.types_equal(artifact, result.type, expected)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+		}
+		found += 1
+	}
+	testing.expect_value(t, found, 2)
+}
+
 // Reference: m3builtin_reflection_typing and m3builtin_reflection_typing_wrapped.
 @(test)
 retained_reflection_uses_selected_runtime_type_and_checks_arguments :: proc(t: ^testing.T) {

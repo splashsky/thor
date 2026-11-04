@@ -1024,6 +1024,12 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Reflection now uses checked lookup in the injected runtime package and can
+resolve its registered `Type_Info` declaration before forming the result.
+Unproved package lookup remains uncovered; a synthetic runtime declaration
+test checks resolution and both result types. Reference cases passed 2/2
+(`artifacts\corpus\20261104T110852Z-f074deef`).
+
 `#caller_expression()` now returns a string-typed value outside parameter
 defaults; a single non-identifier argument records the reference diagnostic.
 Identifier and parameter-default resolution remain uncovered. Reference cases

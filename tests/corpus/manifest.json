@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3builtin_reflection_runtime_binding",
+      "category": "type_directives",
+      "path": "cases/m3builtin_reflection_runtime_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_reflection_runtime_binding_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_reflection_runtime_binding_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"]
+    },
+    {
       "id": "m3_proc_foreign_convention_arm64_std",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_foreign_convention_arm64_std",

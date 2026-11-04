@@ -2163,6 +2163,10 @@ assertion and control-flow forms still fail closed. The policy describes
 checking context only and does not authorize lowering without preserving it.
 In check mode, retained `type_info_of` and `typeid_of` require a resolved
 `Type_Info` type from the selected runtime scope before checking an operand.
+The exact runtime declaration is looked up through the checked runtime scope;
+when its binding is proven but its declaration is unresolved, the registered
+declaration resolver supplies the type. Unproven runtime lookup remains
+uncovered.
 Proven type operands produce values of pointer-to-that-type and `typeid`,
 respectively; `type_info_of` also accepts proven values of `typeid`. Other
 proven values receive the reference argument diagnostic. Unproven types and
