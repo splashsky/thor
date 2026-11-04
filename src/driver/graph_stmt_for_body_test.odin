@@ -18,6 +18,8 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 		 .Uncovered_Construct, "", 0, 92, false, true},
 		{"package p\nf :: proc(values: $T) {for local := 1; value in values {_, _ = local, value}}\n",
 		 .Uncovered_Construct, "", 0, 37, false, false},
+		{"package p\nf :: proc(values: $T) {for key, &value in values {_ = key; value = value + 1}}\n",
+		 .None, "", 0, 0, false, false},
 	}) {
 		suffix := "S :: bit_set[0..<4]\n"
 		storage := make([]u8, len(example.text) + len(suffix))
@@ -75,6 +77,8 @@ retained_procedure_body_checks_range_loop_scopes :: proc(t: ^testing.T) {
 			operand: semantic.Retained_Operand
 			operand, bound_error = semantic.check_retained_expression(type_input, &report)
 			bound_type = operand.type
+		} else if example.text == "package p\nf :: proc(values: $T) {for key, &value in values {_ = key; value = value + 1}}\n" {
+			bound_type, bound_error = semantic.artifact_map(artifact, integer, integer)
 		} else {
 			bound_type, bound_error = semantic.artifact_slice(artifact, integer)
 		}

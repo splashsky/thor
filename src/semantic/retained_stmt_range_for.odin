@@ -69,6 +69,8 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if view_error != .None {return .Invalid_Value}
 	names: [2]string
 	spans: [2]source.Span
+	addressable: [2]bool
+	mutable: [2]bool
 	count := 0
 	duplicate := false
 	for name, name_error := syntax.first_child(input.tree, bindings); name != 0; {
@@ -76,6 +78,23 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if count == len(names) {return retained_uncovered_node(input, report)}
 		node, node_error := syntax.node(input.tree, name)
 		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Unary_Expression {
+			address_operator, address_error := syntax.first_child(input.tree, name)
+			if address_error != .None || address_operator == 0 {return .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, address_operator)
+			if operator_node_error != .None || operator_node.kind != .Operator ||
+			   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return .Invalid_Value}
+			token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+			if token_error != .None {return .Invalid_Value}
+			if token.kind != .And {return retained_uncovered_node(input, report)}
+			identifier, identifier_error := syntax.next_sibling(input.tree, address_operator)
+			if identifier_error != .None || identifier == 0 {return .Invalid_Value}
+			extra, extra_error := syntax.next_sibling(input.tree, identifier)
+			if extra_error != .None || extra != 0 {return .Invalid_Value}
+			node, node_error = syntax.node(input.tree, identifier)
+			if node_error != .None {return .Invalid_Value}
+			addressable[count] = true
+		}
 		if node.kind != .Identifier_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
 			return retained_uncovered_node(input, report)
 		}
@@ -166,6 +185,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				return retained_uncovered_node(nested, report)
 			}
 			element, index = info.elem_a, info.elem_b
+			mutable[1] = true
 		} else if info.kind == .Enumerated_Array {
 			path: [65]Type_ID
 			if operand.mode == .Constant || info.elem_a == 0 || info.elem_b == 0 ||
@@ -180,6 +200,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				return retained_uncovered_node(nested, report)
 			}
 			if count > 1 {
+				if addressable[1] {return retained_uncovered_node(input, report)}
 				if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 				finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = spans[1],
 					message = "Expected a maximum of 1 identifier, got 2"}
@@ -201,6 +222,9 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			if basic_error != .None {return basic_error}
 		}
 	}
+	for i in 0..<count {
+		if addressable[i] && !mutable[i] {return retained_uncovered_node(input, report)}
+	}
 	if index == 0 {
 		index_error: Error
 		index, index_error = retained_typed_basic(data.artifact, .Int)
@@ -211,7 +235,8 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if names[i] == "_" {continue}
 		symbol, symbol_error := artifact_symbol(data.artifact, names[i], scope, .Variable, types[i], false, spans[i])
 		if symbol_error != .None {return symbol_error}
-		if register_error := retained_register_lexical_operand(input.checker, symbol, .Value); register_error != .None {
+		mode := Addressing_Mode.Variable if addressable[i] else .Value
+		if register_error := retained_register_lexical_operand(input.checker, symbol, mode); register_error != .None {
 			return register_error
 		}
 	}

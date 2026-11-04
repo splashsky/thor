@@ -14,6 +14,10 @@ retained_for_map_binds_immutable_keys_and_values :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {key = 1; _ = value}}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for key, value in values {_ = key; value = true}}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for &key, value in values {_, _ = key, value}}\n", .Uncovered_Construct},
+		{"package p\nf :: proc(values: map[int]bool) {for key, &value in values {_ = key; value = !value}}\n", .None},
+		{"package p\nf :: proc(values: map[int]bool) {for _, &value in values {value = true}}\n", .None},
+		{"package p\nf :: proc(values: map[int]bool) {for key, &_ in values {_ = key}}\n", .None},
+		{"package p\nf :: proc(values: map[int]bool) {for key, &value in values {_, _ = key, value}; _ = value}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: map[int]bool) {for key in values {_ = key}; _ = key}\n", .Uncovered_Construct},
 		{"package p\nf :: proc(values: ^map[int]bool) {for key, value in values {_ = key + 1; if value {}}}\n", .None},
 	}) {
