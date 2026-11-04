@@ -22,8 +22,20 @@ retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: 
 		}
 		#partial switch node.kind {
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
-		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
+		     .Return_Statement, .Branch_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		case .Defer_Statement:
+			operator, operator_error := syntax.first_child(tree, statement)
+			if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+			deferred, deferred_error := syntax.next_sibling(tree, operator)
+			if deferred_error != .None || deferred == 0 {return false, .Invalid_Value}
+			deferred_node, deferred_node_error := syntax.node(tree, deferred)
+			if deferred_node_error != .None {return false, .Invalid_Value}
+			#partial switch deferred_node.kind {
+			case .Block_Statement, .Expression_Statement, .Assignment_Statement,
+			     .Return_Statement, .Branch_Statement, .Empty_Statement:
+			case: return false, .None
+			}
 		case .Local_Declaration:
 			_, _, _, known, error := retained_body_local_binding(tree, statement)
 			if error != .None || !known {return false, error}

@@ -13,6 +13,8 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 		{"when 1 == 1 {using s}; _ = x", false, .None},
 		{"using s; {x := 1; _ = x}; _ = x", false, .None},
 		{"using s; x = 1", true, .None},
+		{"x :: 1 == 1; {defer {using s; _ = x}; when x {_ = 1}}", false, .None},
+		{"x :: 1 == 1; {defer using s; when x {_ = 1}}", false, .Uncovered_Construct},
 		{"using s; x = 1", false, .Uncovered_Construct},
 		{"_ = x; using s", false, .Uncovered_Construct},
 		{"x := 1; using s; _ = x", false, .Uncovered_Construct},

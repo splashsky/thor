@@ -1355,6 +1355,10 @@ parameter-specific write diagnostics remain open. The two bound-struct fixtures
 passed the reference (`artifacts\corpus\20261104T101553Z-acf28796`), while the
 distinct production candidate failed both
 (`artifacts\corpus\20261104T101604Z-7f21fb40`).
+Preselection fails closed for a `defer using` that can shadow a conditional
+name; a deferred block keeps its separate scope. The shadowing rejection passed
+the reference (`artifacts\corpus\20261104T102134Z-d035526b`) but not the
+distinct candidate (`artifacts\corpus\20261104T102146Z-3c76da3e`).
 
 Body `when` precollects constants from selected branches before checking the
 sequence. Conditions can use ordinary block constants and constants selected by

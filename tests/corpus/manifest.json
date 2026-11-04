@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_defer_using_when_shadow",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_defer_using_when_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-constant boolean 'when' condition"
+    },
+    {
       "id": "m3stmt_using_bound_struct",
       "category": "checker_statements",
       "path": "cases/m3stmt_using_bound_struct",

@@ -5072,6 +5072,8 @@ the call-scoped flow collector so termination uses the checked selection rather
 than reevaluating after later declarations. Unproven selection and binding
 effects fail closed. Checking directives around a body `when` carry their
 checking policy into conditional selection as well as the selected statements.
+Preselection also fails closed when a deferred statement might introduce
+bindings into the enclosing scope; a deferred block has its own scope.
 
 With no file tags or vet/style options, body `using` on literal-only expression
 lists records the reference's disabled-feature diagnostic and note without
