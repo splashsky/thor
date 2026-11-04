@@ -171,11 +171,6 @@ retained_body_deferred_return :: proc(input: Retained_Check_Input, report: ^Unco
 		node, error := syntax.node(input.tree, current)
 		if error != .None {return .Invalid_Value}
 		if node.kind == .Return_Statement && return_statement == 0 {
-			return_operator, operator_error := syntax.first_child(input.tree, current)
-			if operator_error != .None || return_operator == 0 {return .Invalid_Value}
-			value, value_error := syntax.next_sibling(input.tree, return_operator)
-			if value_error != .None {return .Invalid_Value}
-			if value != 0 {return retained_uncovered_node(input, report)}
 			return_statement = current
 		} else if node.kind != .Empty_Statement {
 			return retained_uncovered_node(input, report)

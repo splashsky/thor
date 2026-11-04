@@ -28,7 +28,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {defer _ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer {return}}\n", "'return' cannot be used within a defer statement", .None},
 		{"package p\nmain :: proc() {defer {; return;}}\n", "'return' cannot be used within a defer statement", .None},
-		{"package p\nmain :: proc() {defer {return missing()}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer {return missing()}}\n", "'return' cannot be used within a defer statement", .None},
 		{"package p\nmain :: proc() {defer {return; _ = 1}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer {1; return}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer {return; return}}\n", "", .Uncovered_Construct},

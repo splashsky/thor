@@ -29,6 +29,17 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3stmt_body_defer_return_operand",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_defer_return_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'return' cannot be used within a defer statement",
+      "diagnostic_position": {"offset": 70, "line": 5, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_body_defer_return_empty",
       "category": "checker_statements",
       "path": "cases/m3stmt_body_defer_return_empty",
