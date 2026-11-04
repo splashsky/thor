@@ -1309,11 +1309,12 @@ from their written declaration or type expression.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 
-Retained non-SOA, non-raw-union struct composites cover positional
-initialization of every non-private, nonblank scalar basic field when at least
+Retained non-SOA, non-raw-union struct composites cover positional and direct
+keyed initialization of every non-private, nonblank scalar basic field when at least
 one value is nonconstant. The caller must supply a completed struct type.
-Fields with recorded defaults, attached legacy aggregate policies, keyed or
-tuple elements, partial initialization and fully constant structs remain
+Keyed elements are checked in source order; duplicate, unknown and promoted
+keys remain uncovered. Fields with recorded defaults, attached legacy aggregate
+policies, tuple elements, partial initialization and fully constant structs remain
 uncovered. Supplying every field also
 satisfies `#all_or_none`; `#simple` does not alter initialization. Explicit
 type syntax with a retention owner has the same dependency restriction as

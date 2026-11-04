@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3expr_struct_keyed",
+      "category": "expressions",
+      "path": "cases/m3expr_struct_keyed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_struct_keyed_duplicate",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_struct_keyed_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Duplicate field 'value' in structure literal"
+    },
+    {
       "id": "m3expr_cast_identity",
       "category": "expressions",
       "path": "cases/m3expr_cast_identity",

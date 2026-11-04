@@ -1,6 +1,72 @@
 package semantic
 
+import "../source"
 import "../syntax"
+
+@(private="package")
+retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, type: Type_ID, members: Scope_ID, fields: []Type_ID) -> (Retained_Operand, Error) {
+	Entry :: struct {
+		value: syntax.Node_ID,
+		field: int,
+	}
+	entries := make([]Entry, len(fields), input.scratch)
+	if entries == nil {return {}, .Allocation_Failed}
+	defer delete(entries, input.scratch)
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return {}, .Invalid_Value}
+	count := 0
+	for current := first; current != 0; {
+		if count == len(entries) {return retained_expr_uncovered(input, report)}
+		element, element_error := syntax.node(input.tree, current)
+		if element_error != .None {return {}, .Invalid_Value}
+		if element.kind != .Element_Value {return retained_expr_uncovered(input, report)}
+		key, key_error := syntax.first_child(input.tree, current)
+		if key_error != .None || key == 0 {return {}, .Invalid_Value}
+		operator, operator_error := syntax.next_sibling(input.tree, key)
+		if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
+		value, value_error := syntax.next_sibling(input.tree, operator)
+		if value_error != .None || value == 0 {return {}, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, value)
+		key_node, key_node_error := syntax.node(input.tree, key)
+		op_node, op_node_error := syntax.node(input.tree, operator)
+		if after_error != .None || after != 0 || key_node_error != .None || op_node_error != .None ||
+		   op_node.kind != .Operator || u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {
+			return {}, .Invalid_Value
+		}
+		if key_node.kind != .Identifier_Expression {return retained_expr_uncovered(input, report)}
+		if key_node.span.file != view.file || key_node.span.end < key_node.span.start ||
+		   key_node.span.end > u64(len(view.text)) {return {}, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, op_node.tokens.start)
+		if token_error != .None || token.span != op_node.span || token.kind != .Assign {return {}, .Invalid_Value}
+		name := view.text[int(key_node.span.start):int(key_node.span.end)]
+		index, matched := 0, false
+		for field in artifact.symbols {
+			if field.scope != members {continue}
+			if member_name(artifact, field) == name {matched = true; break}
+			index += 1
+		}
+		if !matched || index >= len(fields) {return retained_expr_uncovered(input, report)}
+		for prior in entries[:count] {
+			if prior.field == index {return retained_expr_uncovered(input, report)}
+		}
+		entries[count] = {value, index}
+		count += 1
+		current, element_error = syntax.next_sibling(input.tree, current)
+		if element_error != .None {return {}, .Invalid_Value}
+	}
+	if count != len(fields) {return retained_expr_uncovered(input, report)}
+	has_runtime := false
+	for entry in entries {
+		value, value_error := retained_composite_element(input, report, entry.value, fields[entry.field])
+		if value_error != .None {return {}, value_error}
+		if value.mode != .Constant {has_runtime = true}
+	}
+	if !has_runtime {return retained_expr_uncovered(input, report)}
+	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+}
 
 @(private="package")
 retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, list: syntax.Node_ID, type, base: Type_ID, info: Type_Info) -> (Retained_Operand, Error) {
@@ -40,6 +106,13 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	first, first_error := syntax.first_child(input.tree, list)
 	if first_error != .None {return {}, .Invalid_Value}
+	if first != 0 {
+		first_node, node_error := syntax.node(input.tree, first)
+		if node_error != .None {return {}, .Invalid_Value}
+		if first_node.kind == .Element_Value {
+			return retained_struct_keyed_composite(input, report, node, first, type, info.members, fields)
+		}
+	}
 	elements := 0
 	for current := first; current != 0; {
 		element, element_error := syntax.node(input.tree, current)
