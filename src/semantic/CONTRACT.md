@@ -1766,12 +1766,13 @@ argument, then named-argument syntax and the first value in reference emission
 order. It records supported non-constant, non-integer, below-one and
 above-1024 amount findings with their original spans. With no amount or a
 valid amount, it checks represented range endpoints and records interval-order
-or runtime-endpoint diagnostics. A non-nested integer range whose proven
-iteration count reaches 1024 records the reference depth diagnostic; nested
-depths and unrepresentable counts fail closed. A valid non-nested integer
-range below that threshold introduces immutable value and index bindings in
-the loop scope and checks its body once; normal declaration, control-flow and
-diagnostic obligations still apply. Unsupported expression rendering and
+or runtime-endpoint diagnostics. Integer range depth accumulates across
+authenticated nested unroll bodies; when the product reaches 1024, it records
+the reference depth diagnostic. Unrepresentable counts and nested direct-entry
+checks without their enclosing context fail closed. A valid integer range
+below that threshold introduces immutable value and index bindings in the loop
+scope and checks its body once; normal declaration, control-flow and diagnostic
+obligations still apply. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
 `checking_policy` supplies the currently scoped bounds and type-assertion

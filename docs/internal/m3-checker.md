@@ -997,11 +997,16 @@ constant requirement after endpoint type checking. Their reference cases passed
 Non-nested integer intervals also report the proven 1024-iteration depth
 boundary. The reference cases passed 2/2
 (`artifacts\corpus\20261104T091939Z-4475bced`); the old candidate passed 0/2
-(`artifacts\corpus\20261104T092002Z-7c26ec47`). Nested depth remains uncovered.
+(`artifacts\corpus\20261104T092002Z-7c26ec47`).
 Standalone integer intervals below that boundary now check their body once in
 a loop scope with immutable value/index bindings. Bare and wrapped reference
 cases passed 2/2 (`artifacts\corpus\20261104T092256Z-abe6a037`); the old
 production candidate passed 0/2 (`artifacts\corpus\20261104T092339Z-744d4f58`).
+Scoped nested integer ranges now accumulate depth and report the crossing
+loop's own count at the 1024 boundary. Nested reference cases passed 4/4
+(`artifacts\corpus\20261104T092911Z-082083b6`); the old production candidate
+passed 0/4 (`artifacts\corpus\20261104T092911Z-4978125c`). Nested direct
+entry without the enclosing check remains uncovered.
 
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively

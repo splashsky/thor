@@ -15,6 +15,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {#unroll for in 0..<4 {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll for _ in (2..<3) do _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll for i in 0..<3 {return}; _ = 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in 0..<2 {#unroll for j in 0..<511 {_, _ = i, j}; #unroll for j in 0..<3 {_ = j}}; #unroll for k in 0..<1023 {_ = k}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in ((0)..<(2)) {#unroll for j in ((0)..<(511)) {_, _ = (i), (j)}}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in 0..<2 {#unroll for j in 0..<512 {_, _ = i, j}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (512 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
+		{"package p\nmain :: proc() {#unroll for i in ((0)..<(2)) {#unroll for j in ((0)..<(512)) {_, _ = (i), (j)}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (512 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
+		{"package p\nmain :: proc() {#unroll for i, i in 0..<1024 {_ = i}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if (1 == 1) {_ = 1} else {_ = 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
@@ -110,8 +115,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
 		messages: [4]diagnostic.Message
+		notes: [4]string
 		text: [512]u8
-		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = procedure, snapshot = bundle.snapshot,
 			retention_owner = declarations[0].symbol, declaration_files = files[:],

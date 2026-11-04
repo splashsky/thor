@@ -30,6 +30,8 @@ Retained_Lexical_Body_Data :: struct {
 	procedure_scope: Scope_ID,
 	signature: Type_ID,
 	name_owner: Symbol_ID,
+	unroll_node: syntax.Node_ID,
+	unroll_depth: int,
 	parent: Retained_Lexical_Body,
 	parent_scope: Scope_ID,
 	parent_node, expression: syntax.Node_ID,
