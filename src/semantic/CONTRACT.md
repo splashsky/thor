@@ -1439,6 +1439,8 @@ SOA arrays, slices and dynamic arrays diagnose proven element types other than
 structures and arrays of at most four elements before requiring runtime metadata.
 An SOA aggregate may itself be the element of an SOA aggregate; field types
 and target-dependent layout are constructed recursively from the inner type.
+SIMD count and element diagnostics use the underlying array syntax through
+transparent parentheses, retaining the original count or element source span.
 An inline self-cycle uses an invalid recovery type immediately, so array
 variants containing it can still be compared and duplicate variants report the
 reference spelling and previous location after the corresponding cycle events.

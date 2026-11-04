@@ -66454,6 +66454,17 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_simd_parenthesized_array",
+      "category": "type_rejection",
+      "path": "cases/m3_simd_parenthesized_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid length for #simd, expected a power of two length, got '3'",
+      "diagnostic_position": {"offset": 25, "line": 2, "column": 13},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_nested_soa_layout",
       "category": "type_acceptance",
       "path": "cases/m3_nested_soa_layout",
