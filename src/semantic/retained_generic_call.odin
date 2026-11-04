@@ -50,8 +50,16 @@ retained_generic_call_argument_type :: proc(input: Retained_Check_Input, argumen
 	defer destroy_retained_checker(&checker)
 	trial := input
 	trial.checker, trial.diagnostics, trial.expected_type = checker, nil, 0
+	trial.file_reader = {}
 	report: Uncovered_Report
-	value, error := retained_generic_trial_operand(trial, argument, &report)
+	value: Retained_Operand
+	error: Error
+	if trial.lexical_body == nil && trial.control_flow == nil {
+		trial.node = argument
+		value, error = check_retained_expression(trial, &report)
+	} else {
+		value, error = retained_generic_trial_operand(trial, argument, &report)
+	}
 	if error != .None {return 0, error}
 	if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {return 0, .Uncovered_Construct}
 	original_data, original_error := artifact_data(original.artifact)

@@ -5584,7 +5584,10 @@ Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete
 signature through ordinary call checking, evaluate its `where` conditions and
 check each proven instance body once. Argument type trials use private
-artifact and checker forks; no fork-owned handles escape. The instance key is
+artifact and checker forks and cannot read external files; no fork-owned
+handles escape. General expression trials require no borrowed lexical body or
+control-flow state; otherwise only the isolated cached-operand trial is used.
+The instance key is
 the template symbol and the ordered, exact type and count bindings. Count
 keys use the selected target's default integer while body bindings remain
 untyped. Repeated keys reuse a completed instance only if the substituted

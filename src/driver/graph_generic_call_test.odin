@@ -17,6 +17,8 @@ retained_generic_call_checks_unique_instance_bodies :: proc(t: ^testing.T) {
 		{"package p\nf :: (proc \"contextless\"(x: ($T), y: ($U)) -> (T) {return (x)})\nmain :: proc() {_ = (f)(y = (true), x = (1))}\n", 1, false, "", "", {"int", "", ""}},
 		{"package p\nf :: proc \"contextless\"(x: $T, y: $U) -> T {return x}\nmain :: proc() {_ = f(1, y = true)}\n", 1, false, "", "", {"int", "", ""}},
 		{"package p\nf :: (proc \"contextless\"(x: ($T), y: ($U)) -> (T) {return (x)})\nmain :: proc() {_ = (f)((1), y = (true))}\n", 1, false, "", "", {"int", "", ""}},
+		{"package p\nf :: proc \"contextless\"(x: $T) -> T {return x}\nmain :: proc() {_ = f(1 + 2); _ = f(true && false)}\n", 2, false, "", "", {"int", "bool", ""}},
+		{"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) {return (x)})\nmain :: proc() {_ = (f)(((1) + (2))); _ = (f)(((true) && (false)))}\n", 2, false, "", "", {"int", "bool", ""}},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}

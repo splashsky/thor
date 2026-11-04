@@ -1870,6 +1870,9 @@ passed.
  Named arguments are matched to template parameters before inference, even
  when written out of order or following positional arguments
  (`m3generics_call_named`, `m3generics_call_mixed_named` and wrapped forms).
+ With no borrowed lexical or control-flow state, the private argument trial
+ also checks expressions, without access to the external file reader
+ (`m3generics_call_expression` and its wrapped form).
  Array argument dimensions supply count constants to both constraints and
  instance bodies (`m3generics_call_count_where` and its wrapped form).
  Deferred whole-program diagnostic ordering and package-scope completeness
