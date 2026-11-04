@@ -1,9 +1,91 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
+
+// Reference: m3compose_disable_init and m3compose_bedrock_fini.
+@(test)
+retained_procedure_reports_disabled_init_fini_after_signature :: proc(t: ^testing.T) {
+	for example in ([?]struct {attribute: string, disabled, sink: bool}{
+		{"init", true, true}, {"fini", true, true},
+		{"init", false, true}, {"test", true, true}, {"init", true, false},
+	}) {
+		text := "@(init)f::proc(){}"
+		if example.attribute == "fini" {text = "@(fini)f::proc(){}"}
+		if example.attribute == "test" {text = "@(test)f::proc(){}"}
+		snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [?]syntax.Token{
+			{kind = .At, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+			{kind = .Identifier, span = {1, 2, 6}}, {kind = .Close_Paren, span = {1, 6, 7}},
+			{kind = .Identifier, span = {1, 7, 8}}, {kind = .Colon, span = {1, 8, 9}},
+			{kind = .Colon, span = {1, 9, 10}}, {kind = .Kw_Proc, span = {1, 10, 14}},
+			{kind = .Open_Paren, span = {1, 14, 15}}, {kind = .Close_Paren, span = {1, 15, 16}},
+			{kind = .Open_Brace, span = {1, 16, 17}}, {kind = .Close_Brace, span = {1, 17, 18}},
+			{kind = .EOF, span = {1, 18, 18}},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 18}, tokens = {0, 13}},
+			{kind = .Attributed_Declaration, parent = 1, span = {1, 0, 18}, tokens = {0, 12}},
+			{kind = .Attribute_List, parent = 2, span = {1, 0, 7}, tokens = {0, 4}},
+			{kind = .Attribute_Group, parent = 3, span = {1, 0, 7}, tokens = {0, 4}},
+			{kind = .Operator, parent = 4, span = {1, 0, 1}, tokens = {0, 1}},
+			{kind = .Attribute_Argument_List, parent = 4, span = {1, 1, 7}, tokens = {1, 4}},
+			{kind = .Attribute_Entry, parent = 6, span = {1, 2, 6}, tokens = {2, 3}},
+			{kind = .Name, parent = 7, span = {1, 2, 6}, tokens = {2, 3}},
+			{kind = .Value_Declaration, parent = 2, span = {1, 7, 18}, tokens = {4, 12}},
+			{kind = .Name, parent = 9, span = {1, 7, 8}, tokens = {4, 5}},
+			{kind = .Value_Region, parent = 9, span = {1, 10, 18}, tokens = {7, 12}},
+			{kind = .Expression_List, parent = 11, span = {1, 10, 18}, tokens = {7, 12}},
+			{kind = .Procedure_Expression, parent = 12, span = {1, 10, 18}, tokens = {7, 12}},
+			{kind = .Procedure_Type, parent = 13, span = {1, 10, 16}, tokens = {7, 10}},
+			{kind = .Operator, parent = 14, span = {1, 10, 14}, tokens = {7, 8}},
+			{kind = .Parameter_List, parent = 14, span = {1, 14, 16}, tokens = {8, 10}},
+			{kind = .Region, parent = 13, span = {1, 16, 18}, tokens = {10, 12}},
+			{kind = .Block_Statement, parent = 17, span = {1, 16, 18}, tokens = {10, 12}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		pkg, _ := artifact_scope(artifact, universe, .Package)
+		file, _ := artifact_scope(artifact, pkg, .File)
+		description := target.windows_amd64()
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+		owner, _ := artifact_symbol(artifact, "f", pkg, .Procedure, 0, false, {1, 7, 8})
+		if !testing.expect_value(t, retained_register_declaration(checker, file, {owner, 1, 9, 0}), Error.None) {return}
+		files := [?]Retained_Declaration_File{{file = 1, scope = file, snapshot = snapshot, tree = tree}}
+		messages: [2]diagnostic.Message
+		storage: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = 13, snapshot = snapshot, retention_owner = owner,
+			declaration_files = files[:], description = description, scratch = context.allocator,
+			options = {disable_init_fini = example.disabled},
+		}
+		if example.sink {input.diagnostics = &sink}
+		report: Uncovered_Report
+		_, _, error := retained_prepare_procedure_signature(input, &report)
+		if !example.disabled || !example.sink || example.attribute == "test" {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, sink.message_count, 0)
+			continue
+		}
+		if !testing.expect_value(t, error, Error.None) || !testing.expect_value(t, sink.message_count, 1) {return}
+		testing.expect_value(t, sink.messages[0].primary, source.Span{1, 7, 8})
+		testing.expect_value(t, sink.messages[0].message, "@(init) and @(fini) have been disabled with '-disable-init-fini'")
+	}
+}
 
 // Reference: m3expr_procedure_signature and m3decl_package_procedures.
 @(test)

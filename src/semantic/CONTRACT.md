@@ -4780,6 +4780,12 @@ selected-reference completeness, contents, and lifetime requirements of
 `target_features_proven` is forwarded unchanged to every subcheck and has the
 same reference-profile and selected-feature proof requirements as the
 corresponding `Retained_Check_Input` field.
+With `disable_init_fini`, procedure signature preparation checks an authenticated
+top-level single-name declaration with exactly one unvalued `init` or `fini`
+attribute, then records the disabled-attribute error at the procedure name
+after signature checking. Missing diagnostic storage, polymorphic instances,
+other attributes and other attribute combinations remain uncovered. This
+finding alone does not establish whole-program diagnostic completeness.
 `imports` supplies each direct file import, including attributed imports,
 exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these
@@ -4865,8 +4871,10 @@ Semantic emission increments the error budget before append and stops on the
 first excess error. Held collection release retains the first budgeted errors
 and all unpromoted warnings, counts all held errors, then stops if over budget.
 For observed findings the call orders by reference byte offset, line, column
-and source path and merges equal positions, preserving the first headline and
-distinct notes. These operations do not make an uncovered run a source
+and source path and merges equal positions, preserving the first sorted headline
+and distinct notes. Equal positions retain insertion order in small ranges;
+larger ranges use the reference's unstable partition ordering, so tie selection
+depends on the full pre-merge finding sequence. These operations do not make an uncovered run a source
 rejection or prove global reference emission order.
 The first unsupported binding-affecting item in input file order is reported
 with stage `Collection`, syntax kind, and source byte span. A complete

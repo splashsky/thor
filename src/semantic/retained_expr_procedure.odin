@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -98,8 +99,18 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if !matching_file {return 0, 0, retained_uncovered_node(input, report)}
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return 0, 0, .Invalid_Value}
-	if declaration.kind != .Value_Declaration || declaration.parent != 1 {
+	if declaration.kind != .Value_Declaration {
 		return 0, 0, retained_uncovered_node(input, report)
+	}
+	disabled_init_fini := false
+	if declaration.parent != 1 {
+		if !input.options.disable_init_fini || input.diagnostics == nil || polymorphic_scope != 0 {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
+		attribute_error: Error
+		disabled_init_fini, attribute_error = retained_single_init_fini_attribute(input, entry.collected.declaration, declaration)
+		if attribute_error != .None {return 0, 0, attribute_error}
+		if !disabled_init_fini {return 0, 0, retained_uncovered_node(input, report)}
 	}
 	name, name_error := syntax.first_child(input.tree, entry.collected.declaration)
 	if name_error != .None || name == 0 {return 0, 0, .Invalid_Value}
@@ -136,7 +147,18 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		nested.scope = polymorphic_scope
 		return retained_prepare_procedure_literal_signature(nested, report)
 	}
-	return retained_prepare_procedure_literal_signature(input, report)
+	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
+	if signature_error != .None {return 0, 0, signature_error}
+	if disabled_init_fini {
+		finding := diagnostic.Message{
+			code = "SEM112", severity = .Error, primary = name_node.span,
+			message = "@(init) and @(fini) have been disabled with '-disable-init-fini'",
+		}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+			return 0, 0, diagnostic_error
+		}
+	}
+	return signature, body, .None
 }
 
 @(private="package", require_results)
