@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3stmt_type_switch_qualified",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_qualified",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown variant type, got 'B'"
+    },
+    {
+      "id": "m3stmt_type_switch_named_missing",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_named_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unhandled switch cases:"
+    },
+    {
+      "id": "m3stmt_type_switch_named_unknown",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_type_switch_named_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown variant type, got '^A'"
+    },
+    {
       "id": "m3stmt_type_switch_addressable",
       "category": "checker_statements",
       "path": "cases/m3stmt_type_switch_addressable",

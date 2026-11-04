@@ -303,7 +303,7 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 @(private="package")
 retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, value: syntax.Node_ID, type: Type_ID) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-	spelling, spelling_error := retained_type_switch_basic_pointer_text(input, type)
+	spelling, spelling_error := retained_type_switch_scalar_pointer_text(input, type)
 	if spelling_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 	if spelling_error != .None {return spelling_error}
 	defer delete(spelling, input.scratch)
@@ -323,7 +323,7 @@ retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncov
 }
 
 @(private="package", require_results)
-retained_type_switch_basic_pointer_text :: proc(input: Retained_Check_Input, type: Type_ID) -> (string, Error) {
+retained_type_switch_scalar_pointer_text :: proc(input: Retained_Check_Input, type: Type_ID) -> (string, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return "", artifact_error}
@@ -339,11 +339,21 @@ retained_type_switch_basic_pointer_text :: proc(input: Retained_Check_Input, typ
 			depth += 1
 			continue
 		}
-		basic, basic_error := retained_basic_info(checker.artifact, canonical)
+		basic, basic_error := retained_underlying_basic(checker.artifact, canonical)
 		if basic_error == .Invalid_Kind {return "", .Uncovered_Construct}
 		if basic_error != .None {return "", basic_error}
 		spelling := retained_basic_spelling(basic)
 		if basic.untyped != .Invalid || spelling == "" {return "", .Uncovered_Construct}
+		nominal := ""
+		defer if nominal != "" {delete(nominal, input.scratch)}
+		if info.kind == .Distinct {
+			found, nominal_ok: bool
+			nominal, found, nominal_ok = render_member_nominal_select(checker.artifact, canonical, input.scratch, true)
+			if !nominal_ok || !found {return "", .Uncovered_Construct}
+			spelling = nominal
+		} else if info.kind != .Basic {
+			return "", .Uncovered_Construct
+		}
 		if depth > max(int) - len(spelling) {return "", .Too_Large}
 		buffer := make([]u8, depth + len(spelling), input.scratch)
 		if buffer == nil {return "", .Allocation_Failed}
@@ -368,7 +378,7 @@ retained_type_switch_missing :: proc(input: Retained_Check_Input, report: ^Uncov
 	count, size := 0, len("Unhandled switch case: ")
 	for variant in variants {
 		if variant.seen {continue}
-		spelling, spelling_error := retained_type_switch_basic_pointer_text(input, variant.type)
+		spelling, spelling_error := retained_type_switch_scalar_pointer_text(input, variant.type)
 		if spelling_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
 		if spelling_error != .None {return spelling_error}
 		if count >= missing {

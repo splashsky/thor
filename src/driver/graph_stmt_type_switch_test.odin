@@ -25,8 +25,11 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool, string}\nmain :: proc() {switch v in x {case int:}}\n", .None, "Unhandled switch cases:", {"\tbool", "\tstring", ""}},
 		{"package p\nU :: union {^int, ^bool}\nmain :: proc() {switch v in x {case ^int: _ = v}}\n", .None, "Unhandled switch case: ^bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
+		{"package p\nU :: union {int, Alias, ^Alias}\nmain :: proc() {switch v in (x) {case int: _ = v}}\n", .None, "Unhandled switch cases:", {"\tA", "\t^A", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (string): _ = v}}\n", .None, "Unknown variant type, got 'string'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case ^int: _ = v}}\n", .None, "Unknown variant type, got '^int'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case ^Alias: _ = v}}\n", .None, "Unknown variant type, got '^A'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case q.B: _ = v}}\n", .None, "Unknown variant type, got 'B'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'", {}},
@@ -79,9 +82,9 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				defer semantic.destroy_artifact(&artifact)
 				checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
 				if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
-				defer semantic.destroy_retained_checker(&checker)
-				universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
-				scope, _ := semantic.artifact_scope(artifact, universe, .Procedure)
+						defer semantic.destroy_retained_checker(&checker)
+						universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+						scope, _ := semantic.artifact_scope(artifact, universe, .Procedure)
 				if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
 				any_symbol, lookup_error := semantic.lookup_name(artifact, universe, "any")
 				if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
@@ -141,8 +144,28 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
 		defer semantic.destroy_retained_checker(&checker)
 		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
-		scope, _ := semantic.artifact_scope(artifact, universe, .Procedure)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		scope, _ := semantic.artifact_scope(artifact, file, .Procedure)
 		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		integer_symbol, _ := semantic.lookup_name(artifact, universe, "int")
+		integer_type, _ := semantic.symbol_type(artifact, integer_symbol)
+		named_type, named_error := semantic.artifact_distinct(artifact, integer_type)
+		if !testing.expect_value(t, named_error, semantic.Error.None) {return}
+		_, name_error := semantic.artifact_symbol(artifact, "A", scope, .Type_Name, named_type, false, {})
+		if !testing.expect_value(t, name_error, semantic.Error.None) {return}
+		alias_type, alias_error := semantic.artifact_alias(artifact, named_type)
+		if !testing.expect_value(t, alias_error, semantic.Error.None) {return}
+		alias, alias_symbol_error := semantic.artifact_symbol(artifact, "Alias", scope, .Type_Name, alias_type, false, {})
+		if !testing.expect_value(t, alias_symbol_error, semantic.Error.None) ||
+		   !testing.expect_value(t, semantic.artifact_mark_symbol_alias(artifact, alias), semantic.Error.None) {return}
+		foreign_pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		foreign_type, foreign_error := semantic.artifact_distinct(artifact, integer_type)
+		if !testing.expect_value(t, foreign_error, semantic.Error.None) {return}
+		_, foreign_symbol_error := semantic.artifact_symbol(artifact, "B", foreign_pkg, .Type_Name, foreign_type, false, {})
+		if !testing.expect_value(t, foreign_symbol_error, semantic.Error.None) {return}
+		_, import_error := semantic.collect_retained_import(checker, file, foreign_pkg, "q", {1, 0, 1})
+		if !testing.expect_value(t, import_error, semantic.Error.None) {return}
 		messages: [8]diagnostic.Message
 		labels: [8]diagnostic.Label
 		notes: [8]string
@@ -214,6 +237,8 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				}
 			} else if example.message != "Unknown variant type, got 'string'" &&
 			          example.message != "Unknown variant type, got '^int'" &&
+			          example.message != "Unknown variant type, got '^A'" &&
+			          example.message != "Unknown variant type, got 'B'" &&
 			          example.message != "The element variable 'q' cannot be made addressable" &&
 			          testing.expect_value(t, len(messages[0].labels), 1) {
 				testing.expect_value(t, messages[0].labels[0].message, "previous type case")

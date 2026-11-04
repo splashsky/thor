@@ -5567,12 +5567,12 @@ Union type switches with a single identifier binding check partial cases or
 an exhaustive list of distinct exact variant types. Each case gets an
 immutable local binding of its single variant type, or the original union
 type for a default or a multi-type case. Non-partial switches report missing
-builtin variant types and pointer chains to builtin types in union declaration order; default clauses do not
+basic and distinct-basic variant types and ordinary pointer chains to them in union declaration order; default clauses do not
 cover variants. Unrenderable missing variant types remain uncovered. Repeated variant types with simple
 renderable spellings report the repeated type expression and label the
 current `case` token, matching the reference location. Exhaustiveness
 diagnostics precede duplicate-case and unmatched-case diagnostics, which
-follow case order. An unmatched basic or pointer-to-basic type reports its canonical spelling and
+follow case order. An unmatched basic, distinct-basic or pointer-to-those type reports its canonical spelling and
 the case retains the original union binding. Unrenderable unmatched types,
 unrenderable duplicate cases and unsupported control flow remain
 uncovered.
