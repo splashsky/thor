@@ -1,5 +1,6 @@
 package driver
 
+import "../diagnostic"
 import "../semantic"
 import "../syntax"
 import "core:testing"
@@ -41,9 +42,9 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 			at := copy(buffer[:], "package p\nf :: proc(p: ^i32) {\n")
 			for success in orders {
 				for failure in orders {
-					at += copy(buffer[at:], "_ = L(p, 1, 2, .")
+					at += copy(buffer[at:], "_ = L(p, 1, 2, (.")
 					at += copy(buffer[at:], success)
-					at += copy(buffer[at:], ", .")
+					at += copy(buffer[at:], "), .")
 					at += copy(buffer[at:], failure)
 					at += copy(buffer[at:], ")\n")
 				}
@@ -89,16 +90,39 @@ retained_atomic_exchange_infers_selected_order :: proc(t: ^testing.T) {
 				input.node = syntax.Node_ID(i + 1)
 				uncovered: [1]semantic.Builtin_Uncovered
 				report := semantic.Uncovered_Report{builtins = uncovered[:]}
-				result, error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), &report)
 				success, failure := found / 6, found % 6
+				messages: [1]diagnostic.Message
+				storage: [256]u8
+				sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+				input.diagnostics = &sink
+				result, error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), &report)
 				if valid[success][failure] {
 					if !testing.expectf(t, error == .None, "%s/%s: %v at %v", orders[success], orders[failure], error, report.first_kind) {return}
 					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Optional_Ok)
 					equal, equal_error := semantic.types_equal(artifact, result.type, element)
 					testing.expect_value(t, equal_error, semantic.Error.None)
 					testing.expect(t, equal)
+					testing.expect_value(t, sink.message_count, 0)
 				} else {
-					testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+					testing.expect_value(t, error, semantic.Error.None)
+					testing.expect_value(t, result.mode, semantic.Addressing_Mode.Optional_Ok)
+					if !testing.expect_value(t, sink.message_count, 1) {return}
+					expected: [256]u8
+					n := copy(expected[:], "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .")
+					n += copy(expected[n:], orders[success])
+					n += copy(expected[n:], ", failure = .")
+					n += copy(expected[n:], orders[failure])
+					testing.expect_value(t, messages[0].message, string(expected[:n]))
+					testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+					callee, _ := syntax.first_child(tree, input.node)
+					list, _ := syntax.next_sibling(tree, callee)
+					order_node, _ := syntax.first_child(tree, list)
+					for _ in 0..<3 {order_node, _ = syntax.next_sibling(tree, order_node)}
+					order, _ := syntax.node(tree, order_node)
+					testing.expect_value(t, messages[0].primary, order.span)
+					input.diagnostics = nil
+					_, uncovered_error := semantic.check_retained_builtin(input, semantic.Builtin_ID(semantic.Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), &report)
+					testing.expect_value(t, uncovered_error, semantic.Error.Uncovered_Construct)
 				}
 				found += 1
 			}

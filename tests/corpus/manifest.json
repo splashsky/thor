@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_atomic_compare_invalid_pair_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_compare_invalid_pair_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .Release, failure = .Acquire"
+    },
+    {
       "id": "m3builtin_atomic_compare_pointer",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_compare_pointer",

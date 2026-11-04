@@ -168,7 +168,20 @@ retained_builtin_atomic_compare_exchange :: proc(input: Retained_Check_Input, id
 	case 2, 4: valid = failure == 0 || failure == 1 || failure == 2
 	case 5: valid = failure == 0 || failure == 1 || failure == 2 || failure == 5
 	}
-	if !valid {return {}, retained_uncovered_builtin(input, id, report)}
+	if !valid {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		order_node, node_error := syntax.node(input.tree, arguments[2])
+		if node_error != .None {return {}, .Invalid_Value}
+		order_names := RETAINED_ATOMIC_ORDER_FIELDS
+		buffer: [256]u8
+		at := copy(buffer[:], "Illegal memory order pairing for 'atomic_compare_exchange_weak_explicit', success = .")
+		at += copy(buffer[at:], order_names[success].name)
+		at += copy(buffer[at:], ", failure = .")
+		at += copy(buffer[at:], order_names[failure].name)
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = order_node.span, message = string(buffer[:at]),
+		}); error != .None {return {}, error}
+	}
 	pointer.mode = .Optional_Ok
 	return pointer, .None
 }

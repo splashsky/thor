@@ -2372,8 +2372,9 @@ replacement assignment and a constant value of the exact selected intrinsics
 `Atomic_Memory_Order` type, accepting the verified order range and returning a
 value of the pointee type. `atomic_compare_exchange_weak_explicit` checks both
 assignments, both constant nominal orders, comparability and the reference's
-allowed success/failure order pairings; it returns an optional-ok pointee
-value. Unsupported assignments, order or pairing diagnostics, missing
+allowed success/failure order pairings; an invalid pair reports at the success
+order expression and preserves its optional-ok pointee result for recovery.
+Unsupported assignments, order diagnostics, missing
 identity, named or spread arguments and unrepresented callee spellings fail
 closed. The caller retains the atomic read-modify-write as an effect.
 The retained `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` intrinsics

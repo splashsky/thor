@@ -1024,10 +1024,17 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Invalid compare-exchange memory-order pairings now report the reference
+message at the success-order expression and retain the optional-ok recovery
+operand. The 36-pair parsed test verifies diagnostics and recovery. Bare and
+wrapped reference cases passed 2/2 (`artifacts\corpus\20261104T113300Z-f22884bb`);
+the distinct production candidate passed 0/2
+(`artifacts\corpus\20261104T113358Z-61f3f4f9`).
+
 `atomic_compare_exchange_weak_explicit` now checks represented operands and
 nominal constant success/failure orders, verifies the allowed pairing and
-comparable pointee, and returns the optional-ok pointee type. Invalid pairing,
-non-comparability and order diagnostics remain uncovered. A focused parsed
+comparable pointee, and returns the optional-ok pointee type. Non-comparability
+and individual order diagnostics remain uncovered. A focused parsed
 test exercises all 36 order pairs. Reference cases passed 3/3
 (`artifacts\corpus\20261104T112324Z-da5338a0`); the distinct production
 candidate passed 0/3 (`artifacts\corpus\20261104T112341Z-a59e9b74`).
