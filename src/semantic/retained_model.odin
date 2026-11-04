@@ -140,6 +140,9 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Read_Cycle_Counter_Frequency,
 	Intrinsic_Type_Is_Enumerated_Array,
 	Intrinsic_Type_Is_Union,
+	Intrinsic_SIMD_Bit_And,
+	Intrinsic_SIMD_Bit_Or,
+	Intrinsic_SIMD_Bit_And_Not,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

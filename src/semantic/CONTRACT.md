@@ -2524,7 +2524,8 @@ The retained `simd_reduce_or` intrinsic returns the original element type,
 including distinct identity, for represented SIMD boolean and integer values.
 Named vector wrappers, other element types, argument forms and unrepresented
 diagnostics fail closed.
-The retained `simd_bit_xor` intrinsic returns the original SIMD type for
+The retained `simd_bit_xor`, `simd_bit_and`, `simd_bit_or`, and
+`simd_bit_and_not` intrinsics return the original SIMD type for
 matching boolean or integer vector operands. Other operands, named vector
 wrappers, scalar broadcasts and unrepresented diagnostics fail closed.
 The retained `simd_shl` and `simd_shr` intrinsics accept represented vectors

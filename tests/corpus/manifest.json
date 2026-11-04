@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_simd_bitwise",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_simd_bitwise_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_simd_bitwise_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_type_shape_predicates",
       "category": "type_directives",
       "path": "cases/m3builtin_type_shape_predicates",
