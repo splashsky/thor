@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_any_int_polymorphic_header",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_any_int_polymorphic_header",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got $T"
+    },
+    {
+      "id": "m3generics_any_int_polymorphic_header_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_any_int_polymorphic_header_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got $T"
+    },
+    {
       "id": "m3generics_group_bool_rank_valid",
       "category": "procedure_groups",
       "path": "cases/m3generics_group_bool_rank_valid",

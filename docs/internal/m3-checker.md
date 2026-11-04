@@ -1918,6 +1918,9 @@ passed.
  selected candidate emits its conversion finding
  (`m3generics_group_bool_rank_conversion`, `m3generics_group_bool_rank_valid`,
  and their wrapped forms). Numeric constants do not match boolean targets.
+ An `#any_int` annotation on a polymorphic type parameter is rejected at
+ declaration time with the parameter's source location and `$T` type
+ spelling (`m3generics_any_int_polymorphic_header` and its wrapped form).
  On the rebased branch, the opt-in retained-program harness reports all 20
  selected boolean, enum-switch and four/eight/nine/sixteen-member ambiguity
  cases uncovered at `Identifier_Expression`, with no tool failures

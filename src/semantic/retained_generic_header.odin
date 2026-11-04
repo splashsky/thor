@@ -17,6 +17,9 @@ Retained_Generic_Header :: struct {
 	duplicate, previous: source.Span,
 	duplicate_name: string,
 	duplicate_count: int,
+	any_int_name: string,
+	any_int_span: source.Span,
+	any_int_count: int,
 	polymorphic: bool,
 }
 
@@ -235,6 +238,19 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		names, names_error := syntax.first_child(declaration_input.tree, part)
 		if names_error != .None || names == 0 {return false, .Invalid_Value}
 		names_node, names_node_error := syntax.node(declaration_input.tree, names)
+		any_int := false
+		if names_node_error == .None && names_node.kind == .Parameter_Prefix_List {
+			info, info_error := retained_proc_part_type(declaration_input, part, false, report)
+			if info_error == .Uncovered_Construct {return false, .None}
+			if info_error != .None {return false, info_error}
+			if !info.any_int || info.variadic || info.c_vararg || info.using_param || info.default_node != 0 {
+				return false, .None
+			}
+			any_int = true
+			names, names_error = syntax.next_sibling(declaration_input.tree, names)
+			if names_error != .None || names == 0 {return false, .Invalid_Value}
+			names_node, names_node_error = syntax.node(declaration_input.tree, names)
+		}
 		colon, colon_error := syntax.next_sibling(declaration_input.tree, names)
 		if names_node_error != .None || colon_error != .None || colon == 0 {return false, .Invalid_Value}
 		if names_node.kind != .Name_List {return false, .None}
@@ -252,6 +268,8 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		if after_type != 0 {return false, .None}
 		name, name_error := syntax.first_child(declaration_input.tree, names)
 		if name_error != .None || name == 0 {return false, .Invalid_Value}
+		parameter_name := name
+		parameter_count := 0
 		for name != 0 {
 			name_node, name_node_error := syntax.node(declaration_input.tree, name)
 			if name_node_error != .None {return false, .Invalid_Value}
@@ -275,15 +293,51 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 			if add_error := retained_generic_header_name(declaration_input, actual, false, &header); add_error != .None {
 				return false, add_error
 			}
+			parameter_count += 1
 			name, name_error = syntax.next_sibling(declaration_input.tree, name)
 			if name_error != .None {return false, .Invalid_Value}
 		}
 		known, known_error := retained_generic_header_type(declaration_input, value_type, &header, 0)
 		if known_error != .None {return false, known_error}
 		if !known {return false, .None}
+		if any_int {
+			if parameter_count != 1 {return false, .None}
+			poly_name, is_poly, poly_error := retained_generic_any_int_header_type(declaration_input, value_type, &header)
+			if poly_error != .None {return false, poly_error}
+			if is_poly {
+				parameter_node, parameter_error := syntax.node(declaration_input.tree, parameter_name)
+				if parameter_error != .None || parameter_node.kind != .Name {return false, .None}
+				header.any_int_count += 1
+				header.any_int_name, header.any_int_span = poly_name, parameter_node.span
+			} else {
+				nested := declaration_input
+				nested.node, nested.diagnostics = value_type, nil
+				local_report: Uncovered_Report
+				type, type_error := retained_resolve_type(nested, &local_report)
+				if type_error == .Uncovered_Construct || type_error == .Unresolved {return false, .None}
+				if type_error != .None {return false, type_error}
+				valid, valid_error := is_any_int_parameter_type(data.artifact, type)
+				if valid_error != .None {return false, valid_error}
+				if !valid {return false, .None}
+			}
+		}
 		part, part_error = syntax.next_sibling(declaration_input.tree, part)
 		if part_error != .None {return false, .Invalid_Value}
 	}
+	if header.polymorphic && header.duplicate_count == 0 && header.any_int_count == 1 && input.diagnostics != nil {
+		prefix := "A parameter with '#any_int' must be an integer, got $"
+		if len(header.any_int_name) > max(int) - len(prefix) {return false, .Too_Large}
+		text := make([]u8, len(prefix) + len(header.any_int_name), input.scratch)
+		if text == nil {return false, .Allocation_Failed}
+		defer delete(text, input.scratch)
+		at := copy(text, prefix)
+		copy(text[at:], header.any_int_name)
+		error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = header.any_int_span, message = string(text),
+		})
+		return error == .None, error
+	}
+	if header.any_int_count != 0 {return false, .None}
 	if !header.polymorphic || header.duplicate_count != 1 || input.diagnostics == nil {return false, .None}
 	messages: [1]diagnostic.Message
 	labels: [1]diagnostic.Label

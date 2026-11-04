@@ -5587,8 +5587,9 @@ occurs within a call.
 
 `retained_check_generic_header(input: Retained_Check_Input, owner: Symbol_ID,
 report: ^Uncovered_Report) -> (bool, Error)` optionally reports one proven
-polymorphic parameter redeclaration on the registered procedure in its
-declaring file. A true result means the finding was recorded in the supplied
+polymorphic parameter redeclaration or an `#any_int` parameter whose type is a
+polymorphic type parameter on the registered procedure in its declaring file.
+A true result means the finding was recorded in the supplied
 diagnostic sink. False does not establish that the header is valid; unsupported
 types, results, defaults, attributes, and multiple findings remain for the
 ordinary checker. The supplied declaration contexts must remain live and
