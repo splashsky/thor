@@ -47,9 +47,6 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(data.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if type == base.type && info.kind == .Basic && info.basic.typed != .Any {
-		return retained_scalar_selector_error(input, report, node, base_id, base, member_name)
-	}
 	indirect := info.kind == .Pointer
 	if indirect {
 		type, type_error = retained_underlying_type(data.artifact, info.elem_a)
@@ -58,6 +55,15 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if info_error != .None {return {}, info_error}
 	}
 	if info.kind == .SIMD {return retained_simd_selector_error(input, report, node, base_id, member_name)}
+	if info.kind == .Basic && info.basic.untyped == .Invalid {
+		#partial switch info.basic.typed {
+		case .Quaternion64, .Quaternion128, .Quaternion256:
+			return retained_quaternion_selector(input, report, node, base, info.basic.typed, indirect, member_name)
+		}
+	}
+	if type == base.type && info.kind == .Basic && info.basic.typed != .Any {
+		return retained_scalar_selector_error(input, report, node, base_id, base, member_name)
+	}
 	if info.kind == .Basic && info.basic.typed == .Any && info.basic.untyped == .Invalid {
 		return retained_any_selector(input, report, node, base, indirect, member_name)
 	}

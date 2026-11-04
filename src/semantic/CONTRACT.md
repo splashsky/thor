@@ -1467,6 +1467,12 @@ Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are
 uncovered. The artifact owns the newly created component type handle.
+Runtime typed quaternion values expose synthetic `w`, `x`, `y`, and `z`
+components of `f16`, `f32`, or `f64` for quaternion64, quaternion128, and
+quaternion256 respectively. Aliases, completed distinct types, and one pointer
+layer are followed with the same addressing and provenance rules as array
+components; other names, `xyz`, and constant quaternion values remain uncovered.
+The artifact owns the component type handle; checking does not authorize lowering.
 An explicit selector on a complete retained enum type, or an implicit selector
 with such a type as its hint, resolves a direct enumerator and returns its
 artifact-owned type and checker-owned exact value.

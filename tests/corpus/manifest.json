@@ -22445,6 +22445,15 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3expr_quaternion_components",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_quaternion_components",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_location_filename",
       "category": "checker_expressions",
       "path": "cases/m3expr_location_policy",
