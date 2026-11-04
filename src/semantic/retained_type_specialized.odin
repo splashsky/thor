@@ -27,10 +27,10 @@ retained_type_specialized_slice :: proc(input: Retained_Check_Input, id: syntax.
 	if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
 	element, element_error := syntax.next_sibling(input.tree, parameters)
 	if element_error != .None || element == 0 {return false, .Invalid_Value}
-	element_node, node_error := syntax.node(input.tree, element)
-	if node_error != .None {return false, .Invalid_Value}
+	element_id, element_node, node_error := retained_builtin_unparen(input.tree, element)
+	if node_error != .None {return false, node_error}
 	if element_node.kind != .Polymorphic_Type {return false, .None}
-	if _, _, name_error := retained_generic_syntax_name(input, element); name_error == .Uncovered_Construct {
+	if _, _, name_error := retained_generic_syntax_name(input, element_id); name_error == .Uncovered_Construct {
 		return false, .None
 	} else if name_error != .None {
 		return false, name_error

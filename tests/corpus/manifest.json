@@ -67284,6 +67284,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_body_specialized_slice",
+      "category": "type_acceptance",
+      "path": "cases/m3_body_specialized_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_body_specialized_slice_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_body_specialized_slice_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_soa_invalid_element_dynamic",
       "category": "type_rejection",
       "path": "cases/m3_soa_invalid_element_dynamic",

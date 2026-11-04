@@ -131,7 +131,14 @@ retained_body_polymorphic_scope :: proc(input: Retained_Check_Input, report: ^Un
 		if node_error != .None {return 0, .Invalid_Value}
 		if node.kind == .Procedure_Expression {continue}
 		if node.kind == .Polymorphic_Type || node.kind == .Polymorphic_Name {
-			name, span, name_error := retained_polymorphic_name(input, current)
+			name: string
+			span: source.Span
+			name_error: Error
+			if node.kind == .Polymorphic_Type {
+				name, span, name_error = retained_generic_syntax_name(input, current, true)
+			} else {
+				name, span, name_error = retained_polymorphic_name(input, current)
+			}
 			if name_error == .Uncovered_Construct {return 0, retained_uncovered_node(input, report)}
 			if name_error != .None {return 0, name_error}
 			match := -1
@@ -152,7 +159,6 @@ retained_body_polymorphic_scope :: proc(input: Retained_Check_Input, report: ^Un
 				return 0, retained_uncovered_node(input, report)
 			}
 			spans[match] = span
-			continue
 		}
 		child, child_error := syntax.first_child(input.tree, current)
 		if child_error != .None {return 0, .Invalid_Value}

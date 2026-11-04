@@ -2124,7 +2124,7 @@ the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.
 The body entry validates names against the procedure parameter declarations,
 builds an independent lexical binding scope, and checks its substituted
-signature and body. Missing, duplicate, contradictory, constrained or otherwise
+signature and body. Missing, duplicate, contradictory or otherwise
 unproven parameters fail closed; invalid handles and resource failures propagate.
 For an authenticated compile-time value parameter without a default or modifier,
 signature preparation uses the bound constant's type, and the body resolves its
