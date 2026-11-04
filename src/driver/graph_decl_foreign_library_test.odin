@@ -130,4 +130,59 @@ retained_foreign_member_resolves_its_library :: proc(t: ^testing.T) {
 		}
 		testing.expect(t, messages[0].primary.start < messages[1].primary.start)
 	}
+
+	@(test)
+	retained_foreign_variable_checks_each_initializer :: proc(t: ^testing.T) {
+		text := "package p\nforeign { left, right: int = 1, 2; plain: int; inferred := 3 }\n"
+		bundle := check_text("foreign.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [4]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect(t, collect_error == .None && collected.count == 4) {return}
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		messages: [3]diagnostic.Message
+		diagnostic_text: [256]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = diagnostic_text[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+			declaration_files = files[:], diagnostics = &sink,
+			description = default_check_description(), scratch = context.allocator,
+		}
+		report: semantic.Uncovered_Report
+		for declaration, index in declarations {
+			if !testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declaration), semantic.Error.None) {return}
+			input.node = declaration.declaration
+			valid, error := semantic.retained_check_foreign_variable_initializer(input, declaration.symbol, &report)
+			testing.expect_value(t, error, semantic.Error.None)
+			testing.expect_value(t, valid, index == 2)
+			if index == 0 {
+				without_sink := input
+				without_sink.diagnostics = nil
+				_, no_sink_error := semantic.retained_check_foreign_variable_initializer(without_sink, declaration.symbol, &report)
+				testing.expect_value(t, no_sink_error, semantic.Error.Uncovered_Construct)
+			}
+		}
+		if !testing.expect_value(t, sink.message_count, 3) {return}
+		for message, index in messages {
+			testing.expect_value(t, message.message, "A foreign variable declaration cannot have a default value")
+			span := message.primary
+			member := declarations[index if index < 2 else 3]
+			member_span, span_error := semantic.symbol_span(artifact, member.symbol)
+			testing.expect(t, span_error == .None && span.file == 1 && span.start == member_span.start && span.end == span.start)
+		}
+	}
 }

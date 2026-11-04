@@ -15565,6 +15565,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_variable_initializers",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_variable_initializers",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A foreign variable declaration cannot have a default value",
+      "diagnostic_position": {"offset": 22, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_foreign_procedure_bodies",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_procedure_bodies",

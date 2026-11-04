@@ -339,6 +339,19 @@ where the reference does so. Inputs are borrowed for the call, diagnostics
 copy into the sink, no extra storage is retained and cancellation is between
 calls; resource and handle failures remain distinct.
 
+`retained_check_foreign_variable_initializer(input: Retained_Check_Input,
+symbol: Symbol_ID, report: ^Uncovered_Report) -> (bool, Error)` checks whether
+one registered, active file/package foreign variable has a corresponding
+initializer. The caller supplies the same member authentication and active-branch
+evidence as the library check. The result is true without a corresponding
+initializer; otherwise it is false and records the reference diagnostic at the
+name's start. A missing sink fails closed. Each name of a grouped declaration is
+checked separately. This does not validate declaration arity, the type,
+initializer expression, attributes, library, link name, or any other checking
+obligation; initializers must still be checked where the reference checks them.
+Inputs are borrowed, diagnostic text is copied, no extra storage is retained,
+and cancellation and failures follow the foreign body check.
+
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope
 imports and namespace `when` statements, including those directly inside
