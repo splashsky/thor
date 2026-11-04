@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 Retained_Proc_Part :: struct {
@@ -167,6 +168,49 @@ retained_proc_optional_count :: proc(input: Retained_Check_Input, procedure, par
 		code = "SEM082", severity = .Error,
 		primary = {procedure_node.span.file, procedure_node.span.start, last_node.span.end},
 		message = string(message[:length]),
+	})
+	if diagnostic_error != .None {return false, diagnostic_error}
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_proc_optional_boolean :: proc(input: Retained_Check_Input, procedure: syntax.Node_ID, results: Scope_ID, report: ^Uncovered_Report) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	count := 0
+	second: Symbol
+	for symbol in data.symbols {
+		if symbol.scope != results {continue}
+		count += 1
+		if count == 2 {second = symbol}
+	}
+	if count != 2 || second.kind != .Variable || second.type == 0 {return false, .Invalid_Value}
+	uncovered := input
+	uncovered.node = procedure
+	path: [65]Type_ID
+	if !retained_type_proven(data, second.type, &path, 0) {return false, retained_uncovered_node(uncovered, report)}
+	base, base_error := retained_underlying_type(checker.artifact, second.type)
+	if base_error != .None {return false, base_error}
+	basic := retained_legacy_basic(data.types[int(base) - 1])
+	#partial switch basic {
+	case .Bool, .B8, .B16, .B32, .B64: return false, .None
+	}
+	if input.diagnostics == nil {return false, retained_uncovered_node(uncovered, report)}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, second.type, input.description, mem.dynamic_arena_allocator(&arena))
+	if !ok {return false, retained_uncovered_node(uncovered, report)}
+	prefix := "Second return value of an #optional_ok procedure must be a boolean, got "
+	if len(spelling) > max(int) - len(prefix) {return false, .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling), input.scratch)
+	if message == nil {return false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	length := copy(message, prefix)
+	length += copy(message[length:], spelling)
+	point := source.Span{second.span.file, second.span.start, second.span.start}
+	diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM083", severity = .Error, primary = point, message = string(message[:length]),
 	})
 	if diagnostic_error != .None {return false, diagnostic_error}
 	return true, .None

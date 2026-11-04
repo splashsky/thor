@@ -354,6 +354,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if using_error := retained_proc_using_validate(input, frame.node, frame.members, frame.results, report); using_error != .None {
 					return 0, using_error
 				}
+				if frame.optional == .Boolean {
+					invalid, optional_error := retained_proc_optional_boolean(input, frame.node, frame.results, report)
+					if optional_error != .None {return 0, optional_error}
+					if invalid {frame.optional = .None; frame.invalid_procedure = true}
+				}
 				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging, frame.optional, frame.allocator_error_type)
 				if error == .None && frame.invalid_procedure {
 					(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_proc_invalid = true

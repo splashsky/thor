@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_proc_optional_not_boolean",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_not_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Second return value of an #optional_ok procedure must be a boolean, got int"
+    },
+    {
+      "id": "m3_proc_optional_named_not_boolean",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_named_not_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Second return value of an #optional_ok procedure must be a boolean, got int"
+    },
+    {
       "id": "m3compose_imaginary_magnitude",
       "category": "constant_evaluation",
       "path": "cases/m3compose_imaginary_magnitude",
