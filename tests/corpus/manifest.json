@@ -300,6 +300,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3_named_assignment",
+      "category": "type_rejection",
+      "path": "cases/m3_named_assignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'Distinct_Int' to 'int'"
+    },
+    {
+      "id": "m3_named_assignment_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_named_assignment_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value '(x)' of type 'Distinct_Int' to 'int'"
+    },
+    {
       "id": "m3_large_decimal_coefficient",
       "category": "type_acceptance",
       "path": "cases/m3_large_decimal_coefficient",

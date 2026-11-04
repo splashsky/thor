@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../syntax"
 import "../target"
+import "core:mem"
 
 @(private="package")
 Retained_Value_Class :: enum {
@@ -451,12 +452,18 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	if assign_error != .None {return {}, assign_error}
 	if assignable {return result, .None}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-	from, from_error := retained_basic_info(data.artifact, result.type)
-	to, to_error := retained_basic_info(data.artifact, destination)
+	from, from_error := retained_underlying_basic(data.artifact, result.type)
+	to, to_error := retained_underlying_basic(data.artifact, destination)
 	if from_error == .Invalid_Kind || to_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if from_error != .None {return {}, from_error}
 	if to_error != .None {return {}, to_error}
-	from_name, to_name := retained_basic_spelling(from), retained_basic_spelling(to)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	from_name, from_ok := render_deref_type(data.artifact, result.type, input.description, scratch)
+	to_name, to_ok := render_deref_type(data.artifact, destination, input.description, scratch)
+	if !from_ok || !to_ok {return retained_expr_uncovered(input, report)}
 	if from_name == "" || to_name == "" || from_name == to_name {return retained_expr_uncovered(input, report)}
 	from_class, from_class_error := retained_value_class(data.artifact, result.type)
 	to_class, to_class_error := retained_value_class(data.artifact, destination)
@@ -480,8 +487,12 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if spelling_error != .None {return {}, spelling_error}
 	article := retained_assignment_article(context_name)
-	if len(context_name) > max(int) - 256 - len(spelling) {return {}, .Too_Large}
-	message := make([]u8, 256 + len(spelling) + len(context_name), input.scratch)
+	remaining := max(int) - 256
+	for part in ([?]string{spelling, context_name, from_name, to_name}) {
+		if len(part) > remaining {return {}, .Too_Large}
+		remaining -= len(part)
+	}
+	message := make([]u8, max(int) - remaining, input.scratch)
 	if message == nil {return {}, .Allocation_Failed}
 	defer delete(message, input.scratch)
 	at := copy(message, "Cannot assign value '")
@@ -493,8 +504,32 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	at += copy(message[at:], "' in ")
 	at += copy(message[at:], article)
 	at += copy(message[at:], context_name)
+	notes: [1]string
+	note_count := 0
+	if from.untyped == .Invalid && to.untyped == .Invalid {
+		from_base, from_base_error := retained_underlying_type(data.artifact, result.type)
+		to_base, to_base_error := retained_underlying_type(data.artifact, destination)
+		if from_base_error != .None {return {}, from_base_error}
+		if to_base_error != .None {return {}, to_base_error}
+		same_base, same_base_error := types_equal(data.artifact, from_base, to_base)
+		if same_base_error != .None {return {}, same_base_error}
+		if same_base {
+			prefix := "\tSuggestion: The expression may be directly casted to type "
+			if len(to_name) > max(int) - len(prefix) {return {}, .Too_Large}
+			note := make([]u8, len(prefix) + len(to_name), scratch)
+			if note == nil {return {}, .Allocation_Failed}
+			copy(note, prefix)
+			copy(note[len(prefix):], to_name)
+			notes[0], note_count = string(note), 1
+		}
+	}
+	code := "SEM002"
+	if retained_basic_spelling(from) != from_name || retained_basic_spelling(to) != to_name {
+		code = "SEM_NAMED_ASSIGNMENT"
+	}
 	record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM002", severity = .Error, primary = expression.span, message = string(message[:at]),
+		code = code, severity = .Error, primary = expression.span, message = string(message[:at]),
+		notes = notes[:note_count],
 	})
 	if record_error != .None {return {}, record_error}
 	result.mode, result.type, result.exact, result.symbol, result.builtin = .Invalid, 0, 0, 0, 0

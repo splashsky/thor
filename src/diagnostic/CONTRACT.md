@@ -98,6 +98,8 @@ message only, without an excerpt or severity prefix, in either semantic mode.
 its optional help is a reference caret annotation, displayed after the caret
 in reference text and omitted from reference JSON. Generic text renders it as
 help. The producer owns it under the same rules as other help text.
+`SEM_NAMED_ASSIGNMENT` uses reference presentation in either semantic mode,
+including any assignment suggestion in its notes.
 A single-space `SEM060` note represents the
 reference's blank separator: reference text renders a blank line and reference
 JSON renders an empty string.

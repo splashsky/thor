@@ -3545,6 +3545,9 @@ records an uncovered event and returns `Uncovered_Construct`. Invalid input,
 sink exhaustion, allocation, and target errors propagate as errors. Scratch,
 context strings, trees, and report storage are borrowed only during the call;
 no external I/O occurs and cancellation is possible between calls.
+Typed basic assignment failures retain nominal names, rather than replacing
+them with their underlying basic type. If the underlying types are identical,
+the finding includes the reference's direct-cast suggestion.
 
 `retained_unary_allowed`, `retained_binary_allowed`, and
 `retained_comparison_allowed` classify one basic type, including distinct
