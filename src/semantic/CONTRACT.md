@@ -3034,11 +3034,13 @@ bullets are omitted and display falls back to every member rather
 than failing the diagnostic. `render_member_type` renders one member type
 in reference spelling for membership diagnostics (legacy and retained basic
 types, fixed, dynamic, fixed-capacity dynamic, enumerated and SIMD arrays,
-slices, pointers, multi-pointers, SOA arrays and pointers, matrices, maps, bit fields, bit sets, enums, brace-list unions,
-retained variadic procedure signatures, and nominal types by definition name with aliases resolved,
-falling back to the first type-name when every candidate is an
-alias; unrepresented decorations and anything else not rendered exactly fail
-closed) on caller scratch. Anonymous records with more than 16 fields use
+slices, pointers, multi-pointers, SOA arrays and pointers, matrices, maps, bit
+fields, bit sets, enums, brace-list unions, and retained variadic procedure
+signatures). Nominal types use their definition name with aliases resolved.
+An alias alone does not name an anonymous procedure or bit field. For other
+nominal-capable types, the legacy fallback is the first type-name when every
+candidate is an alias. Unrepresented decorations and other types not rendered
+exactly fail closed. Anonymous records with more than 16 fields use
 the reference shorthand. Procedure signatures render every parameter and result
 in declaration order, and union spellings render every variant in declaration
 order, without fixed member-count limits. `render_group_signature` likewise
@@ -3050,9 +3052,9 @@ limit; invalid references fail closed. Branching index/key and other recursive
 type shapes retain a diagnostic depth guard.
 `render_deref_type` renders one
 dereference-operand type for the `Cannot dereference` diagnostic:
-unions keep their nominal name instead of expanding, procedures
-render their signature, bit sets render as `bit_set[Elem]`, and
-anything else renders through `render_member_type`, failing when
+unions, procedures and bit fields keep their nominal definition name where
+available; anonymous procedures render their signature, bit sets render as
+`bit_set[Elem]`, and anything else renders through `render_member_type`, failing when
 nothing renders so callers stay silent instead of guessing. `proc_shape_match` compares
 procedure shapes for duplication (parameter and result types in
 order, ignoring names, defaults, and the outer procedure's convention while

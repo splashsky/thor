@@ -2589,8 +2589,8 @@ render_member_type :: proc(artifact: Artifact, id: Type_ID, description: target.
 
 // Renders one dereference-operand type in reference spelling for
 // the `Cannot dereference` diagnostic: unions keep their nominal
-// name instead of expanding to a brace list, procedures render
-// their signature, and bit sets render as `bit_set[Elem]`.
+// name instead of expanding to a brace list, procedures retain
+// their name or render their signature, and bit sets render as `bit_set[Elem]`.
 // Anything else renders through render_member_type. Fails when
 // nothing renders, so callers stay silent instead of guessing.
 @(require_results)
@@ -2609,6 +2609,11 @@ render_deref_type :: proc(artifact: Artifact, id: Type_ID, description: target.D
 			return named, true
 		}
 	case .Proc:
+		named, found, named_ok := render_member_nominal_select(artifact, canonical, scratch, true)
+		if !named_ok {return "", false}
+		if found {
+			return named, true
+		}
 		if rendered, rendered_ok := render_proc_source(artifact, info, description, scratch, 0); rendered_ok {
 			return rendered, true
 		}
@@ -2689,6 +2694,11 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	     .Pointer, .SOA_Pointer, .Multi_Pointer, .Matrix, .Enumerated_Array, .Map:
 		return retained_render_type_chain(artifact, canonical, description, scratch, depth)
 	case .Bit_Field:
+		nominal, found, nominal_ok := render_member_nominal_select(artifact, canonical, scratch, true)
+		if !nominal_ok {return "", false}
+		if found {
+			return nominal, true
+		}
 		return render_member_bit_field(artifact, canonical, info, description, scratch, depth)
 	case .Struct, .Distinct, .Enum, .Proc:
 		if info.kind == .Struct && info.retained_soa {
@@ -2711,7 +2721,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 			at += copy(out[at:], element)
 			return string(out[:at]), true
 		}
-		if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
+		nominal, found, nominal_ok := render_member_nominal_select(artifact, canonical, scratch, info.kind == .Proc)
+		if !nominal_ok {return "", false}
+		if found {
 			return nominal, true
 		}
 		if info.kind == .Struct {
@@ -2838,48 +2850,53 @@ render_member_bit_field :: proc(artifact: Artifact, id: Type_ID, info: Type_Info
 // the legacy shape. The name copies into scratch.
 @(require_results)
 render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator) -> (string, bool) {
+	name, found, ok := render_member_nominal_select(artifact, id, scratch, false)
+	return name, found && ok
+}
+
+@(private="package", require_results)
+render_member_nominal_select :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator, only_definitions: bool) -> (string, bool, bool) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
-		return "", false
+		return "", false, false
 	}
 	canonical, canonical_error := type_identity(artifact, id)
 	if canonical_error != .None || canonical == 0 {
-		return "", false
+		return "", false, false
 	}
 	info, info_error := type_info(artifact, canonical)
 	if info_error != .None {
-		return "", false
+		return "", false, false
 	}
 	#partial switch info.kind {
 	case .Struct, .Distinct, .Enum, .Union, .Proc:
+	case .Bit_Field:
+		if !only_definitions {return "", false, true}
 	case:
-		return "", false
+		return "", false, true
 	}
-	fallback := ""
+	selected := ""
 	for symbol in data.symbols {
-		if symbol.kind != .Type_Name || symbol.type != id {
+		if symbol.kind != .Type_Name || symbol.type != id || symbol.alias && only_definitions {
 			continue
 		}
 		name := member_name(data, symbol)
 		if len(name) == 0 {
 			continue
 		}
-		out := make([]u8, len(name), scratch)
-		if out == nil {
-			return "", false
-		}
-		copy(out, name)
 		if !symbol.alias {
-			return string(out), true
+			selected = name
+			break
 		}
-		if len(fallback) == 0 {
-			fallback = string(out)
-		}
+		if len(selected) == 0 {selected = name}
 	}
-	if len(fallback) == 0 {
-		return "", false
+	if len(selected) == 0 {return "", false, true}
+	out := make([]u8, len(selected), scratch)
+	if out == nil {
+		return "", false, false
 	}
-	return fallback, true
+	copy(out, selected)
+	return string(out), true, true
 }
 
 // Renders one union type as a brace list in symbol order:
