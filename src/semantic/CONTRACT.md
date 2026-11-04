@@ -5003,7 +5003,10 @@ lowering evidence. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,
 and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and
-assignment checking determine whether the value is covered.
+assignment checking determine whether the value is covered. An inferred local
+procedure variable also requires a directly or parenthesized literal whose
+matching owner, expression and signature have a checked body association;
+explicit procedure types and other inferred non-basic values remain uncovered.
 
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general

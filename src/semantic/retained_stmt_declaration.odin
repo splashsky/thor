@@ -152,9 +152,26 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	type := destination if destination != 0 else assigned.type
 	if type == 0 {return .Invalid_Type}
 	basic, basic_error := retained_underlying_basic(data.artifact, type)
-	if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-	if basic_error != .None {return basic_error}
-	if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+	if basic_error == .Invalid_Kind {
+		if destination != 0 || input.lexical_body == nil || assigned.mode != .Value {
+			return retained_uncovered_node(nested, report)
+		}
+		literal, _, literal_error := retained_builtin_unparen(input.tree, expression)
+		if literal_error != .None {return literal_error}
+		proven := false
+		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+		for procedure in body.procedures {
+			if procedure.owner == input.retention_owner && procedure.expression == literal &&
+			   procedure.signature == type && procedure.checked {proven = true; break}
+		}
+		path: [65]Type_ID
+		if !proven || !retained_type_proven(artifact, type, &path, 0) {
+			return retained_uncovered_node(nested, report)
+		}
+	} else {
+		if basic_error != .None {return basic_error}
+		if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+	}
 	symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
 	if symbol_error != .None {return symbol_error}
 	return retained_register_lexical_operand(input.checker, symbol, .Variable)

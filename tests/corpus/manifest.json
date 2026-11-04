@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_proc_variable",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_proc_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_local_proc_unreachable",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_local_proc_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Statements after this 'return' are never executed"
+    },
+    {
       "id": "m3stmt_no_value_call",
       "category": "checker_statements",
       "path": "cases/m3stmt_no_value_call",
