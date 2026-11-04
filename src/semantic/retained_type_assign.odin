@@ -37,8 +37,14 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 			info = nested_info
 		}
 	}
-	for previous in path[:depth] {
-		if previous == canonical {return info.kind == .Distinct}
+	for previous, index in path[:depth] {
+		if previous != canonical {continue}
+		for member in path[index:depth] {
+			if data.types[int(member) - 1].kind == .Distinct && is_reserved_named(data, member) {
+				return true
+			}
+		}
+		return false
 	}
 	path[depth] = canonical
 	next := depth + 1

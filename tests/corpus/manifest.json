@@ -59577,6 +59577,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_recursive_procedure_type",
+      "category": "type_acceptance",
+      "path": "cases/m3_recursive_procedure_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_nested_procedure_literal_identity",
       "category": "type_acceptance",
       "path": "cases/m3_nested_procedure_literal_identity",

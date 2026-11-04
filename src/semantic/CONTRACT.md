@@ -1998,8 +1998,10 @@ array, enumerated array, fixed-capacity array, SIMD, matrix and map value chains
 do not consume the recursive proof budget; their ultimate element, each
 enumerated array's index and each map's key are still checked, including
 incomplete names.
-Legal recursion through named types can be proven, while anonymous cycles fail
-closed. Callers must already have validated named declaration resolution and
+Legal recursion through reserved named types can be proven regardless of
+whether the query starts at the nominal wrapper or an underlying procedure or
+other component. A repeated cycle must contain a reserved named type;
+anonymous cycles fail closed. Callers must already have validated named declaration resolution and
 inline-cycle legality; this predicate cannot establish either from the type
 graph alone.
 The caller excludes type, builtin, context, nil, uninitialized, untyped, and
