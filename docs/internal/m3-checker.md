@@ -659,6 +659,13 @@ dependencies, and avoiding diagnostic replay. The reference case passed;
 the old-driver candidate failed comparison
 (`artifacts\corpus\20261104T070251Z-c3260712`).
 
+The graph probe now binds virtual builtin imports to a shared package scope;
+its missing members remain uncovered and this scope does not satisfy the
+package-completeness proof. The reference import fixture and focused graph test
+passed, including a check that a missing represented member produces no
+undeclared-name diagnostic. The old-driver candidate failed comparison
+(`artifacts\corpus\20261104T070926Z-f167427a`).
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

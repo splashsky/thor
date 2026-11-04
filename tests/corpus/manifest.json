@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_import_builtin",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_import_builtin",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_when_repeated_constant",
       "category": "checker_declarations",
       "path": "cases/m3decl_when_repeated_constant",

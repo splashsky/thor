@@ -595,7 +595,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	result.stage = .Imports
 	result.imports, error = graph_collect_imports(graph, checker, packages, files)
 	if error != .None {return result, error}
-	intrinsics := semantic.Scope_ID(0)
+	intrinsics, builtin := semantic.Scope_ID(0), semantic.Scope_ID(0)
 	for file_index in order[:order_count] {
 		unit := &graph.files[file_index].unit
 		for imp, import_index in unit.imports {
@@ -606,17 +606,25 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if linked {continue}
 			span, span_ok := graph_import_span(unit, import_index)
 			if !span_ok {return result, .Invalid_Value}
-			if imp.path != "base:intrinsics" && imp.path != "core:intrinsics" {
+			is_intrinsics := imp.path == "base:intrinsics" || imp.path == "core:intrinsics"
+			is_builtin := imp.path == "base:builtin" || imp.path == "core:builtin"
+			if !is_intrinsics && !is_builtin {
 				result.first, result.first_kind = span, .Import_Declaration
 				return result, .Uncovered_Construct
 			}
-			if intrinsics == 0 {
+			if is_intrinsics && intrinsics == 0 {
 				intrinsics, error = semantic.artifact_scope(artifact, universe, .Package)
 				if error != .None {return result, error}
 				if init_error := semantic.retained_initialize_intrinsics(checker, intrinsics); init_error != .None {return result, init_error}
 			}
-			name := imp.alias if imp.has_alias else "intrinsics"
-			_, import_error := semantic.collect_retained_import(checker, files[file_index], intrinsics, name, span)
+			if is_builtin && builtin == 0 {
+				builtin, error = semantic.artifact_scope(artifact, universe, .Package)
+				if error != .None {return result, error}
+			}
+			target := intrinsics if is_intrinsics else builtin
+			name := "intrinsics" if is_intrinsics else "builtin"
+			if imp.has_alias {name = imp.alias}
+			_, import_error := semantic.collect_retained_import(checker, files[file_index], target, name, span)
 			if import_error != .None {return result, import_error}
 			result.imports += 1
 		}
@@ -897,6 +905,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
+	   path != "/retained-builtin" && path != "/retained-builtin-missing" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
@@ -934,6 +943,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-intrinsic/a.odin":
 		text = "package p\nimport i \"base:intrinsics\"\nX :: 1\n"
 	case "/retained-intrinsic/b.odin":
+		text = "package p\n"
+	case "/retained-builtin/a.odin":
+		text = "package p\nimport b \"base:builtin\"\nX :: 1\n"
+	case "/retained-builtin/b.odin":
+		text = "package p\nimport \"base:builtin\"\nY :: 2\n"
+	case "/retained-builtin-missing/a.odin":
+		text = "package p\nimport b \"base:builtin\"\nX :: b.ODIN_NO_ENTRY_POINT\n"
+	case "/retained-builtin-missing/b.odin":
 		text = "package p\n"
 	case "/retained-order/a.odin":
 		text = "package p\nwhen 1 == 1 { Selected :: Missing }\nLater :: 1 / 0\n"
@@ -1096,7 +1113,7 @@ graph_retained_plain_bindings_require_every_selected_file :: proc(t: ^testing.T)
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-builtin", "/retained-builtin-missing", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/retained-shadow", "/retained-conditional-shadow", "/retained-using", "/retained-foreign-when", "/retained-generic", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -1167,6 +1184,15 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, result.resolved, 1)
 			testing.expect_value(t, report.builtin_total, u64(0))
+		case "/retained-builtin":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.imports, 2)
+			testing.expect_value(t, result.direct_imports, 2)
+			testing.expect_value(t, result.resolved, 2)
+		case "/retained-builtin-missing":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.imports, 1)
+			testing.expect_value(t, sink.message_count, 0)
 		case "/retained-order":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.first.start, u64(24))
