@@ -65469,6 +65469,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_bit_set_negative_enum",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_negative_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "bit_set does not allow a negative lower bound (-2) of the element type 'E' when an underlying type is set",
+      "diagnostic_position": {"offset": 55, "line": 3, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_bit_set_enum_invalid_backing",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_enum_invalid_backing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an underlying integer or array of integers for the bit set, got bool",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_bit_set_non_enum",
       "category": "type_rejection",
       "path": "cases/m3_bit_set_non_enum",

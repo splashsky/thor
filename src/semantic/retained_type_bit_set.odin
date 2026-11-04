@@ -26,6 +26,52 @@ retained_bit_set_invalid_element :: proc(input: Retained_Check_Input, element: s
 }
 
 @(private="package", require_results)
+retained_enum_bit_set_negative :: proc(input: Retained_Check_Input, element: syntax.Node_ID, type: Type_ID, report: ^Uncovered_Report) -> (Type_ID, bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	data := (^Artifact_Data)(checker.artifact)
+	base, valid := retained_enum_underlying(data, type)
+	if !valid {return 0, false, retained_uncovered_node(input, report)}
+	info := data.types[int(base) - 1]
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return 0, false, retained_uncovered_node(input, report)}
+	if info.enum_min == 0 {return 0, false, .None}
+	if u64(info.enum_min) > u64(len(data.constants)) {return 0, false, .Invalid_Value}
+	minimum := data.constants[int(info.enum_min) - 1]
+	text := pool_text(data, minimum.text_off, minimum.text_len)
+	value, value_error := const_to_integer(text, true, 64, input.description, input.scratch)
+	if value_error == .Overflow || value_error == .Invalid_Value || value_error == .Truncates {
+		return 0, false, retained_uncovered_node(input, report)
+	}
+	if value_error != .None {return 0, false, value_error}
+	lower := i64(value)
+	if lower >= 0 {return 0, false, .None}
+	if input.diagnostics == nil {return 0, false, retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, element)
+	if node_error != .None {return 0, false, .Invalid_Value}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	spelling, ok := render_deref_type(checker.artifact, type, input.description, mem.dynamic_arena_allocator(&arena))
+	if !ok {return 0, false, retained_uncovered_node(input, report)}
+	digits: [32]u8
+	bound := render_i64(lower, digits[:])
+	prefix, middle, suffix := "bit_set does not allow a negative lower bound (", ") of the element type '", "' when an underlying type is set"
+	message := make([]u8, len(prefix) + len(bound) + len(middle) + len(spelling) + len(suffix), input.scratch)
+	if message == nil {return 0, false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], bound)
+	at += copy(message[at:], middle)
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], suffix)
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM067", severity = .Error, primary = node.span, message = string(message[:at]),
+	})
+	if error != .None {return 0, false, error}
+	recovery, append_error := append_type(data, Type_Info{kind = .Bit_Set, retained_bit_set = true})
+	return recovery, true, append_error
+}
+
+@(private="package", require_results)
 retained_range_bit_set_negative :: proc(input: Retained_Check_Input, interval: syntax.Node_ID, lower: i64, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	if input.diagnostics == nil {return 0, retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, interval)

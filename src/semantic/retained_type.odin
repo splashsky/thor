@@ -294,7 +294,23 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				} else {
 					element := frame.key if frame.key != 0 else result
 					backing := result if frame.key != 0 else Type_ID(0)
-					result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+					if backing != 0 && !retained_bit_field_backing_proven((^Artifact_Data)(data.artifact), backing) {
+						backing_input := input
+						backing_input.node = frame.value
+						result, error = retained_range_bit_set_invalid_backing(backing_input, frame.value, backing, report)
+					} else if backing != 0 {
+						element_input := input
+						element_input.node = frame.bit_set_interval
+						recovery, negative, negative_error := retained_enum_bit_set_negative(element_input, frame.bit_set_interval, element, report)
+						if negative_error != .None {return 0, negative_error}
+						if negative {
+							result = recovery
+						} else {
+							result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+						}
+					} else {
+						result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+					}
 				}
 				if error == .Invalid_Type || error == .Invalid_Kind || error == .Invalid_Value ||
 				   error == .Overflow || error == .Too_Small || error == .Truncates {

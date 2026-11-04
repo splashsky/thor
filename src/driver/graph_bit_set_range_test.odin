@@ -16,6 +16,9 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 		{"package p\nA :: bit_set[-1..=3; bool]\n", "Expected an underlying integer or array of integers for the bit set, got bool", 31, 35, false},
 		{"package p\nA :: bit_set[int; Missing]\n", "Expected an enum type for a bit_set", 23, 26, false},
 		{"package p\nA :: bit_set[(^int); bool]\n", "Expected an enum type for a bit_set", 23, 29, false},
+		{"package p\nA :: bit_set[enum {A = -1, B = 2}; u8]\n", "bit_set does not allow a negative lower bound (-1) of the element type 'enum int {A, B}' when an underlying type is set", 23, 43, false},
+		{"package p\nA :: bit_set[(enum {A = -2, B = 2}); bool]\n", "Expected an underlying integer or array of integers for the bit set, got bool", 47, 51, false},
+		{"package p\nE :: enum i8 {A = -2, B = 2}\nA :: bit_set[(E); [2]u8]\n", "bit_set does not allow a negative lower bound (-2) of the element type 'E' when an underlying type is set", 52, 55, false},
 		{"package p\nA :: bit_set[(0..<0)]\n", "", 0, 0, true},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
@@ -29,10 +32,13 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 		testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
 		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 		file, _ := semantic.artifact_scope(artifact, pkg, .File)
-		declarations: [1]semantic.Collected_Declaration
+		declarations: [2]semantic.Collected_Declaration
 		collected, collection_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
-		if !testing.expect(t, collection_error == .None && collected.count == 1) {return}
-		testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None)
+		if !testing.expect(t, collection_error == .None && collected.count > 0) {return}
+		for declaration in declarations[:collected.count] {
+			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
+		}
+		symbol := declarations[collected.count - 1].symbol
 		files := [?]semantic.Retained_Declaration_File{{
 			file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
@@ -44,7 +50,7 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 		}
 		report: semantic.Uncovered_Report
 		if example.valid {
-			operand, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			operand, error := semantic.retained_resolve_declaration(input, symbol, &report)
 			if testing.expect_value(t, error, semantic.Error.None) {
 				info, info_error := semantic.type_info(artifact, operand.type)
 				testing.expect_value(t, info_error, semantic.Error.None)
@@ -52,18 +58,18 @@ retained_bit_set_interval_bounds :: proc(t: ^testing.T) {
 				testing.expect_value(t, info.count, u64(0))
 			}
 		} else {
-			_, no_sink := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			_, no_sink := semantic.retained_resolve_declaration(input, symbol, &report)
 			testing.expect_value(t, no_sink, semantic.Error.Uncovered_Construct)
 			short_messages: [1]diagnostic.Message
 			short := semantic.Retained_Diagnostic_Sink{messages = short_messages[:]}
 			input.diagnostics = &short
-			_, exhausted := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			_, exhausted := semantic.retained_resolve_declaration(input, symbol, &report)
 			testing.expect_value(t, exhausted, semantic.Error.Exhausted)
 			messages: [2]diagnostic.Message
 			text: [256]u8
 			sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
 			input.diagnostics = &sink
-			operand, error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+			operand, error := semantic.retained_resolve_declaration(input, symbol, &report)
 			if testing.expect_value(t, error, semantic.Error.None) && testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Invalid)
 				testing.expect_value(t, messages[0].message, example.message)
