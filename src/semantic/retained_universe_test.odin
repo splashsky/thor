@@ -159,6 +159,43 @@ retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_allocator_default, m3decl_allocator_nil and m3decl_allocator_panic.
+@(test)
+retained_universe_allocator_flags_require_explicit_modes :: proc(t: ^testing.T) {
+	for example in ([?]struct {known, enabled: bool}{{false, false}, {true, false}, {true, true}}) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		metadata := Retained_Universe_Metadata{
+			nil_allocator_known = example.known, nil_allocator = example.enabled,
+			panic_allocator_known = example.known, panic_allocator = example.enabled,
+		}
+		if !example.known {
+			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {nil_allocator = true}), Error.Invalid_Value)
+			testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {panic_allocator = true}), Error.Invalid_Value)
+		}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
+		for name in ([2]string{"ODIN_DEFAULT_TO_NIL_ALLOCATOR", "ODIN_DEFAULT_TO_PANIC_ALLOCATOR"}) {
+			symbol, lookup_error := lookup_name(artifact, universe, name)
+			if !example.known {
+				testing.expect_value(t, lookup_error, Error.Unresolved)
+				continue
+			}
+			if !testing.expect_value(t, lookup_error, Error.None) {return}
+			operand, operand_error := retained_universe_operand(checker, symbol)
+			if !testing.expect_value(t, operand_error, Error.None) {return}
+			basic, basic_error := retained_basic_info(artifact, operand.type)
+			testing.expect(t, basic_error == .None && basic.untyped == .Bool && operand.mode == .Constant)
+			exact := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+			testing.expect(t, exact.kind == .Bool && exact.boolean == example.enabled)
+		}
+	}
+}
+
 // Reference: m3decl_target_enums.
 @(test)
 retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {

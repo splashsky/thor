@@ -1,6 +1,30 @@
 {
   "cases": [
     {
+      "id": "m3decl_allocator_default",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_allocator_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_allocator_nil",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_allocator_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-default-to-nil-allocator", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_allocator_panic",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_allocator_panic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-default-to-panic-allocator", "-thread-count:1"]
+    },
+    {
       "id": "m3_typeid_package",
       "category": "type_checking",
       "path": "cases/m3_typeid_package",

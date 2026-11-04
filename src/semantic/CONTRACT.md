@@ -627,7 +627,11 @@ from the supplied options and default to false. Its optional
 when `bedrock_known` is true, `ODIN_BEDROCK` is the supplied untyped boolean;
 otherwise no such binding is installed. `bedrock` cannot be true when
 `bedrock_known` is false. The caller must establish the mode from the same
-compiler, flags and graph selection; it is not inferred from the host or
+selected invocation. `nil_allocator_known` and `panic_allocator_known` likewise
+independently inject `ODIN_DEFAULT_TO_NIL_ALLOCATOR` and
+`ODIN_DEFAULT_TO_PANIC_ALLOCATOR` from the exact selected invocation, as
+untyped booleans. An unknown flag installs no binding; setting its value true
+while marking it unknown is invalid. No mode is inferred from the host or
 target. The metadata is copied for the call and no input pointer is retained.
 The enum values use the supplied
 target, not the compiler host; their nominal type names are available for

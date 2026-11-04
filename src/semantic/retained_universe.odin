@@ -141,12 +141,18 @@ retained_universe_target_enum :: proc(data: ^Retained_Checker_Data, description:
 Retained_Universe_Metadata :: struct {
 	bedrock_known: bool,
 	bedrock: bool,
+	nil_allocator_known: bool,
+	nil_allocator: bool,
+	panic_allocator_known: bool,
+	panic_allocator: bool,
 }
 
 @(require_results)
 retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID, description: target.Description, options: Check_Options, metadata := Retained_Universe_Metadata{}) -> Error {
 	if checker == nil {return .Invalid_Value}
-	if !metadata.bedrock_known && metadata.bedrock {return .Invalid_Value}
+	if !metadata.bedrock_known && metadata.bedrock ||
+	   !metadata.nil_allocator_known && metadata.nil_allocator ||
+	   !metadata.panic_allocator_known && metadata.panic_allocator {return .Invalid_Value}
 	if !target.valid_description(description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -180,6 +186,14 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	if metadata.bedrock_known {
 		bedrock_error := retained_universe_constant(data, "ODIN_BEDROCK", bool_type, exact_bool(metadata.bedrock))
 		if bedrock_error != .None {return bedrock_error}
+	}
+	if metadata.nil_allocator_known {
+		error := retained_universe_constant(data, "ODIN_DEFAULT_TO_NIL_ALLOCATOR", bool_type, exact_bool(metadata.nil_allocator))
+		if error != .None {return error}
+	}
+	if metadata.panic_allocator_known {
+		error := retained_universe_constant(data, "ODIN_DEFAULT_TO_PANIC_ALLOCATOR", bool_type, exact_bool(metadata.panic_allocator))
+		if error != .None {return error}
 	}
 	string_type, string_error := retained_untyped_basic(data.artifact, .String)
 	if string_error != .None {return string_error}

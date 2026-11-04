@@ -641,6 +641,14 @@ after binding 190/236 and 215/274 direct imports respectively. Streams are
 under `build\m3-decl-foreign-when-*.stderr`. None of these observations
 authorize name diagnostics or discard deferred foreign checks.
 
+Allocator-selection universe constants now require separately injected known
+nil and panic modes; unknown modes create no bindings. The development probe
+selects the reference's default invocation (both false). The three flag cases
+and bare/wrapped conditional tests passed against the reference and retained
+test entry; `tools\check.py` passed. The old-driver candidate failed all three
+comparisons (`artifacts\corpus\20261104T065831Z-e96856a3`), including two flag
+invocations that it does not accept.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
