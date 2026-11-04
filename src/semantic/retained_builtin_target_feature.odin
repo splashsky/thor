@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 import "../target"
 
@@ -22,8 +23,25 @@ retained_builtin_target_feature :: proc(input: Retained_Check_Input, id: Builtin
 	if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
 	value := data.values[int(operand.exact) - 1].value
 	if value.kind != .String {return {}, retained_uncovered_builtin(input, id, report)}
-	valid, _ := target.target_feature_valid_globally(value.string_value)
-	if !valid {return {}, retained_uncovered_builtin(input, id, report)}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
+	valid, invalid := target.target_feature_valid_globally(value.string_value)
+	if !valid {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		argument, argument_error := syntax.node(input.tree, first)
+		if argument_error != .None {return {}, .Invalid_Value}
+		parts := [?]string{"Target feature '", invalid, "' is not a valid target feature"}
+		size := 0
+		for part in parts {
+			if len(part) > max(int) - size {return {}, .Too_Large}
+			size += len(part)
+		}
+		message := make([]u8, size, input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := 0
+		for part in parts {at += copy(message[at:], part)}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument.span, message = string(message)}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+	}
 	return retained_builtin_boolean(input, node, target.target_feature_enabled(input.description, value.string_value))
 }

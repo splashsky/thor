@@ -480,6 +480,28 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_target_feature_invalid",
+      "category": "target_features",
+      "path": "cases/m3builtin_target_feature_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Target feature '+not-a-target-feature' is not a valid target feature",
+      "diagnostic_position": {"offset": 86, "line": 5, "column": 36},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3builtin_target_feature_invalid_wrapped",
+      "category": "target_features",
+      "path": "cases/m3builtin_target_feature_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Target feature '+not-a-target-feature' is not a valid target feature",
+      "diagnostic_position": {"offset": 86, "line": 5, "column": 36},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_minmax_truncation",
       "category": "call_checking",
       "path": "cases/m3builtin_minmax_truncation",
