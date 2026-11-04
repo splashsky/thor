@@ -2059,3 +2059,28 @@ caller-supplied universe metadata without inventing build identity or time.
 The persistent failures comprise `m3exact_complex_arithmetic`,
 `m3exact_imaginary`, and nine assembly cases. They are tool failures, never
 valid source rejections.
+
+The integration-m reference source confirms the phase gate, not parser
+equivalence: `main.cpp` calls `parse_packages`, prints and returns when
+`any_errors()` is true, then releases held findings and calls
+`check_parsed_files`; `parser.cpp` tests the individual file's error count
+before parsing its declarations. Unpromoted warnings do not trigger this gate.
+A direct reference probe with a deprecated `#field_align` warning followed
+by an undeclared call produced both the warning and the later checker error
+(`build\m3compose-warning-proof\reference.json`). Therefore even an authentic
+source warning cannot be published as a complete program result without
+continuing semantic checking.
+
+The pinned-reference comparison with a freshly built integration-m candidate
+still fails all five prior parser counterexamples
+(`artifacts\corpus\20261104T085926Z-eb684a05`): the two unroll examples
+are accepted by the reference but rejected by the production parser; the three
+label examples produce different error positions or diagnostics. A broader
+comparison of the 47 observed graph findings matched those fixtures, but
+corpus agreement does not establish a general parser or graph-diagnostic
+equivalence proof. The source and graph findings remain uncovered. Publishing
+every production finding would recreate covered mismatches, and suppressing
+only the five examples or particular source shapes would not be a general
+rule. This requires reference-compatible parsing and recovery, or an
+independently justified completeness proof, before these findings can
+authorize retained results.
