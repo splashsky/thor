@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_union_no_nil_single",
+      "category": "type_rejection",
+      "path": "cases/m3_union_no_nil_single",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A union with #no_nil must have at least 2 variants"
+    },
+    {
+      "id": "m3_union_no_nil_empty",
+      "category": "type_rejection",
+      "path": "cases/m3_union_no_nil_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A union with #no_nil must have at least 2 variants"
+    },
+    {
       "id": "m3_type_expression_declarations",
       "category": "type_acceptance",
       "path": "cases/m3_type_expression_declarations",

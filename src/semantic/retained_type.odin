@@ -273,6 +273,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
+				if frame.nil_policy == .No_Nil && count_variants((^Artifact_Data)(data.artifact), frame.members) < 2 {
+					operator, operator_error := syntax.first_child(input.tree, frame.node)
+					if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+					diagnostic_error := retained_union_no_nil_diagnostic(input, frame.node, operator, false, report)
+					if diagnostic_error != .None {return 0, diagnostic_error}
+					frame.invalid_union_nil = true
+				}
 				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy, frame.alignment, input.description, frame.invalid_union_nil)
 				if error == .Invalid_Value || error == .Invalid_Kind || error == .Invalid_Type || error == .Dangling_Reference || error == .Overflow {
 					uncovered := input
@@ -885,7 +892,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			members, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 			if scope_error != .None {return 0, scope_error}
 			if variant == 0 {
-				result, scope_error = retained_union_type(data.artifact, members, nil_policy, alignment, input.description)
+				invalid_nil := nil_policy == .No_Nil
+				if invalid_nil {
+					diagnostic_error := retained_union_no_nil_diagnostic(input, current, operator, true, report)
+					if diagnostic_error != .None {return 0, diagnostic_error}
+				}
+				result, scope_error = retained_union_type(data.artifact, members, nil_policy, alignment, input.description, invalid_nil)
 				if scope_error == .Invalid_Value || scope_error == .Invalid_Kind || scope_error == .Invalid_Type {
 					uncovered := input
 					uncovered.node = current

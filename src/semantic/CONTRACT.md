@@ -653,6 +653,9 @@ diagnostic storage and zero-size keys remain uncovered.
 Each proven `#shared_nil` union variant without a nil value reports its own
 diagnostic and remains in the recovered union. Such a union is not a proven
 valid type. Missing diagnostic storage or an unproven non-nil variant remains uncovered.
+An empty or single-variant `#no_nil` union reports the minimum-variant
+diagnostic and recovers an unproven union. Missing diagnostic storage remains
+uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

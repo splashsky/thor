@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "../syntax"
 import "../target"
 import "core:mem"
 
@@ -71,7 +72,7 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 			if !has_nil && !allow_invalid_nil {return 0, .Invalid_Value}
 		}
 	}
-	if nil_policy == .No_Nil && count < 2 {return 0, .Invalid_Value}
+	if nil_policy == .No_Nil && count < 2 && !allow_invalid_nil {return 0, .Invalid_Value}
 	if alignment != 0 && count == 0 {return 0, .Invalid_Value}
 	natural_alignment: u64
 	if alignment != 0 {
@@ -86,6 +87,19 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 	if append_error != .None {return 0, append_error}
 	if alignment != 0 {data.retained_layout, data.retained_layout_bound = description.layout, true}
 	return id, .None
+}
+
+@(private="package", require_results)
+retained_union_no_nil_diagnostic :: proc(input: Retained_Check_Input, node, operator: syntax.Node_ID, empty: bool, report: ^Uncovered_Report) -> Error {
+	uncovered := input
+	uncovered.node = node
+	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
+	part, part_error := syntax.node(input.tree, operator if empty else node)
+	if part_error != .None {return .Invalid_Value}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM072", severity = .Error, primary = part.span,
+		message = "A union with #no_nil must have at least 2 variants",
+	})
 }
 
 @(private="package", require_results)
