@@ -332,7 +332,22 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				}
 				matched, match_error := retained_deduce_polymorphic_syntax(definition, info.type_node, actual, bindings, &count, report)
 				if match_error != .None {return {}, true, match_error}
-				if !matched {return {}, true, .Uncovered_Construct}
+				if !matched {
+					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
+					next_argument, next_argument_error := syntax.next_sibling(input.tree, actual_argument)
+					if next_part_error != .None || next_argument_error != .None {return {}, true, .Invalid_Value}
+					if forced_owner == 0 && !named && parameter_count == 1 && argument_count == 2 &&
+					   next_part == 0 && next_argument == 0 {
+						handled, mismatch_error := retained_generic_value_array_mismatch(input, definition, info.type_node, actual, actual_argument, first_argument, bindings[:count], owner, node.span, report)
+						if mismatch_error != .None {return {}, true, mismatch_error}
+						if handled {
+							call_node, call_node_error := syntax.node(input.tree, input.node)
+							if call_node_error != .None {return {}, true, .Invalid_Value}
+							return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+						}
+					}
+					return {}, true, .Uncovered_Construct
+				}
 			}
 			if value_parameter {
 				destination, destination_error := retained_generic_value_type(definition, info.type_node, bindings[:count], report)

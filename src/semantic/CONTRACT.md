@@ -5590,6 +5590,10 @@ lookup cannot be authenticated.
 After earlier arguments deduce its element type, a final variadic parameter
 whose syntax introduces no new polymorphic name accepts zero or more positional
 arguments; ordinary variadic call checking validates each actual argument.
+For a positional two-parameter generic call, when the first parameter supplies
+a value-bound array length and the second is a mismatched `[N]$T` array, the
+checker reports the reference's polymorphic-deduction error at the argument.
+Other mismatch shapes remain uncovered.
 Procedure groups can contain narrowly proven templates with independent
 unconstrained type parameters and otherwise scalar parameters. Each candidate is deduced and
 scored in an isolated checker and artifact; an unconstrained template receives

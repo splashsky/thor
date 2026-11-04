@@ -179,6 +179,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	callee, generic, check_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance)
 	if check_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if check_error != .None {return {}, check_error}
+	if generic && callee.mode == .Invalid {return callee, .None}
 	if !generic {
 		callee, check_error = check_retained_expression(callee_input, report)
 		if check_error != .None {return {}, check_error}

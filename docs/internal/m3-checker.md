@@ -2056,6 +2056,11 @@ the distinct production comparison failed (`artifacts\corpus\20261104T142543Z-70
 The generic-only group with two independent type parameters passed the
 reference (`artifacts\corpus\20261104T142732Z-9fde7ac8`), while the distinct
 production comparison failed (`artifacts\corpus\20261104T142842Z-a80b8da6`).
+For a two-argument positional call, a mismatch between a value-bound length and
+the second array's length produces the reference's deduction diagnostic at the
+array argument. The reference case passed
+(`artifacts\corpus\20261104T143125Z-67ea5bbc`); the distinct production
+comparison failed (`artifacts\corpus\20261104T143231Z-06ba5f48`).
 
 A final `..T` parameter can receive zero or multiple positional arguments when
 an earlier parameter already deduced `T`. Normal call checking validates the
