@@ -4973,6 +4973,19 @@ same inputs and checker state, and allow cancellation between calls.
 
 ## Retained generic instance identity
 
+For an authenticated `Procedure_Group` operand, retained call dispatch trials
+registered procedure members against the arguments in isolated checker and
+artifact copies, with a scratch uncovered report and no diagnostic sink.
+Only fixed, non-variadic signatures and cached identifier arguments of typed
+boolean, integer, or float basic type are currently decided. Exact matches
+use reference distance zero; a unique winner is rechecked through ordinary
+call checking and recorded as a retention dependency. A mismatch among these
+typed scalar types eliminates a candidate; unsupported arguments, features,
+ties, and no-match results remain uncovered. Trials borrow immutable source
+and lexical state, perform no external I/O, and discard all trial-owned IDs.
+The producer of the group operand must have authenticated its complete member
+set and all declaration obligations; dispatch does not establish that proof.
+
 `retained_deduce_polymorphic_argument(artifact: Artifact, pattern, argument:
 Type_ID, variables: []Type_ID, inferred: []Type_ID, scratch: mem.Allocator) ->
 (bool, Error)` deduces one argument against an artifact-owned polymorphic type

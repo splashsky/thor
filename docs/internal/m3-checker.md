@@ -1498,6 +1498,10 @@ Pointer and slice patterns recurse through their element types; a distinct
 slice does not match an ordinary slice pattern (`m3generics_deduce_nested`).
 Map key and value inference is atomic; a repeated fresh variable must infer
 identical types (`m3generics_deduce_map_conflict`).
+Group dispatch can trial fixed typed-scalar signatures against cached
+identifier operands in isolated artifact/checker copies. It rechecks a unique
+exact-match winner on the owning checker; ties and unsupported candidates do
+not produce a speculative diagnostic (`m3generics_group_exact_trial`).
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;

@@ -1965,6 +1965,22 @@
       "diagnostic_contains": "Expected a procedure entity"
     },
     {
+      "id": "m3generics_group_exact_trial",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_exact_trial",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_group_exact_trial_wrapped",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_exact_trial_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_header_duplicate_type",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_header_duplicate_type",

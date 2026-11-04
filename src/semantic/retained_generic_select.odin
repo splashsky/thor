@@ -1,0 +1,40 @@
+package semantic
+
+import "../syntax"
+
+@(private="package", require_results)
+retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, args: syntax.Node_ID) -> (Retained_Operand, Error) {
+	if callee.mode != .Procedure_Group || callee.symbol == 0 {return {}, .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if u64(callee.symbol) > u64(len(artifact.symbols)) ||
+	   artifact.symbols[int(callee.symbol) - 1].kind != .Procedure_Group {return {}, .Invalid_Symbol}
+	first, first_error := syntax.first_child(input.tree, args)
+	if first_error != .None {return {}, .Invalid_Value}
+	best: Retained_Operand
+	best_score: i64
+	tied := false
+	count := 0
+	for entry, index in artifact.group_members {
+		if entry.group != callee.symbol {continue}
+		for earlier in artifact.group_members[:index] {
+			if earlier.group == entry.group && earlier.member == entry.member {return {}, .Uncovered_Construct}
+		}
+		count += 1
+		member, member_error := retained_resolved_entity(input.checker, entry.member)
+		if member_error == .Unresolved {return {}, .Uncovered_Construct}
+		if member_error != .None {return {}, member_error}
+		if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
+		matched, score, trial_error := retained_generic_group_trial(input, member.type, first)
+		if trial_error != .None {return {}, trial_error}
+		if !matched {continue}
+		if best.symbol == 0 || score > best_score {
+			best, best_score, tied = member, score, false
+		} else if score == best_score {
+			tied = true
+		}
+	}
+	if count == 0 || best.symbol == 0 || tied {return {}, .Uncovered_Construct}
+	return best, .None
+}
