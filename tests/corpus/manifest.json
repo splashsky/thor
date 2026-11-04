@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_typeid_field_metadata",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_field_metadata",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "17834251776173952573\n8754268703423050503\n1864391269404908251\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3_typeid_field_metadata_wrapped",
+      "category": "type_checking",
+      "path": "cases/m3_typeid_field_metadata_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "17834251776173952573\n8754268703423050503\n1864391269404908251\n", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_typeid_parameters",
       "category": "type_checking",
       "path": "cases/m3_typeid_parameters",

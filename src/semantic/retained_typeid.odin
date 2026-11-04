@@ -53,6 +53,24 @@ retained_typeid_signed :: proc(buffer: ^[dynamic]u8, value: i64) -> Error {
 }
 
 @(private="package", require_results)
+retained_typeid_quote :: proc(buffer: ^[dynamic]u8, text: string) -> Error {
+	if error := retained_typeid_append(buffer, "\""); error != .None {return error}
+	hex := "0123456789abcdef"
+	for r, index in text {
+		quoted: [10]u8
+		length := 0
+		if r == 0xfffd && !(index + 2 < len(text) && text[index] == 0xef && text[index + 1] == 0xbf && text[index + 2] == 0xbd) {
+			quoted[0], quoted[1], quoted[2], quoted[3] = '\\', 'x', hex[text[index] >> 4], hex[text[index] & 15]
+			length = 4
+		} else {
+			length = exact_quote_rune(quoted[:], 0, r)
+		}
+		if error := retained_typeid_append(buffer, string(quoted[:length])); error != .None {return error}
+	}
+	return retained_typeid_append(buffer, "\"")
+}
+
+@(private="package", require_results)
 retained_typeid_parameters :: proc(data: ^Artifact_Data, scope: Scope_ID, info: Type_Info, results: bool, buffer: ^[dynamic]u8, depth: int) -> Error {
 	if error := retained_typeid_append(buffer, "("); error != .None {return error}
 	count := 0
@@ -288,17 +306,20 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 		for symbol, index in data.symbols {
 			if symbol.scope != info.members {continue}
 			id := Symbol_ID(index + 1)
-			for edge in data.usings {
-				if edge.scope == info.members && edge.symbol == id {return .Uncovered_Construct}
-			}
-			if len(retained_field_tag_text(data, id)) != 0 {return .Uncovered_Construct}
 			if !first {
 				if error := retained_typeid_append(buffer, ","); error != .None {return error}
 			}
 			first = false
+			if retained_field_using_target(data, info.members, id) != 0 {
+				if error := retained_typeid_append(buffer, "#subtype using "); error != .None {return error}
+			}
 			if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
 			if error := retained_typeid_append(buffer, ":"); error != .None {return error}
 			if error := retained_typeid_write(data, symbol.type, buffer, depth + 1); error != .None {return error}
+			tag := retained_field_tag_text(data, id)
+			if len(tag) != 0 {
+				if error := retained_typeid_quote(buffer, tag); error != .None {return error}
+			}
 		}
 		return retained_typeid_append(buffer, "}")
 	case:

@@ -154,4 +154,38 @@ retained_typeid_soa_procedure_and_tuple_values :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, value, example.value)
 	}
+
+}
+
+// Reference: m3_typeid_field_metadata.
+@(test)
+retained_typeid_field_metadata_values :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	base_fields, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "a", base_fields, .Variable, integer, false, {})
+	base, _ := retained_struct_type(artifact, base_fields)
+	named, _ := artifact_distinct(artifact, base)
+	_ = retained_typeid_bind_name(artifact, named, "main::R")
+	using_fields, _ := artifact_scope(artifact, 0, .Block)
+	using_field, _ := artifact_symbol(artifact, "v", using_fields, .Variable, named, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, using_fields, using_field, {}), Error.None)
+	using_type, _ := retained_struct_type(artifact, using_fields)
+	for example in ([?]struct {tag: string, value: u64}{
+		{"hello", 8754268703423050503},
+		{"\tλ", 1864391269404908251},
+	}) {
+		fields, _ := artifact_scope(artifact, 0, .Block)
+		field, _ := artifact_symbol(artifact, "x", fields, .Variable, integer, false, {})
+		testing.expect_value(t, retained_field_tag_set(artifact, field, example.tag), Error.None)
+		type, _ := retained_struct_type(artifact, fields)
+		value, error := retained_typeid_value(artifact, type, false, context.allocator)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, example.value)
+	}
+	value, error := retained_typeid_value(artifact, using_type, false, context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, u64(17834251776173952573))
 }
