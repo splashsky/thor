@@ -1768,6 +1768,14 @@ rendering and unrepresentable target-int conversions fail closed. Iteration,
 body, later findings and success are not established by this check: it returns
 `Uncovered_Construct` after any recorded findings. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
+`checking_policy` supplies the currently scoped bounds and type-assertion
+policy to retained checking. Its zero value enables both checks. A checking
+statement overrides only its named policy while checking its attached
+statement, without introducing a scope, and restores the caller's policy on
+return. Runtime array indexing and slicing respect disabled bounds checks;
+constant string indexing and slicing remain checked. Unsupported index,
+assertion and control-flow forms still fail closed. The policy describes
+checking context only and does not authorize lowering without preserving it.
 In check mode, retained `type_info_of` and `typeid_of` require a resolved
 `Type_Info` type from the selected runtime scope before checking an operand.
 Proven type operands produce values of pointer-to-that-type and `typeid`,

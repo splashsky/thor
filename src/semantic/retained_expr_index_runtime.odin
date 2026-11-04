@@ -71,7 +71,9 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if result_type == 0 && basic_result == .Invalid {return {}, .Invalid_Type}
 	bound, known, bound_error := retained_runtime_bound(input, report, index_id)
 	if bound_error != .None {return {}, bound_error}
-	if known && fixed && bound >= info.count {return retained_expr_uncovered(input, report)}
+	if known && fixed && bound >= info.count && !input.checking_policy.no_bounds_check {
+		return retained_expr_uncovered(input, report)
+	}
 	if basic_result != .Invalid {
 		result_type, type_error = retained_typed_basic(data.artifact, basic_result)
 		if type_error != .None {return {}, type_error}

@@ -106,16 +106,25 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 	for child != 0 {
 		node, node_error := syntax.node(tree, child)
 		if node_error != .None {return false, .Invalid_Value}
+		statement := child
+		for node.kind == .Checking_Statement {
+			_, body, body_error := retained_checking_statement_parts(tree, input.snapshot, statement)
+			if body_error == .Uncovered_Construct {return false, .None}
+			if body_error != .None {return false, body_error}
+			statement = body
+			node, node_error = syntax.node(tree, statement)
+			if node_error != .None {return false, .Invalid_Value}
+		}
 		#partial switch node.kind {
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Switch_Statement, .Type_Switch_Statement:
 		case .Local_Declaration:
-			names, _, constant, known, local_error := retained_body_local_binding(tree, child)
+			names, _, constant, known, local_error := retained_body_local_binding(tree, statement)
 			if local_error != .None {return false, local_error}
 			if !known {return false, .None}
 			if constant {
-				matched, match_error := retained_body_constants_registered(input, scope, child, names)
+				matched, match_error := retained_body_constants_registered(input, scope, statement, names)
 				if match_error != .None || !matched {return false, match_error}
 			}
 		case:

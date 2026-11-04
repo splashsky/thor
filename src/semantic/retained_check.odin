@@ -35,6 +35,11 @@ Retained_File_Reader :: struct {
 	read: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error),
 }
 
+Retained_Checking_Policy :: struct {
+	no_bounds_check: bool,
+	no_type_assert: bool,
+}
+
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
 	tree: syntax.Tree,
@@ -71,6 +76,7 @@ Retained_Check_Input :: struct {
 	unverified_local_usage: bool,
 	lexical_body: Retained_Lexical_Body,
 	file_reader: Retained_File_Reader,
+	checking_policy: Retained_Checking_Policy,
 }
 
 Builtin_Uncovered :: struct {

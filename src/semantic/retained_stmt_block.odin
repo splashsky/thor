@@ -97,32 +97,42 @@ retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^
 		constant, constant_error := retained_body_constant_statement(nested, current)
 		if constant_error != .None {return constant_error}
 		if node.kind != .Empty_Statement && !constant {remaining -= 1}
-		if node.kind == .Return_Statement && remaining > 0 && !in_defer {
+		terminal := current
+		terminal_node := node
+		for terminal_node.kind == .Checking_Statement {
+			_, body, body_error := retained_checking_statement_parts(input.tree, input.snapshot, terminal)
+			if body_error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+			if body_error != .None {return body_error}
+			terminal = body
+			terminal_node, node_error = syntax.node(input.tree, terminal)
+			if node_error != .None {return .Invalid_Value}
+		}
+		if terminal_node.kind == .Return_Statement && remaining > 0 && !in_defer {
 			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
 			if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM010", severity = .Error, primary = node.span,
+				code = "SEM010", severity = .Error, primary = terminal_node.span,
 				message = "Statements after this 'return' are never executed",
 			}); error != .None {return error}
 		}
 		before := 0
 		if input.diagnostics != nil {before = input.diagnostics.message_count}
 		if error := check_retained_statement(nested, report); error != .None {return error}
-		if node.kind == .Expression_Statement && remaining > 0 && input.control_flow != nil {
+		if terminal_node.kind == .Expression_Statement && remaining > 0 && input.control_flow != nil {
 			flow := (^Retained_Control_Flow_Data)(input.control_flow)
 			for statement in flow.statements {
-				if statement.node != current || !statement.terminates {continue}
+				if statement.node != terminal || !statement.terminates {continue}
 				if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
 				if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-					code = "SEM010", severity = .Error, primary = node.span,
+					code = "SEM010", severity = .Error, primary = terminal_node.span,
 					message = "Statements after a diverging procedure call are never executed",
 				}); error != .None {return error}
 				break
 			}
 		}
-		if node.kind == .Branch_Statement && remaining > 0 &&
+		if terminal_node.kind == .Branch_Statement && remaining > 0 &&
 		   (input.diagnostics == nil || input.diagnostics.message_count == before) {
 			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-			operator, operator_error := syntax.first_child(input.tree, current)
+			operator, operator_error := syntax.first_child(input.tree, terminal)
 			if operator_error != .None || operator == 0 {return .Invalid_Value}
 			operator_node, operator_node_error := syntax.node(input.tree, operator)
 			if operator_node_error != .None || operator_node.kind != .Operator ||
@@ -132,7 +142,7 @@ retained_check_statement_sequence :: proc(input: Retained_Check_Input, report: ^
 			message := "Statements after this 'break' are never executed"
 			if token.kind == .Kw_Continue {message = "Statements after this 'continue' are never executed"}
 			if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM010", severity = .Error, primary = node.span, message = message,
+				code = "SEM010", severity = .Error, primary = terminal_node.span, message = message,
 			}); error != .None {return error}
 		}
 		next, next_error := syntax.next_sibling(input.tree, current)

@@ -48,11 +48,12 @@ retained_runtime_slice :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		if bound_error != .None {return {}, bound_error}
 		bounds[i], known[i] = bound, is_known
 	}
-	if fixed && ((known[0] && bounds[0] > info.count) || (known[1] && bounds[1] > info.count)) {
+	if !input.checking_policy.no_bounds_check &&
+	   fixed && ((known[0] && bounds[0] > info.count) || (known[1] && bounds[1] > info.count)) {
 		if !known[0] || !known[1] {return retained_expr_uncovered(input, report)}
 		return retained_slice_bounds_errors(input, report, lower, upper, bounds, info.count)
 	}
-	if known[0] && known[1] && bounds[0] > bounds[1] {
+	if !input.checking_policy.no_bounds_check && known[0] && known[1] && bounds[0] > bounds[1] {
 		length := info.count if fixed else max(u64)
 		return retained_slice_bounds_errors(input, report, lower, upper, bounds, length)
 	}

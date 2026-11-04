@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3directive_checking_policy",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_policy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_checking_policy_wrapped",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_policy_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_checking_policy_reenabled",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_policy_reenabled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<3"
+    },
+    {
+      "id": "m3directive_checking_policy_reenabled_wrapped",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_policy_reenabled_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<3"
+    },
+    {
+      "id": "m3directive_checking_return",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Statements after this 'return' are never executed"
+    },
+    {
+      "id": "m3directive_checking_return_wrapped",
+      "category": "checking_directives",
+      "path": "cases/m3directive_checking_return_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Statements after this 'return' are never executed"
+    },
+    {
       "id": "m3builtin_reflection_typing",
       "category": "checking_directives",
       "path": "cases/m3builtin_reflection_typing",

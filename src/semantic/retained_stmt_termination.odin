@@ -15,6 +15,13 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		nested := input
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
+	case .Checking_Statement:
+		_, statement, statement_error := retained_checking_statement_parts(input.tree, input.snapshot, input.node)
+		if statement_error == .Uncovered_Construct {return false, retained_uncovered_node(input, report)}
+		if statement_error != .None {return false, statement_error}
+		nested := input
+		nested.node = statement
+		return retained_statement_terminates(nested, report)
 	case .Block_Statement, .Case_Body:
 		current, child_error := syntax.first_child(input.tree, input.node)
 		if child_error != .None {return false, .Invalid_Value}

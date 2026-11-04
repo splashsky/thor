@@ -18,6 +18,15 @@ retained_stmt_defer :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	if next_error != .None || next != 0 {return .Invalid_Value}
 	node, statement_error := syntax.node(input.tree, child)
 	if statement_error != .None {return .Invalid_Value}
+	unwrapped := child
+	for node.kind == .Checking_Statement {
+		_, body, body_error := retained_checking_statement_parts(input.tree, input.snapshot, unwrapped)
+		if body_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+		if body_error != .None {return body_error}
+		unwrapped = body
+		node, statement_error = syntax.node(input.tree, unwrapped)
+		if statement_error != .None {return .Invalid_Value}
+	}
 	if node.kind == .Local_Declaration {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
