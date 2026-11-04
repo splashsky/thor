@@ -37,6 +37,8 @@ Retained_Graph_File :: struct {
 	tree: syntax.Tree,
 	declarations: []semantic.Collected_Declaration,
 	count: int,
+	pending_statements: []syntax.Node_ID,
+	pending_count: int,
 }
 
 @(private="package")
@@ -296,6 +298,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		for &file in retained {
 			if file.tree != nil {syntax.destroy_tree(&file.tree)}
 			if file.declarations != nil {delete(file.declarations, allocator)}
+			if file.pending_statements != nil {delete(file.pending_statements, allocator)}
 		}
 		if packages != nil {delete(packages, allocator)}
 		if files != nil {delete(files, allocator)}
@@ -350,6 +353,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			retained[file_index].tree = tree
 			retained[file_index].declarations = make([]semantic.Collected_Declaration, len(nodes), allocator)
 			if len(retained[file_index].declarations) != len(nodes) {return result, .Allocation_Failed}
+			retained[file_index].pending_statements = make([]syntax.Node_ID, len(nodes), allocator)
+			if len(retained[file_index].pending_statements) != len(nodes) {return result, .Allocation_Failed}
 			contexts[context_count] = {
 				file = view.file, scope = files[file_index], snapshot = unit.snapshot, tree = tree,
 				number_reader = {user_data = unit, decode = graph_decode_number_literal},
@@ -658,8 +663,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 					if entry.whens_attempted == max(u64) {return result, .Too_Large}
 					entry.whens_attempted += 1
 				}
-				count, when_error := semantic.retained_collect_when(input, owner.declarations[owner.count:], report)
+				count, pending_count, when_error := semantic.retained_collect_when_pending(
+					input, owner.declarations[owner.count:], owner.pending_statements[owner.pending_count:], report,
+				)
 				owner.count += count
+				owner.pending_count += pending_count
 				result.declarations += count
 				result.whens += 1
 				if when_error != .None {result.first, result.first_kind = node.span, node.kind; return result, when_error}
@@ -765,6 +773,12 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	for file_index in order[:order_count] {
 		file := &graph.files[file_index]
 		owner := &retained[file_index]
+		if owner.pending_count != 0 {
+			node, node_error := syntax.node(owner.tree, owner.pending_statements[0])
+			if node_error != .None {return result, .Invalid_Value}
+			result.first, result.first_kind = node.span, node.kind
+			return result, .Uncovered_Construct
+		}
 		item, item_error := syntax.first_child(owner.tree, 1)
 		if item_error != .None {return result, .Invalid_Value}
 		for item != 0 {

@@ -587,6 +587,13 @@ checking path. Reference cases `m3decl_when_universe_binding` and
 distinct old-driver candidate failed both comparisons; raw evidence is
 `artifacts\corpus\20261104T060057Z-1bf1d3d9`.
 
+The pending conditional collector now returns selected expression statements as
+explicit, source-ordered obligations; they are not checked or discarded.
+Reference case `m3decl_when_pending_statements`, focused tests and
+`tools\check.py` passed. A concurrent build/check run exhausted compiler virtual
+memory; the serial rerun passed. The distinct old-driver candidate failed the
+comparison, recorded in `artifacts\corpus\20261104T060850Z-ddbe28d2`.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

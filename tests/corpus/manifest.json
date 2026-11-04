@@ -193,6 +193,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_when_pending_statements",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_pending_statements",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-target:windows_amd64", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_when_universe_binding",
       "category": "checker_declarations",
       "path": "cases/m3decl_when_universe_binding",

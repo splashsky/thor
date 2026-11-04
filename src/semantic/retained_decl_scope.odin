@@ -192,7 +192,7 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 					if default_file_private {scope = file.scope}
 				}
 				#partial switch node.kind {
-				case .File_Tag, .Package_Clause, .Empty_Statement:
+				case .File_Tag, .Package_Clause, .Empty_Statement, .Expression_Statement:
 				case .Value_Declaration:
 					marked, error := retained_scope_mark_names(state, file, declaration, scope, private)
 					if error != .None || !marked {return false, error}

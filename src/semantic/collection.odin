@@ -158,7 +158,7 @@ record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Nod
 }
 
 @(private="package", require_results)
-collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, foreign_paths: []Retained_Foreign_Import_Path, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool) -> (result: Collection_Result, error: Error) {
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, foreign_paths: []Retained_Foreign_Import_Path, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool, defer_expressions := false) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -282,6 +282,8 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			if !defer_when {
 				record_collection_uncovered(&result, item, node)
 			}
+		case .Expression_Statement:
+			if !defer_expressions {record_collection_uncovered(&result, item, node, !defer_import)}
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
 			value_region := syntax.Node_ID(0)
@@ -349,7 +351,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if child_error != .None {return result, .Invalid_Value}
 			}
 		case:
-			record_collection_uncovered(&result, item, node, !(defer_import && node.kind == .Expression_Statement))
+			record_collection_uncovered(&result, item, node)
 		}
 		item, item_error = syntax.next_sibling(tree, item)
 		if item_error != .None {return result, .Invalid_Value}

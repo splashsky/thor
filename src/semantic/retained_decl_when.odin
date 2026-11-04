@@ -270,67 +270,103 @@ retained_when_branch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 
 @(require_results)
 retained_collect_when :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, report: ^Uncovered_Report) -> (int, Error) {
+	count, _, error := retained_collect_when_impl(input, declarations, nil, false, report)
+	return count, error
+}
+
+@(require_results)
+retained_collect_when_pending :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, report: ^Uncovered_Report) -> (int, int, Error) {
+	return retained_collect_when_impl(input, declarations, statements, true, report)
+}
+
+@(private="package", require_results)
+retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report) -> (int, int, Error) {
 	_, error := retained_check_node(input, report)
-	if error != .None {return 0, error}
+	if error != .None {return 0, 0, error}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
-	if artifact_error != .None {return 0, artifact_error}
+	if artifact_error != .None {return 0, 0, artifact_error}
 	file := artifact.scopes[int(input.scope) - 1]
 	if file.kind != .File || file.parent == 0 || u64(file.parent) > u64(len(artifact.scopes)) ||
-	   artifact.scopes[int(file.parent) - 1].kind != .Package {return 0, .Invalid_Scope}
+	   artifact.scopes[int(file.parent) - 1].kind != .Package {return 0, 0, .Invalid_Scope}
 	pending, allocation_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
-	if allocation_error != nil {return 0, .Allocation_Failed}
+	if allocation_error != nil {return 0, 0, .Allocation_Failed}
 	defer delete(pending)
-	if append(&pending, input.node) != 1 {return 0, .Allocation_Failed}
+	if append(&pending, input.node) != 1 {return 0, 0, .Allocation_Failed}
 	count := 0
+	statement_count := 0
 	for len(pending) > 0 {
 		current := pop(&pending)
 		when_input := input
 		when_input.node = current
 		selected, branch_error := retained_when_branch(when_input, report)
-		if branch_error != .None {return count, branch_error}
+		if branch_error != .None {return count, statement_count, branch_error}
 		if selected == 0 {continue}
 		selected_node, selected_error := syntax.node(input.tree, selected)
-		if selected_error != .None {return count, .Invalid_Value}
+		if selected_error != .None {return count, statement_count, .Invalid_Value}
 		if selected_node.kind == .When_Statement {
-			if append(&pending, selected) != 1 {return count, .Allocation_Failed}
+			if append(&pending, selected) != 1 {return count, statement_count, .Allocation_Failed}
 			continue
 		}
-		if selected_node.kind != .Block_Statement {return count, retained_uncovered_node(when_input, report)}
+		if selected_node.kind != .Block_Statement {return count, statement_count, retained_uncovered_node(when_input, report)}
+		if defer_statements {
+			child, child_error := syntax.first_child(input.tree, selected)
+			if child_error != .None {return count, statement_count, .Invalid_Value}
+			for child != 0 {
+				child_node, child_node_error := syntax.node(input.tree, child)
+				if child_node_error != .None {return count, statement_count, .Invalid_Value}
+				if child_node.kind == .Expression_Statement {
+					if statement_count == len(statements) {return count, statement_count, .Exhausted}
+					statements[statement_count] = child
+					statement_count += 1
+				}
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return count, statement_count, .Invalid_Value}
+			}
+		}
 		collected, collect_error := collect_declaration_items(data.artifact, file.parent, input.scope, input.snapshot, input.tree,
-			declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false)
+			declarations[count:], input.text_reader, input.foreign_import_paths, selected, true, true, false, defer_statements)
 		start := count
 		count += collected.count
-		if collect_error != .None {return count, collect_error}
+		if collect_error != .None {return count, statement_count, collect_error}
 		for declaration in declarations[start:count] {
 			kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
-			if kind_error != .None {return count, kind_error}
+			if kind_error != .None {return count, statement_count, kind_error}
 			if kind == .Constant || kind == .Procedure {
 				if register_error := retained_register_declaration(input.checker, input.scope, declaration); register_error != .None {
-					return count, register_error
+					return count, statement_count, register_error
 				}
 			}
 		}
 		if collected.uncovered != 0 {
 			uncovered_input := input
 			uncovered_input.node = collected.first.id
-			return count, retained_uncovered_node(uncovered_input, report)
+			return count, statement_count, retained_uncovered_node(uncovered_input, report)
 		}
 		first := len(pending)
 		child, child_error := syntax.first_child(input.tree, selected)
-		if child_error != .None {return count, .Invalid_Value}
+		if child_error != .None {return count, statement_count, .Invalid_Value}
 		for child != 0 {
 			child_node, child_node_error := syntax.node(input.tree, child)
-			if child_node_error != .None {return count, .Invalid_Value}
+			if child_node_error != .None {return count, statement_count, .Invalid_Value}
 			if child_node.kind == .When_Statement {
-				if append(&pending, child) != 1 {return count, .Allocation_Failed}
+				if append(&pending, child) != 1 {return count, statement_count, .Allocation_Failed}
 			}
 			child, child_error = syntax.next_sibling(input.tree, child)
-			if child_error != .None {return count, .Invalid_Value}
+			if child_error != .None {return count, statement_count, .Invalid_Value}
 		}
 		for left, right := first, len(pending) - 1; left < right; left, right = left + 1, right - 1 {
 			pending[left], pending[right] = pending[right], pending[left]
 		}
 	}
-	return count, .None
+	for index in 1..<statement_count {
+		current := statements[index]
+		at := index
+		for at > 0 && statements[at - 1] > current {
+			statements[at] = statements[at - 1]
+			at -= 1
+		}
+		statements[at] = current
+	}
+	return count, statement_count, .None
 }

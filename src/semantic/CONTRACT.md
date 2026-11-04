@@ -464,6 +464,26 @@ supports cancellation between calls, and is deterministic for the same
 ordered inputs and artifact state.
 Cancellation is between calls. Traversal and records are deterministic in tree order.
 
+`retained_collect_when_pending(input, declarations, statements, report) ->
+(declaration_count, statement_count, Error)` has the same contract, except
+that every active file-scope expression statement in the selected branches is
+returned as a `syntax.Node_ID` instead of being treated as an uncovered
+binding. Only statements in selected branches are returned; neither their
+expressions nor their diagnostics or effects are checked. The caller must
+retain the corresponding live tree and snapshot, preserve every returned
+statement and check it in the appropriate source/diagnostic order before
+claiming success. IDs and declaration handles are borrowed through the
+caller's output slices; the checker retains no slice or tree pointer.
+On success statements are in source order; node IDs identify preorder in the
+same tree. The declaration and statement counts describe written prefixes
+even on failure, when statement order may be branch-discovery order instead.
+An insufficient statements slice returns `Exhausted` before
+collecting that branch; previously returned prefixes and checker mutations
+remain. The caller must discard or account for all prefixes before retrying.
+The original `retained_collect_when` remains fail-closed on those statements.
+Pending statements are not package/file bindings; their existence does not
+invalidate source-binding enumeration, which is not compilation proof.
+
 `Retained_Checker` is an opaque owner for exact values and imported-package
 targets associated with collected symbols. Creation borrows a writable artifact,
 which must outlive the checker;

@@ -120,6 +120,57 @@ retained_when_defers_scope_dependent_conditions :: proc(t: ^testing.T) {
 			checker = checker, tree = tree, scope = file, node = collected.first.id,
 			snapshot = bundle.snapshot, description = default_check_description(), scratch = context.allocator,
 		}
+
+		// Reference: m3decl_when_pending_statements.
+		@(test)
+		retained_when_returns_active_pending_statements :: proc(t: ^testing.T) {
+			text := "package p\nwhen ODIN_OS == .Windows {\n#assert(true)\nchosen :: 1\nwhen (ODIN_OS) == (.Windows) { #assert(true)\ninner :: 2 }\n#assert(true)\n} else { #assert(false)\ninactive :: 3 }\n"
+			bundle := check_text("when.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+			defer check_free(&bundle)
+			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+			nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+			tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := semantic.create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+			defer semantic.destroy_artifact(&artifact)
+			checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+			defer semantic.destroy_retained_checker(&checker)
+			universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+			if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+			pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+			file, _ := semantic.artifact_scope(artifact, pkg, .File)
+			declarations: [2]semantic.Collected_Declaration
+			initial, initial_error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+			if !testing.expect(t, initial_error == .None && initial.first_kind == .When_Statement) {return}
+			files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+			input := semantic.Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = initial.first.id, snapshot = bundle.snapshot,
+				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+				conditional_sources_complete = true,
+			}
+			report: semantic.Uncovered_Report
+			count, pending_count, error := semantic.retained_collect_when_pending(input, declarations[:], nil, &report)
+			testing.expect(t, error == .Exhausted && count == 0 && pending_count == 0)
+			statements: [3]syntax.Node_ID
+			count, pending_count, error = semantic.retained_collect_when_pending(input, declarations[:], statements[:], &report)
+			if !testing.expect(t, error == .None && count == 2 && pending_count == 3) {return}
+			for statement in statements {
+				node, node_error := syntax.node(tree, statement)
+				testing.expect(t, node_error == .None && node.kind == .Expression_Statement)
+			}
+			testing.expect(t, statements[0] < statements[1] && statements[1] < statements[2])
+			_, inactive_error := semantic.lookup_name(artifact, file, "inactive")
+			testing.expect_value(t, inactive_error, semantic.Error.Unresolved)
+			input.node = 1
+			complete, proof_error := semantic.retained_package_bindings_complete(input)
+			testing.expect(t, proof_error == .None && complete)
+			input.node = initial.first.id
+			_, legacy_error := semantic.retained_collect_when(input, declarations[:], &report)
+			testing.expect_value(t, legacy_error, semantic.Error.Uncovered_Construct)
+		}
 		report: semantic.Uncovered_Report
 		count, error := semantic.retained_collect_when(input, declarations[:], &report)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
