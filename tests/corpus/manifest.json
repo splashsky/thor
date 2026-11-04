@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_type_of_composite",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_type_of_composite",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_simd_distinct_vector",
       "category": "type_rejection",
       "path": "cases/m3builtin_simd_distinct_vector",
