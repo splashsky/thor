@@ -134,7 +134,7 @@ retained_generic_key_reserve :: proc(checker: Retained_Checker, owner: Symbol_ID
 			same_type: bool
 			type_error: Error
 			if kind == .Procedure {
-				same_type, type_error = retained_generic_unique_type_equal(checker_data.artifact, stored.type, argument.type)
+				same_type, type_error = retained_type_unique_tuples_equal(checker_data.artifact, stored.type, argument.type)
 			} else {
 				same_type, type_error = types_equal(checker_data.artifact, stored.type, argument.type)
 			}

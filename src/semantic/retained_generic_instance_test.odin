@@ -378,8 +378,6 @@ retained_generic_procedure_key_rejects_unproven_constant_tuple_values :: proc(t:
 	args[0].type = second
 	_, _, second_error := retained_generic_procedure_reserve(checker, owner, args[:], context.allocator)
 	testing.expect_value(t, second_error, Error.Uncovered_Construct)
-	_, same_error := retained_generic_unique_type_equal(artifact, first, first)
-	testing.expect_value(t, same_error, Error.Uncovered_Construct)
 	testing.expect_value(t, len((^Artifact_Data)(artifact).generic_instances), 0)
 }
 
