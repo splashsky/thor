@@ -199,27 +199,35 @@ retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input
 	if arrow != 0 {
 		arrow_node, arrow_node_error := syntax.node(input.tree, arrow)
 		if arrow_node_error != .None {return 0, 0, .Invalid_Value}
-		if arrow_node.kind != .Operator || u64(arrow_node.tokens.end) != u64(arrow_node.tokens.start) + 1 {
-			return 0, 0, retained_uncovered_node(input, report)
+		if arrow_node.kind == .Operator {
+			if u64(arrow_node.tokens.end) != u64(arrow_node.tokens.start) + 1 {return 0, 0, .Invalid_Value}
+			arrow_token, arrow_token_error := syntax.token(input.tree, arrow_node.tokens.start)
+			if arrow_token_error != .None {return 0, 0, .Invalid_Value}
+			if arrow_token.kind != .Arrow || arrow_token.span != arrow_node.span {
+				return 0, 0, retained_uncovered_node(input, report)
+			}
+			results, results_error := syntax.next_sibling(input.tree, arrow)
+			if results_error != .None || results == 0 {return 0, 0, .Invalid_Value}
+			results_node, results_node_error := syntax.node(input.tree, results)
+			after_results, after_results_error := syntax.next_sibling(input.tree, results)
+			if results_node_error != .None || after_results_error != .None {return 0, 0, .Invalid_Value}
+			if results_node.kind != .Result_List {return 0, 0, retained_uncovered_node(input, report)}
+			first_result, first_result_error := syntax.first_child(input.tree, results)
+			if first_result_error != .None {return 0, 0, .Invalid_Value}
+			if first_result == 0 {return 0, 0, retained_uncovered_node(input, report)}
+			if parts_error := retained_prepare_procedure_parts(input, results, true, report); parts_error != .None {
+				return 0, 0, parts_error
+			}
+			arrow = after_results
 		}
-		arrow_token, arrow_token_error := syntax.token(input.tree, arrow_node.tokens.start)
-		if arrow_token_error != .None {return 0, 0, .Invalid_Value}
-		if arrow_token.kind != .Arrow || arrow_token.span != arrow_node.span {
-			return 0, 0, retained_uncovered_node(input, report)
-		}
-		results, results_error := syntax.next_sibling(input.tree, arrow)
-		if results_error != .None || results == 0 {return 0, 0, .Invalid_Value}
-		results_node, results_node_error := syntax.node(input.tree, results)
-		after_results, after_results_error := syntax.next_sibling(input.tree, results)
-		if results_node_error != .None || after_results_error != .None {return 0, 0, .Invalid_Value}
-		if results_node.kind != .Result_List || after_results != 0 {
-			return 0, 0, retained_uncovered_node(input, report)
-		}
-		first_result, first_result_error := syntax.first_child(input.tree, results)
-		if first_result_error != .None {return 0, 0, .Invalid_Value}
-		if first_result == 0 {return 0, 0, retained_uncovered_node(input, report)}
-		if parts_error := retained_prepare_procedure_parts(input, results, true, report); parts_error != .None {
-			return 0, 0, parts_error
+		if arrow != 0 {
+			clause, clause_error := syntax.node(input.tree, arrow)
+			after_clause, after_clause_error := syntax.next_sibling(input.tree, arrow)
+			if clause_error != .None || after_clause_error != .None {return 0, 0, .Invalid_Value}
+			if len(input.polymorphic_bindings) == 0 || input.lexical_body != nil || input.enclosing_procedure != 0 ||
+			   clause.kind != .Where_Clause || after_clause != 0 {
+				return 0, 0, retained_uncovered_node(input, report)
+			}
 		}
 	}
 	signature_input := input

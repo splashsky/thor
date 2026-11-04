@@ -1028,6 +1028,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					after, after_error = syntax.next_sibling(input.tree, result_list)
 					if after_error != .None {return 0, .Invalid_Value}
 				}
+				if after != 0 && current == input.node && len(input.polymorphic_bindings) > 0 &&
+				   input.lexical_body == nil && input.enclosing_procedure == 0 {
+					clause, clause_error := syntax.node(input.tree, after)
+					if clause_error != .None {return 0, .Invalid_Value}
+					if clause.kind == .Where_Clause {
+						after, after_error = syntax.next_sibling(input.tree, after)
+						if after_error != .None {return 0, .Invalid_Value}
+					}
+				}
 				if after != 0 {
 					tag_error: Error
 					optional, tag_error = retained_proc_optional_tag(input, after, report)

@@ -200,6 +200,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T) -> T {y := x == x; return y}\n", "Cannot assign value 'y' of type 'bool' to 'int' in return statement", 1, .None},
 		{"package p\nf :: proc(x: ($T)) -> (T) {y := x == x; return (y)}\n", "Cannot assign value '(y)' of type 'bool' to 'int' in return statement", 1, .None},
 		{"package p\nf :: proc(x: $T) -> T {return x}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> T where T == int {return x}\n", "", 0, .None},
+		{"package p\nf :: (proc(x: ($T)) -> (T) where (T == int) {return (x)})\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) where T == int {_ = x}\n", "", 0, .None},
 		{"package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n", "", 0, .None},
 		{"package p\nf :: proc(x: $T) -> $T {return x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
@@ -393,6 +396,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if example.text == "package p\nf :: proc(x: $T) -> T {y := x == x; return y}\n" ||
 		   example.text == "package p\nf :: proc(x: ($T)) -> (T) {y := x == x; return (y)}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> T where T == int {return x}\n" ||
+		   example.text == "package p\nf :: (proc(x: ($T)) -> (T) where (T == int) {return (x)})\n" ||
+		   example.text == "package p\nf :: proc(x: $T) where T == int {_ = x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n" ||
 		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" {
 			integer_symbol, lookup_error := semantic.lookup_name(artifact, universe, "int")

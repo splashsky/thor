@@ -1,6 +1,38 @@
 {
   "cases": [
     {
+      "id": "m3generics_body_count",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_body_count",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_body_count_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_body_count_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_body_where",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_body_where",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_body_where_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_body_where_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_group_ambiguous_three",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_ambiguous_three",

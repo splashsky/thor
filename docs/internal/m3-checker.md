@@ -1878,9 +1878,13 @@ passed.
  the concrete argument type rather than encoded as nominal type-table counts.
  Both the count and element binding commit atomically
  (`m3generics_syntax_array_count` and its wrapped form).
+ Instantiated body signatures accept the inferred untyped integer count and
+ resolve it in the parameter dimension (`m3generics_body_count`).
  Procedure `where` conditions evaluate in a scope populated by the instance
  bindings, stopping at the first false condition and retaining the caller
  location (`m3generics_proc_where_count_false` and its wrapped form).
+ A body check accepts an already-evaluated instance clause while resolving the
+ substituted signature (`m3generics_body_where` and its wrapped form).
  Fixed array patterns can reuse an earlier count and type binding or resolve
  a concrete element type (`m3generics_syntax_array_reuse` and
  `m3generics_syntax_array_concrete`).

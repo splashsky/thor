@@ -2150,9 +2150,12 @@ storage or permission to retain a pointer after the body call.
 names and operands for an instance-body check. Each name is the nonblank
 identifier without `$`; each value is a `.Type` with a complete artifact-owned
 type and no exact value, or a `.Constant` with a complete type and an exact
-value owned by this checker. Names are unique. The caller must establish that
+value owned by this checker. Inferred array or matrix counts instead use an
+untyped integer constant, as selected by deduction. Names are unique. The caller must establish that
 the binding set, types, converted constants and constraints are those selected
 for this declaration and instance; this field is not deduction or a cache key.
+For an instance, the caller must evaluate its `where` clause before entering
+the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.
 The body entry validates names against the procedure parameter declarations,
 builds an independent lexical binding scope, and checks its substituted
