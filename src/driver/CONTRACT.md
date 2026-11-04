@@ -156,8 +156,20 @@ Its optional binary output
 contains the program result, rendered source/graph errors or an explicit
 tool-failure status; an invalid selected target-feature list produces a
 distinct uncovered-configuration status. It never converts any of these into a successful
-compilation or invokes a compiler. A source or graph error stops checking,
-and source and graph findings collected so far are sorted, merged
+compilation or invokes a compiler.
+The development coverage harness records separate per-case graph- and
+argument-probe process measurements. On Windows these are the maximum
+`PeakWorkingSetSize` and `PeakPagefileUsage` values in bytes across that case's
+probe invocations, including a timed-out invocation after termination; they
+exclude the harness, reference compiler, and child processes. Each entry also
+records the number of successfully started invocations, total elapsed seconds,
+and any measurement error. A zero invocation count has null peaks. If no query
+succeeds the peaks are null; failed queries record errors even when another
+invocation was measured, so
+partial peaks are distinguishable. Observations do not change checking results
+or turn a tool failure into a successful result.
+A source or graph error stops checking, and source and graph findings collected
+so far are sorted, merged
 and rendered in the requested text or JSON format. This is the candidate's
 output, not an assertion of parser parity: the coverage harness compares
 status and streams with the reference and reports matches or mismatches.

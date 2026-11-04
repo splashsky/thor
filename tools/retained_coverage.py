@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import stat
 import struct
 import subprocess
 import sys
+import time
 
 from common import ROOT, ToolError, capture, command, digest, executable, load_config, reference_executable, stream, write_json
 from corpus import expectations, fingerprint, load_cases, normalized, read_case_list
@@ -35,6 +37,73 @@ UNIVERSE_POLICY_FLAGS = (
     "-debug", "-disable-assert", "-no-bounds-check", "-no-type-assert",
     "-foreign-error-procedures", "-default-to-nil-allocator", "-default-to-panic-allocator",
 )
+
+if os.name == "nt":
+    from ctypes import wintypes
+
+    class ProcessMemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("page_fault_count", wintypes.DWORD),
+            ("peak_working_set", ctypes.c_size_t),
+            ("working_set", ctypes.c_size_t),
+            ("peak_paged_pool", ctypes.c_size_t),
+            ("paged_pool", ctypes.c_size_t),
+            ("peak_nonpaged_pool", ctypes.c_size_t),
+            ("nonpaged_pool", ctypes.c_size_t),
+            ("commit", ctypes.c_size_t),
+            ("peak_commit", ctypes.c_size_t),
+        ]
+
+    _process_memory_info = ctypes.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+    _process_memory_info.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessMemoryCounters), wintypes.DWORD]
+    _process_memory_info.restype = wintypes.BOOL
+
+
+def new_probe_memory() -> dict:
+    return {"runs": 0, "peak_working_set_bytes": None, "peak_commit_bytes": None,
+            "elapsed_seconds": 0.0, "measurement_errors": []}
+
+
+def probe_peak_memory(process: subprocess.Popen) -> tuple[int | None, int | None, str | None]:
+    if os.name != "nt":
+        return None, None, "Peak process memory is unavailable on this platform."
+    counters = ProcessMemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    try:
+        success = _process_memory_info(process._handle, ctypes.byref(counters), counters.cb)
+    except (OSError, ValueError, TypeError) as error:
+        return None, None, f"GetProcessMemoryInfo failed: {error}"
+    if not success:
+        return None, None, f"GetProcessMemoryInfo failed with Windows error {ctypes.get_last_error()}."
+    return int(counters.peak_working_set), int(counters.peak_commit), None
+
+
+def measured_probe(args: list[str], *, cwd: Path, env: dict, timeout: int,
+                   memory: dict | None = None) -> subprocess.CompletedProcess:
+    start = time.monotonic()
+    with subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            try:
+                stdout, stderr = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as error:
+                process.kill()
+                error.output, error.stderr = process.communicate()
+                raise
+            except BaseException:
+                process.kill()
+                raise
+            return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+        finally:
+            if memory is not None:
+                working_set, commit, error = probe_peak_memory(process)
+                memory["runs"] += 1
+                memory["elapsed_seconds"] += time.monotonic() - start
+                for key, value in (("peak_working_set_bytes", working_set), ("peak_commit_bytes", commit)):
+                    if value is not None:
+                        memory[key] = max(memory[key] or 0, value)
+                if error is not None and error not in memory["measurement_errors"]:
+                    memory["measurement_errors"].append(error)
 
 
 def positive_error_limit(value: str) -> int | None:
@@ -297,7 +366,8 @@ def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: 
     return failures
 
 
-def argument_rejection(probe: Path, flags: list[str], env: dict, timeout: int) -> dict | None:
+def argument_rejection(probe: Path, flags: list[str], env: dict, timeout: int,
+                       memory: dict | None = None) -> dict | None:
     if any("\n" in flag or "\x00" in flag for flag in flags):
         return None
     encoded = "\n".join(flags)
@@ -305,8 +375,7 @@ def argument_rejection(probe: Path, flags: list[str], env: dict, timeout: int) -
         return None
     env = {**env, "THOR_M3_CLI_FLAGS": encoded}
     try:
-        completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
-                                   timeout=timeout, check=False)
+        completed = measured_probe([str(probe)], cwd=ROOT, env=env, timeout=timeout, memory=memory)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ToolError(f"Argument probe failed: {error}") from error
     if completed.returncode != 0:
@@ -382,7 +451,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
              config: dict, kinds: list[str], target_os: str, target_arch: str,
              arguments_probe: Path | None = None, intrinsics_profile: str | None = None,
              reference_sha256: str | None = None) -> dict:
-    record = {"id": case["id"]}
+    record = {"id": case["id"], "probe_memory": {
+        "graph": new_probe_memory(), "arguments": new_probe_memory(),
+    }}
     source = ROOT / "tests" / "corpus" / case["path"]
     bits, limit, string_options, unsupported = checking_options(
         case["flags"], target_os, target_arch, source, mode=case["mode"])
@@ -404,7 +475,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
         if arguments_probe is not None and case["mode"] == "check":
             try:
                 result = argument_rejection(arguments_probe, case["flags"], env,
-                                            config["timeouts"]["compile_seconds"])
+                                            config["timeouts"]["compile_seconds"], record["probe_memory"]["arguments"])
             except ToolError as error:
                 return {**record, "status": "uncovered", "construct": "Probe_Failure",
                         "tool_failure": True, "detail": str(error)}
@@ -413,7 +484,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                     if not flag.lstrip("-").startswith("thread-count:") or flag.lstrip("-") == "thread-count:1":
                         continue
                     try:
-                        thread = argument_rejection(arguments_probe, [flag], env, config["timeouts"]["compile_seconds"])
+                        thread = argument_rejection(arguments_probe, [flag], env, config["timeouts"]["compile_seconds"],
+                                                    record["probe_memory"]["arguments"])
                     except ToolError as error:
                         return {**record, "status": "uncovered", "construct": "Probe_Failure",
                                 "tool_failure": True, "detail": str(error)}
@@ -440,7 +512,8 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
             threads = [flag for flag in case["flags"] if flag.lstrip("-").startswith("thread-count:")]
             if len(threads) == 1:
                 try:
-                    thread = argument_rejection(arguments_probe, threads, env, config["timeouts"]["compile_seconds"])
+                    thread = argument_rejection(arguments_probe, threads, env, config["timeouts"]["compile_seconds"],
+                                                record["probe_memory"]["arguments"])
                 except ToolError as error:
                     return {**record, "status": "uncovered", "construct": "Probe_Failure",
                             "tool_failure": True, "detail": str(error)}
@@ -483,8 +556,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
         else:
             env.pop("THOR_M3_STRING_OPTIONS", None)
         try:
-            completed = subprocess.run([str(probe)], cwd=ROOT, env=env, capture_output=True,
-                                       timeout=config["timeouts"]["compile_seconds"], check=False)
+            completed = measured_probe([str(probe)], cwd=ROOT, env=env,
+                                       timeout=config["timeouts"]["compile_seconds"],
+                                       memory=record["probe_memory"]["graph"])
         except (OSError, subprocess.TimeoutExpired) as error:
             return {**record, "status": "uncovered", "construct": "Probe_Failure",
                     "tool_failure": True, "detail": str(error)}

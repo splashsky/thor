@@ -4,6 +4,7 @@ import base64
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -57,7 +58,7 @@ class RetainedCoverageTests(unittest.TestCase):
             stderr = b""
             stdout = b"1Previous flag set: 'vet'\n"
 
-        with patch.object(retained_coverage.subprocess, "run", return_value=Completed()):
+        with patch.object(retained_coverage, "measured_probe", return_value=Completed()):
             result = retained_coverage.argument_rejection(Path("probe"), ["-vet", "--vet"], {}, 1)
             self.assertEqual(result["stderr"], b"Previous flag set: 'vet'\n")
             Completed.stdout = b"0"
@@ -72,6 +73,72 @@ class RetainedCoverageTests(unittest.TestCase):
             with self.assertRaises(ToolError):
                 retained_coverage.argument_rejection(Path("probe"), ["-vet"], {}, 1)
         self.assertIsNone(retained_coverage.argument_rejection(Path("probe"), ["bad\nflag"], {}, 1))
+
+    def test_probe_memory_includes_completed_and_timed_out_processes(self):
+        memory = retained_coverage.new_probe_memory()
+        args = [sys.executable, "-c", "a=bytearray(32 * 1024 * 1024); print(len(a))"]
+        result = retained_coverage.measured_probe(
+            args, cwd=retained_coverage.ROOT, env=os.environ.copy(), timeout=10, memory=memory)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, b"33554432"))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            retained_coverage.measured_probe(
+                [sys.executable, "-c", "a=bytearray(48 * 1024 * 1024); import time; time.sleep(10)"],
+                cwd=retained_coverage.ROOT, env=os.environ.copy(), timeout=1, memory=memory)
+        self.assertEqual(memory["runs"], 2)
+        self.assertGreater(memory["elapsed_seconds"], 0)
+        if os.name == "nt":
+            self.assertGreater(memory["peak_working_set_bytes"], 48 * 1024 * 1024)
+            self.assertGreater(memory["peak_commit_bytes"], 48 * 1024 * 1024)
+            self.assertEqual(memory["measurement_errors"], [])
+        else:
+            self.assertIsNone(memory["peak_working_set_bytes"])
+            self.assertIsNone(memory["peak_commit_bytes"])
+            self.assertTrue(memory["measurement_errors"])
+
+    def test_timed_out_case_keeps_its_probe_memory(self):
+        case = {"id": "test", "path": "cases/review_thread_flags", "mode": "check", "flags": []}
+
+        def timeout(args, *, cwd, env, timeout, memory):
+            memory.update(runs=1, peak_working_set_bytes=123, peak_commit_bytes=456)
+            raise subprocess.TimeoutExpired(args, timeout)
+
+        with patch.object(retained_coverage, "measured_probe", side_effect=timeout):
+            result = retained_coverage.evaluate(
+                case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                output=retained_coverage.ROOT / "build",
+                config={"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1}},
+                kinds=["File"], target_os="windows", target_arch="amd64")
+        self.assertEqual((result["construct"], result["tool_failure"]), ("Probe_Failure", True))
+        self.assertEqual(result["probe_memory"]["graph"]["peak_commit_bytes"], 456)
+        self.assertEqual(result["probe_memory"]["arguments"]["runs"], 0)
+
+    def test_partial_memory_query_failure_preserves_probe_result(self):
+        memory = retained_coverage.new_probe_memory()
+        args = [sys.executable, "-c", "import sys; print('evidence'); sys.exit(7)"]
+        with patch.object(retained_coverage, "probe_peak_memory",
+                          side_effect=[(123, 456, None), (None, None, "query failed")]):
+            first = retained_coverage.measured_probe(
+                args, cwd=retained_coverage.ROOT, env=os.environ.copy(), timeout=10, memory=memory)
+            second = retained_coverage.measured_probe(
+                args, cwd=retained_coverage.ROOT, env=os.environ.copy(), timeout=10, memory=memory)
+        self.assertEqual((first.returncode, first.stdout.strip()), (7, b"evidence"))
+        self.assertEqual((second.returncode, second.stdout.strip()), (7, b"evidence"))
+        self.assertEqual(memory["runs"], 2)
+        self.assertEqual(memory["peak_working_set_bytes"], 123)
+        self.assertEqual(memory["peak_commit_bytes"], 456)
+        self.assertEqual(memory["measurement_errors"], ["query failed"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows process-memory API")
+    def test_windows_memory_query_error_is_observational(self):
+        memory = retained_coverage.new_probe_memory()
+        with patch.object(retained_coverage, "_process_memory_info", side_effect=OSError("test failure")):
+            result = retained_coverage.measured_probe(
+                [sys.executable, "-c", "print('evidence')"], cwd=retained_coverage.ROOT,
+                env=os.environ.copy(), timeout=10, memory=memory)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, b"evidence"))
+        self.assertEqual(memory["runs"], 1)
+        self.assertIsNone(memory["peak_commit_bytes"])
+        self.assertIn("test failure", memory["measurement_errors"][0])
 
     def test_checking_options_preserve_limits_and_fail_closed(self):
         bits, limit, _, unsupported = retained_coverage.checking_options(
