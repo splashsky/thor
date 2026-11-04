@@ -22,7 +22,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {(1 == 1) or_continue}\n", "'or_continue' only allowed in non-inline loops", .None},
 		{branch_source, "", .None},
 		{"package p\nmain :: proc() {(1 == 1) or_break outer}\n", "", .Uncovered_Construct},
-		{"package p\nmain :: proc() {defer (1 == 1) or_break}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {defer (1 == 1) or_break}\n", "", .None},
 		{"package p\nmain :: proc() {switch {case: (1 == 1) or_break}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: (1 == 1) or_continue}}\n", "'or_continue' only allowed in non-inline loops", .None},
 		{"package p\nmain :: proc() {(1 == 1) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
@@ -202,6 +202,19 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 			testing.expect_value(t, messages[1].message, "'or_continue' only allowed in non-inline loops")
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			testing.expect_value(t, messages[1].severity, diagnostic.Severity.Error)
+		}
+		if example.text == "package p\nmain :: proc() {defer (1 == 1) or_break}\n" &&
+		   testing.expect_value(t, sink.message_count, 2) {
+			testing.expect_value(t, messages[0].message, "'or_break' cannot be used within a 'defer'")
+			testing.expect_value(t, messages[1].message, "'or_break' only allowed in non-inline loops or 'switch' statements")
+			for node in nodes {
+				if node.kind == .Or_Branch_Expression {
+					testing.expect_value(t, messages[0].primary, node.span)
+					testing.expect_value(t, messages[1].primary.start, node.span.end - u64(len("or_break")))
+					testing.expect_value(t, messages[1].primary.end, messages[1].primary.start)
+					break
+				}
+			}
 		}
 		if example.text == "package p\nmain :: proc() {}\n" {
 			input.diagnostics = nil

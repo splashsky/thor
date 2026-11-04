@@ -33,15 +33,15 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
-	found_procedure, target_found, case_body, in_defer := false, false, false, false
+	found_procedure, target_found, case_body, in_defer, targets_closed := false, false, false, false, false
 	path := input.node
 	for parent := node.parent; parent != 0; {
 		ancestor, ancestor_error := syntax.node(input.tree, parent)
 		path_node, path_error := syntax.node(input.tree, path)
 		if ancestor_error != .None || path_error != .None {return {}, .Invalid_Value}
 		if ancestor.kind == .Defer_Statement {
-			if node.kind == .Or_Branch_Expression {return retained_expr_uncovered(input, report)}
 			in_defer = true
+			if path_node.kind == .Block_Statement {targets_closed = true}
 		}
 		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
 		if node.kind == .Or_Branch_Expression {
@@ -49,12 +49,12 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 			if ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement {
 				return retained_expr_uncovered(input, report)
 			}
-			if (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
+			if !targets_closed && (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
 			   path_node.kind == .Block_Statement {
 				target_found = true
 			}
 			if ancestor.kind == .Switch_Statement {
-				if path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
+				if !targets_closed && path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
 					target_found = true
 				}
 				case_body = false
@@ -76,10 +76,16 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
 	if success != 0 || class != .Bool {return retained_expr_uncovered(input, report)}
-	if node.kind == .Or_Branch_Expression && target_found {
-		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
-	}
 	if node.kind == .Or_Branch_Expression {
+		if in_defer {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			message := "'or_break' cannot be used within a 'defer'"
+			if token.kind == .Kw_Or_Continue {message = "'or_continue' cannot be used within a 'defer'"}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = node.span, message = message,
+			}); diagnostic_error != .None {return {}, diagnostic_error}
+		}
+		if target_found {return {mode = .No_Value, provenance = {input.node, node.span}}, .None}
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
 		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}

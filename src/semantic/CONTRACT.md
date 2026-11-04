@@ -3760,7 +3760,9 @@ missing procedure result when its checked operand splits to a scalar boolean.
 The same operand restriction permits unlabeled `or_break` and `or_continue`
 to report a missing target when no matching enclosing loop or switch body
 exists. The missing-result finding also takes precedence for a deferred
-`or_return` in this void body. Successful control exits, other deferred exits, labeled exits and type
+`or_return` in this void body. A deferred scalar-boolean branch reports its
+defer and missing-target errors separately. Successful control exits, other
+deferred exits, labeled exits and type
 switches remain uncovered by this body entry.
 Name-dependent statements fail closed before lookup.
 A headerless switch with a sole default clause is checked when its case
@@ -3829,8 +3831,10 @@ Expression statements check simple identifier, literal, parenthesized and unary
 spellings through the expression dispatcher. Scalar-boolean optional branches
 also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
-body. Missing targets are diagnosed; labeled, deferred and type-switch cases
-remain uncovered. Checking does not retain control-flow or lowering evidence.
+body. Missing targets are diagnosed. Deferred branches also report a defer
+error, and a deferred block hides targets outside it while retaining nested
+targets. Labeled and type-switch cases remain uncovered. Checking does not
+retain control-flow or lowering evidence.
 A scalar-boolean `or_return` statement also accepts a boolean final procedure
 result, allowing conversion among boolean types. Multiple results must be named.
 Other result conversions and value-producing optional returns remain uncovered.

@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_branch_defer",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_optional_branch_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_break' cannot be used within a 'defer'",
+      "diagnostic_position": {"offset": 62, "line": 4, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_optional_return_defer",
       "category": "checker_statements",
       "path": "cases/m3stmt_optional_return_defer",
