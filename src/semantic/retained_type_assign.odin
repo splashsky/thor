@@ -8,6 +8,23 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 	canonical, valid := canonical_id(data, id)
 	if !valid {return false}
 	info := data.types[int(canonical) - 1]
+	if info.kind == .Pointer || info.kind == .Multi_Pointer {
+		// Pointer constructors only refer to older types, so a contiguous
+		// pointer chain cannot cycle without passing through a named type.
+		current := canonical
+		element := info.elem_a
+		for {
+			if element == 0 || u64(element) >= u64(current) {return false}
+			nested, valid_nested := canonical_id(data, element)
+			if !valid_nested {return false}
+			nested_info := data.types[int(nested) - 1]
+			if nested_info.kind != .Pointer && nested_info.kind != .Multi_Pointer {
+				return retained_type_proven(data, nested, path, depth)
+			}
+			current = nested
+			element = nested_info.elem_a
+		}
+	}
 	for previous in path[:depth] {
 		if previous == canonical {return info.kind == .Distinct}
 	}
@@ -20,7 +37,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		return true
 	case .Distinct:
 		return info.elem_a != 0 && retained_type_proven(data, info.elem_a, path, next)
-	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array, .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
+	case .SOA_Pointer, .Slice, .Dynamic_Array, .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
 		return retained_type_proven(data, info.elem_a, path, next)
 	case .Map, .Enumerated_Array:
 		return retained_type_proven(data, info.elem_a, path, next) &&

@@ -383,19 +383,25 @@ match_scope_shapes :: proc "contextless" (data: ^Artifact_Data, x, y: Scope_ID) 
 // Corrupted references fail closed.
 @(private="package", require_results)
 shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool {
-	a_id, a_ok := canonical_id(data, a)
-	if !a_ok {
-		return false
+	left, right := a, b
+	a_id, b_id: Type_ID
+	a_info, b_info: Type_Info
+	for {
+		a_ok, b_ok: bool
+		a_id, a_ok = canonical_id(data, left)
+		if !a_ok {return false}
+		b_id, b_ok = canonical_id(data, right)
+		if !b_ok {return false}
+		if a_id == b_id {return true}
+		a_info = data.types[int(a_id) - 1]
+		b_info = data.types[int(b_id) - 1]
+		if a_info.kind != b_info.kind || a_info.kind != .Pointer && a_info.kind != .Multi_Pointer {
+			break
+		}
+		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
+		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
+		left, right = a_info.elem_a, b_info.elem_a
 	}
-	b_id, b_ok := canonical_id(data, b)
-	if !b_ok {
-		return false
-	}
-	if a_id == b_id {
-		return true
-	}
-	a_info := data.types[int(a_id) - 1]
-	b_info := data.types[int(b_id) - 1]
 	if a_info.kind == .Poly && b_info.kind == .Poly {
 		return true
 	}
@@ -417,8 +423,10 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
 	case .Float:
 		return a_info.bits == b_info.bits
-	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
+	case .SOA_Pointer, .Slice, .Dynamic_Array:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
+	case .Pointer, .Multi_Pointer:
+		return false
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Enumerated_Array:
@@ -601,21 +609,22 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 
 @(private="package", require_results)
 operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool {
-	if a == b {
-		return true
+	left, right := a, b
+	for {
+		if left == right {return true}
+		a_id, a_ok := canonical_id(data, left)
+		b_id, b_ok := canonical_id(data, right)
+		if !a_ok || !b_ok {return false}
+		if a_id == b_id {return true}
+		a_info := data.types[int(a_id) - 1]
+		b_info := data.types[int(b_id) - 1]
+		if a_info.kind != b_info.kind || a_info.kind != .Pointer && a_info.kind != .Multi_Pointer {
+			return equal_infos(data, a_id, b_id, a_info, b_info)
+		}
+		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
+		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
+		left, right = a_info.elem_a, b_info.elem_a
 	}
-	if a == 0 || b == 0 || u64(a) > u64(len(data.types)) || u64(b) > u64(len(data.types)) {
-		return false
-	}
-	a_id, a_ok := canonical_id(data, a)
-	b_id, b_ok := canonical_id(data, b)
-	if !a_ok || !b_ok {
-		return false
-	}
-	if a_id == b_id {
-		return true
-	}
-	return equal_infos(data, a_id, b_id, data.types[int(a_id) - 1], data.types[int(b_id) - 1])
 }
 
 @(private="package", require_results)
