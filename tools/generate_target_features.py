@@ -79,16 +79,18 @@ def generate(reference: Path, config: dict) -> str:
         raise ToolError("Reference did not identify one default windows_amd64 microarchitecture.")
     all_names: set[str] = set()
     enabled: set[str] | None = None
+    windows_amd64_names: set[str] | None = None
     for arch, target in sorted(target_map.items()):
         output = run(reference, config, "build", str(SOURCE), "-target:" + target,
                      "-target-features:?", expected=1)
         names, implied = feature_list(output, arch)
         all_names.update(names)
         if target == "windows_amd64":
+            windows_amd64_names = names
             if set(implied) != set(defaults):
                 raise ToolError("Reference feature markers do not match its default microarchitecture.")
             enabled = implied[defaults[0]]
-    if not enabled:
+    if not enabled or not windows_amd64_names:
         raise ToolError("Reference did not list default windows_amd64 features.")
 
     def odin_string(name: str, values: set[str]) -> list[str]:
@@ -104,6 +106,8 @@ def generate(reference: Path, config: dict) -> str:
         "",
         '@(private="package")',
         *odin_string("GLOBAL_TARGET_FEATURES", all_names),
+        '@(private="package")',
+        *odin_string("WINDOWS_AMD64_TARGET_FEATURES", windows_amd64_names),
         '@(private="package")',
         *odin_string("WINDOWS_AMD64_DEFAULT_FEATURES", enabled),
     ]

@@ -50,4 +50,5 @@ Description :: struct {
 	pointer_bits: u16,
 	byte_order: Byte_Order,
 	layout: Layout,
+	feature_overrides: string,
 }

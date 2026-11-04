@@ -39,6 +39,23 @@ target_feature_reference_rules :: proc(t: ^testing.T) {
 	testing.expect(t, !target.target_feature_enabled(description, "sse2"))
 }
 
+// Reference: m3compose_target_feature_overrides.
+@(test)
+target_feature_selected_overrides :: proc(t: ^testing.T) {
+	description := target.windows_amd64()
+	description.feature_overrides = "-sse2,+avx,-avx,+avx"
+	testing.expect(t, target.valid_description(description))
+	testing.expect(t, target.target_feature_enabled(description, "-sse2,avx"))
+	testing.expect(t, !target.target_feature_enabled(description, "sse2"))
+	testing.expect(t, !target.target_feature_enabled(description, "-avx"))
+	description.feature_overrides = "+avx,-avx,+sse2"
+	testing.expect(t, target.target_feature_enabled(description, "-avx,sse2"))
+	for invalid in ([?]string{"neon", "+", "sse2,unknown", "SSE2"}) {
+		description.feature_overrides = invalid
+		testing.expect(t, !target.valid_description(description))
+	}
+}
+
 @(test)
 configured_target_basic_layouts :: proc(t: ^testing.T) {
 	description := target.windows_amd64()

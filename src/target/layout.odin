@@ -43,7 +43,10 @@ windows_amd64 :: proc "contextless" () -> Description {
 
 @(require_results)
 valid_description :: proc "contextless" (description: Description) -> bool {
-	return description == windows_amd64()
+	overrides := description.feature_overrides
+	base := description
+	base.feature_overrides = ""
+	return base == windows_amd64() && feature_overrides_valid(overrides)
 }
 
 @(require_results)

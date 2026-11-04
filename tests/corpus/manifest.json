@@ -2224,6 +2224,15 @@
       "diagnostic_contains": "#partial switch statement can be only used with an enum type"
     },
     {
+      "id": "m3compose_target_feature_overrides",
+      "category": "checker",
+      "path": "cases/m3compose_target_feature_overrides",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-target-features:-sse2,+avx,-avx,+avx", "-json-errors"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3compose_no_rtti_windows_reject",
       "category": "command_line",
       "path": "cases/m3compose_parse_suppresses_held",

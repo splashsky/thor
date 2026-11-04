@@ -3,8 +3,9 @@
 `Byte_Order`, `Description`, `Layout`, `Basic_Layouts`, `Basic_Kind`, and
 `Extent` describe explicit target properties. `windows_amd64` returns the
 configured Windows amd64/MSVC/COFF table, without consulting the host.
-`valid_description` accepts exactly that complete table and rejects unknown,
-incomplete, or inconsistent descriptions. The driver validates before use.
+`valid_description` accepts that complete table with validated feature overrides
+and rejects unknown, incomplete, or inconsistent descriptions. The driver
+validates before use.
 
 Every `Extent.size` and `Extent.align`, and each `Layout` metric, is in bytes.
 An extent has positive size and power-of-two alignment. `word_size` is the
@@ -25,8 +26,9 @@ No composite offsets, aggregate-layout algorithm, calling-convention rules, or
 allocation policy are implied by this table.
 
 Descriptions and extents are plain values, copied by callers. Identifier
-strings in the configured description have static immutable lifetime; a
-caller-supplied description's strings are borrowed during validation only.
+strings in the configured description have static immutable lifetime;
+caller-supplied strings, including feature overrides, remain immutable and
+live through every operation that consumes the description.
 These procedures allocate nothing, retain nothing, perform no I/O, cannot be
 cancelled during a call, and produce deterministic results for equal inputs.
 No target width, alignment, or ABI is inferred from the compiler host.
@@ -42,14 +44,21 @@ lifetime. The generated data records its reference version, binary digest, and
 generation command. The generator uses the configured source suffix for its
 target data file.
 
+`Description.feature_overrides` is an optional comma-separated, lowercase
+sequence of feature names, each optionally preceded by `+` or `-`. The selected
+target inventory validates each nonempty item; unknown names and bare signs
+invalidate the description. Empty items are ignored. Overrides apply in order,
+so the last selection of a feature wins; omitted features retain the selected
+target's default microarchitecture value. The generated inventory records the
+same reference version, digest and command as the default list.
+
 `target_feature_enabled(description, features)` tests every nonempty
-comma-separated item against the default microarchitecture's enabled features
-for the supplied description. An unsigned or `+` item requires the feature to
+comma-separated item against those effective features. An unsigned or `+` item requires the feature to
 be enabled; a `-` item requires it to be disabled. A bare sign returns false;
 empty items are ignored. For a valid description, an empty list returns true.
 This operation does not validate names: callers requiring the intrinsic's
-diagnostic must call `target_feature_valid_globally` separately. It models the
-default feature set, without command-line feature or microarchitecture overrides.
+diagnostic must call `target_feature_valid_globally` separately. It does not
+model nondefault microarchitectures.
 An invalid description returns false. Both calls borrow their input strings for
 the call, allocate and retain nothing, perform no I/O, are deterministic, and
 allow cancellation between calls.

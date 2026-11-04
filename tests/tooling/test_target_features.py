@@ -56,6 +56,7 @@ class TargetFeatureDiscoveryTests(unittest.TestCase):
              patch.object(generator, "digest", return_value="a" * 64):
             result = generator.generate(Path("reference"), {"reference": {"version_arguments": ["version"]}})
         self.assertIn('GLOBAL_TARGET_FEATURES :: "avx,neon,sse2"', result)
+        self.assertIn('WINDOWS_AMD64_TARGET_FEATURES :: "avx,sse2"', result)
         self.assertIn('WINDOWS_AMD64_DEFAULT_FEATURES :: "sse2"', result)
         self.assertIn("// Reference version output: <reference> version sample", result)
         self.assertIn("// Reference binary SHA-256: " + "a" * 64, result)

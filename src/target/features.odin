@@ -26,6 +26,18 @@ feature_list_contains :: proc "contextless" (features, name: string) -> bool {
 	}
 }
 
+@(private="package")
+feature_overrides_valid :: proc "contextless" (features: string) -> bool {
+	position := 0
+	for {
+		item := next_feature(features, &position)
+		if item == "" {return true}
+		name := item
+		if name[0] == '+' || name[0] == '-' {name = name[1:]}
+		if name == "" || !feature_list_contains(WINDOWS_AMD64_TARGET_FEATURES, name) {return false}
+	}
+}
+
 @(require_results)
 target_feature_valid_globally :: proc "contextless" (features: string) -> (ok: bool, invalid: string) {
 	position := 0
@@ -56,7 +68,20 @@ target_feature_enabled :: proc "contextless" (description: Description, features
 			name = name[1:]
 		}
 		if name == "" {return false}
-		if feature_list_contains(WINDOWS_AMD64_DEFAULT_FEATURES, name) != want_enabled {
+		enabled := feature_list_contains(WINDOWS_AMD64_DEFAULT_FEATURES, name)
+		override_position := 0
+		for {
+			override := next_feature(description.feature_overrides, &override_position)
+			if override == "" {break}
+			override_name := override
+			override_enabled := true
+			if override_name[0] == '+' || override_name[0] == '-' {
+				override_enabled = override_name[0] == '+'
+				override_name = override_name[1:]
+			}
+			if override_name == name {enabled = override_enabled}
+		}
+		if enabled != want_enabled {
 			return false
 		}
 	}
