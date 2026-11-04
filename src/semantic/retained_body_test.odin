@@ -1,0 +1,58 @@
+package semantic
+
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(test)
+retained_body_accepts_matching_assigned_owner_signature :: proc(t: ^testing.T) {
+	text := "f::proc(){}"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
+		{kind = .Colon, span = {1, 2, 3}}, {kind = .Kw_Proc, span = {1, 3, 7}},
+		{kind = .Open_Paren, span = {1, 7, 8}}, {kind = .Close_Paren, span = {1, 8, 9}},
+		{kind = .Open_Brace, span = {1, 9, 10}}, {kind = .Close_Brace, span = {1, 10, 11}},
+		{kind = .EOF, span = {1, 11, 11}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 11}, tokens = {0, 9}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 11}, tokens = {0, 8}},
+		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 3, 11}, tokens = {3, 8}},
+		{kind = .Expression_List, parent = 4, span = {1, 3, 11}, tokens = {3, 8}},
+		{kind = .Procedure_Expression, parent = 5, span = {1, 3, 11}, tokens = {3, 8}},
+		{kind = .Procedure_Type, parent = 6, span = {1, 3, 9}, tokens = {3, 6}},
+		{kind = .Operator, parent = 7, span = {1, 3, 7}, tokens = {3, 4}},
+		{kind = .Parameter_List, parent = 7, span = {1, 7, 9}, tokens = {4, 6}},
+		{kind = .Region, parent = 6, span = {1, 9, 11}, tokens = {6, 8}},
+		{kind = .Block_Statement, parent = 10, span = {1, 9, 11}, tokens = {6, 8}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	owner, _ := artifact_symbol(artifact, "f", pkg, .Procedure, 0, false, {1, 0, 1})
+	if !testing.expect_value(t, retained_register_declaration(checker, file, {owner, 1, 2, 0}), Error.None) {return}
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, snapshot = snapshot, tree = tree}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 6, snapshot = snapshot,
+		retention_owner = owner, declaration_files = files[:], description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	signature, _, signature_error := retained_prepare_procedure_signature(input, &report)
+	if !testing.expect_value(t, signature_error, Error.None) {return}
+	if !testing.expect_value(t, artifact_assign_symbol_type(artifact, owner, signature), Error.None) {return}
+	testing.expect_value(t, retained_check_procedure_body(input, &report), Error.None)
+}
