@@ -2025,6 +2025,18 @@ is inferred from the opposite complete enum operand, which is checked first
 when the implicit selector is on the left. An unhinted runtime conditional
 similarly infers a single implicit enum branch from its opposite branch.
 An explicit matching enum hint allows both conditional branches to use it.
+Constant enum membership in a constant retained enum-element bit set folds
+`in` and `not_in` to an untyped boolean. The bit set's exact integer is a
+nonnegative bit mask, indexed from the enum's minimum for inferred backing and
+from zero for explicit backing. A direct or parenthesized implicit left
+selector obtains its enum hint from the checked right operand. Both operands
+must have matching enum identity, with the ordinal inside the declared bit-set
+bounds; unsupported value kinds, out-of-range keys, runtime membership, and
+other membership domains fail closed. The checker borrows input and operand
+storage for the call, uses the supplied scratch allocator for integer
+arithmetic, and stores the boolean in checker-owned exact storage; allocation
+and handle failures propagate. It is deterministic with cancellation between
+calls. This checking creates no lowering or runtime-effect evidence.
 Other implicit comparison and unhinted conditional inference cases fail
 closed. In enum runtime conditional paths, branches containing calls fail
 closed because associated deferred procedures are not represented; the

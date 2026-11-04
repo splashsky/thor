@@ -61397,6 +61397,23 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_enum_set_out_of_range",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_enum_set_out_of_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "out of range of bit set"
+    },
+    {
+      "id": "m3expr_enum_set_membership",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_enum_set_membership",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_variadic_named_order",
       "category": "call_checking",
       "path": "cases/m3expr_variadic_named_order",

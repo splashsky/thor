@@ -1,0 +1,111 @@
+package semantic
+
+import "../syntax"
+
+@(private="package")
+retained_enum_set_membership :: proc(
+	input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node,
+	left_id, right_id: syntax.Node_ID, invert: bool,
+) -> (Retained_Operand, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	diagnostic_start := 0
+	if input.diagnostics != nil {diagnostic_start = input.diagnostics.message_count}
+	implicit, implicit_error := retained_is_implicit_selector(input.tree, left_id)
+	if implicit_error != .None {return {}, implicit_error}
+	left, right: Retained_Operand
+	if !implicit {
+		nested := input
+		nested.node, nested.expected_type = left_id, 0
+		error: Error
+		left, error = check_retained_expression(nested, report)
+		if error != .None {return {}, error}
+	}
+	nested := input
+	nested.node, nested.expected_type = right_id, 0
+	error: Error
+	right, error = check_retained_expression(nested, report)
+	if error != .None {return {}, error}
+	if right.mode != .Constant || right.type == 0 {return retained_expr_uncovered(input, report)}
+	base, base_error := retained_underlying_type(checker.artifact, right.type)
+	if base_error != .None {return {}, base_error}
+	set, set_error := type_info(checker.artifact, base)
+	if set_error != .None {return {}, set_error}
+	if set.kind != .Bit_Set || !set.retained_bit_set || set.retained_bit_set_range {
+		return retained_expr_uncovered(input, report)
+	}
+	is_enum, enum_error := retained_complete_enum_operand(checker.artifact, {mode = .Constant, type = set.elem_a})
+	if enum_error != .None {return {}, enum_error}
+	if !is_enum {return retained_expr_uncovered(input, report)}
+	if implicit {
+		nested.node, nested.expected_type = left_id, set.elem_a
+		left, error = check_retained_expression(nested, report)
+		if error != .None {return {}, error}
+	}
+	if left.mode != .Constant || left.type == 0 || !retained_call_diagnostics_clean(input, diagnostic_start) {
+		return retained_expr_uncovered(input, report)
+	}
+	equal, equal_error := types_equal(checker.artifact, left.type, set.elem_a)
+	if equal_error != .None {return {}, equal_error}
+	if !equal {return retained_expr_uncovered(input, report)}
+	if left.exact == 0 || u64(left.exact) > u64(len(checker.values)) ||
+	   right.exact == 0 || u64(right.exact) > u64(len(checker.values)) {return {}, .Invalid_Constant}
+	element := checker.values[int(left.exact) - 1].value
+	mask := checker.values[int(right.exact) - 1].value
+	if element.kind != .Integer || element.components[0].kind != .Integer ||
+	   mask.kind != .Integer || mask.components[0].kind != .Integer ||
+	   !valid_canonical_int(mask.components[0].text) || mask.components[0].text[0] == '-' {
+		return retained_expr_uncovered(input, report)
+	}
+	enum_base, enum_base_error := retained_underlying_type(checker.artifact, set.elem_a)
+	if enum_base_error != .None {return {}, enum_base_error}
+	enum_info, enum_info_error := type_info(checker.artifact, enum_base)
+	if enum_info_error != .None {return {}, enum_info_error}
+	if enum_info.enum_min == 0 {return retained_expr_uncovered(input, report)}
+	lower: i64
+	if set.elem_b == 0 {
+		minimum, minimum_error := constant_text(checker.artifact, enum_info.enum_min)
+		if minimum_error != .None {return {}, minimum_error}
+		low, low_error := const_to_integer(minimum, true, 64, input.description, input.scratch)
+		if low_error != .None {return {}, low_error}
+		lower = i64(low)
+	}
+	raw, raw_error := const_to_integer(element.components[0].text, true, 64, input.description, input.scratch)
+	if raw_error == .Overflow || raw_error == .Invalid_Value || raw_error == .Truncates {
+		return retained_expr_uncovered(input, report)
+	}
+	if raw_error != .None {return {}, raw_error}
+	ordinal := i64(raw)
+	if ordinal < lower {return retained_expr_uncovered(input, report)}
+	index: u64
+	if lower >= 0 {
+		index = u64(ordinal) - u64(lower)
+	} else if ordinal < 0 {
+		index = u64(-(lower + 1)) - u64(-(ordinal + 1))
+	} else {
+		negative := u64(-(lower + 1)) + 1
+		if u64(ordinal) > max(u64) - negative {return retained_expr_uncovered(input, report)}
+		index = u64(ordinal) + negative
+	}
+	if index >= set.count {return retained_expr_uncovered(input, report)}
+	present := false
+	mask_text := mask.components[0].text
+	if index / 4 < u64(len(mask_text)) {
+		if index > u64(max(int)) {return retained_expr_uncovered(input, report)}
+		shift: [32]u8
+		shift_text := render_u64(index, shift[:])
+		buffer := make([]u8, len(mask_text), input.scratch)
+		if buffer == nil {return {}, .Allocation_Failed}
+		defer delete(buffer, input.scratch)
+		shifted, shift_error := const_shr(mask_text, shift_text, buffer, input.scratch)
+		if shift_error != .None {return {}, shift_error}
+		bit: [2]u8
+		bit_text, bit_error := const_bit_and(shifted, "1", bit[:], input.scratch)
+		if bit_error != .None {return {}, bit_error}
+		present = bit_text == "1"
+	}
+	result_type, type_error := retained_untyped_basic(checker.artifact, .Bool)
+	if type_error != .None {return {}, type_error}
+	exact, exact_error := retained_store_exact(checker, 0, exact_bool(present != invert))
+	if exact_error != .None {return {}, exact_error}
+	return {mode = .Constant, type = result_type, exact = exact, provenance = {input.node, node.span}}, .None
+}
