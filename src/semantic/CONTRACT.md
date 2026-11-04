@@ -1919,6 +1919,22 @@ names. It is inherited by nested checks.
 `lexical_body` is reserved for the body checker and must be zero at external
 entry points. It identifies call-scoped lexical evidence, not artifact-owned
 storage or permission to retain a pointer after the body call.
+`polymorphic_bindings: []Retained_Polymorphic_Binding` supplies the bound
+names and operands for an instance-body check. Each name is the nonblank
+identifier without `$`; each value is a `.Type` with a complete artifact-owned
+type and no exact value, or a `.Constant` with a complete type and an exact
+value owned by this checker. Names are unique. The caller must establish that
+the binding set, types, converted constants and constraints are those selected
+for this declaration and instance; this field is not deduction or a cache key.
+The slice and names are borrowed immutably for the call and are never retained.
+The body entry validates names against the procedure parameter declarations,
+builds an independent lexical binding scope, and checks its substituted
+signature and body. Missing, duplicate, contradictory, constrained or otherwise
+unproven parameters fail closed; invalid handles and resource failures propagate.
+Compile-time value parameters fail closed when preparing a signature. The
+body check publishes no instance-completion evidence and the caller must not
+mark an instance complete until all other obligations are proven. Cancellation
+is between calls, and equal authenticated inputs are deterministic.
 `file_reader` optionally injects reference-compatible file access. Its provider
 and `user_data` remain live for the complete check, including nested checks.
 `read` receives the originating source file ID and decoded path; it resolves

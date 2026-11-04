@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_generic_body_type_error_wrapped",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_generic_body_type_error_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value '(y)' of type 'bool' to 'int' in return statement"
+    },
+    {
+      "id": "m3stmt_generic_body_type_error",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_generic_body_type_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'bool' to 'int' in return statement"
+    },
+    {
       "id": "m3stmt_unroll_branch_boundary",
       "category": "unroll_error",
       "path": "cases/m3stmt_unroll_branch_boundary",

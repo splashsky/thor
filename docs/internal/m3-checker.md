@@ -1596,6 +1596,15 @@ loop/switch targets; the body hook is integrated separately by builtins.
 Conditional constants, enabled `using`, generic-instance body provenance and
 scope-complete missing-name findings remain open.
 
+The body entry now accepts a call-borrowed `polymorphic_bindings` mapping and
+checks bodies using a scope constructed from authenticated parameter names.
+It checks direct bound type parameters and their substituted signatures;
+compile-time value parameters and caller-side deduction/provenance remain
+unproven. A focused bound-`$T` return mismatch passes the reference case and
+the retained-body test. The generic instance producer must still establish
+arguments, constraints and owner/body provenance before invoking this entry or
+publishing any instance.
+
 On the reference identified above, focused cases
 `m3stmt_labeled_nonlabel`, `m3stmt_continue_nonloop_label`,
 `m3stmt_blank_labels`, `m3stmt_blank_branch_label`,

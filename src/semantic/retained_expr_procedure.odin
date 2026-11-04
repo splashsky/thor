@@ -68,7 +68,7 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 }
 
 @(private="package", require_results)
-retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_ID, Error) {
+retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, polymorphic_scope := Scope_ID(0)) -> (Type_ID, syntax.Node_ID, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, error}
 	if node.kind != .Procedure_Expression || input.retention_owner == 0 ||
@@ -130,6 +130,16 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	value, _, value_error = retained_builtin_unparen(input.tree, value)
 	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
+	if polymorphic_scope != 0 {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return 0, 0, artifact_error}
+		if u64(polymorphic_scope) > u64(len(artifact.scopes)) {return 0, 0, .Invalid_Scope}
+		scope := artifact.scopes[int(polymorphic_scope) - 1]
+		if scope.kind != .Block || scope.parent != input.scope {return 0, 0, .Invalid_Scope}
+		nested := input
+		nested.scope = polymorphic_scope
+		return retained_prepare_procedure_literal_signature(nested, report)
+	}
 	return retained_prepare_procedure_literal_signature(input, report)
 }
 

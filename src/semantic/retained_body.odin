@@ -8,12 +8,24 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if input.control_flow != nil || input.lexical_body != nil {return .Invalid_Value}
 	checked := input
 	checked.unverified_package_scope = true
-	procedure, procedure_error := retained_prepare_procedure_handle(checked, report)
-	if procedure_error != .None {return procedure_error}
+	if _, input_error := retained_check_node(checked, report); input_error != .None {return input_error}
 	data := (^Retained_Checker_Data)(input.checker)
-	info, info_error := retained_procedure_info(data.artifact, procedure)
-	if info_error != .None {return info_error}
-	signature, body := info.signature, info.body
+	signature: Type_ID
+	body: syntax.Node_ID
+	polymorphic_scope := Scope_ID(0)
+	if len(input.polymorphic_bindings) == 0 {
+		procedure, procedure_error := retained_prepare_procedure_handle(checked, report)
+		if procedure_error != .None {return procedure_error}
+		info, info_error := retained_procedure_info(data.artifact, procedure)
+		if info_error != .None {return info_error}
+		signature, body = info.signature, info.body
+	} else {
+		scope_error: Error
+		polymorphic_scope, scope_error = retained_body_polymorphic_scope(checked, report)
+		if scope_error != .None {return scope_error}
+		signature, body, scope_error = retained_prepare_procedure_signature(checked, report, polymorphic_scope)
+		if scope_error != .None {return scope_error}
+	}
 	known, known_error := retained_block_local_options_known(input)
 	if known_error != .None {return known_error}
 	if !known {return retained_uncovered_node(input, report)}
@@ -21,16 +33,26 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if artifact_error != .None {return artifact_error}
 	signature_info := artifact.types[int(signature) - 1]
 	if signature_info.retained_proc_diverging {return retained_uncovered_node(input, report)}
-	procedure_scope, scope_error := artifact_scope(data.artifact, input.scope, .Procedure)
+	if polymorphic_scope != 0 {
+		for symbol in artifact.symbols {
+			if symbol.scope != signature_info.params && symbol.scope != signature_info.results {continue}
+			for binding in input.polymorphic_bindings {
+				if member_name(artifact, symbol) == binding.name {return retained_uncovered_node(input, report)}
+			}
+		}
+	}
+	parent_scope := input.scope
+	if polymorphic_scope != 0 {parent_scope = polymorphic_scope}
+	procedure_scope, scope_error := artifact_scope(data.artifact, parent_scope, .Procedure)
 	if scope_error != .None {return scope_error}
 	if binding_error := retained_body_bind_signature(checked, signature, procedure_scope); binding_error != .None {
 		return binding_error
 	}
-	return retained_check_prepared_body(checked, signature, body, procedure_scope, report)
+	return retained_check_prepared_body(checked, signature, body, procedure_scope, report, polymorphic_scope)
 }
 
 @(private="package", require_results)
-retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Type_ID, body: syntax.Node_ID, procedure_scope: Scope_ID, report: ^Uncovered_Report) -> Error {
+retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Type_ID, body: syntax.Node_ID, procedure_scope: Scope_ID, report: ^Uncovered_Report, polymorphic_scope := Scope_ID(0)) -> Error {
 	data := (^Retained_Checker_Data)(input.checker)
 	nested := input
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
@@ -39,7 +61,8 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	nested.unverified_local_usage = false
 	lexical := Retained_Lexical_Body_Data{
 		tree = input.tree, snapshot = input.snapshot, body = body,
-		procedure_scope = procedure_scope, signature = signature, name_owner = input.retention_owner,
+		procedure_scope = procedure_scope, polymorphic_scope = polymorphic_scope,
+		signature = signature, name_owner = input.retention_owner,
 	}
 	if input.lexical_body != nil {
 		expression, expression_error := syntax.node(input.tree, input.node)

@@ -34,6 +34,7 @@ Retained_Lexical_Body_Data :: struct {
 	snapshot: source.Snapshot,
 	body: syntax.Node_ID,
 	procedure_scope: Scope_ID,
+	polymorphic_scope: Scope_ID,
 	signature: Type_ID,
 	name_owner: Symbol_ID,
 	unroll_node: syntax.Node_ID,
@@ -165,6 +166,11 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 	procedure := artifact.scopes[int(body.procedure_scope) - 1]
 	if body.parent == nil {
 		if procedure.kind != .Procedure {return false, .Invalid_Scope}
+		if body.polymorphic_scope != 0 && procedure.parent != body.polymorphic_scope {return false, .None}
+		if body.polymorphic_scope != 0 {
+			proven, proof_error := retained_body_polymorphic_bindings_proven(input, body.polymorphic_scope)
+			if proof_error != .None || !proven {return false, proof_error}
+		}
 	} else {
 		if procedure.kind != .Nested || procedure.parent != body.parent_scope {return false, .None}
 		expression, expression_error := syntax.node(input.tree, body.expression)

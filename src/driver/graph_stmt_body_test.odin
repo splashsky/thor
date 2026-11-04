@@ -24,6 +24,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {#unroll for value, index in ((\"é\")) {_, _ = (value), (index)}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {#unroll for i in 0..<512 {#unroll for value in \"é\" {_, _ = i, value}}}\n", "Nested '#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (2 levels >= 1024 maximum levels)", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if (1 == 1) {_ = 1} else {_ = 2}}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> T {y := x == x; return y}\n", "Cannot assign value 'y' of type 'bool' to 'int' in return statement", 1, .None},
+		{"package p\nf :: proc(x: ($T)) -> (T) {y := x == x; return (y)}\n", "Cannot assign value '(y)' of type 'bool' to 'int' in return statement", 1, .None},
+		{"package p\nf :: proc(x: $T) -> T {return x}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n", "", 0, .None},
+		{"package p\nf :: proc(x: $T) -> $T {return x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if 1 == 1 do x := 1}\n", "", 0, .Uncovered_Construct},
@@ -196,9 +201,31 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 		}
+		bindings: [1]semantic.Retained_Polymorphic_Binding
+		if example.text == "package p\nf :: proc(x: $T) -> T {y := x == x; return y}\n" ||
+		   example.text == "package p\nf :: proc(x: ($T)) -> (T) {y := x == x; return (y)}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> T {return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> T {T :: 3; _ = T; return x}\n" ||
+		   example.text == "package p\nf :: proc(x: $T) -> $T {return x}\n" {
+			integer_symbol, lookup_error := semantic.lookup_name(artifact, universe, "int")
+			if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+			integer_type, type_error := semantic.symbol_type(artifact, integer_symbol)
+			if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+			bindings[0] = {name = "T", value = {mode = .Type, type = integer_type}}
+			input.polymorphic_bindings = bindings[:]
+		}
 		report: semantic.Uncovered_Report
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v (first %v at %v)", example.text, got, example.error, report.first_kind, report.first)
+		if example.text == "package p\nf :: proc(x: $T) -> T {return x}\n" {
+			bindings[0].name = "U"
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+			bindings[0].name = "T"
+			bindings[0].value.type = 0
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Invalid_Value)
+			input.polymorphic_bindings = nil
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+		}
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)

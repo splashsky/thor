@@ -47,6 +47,11 @@ Retained_Package_Inventory :: struct {
 	names: []string,
 }
 
+Retained_Polymorphic_Binding :: struct {
+	name: string,
+	value: Retained_Operand,
+}
+
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
 	tree: syntax.Tree,
@@ -88,6 +93,7 @@ Retained_Check_Input :: struct {
 	panic_policy: Retained_Panic_Policy,
 	conditional_call_tree: syntax.Tree,
 	conditional_call_root: syntax.Node_ID,
+	polymorphic_bindings: []Retained_Polymorphic_Binding,
 }
 
 Builtin_Uncovered :: struct {
@@ -131,7 +137,10 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 			if u64(scope) > u64(len(artifact.scopes)) {return 0, .Invalid_Scope}
 			if scope == owner {lexical = true; break}
 			if scope == body.procedure_scope {
-				if body.parent == nil {break}
+				if body.parent == nil {
+					if owner == body.polymorphic_scope && owner != 0 {lexical = true}
+					break
+				}
 				body = (^Retained_Lexical_Body_Data)(body.parent)
 			}
 			scope = artifact.scopes[int(scope) - 1].parent

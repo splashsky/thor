@@ -387,6 +387,24 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return 0, .Invalid_Value}
 		#partial switch node.kind {
+		case .Polymorphic_Type:
+			bound := input
+			bound.node = current
+			if len(input.polymorphic_bindings) == 0 {return 0, retained_uncovered_node(bound, report)}
+			name, name_span, name_error := retained_polymorphic_name(bound, current)
+			if name_error == .Uncovered_Construct {return 0, retained_uncovered_node(bound, report)}
+			if name_error != .None {return 0, name_error}
+			symbol, lookup_error := retained_lookup_checked(bound, name, report)
+			if lookup_error == .Unresolved {return 0, retained_uncovered_node(bound, report)}
+			if lookup_error != .None {return 0, lookup_error}
+			operand, operand_error := retained_generic_parameter_operand(data, symbol)
+			if operand_error == .Unresolved {return 0, retained_uncovered_node(bound, report)}
+			if operand_error != .None {return 0, operand_error}
+			if operand.mode != .Type || operand.type == 0 {return 0, retained_uncovered_node(bound, report)}
+			span, span_error := symbol_span(data.artifact, symbol)
+			if span_error != .None {return 0, span_error}
+			if span != name_span {return 0, retained_uncovered_node(bound, report)}
+			result = operand.type
 		case .Call_Expression:
 			expression_input := input
 			expression_input.node, expression_input.expected_type = current, 0
