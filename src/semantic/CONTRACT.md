@@ -617,6 +617,10 @@ unproven backing remains uncovered.
 An `#align` on a packed struct reports the conflict at its argument without
 evaluating that argument and recovers the packed struct without alignment.
 Missing diagnostic storage remains uncovered.
+After both map operands have been checked, a proven noncomparable, nonzero-size
+key emits its reference key diagnostic and retains the map's key and value.
+The recovered map is not a proven valid type. Unproven operands, missing
+diagnostic storage and zero-size keys remain uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

@@ -14,6 +14,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		path[depth] = canonical
 		current := canonical
 		for {
+			if info.kind == .Map && info.retained_invalid_map_key {return false}
 			if (info.kind == .Array || info.kind == .Fixed_Dynamic_Array ||
 			    info.kind == .Enumerated_Array || info.kind == .SIMD) &&
 			   !retained_array_count_proven(info.count) {return false}

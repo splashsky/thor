@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_retained_map_slice_key",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_map_slice_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map, got '[]u8'"
+    },
+    {
+      "id": "m3_retained_map_composite_slice_key",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_map_composite_slice_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map, got '[2][]u8'"
+    },
+    {
       "id": "m3_retained_struct_packed_align",
       "category": "type_rejection",
       "path": "cases/m3_retained_struct_packed_align",

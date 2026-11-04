@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -251,7 +252,37 @@ retained_type_resolves_nested_maps_and_rejects_unchecked_keys :: proc(t: ^testin
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.Map_Type)], u64(1))
 	testing.expect_value(t, report.node_first[int(syntax.Kind.Map_Type)], nodes[1].span)
 
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	recovered, recovered_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, recovered_error, Error.None) {return}
+	info, info_error := type_info(artifact, recovered)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.kind, Type_Kind.Map)
+	testing.expect_value(t, info.elem_a, slice)
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), recovered, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 15})
+		testing.expect_value(t, messages[0].message, "Invalid type of a key for a map, got '[]int'")
+	}
+	composite, _ := artifact_array(artifact, slice, 2)
+	composite_file, _ := artifact_scope(artifact, pkg, .File)
+	_, _ = artifact_symbol(artifact, "K", composite_file, .Type_Name, composite, false, {1, 4, 5})
+	input.scope = composite_file
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	composite_map, composite_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, composite_error, Error.None)
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), composite_map, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Invalid type of a key for a map, got '[2][]int'")
+	}
+
 	_, _ = artifact_symbol(artifact, "V", bad_file, .Variable, 0, false, {1, 14, 15})
+	input.scope = bad_file
+	input.diagnostics = nil
 	_, value_error := retained_resolve_type(input, &report)
 	testing.expect_value(t, value_error, Error.Uncovered_Construct)
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.Identifier_Expression)], u64(1))

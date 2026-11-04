@@ -330,9 +330,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if !covered {
 					uncovered := input
 					uncovered.node = frame.node
-					return 0, retained_uncovered_node(uncovered, report)
+					result, error = retained_map_invalid_key(uncovered, frame.key, result, report)
+				} else {
+					result, error = artifact_map(data.artifact, frame.key, result)
 				}
-				result, error = artifact_map(data.artifact, frame.key, result)
 			case: return 0, .Invalid_Value
 			}
 			if error != .None {return 0, error}
