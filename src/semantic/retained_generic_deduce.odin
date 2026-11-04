@@ -45,7 +45,7 @@ retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, p
 	if pattern_error != .None {return false, pattern_error}
 	info := data.types[int(pattern_id) - 1]
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Slice, .Map:
+	case .Pointer, .Multi_Pointer, .Slice, .Map, .Array:
 		path: [65]Type_ID
 		if !retained_type_proven(data, argument, &path, 0) {return false, .Uncovered_Construct}
 		argument_id, argument_error := type_identity(artifact, argument)
@@ -56,6 +56,11 @@ retained_generic_deduce_type :: proc(artifact: Artifact, data: ^Artifact_Data, p
 			matched, match_error := retained_generic_deduce_type(artifact, data, info.elem_a, actual.elem_a, variables, inferred, fresh, depth + 1)
 			if !matched || match_error != .None {return matched, match_error}
 			return retained_generic_deduce_type(artifact, data, info.elem_b, actual.elem_b, variables, inferred, fresh, depth + 1)
+		} else if info.kind == .Array {
+			if !retained_array_count_proven(info.count) {return false, .Uncovered_Construct}
+			if actual.kind == .Enumerated_Array {return false, .None}
+			if actual.kind != .Array {return false, .Uncovered_Construct}
+			if info.count != actual.count {return false, .None}
 		} else if info.kind == .Slice {
 			if actual.kind != .Slice {return false, .None}
 		} else if actual.kind != .Pointer && actual.kind != .Multi_Pointer {
