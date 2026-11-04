@@ -1143,6 +1143,9 @@ scope chain and forward-visible bindings. Local constants, conditional
 declarations, `using` and labels currently prevent that proof rather than
 allowing premature lookup or diagnostics. No checked-body or lowering evidence
 is published.
+The lexical check validates named parameter and result bindings against the
+prepared signature; it does not by itself authorize nonempty signature handles
+or prove unrepresented parameter `using` edges.
 The terminating-statement analysis covers final
 returns, blocks, both arms of conditionals, unconditional loops without
 unproven exits, and default switches with terminating cases. Calls and unresolved

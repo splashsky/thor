@@ -16,6 +16,45 @@ Retained_Lexical_Body_Data :: struct {
 }
 
 @(private="package", require_results)
+retained_body_signature_bindings_proven :: proc(data: ^Retained_Checker_Data, artifact: ^Artifact_Data, body: ^Retained_Lexical_Body_Data) -> bool {
+	signature := artifact.types[int(body.signature) - 1]
+	expected := 0
+	for original, index in artifact.symbols {
+		if original.scope != signature.params && original.scope != signature.results {continue}
+		if original.kind != .Variable || original.type == 0 {return false}
+		name := member_name(artifact, original)
+		if name == "" || name == "_" {continue}
+		for earlier in artifact.symbols[:index] {
+			if (earlier.scope == signature.params || earlier.scope == signature.results) &&
+			   member_name(artifact, earlier) == name {return false}
+		}
+		expected += 1
+		matches := 0
+		for binding, binding_index in artifact.symbols {
+			if binding.scope != body.procedure_scope || member_name(artifact, binding) != name {continue}
+			if binding.kind != .Variable || binding.type != original.type || binding.span != original.span {
+				return false
+			}
+			mode := Addressing_Mode.Value if original.scope == signature.params else Addressing_Mode.Variable
+			registered := false
+			for lexical in data.lexical_operands {
+				if lexical.symbol != Symbol_ID(binding_index + 1) {continue}
+				if lexical.type != binding.type || lexical.mode != mode || registered {return false}
+				registered = true
+			}
+			if !registered {return false}
+			matches += 1
+		}
+		if matches != 1 {return false}
+	}
+	actual := 0
+	for symbol in artifact.symbols {
+		if symbol.scope == body.procedure_scope {actual += 1}
+	}
+	return expected == actual
+}
+
+@(private="package", require_results)
 retained_body_lexical_items_proven :: proc(tree: syntax.Tree, block: syntax.Node_ID) -> (bool, Error) {
 	child, child_error := syntax.first_child(tree, block)
 	if child_error != .None {return false, .Invalid_Value}
@@ -75,9 +114,7 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 	   u64(body.signature) > u64(len(artifact.types)) {return false, .None}
 	signature := artifact.types[int(body.signature) - 1]
 	if signature.kind != .Proc || !signature.retained_proc {return false, .None}
-	for symbol in artifact.symbols {
-		if symbol.scope == signature.params || symbol.scope == signature.results {return false, .None}
-	}
+	if !retained_body_signature_bindings_proven(data, artifact, body) {return false, .None}
 	if body.procedure_scope == 0 || u64(body.procedure_scope) > u64(len(artifact.scopes)) ||
 	   artifact.scopes[int(body.procedure_scope) - 1].kind != .Procedure {return false, .Invalid_Scope}
 	for scope := input.scope; scope != 0; {

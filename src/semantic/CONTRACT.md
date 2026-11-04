@@ -4152,9 +4152,13 @@ enclosing statement sequence is examined for declarations or directives that
 can introduce bindings outside ordinary sequential variable declarations.
 Uncollected constants, conditional declarations, using statements, labels and
 other unclassified binding effects prevent the proof, and a lookup then fails
-closed before a diagnostic can rely on a shadowed name. The current proof
-accepts only an empty procedure signature; it is not package/universe
-completeness or an undeclared-name proof. The caller must not mutate source,
+closed before a diagnostic can rely on a shadowed name. Named parameters and
+results are matched against uniquely registered procedure-scope bindings, with
+their type, source span and value or variable mode; missing, additional or
+changed bindings prevent the proof. Signature preparation must independently
+establish that no unrepresented parameter binding or `using` exists.
+The proof is not package/universe completeness or an undeclared-name proof.
+The caller must not mutate source,
 scopes or bindings during the body call. Proof is recomputed for each lookup,
 retains no syntax or scope storage, and is invalid outside that call.
 
