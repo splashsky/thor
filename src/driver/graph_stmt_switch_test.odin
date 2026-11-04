@@ -2,6 +2,7 @@ package driver
 
 import "../diagnostic"
 import "../semantic"
+import "../source"
 import "../syntax"
 import "core:testing"
 
@@ -37,7 +38,9 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch {case: return}}\n", false, .Uncovered_Construct, ""},
 		{"package p\nmain :: proc() {#partial switch 1 {case 1:}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
 		{"package p\nmain :: proc() {#partial #no_bounds_check switch (1) {case (1):}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
-		{"package p\nmain :: proc() {#partial switch {case:}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {#partial switch {case:}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
+		{"package p\nmain :: proc() {#partial #no_bounds_check switch {case (true):}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
+		{"package p\nmain :: proc() {#partial switch {\ncase:}}\n", false, .Uncovered_Construct, ""},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -79,13 +82,19 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			for node, i in nodes {
 				if example.message == "#partial switch statement can be only used with an enum type" {
-					if node.kind != .Switch_Value {continue}
-					tag, tag_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
-					if !testing.expect_value(t, tag_error, syntax.Error.None) {return}
-					tag_node, tag_node_error := syntax.node(tree, tag)
-					if !testing.expect_value(t, tag_node_error, syntax.Error.None) {return}
-					testing.expect_value(t, messages[0].primary, tag_node.span)
-					break
+					if node.kind == .Switch_Value {
+						tag, tag_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+						if !testing.expect_value(t, tag_error, syntax.Error.None) {return}
+						tag_node, tag_node_error := syntax.node(tree, tag)
+						if !testing.expect_value(t, tag_node_error, syntax.Error.None) {return}
+						testing.expect_value(t, messages[0].primary, tag_node.span)
+						break
+					}
+					if node.kind == .Switch_Body {
+						testing.expect_value(t, messages[0].primary, source.Span{node.span.file, node.span.start, node.span.start + 4})
+						break
+					}
+					continue
 				}
 				if node.kind == .Literal_Expression {testing.expect_value(t, messages[0].primary, node.span); break}
 			}

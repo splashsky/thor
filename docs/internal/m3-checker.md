@@ -982,9 +982,11 @@ retained-checker successes and must not be hidden as baselines.
 ## Builtin checkpoint
 
 `#partial` switches with represented explicit non-enum scalar tags now report
-the reference tag error before checking cases; enum, type and untagged switch
-forms remain uncovered. Bare and wrapped cases passed 2/2 on the reference
-(`artifacts\corpus\20261104T102326Z-50501885`).
+the reference tag error before checking cases. Untagged switches report it at
+the implicit-boolean synthetic span when representable on one ASCII source
+line; enum and type switches remain uncovered. Explicit and implicit tag cases
+each passed 2/2 on the reference (`artifacts\corpus\20261104T102326Z-50501885`,
+`artifacts\corpus\20261104T102712Z-c2351e94`).
 `#reverse` over represented fixed-array range loops now delegates the range
 checker with scoped checking policies. Whole-procedure lexical and termination
 wrapper proof is still required. Bare and wrapped reference cases passed 2/2.

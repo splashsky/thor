@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -86,7 +87,23 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		part_node, part_node_error = syntax.node(input.tree, part)
 		if part_node_error != .None {return .Invalid_Value}
 	} else if partial {
-		return retained_uncovered_node(input, report)
+		if part_node.kind != .Switch_Body || input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		brace, brace_error := syntax.token(input.tree, part_node.tokens.start)
+		view, view_error := source.view(input.snapshot)
+		if brace_error != .None || brace.kind != .Open_Brace || view_error != .None ||
+		   brace.span.file != view.file || brace.span.start > u64(len(view.text)) ||
+		   u64(len(view.text)) - brace.span.start < 4 {
+			return retained_uncovered_node(input, report)
+		}
+		for i in int(brace.span.start)..<int(brace.span.start + 4) {
+			if view.text[i] >= 128 || view.text[i] == '\r' || view.text[i] == '\n' {
+				return retained_uncovered_node(input, report)
+			}
+		}
+		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = {brace.span.file, brace.span.start, brace.span.start + 4},
+			message = "#partial switch statement can be only used with an enum type",
+		}); record_error != .None {return record_error}
 	}
 	if part_node.kind != .Switch_Body {return .Invalid_Value}
 	extra, extra_error := syntax.next_sibling(input.tree, part)
