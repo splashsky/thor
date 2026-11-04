@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_assert_invalid_argument :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID, expected: string) -> (Retained_Operand, Error) {
@@ -76,7 +77,18 @@ retained_expr_assert :: proc(input: Retained_Check_Input, arguments: syntax.Node
 	if !value.boolean {
 		outside, outside_error := retained_proven_outside_procedure(input, node)
 		if outside_error != .None {return {}, outside_error}
-		if !outside || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		notes: [1]string
+		note_count := 0
+		if !outside {
+			note, known, note_error := retained_compile_time_procedure_note(input, node, mem.dynamic_arena_allocator(&arena))
+			if note_error != .None {return {}, note_error}
+			if !known {return retained_expr_uncovered(input, report)}
+			notes[0], note_count = note, 1
+		}
 		condition_buffer, message_buffer: [4096]u8
 		condition_text, condition_text_error := retained_simple_expression_text(input, condition, condition_buffer[:])
 		if condition_text_error == .Invalid_Kind || condition_text_error == .Too_Small {
@@ -106,7 +118,8 @@ retained_expr_assert :: proc(input: Retained_Check_Input, arguments: syntax.Node
 			at += copy(buffer[at:], message_text)
 			at += copy(buffer[at:], ")")
 		}
-		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(buffer[:at])}
+		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span,
+		                              message = string(buffer[:at]), notes = notes[:note_count]}
 		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {
 			return {}, record_error
 		}

@@ -1026,8 +1026,12 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 Outside a proven procedure, a false constant `#assert` now reports the
 reference message and returns the constant boolean when its argument spellings
-are representable on one line. Procedure-context and unrepresentable
-spellings remain uncovered. Reference cases passed 2/2
+are representable on one line. Authenticated named top-level procedures add the
+reference signature note; other procedure contexts and unrepresentable
+spellings remain uncovered. Procedure cases passed 2/2 on the reference
+(`artifacts\corpus\20261104T104406Z-72874196`), and the independent body
+checker still cannot prove package-scope bindings such as `false`. Earlier
+package-scope reference cases passed 2/2
 (`artifacts\corpus\20261104T102959Z-e858684a`); the old production candidate
 passed 0/2 (`artifacts\corpus\20261104T103028Z-2b5358be`).
 

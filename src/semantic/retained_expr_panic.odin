@@ -5,7 +5,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_panic_procedure_note :: proc(input: Retained_Check_Input, node: syntax.Node, scratch: mem.Allocator) -> (string, bool, Error) {
+retained_compile_time_procedure_note :: proc(input: Retained_Check_Input, node: syntax.Node, scratch: mem.Allocator) -> (string, bool, Error) {
 	lexical := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	if lexical == nil || lexical.parent != nil || lexical.name_owner == 0 ||
 	   lexical.tree != input.tree || lexical.snapshot != input.snapshot ||
@@ -78,7 +78,7 @@ retained_expr_panic :: proc(input: Retained_Check_Input, arguments: syntax.Node_
 		notes: [1]string
 		note_count := 0
 		if !outside {
-			note, known, note_error := retained_panic_procedure_note(input, node, mem.dynamic_arena_allocator(&arena))
+			note, known, note_error := retained_compile_time_procedure_note(input, node, mem.dynamic_arena_allocator(&arena))
 			if note_error != .None {return {}, note_error}
 			if !known {return retained_expr_uncovered(input, report)}
 			notes[0], note_count = note, 1

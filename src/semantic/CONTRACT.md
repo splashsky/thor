@@ -2724,10 +2724,11 @@ The package-private
 constant boolean, optionally followed by a string literal (including a
 parenthesized literal). It checks the condition without a type hint and returns
 a checker-owned exact boolean with an artifact-owned untyped bool type and call
-provenance. False conditions proven outside procedures report the reference
-assertion at the call when both argument spellings are representable as
-single-line simple expressions and a diagnostic sink is present. False
-conditions in procedures and unrepresentable spellings fail closed. Nonconstant
+provenance. False conditions report the reference assertion at the call when
+both argument spellings are representable as single-line simple expressions
+and a diagnostic sink is present. An authenticated named top-level procedure
+adds its exact reference signature note; unproven procedure context and
+unrepresentable spellings fail closed. Nonconstant
 conditions and other messages fail closed rather than omit their required
 diagnostics, except that a checked
 nonconstant or nonboolean value and a nonliteral message receive their
