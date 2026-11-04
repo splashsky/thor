@@ -611,6 +611,8 @@ unrepresented diagnostics remain uncovered.
 preserving distinct identity; other forms and diagnostics remain uncovered.
 `simd_bit_xor` returns the original type for matching boolean and integer
 vectors; broadcasts and unrepresented diagnostics remain uncovered.
+`simd_shl` and `simd_shr` cover equal-length integer and unsigned-count
+vectors; scalar broadcasts and unrepresented diagnostics remain uncovered.
 `unaligned_load` and `unaligned_store` cover ordinary pointers, represented
 assignments and non-pointer diagnostics; tuple arguments fail closed.
 `has_target_feature` folds constant strings only when the caller explicitly

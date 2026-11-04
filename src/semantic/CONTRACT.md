@@ -1366,6 +1366,10 @@ Other element types, argument forms and unrepresented diagnostics fail closed.
 The retained `simd_bit_xor` intrinsic returns the original SIMD type for
 matching boolean or integer vector operands. Other operands, scalar
 broadcasts and unrepresented diagnostics fail closed.
+The retained `simd_shl` and `simd_shr` intrinsics accept represented vectors
+with matching lane counts, integer value elements and unsigned count elements,
+and return the value vector's original type. Scalar counts, named vector
+wrappers and unrepresented diagnostics fail closed.
 The retained `unaligned_load` and `unaligned_store` intrinsics require an
 ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and

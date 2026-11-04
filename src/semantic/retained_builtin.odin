@@ -47,6 +47,8 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Lanes_Ne), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Reduce_Or), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Bit_Xor), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shl), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shr), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store), retained_builtin_query},
