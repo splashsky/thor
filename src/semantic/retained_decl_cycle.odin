@@ -38,7 +38,7 @@ retained_struct_self_cycle :: proc(input: Retained_Check_Input, nodes: []syntax.
 		if entry.collected.symbol == input.retention_owner {index = i; break}
 	}
 	if index < 0 || data.declarations[index].state != .Resolving ||
-	   data.declarations[index].named_struct_owner == 0 {return .Invalid_Value}
+	   data.declarations[index].named_type_owner == 0 {return .Invalid_Value}
 	name, name_error := symbol_name(data.artifact, input.retention_owner)
 	span, span_error := symbol_span(data.artifact, input.retention_owner)
 	if name_error != .None {return name_error}

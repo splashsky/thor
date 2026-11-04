@@ -32,7 +32,7 @@ Retained_Declaration :: struct {
 	parent: int,
 	value_node: syntax.Node_ID,
 	named_enum_owner: Type_ID,
-	named_struct_owner: Type_ID,
+	named_type_owner: Type_ID,
 	typed: bool,
 	attribute_errors: bool,
 	variable: bool,

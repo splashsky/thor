@@ -65021,6 +65021,38 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
     },
     {
+      "id": "m3_type_self_procedure",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_self_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_self_procedure_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_self_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_procedure",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_mutual_procedure_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_mutual_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_type_mutual_pointer",
       "category": "type_acceptance",
       "path": "cases/m3_type_mutual_pointer",

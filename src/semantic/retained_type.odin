@@ -500,7 +500,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				} else if kind == .Constant {
 					for entry, entry_index in data.declarations {
 						if entry.collected.symbol != symbol {continue}
-						if symbol == input.retention_owner && entry.state == .Resolving && entry.named_struct_owner != 0 {
+						if symbol == input.retention_owner && entry.state == .Resolving && entry.named_type_owner != 0 {
 							inline := true
 							supported_inline := true
 							for frame in frames {
@@ -508,7 +508,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								   frame.kind == .Slice_Type || frame.kind == .Dynamic_Array_Type ||
 								   frame.kind == .Procedure_Type ||
 								   frame.kind == .Map_Type && frame.key != 0 {
-									result = entry.named_struct_owner
+									result = entry.named_type_owner
 									break
 								}
 								#partial switch frame.kind {
@@ -521,9 +521,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							if result == 0 && inline && supported_inline && len(frames) != 0 {
 								if input.diagnostics == nil {return 0, retained_uncovered_node(guard_input, report)}
 								if append(&cycles, current) != 1 {return 0, .Allocation_Failed}
-								result = entry.named_struct_owner
+								result = entry.named_type_owner
 							}
-						} else if entry.state == .Resolving && entry.named_struct_owner != 0 {
+						} else if entry.state == .Resolving && entry.named_type_owner != 0 {
 							allowed, path_error := retained_type_path_reentry(data, entry_index, frames[:])
 							if path_error != .None {return 0, path_error}
 							if allowed {
@@ -531,7 +531,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 									return 0, .Invalid_Value
 								}
 								data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
-								result = entry.named_struct_owner
+								result = entry.named_type_owner
 							}
 						} else if entry.state == .Unresolved || entry.state == .Constructed {
 							indirect, known := retained_type_path_indirection(frames[:])

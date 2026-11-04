@@ -112,12 +112,12 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	}
 	node, node_error := syntax.node(input.tree, root)
 	if node_error != .None {return {}, .Invalid_Value}
-	owner := entry.named_struct_owner
-	if nominal && node.kind == .Struct_Type && owner == 0 {
+	owner := entry.named_type_owner
+	if nominal && (node.kind == .Struct_Type || node.kind == .Procedure_Type) && owner == 0 {
 		reserve_error: Error
 		owner, reserve_error = artifact_reserve_named(data.artifact)
 		if reserve_error != .None {return {}, reserve_error}
-		data.declarations[index].named_struct_owner = owner
+		data.declarations[index].named_type_owner = owner
 	}
 	type_input := input
 	type_input.node = root
