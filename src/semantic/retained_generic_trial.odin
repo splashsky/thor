@@ -153,7 +153,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			return false, 0, .Uncovered_Construct
 		}
 		if actual.untyped != .Invalid {
-			if value.mode != .Constant || class != destination_class {return false, 0, .Uncovered_Construct}
+			if value.mode != .Constant {return false, 0, .Uncovered_Construct}
 			_, conversion_error := retained_convert_to_typed(trial, value, parameter.type)
 			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
 			   conversion_error == .Overflow || conversion_error == .Truncates {
@@ -164,7 +164,10 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			if default_error != .None {return false, 0, default_error}
 			default_match, match_error := types_equal(fork, default_type, parameter.type)
 			if match_error != .None {return false, 0, match_error}
-			distance := i64(1) if default_match else i64(2)
+			distance := i64(3)
+			if class == destination_class {
+				distance = 1 if default_match else 2
+			}
 			if score > max(i64) - 301 {return false, 0, .Too_Large}
 			score += 301 - distance * distance
 			next, next_error := syntax.next_sibling(input.tree, argument)

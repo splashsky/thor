@@ -2056,6 +2056,22 @@
       "flags": []
     },
     {
+      "id": "m3generics_group_cross_family",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_cross_family",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
+      "id": "m3generics_group_cross_family_wrapped",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_group_cross_family_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+     },
+     {
       "id": "m3generics_deduce_dynamic",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_deduce_dynamic",

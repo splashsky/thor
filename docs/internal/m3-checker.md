@@ -1505,6 +1505,8 @@ Concrete basic leaves match only identical types; a later mismatch discards
 earlier bindings from the same argument (`m3generics_deduce_concrete_leaf_conflict`).
 Dynamic arrays require the dynamic-array shape before element deduction,
 including through nested slices (`m3generics_deduce_dynamic_conflict`).
+Representable cross-family numeric constants use distance three, behind
+same-family conversions (`m3generics_group_cross_family`).
 Group dispatch can trial fixed typed-scalar signatures against cached
 identifier operands in isolated artifact/checker copies. It rechecks a unique
 exact-match winner on the owning checker; ties and unsupported candidates do
