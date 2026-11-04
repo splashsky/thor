@@ -20,6 +20,20 @@ Retained_Source_Location_File :: struct {
 
 @(private="package")
 Retained_Control_Flow :: distinct rawptr
+Retained_File_Read_Mode :: enum {Exists, Contents}
+
+Retained_File_Read_Status :: enum {Unknown, Found, Not_Found, Permission, Too_Small}
+
+Retained_File_Read_Result :: struct {
+	status: Retained_File_Read_Status,
+	content_count: int,
+	path_count: int,
+}
+
+Retained_File_Reader :: struct {
+	user_data: rawptr,
+	read: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error),
+}
 
 Retained_Check_Input :: struct {
 	checker: Retained_Checker,
@@ -56,6 +70,7 @@ Retained_Check_Input :: struct {
 	control_flow: Retained_Control_Flow,
 	unverified_local_usage: bool,
 	lexical_body: Retained_Lexical_Body,
+	file_reader: Retained_File_Reader,
 }
 
 Builtin_Uncovered :: struct {

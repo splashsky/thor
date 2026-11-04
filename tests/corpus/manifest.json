@@ -460,6 +460,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3directive_exists",
+      "category": "basic_directives",
+      "path": "cases/m3directive_exists",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_exists_wrapped",
+      "category": "basic_directives",
+      "path": "cases/m3directive_exists_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
       "id": "m3directive_file_argument",
       "category": "basic_directive_error",
       "path": "cases/m3directive_file_argument",

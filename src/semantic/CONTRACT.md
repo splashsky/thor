@@ -1608,6 +1608,24 @@ names. It is inherited by nested checks.
 `lexical_body` is reserved for the body checker and must be zero at external
 entry points. It identifies call-scoped lexical evidence, not artifact-owned
 storage or permission to retain a pointer after the body call.
+`file_reader` optionally injects reference-compatible file access. Its provider
+and `user_data` remain live for the complete check, including nested checks.
+`read` receives the originating source file ID and decoded path; it resolves
+relative paths using that file and the selected compilation's collections.
+It borrows the path and buffers only until return and must not retain or mutate
+them except for writing output bytes. `Exists` asks whether the reference can
+open the file; both buffers are nil and both counts must be zero. `Contents`
+requests exact bytes and the reference-visible resolved path in the two caller
+buffers. `Found`, `Not_Found`, and `Permission` are authoritative reference
+outcomes; use `Unknown` for unproven path or operating-system classifications.
+For `Contents`, counts are byte lengths; `Too_Small` supplies the required
+capacity of each buffer, with at least one greater than its current length.
+On an error, neither output is consumed. The provider may allocate internally,
+but releases its scratch before returning; semantic owns any copied exact
+values. Cancellation is between calls. Results are deterministic for an
+unchanged provider view, and the provider must preserve the selected
+reference's per-compilation cache behavior. A nil callback or `Unknown` fails
+closed rather than inferring a result. Semantic performs no filesystem I/O.
 `default_target_features` is false when the selected features are unknown.
 It may be true only when the caller has established that the selected
 reference/compiler metadata and target match the target component's recorded
@@ -2136,6 +2154,9 @@ nonconstant value or non-string constant is diagnosed at the argument when the
 reference type spelling is known. The latter `#load_hash` diagnostic uses the
 path operand's type spelling, as observed from the selected reference.
 Other operand kinds and unsupported exact string representations fail closed.
+With a known file-reader result, `#exists` returns an untyped constant boolean:
+true for `Found`, false for `Not_Found` or `Permission`. Invalid or unsupported
+path-resolution evidence remains uncovered.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
 constant boolean true, optionally followed by a string literal (including a

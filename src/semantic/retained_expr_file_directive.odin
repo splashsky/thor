@@ -55,6 +55,22 @@ retained_file_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	operand, valid, error := retained_file_string_argument(input, report, first, name)
 	if error != .None {return {}, error}
 	if !valid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if name == "exists" {
+		if input.file_reader.read == nil {return retained_expr_uncovered(input, report)}
+		data := (^Retained_Checker_Data)(input.checker)
+		path := data.values[int(operand.exact)-1].value.string_value
+		result, read_error := input.file_reader.read(input.file_reader.user_data, node.span.file, path, .Exists, nil, nil)
+		if read_error != .None {return {}, read_error}
+		if result.content_count != 0 || result.path_count != 0 {return {}, .Invalid_Value}
+		if result.status != .Found && result.status != .Not_Found && result.status != .Permission {
+			return retained_expr_uncovered(input, report)
+		}
+		type, type_error := retained_untyped_basic(data.artifact, .Bool)
+		if type_error != .None {return {}, type_error}
+		exact, exact_error := retained_store_exact(data, 0, exact_bool(result.status == .Found))
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	if name == "load_hash" {
 		second, second_error := syntax.next_sibling(input.tree, first)
 		if second_error != .None || second == 0 {return {}, .Invalid_Value}

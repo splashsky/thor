@@ -47,6 +47,15 @@ no-explicit-import path. Inputs and capabilities are borrowed for the call;
 findings, their message data and snapshots are read-only and live until
 `destroy_package_result`, which releases the opaque owner and zeros the result.
 Neither filesystem contents nor environment are retained by reference.
+The retained file-reader adapter resolves decoded directive paths against the
+originating graph source file and selected collections, using only the
+injected filesystem. Its existence operation caches classified results by
+resolved path for the graph check; unknown path or filesystem failures remain
+uncovered. A successful read or buffer-full result proves a file was opened;
+only an explicit not-found result proves absence. Other operating-system
+errors do not establish permission or absence. The graph owns cached path text,
+and the reader context and its cache live through the check and are then
+released. Contents and directory requests are independent operations.
 Cancellation is between calls. Allocation, capacity, and platform failures
 fail closed rather than becoming source findings. Graph packages, files, links,
 collections, findings, retained notes and string storage grow using the supplied
