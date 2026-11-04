@@ -77,6 +77,9 @@ borrowed only during the call.
 Resolved graph imports are bound to their target package scopes in the retained
 checker. Written aliases supply the name span; otherwise the import path supplies
 it, and the target directory's final path component supplies the default name.
+An unaliased directory name outside the proven ASCII identifier subset fails
+closed rather than publishing an unverified binding. An explicit alias does not
+depend on the directory name.
 This composition borrows the graph and scope arrays for the call and does not
 perform selector, unused-import, or compilation checks.
 The development coverage probe composes these inputs with a validated target,

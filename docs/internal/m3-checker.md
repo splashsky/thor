@@ -491,6 +491,46 @@ raw evidence is in `artifacts\corpus\20261104T050835Z-f654d8ff`. The reference
 reported `dev-2026-10-nightly:84bc3fc` with SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 
+The reference rejects an unaliased import from `bad-name` and accepts the same
+directory with an explicit alias. Graph collection now fails closed for
+unaliased directory names outside the proven ASCII identifier subset; Unicode
+names also remain uncovered rather than being misclassified. The reference
+regression is `m3decl_invalid_import_name`. It passed the reference and the
+focused graph tests; a distinct candidate comparison failed because the
+production checker did not emit the required structured diagnostic. Raw
+evidence is in `artifacts\corpus\20261104T051813Z-df26bf6d`.
+
+The fmt/demo foreign-import blocker cannot be resolved by taking a basename
+from the raw literal. With a single `foreign import "system:abc.lib"` and a
+`foreign abc` block, the reference accepts `-target:windows_amd64` but rejects
+`-target:js_wasm32` with an invalid library name and undeclared `abc`. Replacing
+`.lib` by `.o` is accepted on both targets. Both probes use an explicit
+contextless foreign procedure so the calling-convention check is not confused
+with naming. Reference input and raw exit/stream records are under
+`build\m3-decl-foreign-repro\target_*`. For example:
+
+```odin
+package main
+foreign import "system:abc.lib"
+foreign abc { f :: proc "contextless" () --- }
+main :: proc() {}
+```
+
+Save that input as `build\m3-decl-foreign-repro\target_lib.odin`, then run:
+
+```
+odin check build\m3-decl-foreign-repro\target_lib.odin -file -target:windows_amd64 -thread-count:1
+odin check build\m3-decl-foreign-repro\target_lib.odin -file -target:js_wasm32 -thread-count:1
+```
+
+The retained collection entry has neither an authoritative resolved foreign
+path nor target-specific path policy. A complete fix needs that provenance
+injected by the owning graph/target adapter and supplied consistently to
+collection, conditional branch selection and source-binding enumeration. No
+raw-path guess or target-host inference is used; implicit foreign names remain
+uncovered. Scope-dependent `when` still needs the reference's graph-wide
+conditional declaration dependencies before it can establish absent names.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

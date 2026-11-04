@@ -25,6 +25,16 @@ graph_import_span :: proc(unit: ^Check_Bundle, index: int) -> (source.Span, bool
 }
 
 @(private="package", require_results)
+graph_import_implicit_name_supported :: proc(name: string) -> bool {
+	if name == "" || name == "_" {return false}
+	for c, i in name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' ||
+		     (i != 0 && c >= '0' && c <= '9')) {return false}
+	}
+	return true
+}
+
+@(private="package", require_results)
 graph_collect_imports :: proc(graph: ^Package_Graph, checker: semantic.Retained_Checker, packages, files: []semantic.Scope_ID) -> (int, semantic.Error) {
 	if graph == nil || len(packages) != graph.package_count || len(files) != graph.file_count {
 		return 0, .Invalid_Value
@@ -39,6 +49,7 @@ graph_collect_imports :: proc(graph: ^Package_Graph, checker: semantic.Retained_
 		if link.import_index < 0 || link.import_index >= len(unit.imports) {return count, .Invalid_Value}
 		imp := unit.imports[link.import_index]
 		name := imp.alias if imp.has_alias else search_last_segment(graph.packages[link.package_index].path)
+		if !imp.has_alias && !graph_import_implicit_name_supported(name) {return count, .Uncovered_Construct}
 		span, span_ok := graph_import_span(unit, link.import_index)
 		if !span_ok {return count, .Invalid_Value}
 		_, error := semantic.collect_retained_import(checker, files[link.file_index], packages[link.package_index], name, span)
