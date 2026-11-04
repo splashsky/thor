@@ -42,3 +42,32 @@ retained_directive_arity :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return true, {}, error}
 	return true, {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }
+
+@(private="package")
+retained_defined_context :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, arguments: syntax.Node_ID) -> (Retained_Operand, Error) {
+	argument, argument_error := syntax.first_child(input.tree, arguments)
+	if argument_error != .None || argument == 0 {return {}, .Invalid_Value}
+	current, node_error := syntax.node(input.tree, argument)
+	if node_error != .None {return {}, .Invalid_Value}
+	for current.kind == .Parenthesized_Expression {
+		child, child_error := syntax.first_child(input.tree, argument)
+		if child_error != .None || child == 0 {return {}, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, child)
+		if next_error != .None || next != 0 {return {}, .Invalid_Value}
+		argument = child
+		current, node_error = syntax.node(input.tree, argument)
+		if node_error != .None {return {}, .Invalid_Value}
+	}
+	if current.kind != .Identifier_Expression && current.kind != .Selector_Expression {
+		return retained_expr_uncovered(input, report)
+	}
+	outside, outside_error := retained_proven_outside_procedure(input, node)
+	if outside_error != .None {return {}, outside_error}
+	if !outside || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	finding := diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = node.span,
+		message = "'#defined' is only allowed within a procedure, prefer the replacement '#config(NAME, default_value)'",
+	}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}

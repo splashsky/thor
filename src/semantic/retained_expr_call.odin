@@ -61,6 +61,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if directive == "config" {
 			return retained_decl_config(input, report)
 		}
+		if directive == "defined" {
+			return retained_defined_context(input, report, node, args_id)
+		}
 		if directive == "assert" {
 			return retained_expr_assert(input, args_id, report)
 		}

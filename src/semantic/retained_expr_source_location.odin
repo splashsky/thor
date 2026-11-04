@@ -4,21 +4,31 @@ import "../diagnostic"
 import "../source"
 import "../syntax"
 
+@(private="package", require_results)
+retained_proven_outside_procedure :: proc(input: Retained_Check_Input, node: syntax.Node) -> (bool, Error) {
+	if input.enclosing_procedure != 0 {return false, .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	scope := artifact.scopes[int(input.scope) - 1]
+	if scope.kind != .File && scope.kind != .Package {return false, .None}
+	parent := node.parent
+	for parent != 0 {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return false, .Invalid_Value}
+		if ancestor.kind == .Procedure_Expression {return false, .None}
+		parent = ancestor.parent
+	}
+	return true, .None
+}
+
 @(private="package")
 retained_procedure_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, hash: source.Span) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
-	artifact, artifact_error := artifact_data(data.artifact)
-	if artifact_error != .None {return {}, artifact_error}
 	if input.enclosing_procedure == 0 {
-		scope := artifact.scopes[int(input.scope) - 1]
-		if scope.kind != .File && scope.kind != .Package {return retained_expr_uncovered(input, report)}
-		parent := node.parent
-		for parent != 0 {
-			ancestor, ancestor_error := syntax.node(input.tree, parent)
-			if ancestor_error != .None {return {}, .Invalid_Value}
-			if ancestor.kind == .Procedure_Expression {return retained_expr_uncovered(input, report)}
-			parent = ancestor.parent
-		}
+		outside, outside_error := retained_proven_outside_procedure(input, node)
+		if outside_error != .None {return {}, outside_error}
+		if !outside {return retained_expr_uncovered(input, report)}
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		finding := diagnostic.Message{
 			code = "SEM010", severity = .Error, primary = hash,

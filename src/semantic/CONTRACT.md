@@ -2046,8 +2046,12 @@ Call dispatch routes a direct `#config` directive by its parsed name to
 `#defined`, and `#assert`, it diagnoses incorrect argument counts at the call.
 For `#assert`, the first argument is checked before the arity diagnostic when
 present; uncovered checking or unproven error recovery fails closed. A missing
-sink fails closed. Correct-arity `#defined`
-remains uncovered without complete scope and definition-usage evidence.
+sink fails closed. A correct-arity `#defined` with its reference-required
+identifier or selector grammar reports the reference procedure-only error when
+the current file or package scope and tree prove it is outside a procedure.
+Otherwise it remains uncovered without complete scope and definition-usage
+evidence. Parentheses are transparent; the argument is not evaluated before
+this context diagnostic.
 The package-private
 `retained_expr_assert` checks a direct `#assert` call whose condition is a
 constant boolean true, optionally followed by a string literal (including a

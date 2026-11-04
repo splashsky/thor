@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_defined_global",
+      "category": "checker_directives",
+      "path": "cases/m3expr_defined_global",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#defined' is only allowed within a procedure",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_assert_arity_operand",
       "category": "checker_directives",
       "path": "cases/m3expr_assert_arity_operand",
