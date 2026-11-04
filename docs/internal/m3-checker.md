@@ -272,6 +272,59 @@ stops the probe because a complete graph diagnostic ordering and budget are
 not yet established. Direct syntax inventory remains a separate probe and is
 not evidence of semantic traversal.
 
+Its per-package census reports uncovered events actually observed during pending
+declaration collection by syntax kind and declaration-collection ownership.
+Separately, it counts syntactically present procedure bodies and nested imports
+as potential blockers, including inactive `when` branches; these counts do not
+represent attempted checks or active declarations. Bodies are blocked on
+source-procedure signature/owner preparation before statement checking. Zero
+events in a stage not reached are not evidence of coverage. A completion flag
+distinguishes a whole-graph collection census from a partial failure. The walk
+orders the loaded import graph with the runtime first, then by remaining unique
+dependencies and path, matching the reference's package-order rule for that
+graph; each package report includes its one-based walk rank. This does not
+establish that the graph or global checking order is complete. The pinned
+reference sorts published diagnostics by source byte offset, line,
+column and then path, merging same-position errors; it schedules collection and
+body work separately and dependency-orders imports. Its 36-error default
+terminates on the next ordinary error; collection can hold findings and releases
+at most that many errors before checking the limit. Merely truncating a sink is
+not equivalent.
+Global declarations are checked in dependency-graph groups, with file
+directives and queued procedure bodies in later stages; an unconditional
+package-by-package source walk is not their checking order.
+For the opt-in census only, collection events consisting exclusively of
+file-scope directive statements are retained as uncovered but do not prevent
+probing earlier global stages: those directives introduce no declarations and
+the reference checks them later. Other uncovered collection items still stop
+the probe. The directives themselves remain unchecked and prevent compilation.
+An observed semantic or builtin uncovered kind with exactly one event can also
+be attributed to the package of its recorded span. Multiple events of the same
+kind remain global totals because the report retains only their first span.
+
+On the Windows/amd64 selected graphs, using reference
+`dev-2026-10-nightly:84bc3fc` (SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+the complete pending-collection census produced:
+
+| Input graph | Packages | Selected files | Collected declarations | Stop | Observed uncovered |
+|---|---:|---:|---:|---|---:|
+| `base:runtime` | 2 | 31 | 659 | Collection | 23 |
+| `core:fmt` | 27 | 203 | 12090 | Imports | 159 |
+| `examples/demo` | 30 | 219 | 12814 | Imports | 168 |
+
+These are partial probes: none reached declaration resolution or body
+checking. The runtime package contributed six uncovered `Region`, five
+`Expression_Statement`, and ten `Attributed_Declaration` collection events
+in each graph; its 471 syntactic procedure bodies are potential blockers, not
+observed failed body checks. The fmt and demo root packages contributed no
+pending-collection events and respectively have 112 and 97 syntactic procedure
+bodies. Nested import counts are similarly potential blockers; the graph
+stops on the first such import. Per-package counts for all loaded dependencies
+and raw output are retained under the local `build\m3-decl-census-*` artifacts.
+The census used the test runner with memory tracking disabled; the focused
+driver tests separately passed with vet, strict style, and warnings as errors.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

@@ -24,6 +24,7 @@ Retained_Graph_Stage :: enum {
 Retained_Graph_Probe :: struct {
 	stage: Retained_Graph_Stage,
 	files, declarations, imports, direct_imports, links, whens, resolved: int,
+	collection_complete: bool,
 	uncovered: u64,
 	first: source.Span,
 	first_kind: syntax.Kind,
@@ -36,6 +37,15 @@ Retained_Graph_File :: struct {
 	count: int,
 }
 
+@(private="package")
+Retained_Graph_Package_Coverage :: struct {
+	walk_rank, files, declarations: int,
+	collection_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	nested_imports, blocked_bodies: u64,
+	first_collection, first_blocked_body: source.Span,
+	first_collection_kind: syntax.Kind,
+}
+
 @(private="package", require_results)
 graph_retained_names :: proc(artifact: semantic.Artifact, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (source.Span, bool, semantic.Error) {
 	count, error := semantic.validate_names(artifact, messages, labels, text)
@@ -45,7 +55,59 @@ graph_retained_names :: proc(artifact: semantic.Artifact, messages: []diagnostic
 }
 
 @(private="package", require_results)
-graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator) -> (result: Retained_Graph_Probe, error: semantic.Error) {
+graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, allocator: mem.Allocator) -> semantic.Error {
+	if graph == nil || len(order) != graph.package_count || graph.runtime_index < 0 ||
+	   graph.runtime_index >= graph.package_count || graph.file_count < 0 || graph.file_count > len(graph.files) ||
+	   graph.link_count < 0 || graph.link_count > len(graph.links) || graph.package_count > len(graph.packages) {
+		return .Invalid_Value
+	}
+	if allocator.procedure == nil {return .Invalid_Allocator}
+	dependencies := make([]int, graph.package_count, allocator)
+	unique := make([]bool, graph.link_count, allocator)
+	defer {
+		if dependencies != nil {delete(dependencies, allocator)}
+		if unique != nil {delete(unique, allocator)}
+	}
+	if len(dependencies) != graph.package_count || len(unique) != graph.link_count {return .Allocation_Failed}
+	for link, i in graph.links[:graph.link_count] {
+		if link.file_index < 0 || link.file_index >= graph.file_count ||
+		   link.package_index < 0 || link.package_index >= graph.package_count {return .Invalid_Value}
+		parent := graph.files[link.file_index].package_index
+		if parent < 0 || parent >= graph.package_count {return .Invalid_Value}
+		unique[i] = true
+		for earlier, j in graph.links[:i] {
+			if unique[j] && earlier.package_index == link.package_index &&
+			   graph.files[earlier.file_index].package_index == parent {
+				unique[i] = false
+				break
+			}
+		}
+		if unique[i] {dependencies[parent] += 1}
+	}
+	for i in 0..<graph.package_count {
+		best := -1
+		for count, candidate in dependencies {
+			if count < 0 {continue}
+			if best < 0 || candidate == graph.runtime_index ||
+			   best != graph.runtime_index && (count < dependencies[best] ||
+			   count == dependencies[best] && graph.packages[candidate].path < graph.packages[best].path) {
+				best = candidate
+			}
+		}
+		if best < 0 {return .Invalid_Value}
+		order[i] = best
+		dependencies[best] = -1
+		for link, j in graph.links[:graph.link_count] {
+			if !unique[j] || link.package_index != best {continue}
+			parent := graph.files[link.file_index].package_index
+			if dependencies[parent] > 0 {dependencies[parent] -= 1}
+		}
+	}
+	return .None
+}
+
+@(private="package", require_results)
+graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
 	   diagnostics == nil || diagnostics.message_count != 0 || diagnostics.label_count != 0 ||
@@ -53,6 +115,14 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	   report == nil || report.node_total != 0 || report.builtin_total != 0 || report.builtin_count != 0 ||
 	   allocator.procedure == nil {
 		return {}, .Invalid_Value
+	}
+	if coverage != nil && len(coverage) != graph.package_count {return {}, .Invalid_Value}
+	for stats in coverage {
+		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.nested_imports != 0 || stats.blocked_bodies != 0 ||
+		   stats.first_collection.file != 0 || stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
+		for count in stats.collection_kinds {
+			if count != 0 {return {}, .Invalid_Value}
+		}
 	}
 	defer if error == .Uncovered_Construct {
 		if report.node_total > max(u64) - result.uncovered ||
@@ -85,6 +155,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	retained := make([]Retained_Graph_File, graph.file_count, allocator)
 	contexts := make([]semantic.Retained_Declaration_File, graph.file_count, allocator)
 	order := make([]int, graph.file_count, allocator)
+	package_order := make([]int, graph.package_count, allocator)
 	defer {
 		for &file in retained {
 			if file.tree != nil {syntax.destroy_tree(&file.tree)}
@@ -95,9 +166,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		if retained != nil {delete(retained, allocator)}
 		if contexts != nil {delete(contexts, allocator)}
 		if order != nil {delete(order, allocator)}
+		if package_order != nil {delete(package_order, allocator)}
 	}
 	if len(packages) != graph.package_count || len(files) != graph.file_count ||
-	   len(retained) != graph.file_count || len(contexts) != graph.file_count || len(order) != graph.file_count {
+	   len(retained) != graph.file_count || len(contexts) != graph.file_count || len(order) != graph.file_count ||
+	   len(package_order) != graph.package_count {
 		return result, .Allocation_Failed
 	}
 	for &pkg in packages {
@@ -108,9 +181,16 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	for file in graph.files[:graph.file_count] {
 		if file.package_index < 0 || file.package_index >= graph.package_count {return result, .Invalid_Value}
 	}
+	if order_error := graph_retained_package_order(graph, package_order, allocator); order_error != .None {
+		return result, order_error
+	}
+	if coverage != nil {
+		for package_index, rank in package_order {coverage[package_index].walk_rank = rank + 1}
+	}
 	order_count, context_count, node_count, text_count, direct_imports := 0, 0, 0, 0, 0
 	first_import: source.Span
-	for package_index in 0..<graph.package_count {
+	nested_import: source.Span
+	for package_index in package_order {
 		for file_index := graph.file_count - 1; file_index >= 0; file_index -= 1 {
 			file := &graph.files[file_index]
 			if file.package_index != package_index || file.unit.excluded {continue}
@@ -140,11 +220,28 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				text_reader = {user_data = unit, decode = graph_decode_text_literal},
 			}
 			context_count += 1
+			if coverage != nil {coverage[package_index].files += 1}
 			for node in nodes {
+				if coverage != nil && node.kind == .Block_Statement && node.parent != 0 && int(node.parent) <= len(nodes) {
+					region := nodes[int(node.parent) - 1]
+					if region.kind == .Region && region.parent != 0 && int(region.parent) <= len(nodes) &&
+					   nodes[int(region.parent) - 1].kind == .Procedure_Expression {
+						entry := &coverage[package_index]
+						if entry.blocked_bodies == max(u64) {return result, .Too_Large}
+						entry.blocked_bodies += 1
+						if entry.first_blocked_body.file == 0 {entry.first_blocked_body = node.span}
+					}
+				}
 				if node.kind != .Import_Declaration {continue}
 				if node.parent != 1 {
-					result.stage, result.first, result.first_kind = .Imports, node.span, node.kind
-					return result, .Uncovered_Construct
+					if coverage == nil {
+						result.stage, result.first, result.first_kind = .Imports, node.span, node.kind
+						return result, .Uncovered_Construct
+					}
+					if coverage[package_index].nested_imports == max(u64) {return result, .Too_Large}
+					coverage[package_index].nested_imports += 1
+					if nested_import.file == 0 {nested_import = node.span}
+					continue
 				}
 				if first_import.file == 0 {first_import = node.span}
 				direct_imports += 1
@@ -154,6 +251,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	result.files = order_count
 	result.direct_imports, result.links = direct_imports, graph.link_count
 	if order_count == 0 {return result, .Invalid_Value}
+	only_file_directives := true
 	for file_index in order[:order_count] {
 		file := &graph.files[file_index]
 		owner := &retained[file_index]
@@ -164,6 +262,20 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		owner.count = collected.count
 		result.declarations += collected.count
 		if collect_error != .None {return result, collect_error}
+		for count, kind in collected.uncovered_kinds {
+			if count != 0 && syntax.Kind(kind) != .Expression_Statement {only_file_directives = false}
+		}
+		if coverage != nil {
+			entry := &coverage[file.package_index]
+			entry.declarations += collected.count
+			if collected.uncovered != 0 && entry.first_collection.file == 0 {
+				entry.first_collection, entry.first_collection_kind = collected.first.span, collected.first_kind
+			}
+			for count, i in collected.uncovered_kinds {
+				if count > max(u64) - entry.collection_kinds[i] {return result, .Too_Large}
+				entry.collection_kinds[i] += count
+			}
+		}
 		if u64(collected.uncovered) > max(u64) - result.uncovered {return result, .Too_Large}
 		result.uncovered += u64(collected.uncovered)
 		if collected.uncovered != 0 && result.first.file == 0 {
@@ -177,7 +289,18 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			if register_error != .None {return result, register_error}
 		}
 	}
-	if result.first.file != 0 {return result, .Uncovered_Construct}
+	result.collection_complete = true
+	if nested_import.file != 0 {
+		if result.uncovered == max(u64) {return result, .Too_Large}
+		result.uncovered += 1
+		result.stage, result.first, result.first_kind = .Imports, nested_import, .Import_Declaration
+		return result, .Uncovered_Construct
+	}
+	if result.first.file != 0 {
+		if coverage == nil || !only_file_directives {return result, .Uncovered_Construct}
+		result.first = {}
+		result.first_kind = .Invalid
+	}
 	result.stage = .Imports
 	result.imports, error = graph_collect_imports(graph, checker, packages, files)
 	if error != .None {return result, error}
@@ -331,7 +454,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
-	   path != "/retained-order" && path != "/retained-enum" {
+	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
+	   path != "/retained-census-import" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -369,6 +493,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nfirst :: E.One\nE :: enum u8 {Zero, One = 7}\n"
 	case "/retained-enum/b.odin":
 		text = "package p\n"
+	case "/retained-census/a.odin":
+		text = "package p\nmain :: proc() { x := proc() {}; _ = x }\nwhen false { inactive :: proc() {} }\n"
+	case "/retained-census/b.odin":
+		text = "package p\n#assert(true)\n"
+	case "/retained-census-import/a.odin":
+		text = "package p\n@(private) import i \"base:intrinsics\"\n"
+	case "/retained-census-import/b.odin":
+		text = "package p\n#assert(true)\nmain :: proc() {}\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -378,9 +510,44 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 }
 
 @(test)
+graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
+	packages := [?]Graph_Package{
+		{path = "/project"}, {path = "/libs/base/runtime"}, {path = "/libs/base/leaf"},
+		{path = "/libs/core/a"}, {path = "/libs/core/b"},
+	}
+	files := [?]Graph_File{
+		{package_index = 0}, {package_index = 1}, {package_index = 2},
+		{package_index = 3}, {package_index = 4},
+	}
+	links := [?]Graph_Link{{3, 0, 0}, {4, 0, 1}, {2, 3, 0}, {2, 4, 0}, {3, 0, 2}}
+	graph := Package_Graph{
+		packages = packages[:], package_count = len(packages),
+		files = files[:], file_count = len(files), links = links[:], link_count = len(links), runtime_index = 1,
+	}
+	order: [5]int
+	if testing.expect_value(t, graph_retained_package_order(&graph, order[:], context.allocator), semantic.Error.None) {
+		testing.expect_value(t, order, [5]int{1, 2, 3, 4, 0})
+	}
+	cycle_packages := [?]Graph_Package{
+		{path = "/libs/base/runtime"}, {path = "/a"}, {path = "/b"},
+	}
+	cycle_files := [?]Graph_File{{package_index = 0}, {package_index = 1}, {package_index = 2}}
+	cycle_links := [?]Graph_Link{{2, 1, 0}, {2, 1, 1}, {1, 2, 0}}
+	cycle := Package_Graph{
+		packages = cycle_packages[:], package_count = len(cycle_packages),
+		files = cycle_files[:], file_count = len(cycle_files),
+		links = cycle_links[:], link_count = len(cycle_links), runtime_index = 0,
+	}
+	cycle_order: [3]int
+	if testing.expect_value(t, graph_retained_package_order(&cycle, cycle_order[:], context.allocator), semantic.Error.None) {
+		testing.expect_value(t, cycle_order, [3]int{0, 1, 2})
+	}
+}
+
+@(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -395,8 +562,11 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
 		builtins: [16]semantic.Builtin_Uncovered
 		report := semantic.Uncovered_Report{builtins = builtins[:]}
-		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
+		coverage := make([]Retained_Graph_Package_Coverage, graph.package_count, context.allocator)
+		if !testing.expect_value(t, len(coverage), graph.package_count) {graph_free(&graph); return}
+		result, error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator, coverage)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect(t, result.collection_complete)
 		switch path {
 		case "/retained":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
@@ -428,12 +598,43 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.resolved, 2)
 			testing.expect_value(t, sink.message_count, 0)
 			testing.expect_value(t, report.node_total, u64(0))
+		case "/retained-census":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+			testing.expect_value(t, coverage[0].files, 2)
+			testing.expect_value(t, coverage[0].blocked_bodies, u64(3))
+			testing.expect(t, coverage[0].first_blocked_body.file != 0)
+			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
+			testing.expect(t, coverage[0].first_collection.file != 0)
+			testing.expect_value(t, coverage[0].first_collection_kind, syntax.Kind.Expression_Statement)
+			testing.expect_value(t, coverage[graph.runtime_index].blocked_bodies, u64(0))
+			testing.expect_value(t, coverage[graph.runtime_index].walk_rank, 1)
+			testing.expect_value(t, coverage[0].walk_rank, 2)
+			testing.expect_value(t, report.node_counts[int(syntax.Kind.Procedure_Expression)], u64(1))
+			plain_sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
+			plain_report := semantic.Uncovered_Report{builtins = builtins[:]}
+			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &plain_sink, &plain_report, context.allocator)
+			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Collection)
+			testing.expect_value(t, plain.first_kind, syntax.Kind.Expression_Statement)
+		case "/retained-census-import":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Imports)
+			testing.expect_value(t, result.first_kind, syntax.Kind.Import_Declaration)
+			testing.expect_value(t, coverage[0].nested_imports, u64(1))
+			testing.expect_value(t, coverage[0].blocked_bodies, u64(1))
+			testing.expect_value(t, coverage[0].collection_kinds[int(syntax.Kind.Expression_Statement)], u64(1))
+			plain, plain_error := graph_retained_probe(&graph, default_check_description(), &sink, &report, context.allocator)
+			testing.expect_value(t, plain_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, plain.stage, Retained_Graph_Stage.Imports)
+			testing.expect(t, !plain.collection_complete)
+			testing.expect_value(t, plain.first, result.first)
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)
 			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
 			testing.expect(t, report.node_total != 0)
 		}
+		delete(coverage)
 		graph_free(&graph)
 	}
 }
@@ -498,21 +699,58 @@ when #config(THOR_M3_COVERAGE, false) {
 		notes := make([]string, capacity, context.allocator)
 		text := make([]u8, capacity * 256, context.allocator)
 		builtins := make([]semantic.Builtin_Uncovered, capacity, context.allocator)
+		coverage := make([]Retained_Graph_Package_Coverage, graph.package_count, context.allocator)
 		defer {
 			if messages != nil {delete(messages)}
 			if labels != nil {delete(labels)}
 			if notes != nil {delete(notes)}
 			if text != nil {delete(text)}
 			if builtins != nil {delete(builtins)}
+			if coverage != nil {delete(coverage)}
 		}
 		if !testing.expect(t, len(messages) == capacity && len(labels) == capacity && len(notes) == capacity &&
-		                      len(text) == capacity * 256 && len(builtins) == capacity) {return}
+		                      len(text) == capacity * 256 && len(builtins) == capacity &&
+		                      len(coverage) == graph.package_count) {return}
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
 		report := semantic.Uncovered_Report{builtins = builtins}
-		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator)
-		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d imports=%d direct_imports=%d links=%d whens=%d resolved=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
-			result.stage, error, graph.package_count, result.files, result.declarations, result.imports, result.direct_imports, result.links,
+		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage)
+		testing.expectf(t, false, "retained graph: stage=%v error=%v packages=%d files=%d declarations=%d collection_complete=%v imports=%d direct_imports=%d links=%d whens=%d resolved=%d findings=%d uncovered=%d uncovered_nodes=%d uncovered_builtins=%d",
+			result.stage, error, graph.package_count, result.files, result.declarations, result.collection_complete, result.imports, result.direct_imports, result.links,
 			result.whens, result.resolved, sink.message_count, result.uncovered, report.node_total, report.builtin_total)
+		for stats, i in coverage {
+			path := graph.packages[i].path
+			testing.expectf(t, false, "retained package: %s walk_rank=%d files=%d collected=%d", path, stats.walk_rank, stats.files, stats.declarations)
+			for count, kind in stats.collection_kinds {
+				if count != 0 {
+					owner := "declaration_collection"
+					if syntax.Kind(kind) == .Expression_Statement {owner = "decl_defer_expr_directive"}
+					testing.expectf(t, false, "retained package collection: %s kind=%v owner=%s count=%d", path, syntax.Kind(kind), owner, count)
+				}
+			}
+			if stats.first_collection.file != 0 {
+				index := int(stats.first_collection.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, stats.first_collection.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package collection first: %s kind=%v %s:%d:%d",
+					path, stats.first_collection_kind, view.name, position.line, position.column)
+			}
+			if stats.nested_imports != 0 {
+				testing.expectf(t, false, "retained package potential blocker: %s kind=Import_Declaration owner=declaration_import count=%d", path, stats.nested_imports)
+			}
+			if stats.blocked_bodies != 0 {
+				index := int(stats.first_blocked_body.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, stats.first_blocked_body.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package potential blocker: %s kind=Block_Statement owner=decl_expr_signature_then_stmt_body count=%d first=%s:%d:%d",
+					path, stats.blocked_bodies, view.name, position.line, position.column)
+			}
+		}
 		if result.first.file != 0 {
 			index := int(result.first.file) - 1
 			if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
@@ -551,6 +789,14 @@ when #config(THOR_M3_COVERAGE, false) {
 			position, position_error := source.locate(snapshot, span.start)
 			if !testing.expect(t, view_error == .None && position_error == .None) {return}
 			testing.expectf(t, false, "retained graph uncovered: %v %d %s:%d:%d", syntax.Kind(i), count, view.name, position.line, position.column)
+			if count == 1 {
+				package_index := graph.files[index].package_index
+				if !testing.expect(t, package_index >= 0 && package_index < graph.package_count) {return}
+				owner := "semantic_dispatch"
+				if syntax.Kind(i) == .Procedure_Expression {owner = "decl_or_expr_procedure"}
+				testing.expectf(t, false, "retained package attempted: %s kind=%v owner=%s count=1",
+					graph.packages[package_index].path, syntax.Kind(i), owner)
+			}
 		}
 		for builtin in report.builtins[:report.builtin_count] {
 			index := int(builtin.first.file) - 1
@@ -560,6 +806,12 @@ when #config(THOR_M3_COVERAGE, false) {
 			position, position_error := source.locate(snapshot, builtin.first.start)
 			if !testing.expect(t, view_error == .None && position_error == .None) {return}
 			testing.expectf(t, false, "retained graph uncovered builtin: %d %d %s:%d:%d", builtin.id, builtin.count, view.name, position.line, position.column)
+			if builtin.count == 1 {
+				package_index := graph.files[index].package_index
+				if !testing.expect(t, package_index >= 0 && package_index < graph.package_count) {return}
+				testing.expectf(t, false, "retained package attempted: %s builtin=%d owner=builtins count=1",
+					graph.packages[package_index].path, builtin.id)
+			}
 		}
 	}
 }
