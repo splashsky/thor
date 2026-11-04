@@ -372,15 +372,17 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if argument_error != .None {return {}, .Invalid_Value}
 	count := 1 if arrow else 0
 	seen_named := false
+	seen_positional := false
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
-		if arrow && (arg_node.kind == .Named_Argument || arg_node.kind == .Spread_Argument) {
+		if arrow && arg_node.kind == .Spread_Argument {
 			return retained_expr_uncovered(input, report)
 		}
 		if arg_node.kind == .Named_Argument {
 			seen_named = true
 		} else if seen_named {
+			if arrow {return retained_expr_uncovered(input, report)}
 			span := arg_node.span
 			if arg_node.kind == .Spread_Argument {
 				value_id, value_error := retained_spread_call_argument(input, current)
@@ -401,6 +403,8 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 				return {}, diagnostic_error
 			}
 			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		} else {
+			seen_positional = true
 		}
 		if arg_node.kind == .Spread_Argument && !info.retained_proc_variadic {
 			return retained_expr_uncovered(input, report)
@@ -410,7 +414,15 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if arrow && (info.retained_proc_variadic || seen_named || count != parameter_count) {
-		return retained_expr_uncovered(input, report)
+		if info.retained_proc_variadic || count != parameter_count {return retained_expr_uncovered(input, report)}
+		if seen_named && !seen_positional {
+			for parameter in artifact.symbols {
+				if parameter.scope != info.params {continue}
+				name := member_name(artifact, parameter)
+				if name == "" || name == "_" {return retained_expr_uncovered(input, report)}
+				break
+			}
+		}
 	}
 	if info.retained_proc_variadic {
 		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, int(info.retained_proc_variadic_index), node, info.retained_proc_c_vararg, callee.symbol)
@@ -425,7 +437,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
 	}
 	if seen_named || count < parameter_count {
-		result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
+		receiver_arg: ^Retained_Operand
+		if arrow {receiver_arg = &receiver}
+		result, partial_error := retained_partial_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node, receiver_arg)
 		if partial_error != .None {return {}, partial_error}
 		if result.mode == .No_Value && retained_call_diagnostics_clean(input, diagnostic_start) {
 			result.diverges = info.retained_proc_diverging

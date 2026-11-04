@@ -276,6 +276,31 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_arrow_named_blank_receiver",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_arrow_named_blank_receiver",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No parameter named '_'"
+    },
+    {
+      "id": "m3expr_arrow_named_enum",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_named_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3expr_arrow_named_enum_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_named_enum_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_implicit_union_no_match",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_union_no_match",

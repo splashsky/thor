@@ -27,6 +27,7 @@ retained_named_binding_error :: proc(input: Retained_Check_Input, name: string, 
 retained_partial_call :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
 	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node,
+	receiver: ^Retained_Operand = nil,
 ) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -50,6 +51,20 @@ retained_partial_call :: proc(
 	}
 	if at != parameter_count {return {}, .Invalid_Value}
 	at = 0
+	if receiver != nil {
+		if len(parameters) == 0 {return retained_expr_uncovered(input, report)}
+		value, conversion_error := retained_convert_call_argument(input, receiver^, parameters[0].type)
+		if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Overflow || conversion_error == .Truncates {
+			return retained_expr_uncovered(input, report)
+		}
+		if conversion_error != .None {return {}, conversion_error}
+		any_int := artifact.symbols[int(parameters[0].symbol) - 1].any_int
+		matches, match_error := retained_fixed_call_argument_matches(input, value, parameters[0].type, any_int)
+		if match_error != .None {return {}, match_error}
+		if !matches {return retained_expr_uncovered(input, report)}
+		parameters[0].bound = true
+		at = 1
+	}
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
@@ -145,6 +160,9 @@ retained_partial_call :: proc(
 			if missing == 0 {missing = parameter.symbol}
 			missing_count += 1
 		}
+	}
+	if receiver != nil && (missing_count > 0 || len(binding_errors) > 0) {
+		return retained_expr_uncovered(input, report)
 	}
 	if missing_count > 0 || len(binding_errors) > 0 {
 		if input.diagnostics == nil || (len(binding_errors) > 0 && missing_count > 1) {
