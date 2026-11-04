@@ -1,6 +1,7 @@
 package semantic
 
 import "core:testing"
+import "../source"
 import "../target"
 
 // Reference: m3decl_universe_inventory and m3decl_bedrock_universe.
@@ -33,6 +34,40 @@ retained_reference_universe_names_preserve_full_inventory :: proc(t: ^testing.T)
 		                  name != "i128le" && name != "u128le" &&
 		                  name != "i128be" && name != "u128be")
 	}
+}
+
+// Reference: m3decl_runtime_builtin_visibility.
+@(test)
+retained_universe_declaration_preserves_identity_and_shadowing :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "runtime", "make", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	runtime, _ := artifact_scope(artifact, universe, .Package)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
+	original, original_error := artifact_symbol(artifact, "make", runtime, .Procedure, 0, false, {1, 0, 4})
+	if !testing.expect_value(t, original_error, Error.None) {return}
+	if !testing.expect_value(t, retained_universe_add_declaration(checker, original, snapshot), Error.None) {return}
+	if !testing.expect_value(t, retained_universe_add_declaration(checker, original, snapshot), Error.None) {return}
+	found, lookup_error := retained_lookup_checked({checker = checker, scope = file}, "make", nil)
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, original)
+	qualified, _, qualified_error := lookup_package_member(artifact, runtime, "make")
+	testing.expect_value(t, qualified_error, Error.None)
+	testing.expect_value(t, qualified, original)
+	shadow, shadow_error := artifact_symbol(artifact, "make", pkg, .Constant, 0, false, {1, 0, 4})
+	if !testing.expect_value(t, shadow_error, Error.None) {return}
+	found, lookup_error = retained_lookup_checked({checker = checker, scope = file}, "make", nil)
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, shadow)
 }
 
 @(test)

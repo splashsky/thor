@@ -155,10 +155,14 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 			artifact, artifact_error := artifact_data(data.artifact)
 			if artifact_error != .None {return 0, artifact_error}
 			if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
-			if artifact.symbols[int(symbol) - 1].kind != .Import_Name {return symbol, .None}
+			if artifact.symbols[int(symbol) - 1].kind != .Import_Name {
+				return retained_universe_declaration(data, symbol), .None
+			}
 		}
 	}
-	if error != .None || !input.unverified_package_scope {return symbol, error}
+	if error != .None || !input.unverified_package_scope {
+		return retained_universe_declaration(data, symbol), error
+	}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}

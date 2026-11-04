@@ -1,11 +1,13 @@
 package semantic
 
+import "../source"
 import "../target"
 
 @(private="package")
 Retained_Universe_Binding :: struct {
 	symbol: Symbol_ID,
 	operand: Retained_Operand,
+	declaration: Symbol_ID,
 }
 
 @(private="package")
@@ -154,8 +156,45 @@ retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: 
 	if error != .None {return 0, error}
 	value := operand
 	value.symbol = symbol
-	append(&data.universe, Retained_Universe_Binding{symbol, value})
+	append(&data.universe, Retained_Universe_Binding{symbol = symbol, operand = value})
 	return symbol, .None
+}
+
+@(private="package", require_results)
+retained_universe_add_declaration :: proc(checker: Retained_Checker, symbol: Symbol_ID, snapshot: source.Snapshot) -> Error {
+	if checker == nil {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if data.universe_scope == 0 || symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {
+		return .Invalid_Symbol
+	}
+	for binding in data.universe {
+		if binding.declaration == symbol {return .None}
+	}
+	original := artifact.symbols[int(symbol) - 1]
+	if original.kind != .Constant && original.kind != .Procedure {return .None}
+	view, view_error := source.view(snapshot)
+	if view_error != .None || original.span.file != view.file ||
+	   original.span.end < original.span.start || original.span.end > u64(len(view.text)) {
+		return .Invalid_Value
+	}
+	name := view.text[int(original.span.start):int(original.span.end)]
+	if is_blank(name) {return .None}
+	if len(data.universe) == max(int) {return .Too_Large}
+	if reserve(&data.universe, len(data.universe) + 1) != nil {return .Allocation_Failed}
+	alias, alias_error := artifact_symbol(data.artifact, name, data.universe_scope, original.kind, 0, false, original.span)
+	if alias_error != .None {return alias_error}
+	append(&data.universe, Retained_Universe_Binding{symbol = alias, declaration = symbol})
+	return .None
+}
+
+@(private="package")
+retained_universe_declaration :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID) -> Symbol_ID {
+	for binding in data.universe {
+		if binding.symbol == symbol && binding.declaration != 0 {return binding.declaration}
+	}
+	return symbol
 }
 
 @(private="package", require_results)
@@ -599,7 +638,7 @@ retained_universe_operand :: proc(checker: Retained_Checker, symbol: Symbol_ID) 
 	if error != .None {return {}, error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	for binding in data.universe {
-		if binding.symbol == symbol {return binding.operand, .None}
+		if binding.symbol == symbol && binding.declaration == 0 {return binding.operand, .None}
 	}
 	return {}, .Unresolved
 }
