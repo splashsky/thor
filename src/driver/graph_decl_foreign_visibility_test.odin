@@ -106,6 +106,6 @@ retained_foreign_collection_ignores_empty_members :: proc(t: ^testing.T) {
 		checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 	}
-	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	complete, proof_error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, proof_error == .None && !complete)
 }

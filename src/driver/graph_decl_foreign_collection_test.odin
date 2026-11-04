@@ -108,10 +108,10 @@ retained_implicit_foreign_import_requires_resolved_path :: proc(t: ^testing.T) {
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 		foreign_import_paths = paths[:],
 	}
-	complete, complete_error := semantic.retained_package_bindings_complete(input)
+	complete, complete_error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, complete_error == .None && complete)
 	input.foreign_import_paths = nil
-	complete, complete_error = semantic.retained_package_bindings_complete(input)
+	complete, complete_error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, complete_error == .None && !complete)
 }
 

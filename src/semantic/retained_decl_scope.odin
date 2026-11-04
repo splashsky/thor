@@ -238,7 +238,7 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 }
 
 @(require_results)
-retained_package_bindings_complete :: proc(input: Retained_Check_Input) -> (bool, Error) {
+retained_package_bindings_enumerated :: proc(input: Retained_Check_Input) -> (bool, Error) {
 	report: Uncovered_Report
 	if _, error := retained_check_node(input, &report); error != .None {return false, error}
 	checker := (^Retained_Checker_Data)(input.checker)
@@ -296,6 +296,119 @@ retained_package_bindings_complete :: proc(input: Retained_Check_Input) -> (bool
 		scope := artifact.scopes[int(symbol.scope) - 1]
 		if (symbol.scope == package_scope || scope.kind == .File && scope.parent == package_scope) &&
 		   !seen[index] {return false, .None}
+	}
+	return true, .None
+}
+
+Retained_Package_Scope_Evidence :: struct {
+	selected_graph_complete: bool,
+	import_bindings_complete: bool,
+	universe_complete: bool,
+	universe_names: []string,
+}
+
+@(require_results)
+retained_package_bindings_complete :: proc(input: Retained_Check_Input, evidence: Retained_Package_Scope_Evidence) -> (bool, Error) {
+	report: Uncovered_Report
+	if _, error := retained_check_node(input, &report); error != .None {return false, error}
+	if !evidence.selected_graph_complete || !evidence.import_bindings_complete ||
+	   !evidence.universe_complete || !input.conditional_sources_complete || len(evidence.universe_names) == 0 {
+		return false, .None
+	}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if artifact.scopes[int(input.scope) - 1].kind != .File || checker.universe_scope == 0 ||
+	   u64(checker.universe_scope) > u64(len(artifact.scopes)) {return false, .None}
+	universe := checker.universe_scope
+	universe_scope := artifact.scopes[int(universe) - 1]
+	pkg := artifact.scopes[int(input.scope) - 1].parent
+	if universe_scope.kind != .Universe || universe_scope.parent != 0 ||
+	   pkg == 0 || u64(pkg) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(pkg) - 1].kind != .Package ||
+	   artifact.scopes[int(pkg) - 1].parent != universe {return false, .None}
+	if len(checker.universe) != len(evidence.universe_names) {return false, .None}
+	for name, index in evidence.universe_names {
+		if name == "" || name == "_" {return false, .None}
+		for earlier in evidence.universe_names[:index] {
+			if earlier == name {return false, .None}
+		}
+		matches := 0
+		for binding in checker.universe {
+			if binding.symbol == 0 || u64(binding.symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
+			symbol := artifact.symbols[int(binding.symbol) - 1]
+			if symbol.scope != universe || member_name(artifact, symbol) != name {continue}
+			if symbol.type != binding.operand.type {return false, .None}
+			#partial switch binding.operand.mode {
+			case .Type:
+				if symbol.kind != .Type_Name || binding.operand.type == 0 {return false, .None}
+			case .Constant:
+				if symbol.kind != .Constant || binding.operand.type == 0 || binding.operand.exact == 0 {return false, .None}
+			case .Builtin:
+				if symbol.kind != .Builtin || binding.operand.builtin == 0 {return false, .None}
+			case .Value:
+				if symbol.kind != .Nil || binding.operand.type == 0 {return false, .None}
+			case:
+				return false, .None
+			}
+			matches += 1
+		}
+		if matches != 1 {return false, .None}
+	}
+	for edge in artifact.usings {
+		if edge.scope == 0 || u64(edge.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		scope := artifact.scopes[int(edge.scope) - 1]
+		if scope.kind == .Universe || scope.kind == .Package || scope.kind == .File {return false, .None}
+	}
+	for imported in checker.imports {
+		if imported.symbol == 0 || u64(imported.symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
+		if imported.target == 0 || u64(imported.target) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		target_scope := artifact.scopes[int(imported.target) - 1]
+		symbol := artifact.symbols[int(imported.symbol) - 1]
+		if target_scope.kind != .Package || target_scope.parent != universe || symbol.kind != .Import_Name {
+			return false, .None
+		}
+	}
+	for symbol, i in artifact.symbols {
+		if symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		scope := artifact.scopes[int(symbol.scope) - 1]
+		if scope.kind != .Universe && scope.kind != .Package && scope.kind != .File {continue}
+		name := member_name(artifact, symbol)
+		if name == "" || name == "_" {continue}
+		if symbol.scope == universe {
+			found := false
+			for binding in checker.universe {
+				if binding.symbol == Symbol_ID(i + 1) {found = true; break}
+			}
+			if !found {return false, .None}
+		}
+		for previous in artifact.symbols[:i] {
+			if previous.scope == 0 || u64(previous.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+			other_scope := artifact.scopes[int(previous.scope) - 1]
+			same := previous.scope == symbol.scope ||
+			        (scope.kind == .File && other_scope.kind == .Package && scope.parent == previous.scope) ||
+			        (scope.kind == .Package && other_scope.kind == .File && other_scope.parent == symbol.scope)
+			if same && member_name(artifact, previous) == name {return false, .None}
+		}
+	}
+	for scope, index in artifact.scopes {
+		if scope.kind != .Package || scope.parent != universe {continue}
+		package_scope := Scope_ID(index + 1)
+		file_index := -1
+		for file, i in input.declaration_files {
+			if file.scope == 0 || u64(file.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+			if artifact.scopes[int(file.scope) - 1].parent == package_scope {
+				file_index = i
+				break
+			}
+		}
+		if file_index < 0 {return false, .None}
+		file := input.declaration_files[file_index]
+		file_input := input
+		file_input.scope, file_input.tree, file_input.snapshot, file_input.node = file.scope, file.tree, file.snapshot, 1
+		file_input.number_reader, file_input.text_reader = file.number_reader, file.text_reader
+		complete, error := retained_package_bindings_enumerated(file_input)
+		if error != .None || !complete {return false, error}
 	}
 	return true, .None
 }

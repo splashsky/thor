@@ -379,11 +379,11 @@ result and nested lexical scopes, including shadowing, to be established.
 Unselected branches can only be excluded after their selection is justified,
 not by resolving a name against the current partial scope. The pending scan
 deliberately defers imports and conditional branches and the present universe
-is a subset, so it cannot produce that proof. There is currently no such
-capability or consumer: the scope-independent signature and body restrictions
+is a subset, so it cannot produce that proof. No current graph producer or
+consumer supplies complete universe evidence: the scope-independent signature and body restrictions
 remain in force, and no census count authorizes compilation.
 
-`semantic.retained_package_bindings_complete` is a separate, narrower
+`semantic.retained_package_bindings_enumerated` is a separate, narrower
 package/file source-binding enumeration check after collection, import binding
 and selected conditional collection. It requires the complete selected graph
 file list and correctly resolved imports as trusted driver inputs. It matches
@@ -397,6 +397,15 @@ undeclared-name proof. It must be recomputed after any relevant mutation.
 The development census records it as `package_bindings_proven` only where all
 earlier stages reached the check; this observation does not authorize checking
 or compilation. See the semantic contract for ownership and side effects.
+
+The stricter `retained_package_bindings_complete(input, evidence)` checks all
+artifact package scopes, validated universe bindings and duplicate/using
+constraints against externally attested graph, import and exhaustive universe
+facts. Its result is immediate and must be recomputed after mutation. No
+current graph producer supplies the authoritative universe inventory or
+validates every virtual package; existing callers therefore cannot claim this
+proof. Unit tests use a synthetic universe inventory to verify the evidence
+mechanism, not as evidence about the selected reference compiler.
 
 The census does record a narrower, ephemeral proof of **source binding
 enumeration** for a plain package. Immediately after its own pending scan,

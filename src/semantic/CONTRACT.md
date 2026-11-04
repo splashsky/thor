@@ -306,7 +306,7 @@ remain uncovered for later checking. Deferred imports and `when` statements
 are excluded from the binding count and must still be handled separately.
 Neither a zero binding count nor any recorded prefix proves a complete scope.
 
-`retained_package_bindings_complete` re-examines the package enclosing
+`retained_package_bindings_enumerated` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source
 bindings are enumerated by the supplied syntax. The caller supplies the
 complete, selected graph-loader file list, with one file scope, clean immutable
@@ -347,6 +347,42 @@ scope through the file, package and universe scopes in visibility order. The
 body proof and package/file evidence must refer to the same live
 artifact, selected graph and source; mutation invalidates their composition.
 Neither this enumeration result nor lexical evidence alone establishes absence.
+
+`retained_package_bindings_complete(input, evidence:
+Retained_Package_Scope_Evidence) -> (bool, Error)` is the stricter,
+call-scoped package/file/universe proof. `input.scope` must be the actual file
+scope, not a lexical descendant. The caller supplies `selected_graph_complete`
+only after loading every selected source and scope for the exact compiler,
+target and options, with clean immutable trees, snapshots, file scopes and
+declaration contexts. `import_bindings_complete` attests every import's
+reference-correct name and target in that same graph. `universe_complete`
+attests that `universe_names` is the authoritative exhaustive unqualified
+universe inventory for that exact selected compiler, target, flags and
+environment, and that the initialized universe operands match those inputs.
+These are producer facts, not guesses or a list derived from the partial
+artifact being checked; there is no producer of that inventory in the current
+graph adapter.
+
+The call rejects missing evidence, missing or additional universe entities,
+duplicates, changed universe kinds or types, package/file/universe `using`
+edges, import targets outside the selected universe, incomplete or unrepresented
+package scopes, and any package whose source bindings are not enumerated.
+It conservatively inspects all package scopes in the artifact, including
+virtual ones; a scope without source evidence prevents proof. It may return
+false for a valid program. True proves the file/package/universe chain only;
+the statement owner must separately establish complete lexical scopes and
+their shadowing/ordering, then perform lookup in the same artifact before
+emitting an undeclared-name diagnostic. It does not validate declarations,
+attributes, diagnostic ordering or compilation.
+
+The result borrows the evidence and source state and has no independent
+lifetime. It is valid only for immediate use while the selected graph,
+contexts, universe, imports, package and file bindings, target and options
+remain unchanged. Recompute after any relevant mutation; never store the
+boolean as a persistent proof. Allocation, cancellation and error behavior are
+the same as source-binding enumeration, repeated for each package. Invalid
+handles and resource failures return errors; insufficient evidence is
+`false, None`.
 
 The call borrows inputs for its duration and performs no I/O. It uses scratch
 storage proportional to artifact symbols and selected nesting, and its

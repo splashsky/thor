@@ -725,7 +725,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				foreign_import_paths = foreign_paths[:foreign_path_count],
 				conditional_sources_complete = true,
 			}
-			proven, proof_error := semantic.retained_package_bindings_complete(input)
+			proven, proof_error := semantic.retained_package_bindings_enumerated(input)
 			if proof_error != .None {return result, proof_error}
 			entry.package_bindings_proven = proven
 		}

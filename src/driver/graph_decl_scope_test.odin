@@ -44,11 +44,11 @@ retained_package_bindings_verify_collection_and_mutation :: proc(t: ^testing.T) 
 		checker = checker, tree = first_tree, scope = first_scope, node = 1, snapshot = first.snapshot,
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:1],
 	}
-	complete, error := semantic.retained_package_bindings_complete(input)
+	complete, error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && complete)
 
 	second_scope, _ := semantic.artifact_scope(artifact, pkg, .File)
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && !complete)
 	second_result, second_collect_error := semantic.collect_retained_pending_file_declarations(
 		artifact, pkg, second_scope, second.snapshot, second_tree, declarations[:],
@@ -57,21 +57,21 @@ retained_package_bindings_verify_collection_and_mutation :: proc(t: ^testing.T) 
 	   !testing.expect_value(t, second_result.count, 1) {return}
 	files[1] = {file = 2, scope = second_scope, snapshot = second.snapshot, tree = second_tree}
 	input.declaration_files = files[:]
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && complete)
 
 	saved_file := files[1]
 	files[1] = files[0]
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && !complete)
 	files[1] = saved_file
 	files[1].snapshot = first.snapshot
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .Invalid_Value && !complete)
 	files[1].snapshot = second.snapshot
 	_, symbol_error := semantic.artifact_symbol(artifact, "extra", pkg, .Constant, 0, false, source.Span{})
 	if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && !complete)
 }
 
@@ -115,7 +115,7 @@ retained_package_bindings_reject_unresolved_using_and_when :: proc(t: ^testing.T
 				checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 			}
-			complete, error := semantic.retained_package_bindings_complete(input)
+			complete, error := semantic.retained_package_bindings_enumerated(input)
 			testing.expectf(t, error == .None && !complete, "unexpected proof for %s: %v", text, error)
 		}
 		semantic.destroy_retained_checker(&checker)
@@ -162,12 +162,12 @@ retained_package_bindings_require_selected_when_declarations :: proc(t: ^testing
 		description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
 		number_reader = number_reader,
 	}
-	complete, error := semantic.retained_package_bindings_complete(input)
+	complete, error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && !complete)
 	report: semantic.Uncovered_Report
 	count, when_error := semantic.retained_collect_when(input, declarations[:], &report)
 	if !testing.expect_value(t, when_error, semantic.Error.None) || !testing.expect_value(t, count, 1) {return}
-	complete, error = semantic.retained_package_bindings_complete(input)
+	complete, error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, error == .None && complete)
 	_, lookup_error := semantic.lookup_name(artifact, file, "inactive")
 	testing.expect_value(t, lookup_error, semantic.Error.Unresolved)
@@ -231,7 +231,7 @@ retained_collection_applies_file_visibility_tags :: proc(t: ^testing.T) {
 	}
 	_, exported, shared_error := semantic.lookup_package_member(artifact, pkg, "shared")
 	testing.expect(t, shared_error == .None && !exported)
-	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	complete, proof_error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, proof_error == .None && complete)
 }
 
@@ -270,19 +270,19 @@ retained_package_bindings_require_attributed_import :: proc(t: ^testing.T) {
 		checker = checker, scope = files[0].scope, snapshot = files[0].snapshot, tree = files[0].tree,
 		node = 1, scratch = context.allocator, description = default_check_description(), declaration_files = files[:],
 	}
-	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	complete, proof_error := semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, proof_error == .None && !complete)
 	span, span_ok := graph_import_span(&first, 0)
 	if !testing.expect(t, span_ok) {return}
 	_, import_error := semantic.collect_retained_import(checker, files[0].scope, target, "local", span)
 	if !testing.expect_value(t, import_error, semantic.Error.None) {return}
-	complete, proof_error = semantic.retained_package_bindings_complete(input)
+	complete, proof_error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, proof_error == .None && !complete)
 	span, span_ok = graph_import_span(&first, 1)
 	if !testing.expect(t, span_ok) {return}
 	_, import_error = semantic.collect_retained_import(checker, files[0].scope, target, "fmt", span)
 	if !testing.expect_value(t, import_error, semantic.Error.None) {return}
-	complete, proof_error = semantic.retained_package_bindings_complete(input)
+	complete, proof_error = semantic.retained_package_bindings_enumerated(input)
 	testing.expect(t, proof_error == .None && complete)
 	_, sibling_error := semantic.lookup_name(artifact, files[1].scope, "local")
 	testing.expect_value(t, sibling_error, semantic.Error.Unresolved)
