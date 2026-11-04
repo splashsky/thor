@@ -27,6 +27,27 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			current = node.parent
 			continue
 		}
+		if parent.kind == .Cast_Expression {
+			operator, operator_error := syntax.first_child(input.tree, node.parent)
+			if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+			type_argument, type_error := syntax.next_sibling(input.tree, operator)
+			if type_error != .None || type_argument == 0 {return false, .Invalid_Value}
+			value, value_error := syntax.next_sibling(input.tree, type_argument)
+			if value_error != .None || value == 0 {return false, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, value)
+			if after_error != .None || after != 0 {return false, .Invalid_Value}
+			return value == current, .None
+		}
+		if parent.kind == .Subscript && parent.parent != 0 {
+			index, index_error := syntax.node(input.tree, parent.parent)
+			if index_error != .None {return false, .Invalid_Value}
+			if index.kind == .Index_Expression || index.kind == .Slice_Expression {return true, .None}
+		}
+		if parent.kind == .Index_Expression || parent.kind == .Slice_Expression {
+			base, base_error := syntax.first_child(input.tree, node.parent)
+			if base_error != .None {return false, .Invalid_Value}
+			return base == current, .None
+		}
 		if parent.kind == .Conditional_Expression {
 			children: [5]syntax.Node_ID
 			child, child_error := syntax.first_child(input.tree, node.parent)

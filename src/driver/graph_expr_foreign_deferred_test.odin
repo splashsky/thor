@@ -25,6 +25,9 @@ retained_conditional_call_requires_foreign_deferred_proof :: proc(t: ^testing.T)
 		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = fallback() if true else 1", .None},
 		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = 1 if true else (fallback())", .None},
 		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = pair() or_else fallback()", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = values[fallback()]", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = values[(fallback()):]", .None},
+		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "_ = cast(i64)(fallback())", .None},
 		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "fallback()", .Uncovered_Construct},
 		{"foreign {target :: proc() ---; @(require_results) fallback :: proc()->int ---}", "defer fallback()", .Uncovered_Construct},
 	}) {
