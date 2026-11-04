@@ -1228,9 +1228,12 @@ constructors also resolve through the type checker. Struct, union, procedure,
 bit-field and explicit `distinct` definitions receive fresh nominal identities;
 other constructors are transparent aliases. A diagnostic emitted while
 resolving the constructor marks its declaration failed without publishing
-the recovered type as a valid declaration. Recursive and unresolved forward
-type references remain uncovered. Type resolution does not establish that the complete graph or
-procedure bodies were checked or that the artifact can be published.
+the recovered type as a valid declaration. A named struct can refer to its
+own reserved identity through a pointer or slice; the reservation is private
+until the complete definition is resolved. Other recursive and unresolved
+forward type references remain uncovered. Type resolution does not establish
+that the complete graph or procedure bodies were checked or that the artifact
+can be published.
 The resolver checks in the declaring file or lexical scope and with that file's
 readers, not the use site's. It restores the lexical declaration's procedure
 signature and clears it for file/package declarations. It resets the separately

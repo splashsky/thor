@@ -110,14 +110,21 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	for default in artifact.defaults {
 		if default.symbol == symbol && default.is_nil {return {}, .Invalid_Value}
 	}
+	node, node_error := syntax.node(input.tree, root)
+	if node_error != .None {return {}, .Invalid_Value}
+	owner := entry.named_struct_owner
+	if nominal && node.kind == .Struct_Type && owner == 0 {
+		reserve_error: Error
+		owner, reserve_error = artifact_reserve_named(data.artifact)
+		if reserve_error != .None {return {}, reserve_error}
+		data.declarations[index].named_struct_owner = owner
+	}
 	type_input := input
 	type_input.node = root
 	before := 0
 	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	base, type_error := retained_resolve_type(type_input, report)
 	if type_error != .None {return {}, type_error}
-	node, node_error := syntax.node(input.tree, root)
-	if node_error != .None {return {}, .Invalid_Value}
 	if input.diagnostics != nil && input.diagnostics.message_count != before {
 		operand := Retained_Operand{mode = .Invalid, provenance = {root, node.span}}
 		data.declarations[index].operand = operand
@@ -131,8 +138,11 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 			return {}, retained_uncovered_node(type_input, report)
 		}
 		if allowed_error != .None {return {}, allowed_error}
-		result, type_error = artifact_reserve_named(data.artifact)
-		if type_error != .None {return {}, type_error}
+		result = owner
+		if result == 0 {
+			result, type_error = artifact_reserve_named(data.artifact)
+			if type_error != .None {return {}, type_error}
+		}
 		if error := artifact_complete_named(data.artifact, result, base); error != .None {return {}, error}
 		_, name_error := retained_typeid_bind_package_declaration(input, result, symbol)
 		if name_error != .None {return {}, name_error}
