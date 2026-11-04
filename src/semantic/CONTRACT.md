@@ -1481,6 +1481,8 @@ The boolean second-result rule still applies and recovery is unproven.
 Target-incompatible written calling conventions report the reference
 architecture diagnostic at the signature; it takes precedence over optional
 tag diagnostics at the same location. Recovery remains unproven.
+The same rule applies to a selected foreign-block default convention;
+an explicitly written convention overrides that default.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly
@@ -1618,7 +1620,7 @@ consumers must separately prove a call before treating it as terminating.
 `retained_proc_is_optional` has the same borrowing, error, and determinism
 contract and returns the shared identity flag for `#optional_ok` and
 `#optional_allocator_error`; callers obtain the second result type from the
-procedure's result tuple. Unrecognized or combined procedure tags are uncovered.
+procedure's result tuple. Other unrecognized or combined procedure tags are uncovered.
 
 `Retained_Check_Input.foreign_syntax` is supplied by the declaration owner for
 syntax parsed in a foreign block. Its omitted procedure conventions default to

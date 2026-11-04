@@ -171,6 +171,26 @@ retained_foreign_defaults_only_override_declared_signature :: proc(t: ^testing.T
 		testing.expect(t, inner_ok)
 		testing.expect_value(t, inner, example.inner)
 	}
+	input.foreign_syntax = true
+	input.foreign_proc_declaration = 2
+	input.foreign_default_convention = "std"
+	input.description.operating_system = "linux"
+	input.description.architecture = "arm64"
+	report: Uncovered_Report
+	_, no_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	procedure, invalid_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, invalid_error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), procedure, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 12})
+		testing.expect_value(t, messages[0].message, `Invalid procedure calling convention "stdcall" for target architecture, expected either i386 or amd64, got arm64`)
+	}
 }
 
 @(test)
@@ -217,6 +237,16 @@ retained_procedure_decodes_written_convention :: proc(t: ^testing.T) {
 	convention, ok := conv_canonical(data, info.conv_off, info.conv_len)
 	testing.expect(t, ok)
 	testing.expect_value(t, convention, "cdecl")
+	input.description.operating_system = "linux"
+	input.description.architecture = "arm64"
+	input.foreign_default_convention = "std"
+	explicit, explicit_error := retained_resolve_type(input, &report)
+	if testing.expect_value(t, explicit_error, Error.None) {
+		explicit_info := data.types[int(explicit) - 1]
+		explicit_convention, explicit_ok := conv_canonical(data, explicit_info.conv_off, explicit_info.conv_len)
+		testing.expect(t, explicit_ok)
+		testing.expect_value(t, explicit_convention, "cdecl")
+	}
 	input.text_reader = {}
 	_, error = retained_resolve_type(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)

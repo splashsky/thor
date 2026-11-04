@@ -825,6 +825,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				convention = "cdecl"
 				if current == input.foreign_proc_declaration && len(input.foreign_default_convention) != 0 {
 					default_convention, convention_error := retained_proc_convention(input.foreign_default_convention, input.description)
+					if convention_error == .Invalid_Kind && default_convention != "" {
+						invalid_convention = true
+						convention_error = .None
+					}
 					if convention_error == .Invalid_Value || convention_error == .Invalid_Kind {
 						uncovered := input
 						uncovered.node = current
