@@ -61397,6 +61397,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_variadic_missing",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Parameter 'n' of type 'int' is missing in procedure call"
+    },
+    {
       "id": "m3expr_enum_set_out_of_range",
       "category": "checker_expressions",
       "path": "cases/m3expr_enum_set_out_of_range",

@@ -223,7 +223,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	if info.retained_proc_variadic {
-		result, call_error := retained_variadic_call(input, report, callee.type, info.params, argument, parameter_count, node)
+		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, node)
 		if call_error != .None {return {}, call_error}
 		if info.retained_proc_diverging && result.mode == .No_Value &&
 		   retained_call_diagnostics_clean(input, diagnostic_start) {

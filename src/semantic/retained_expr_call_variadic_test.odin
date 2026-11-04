@@ -3,6 +3,7 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:testing"
 
 // Reference: m3expr_variadic_call.
@@ -201,7 +202,9 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 	// Reference: m3expr_variadic_call.
 	@(test)
 	retained_variadic_named_argument_binds_slice :: proc(t: ^testing.T) {
-		for slice_argument in ([2]bool{false, true}) {
+		for example in ([?]struct {slice_argument, missing_fixed: bool}{
+			{false, false}, {true, false}, {true, true},
+		}) {
 			f: Retained_Builtin_Test
 			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 			syntax.destroy_tree(&f.tree)
@@ -231,20 +234,88 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 			slice, _ := artifact_slice(f.artifact, integer)
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
+			if example.missing_fixed {_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})}
 			_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
-			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 0)
+			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1 if example.missing_fixed else 0)
 			data := (^Retained_Checker_Data)(f.checker)
 			_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
 			_, _ = retained_universe_add(data, "x", .Variable, {
-				mode = .Variable, type = slice if slice_argument else integer,
+				mode = .Variable, type = slice if example.slice_argument else integer,
 			})
 			report: Uncovered_Report
-			result, error := check_retained_expression(retained_builtin_test_input(&f), &report)
-			if slice_argument {
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input := retained_builtin_test_input(&f)
+			input.diagnostics = &sink
+			result, error := check_retained_expression(input, &report)
+			if example.missing_fixed {
+				testing.expect_value(t, error, Error.None)
+				testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 0, 10})
+					testing.expect_value(t, messages[0].message, "Parameter 'n' of type 'int' is missing in procedure call")
+				}
+				input.diagnostics = nil
+				_, no_sink_error := check_retained_expression(input, &report)
+				testing.expect_value(t, no_sink_error, Error.Uncovered_Construct)
+			} else if example.slice_argument {
 				testing.expect_value(t, error, Error.None)
 				testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
 			} else {
 				testing.expect_value(t, error, Error.Uncovered_Construct)
+			}
+			retained_builtin_test_destroy(&f)
+		}
+	}
+
+	// Reference: m3expr_variadic_missing.
+	@(test)
+	retained_variadic_call_reports_missing_fixed_parameter :: proc(t: ^testing.T) {
+		for wrapped in ([2]bool{false, true}) {
+			f: Retained_Builtin_Test
+			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+			if wrapped {
+				syntax.destroy_tree(&f.tree)
+				source.destroy_snapshot(&f.snapshot)
+				f.snapshot, _ = source.create_snapshot(1, "input", "(f)()", context.allocator)
+				tokens := [?]syntax.Token{
+					{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+					{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
+					{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .EOF, span = {1, 5, 5}},
+				}
+				nodes := [?]syntax.Node{
+					{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
+					{kind = .Call_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},
+					{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+					{kind = .Identifier_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+					{kind = .Argument_List, parent = 2, span = {1, 3, 5}, tokens = {3, 5}},
+				}
+				f.tree, _ = syntax.create_tree(f.snapshot, tokens[:], nodes[:], context.allocator)
+			}
+			universe, _ := artifact_scope(f.artifact, 0, .Universe)
+			f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+			testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+			integer, _ := retained_typed_basic(f.artifact, .Int)
+			slice, _ := artifact_slice(f.artifact, integer)
+			params, _ := artifact_scope(f.artifact, f.scope, .Block)
+			results, _ := artifact_scope(f.artifact, f.scope, .Block)
+			_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+			_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
+			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1)
+			_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
+			messages: [1]diagnostic.Message
+			text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input := retained_builtin_test_input(&f)
+			input.diagnostics = &sink
+			report: Uncovered_Report
+			result, error := check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5} if wrapped else source.Span{1, 0, 3})
+				testing.expect_value(t, messages[0].message, "Parameter 'n' of type 'int' is missing in procedure call")
 			}
 			retained_builtin_test_destroy(&f)
 		}

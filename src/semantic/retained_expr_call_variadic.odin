@@ -5,7 +5,7 @@ import "../syntax"
 @(private="package")
 retained_variadic_call :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, procedure: Type_ID,
-	params: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node,
+	params, results: Scope_ID, argument: syntax.Node_ID, parameter_count: int, node: syntax.Node,
 ) -> (Retained_Operand, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
@@ -121,7 +121,7 @@ retained_variadic_call :: proc(
 		current = next
 	}
 	for parameter in parameters[:last] {
-		if !parameter.bound {return retained_expr_uncovered(input, report)}
+		if !parameter.bound {return retained_call_missing(input, report, params, results, parameter.symbol, node)}
 	}
 	result, result_error := procedure_result_type(checker.artifact, procedure)
 	if result_error != .None {return {}, result_error}

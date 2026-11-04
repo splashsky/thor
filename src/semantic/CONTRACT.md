@@ -2239,11 +2239,13 @@ modifiers bind each required parameter once, and zero or more positional
 variadic elements using the element type as their expected type. A final spread
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
-the fixed and variadic parameters in order. All values must match after
-representable untyped conversion, and child findings, missing or duplicate
-bindings, mixed element/spread bindings, C varargs and other unsupported
-conversions fail closed. An unspread slice is not a variadic element unless its
-type matches the declared element type.
+the fixed and variadic parameters in order. After the supplied arguments check
+without findings and bind distinct parameters, an available sink receives the
+reference error for the first missing fixed parameter at the call span; the
+result is invalid. All values must match after representable untyped conversion,
+and child findings, duplicate bindings, mixed element/spread bindings, C varargs,
+missing sinks and other unsupported conversions fail closed. An unspread slice
+is not a variadic element unless its type matches the declared element type.
 Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.
 On successful checking of a resolved callee with no new error diagnostics, a
