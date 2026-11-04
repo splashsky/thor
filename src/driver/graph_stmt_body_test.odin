@@ -1,0 +1,78 @@
+package driver
+
+import "../diagnostic"
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+@(test)
+retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, message: string, error: semantic.Error}{
+		{"package p\nmain :: proc() {}\n", "", .None},
+		{"package p\nmain :: proc() {1}\n", "Expression is not used: '1'", .None},
+		{"package p\nmain :: proc() {_ = 1}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {missing()}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc(value: int) {}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() -> int {}\n", "", .Uncovered_Construct},
+		{"#+vet unused-variables\npackage p\nmain :: proc() {}\n", "", .Uncovered_Construct},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		procedure := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Procedure_Expression {procedure = syntax.Node_ID(i + 1); break}
+		}
+		if !testing.expect(t, procedure != 0) {return}
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		declarations: [1]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) ||
+		   !testing.expect_value(t, collected.count, 1) {return}
+		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
+		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		messages: [2]diagnostic.Message
+		buffer: [128]u8
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = procedure, snapshot = bundle.snapshot,
+			retention_owner = declarations[0].symbol, declaration_files = files[:],
+			description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		}
+		report: semantic.Uncovered_Report
+		got := semantic.retained_check_procedure_body(input, &report)
+		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
+		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, example.message)
+			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			for node in nodes {
+				if node.kind == .Expression_Statement {testing.expect_value(t, messages[0].primary, node.span); break}
+			}
+			input.diagnostics = nil
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+		}
+		if example.text == "package p\nmain :: proc() {}\n" {
+			input.diagnostics = nil
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.None)
+			files[0].scope = universe
+			testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+		}
+		input.retention_owner = 0
+		testing.expect_value(t, semantic.retained_check_procedure_body(input, &report), semantic.Error.Uncovered_Construct)
+	}
+}

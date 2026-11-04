@@ -3196,6 +3196,29 @@ named arguments, while preserving their source order.
 
 ## Retained statement checking
 
+`retained_check_procedure_body(input, report)` checks a real direct package
+procedure expression. `input.node` is that expression, `input.scope` is its
+declaring file scope, `input.retention_owner` is its registered procedure
+symbol, and `declaration_files` must contain the matching live tree and
+snapshot. `enclosing_procedure` must be zero on entry. The checker prepares
+and verifies the source-associated signature before inspecting the body.
+Currently it covers only fixed, untagged procedures with no parameters or
+results, with vet/style options and file tags absent. Empty statements are
+no-ops; an expression statement is checked only when it records a new error
+in the supplied diagnostic sink. Other statements, signatures, and policies
+return `Uncovered_Construct`. Context availability is not inferred.
+
+The call borrows the tree, snapshot, declaration files, report and diagnostic
+buffers for its duration. Signature types and procedure/body scopes belong to
+the checker artifact and can remain allocated after an error or uncovered
+result. No owner type, checked-body record, or lowering evidence is published.
+Retries may allocate new types and scopes and repeat diagnostics; callers
+must manage diagnostic state. `None` means the covered body was semantically
+checked, not that compilation or artifact publication is authorized.
+Allocation, invalid-input and diagnostic-capacity failures propagate; an
+uncovered construct updates the report. Calls are deterministic and perform
+no I/O; cancellation is between calls.
+
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The
 caller passes the innermost procedure signature throughout its body and nested

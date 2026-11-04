@@ -42,6 +42,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3stmt_body_empty",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_body_empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_procedure_signature",
       "category": "expressions",
       "path": "cases/m3expr_procedure_signature",

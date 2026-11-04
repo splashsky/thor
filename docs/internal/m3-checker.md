@@ -724,6 +724,11 @@ These are not distinct-node counts: an assignment handler can expose another
 uncovered child or allow an enclosing block to reach a later uncovered child.
 The total events were 26740 for runtime and 152468 for fmt in both inventories.
 
+`retained_check_procedure_body` verifies the real declaration and prepared
+signature before entering a procedure and block scope. Its initial coverage is
+restricted to no-parameter, void procedures with no-op bodies or expression
+errors; it does not publish checked-body or lowering evidence.
+
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result
 signatures, or diagnose an unnamed result count; a single scalar result is
