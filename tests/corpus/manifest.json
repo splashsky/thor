@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3_retained_matrix_zero_row_major",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_zero_row_major",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid matrix row count, expected 1+ rows, got 0"
+    },
+    {
+      "id": "m3_retained_matrix_both_zero",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_both_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid matrix row count, expected 1+ rows, got 0"
+    },
+    {
+      "id": "m3_retained_matrix_zero_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_zero_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid matrix row count, expected 1+ rows, got 0"
+    },
+    {
       "id": "m3_retained_simd_limit_wrapped",
       "category": "type_rejection",
       "path": "cases/m3_retained_simd_limit_wrapped",

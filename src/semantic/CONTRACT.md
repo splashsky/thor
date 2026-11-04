@@ -597,6 +597,12 @@ ordinary array. A power-of-two count above 64 emits the limit diagnostic and
 recovers a SIMD type with that count; this type is not a proven valid type.
 Missing diagnostic storage, unproven elements and non-direct array syntax remain
 uncovered; recovered types do not erase findings.
+Matrix type resolution checks both dimensions independently. Proven zero rows
+or columns report their respective diagnostics when the dimension expression
+can be rendered, then recover the matrix with the written dimensions and a
+proven valid element. That matrix is not a proven valid type. Missing
+diagnostic storage, unrenderable dimensions, invalid elements and dimensions
+requiring the element-count-limit diagnostic remain uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../target"
 import "../syntax"
 
@@ -71,8 +72,45 @@ retained_matrix_dimensions :: proc(input: Retained_Check_Input, parameters: synt
 		if !covered {return 0, 0, retained_uncovered_node(dimension_input, report)}
 		values[i] = count
 	}
-	if values[0] == 0 || values[1] == 0 || values[0] > 64 || values[1] > 64 || values[0] * values[1] > 64 {
+	if values[0] > 64 || values[1] > 64 || values[0] * values[1] > 64 {
 		return 0, 0, retained_uncovered_node(input, report)
+	}
+	for node, i in ([2]syntax.Node_ID{row, column}) {
+		if values[i] != 0 {continue}
+		dimension_input := input
+		dimension_input.node = node
+		if input.diagnostics == nil {return 0, 0, retained_uncovered_node(dimension_input, report)}
+		part, part_error := syntax.node(input.tree, node)
+		if part_error != .None || part.span.end < part.span.start ||
+		   part.span.end - part.span.start > u64(max(int)) {return 0, 0, .Invalid_Value}
+		buffer := make([]u8, int(part.span.end - part.span.start), input.scratch)
+		if buffer == nil {return 0, 0, .Allocation_Failed}
+		spelling, spelling_error := retained_simple_expression_text(input, node, buffer)
+		if spelling_error != .None {
+			delete(buffer, input.scratch)
+			if spelling_error == .Invalid_Kind || spelling_error == .Too_Small {
+				return 0, 0, retained_uncovered_node(dimension_input, report)
+			}
+			return 0, 0, spelling_error
+		}
+		prefix := "Invalid matrix row count, expected 1+ rows, got " if i == 0 else "Invalid matrix column count, expected 1+ columns, got "
+		if len(spelling) > max(int) - len(prefix) {
+			delete(buffer, input.scratch)
+			return 0, 0, .Too_Large
+		}
+		message := make([]u8, len(prefix) + len(spelling), input.scratch)
+		if message == nil {
+			delete(buffer, input.scratch)
+			return 0, 0, .Allocation_Failed
+		}
+		at := copy(message, prefix)
+		at += copy(message[at:], spelling)
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM065", severity = .Error, primary = part.span, message = string(message[:at]),
+		})
+		delete(message, input.scratch)
+		delete(buffer, input.scratch)
+		if record_error != .None {return 0, 0, record_error}
 	}
 	return values[0], values[1], .None
 }

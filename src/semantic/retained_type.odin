@@ -94,7 +94,19 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 			case .Matrix_Type:
-				result, error = retained_matrix_type(data.artifact, result, frame.count, frame.columns, false)
+				if frame.count == 0 || frame.columns == 0 {
+					if !retained_matrix_element_proven((^Artifact_Data)(data.artifact), result) {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
+						kind = .Matrix, elem_a = result, rows = frame.count, cols = frame.columns,
+						retained_matrix = true,
+					})
+				} else {
+					result, error = retained_matrix_type(data.artifact, result, frame.count, frame.columns, false)
+				}
 				if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
 					uncovered := input
 					uncovered.node = frame.node
@@ -186,7 +198,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)
 					}
-					result, error = retained_matrix_type(data.artifact, info.elem_a, info.rows, info.cols, frame.row_major)
+					if info.rows == 0 || info.cols == 0 {
+						result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
+							kind = .Matrix, elem_a = info.elem_a, rows = info.rows, cols = info.cols,
+							matrix_row_major = frame.row_major, retained_matrix = true,
+						})
+					} else {
+						result, error = retained_matrix_type(data.artifact, info.elem_a, info.rows, info.cols, frame.row_major)
+					}
 				}
 			case .Enum_Type:
 				enum_input := input
