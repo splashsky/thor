@@ -2040,6 +2040,14 @@ passed.
 
 ## Generics
 
+Syntax matching compares an authenticated integer value binding with a later
+array count before deducing its element type; failed matches leave bindings
+unchanged. Reference fixtures `m3generics_value_array_count` and
+`m3generics_value_array_mismatch` passed; the distinct production candidate
+failed both while it still uses the legacy checker. Raw evidence is under
+`artifacts\corpus\20261104T133425Z-f5ea2b19` and
+`artifacts\corpus\20261104T133507Z-eb815ca7`.
+
  Direct calls can bind an integer `$N` value parameter from a proven constant,
  including `$N: $T` where the argument also determines `T`. Equal typed exact
  values reuse an instance and different values do not. Nonconstant arguments,

@@ -87,6 +87,12 @@ retained_generic_syntax_count :: proc(input: Retained_Check_Input, id: syntax.No
 		if name_error != .None {return false, name_error}
 		for binding in bindings[:count^] {
 			if binding.name != name {continue}
+			if binding.kind == .Value {
+				expected, known, count_error := retained_array_count(input, binding.value)
+				if count_error != .None {return false, count_error}
+				if !known || !retained_array_count_proven(expected) {return false, .Uncovered_Construct}
+				return expected == actual, .None
+			}
 			if binding.kind != .Count {return false, .Uncovered_Construct}
 			return binding.count == actual, .None
 		}
@@ -344,12 +350,23 @@ retained_deduce_polymorphic_syntax :: proc(input: Retained_Check_Input, pattern:
 	if artifact_error != .None {return false, artifact_error}
 	if argument == 0 || u64(argument) > u64(len(artifact.types)) {return false, .Invalid_Type}
 	for binding, index in bindings[:binding_count^] {
-		if binding.name == "" || binding.kind != .Type && binding.kind != .Count {return false, .Invalid_Value}
+		if binding.name == "" || binding.kind != .Type && binding.kind != .Count && binding.kind != .Value {
+			return false, .Invalid_Value
+		}
 		for earlier in bindings[:index] {
 			if earlier.name == binding.name {return false, .Invalid_Value}
 		}
 		if binding.kind == .Count {
 			if binding.type != 0 || !retained_array_count_proven(binding.count) {return false, .Invalid_Value}
+		} else if binding.kind == .Value {
+			if binding.type != 0 || binding.count != 0 || binding.value.mode != .Constant ||
+			   binding.value.exact == 0 || u64(binding.value.exact) > u64(len(data.values)) {
+				return false, .Invalid_Value
+			}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, binding.value.type, &path, 0) {return false, .Invalid_Type}
+			class, class_error := retained_value_class(data.artifact, binding.value.type)
+			if class_error != .None || class != .Integer {return false, .Invalid_Type}
 		} else {
 			path: [65]Type_ID
 			if binding.count != 0 || !retained_type_proven(artifact, binding.type, &path, 0) {return false, .Invalid_Type}
