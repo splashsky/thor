@@ -683,6 +683,24 @@
       "diagnostic_contains": "Expected a constant string for 'is_package_imported'"
     },
     {
+      "id": "m3_proc_c_vararg_nonfinal_odin",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_c_vararg_nonfinal_odin",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#c_vararg can only be applied to the last parameter"
+    },
+    {
+      "id": "m3_proc_c_vararg_nonfinal_c",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_c_vararg_nonfinal_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#c_vararg can only be applied to the last parameter"
+    },
+    {
       "id": "m3_proc_variadic_trailing_default",
       "category": "parameter_acceptance",
       "path": "cases/m3_proc_variadic_trailing_default",

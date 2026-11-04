@@ -7,6 +7,83 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+retained_proc_rejects_nonfinal_c_vararg :: proc(t: ^testing.T) {
+	text := "proc(#c_vararg a:..int,b:[]int=nil)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Hash, span = {1, 5, 6}}, {kind = .Identifier, span = {1, 6, 14}},
+		{kind = .Identifier, span = {1, 15, 16}}, {kind = .Colon, span = {1, 16, 17}},
+		{kind = .Range, span = {1, 17, 19}}, {kind = .Identifier, span = {1, 19, 22}},
+		{kind = .Comma, span = {1, 22, 23}}, {kind = .Identifier, span = {1, 23, 24}},
+		{kind = .Colon, span = {1, 24, 25}}, {kind = .Open_Bracket, span = {1, 25, 26}},
+		{kind = .Close_Bracket, span = {1, 26, 27}}, {kind = .Identifier, span = {1, 27, 30}},
+		{kind = .Assign, span = {1, 30, 31}}, {kind = .Identifier, span = {1, 31, 34}},
+		{kind = .Close_Paren, span = {1, 34, 35}}, {kind = .EOF, span = {1, 35, 35}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 35}, tokens = {0, 18}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 35}, tokens = {0, 17}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 35}, tokens = {1, 17}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 22}, tokens = {2, 8}},
+		{kind = .Parameter_Prefix_List, parent = 5, span = {1, 5, 14}, tokens = {2, 4}},
+		{kind = .Parameter_Prefix, parent = 6, span = {1, 5, 14}, tokens = {2, 4}},
+		{kind = .Operator, parent = 7, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Name, parent = 7, span = {1, 6, 14}, tokens = {3, 4}},
+		{kind = .Name_List, parent = 5, span = {1, 15, 16}, tokens = {4, 5}},
+		{kind = .Name, parent = 10, span = {1, 15, 16}, tokens = {4, 5}},
+		{kind = .Operator, parent = 5, span = {1, 16, 17}, tokens = {5, 6}},
+		{kind = .Variadic_Type, parent = 5, span = {1, 17, 22}, tokens = {6, 8}},
+		{kind = .Operator, parent = 13, span = {1, 17, 19}, tokens = {6, 7}},
+		{kind = .Identifier_Expression, parent = 13, span = {1, 19, 22}, tokens = {7, 8}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 23, 34}, tokens = {9, 16}},
+		{kind = .Name_List, parent = 16, span = {1, 23, 24}, tokens = {9, 10}},
+		{kind = .Name, parent = 17, span = {1, 23, 24}, tokens = {9, 10}},
+		{kind = .Operator, parent = 16, span = {1, 24, 25}, tokens = {10, 11}},
+		{kind = .Slice_Type, parent = 16, span = {1, 25, 30}, tokens = {11, 14}},
+		{kind = .Type_Parameters, parent = 20, span = {1, 25, 27}, tokens = {11, 13}},
+		{kind = .Identifier_Expression, parent = 20, span = {1, 27, 30}, tokens = {13, 14}},
+		{kind = .Operator, parent = 16, span = {1, 30, 31}, tokens = {14, 15}},
+		{kind = .Identifier_Expression, parent = 16, span = {1, 31, 34}, tokens = {15, 16}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	scope, _ := artifact_scope(artifact, universe, .File)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, missing_sink := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	path: [65]Type_ID
+	testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 15, 15})
+		testing.expect_value(t, messages[0].message, "#c_vararg can only be applied to the last parameter")
+	}
+}
+
+@(test)
 retained_proc_rejects_contextual_c_vararg :: proc(t: ^testing.T) {
 	text := "proc(#c_vararg ..int)"
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)

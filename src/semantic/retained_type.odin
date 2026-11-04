@@ -295,7 +295,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if frame.part_variadic {
 					next, next_error := syntax.next_sibling(input.tree, frame.value)
 					if next_error != .None {return 0, .Invalid_Value}
-					if frame.in_results || frame.variadic_index >= 0 || frame.part_c_vararg && next != 0 {
+					if frame.in_results || frame.variadic_index >= 0 {
 						uncovered := input
 						uncovered.node = frame.value
 						return 0, retained_uncovered_node(uncovered, report)
@@ -306,8 +306,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						if symbol.scope == frame.members {frame.variadic_index += 1}
 					}
 					frame.c_vararg = frame.part_c_vararg
-					if frame.c_vararg && (frame.convention == "" || frame.convention == "contextless") {
-						diagnostic_error := retained_proc_c_vararg_convention_diagnostic(input, frame.value, report)
+					if frame.c_vararg && (next != 0 || frame.convention == "" || frame.convention == "contextless") {
+						diagnostic_error := retained_proc_c_vararg_diagnostic(input, frame.value, next != 0, report)
 						if diagnostic_error != .None {return 0, diagnostic_error}
 						frame.c_vararg = false
 						frame.invalid_procedure = true

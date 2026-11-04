@@ -1458,6 +1458,9 @@ reference span; recovery drops the prefix and marks the signature unproven.
 Without a diagnostic sink the resolver leaves the construct uncovered.
 An Odin or contextless convention with a final `#c_vararg` parameter reports
 the reference convention diagnostic and recovers an unproven signature.
+A non-final `#c_vararg` parameter reports the reference position diagnostic
+instead, and also recovers an unproven signature when following parameters
+have checked defaults.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly

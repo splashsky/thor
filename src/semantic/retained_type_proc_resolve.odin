@@ -278,7 +278,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 }
 
 @(private="package", require_results)
-retained_proc_c_vararg_convention_diagnostic :: proc(input: Retained_Check_Input, part: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
+retained_proc_c_vararg_diagnostic :: proc(input: Retained_Check_Input, part: syntax.Node_ID, nonfinal: bool, report: ^Uncovered_Report) -> Error {
 	uncovered := input
 	uncovered.node = part
 	if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
@@ -293,6 +293,12 @@ retained_proc_c_vararg_convention_diagnostic :: proc(input: Retained_Check_Input
 		if node_error != .None {return .Invalid_Value}
 	}
 	point := source.Span{first_node.span.file, first_node.span.start, first_node.span.start}
+	if nonfinal {
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM079", severity = .Error, primary = point,
+			message = "#c_vararg can only be applied to the last parameter",
+		})
+	}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM078", severity = .Error, primary = point,
 		message = "Calling convention does not support #c_vararg",
