@@ -27,38 +27,74 @@ retained_program_checks_selected_when_with_transparent_wrappers :: proc(t: ^test
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%q: got %v at %v", text, result.stage, result.first_kind)
 	}
+}
 
-	@(test)
-	retained_program_checks_library_bodies :: proc(t: ^testing.T) {
-		texts := [?]string{"package lib\nvalue: int = 1\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
-		bundles: [2]Check_Bundle
-		trees: [2]syntax.Tree
-		files: [2]semantic.Retained_Program_File
-		defer {
-			for &tree in trees {if tree != nil {syntax.destroy_tree(&tree)}}
-			for &bundle in bundles {check_free(&bundle)}
+@(test)
+retained_program_checks_library_bodies :: proc(t: ^testing.T) {
+	texts := [?]string{"package lib\nvalue: int = 1\nf :: proc() {_ = 1}\n", "package main\nmain :: proc() {}\n"}
+	bundles: [2]Check_Bundle
+	trees: [2]syntax.Tree
+	files: [2]semantic.Retained_Program_File
+	defer {
+		for &tree in trees {if tree != nil {syntax.destroy_tree(&tree)}}
+		for &bundle in bundles {check_free(&bundle)}
+	}
+	for text, index in texts {
+		bundle := &bundles[index]
+		bundle^ = check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = source.File_ID(index + 1), keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		trees[index] = tree
+		files[index] = {
+			package_index = 1 - index, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+			number_reader = {user_data = bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = bundle, decode = graph_decode_text_literal},
 		}
-		for text, index in texts {
-			bundle := &bundles[index]
-			bundle^ = check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
-			                     inspect_package = true, file_id = source.File_ID(index + 1), keep_parsed = true)
-			if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
-			nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
-			tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
-			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-			trees[index] = tree
-			files[index] = {
-				package_index = 1 - index, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
-				number_reader = {user_data = bundle, decode = graph_decode_number_literal},
-				text_reader = {user_data = bundle, decode = graph_decode_text_literal},
-			}
+	}
+	result, error := semantic.retained_check_program({
+		package_count = 2, initial_package = 0, runtime_package = 1, files = files[:],
+		description = default_check_description(), options = {no_entry_point = true}, scratch = context.allocator,
+	})
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+	testing.expect_value(t, result.first.file, source.File_ID(1))
+}
+
+@(test)
+retained_program_applies_held_limit_before_position_order :: proc(t: ^testing.T) {
+	texts := [?]string{"package p\nx :: 1\n\ny :: 1\ny :: 2\n", "package p\nx :: 2\n"}
+	bundles: [2]Check_Bundle
+	trees: [2]syntax.Tree
+	files: [2]semantic.Retained_Program_File
+	defer {
+		for &tree in trees {if tree != nil {syntax.destroy_tree(&tree)}}
+		for &bundle in bundles {check_free(&bundle)}
+	}
+	for text, index in texts {
+		bundle := &bundles[index]
+		bundle^ = check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = source.File_ID(index + 1), keep_parsed = true)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		trees[index] = tree
+		files[index] = {
+			package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+			number_reader = {user_data = bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = bundle, decode = graph_decode_text_literal},
 		}
+	}
+	for limit in 1..=2 {
 		result, error := semantic.retained_check_program({
-			package_count = 2, initial_package = 0, runtime_package = 1, files = files[:],
-			description = default_check_description(), options = {no_entry_point = true}, scratch = context.allocator,
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, error_limit = limit, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
-		testing.expect_value(t, result.first.file, source.File_ID(1))
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Names)
+		testing.expect_value(t, result.first.file, source.File_ID(limit))
 	}
 }
