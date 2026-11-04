@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3stmt_switch_break_return",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_switch_break_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'bare'",
+      "diagnostic_position": {"offset": 108, "line": 7, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_for_headers",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_headers",

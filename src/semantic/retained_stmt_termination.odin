@@ -129,5 +129,12 @@ retained_switch_terminates :: proc(input: Retained_Check_Input, report: ^Uncover
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 		if clause_error != .None {return false, .Invalid_Value}
 	}
-	return has_default && all_terminate, .None
+	if !has_default || !all_terminate {return false, .None}
+	if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
+	flow := (^Retained_Control_Flow_Data)(input.control_flow)
+	if !flow.complete {return false, .Invalid_Value}
+	for target in flow.break_targets {
+		if target == input.node {return false, .None}
+	}
+	return true, .None
 }

@@ -59,6 +59,37 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 	}
 
 	@(test)
+	retained_switch_termination_requires_complete_flow :: proc(t: ^testing.T) {
+		spec := [?]Retained_Flow_Test_Node{
+			{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+			{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Operator, 6},
+			{.Case_Body, 6}, {.Return_Statement, 9}, {.Operator, 10},
+		}
+		snapshot, tree, valid := retained_flow_test_tree(spec[:])
+		if !testing.expect(t, valid) {return}
+		defer source.destroy_snapshot(&snapshot)
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		scope, _ := artifact_scope(artifact, 0, .Procedure)
+		input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 3,
+		                              snapshot = snapshot, scratch = context.allocator}
+		report: Uncovered_Report
+		terminates, error := retained_statement_terminates(input, &report)
+		testing.expect(t, !terminates)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		flow := Retained_Control_Flow_Data{}
+		input.control_flow = Retained_Control_Flow(&flow)
+		terminates, error = retained_statement_terminates(input, &report)
+		testing.expect(t, !terminates)
+		testing.expect_value(t, error, Error.Invalid_Value)
+	}
+
+	@(test)
 	retained_branch_resolution_preserves_inner_loop_target :: proc(t: ^testing.T) {
 		spec := [?]Retained_Flow_Test_Node{
 			{.File, 0}, {.Procedure_Expression, 1}, {.Type_Switch_Statement, 2},
@@ -110,6 +141,19 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{.Return_Statement, 11}, {.Operator, 12}, {.Case_Clause, 5},
 		{.Operator, 14}, {.Operator, 14}, {.Case_Body, 14}, {.Return_Statement, 17}, {.Operator, 18},
 	}
+	switch_with_break := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Operator, 6}, {.Case_Body, 6},
+		{.If_Statement, 9}, {.Operator, 10}, {.Condition, 10}, {.Identifier_Expression, 12},
+		{.Block_Statement, 10}, {.Branch_Statement, 14}, {.Return_Statement, 9}, {.Operator, 16},
+	}
+	switch_with_nested_break := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
+		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Operator, 6}, {.Case_Body, 6},
+		{.Switch_Statement, 9}, {.Operator, 10}, {.Switch_Body, 10}, {.Case_Clause, 12},
+		{.Operator, 13}, {.Operator, 13}, {.Case_Body, 13}, {.Branch_Statement, 16},
+		{.Return_Statement, 9}, {.Operator, 18},
+	}
 	switch_no_default := [?]Retained_Flow_Test_Node{
 		{.File, 0}, {.Block_Statement, 1}, {.Switch_Statement, 2}, {.Operator, 3},
 		{.Switch_Body, 3}, {.Case_Clause, 5}, {.Operator, 6}, {.Expression_List, 6},
@@ -129,6 +173,8 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{loop_with_break[:], false, 3, .None},
 		{nested_loop_with_break[:], true, 6, .None},
 		{switch_default[:], true, 0, .None},
+		{switch_with_break[:], false, 3, .None},
+		{switch_with_nested_break[:], true, 10, .None},
 		{switch_no_default[:], false, 0, .None},
 	}) {
 		snapshot, tree, valid := retained_flow_test_tree(example.spec)

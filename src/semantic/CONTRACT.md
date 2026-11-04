@@ -4094,8 +4094,8 @@ The statement termination analysis recognizes final returns, nested blocks,
 unconditional loops without unproven exits, and switches with a terminating
 default and terminating cases are recognized. Conditional loops fall through.
 Checked optional breaks record their resolved target; an exit targeting a
-loop makes that loop fall through, while exits targeting an inner construct do
-not. Expression statements without divergence evidence fall through. Calls
+loop or switch makes that construct fall through, while exits targeting an
+inner construct do not. Expression statements without divergence evidence fall through. Calls
 and exits whose termination is not proven fail closed. A proven
 fallthrough reports the reference's missing-return finding at the closing
 brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
