@@ -231,7 +231,9 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			for current := name; current != 0; {
 				name_node, name_node_error := syntax.node(definition.tree, current)
 				if name_node_error != .None {return {}, true, .Invalid_Value}
-				if name_node.kind != .Name {return {}, true, .Uncovered_Construct}
+				if name_node.kind != .Name && name_node.kind != .Polymorphic_Name {
+					return {}, true, .Uncovered_Construct
+				}
 				names += 1
 				current, name_error = syntax.next_sibling(definition.tree, current)
 				if name_error != .None {return {}, true, .Invalid_Value}
@@ -240,6 +242,19 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(definition, info.type_node)
 		if polymorphic_error != .None {return {}, true, polymorphic_error}
 		for _ in 0..<names {
+			value_parameter := false
+			value_name := ""
+			value_span: source.Span
+			if name != 0 {
+				name_node, name_error := syntax.node(definition.tree, name)
+				if name_error != .None {return {}, true, .Invalid_Value}
+				if name_node.kind == .Polymorphic_Name {
+					if names != 1 || info.variadic || info.default_node != 0 {return {}, true, .Uncovered_Construct}
+					value_parameter = true
+					value_name, value_span, definition_error = retained_polymorphic_name(definition, name)
+					if definition_error != .None {return {}, true, definition_error}
+				}
+			}
 			if !named && argument == 0 && info.default_node != 0 && polymorphic == 0 && names == 1 {
 				parameter_count += 1
 				omitted_defaults += 1
@@ -254,6 +269,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				   name_node.span.file != definition_view.file || name_node.span.end < name_node.span.start ||
 				   name_node.span.end > u64(len(definition_view.text)) {return {}, true, .Invalid_Value}
 				actual_name := definition_view.text[int(name_node.span.start):int(name_node.span.end)]
+				if value_parameter {actual_name = value_name}
 				matched_argument, match_error := retained_generic_call_named_argument(input, first_named, actual_name)
 				if match_error != .None {return {}, true, match_error}
 				actual_argument = matched_argument
@@ -290,6 +306,17 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				if match_error != .None {return {}, true, match_error}
 				if !matched {return {}, true, .Uncovered_Construct}
 			}
+			if value_parameter {
+				destination, destination_error := retained_generic_value_type(definition, info.type_node, bindings[:count], report)
+				if destination_error != .None {return {}, true, destination_error}
+				value, value_error := retained_generic_value_argument(input, actual_argument, destination)
+				if value_error != .None {return {}, true, value_error}
+				added, add_error := retained_generic_syntax_binding(definition, bindings, &count, {
+					name = value_name, span = value_span, kind = .Value, value = value,
+				})
+				if add_error != .None {return {}, true, add_error}
+				if !added {return {}, true, .Uncovered_Construct}
+			}
 			parameter_count += 1
 			if name != 0 {
 				name, argument_error = syntax.next_sibling(definition.tree, name)
@@ -313,6 +340,8 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		if binding.kind == .Count {
 			operand, definition_error = retained_builtin_integer(definition, expression_node, binding.count)
 			if definition_error != .None {return {}, true, definition_error}
+		} else if binding.kind == .Value {
+			operand = binding.value
 		}
 		values[index] = {binding.name, operand}
 	}
@@ -349,6 +378,9 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 retained_generic_call_finish :: proc(input: Retained_Check_Input, instance: ^Retained_Generic_Call, report: ^Uncovered_Report) -> (bool, Error) {
 	definition := instance.declaration
 	if instance.where_clause != 0 {
+		for binding in instance.bindings {
+			if binding.kind == .Value {return false, .Uncovered_Construct}
+		}
 		valid, where_error := retained_check_polymorphic_where(definition, instance.where_clause, instance.bindings, input.snapshot, instance.caller_span, report)
 		if where_error != .None || !valid {return valid, where_error}
 	}

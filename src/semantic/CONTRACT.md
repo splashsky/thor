@@ -5570,8 +5570,12 @@ complete package scope, overall diagnostic ordering, and all independent
 declaration obligations before treating a whole-program result as covered.
 When inference can establish a concrete signature despite positional arguments
 after named arguments, ordinary call checking reports the ordering error; other
-unsupported argument combinations, parameter forms, value parameters, and
-polymorphic group members remain uncovered. Positional calls may omit a
+unsupported argument combinations, parameter forms, and polymorphic group
+members remain uncovered. A compile-time value parameter with a proven integer
+type can bind a constant integer argument after ordinary type deduction. Its
+typed exact value is copied from the isolated trial and participates in the
+instance key; nonconstant or mismatched values remain uncovered. Value bindings
+with `where` conditions remain uncovered. Positional calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;
 signature preparation checks that default after earlier arguments establish
 the necessary bindings. Other omitted generic defaults remain uncovered.

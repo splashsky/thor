@@ -8,6 +8,7 @@ Retained_Polymorphic_Syntax_Kind :: enum {
 	Invalid,
 	Type,
 	Count,
+	Value,
 }
 
 @(private="package")
@@ -17,6 +18,7 @@ Retained_Polymorphic_Syntax_Binding :: struct {
 	kind: Retained_Polymorphic_Syntax_Kind,
 	type: Type_ID,
 	count: u64,
+	value: Retained_Operand,
 }
 
 @(private="package", require_results)
@@ -50,6 +52,7 @@ retained_generic_syntax_binding :: proc(input: Retained_Check_Input, bindings: [
 		if previous.name != binding.name {continue}
 		if previous.kind != binding.kind {return false, .Uncovered_Construct}
 		if binding.kind == .Count {return previous.count == binding.count, .None}
+		if binding.kind == .Value {return false, .Uncovered_Construct}
 		data := (^Retained_Checker_Data)(input.checker)
 		return types_equal(data.artifact, previous.type, binding.type)
 	}
@@ -77,7 +80,7 @@ retained_generic_syntax_count :: proc(input: Retained_Check_Input, id: syntax.No
 	if node.kind == .Polymorphic_Type {
 		name, span, name_error := retained_generic_syntax_name(input, inner)
 		if name_error != .None {return false, name_error}
-		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Count, 0, actual})
+		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Count, 0, actual, {}})
 	}
 	if node.kind == .Identifier_Expression {
 		name, name_error := retained_generic_syntax_identifier(input, inner)
@@ -177,7 +180,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 			matched, match_error := retained_generic_syntax_match(input, specialization, base, bindings, count, report, depth + 1)
 			if match_error != .None || !matched {return matched, match_error}
 		}
-		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Type, actual, 0})
+		return retained_generic_syntax_binding(input, bindings, count, {name, span, .Type, actual, 0, {}})
 	case .Identifier_Expression:
 		name, name_error := retained_generic_syntax_identifier(input, id)
 		if name_error != .None {return false, name_error}

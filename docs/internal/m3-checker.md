@@ -2040,6 +2040,14 @@ passed.
 
 ## Generics
 
+ Direct calls can bind an integer `$N` value parameter from a proven constant,
+ including `$N: $T` where the argument also determines `T`. Equal typed exact
+ values reuse an instance and different values do not. Nonconstant arguments,
+ mismatches and value-dependent `where` conditions remain uncovered. Reference
+ checking passes the identity and nonconstant cases (2/2,
+ `artifacts\corpus\20261104T132956Z-96f30f90`); the distinct production
+ comparison remains 0/2 (`artifacts\corpus\20261104T133209Z-174e65b5`).
+
  A positional call may omit a single-name default parameter after other
  arguments establish its type; signature preparation checks the default
  against that substituted type. Invalid substitutions and defaults needed

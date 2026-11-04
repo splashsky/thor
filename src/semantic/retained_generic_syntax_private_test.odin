@@ -461,7 +461,7 @@ retained_generic_private_where_evaluates_bindings :: proc(t: ^testing.T) {
 	defer retained_generic_syntax_test_close(&fixture)
 	integer, _ := retained_typed_basic(fixture.artifact, .I32)
 	bindings := [?]Retained_Polymorphic_Syntax_Binding{
-		{"N", {1, 1, 2}, .Count, 0, 2}, {"T", {1, 4, 5}, .Type, integer, 0},
+		{"N", {1, 1, 2}, .Count, 0, 2, {}}, {"T", {1, 4, 5}, .Type, integer, 0, {}},
 	}
 	messages: [2]diagnostic.Message
 	notes: [8]string

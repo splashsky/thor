@@ -66341,6 +66341,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3generics_value_call_identity",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_value_call_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_value_call_nonconstant",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_call_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "constant"
+    },
+    {
       "id": "m3_type_cycle_self_union",
       "category": "type_rejection",
       "path": "cases/m3_type_cycle_self_union",
