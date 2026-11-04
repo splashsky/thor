@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_byte_swap_integer_like",
+      "category": "call_checking",
+      "path": "cases/m3builtin_byte_swap_integer_like",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_byte_swap_small_enum",
+      "category": "call_checking",
+      "path": "cases/m3builtin_byte_swap_small_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "must be at least 2 bytes"
+    },
+    {
       "id": "m3builtin_bit_count_integer_like",
       "category": "call_checking",
       "path": "cases/m3builtin_bit_count_integer_like",

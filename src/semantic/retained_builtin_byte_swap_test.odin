@@ -6,6 +6,46 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3builtin_byte_swap_integer_like and m3builtin_byte_swap_small_enum.
+@(test)
+retained_builtin_byte_swap_preserves_enum_and_bit_set :: proc(t: ^testing.T) {
+	for is_enum in ([2]bool{true, false}) {
+		for basic in ([2]target.Basic_Kind{.U8, .U16}) {
+			for constant in ([2]bool{false, true}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
+				data := (^Retained_Checker_Data)(f.checker)
+				base, _ := retained_typed_basic(f.artifact, basic)
+				type: Type_ID
+				if is_enum {
+					members, _ := artifact_scope(f.artifact, 0, .Block)
+					type, _ = retained_enum_type(f.artifact, members, base, retained_builtin_test_input(&f).description)
+					_, _ = retained_enum_add(f.artifact, type, 0, "One", exact_test_int("1"), false, {}, retained_builtin_test_input(&f).description, context.allocator)
+					_ = retained_enum_finish(f.artifact, type)
+				} else {
+					type, _ = retained_range_bit_set(f.artifact, base, base, 0, 6, retained_builtin_test_input(&f).description)
+				}
+				operand := Retained_Operand{mode = .Variable, type = type}
+				if constant {
+					operand.mode = .Constant
+					operand.exact, _ = retained_store_exact(data, 0, exact_test_int("1"))
+				}
+				_, _ = retained_universe_add(data, "x", .Variable, operand)
+				entries: [1]Builtin_Uncovered
+				report := Uncovered_Report{builtins = entries[:]}
+				result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), &report)
+				if basic == .U8 {
+					testing.expect_value(t, error, Error.Uncovered_Construct)
+				} else if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Value)
+					testing.expect_value(t, result.type, type)
+				}
+				retained_builtin_test_destroy(&f)
+			}
+		}
+	}
+}
+
 // Reference: m3builtin_byte_swap and m3builtin_byte_swap_small.
 @(test)
 retained_builtin_byte_swap_checks_scalar_extent :: proc(t: ^testing.T) {

@@ -2509,6 +2509,9 @@ Represented enum and bit-set runtime operands preserve their original type;
 operands and SIMD floating elements report the reference's integer-like type
 diagnostic at the operand and preserve its value-type recovery; other operand
 diagnostics remain uncovered.
+`byte_swap` preserves represented enum and bit-set operands with a target extent
+of at least two bytes as runtime values, including constant operands. Smaller
+enum and bit-set diagnostics fail closed.
 These append-only builtin IDs require declaration binding by the intrinsics
 universe owner before selector calls reach the checker.
 The retained `simd_add` intrinsic checks its first operand before checking both
