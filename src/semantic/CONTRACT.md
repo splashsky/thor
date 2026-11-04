@@ -2522,6 +2522,9 @@ description is known, and otherwise fail closed.
 nonconstant or non-string operand receives the reference constant-string
 diagnostic. Constant-string panics remain uncovered because the selected
 ignore-panic policy and procedure context are not established by this seam.
+`#partial` composites delegate ordinary array, slice and struct values to the
+same expression checks, preserving their type, mode and dependencies and using
+the directive's provenance. Enumerated arrays and other results fail closed.
 For the file directives, a correct-arity call checks the path operand before
 filesystem access; `#load_hash` then checks its hash-name operand. A checked
 nonconstant value or non-string constant is diagnosed at the argument when the

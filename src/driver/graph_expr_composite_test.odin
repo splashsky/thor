@@ -5,6 +5,61 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
+// Reference: m3directive_partial_composite and m3directive_partial_composite_wrapped.
+@(test)
+retained_partial_composites_preserve_ordinary_value_semantics :: proc(t: ^testing.T) {
+	text := "package p\nf :: proc(x: int) {\n" +
+		" _ = #partial [2]int{x, 2}\n" +
+		" _ = #partial ([2]int{(x), (2)})\n" +
+		" _ = #partial []int{x, 2}\n" +
+		" _ = #partial (struct {a, b: int}{a = (x)})\n" +
+		" _ = #partial [2]int{1, 2}\n}\n"
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
+	                     inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	scope, _ := semantic.artifact_scope(artifact, pkg, .Block)
+	description := default_check_description()
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+	integer_symbol, _ := semantic.lookup_name(artifact, scope, "int")
+	integer, _ := semantic.symbol_type(artifact, integer_symbol)
+	x, _ := semantic.artifact_symbol(artifact, "x", scope, .Variable, integer, false, {})
+	if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, x, .Value), semantic.Error.None) {return}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
+		description = description, scratch = context.allocator,
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+	}
+	found := 0
+	for node, i in nodes {
+		if node.kind != .Partial_Expression {continue}
+		input.node = syntax.Node_ID(i + 1)
+		report: semantic.Uncovered_Report
+		value, error := semantic.check_retained_expression(input, &report)
+		if found == 4 {
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		} else if testing.expect_value(t, error, semantic.Error.None) {
+			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
+			testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})
+			testing.expect_value(t, report.node_total, u64(0))
+		}
+		found += 1
+	}
+	testing.expect_value(t, found, 5)
+}
+
 // Reference: array_constant_runtime_literal and m3expr_array_runtime.
 @(test)
 retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {

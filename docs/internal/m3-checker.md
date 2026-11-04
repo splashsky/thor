@@ -981,6 +981,11 @@ retained-checker successes and must not be hidden as baselines.
 
 ## Builtin checkpoint
 
+Ordinary array, slice and struct `#partial` composites now preserve the
+underlying runtime-value checks; enumerated arrays remain uncovered. The
+bare and wrapped reference cases passed 2/2; the distinct old-driver candidate
+passed 0/2 (`artifacts\corpus\20261104T101016Z-6893404e`).
+
 The integration-m retained-program probe over 88 `unroll_loops` and
 `unroll_error` cases reports 60 `Foreign_Block_Declaration` and 28 graph
 diagnostic blockers, with zero tool failures
