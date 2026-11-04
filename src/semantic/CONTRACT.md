@@ -2089,6 +2089,8 @@ and generated field identities; slice and dynamic forms are nilable and fixed fo
 Nested SOA records retain every generated metadata field, including duplicate
 names, in physical field order. Name validation ignores collisions between
 generated metadata fields only; direct name lookup selects the first field.
+`soa_unzip` identifies the outer slice length by its final metadata position;
+projected metadata from nested elements remains part of its result tuple.
 The resolver accepts the corresponding fixed, slice and dynamic syntax, including
 repeated `#soa`. Dynamic syntax requires an already resolved `Allocator` in the
 explicitly selected runtime scope; otherwise it is uncovered.

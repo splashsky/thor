@@ -66492,6 +66492,14 @@
       "flags": ["-thread-count:1", "-target:windows_amd64"]
     },
     {
+      "id": "m3_nested_soa_unzip",
+      "category": "type_acceptance",
+      "path": "cases/m3_nested_soa_unzip",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-target:windows_amd64"]
+    },
+    {
       "id": "m3_generic_bool_parameters",
       "category": "type_acceptance",
       "path": "cases/m3_generic_bool_parameters",

@@ -181,11 +181,18 @@ retained_builtin_soa_unzip :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	if artifact_error != .None {return {}, artifact_error}
 	elements := make([dynamic]Tuple_Element, 0, 0, input.scratch)
 	defer delete(elements)
+	last := Symbol_ID(0)
+	for symbol, i in artifact.symbols {
+		if symbol.scope == info.members {last = Symbol_ID(i + 1)}
+	}
 	found_length := false
-	for symbol in artifact.symbols {
+	for symbol, i in artifact.symbols {
 		if symbol.scope != info.members {continue}
 		if symbol.kind != .Variable || found_length {return {}, retained_uncovered_builtin(input, id, report)}
-		if member_name(artifact, symbol) == "__$len" {
+		if Symbol_ID(i + 1) == last {
+			if member_name(artifact, symbol) != "__$len" || !symbol.soa_metadata {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
 			found_length = true
 			continue
 		}
