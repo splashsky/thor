@@ -38,6 +38,9 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 	if count > 1 && best.symbol == 0 && first == 0 {
 		return retained_generic_group_no_arguments(input, callee, callee_id, report)
 	}
+	if count == 2 && tied {
+		return retained_generic_group_ambiguous(input, callee, callee_id, first, report)
+	}
 	if count == 0 || best.symbol == 0 || tied {return {}, .Uncovered_Construct}
 	return best, .None
 }

@@ -5,12 +5,30 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3generics_group_no_arguments and its wrapped form.
+// Reference: m3generics_group_no_arguments and m3generics_group_ambiguous_int.
 @(test)
-retained_generic_group_reports_no_arguments :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, message: string}{
-		{"package p\na :: proc(x: int) {}\nlonger :: proc(y: i32, z: bool) {}\ng :: proc{a, longer}\nu :: proc(){g()}\n", "No procedures or ambiguous call for procedure group 'g' that match with the given arguments"},
-		{"package p\na :: (proc(x: int) {})\nlonger :: (proc(y: i32, z: bool) {})\ng :: (proc{a, longer})\nu :: proc(){(g)()}\n", "No procedures or ambiguous call for procedure group '(g)' that match with the given arguments"},
+retained_generic_group_reports_failure_candidates :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, message: string, notes: [4]string}{
+		{
+			"package p\na :: proc(x: int) {}\nlonger :: proc(y: i32, z: bool) {}\ng :: proc{a, longer}\nu :: proc(){g()}\n",
+			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)"},
+		},
+		{
+			"package p\na :: (proc(x: int) {})\nlonger :: (proc(y: i32, z: bool) {})\ng :: (proc{a, longer})\nu :: proc(){(g)()}\n",
+			"No procedures or ambiguous call for procedure group '(g)' that match with the given arguments",
+			{"\tNo given arguments", "Did you mean one of the following overloads?", "\tp.a      :: proc(x: int)          at input.odin(2:1)", "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)"},
+		},
+		{
+			"package p\na :: proc(x: i32) {}\nb :: proc(x: u32) {}\ng :: proc{a, b}\nu :: proc(){g(1)}\n",
+			"Ambiguous procedure group call 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)"},
+		},
+		{
+			"package p\na :: (proc(x: i32) {})\nb :: (proc(x: u32) {})\ng :: (proc{a, b})\nu :: proc(){(g)((1))}\n",
+			"Ambiguous procedure group call '(g)' that match with the given arguments",
+			{"\tGiven argument types:", "\t • untyped integer", "\ta :: proc(x: i32) at input.odin(2:1)", "\tb :: proc(x: u32) at input.odin(3:1)"},
+		},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
@@ -37,7 +55,7 @@ retained_generic_group_reports_no_arguments :: proc(t: ^testing.T) {
 			input := semantic.Retained_Check_Input{
 				checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
 				description = default_check_description(), scratch = context.allocator,
-				declaration_files = files[:], source_location_files = paths[:], diagnostics = &sink,
+				declaration_files = files[:], source_location_files = paths[:], diagnostics = &sink, number_reader = number_reader,
 			}
 			report: semantic.Uncovered_Report
 			for declaration in declarations {
@@ -60,10 +78,7 @@ retained_generic_group_reports_no_arguments :: proc(t: ^testing.T) {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
 				if testing.expect_value(t, len(messages[0].notes), 4) {
-					testing.expect_value(t, messages[0].notes[0], "\tNo given arguments")
-					testing.expect_value(t, messages[0].notes[1], "Did you mean one of the following overloads?")
-					testing.expect_value(t, messages[0].notes[2], "\tp.a      :: proc(x: int)          at input.odin(2:1)")
-					testing.expect_value(t, messages[0].notes[3], "\tp.longer :: proc(y: i32, z: bool) at input.odin(3:1)")
+					for note, i in example.notes {testing.expect_value(t, messages[0].notes[i], note)}
 				}
 			}
 			input.source_location_files = nil
