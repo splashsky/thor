@@ -64584,6 +64584,15 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_nested_union_selector",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_nested_union_selector",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_map_address_optional",
       "category": "checker_expressions",
       "path": "cases/m3expr_map_address_optional",

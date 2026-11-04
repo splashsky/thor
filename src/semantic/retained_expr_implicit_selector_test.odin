@@ -110,7 +110,7 @@ retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
 
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
 // or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
-// m3expr_implicit_basic_types and m3expr_implicit_union.
+// m3expr_implicit_basic_types, m3expr_implicit_union, and m3expr_nested_union_selector.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
@@ -225,8 +225,10 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	   !testing.expect_value(t, retained_union_add(artifact, nested_members, nested, {}), Error.None) {return}
 	input.expected_type, error = retained_union_type(artifact, nested_members)
 	if !testing.expect_value(t, error, Error.None) {return}
-	_, error = check_retained_expression(input, &report)
-	testing.expect_value(t, error, Error.Uncovered_Construct)
+	value, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.type, enum_type)
+	testing.expect_value(t, value.symbol, symbol)
 	named_members, _ := artifact_scope(artifact, scope, .Block)
 	named_enum, named_enum_error := retained_enum_type(artifact, named_members, base, description)
 	if !testing.expect_value(t, named_enum_error, Error.None) {return}
@@ -245,6 +247,34 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	testing.expect_value(t, value.mode, Addressing_Mode.Constant)
 	testing.expect_value(t, value.type, named_value)
 	testing.expect_value(t, value.symbol, named_symbol)
+	ambiguous_union_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, ambiguous_union_members, enum_type, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, ambiguous_union_members, ambiguous, {}), Error.None) {return}
+	ambiguous_union, union_error := retained_union_type(artifact, ambiguous_union_members)
+	if !testing.expect_value(t, union_error, Error.None) {return}
+	for nested_variant in ([2]Type_ID{nested, ambiguous_union}) {
+		outer_members, _ := artifact_scope(artifact, scope, .Block)
+		if !testing.expect_value(t, retained_union_add(artifact, outer_members, nested_variant, {}), Error.None) ||
+		   !testing.expect_value(t, retained_union_add(artifact, outer_members, named_value, {}), Error.None) {return}
+		input.expected_type, error = retained_union_type(artifact, outer_members)
+		if !testing.expect_value(t, error, Error.None) {return}
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.type, named_value)
+		testing.expect_value(t, value.symbol, named_symbol)
+	}
+	unique_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, unique_members, enum_type, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, unique_members, other, {}), Error.None) {return}
+	unique_union, unique_error := retained_union_type(artifact, unique_members)
+	if !testing.expect_value(t, unique_error, Error.None) {return}
+	outer_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, outer_members, unique_union, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, outer_members, named_value, {}), Error.None) {return}
+	input.expected_type, error = retained_union_type(artifact, outer_members)
+	if !testing.expect_value(t, error, Error.None) {return}
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 	unbound_named, unbound_error := artifact_distinct(artifact, enum_type)
 	if !testing.expect_value(t, unbound_error, Error.None) {return}
 	input.expected_type = unbound_named

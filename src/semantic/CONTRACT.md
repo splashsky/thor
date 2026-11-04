@@ -2582,11 +2582,12 @@ type hints.
 The package-private `retained_selector_underlying` borrows its artifact and
 returns an artifact-owned underlying type handle without allocating; unresolved
 named types report uncovered, while invalid handles propagate.
-A retained union
-hint selects a member when exactly one complete retained enum variant declares
-it, returning that enum's operand and recording its reference dependency.
-Nested unions, incomplete variants, ambiguous or missing members and legacy
-union policies fail closed. Other implicit-selector type rules remain uncovered. Comparisons
+A retained union hint recursively selects a member when exactly one variant
+resolves it, returning the selected complete enum's operand and recording its
+reference dependency. An ambiguous nested union contributes no match to its
+parent; incomplete variants, excessive depth, an ambiguous or missing outer
+member and legacy union policies fail closed. Other implicit-selector type rules
+remain uncovered. Comparisons
 accept operands of the same complete retained enum type, folding constants
 through exact comparison and yielding an untyped boolean. If exactly one
 comparison operand is a direct or parenthesized implicit selector, its hint
