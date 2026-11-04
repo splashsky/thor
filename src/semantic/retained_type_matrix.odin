@@ -4,6 +4,27 @@ import "../target"
 import "../syntax"
 
 @(private="package", require_results)
+retained_matrix_scalar :: proc "contextless" (kind: target.Basic_Kind) -> bool {
+	return kind >= .I8 && kind <= .Uintptr ||
+	       kind >= .F16 && kind <= .Complex128 ||
+	       kind >= .I16le && kind <= .U128be ||
+	       kind >= .F16le && kind <= .F64be
+}
+
+@(private="package", require_results)
+retained_matrix_element_proven :: proc "contextless" (data: ^Artifact_Data, element: Type_ID) -> bool {
+	current := element
+	for _ in 0..=len(data.types) {
+		canonical, valid := canonical_id(data, current)
+		if !valid {return false}
+		info := data.types[int(canonical) - 1]
+		if info.kind != .Distinct {return retained_matrix_scalar(retained_legacy_basic(info))}
+		current = info.elem_a
+	}
+	return false
+}
+
+@(private="package", require_results)
 retained_matrix_type :: proc(artifact: Artifact, element: Type_ID, rows, columns: u64, row_major: bool) -> (Type_ID, Error) {
 	if rows == 0 || columns == 0 || rows > 64 || columns > 64 || rows * columns > 64 {
 		return 0, .Invalid_Value
@@ -14,10 +35,7 @@ retained_matrix_type :: proc(artifact: Artifact, element: Type_ID, rows, columns
 	info, info_error := type_info(artifact, underlying)
 	if info_error != .None {return 0, info_error}
 	kind := retained_legacy_basic(info)
-	if !(kind >= target.Basic_Kind.I8 && kind <= .Uintptr ||
-	     kind >= .F16 && kind <= .Complex128 ||
-	     kind >= .I16le && kind <= .U128be ||
-	     kind >= .F16le && kind <= .F64be) {
+	if !retained_matrix_scalar(kind) {
 		return 0, .Invalid_Kind
 	}
 	data, data_error := artifact_writable(artifact)

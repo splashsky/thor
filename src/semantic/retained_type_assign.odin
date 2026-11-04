@@ -14,6 +14,11 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		path[depth] = canonical
 		current := canonical
 		for {
+			if info.kind == .Matrix &&
+			   (info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
+			    info.rows * info.cols > 64 || !retained_matrix_element_proven(data, info.elem_a)) {
+				return false
+			}
 			element := info.elem_a
 			side := Type_ID(0)
 			if info.kind == .Enumerated_Array {

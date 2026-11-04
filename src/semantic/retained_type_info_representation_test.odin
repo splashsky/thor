@@ -97,3 +97,26 @@ retained_type_info_rejects_unproven_types_and_targets :: proc(t: ^testing.T) {
 	_, error = retained_type_info_representation(artifact, integer, description)
 	testing.expect_value(t, error, Error.Invalid_Kind)
 }
+
+@(test)
+retained_type_info_rejects_invalid_legacy_matrices :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	boolean, _ := retained_typed_basic(artifact, .Bool)
+	named, _ := artifact_distinct(artifact, integer)
+	valid, _ := artifact_matrix(artifact, named, 8, 8)
+	_, valid_error := retained_type_info_representation(artifact, valid, target.windows_amd64())
+	testing.expect_value(t, valid_error, Error.None)
+	zero, _ := artifact_matrix(artifact, integer, 0, 2)
+	too_large, _ := artifact_matrix(artifact, integer, 9, 8)
+	bad_element, _ := artifact_matrix(artifact, boolean, 2, 2)
+	nested, _ := artifact_pointer(artifact, bad_element)
+	for type in ([?]Type_ID{zero, too_large, bad_element, nested}) {
+		_, error := retained_type_info_representation(artifact, type, target.windows_amd64())
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		_, equal_error := retained_type_unique_tuples_equal(artifact, type, type)
+		testing.expect_value(t, equal_error, Error.Uncovered_Construct)
+	}
+}

@@ -1318,7 +1318,9 @@ clamped to the supplied target's maximum SIMD alignment. The constructor
 borrows its artifact and element handle, allocates from the artifact allocator,
 and appends no type on failure. Extent queries borrow the target description;
 no layout is inferred from the host. Calls are deterministic and cancellation
-is between calls. Legacy publication rejects retained matrices.
+is between calls. Retained type completeness requires these element and
+dimension constraints even for matrices built by legacy constructors, including
+when nested in another type. Legacy publication rejects retained matrices.
 
 `Type_Kind.SIMD` represents a retained vector distinct from an array.
 `retained_simd_type` constructs one from a typed boolean, integer other than
