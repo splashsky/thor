@@ -178,6 +178,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Polymorphic_Record_Parameter_Value,
 	Intrinsic_Atomic_Compare_Exchange_Strong_Explicit,
 	Intrinsic_Atomic_Load_Explicit,
+	Intrinsic_Atomic_Store_Explicit,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -192,6 +193,7 @@ Retained_Intrinsic_Effect :: enum u8 {
 	Unreachable,
 	Read_Cycle_Counter,
 	Memory_Zero_Volatile,
+	Atomic_Store,
 }
 
 Retained_Operand :: struct {

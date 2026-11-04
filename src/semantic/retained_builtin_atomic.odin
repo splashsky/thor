@@ -12,6 +12,7 @@ retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
 	case .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit: return "atomic_compare_exchange_weak_explicit"
 	case .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit: return "atomic_compare_exchange_strong_explicit"
 	case .Intrinsic_Atomic_Load_Explicit: return "atomic_load_explicit"
+	case .Intrinsic_Atomic_Store_Explicit: return "atomic_store_explicit"
 	}
 	return ""
 }
@@ -48,6 +49,30 @@ retained_builtin_atomic_load_explicit :: proc(input: Retained_Check_Input, id: B
 		if error := retained_builtin_atomic_illegal_order(input, id, report, order_id, order); error != .None {return {}, error}
 	}
 	return pointer, .None
+}
+
+@(private="package")
+retained_builtin_atomic_store_explicit :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	pointer, pointer_error := retained_builtin_atomic_pointee(input, id, report, node, first, "atomic_store_explicit")
+	if pointer_error != .None || pointer.mode == .Invalid {return pointer, pointer_error}
+	second, second_error := syntax.next_sibling(input.tree, first)
+	if second_error != .None || second == 0 {return {}, .Invalid_Value}
+	order_id, next_error := syntax.next_sibling(input.tree, second)
+	if next_error != .None || order_id == 0 {return {}, .Invalid_Value}
+	nested := input
+	nested.node, nested.expected_type = second, pointer.type
+	value, value_error := check_retained_expression(nested, report)
+	if value_error != .None {return {}, value_error}
+	assigned, assignment_error := retained_check_assignment(nested, value, pointer.type, "atomic_store_explicit", false, report)
+	if assignment_error != .None {return {}, assignment_error}
+	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	order, order_error := retained_builtin_atomic_order(input, id, report, order_id, "")
+	if order_error != .None {return {}, order_error}
+	if order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if order == 1 || order == 2 || order == 4 {
+		if error := retained_builtin_atomic_illegal_order(input, id, report, order_id, order); error != .None {return {}, error}
+	}
+	return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
 }
 
 @(private="package")

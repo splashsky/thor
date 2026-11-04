@@ -2676,6 +2676,9 @@ index; invalid indices and unrepresented diagnostics fail closed.
 memory-order checks, ordering-pair rules and direct read-modify-write effect.
 `atomic_load_explicit` checks the same nominal constant order and rejects
 release and acquire-release while retaining the reference recovery value.
+`atomic_store_explicit` checks the assigned value and nominal constant order,
+rejects consume, acquire and acquire-release, and reports a direct atomic-store
+effect only on a clean call.
 Fixed-point multiply/divide and saturating variants accept matching represented
 typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that
