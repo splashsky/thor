@@ -1,0 +1,113 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(private="package")
+retained_asm_argument_test :: proc(t: ^testing.T, text: string, tokens: []syntax.Token, nodes: []syntax.Node, expression: syntax.Node_ID, message: string, mode: Addressing_Mode) {
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tree, tree_error := syntax.create_tree(snapshot, tokens, nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, scope_error := artifact_scope(artifact, 0, .Universe)
+	if !testing.expect_value(t, scope_error, Error.None) {return}
+	messages: [2]diagnostic.Message
+	text_buffer: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text_buffer[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = expression, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, diagnostics = &sink,
+	}
+	report: Uncovered_Report
+	value, error := check_retained_expression(input, &report)
+	if testing.expect_value(t, error, Error.None) {
+		testing.expect_value(t, value.mode, mode)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, message)
+			testing.expect_value(t, messages[0].primary, nodes[int(expression) - 1].span)
+		}
+	}
+	input.diagnostics = nil
+	_, without_sink := check_retained_expression(input, &report)
+	testing.expect_value(t, without_sink, Error.Uncovered_Construct)
+
+	nodes[3].kind = .Expression_List
+	other_tree, other_error := syntax.create_tree(snapshot, tokens, nodes, context.allocator)
+	if !testing.expect_value(t, other_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&other_tree)
+	input.tree, input.diagnostics = other_tree, &sink
+	_, other_context := check_retained_expression(input, &report)
+	testing.expect_value(t, other_context, Error.Uncovered_Construct)
+	testing.expect_value(t, sink.message_count, 1)
+}
+
+// Reference: m3compose_asm_argument, asm_group_illegal_reject and asm_nested_call_reject.
+@(test)
+retained_asm_positional_arguments_report_illegal_use :: proc(t: ^testing.T) {
+	group_tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+		{kind = .Kw_Asm, span = {1, 2, 5}}, {kind = .Open_Brace, span = {1, 5, 6}},
+		{kind = .Identifier, span = {1, 6, 7}}, {kind = .Close_Brace, span = {1, 7, 8}},
+		{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .EOF, span = {1, 9, 9}},
+	}
+	group_nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 9}, tokens = {0, 8}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 7}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 9}, tokens = {1, 7}},
+		{kind = .Asm_Group, parent = 4, span = {1, 2, 8}, tokens = {2, 6}},
+		{kind = .Operator, parent = 5, span = {1, 2, 5}, tokens = {2, 3}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 6, 7}, tokens = {4, 5}},
+	}
+	retained_asm_argument_test(t, "f(asm{x})", group_tokens[:], group_nodes[:], 5, "Illegal use of a asm group", .Invalid)
+
+	wrapped_tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+		{kind = .Open_Paren, span = {1, 2, 3}}, {kind = .Kw_Asm, span = {1, 3, 6}},
+		{kind = .Open_Brace, span = {1, 6, 7}}, {kind = .Identifier, span = {1, 7, 8}},
+		{kind = .Close_Brace, span = {1, 8, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+		{kind = .Close_Paren, span = {1, 10, 11}}, {kind = .EOF, span = {1, 11, 11}},
+	}
+	wrapped_nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 11}, tokens = {0, 10}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 11}, tokens = {0, 9}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 11}, tokens = {1, 9}},
+		{kind = .Parenthesized_Expression, parent = 4, span = {1, 2, 10}, tokens = {2, 8}},
+		{kind = .Asm_Group, parent = 5, span = {1, 3, 9}, tokens = {3, 7}},
+		{kind = .Operator, parent = 6, span = {1, 3, 6}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 6, span = {1, 7, 8}, tokens = {5, 6}},
+	}
+	retained_asm_argument_test(t, "f((asm{x}))", wrapped_tokens[:], wrapped_nodes[:], 6, "Illegal use of a asm group", .Invalid)
+
+	template_tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+		{kind = .Kw_Asm, span = {1, 2, 5}}, {kind = .Open_Paren, span = {1, 5, 6}},
+		{kind = .Close_Paren, span = {1, 6, 7}}, {kind = .Open_Brace, span = {1, 7, 8}},
+		{kind = .Close_Brace, span = {1, 8, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+		{kind = .EOF, span = {1, 10, 10}},
+	}
+	template_nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 10}, tokens = {0, 9}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 8}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 10}, tokens = {1, 8}},
+		{kind = .Asm_Template, parent = 4, span = {1, 2, 9}, tokens = {2, 7}},
+		{kind = .Operator, parent = 5, span = {1, 2, 5}, tokens = {2, 3}},
+		{kind = .Parameter_List, parent = 5, span = {1, 5, 7}, tokens = {3, 5}},
+		{kind = .Asm_Body_Region, parent = 5, span = {1, 7, 9}, tokens = {5, 7}},
+	}
+	retained_asm_argument_test(t, "f(asm(){})", template_tokens[:], template_nodes[:], 5,
+		"'asm' templates must either be defined as a declaration or within a procedure call directly", .No_Value)
+}

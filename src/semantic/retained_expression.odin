@@ -30,6 +30,7 @@ retained_expression_handler :: proc "contextless" (kind: syntax.Kind) -> Retaine
 	case .Composite_Expression: return retained_expr_composite
 	case .Procedure_Expression: return retained_expr_procedure
 	case .Procedure_Group: return retained_expr_procedure_group
+	case .Asm_Template, .Asm_Group: return retained_expr_asm_argument
 	case .Basic_Directive: return retained_expr_basic_directive
 	case .Checking_Expression: return retained_expr_checking
 	case .Partial_Expression: return retained_expr_partial

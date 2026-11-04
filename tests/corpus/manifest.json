@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3compose_asm_group_declaration",
+      "category": "asm_boundary",
+      "path": "cases/m3compose_asm_group_declaration",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_asm_argument",
+      "category": "asm_boundary_error",
+      "path": "cases/m3compose_asm_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal use of a asm group"
+    },
+    {
       "id": "m3compose_error_position_unix_json",
       "category": "checker_ordering",
       "path": "cases/m3compose_parse_suppresses_held",

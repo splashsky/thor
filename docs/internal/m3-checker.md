@@ -2473,3 +2473,15 @@ retest (`build\m3compose-style-coverage2`) the JSON case and the existing
 thread-warning case match, the text case is explicitly uncovered, and both
 universe-selection cases reach the foreign-block stop. There are no tool
 failures.
+
+Assembly expression checking now recognizes an assembly group or template
+directly used as a positional call argument, including parentheses. The
+reference reports illegal use before inspecting the group's members or
+template instructions; their source spans and the template's no-value mode
+are retained. Other placements, assembly signatures, instructions and group
+declarations remain uncovered. In particular, the graph unit adapter still
+stops on opaque assembly, so these expression-level results are not yet
+whole-program coverage. The normalized argument and legal declaration cases,
+plus three existing assembly cases, pass reference checking (5/5,
+`artifacts\corpus\20261104T112727Z-97b1dd46`). The distinct production
+comparison remains 0/5 (`artifacts\corpus\20261104T112725Z-b7d2939e`).

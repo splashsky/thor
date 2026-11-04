@@ -2099,6 +2099,14 @@ the checker does not infer it from the host or target layout.
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
 builtin entity; the ID's meaning is stable across checker sessions, and spelling
 alone does not establish such an ID.
+When an assembly group or template is an ordinary positional call argument
+(including parenthesized arguments), expression checking records the
+reference's illegal-use diagnostic at the assembly node and returns,
+respectively, an invalid or no-value operand. It does not inspect the group's
+members or the template's signature and instructions in this context. Assembly
+declarations, direct callees, named arguments and other placements remain
+uncovered. The enclosing call and all other independent checking obligations
+remain the caller's responsibility.
 The package-private `retained_check_builtin_after_callee` has the same input,
 ownership and failure contract, but requires `retained_check_builtin_callee`
 to have succeeded for this call and resolved operand, including recording any
