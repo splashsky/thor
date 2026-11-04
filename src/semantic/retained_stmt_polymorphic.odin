@@ -53,10 +53,7 @@ retained_polymorphic_count_position :: proc(tree: syntax.Tree, id: syntax.Node_I
 @(private="package", require_results)
 retained_expr_polymorphic :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if len(input.polymorphic_bindings) == 0 {return retained_expr_uncovered(input, report)}
-	count_position, position_error := retained_polymorphic_count_position(input.tree, input.node)
-	if position_error != .None {return {}, position_error}
-	if !count_position {return retained_expr_type(input, report)}
-	name, span, name_error := retained_polymorphic_name(input, input.node)
+	name, span, name_error := retained_generic_syntax_name(input, input.node, true)
 	if name_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 	if name_error != .None {return {}, name_error}
 	symbol, lookup_error := retained_lookup_checked(input, name, report)
@@ -68,7 +65,14 @@ retained_expr_polymorphic :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if operand_error != .None {return {}, operand_error}
 	declared, declared_error := symbol_span(data.artifact, symbol)
 	if declared_error != .None {return {}, declared_error}
-	if declared != span || operand.mode != .Constant {return retained_expr_uncovered(input, report)}
+	if declared != span {return retained_expr_uncovered(input, report)}
+	if operand.mode == .Type {return retained_expr_type(input, report)}
+	if operand.mode != .Constant {return retained_expr_uncovered(input, report)}
+	if _, _, plain_error := retained_polymorphic_name(input, input.node); plain_error == .Uncovered_Construct {
+		return retained_expr_uncovered(input, report)
+	} else if plain_error != .None {
+		return {}, plain_error
+	}
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return {}, .Invalid_Value}
 	operand.provenance = {input.node, node.span}
@@ -153,9 +157,8 @@ retained_body_polymorphic_scope :: proc(input: Retained_Check_Input, report: ^Un
 				if basic_error == .None && basic.untyped != .Invalid {return 0, retained_uncovered_node(input, report)}
 				if basic_error != .None && basic_error != .Invalid_Kind {return 0, basic_error}
 			}
-			expected := Addressing_Mode.Type
-			if node.kind == .Polymorphic_Name || count_position {expected = .Constant}
-			if input.polymorphic_bindings[match].value.mode != expected {
+			if (node.kind == .Polymorphic_Name || count_position) &&
+			   input.polymorphic_bindings[match].value.mode != .Constant {
 				return 0, retained_uncovered_node(input, report)
 			}
 			spans[match] = span

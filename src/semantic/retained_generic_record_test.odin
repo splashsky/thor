@@ -160,6 +160,35 @@ retained_generic_record_instantiates_type_parameters :: proc(t: ^testing.T) {
 					testing.expect_value(t, inferred[0].name, "E")
 					testing.expect_value(t, inferred[0].type, integer)
 				}
+				exact_three, _ := retained_store_exact(declaration_data, 0, exact_test_int("3"))
+				value_argument := Retained_Operand{mode = .Constant, type = integer, exact = exact_three}
+				value_instance, _, value_error := retained_generic_instance_reserve(checker, owner, []Retained_Operand{value_argument}, context.allocator)
+				testing.expect_value(t, value_error, Error.None)
+				testing.expect_value(t, retained_generic_instance_complete(artifact, value_instance, info.elem_a), Error.None)
+				value_wrapped, _ := artifact_distinct(artifact, value_instance)
+				inferred = {}
+				inferred_count = 0
+				matched, deduction_error = retained_deduce_polymorphic_syntax(input, 24, value_wrapped, inferred[:], &inferred_count, &report)
+				testing.expect_value(t, deduction_error, Error.None)
+				testing.expect(t, matched)
+				if testing.expect_value(t, inferred_count, 2) {
+					testing.expect_value(t, inferred[0].name, "E")
+					testing.expect_value(t, inferred[0].kind, Retained_Polymorphic_Syntax_Kind.Value)
+					testing.expect_value(t, inferred[0].value.type, integer)
+					equal_value, compare_error := exact_compare(.Equal, declaration_data.values[int(inferred[0].value.exact) - 1].value, exact_test_int("3"), context.allocator)
+					testing.expect_value(t, compare_error, Error.None)
+					testing.expect(t, equal_value)
+					testing.expect_value(t, inferred[1].type, value_wrapped)
+					value_scope, _ := artifact_scope(artifact, file, .Block)
+					testing.expect_value(t, retained_generic_bind(checker, value_scope, "E", inferred[0].value, {1, 48, 49}), Error.None)
+					body_input := input
+					bindings := [?]Retained_Polymorphic_Binding{{"E", inferred[0].value}}
+					body_input.scope, body_input.node, body_input.polymorphic_bindings = value_scope, 31, bindings[:]
+					body_value, body_error := check_retained_expression(body_input, &report)
+					testing.expect_value(t, body_error, Error.None)
+					testing.expect_value(t, body_value.mode, Addressing_Mode.Constant)
+					testing.expect_value(t, body_value.exact, inferred[0].value.exact)
+				}
 				for example, index in ([3]struct {actual, element: Type_ID}{
 					{wrapped, integer}, {wrapped, other_element}, {other_record, integer},
 				}) {

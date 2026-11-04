@@ -108,6 +108,52 @@ retained_generic_syntax_count :: proc(input: Retained_Check_Input, id: syntax.No
 }
 
 @(private="package", require_results)
+retained_generic_syntax_record_value :: proc(input: Retained_Check_Input, id: syntax.Node_ID, stored: Retained_Generic_Argument, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report) -> (bool, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	class, class_error := retained_value_class(data.artifact, stored.type)
+	if class_error != .None || class != .Integer {return false, .Uncovered_Construct}
+	exact, exact_error := retained_generic_exact(artifact, stored)
+	if exact_error != .None {return false, exact_error}
+	inner, node, shape_error := retained_builtin_unparen(input.tree, id)
+	if shape_error != .None {return false, shape_error}
+	if node.kind == .Polymorphic_Type {
+		name, span, name_error := retained_generic_syntax_name(input, inner)
+		if name_error != .None {return false, name_error}
+		exact_id, store_error := retained_store_exact(data, 0, exact)
+		if store_error != .None {return false, store_error}
+		return retained_generic_syntax_binding(input, bindings, count, {
+			name = name, span = span, kind = .Value, value = {mode = .Constant, type = stored.type, exact = exact_id},
+		})
+	}
+	if node.kind == .Identifier_Expression {
+		name, name_error := retained_generic_syntax_identifier(input, inner)
+		if name_error != .None {return false, name_error}
+		for binding in bindings[:count^] {
+			if binding.name != name {continue}
+			if binding.kind == .Count {
+				exact_id, store_error := retained_store_exact(data, 0, exact)
+				if store_error != .None {return false, store_error}
+				actual, known, count_error := retained_array_count(input, {mode = .Constant, type = stored.type, exact = exact_id})
+				if count_error != .None {return false, count_error}
+				if !known {return false, .Uncovered_Construct}
+				return binding.count == actual, .None
+			}
+			if binding.kind != .Value {return false, .Uncovered_Construct}
+			same, same_error := types_equal(data.artifact, binding.value.type, stored.type)
+			if same_error != .None || !same {return same, same_error}
+			if binding.value.exact == 0 || u64(binding.value.exact) > u64(len(data.values)) {return false, .Invalid_Value}
+			return exact_compare(.Equal, data.values[int(binding.value.exact) - 1].value, exact, input.scratch)
+		}
+	}
+	value, value_error := retained_generic_value_argument(input, inner, stored.type)
+	if value_error != .None {return false, value_error}
+	if value.exact == 0 || u64(value.exact) > u64(len(data.values)) {return false, .Invalid_Value}
+	return exact_compare(.Equal, data.values[int(value.exact) - 1].value, exact, input.scratch)
+}
+
+@(private="package", require_results)
 retained_generic_syntax_record :: proc(input: Retained_Check_Input, id: syntax.Node_ID, argument: Type_ID, bindings: []Retained_Polymorphic_Syntax_Binding, count: ^int, report: ^Uncovered_Report, depth: int) -> (bool, bool, Error) {
 	callee, callee_error := syntax.first_child(input.tree, id)
 	if callee_error != .None || callee == 0 {return false, false, .Invalid_Value}
@@ -156,8 +202,15 @@ retained_generic_syntax_record :: proc(input: Retained_Check_Input, id: syntax.N
 	for i in 0..<int(instance.count) {
 		if part == 0 {return false, true, .Uncovered_Construct}
 		stored := artifact.generic_arguments[int(instance.first) + i]
-		if stored.mode != .Type {return false, true, .Uncovered_Construct}
-		matched, match_error := retained_generic_syntax_match(input, part, stored.type, bindings, count, report, depth + 1)
+		matched: bool
+		match_error: Error
+		if stored.mode == .Type {
+			matched, match_error = retained_generic_syntax_match(input, part, stored.type, bindings, count, report, depth + 1)
+		} else if stored.mode == .Constant {
+			matched, match_error = retained_generic_syntax_record_value(input, part, stored, bindings, count, report)
+		} else {
+			return false, true, .Uncovered_Construct
+		}
 		if match_error != .None || !matched {return matched, true, match_error}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return false, true, .Invalid_Value}

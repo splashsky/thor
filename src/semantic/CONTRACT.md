@@ -2133,14 +2133,16 @@ specialization shapes remain uncovered; this check does not diagnose generic
 argument mismatches.
 Syntax deduction matches type-valued generic-record arguments against the
 same record declaration's completed nominal instance, following distinct
-wrappers. Type arguments are deduced recursively; unsupported constant
-arguments remain uncovered. Failed matching does not publish bindings.
+wrappers. Type arguments are deduced recursively; integer constant arguments
+retain their parameter type and exact value when deduced or compared. Other
+constant arguments remain uncovered. Failed matching does not publish bindings.
 For an instance, the caller must evaluate its `where` clause before entering
 the body; substituted signature preparation does not evaluate that clause again.
 The slice and names are borrowed immutably for the call and are never retained.
 The body entry validates names against the procedure parameter declarations,
 builds an independent lexical binding scope, and checks its substituted
-signature and body. Missing, duplicate, contradictory or otherwise
+signature and body. A polymorphic expression bound to a constant supplies that
+constant; type and value contexts validate its mode separately. Missing, duplicate, contradictory or otherwise
 unproven parameters fail closed; invalid handles and resource failures propagate.
 For an authenticated compile-time value parameter without a default or modifier,
 signature preparation uses the bound constant's type, and the body resolves its
