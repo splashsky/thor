@@ -1093,8 +1093,13 @@ established and remain unmodified.
 `type_is_ordered_numeric`,
 `atomic_exchange_explicit`, `atomic_compare_exchange_weak_explicit`, and
 `atomic_load` builtin entities in an empty package scope whose parent is the
-initialized universe. Their distinct, stable IDs are in `Builtin_Kind`. The
-checker owns the bindings and the artifact owns the symbols. Invalid scopes,
+initialized universe. Their distinct, stable IDs are in `Builtin_Kind`.
+It also binds the selected reference's other intrinsic procedure names with
+distinct stable IDs reserved for operations without a retained dispatcher;
+calling one fails closed as an uncovered construct. Known intrinsic type names
+whose layouts have not been established are bound without a type and resolve
+as uncovered, rather than as missing names. The checker owns the bindings and
+the artifact owns the symbols. Invalid scopes,
 a populated scope, and repeated initialization fail. A failure during
 installation may leave a recorded prefix; the caller must discard the checker
 and artifact rather than retry. They must
@@ -1108,7 +1113,7 @@ member layout below. When that fact and the target are known,
 initialization also creates the reference's integer-backed nominal
 `Atomic_Memory_Order` type and its `Relaxed`, `Consume`, `Acquire`, `Release`,
 `Acq_Rel` and `Seq_Cst` members, with respective values 0 through 5, in the
-intrinsics package. Unknown layout or target creates no such type; a known
+intrinsics package. Unknown layout or target leaves its type unresolved; a known
 layout without a target, or an invalid known target, is rejected before mutation.
 The caller sets `fast_math_known` only after establishing that the selected
 reference has the verified `Fast_Math_Flag` and `Fast_Math_Flags` profile:
@@ -1116,11 +1121,12 @@ a nominal `u8`-backed enum with members `Allow_Reassoc`, `No_NaNs`,
 `No_Infs`, `No_Signed_Zeros`, `Allow_Reciprocal`, `Allow_Contract`, and
 `Approx_Func` at values 0 through 6, and a distinct enum-element bit set
 with explicit `u32` backing. With this attestation initialization installs
-both package type entities; without it neither is installed. A known profile
+both package type entities; without it their types remain unresolved. A known profile
 without a target is rejected before mutation. Selector operand lookup validates
 each type entity's scope, kind, type and unique package spelling. The
-description is borrowed only for the call. These bindings do not attest
-completeness of the intrinsics package.
+description is borrowed only for the call. The name inventory matches the
+selected reference profile; this does not establish missing names for a
+different reference compiler or invocation.
 
 `retained_intrinsics_atomic_memory_order(checker) -> (Symbol_ID, Type_ID, Error)`
 returns that single initialized package entity and its nominal type, or

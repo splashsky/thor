@@ -30,6 +30,28 @@ retained_dispatched_builtins_have_scope_bindings :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_intrinsics_known_names.
+@(test)
+retained_intrinsics_unimplemented_names_fail_closed :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	if !retained_builtin_simd_test_make(t, &f, 0) {retained_builtin_test_destroy(&f); return}
+	defer retained_builtin_test_destroy(&f)
+	intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
+	if !testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics), Error.None) {return}
+	first: Builtin_ID
+	for name in ([2]string{"debug_trap", "atomic_add"}) {
+		symbol, exported, lookup_error := lookup_package_member(f.artifact, intrinsics, name)
+		if !testing.expect(t, lookup_error == .None && exported) {return}
+		operand, operand_error := retained_intrinsics_operand(f.checker, symbol)
+		if !testing.expect(t, operand_error == .None && operand.mode == .Builtin && operand.builtin != 0) {return}
+		if first == 0 {first = operand.builtin} else {testing.expect(t, first != operand.builtin)}
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		_, check_error := check_retained_builtin(retained_builtin_test_input(&f), operand.builtin, &report)
+		testing.expect_value(t, check_error, Error.Uncovered_Construct)
+	}
+}
+
 @(test)
 retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)

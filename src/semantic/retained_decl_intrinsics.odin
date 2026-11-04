@@ -105,6 +105,14 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		if symbol_error != .None {return symbol_error}
 		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(entry.kind), 0})
 	}
+	for name, index in RETAINED_INTRINSIC_NAMES {
+		if scope_member(artifact, scope, name, false) != 0 {continue}
+		if len(data.intrinsics) == max(int) {return .Too_Large}
+		if reserve(&data.intrinsics, len(data.intrinsics) + 1) != nil {return .Allocation_Failed}
+		symbol, symbol_error := artifact_symbol(data.artifact, name, scope, .Builtin, 0, false, {})
+		if symbol_error != .None {return symbol_error}
+		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(0x8000_0000 + u32(index)), 0})
+	}
 	if metadata.atomic_memory_order_known {
 		fields := RETAINED_ATOMIC_ORDER_FIELDS
 		type, symbol, error := retained_universe_named_enum(data, metadata.description, scope, "Atomic_Memory_Order", fields[:])
@@ -128,6 +136,14 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		if reserve(&data.intrinsics, len(data.intrinsics) + 2) != nil {return .Allocation_Failed}
 		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, 0, flag})
 		append(&data.intrinsics, Retained_Intrinsic_Binding{set_symbol, 0, named_set})
+	}
+	for name in ([?]string{
+		"Atomic_Memory_Order", "Fast_Math_Flag", "Fast_Math_Flags", "objc_object",
+		"objc_selector", "objc_class", "objc_ivar", "objc_instancetype", "c_va_list",
+	}) {
+		if scope_member(artifact, scope, name, false) != 0 {continue}
+		_, symbol_error := artifact_symbol(data.artifact, name, scope, .Constant, 0, false, {})
+		if symbol_error != .None {return symbol_error}
 	}
 	return .None
 }

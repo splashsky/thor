@@ -23,7 +23,10 @@ retained_intrinsics_fast_math_types :: proc(t: ^testing.T) {
 		}), Error.None) {return}
 		flag_symbol, exported, lookup_error := lookup_package_member(artifact, intrinsics, "Fast_Math_Flag")
 		if !known {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
+			if testing.expect(t, lookup_error == .None && exported) {
+				_, value_error := retained_intrinsics_operand(checker, flag_symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect(t, lookup_error == .None && exported) {return}
