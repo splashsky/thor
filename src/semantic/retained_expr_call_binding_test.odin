@@ -6,15 +6,25 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: m3expr_call_named_binding.
+// Reference: m3expr_call_named_binding and m3expr_variadic_named_binding.
 @(test)
 retained_wrapped_named_call_reports_duplicate :: proc(t: ^testing.T) {
+	for example in ([?]struct {variadic, unknown, missing: bool}{
+		{false, false, false}, {true, false, false}, {true, true, false},
+		{true, false, true}, {true, true, true},
+	}) {
+		retained_named_binding_example(t, example.variadic, example.unknown, example.missing)
+	}
+}
+
+@(private="package")
+retained_named_binding_example :: proc(t: ^testing.T, variadic, unknown, missing: bool) {
 	f: Retained_Builtin_Test
 	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 	defer retained_builtin_test_destroy(&f)
 	syntax.destroy_tree(&f.tree)
 	source.destroy_snapshot(&f.snapshot)
-	f.snapshot, _ = source.create_snapshot(1, "input", "(f)(a=x,a=(y))", context.allocator)
+	f.snapshot, _ = source.create_snapshot(1, "input", "(f)(a=x,z=(y))" if unknown else "(f)(a=x,a=(y))", context.allocator)
 	tokens := [?]syntax.Token{
 		{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
 		{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Open_Paren, span = {1, 3, 4}},
@@ -51,14 +61,19 @@ retained_wrapped_named_call_reports_duplicate :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
 	integer, _ := retained_typed_basic(f.artifact, .Int)
 	boolean, _ := retained_typed_basic(f.artifact, .Bool)
-	testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "a", integer, {}), Error.None)
+	argument_type := integer
+	if variadic {argument_type, _ = artifact_slice(f.artifact, integer)}
+	if missing {testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "n", integer, {}), Error.None)}
+	testing.expect_value(t, retained_proc_add(f.artifact, params, results, false, "a", argument_type, {}), Error.None)
 	testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
-	procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+	index := -1
+	if variadic {index = 1 if missing else 0}
+	procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", index)
 	data := (^Retained_Checker_Data)(f.checker)
 	_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
-	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = argument_type})
 	_, _ = retained_universe_add(data, "y", .Variable, {mode = .Variable, type = boolean})
-	messages: [1]diagnostic.Message
+	messages: [2]diagnostic.Message
 	buffer: [192]u8
 	sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
 	input := retained_builtin_test_input(&f)
@@ -66,11 +81,25 @@ retained_wrapped_named_call_reports_duplicate :: proc(t: ^testing.T) {
 	report: Uncovered_Report
 	value, error := check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.None)
-	testing.expect_value(t, value.mode, Addressing_Mode.Value)
-	testing.expect_value(t, value.type, integer)
+	testing.expect_value(t, value.mode, Addressing_Mode.Invalid if missing else Addressing_Mode.Value)
+	if !missing {testing.expect_value(t, value.type, integer)}
 	testing.expect_value(t, value.diverges, false)
-	if testing.expect_value(t, sink.message_count, 1) {
-		testing.expect_value(t, messages[0].primary, source.Span{1, 8, 13})
-		testing.expect_value(t, messages[0].message, "Duplicate parameter 'a' in procedure call")
+	if testing.expect_value(t, sink.message_count, 2 if missing else 1) {
+		if missing {
+			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 14})
+			testing.expect_value(t, messages[0].message, "Parameter 'n' of type 'int' is missing in procedure call")
+		}
+		binding_index := 1 if missing else 0
+		testing.expect_value(t, messages[binding_index].primary, source.Span{1, 8, 13})
+		expected := "No parameter named 'z' for this procedure type" if unknown else "Duplicate parameter 'a' in procedure call"
+		testing.expect_value(t, messages[binding_index].message, expected)
+	}
+	if missing {
+		sink.messages = messages[:1]
+		sink.message_count, sink.text_count = 0, 0
+		_, exhausted := check_retained_expression(input, &report)
+		testing.expect_value(t, exhausted, Error.Exhausted)
+		testing.expect_value(t, sink.message_count, 0)
+		testing.expect_value(t, sink.text_count, 0)
 	}
 }

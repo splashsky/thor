@@ -61397,6 +61397,15 @@
       "diagnostic_contains": "#procedure may only be used within procedures"
     },
     {
+      "id": "m3expr_variadic_named_binding",
+      "category": "call_checking",
+      "path": "cases/m3expr_variadic_named_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Duplicate parameter 'a' in procedure call"
+    },
+    {
       "id": "m3expr_variadic_missing",
       "category": "call_checking",
       "path": "cases/m3expr_variadic_missing",

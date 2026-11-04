@@ -1,6 +1,7 @@
 package semantic
 
 import "../syntax"
+import "../source"
 
 @(private="package")
 retained_variadic_call :: proc(
@@ -15,6 +16,9 @@ retained_variadic_call :: proc(
 	parameters := make([]Parameter, parameter_count, input.scratch)
 	if parameters == nil {return {}, .Allocation_Failed}
 	defer delete(parameters, input.scratch)
+	Binding_Error :: struct {name: string, span: source.Span, duplicate: bool}
+	binding_errors := make([dynamic]Binding_Error, 0, 0, input.scratch)
+	defer delete(binding_errors)
 	at := 0
 	for symbol, index in artifact.symbols {
 		if symbol.scope != params {continue}
@@ -37,12 +41,15 @@ retained_variadic_call :: proc(
 		named := arg_node.kind == .Named_Argument
 		spread := arg_node.kind == .Spread_Argument
 		value_id, slot := current, at
+		name := ""
 		if named {
-			name, named_value, name_error := retained_named_call_argument(input, current)
+			named_name, named_value, name_error := retained_named_call_argument(input, current)
 			if name_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 			if name_error != .None {return {}, name_error}
+			name = named_name
+			if len(name) == 0 {return retained_expr_uncovered(input, report)}
 			slot = -1
-			if len(name) > 0 && name != "_" {
+			if name != "_" {
 				for parameter, index in parameters {
 					if member_name(artifact, artifact.symbols[int(parameter.symbol) - 1]) == name {
 						slot = index
@@ -50,9 +57,7 @@ retained_variadic_call :: proc(
 					}
 				}
 			}
-			if slot < 0 || parameters[slot].bound || slot == last && variadic_used {
-				return retained_expr_uncovered(input, report)
-			}
+			if slot == last && variadic_used {return retained_expr_uncovered(input, report)}
 			value_id = named_value
 		} else if spread {
 			if at != last || variadic_used || next != 0 {return retained_expr_uncovered(input, report)}
@@ -62,7 +67,9 @@ retained_variadic_call :: proc(
 		} else if !retained_is_expression(arg_node.kind) {
 			return retained_expr_uncovered(input, report)
 		}
-		expected := parameters[slot].type
+		binding_error := named && (slot < 0 || parameters[slot].bound)
+		expected: Type_ID
+		if slot >= 0 {expected = parameters[slot].type}
 		if !named && !spread && slot == last {expected = slice.elem_a}
 		nested := input
 		nested.node, nested.expected_type = value_id, expected
@@ -76,6 +83,14 @@ retained_variadic_call :: proc(
 		}
 		is_tuple, tuple_error := retained_operand_is_tuple(checker.artifact, value)
 		if tuple_error != .None {return {}, tuple_error}
+		if binding_error {
+			if is_tuple {return retained_expr_uncovered(input, report)}
+			if append(&binding_errors, Binding_Error{name, arg_node.span, slot >= 0}) != 1 {
+				return {}, .Allocation_Failed
+			}
+			current = next
+			continue
+		}
 		if is_tuple {
 			if named || spread || value.mode != .Value {return retained_expr_uncovered(input, report)}
 			count, count_error := tuple_count(checker.artifact, value.type)
@@ -120,8 +135,44 @@ retained_variadic_call :: proc(
 		}
 		current = next
 	}
+	missing: Symbol_ID
+	missing_count := 0
 	for parameter in parameters[:last] {
-		if !parameter.bound {return retained_call_missing(input, report, params, results, parameter.symbol, node)}
+		if !parameter.bound {
+			if missing == 0 {missing = parameter.symbol}
+			missing_count += 1
+		}
+	}
+	if missing_count > 0 || len(binding_errors) > 0 {
+		if input.diagnostics == nil || len(binding_errors) > 0 && missing_count > 1 {
+			return retained_expr_uncovered(input, report)
+		}
+		sink := input.diagnostics
+		message_count, label_count := sink.message_count, sink.label_count
+		note_count, text_count := sink.note_count, sink.text_count
+		committed := false
+		defer if !committed {
+			sink.message_count, sink.label_count = message_count, label_count
+			sink.note_count, sink.text_count = note_count, text_count
+		}
+		if missing != 0 {
+			_, missing_error := retained_call_missing(input, report, params, results, missing, node)
+			if missing_error != .None {return {}, missing_error}
+		}
+		for binding in binding_errors {
+			if binding_error := retained_named_binding_error(input, binding.name, binding.span, binding.duplicate); binding_error != .None {
+				return {}, binding_error
+			}
+		}
+		if missing != 0 {
+			committed = true
+			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
+		result, result_error := procedure_result_type(checker.artifact, procedure)
+		if result_error != .None {return {}, result_error}
+		committed = true
+		if result == 0 {return {mode = .No_Value, provenance = {input.node, node.span}}, .None}
+		return {mode = .Value, type = result, provenance = {input.node, node.span}}, .None
 	}
 	result, result_error := procedure_result_type(checker.artifact, procedure)
 	if result_error != .None {return {}, result_error}

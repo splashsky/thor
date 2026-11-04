@@ -2242,10 +2242,13 @@ variadic argument also binds that slice type. Positional tuples expand across
 the fixed and variadic parameters in order. After the supplied arguments check
 without findings and bind distinct parameters, an available sink receives the
 reference error for the first missing fixed parameter at the call span; the
-result is invalid. All values must match after representable untyped conversion,
-and child findings, duplicate bindings, mixed element/spread bindings, C varargs,
-missing sinks and other unsupported conversions fail closed. An unspread slice
-is not a variadic element unless its type matches the declared element type.
+result is invalid. Unknown and duplicate named bindings are checked and
+diagnosed with the same ordering, result recovery and rollback rules as fixed
+calls; a named variadic binding after positional variadic elements remains
+uncovered. All values must match after representable untyped conversion, and
+child findings, mixed element/spread bindings, C varargs, missing sinks and other
+unsupported conversions fail closed. An unspread slice is not a variadic
+element unless its type matches the declared element type.
 Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.
 On successful checking of a resolved callee with no new error diagnostics, a
