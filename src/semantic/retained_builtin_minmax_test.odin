@@ -311,6 +311,55 @@ retained_builtin_minmax_reports_first_typed_mismatch :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3builtin_minmax_mixed_mismatch and m3builtin_minmax_mixed_mismatch_wrapped.
+@(test)
+retained_builtin_ordered_reports_converted_untyped_mismatch :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, untyped_at, mismatch_at: int, message: string}{
+		{.Min, 1, 1, "Mismatched types to 'min', 'i32' vs 'i64'"},
+		{.Max, 0, 1, "Mismatched types to 'max', 'i32' vs 'i64'"},
+		{.Clamp, 1, 0, "Mismatched types to 'clamp', 'i32', 'i32', 'i64'"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		first, _ := retained_typed_basic(f.artifact, .I32)
+		last, _ := retained_typed_basic(f.artifact, .I64)
+		untyped_kind := Retained_Untyped_Kind.Integer
+		constant := exact_test_int("1")
+		if example.kind == .Max {
+			untyped_kind = .Float
+			constant = {kind = .Float, components = {{kind = .Float, float = 1}, {}, {}, {}}}
+		}
+		untyped, _ := retained_untyped_basic(f.artifact, untyped_kind)
+		one, _ := retained_store_exact(data, 0, constant)
+		for name, i in ([?]string{"x", "y", "z"}) {
+			kind, mode, type, exact := Symbol_Kind.Variable, Addressing_Mode.Variable, first, Exact_ID(0)
+			if i == 2 {type = last}
+			if i == example.untyped_at {kind, mode, type, exact = .Constant, .Constant, untyped, one}
+			_, error := retained_universe_add(data, name, kind, {mode = mode, type = type, exact = exact})
+			if !testing.expect_value(t, error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		messages: [2]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input := retained_builtin_test_input(&f)
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				start := u64(2 + 2 * example.mismatch_at)
+				expected := source.Span{1, start, start + 1}
+				if example.kind == .Clamp {expected = {1, 0, 8}}
+				testing.expect_value(t, messages[0].primary, expected)
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_clamp_typed_mismatch and m3builtin_clamp_typed_mismatch_wrapped.
 @(test)
 retained_builtin_clamp_reports_all_typed_mismatches :: proc(t: ^testing.T) {

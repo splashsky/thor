@@ -144,8 +144,10 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		return result, .None
 	}
 	target_type: Type_ID
+	untyped_type: Type_ID
 	typed_mismatch := false
 	has_untyped := false
+	different_untyped := false
 	for operand in operands {
 		class, class_error := retained_builtin_ordered_class(data.artifact, operand.type)
 		if class_error != .None {return {}, class_error}
@@ -162,10 +164,32 @@ retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 			}
 		} else {
 			has_untyped = true
+			if untyped_type == 0 {
+				untyped_type = operand.type
+			} else {
+				same, same_error := types_equal(data.artifact, untyped_type, operand.type)
+				if same_error != .None {return {}, same_error}
+				if !same {different_untyped = true}
+			}
 		}
 	}
 	if typed_mismatch {
-		if has_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		if different_untyped || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		if has_untyped {
+			for &operand in operands {
+				basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+				if basic_error == .Invalid_Kind {continue}
+				if basic_error != .None {return {}, basic_error}
+				if basic.untyped == .Invalid {continue}
+				converted, convert_error := retained_convert_to_typed(input, operand, target_type)
+				if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
+				   convert_error == .Overflow || convert_error == .Truncates {
+					return {}, retained_uncovered_builtin(input, id, report)
+				}
+				if convert_error != .None {return {}, convert_error}
+				operand = converted
+			}
+		}
 		if is_clamp {
 			buffer: [192]u8
 			at := copy(buffer[:], "Mismatched types to 'clamp', ")
