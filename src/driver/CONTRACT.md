@@ -142,7 +142,7 @@ The opt-in development test also builds owned retained trees in dependency/file
 order and calls `semantic.retained_check_program` with the selected graph's
 snapshots, literal readers, target, options and provenance-checked resolved
 foreign paths. Unresolved paths remain absent and fail closed. For conditional selection it
-attests graph provenance only for a complete, unstopped, finding-free graph
+attests graph provenance only for a complete, unstopped, error-free graph
 whose packages are loaded and whose selected sources, direct import records,
 names and targets are authenticated by the adapter and retained collection.
 Each file's declaration and pending-statement capacities are bounded by its

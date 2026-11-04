@@ -2093,6 +2093,42 @@ at byte 60. In the second, it emits a parse warning at byte 26 and parse error
 at byte 59, without checking the undeclared name in the body. The development
 probe keeps warnings while continuing the checker; because semantic results
 remain uncovered, it cannot yet publish the combined warning/checker stream.
+The early diagnostic result is currently composed by the development driver,
+before calling `retained_check_program`; that semantic entry does not accept
+front-end findings or return a completed diagnostic stream. Completing its
+output seam and merging parse warnings with checked findings remain separate
+obligations, rather than a claim made by the early-exit comparison.
+
+The full source-only coverage run on integration m contains 5,306 cases and
+reports 611 covered-match, 5 covered-mismatch and 4,690 uncovered, including
+11 probe failures. The mismatches are `unroll_foreign_procedure`,
+`unroll_checked_foreign`, `label_name_group`, `label_name_number` and
+`label_name_selector`. The report and raw records are in
+`build\m3compose-source-all`; its manifest SHA-256 is
+`bed13e3758916bb4aa6b0246017b0042c0d3d7b0da5670c9c6f202f09d278415`
+and its probe SHA-256 is
+`9438848564ce258c5371b6df0eb13f16bfde32d76ebfe6bf457e1e2de5f2367e`.
+
+The graph-inclusive run over the same manifest reports 622 covered-match,
+5 covered-mismatch and 4,679 uncovered. The same five IDs mismatch. Only
+three first-stop categories occur, including the 11 probe failures; no
+additional first-stop categories exist to fill a top-15 table.
+
+| First stop | Instrumentation owner | Cases |
+|---|---|---:|
+| `Foreign_Block_Declaration` | decl | 4,623 |
+| `Checking_Options` | compose | 45 |
+| `Probe_Failure` | unassigned | 11 |
+
+The graph-inclusive report and raw records are in `build\m3compose-graph-all`.
+The probe SHA-256 is
+`0e70a4fac59df8302a75c25553d8b83a8c6c49fca8c5dfb27797d1faa502be06`;
+the manifest digest is the same as the source-only run above. Both runs use
+the recorded pinned reference `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`,
+Windows/AMD64 and four worker jobs. A covered result is the candidate's
+complete early-error output compared to the reference, not a proof of
+general parser or graph compatibility.
 
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it
