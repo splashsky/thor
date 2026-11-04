@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3generics_call_multiple_body_errors",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_multiple_body_errors",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'string' in return statement"
+    },
+    {
+      "id": "m3generics_call_multiple_body_errors_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_call_multiple_body_errors_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value '(b)' of type 'bool' to 'string' in return statement"
+    },
+    {
       "id": "m3generics_call_positional_after_named",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_call_positional_after_named",

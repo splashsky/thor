@@ -1879,7 +1879,10 @@ passed.
  Array argument dimensions supply count constants to both constraints and
  instance bodies (`m3generics_call_count_where` and its wrapped form).
  Deferred whole-program diagnostic ordering and package-scope completeness
- remain separate proof obligations.
+ remain separate proof obligations. A later instance finding at a previously
+ reported span fails closed and rolls back that instance's findings rather than
+ claiming the reference's deferred deduplication order
+ (`m3generics_call_multiple_body_errors` and its wrapped form).
  The seven group cases that mismatched in the earlier production comparison
  all stop at `Foreign_Block_Declaration` in the retained-program probe, before
  group dispatch (`build\generics-group-harness`). The focused group tests

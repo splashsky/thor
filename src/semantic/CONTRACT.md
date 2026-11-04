@@ -5592,7 +5592,8 @@ the template symbol and the ordered, exact type and count bindings. Count
 keys use the selected target's default integer while body bindings remain
 untyped. Repeated keys reuse a completed instance only if the substituted
 signatures agree. Incomplete recursive instances and duplicate body findings
-at a shared span remain uncovered. A caller must still authenticate the
+at a shared span remain uncovered; the latter discard the newly attempted
+instance's findings and restore the sink's previous counters. A caller must still authenticate the
 complete package scope, overall diagnostic ordering, and all independent
 declaration obligations before treating a whole-program result as covered.
 When inference can establish a concrete signature despite positional arguments

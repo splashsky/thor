@@ -49,6 +49,71 @@ retained_generic_call_checks_unique_instance_bodies :: proc(t: ^testing.T) {
 				declaration_files = files[:], diagnostics = &sink, number_reader = number_reader,
 				text_reader = reader, retention_owner = declarations[1].symbol,
 			}
+
+			// Reference: m3generics_call_multiple_body_errors and its wrapped form.
+			@(test)
+			retained_generic_call_discards_unorderable_instance_findings :: proc(t: ^testing.T) {
+				for text in ([?]string{
+					"package p\nf :: proc \"contextless\"(x: $T) -> T {b := x == x; return b}\nmain :: proc() {_ = f(1); _ = f(\"text\")}\n",
+					"package p\nf :: (proc \"contextless\"(x: ($T)) -> (T) {b := (x) == (x); return (b)})\nmain :: proc() {_ = (f)((1)); _ = (f)((\"text\"))}\n",
+				}) {
+					bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+					if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+					nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+					tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+					if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+					artifact, _ := semantic.create_artifact(context.allocator)
+					checker, _ := semantic.create_retained_checker(artifact, context.allocator)
+					universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+					testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+					pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+					file, _ := semantic.artifact_scope(artifact, pkg, .File)
+					declarations: [2]semantic.Collected_Declaration
+					reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
+					number_reader := semantic.Number_Literal_Reader{user_data = &bundle, decode = graph_decode_number_literal}
+					collected, collection_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:], reader)
+					if testing.expect_value(t, collection_error, semantic.Error.None) && testing.expect_value(t, collected.count, 2) {
+						files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree, text_reader = reader, number_reader = number_reader}}
+						messages: [4]diagnostic.Message
+						notes: [8]string
+						storage: [2048]u8
+						sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
+						input := semantic.Retained_Check_Input{
+							checker = checker, tree = tree, scope = file, snapshot = bundle.snapshot,
+							description = default_check_description(), scratch = context.allocator,
+							declaration_files = files[:], diagnostics = &sink, number_reader = number_reader,
+							text_reader = reader, retention_owner = declarations[1].symbol,
+						}
+						report: semantic.Uncovered_Report
+						for declaration in declarations {
+							testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declaration), semantic.Error.None)
+						}
+						calls := 0
+						text_count := 0
+						for node, index in nodes {
+							if node.kind != .Call_Expression {continue}
+							input.node = syntax.Node_ID(index + 1)
+							_, error := semantic.check_retained_expression(input, &report)
+							if calls == 0 {
+								testing.expect_value(t, error, semantic.Error.None)
+								testing.expect_value(t, sink.message_count, 1)
+								text_count = sink.text_count
+							} else {
+								testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+								testing.expect_value(t, sink.message_count, 1)
+								testing.expect_value(t, sink.error_count, 1)
+								testing.expect_value(t, sink.text_count, text_count)
+							}
+							calls += 1
+						}
+						testing.expect_value(t, calls, 2)
+					}
+					semantic.destroy_retained_checker(&checker)
+					semantic.destroy_artifact(&artifact)
+					syntax.destroy_tree(&tree)
+					check_free(&bundle)
+				}
+			}
 			report: semantic.Uncovered_Report
 			for declaration in declarations {
 				testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declaration), semantic.Error.None)

@@ -353,13 +353,20 @@ retained_generic_call_finish :: proc(input: Retained_Check_Input, instance: ^Ret
 	completed := false
 	defer if !completed {_ = retained_generic_procedure_suspend(data.artifact, id)}
 	start := 0
-	if input.diagnostics != nil {start = input.diagnostics.message_count}
+	before: Retained_Diagnostic_Sink
+	if input.diagnostics != nil {
+		before = input.diagnostics^
+		start = before.message_count
+	}
 	body_error := retained_check_procedure_body(definition, report)
 	if body_error != .None {return false, body_error}
 	if input.diagnostics != nil {
 		for current in input.diagnostics.messages[start:input.diagnostics.message_count] {
 			for previous in input.diagnostics.messages[:start] {
-				if current.primary == previous.primary {return false, .Uncovered_Construct}
+				if current.primary == previous.primary {
+					input.diagnostics^ = before
+					return false, .Uncovered_Construct
+				}
 			}
 		}
 	}
