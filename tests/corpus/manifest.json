@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_proc_optional_allocator_type",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_allocator_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure type with the #optional_allocator_error expects a `runtime.Allocator_Error`, got 'int'"
+    },
+    {
+      "id": "m3_proc_optional_allocator_named_type",
+      "category": "parameter_rejection",
+      "path": "cases/m3_proc_optional_allocator_named_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A procedure type with the #optional_allocator_error expects a `runtime.Allocator_Error`, got 'E'"
+    },
+    {
       "id": "m3_proc_optional_not_boolean",
       "category": "parameter_rejection",
       "path": "cases/m3_proc_optional_not_boolean",

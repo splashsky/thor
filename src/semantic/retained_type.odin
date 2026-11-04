@@ -358,6 +358,10 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					invalid, optional_error := retained_proc_optional_boolean(input, frame.node, frame.results, report)
 					if optional_error != .None {return 0, optional_error}
 					if invalid {frame.optional = .None; frame.invalid_procedure = true}
+				} else if frame.optional == .Allocator_Error {
+					invalid, optional_error := retained_proc_optional_allocator(input, frame.node, frame.result_list, frame.results, frame.allocator_error_type, report)
+					if optional_error != .None {return 0, optional_error}
+					if invalid {frame.optional = .None; frame.allocator_error_type = 0; frame.invalid_procedure = true}
 				}
 				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg, frame.diverging, frame.optional, frame.allocator_error_type)
 				if error == .None && frame.invalid_procedure {

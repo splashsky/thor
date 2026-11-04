@@ -228,6 +228,25 @@ retained_type_resolves_optional_procedures :: proc(t: ^testing.T) {
 			input.runtime_scope = 0
 			_, missing_error := retained_resolve_type(input, &report)
 			testing.expect_value(t, missing_error, Error.Uncovered_Construct)
+			input.runtime_scope = runtime_scope
+			error_symbol := scope_member((^Artifact_Data)(artifact), scope, "ErrX", false)
+			if !testing.expect(t, error_symbol != 0) {return}
+			(^Artifact_Data)(artifact).symbols[int(error_symbol) - 1].type = integer
+			_, no_sink := retained_resolve_type(input, &report)
+			testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+			messages: [2]diagnostic.Message
+			storage: [256]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			input.diagnostics = &sink
+			invalid, invalid_error := retained_resolve_type(input, &report)
+			if testing.expect_value(t, invalid_error, Error.None) {
+				path: [65]Type_ID
+				testing.expect(t, !retained_type_proven((^Artifact_Data)(artifact), invalid, &path, 0))
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 0, 20})
+					testing.expect_value(t, messages[0].message, "A procedure type with the #optional_allocator_error expects a `runtime.Allocator_Error`, got 'int'")
+				}
+			}
 		} else {
 			boolean_symbol := scope_member((^Artifact_Data)(artifact), scope, "bool", false)
 			if !testing.expect(t, boolean_symbol != 0) {return}

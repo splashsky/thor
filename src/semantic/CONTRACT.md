@@ -1471,6 +1471,10 @@ unproven. This count check does not require the runtime allocator-error type.
 For `#optional_ok` with two results, a non-boolean second result reports the
 reference type diagnostic at the result name or unnamed field start; recovery
 is unproven, and an unavailable sink leaves the signature uncovered.
+For `#optional_allocator_error` with two results, a second result different
+from the proven runtime allocator-error type reports the reference type
+diagnostic at the signature; recovery is unproven. Missing runtime type
+provenance or a missing sink leaves the signature uncovered.
 `retained_proc_type` completes a signature with an optional diverging flag,
 optional-result policy, and an already selected convention. A diverging
 signature cannot have result symbols. Optional-result policies require exactly
