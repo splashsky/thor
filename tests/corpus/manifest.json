@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3_retained_matrix_limit_row_major",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_limit_row_major",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Matrix types are limited to a maximum of 64 elements, got 9 by 9 (81 elements)"
+    },
+    {
+      "id": "m3_retained_matrix_limit_zero",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_limit_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Matrix types are limited to a maximum of 64 elements, got 0 by 65 (0 elements)"
+    },
+    {
+      "id": "m3_retained_matrix_limit_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_limit_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Matrix types are limited to a maximum of 64 elements, got 8 by 9 (72 elements)"
+    },
+    {
       "id": "m3_retained_matrix_zero_row_major",
       "category": "type_rejection",
       "path": "cases/m3_retained_matrix_zero_row_major",

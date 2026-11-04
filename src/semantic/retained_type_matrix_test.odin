@@ -14,6 +14,21 @@ retained_matrix_test_number :: proc(user_data: rawptr, token: syntax.Token, outp
 	return literal.Number{kind = .Integer, base = 10, digits = output[:1]}, true, .None
 }
 
+@(private="package")
+retained_matrix_test_source_number :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Number, bool, Error) {
+	view, error := source.view(source.Snapshot(user_data))
+	if error != .None || token.kind != .Integer || token.span.end > u64(len(view.text)) ||
+	   token.span.end < token.span.start || token.span.end - token.span.start > u64(len(output)) {
+		return {}, false, .Invalid_Value
+	}
+	digits := view.text[int(token.span.start):int(token.span.end)]
+	for byte, i in transmute([]u8)digits {
+		if byte < '0' || byte > '9' {return {}, false, .Invalid_Value}
+		output[i] = byte - '0'
+	}
+	return literal.Number{kind = .Integer, base = 10, digits = output[:len(digits)]}, true, .None
+}
+
 @(test)
 retained_matrix_identity_layout_and_validation :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)
@@ -151,6 +166,26 @@ retained_matrix_resolves_row_major_syntax :: proc(t: ^testing.T) {
 	testing.expect_value(t, zero_info.rows, u64(0))
 	testing.expect_value(t, zero_info.cols, u64(0))
 	testing.expect_value(t, sink.message_count, 2)
+	limit_snapshot, limit_source_error := source.create_snapshot(1, "input.odin", "#row_major matrix[9,9]f32", context.allocator)
+	if !testing.expect_value(t, limit_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&limit_snapshot)
+	limit_tree, limit_tree_error := syntax.create_tree(limit_snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, limit_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&limit_tree)
+	digit = 9
+	sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.snapshot, input.tree = limit_snapshot, limit_tree
+	limited, limited_error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, limited_error, Error.None) {return}
+	limit_info, limit_info_error := type_info(artifact, limited)
+	testing.expect_value(t, limit_info_error, Error.None)
+	testing.expect(t, limit_info.matrix_row_major)
+	testing.expect_value(t, limit_info.rows, u64(9))
+	testing.expect_value(t, limit_info.cols, u64(9))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 11, 25})
+		testing.expect_value(t, messages[0].message, "Matrix types are limited to a maximum of 64 elements, got 9 by 9 (81 elements)")
+	}
 }
 
 // Reference: m3_retained_matrix_both_zero.
@@ -169,6 +204,104 @@ retained_matrix_checks_both_zero_dimensions :: proc(t: ^testing.T) {
 		{kind = .Close_Bracket, span = {1, 10, 11}, origin = 5},
 		{kind = .Identifier, span = {1, 11, 13}, origin = 6},
 		{kind = .EOF, span = {1, 13, 13}, origin = 7},
+	}
+
+	// Reference: m3_retained_matrix_limit and m3_retained_matrix_limit_zero.
+	@(test)
+	retained_matrix_limit_preserves_dimensions_and_diagnostics :: proc(t: ^testing.T) {
+		examples := [?]struct {
+			rows, columns: string,
+			first, second: string,
+			uncovered: bool,
+		}{
+			{"9", "9", "Matrix types are limited to a maximum of 64 elements, got 9 by 9 (81 elements)", "", false},
+			{"0", "65", "Invalid matrix row count, expected 1+ rows, got 0", "Matrix types are limited to a maximum of 64 elements, got 0 by 65 (0 elements)", false},
+			{"65", "0", "Invalid matrix column count, expected 1+ columns, got 0", "Matrix types are limited to a maximum of 64 elements, got 65 by 0 (0 elements)", false},
+			{"268435456", "2", "", "", true},
+			{"8", "8", "", "", false},
+		}
+		for example in examples {
+			text_buffer: [64]u8
+			at := copy(text_buffer[:], "matrix[")
+			row_start := u64(at)
+			at += copy(text_buffer[at:], example.rows)
+			row_end := u64(at)
+			at += copy(text_buffer[at:], ",")
+			column_start := u64(at)
+			at += copy(text_buffer[at:], example.columns)
+			column_end := u64(at)
+			at += copy(text_buffer[at:], "]i8")
+			end := u64(at)
+			snapshot, source_error := source.create_snapshot(1, "input.odin", string(text_buffer[:at]), context.allocator)
+			if !testing.expect_value(t, source_error, source.Error.None) {return}
+			defer source.destroy_snapshot(&snapshot)
+			tokens := [?]syntax.Token{
+				{kind = .Kw_Matrix, span = {1, 0, 6}, origin = 0},
+				{kind = .Open_Bracket, span = {1, 6, 7}, origin = 1},
+				{kind = .Integer, span = {1, row_start, row_end}, origin = 2},
+				{kind = .Comma, span = {1, row_end, column_start}, origin = 3},
+				{kind = .Integer, span = {1, column_start, column_end}, origin = 4},
+				{kind = .Close_Bracket, span = {1, column_end, column_end + 1}, origin = 5},
+				{kind = .Identifier, span = {1, column_end + 1, end}, origin = 6},
+				{kind = .EOF, span = {1, end, end}, origin = 7},
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, end}, tokens = {0, 8}},
+				{kind = .Matrix_Type, parent = 1, span = {1, 0, end}, tokens = {0, 7}},
+				{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+				{kind = .Type_Parameters, parent = 2, span = {1, 6, column_end + 1}, tokens = {1, 6}},
+				{kind = .Literal_Expression, parent = 4, span = {1, row_start, row_end}, tokens = {2, 3}},
+				{kind = .Operator, parent = 4, span = {1, row_end, column_start}, tokens = {3, 4}},
+				{kind = .Literal_Expression, parent = 4, span = {1, column_start, column_end}, tokens = {4, 5}},
+				{kind = .Identifier_Expression, parent = 2, span = {1, column_end + 1, end}, tokens = {6, 7}},
+			}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, artifact_error := create_artifact(context.allocator)
+			if !testing.expect_value(t, artifact_error, Error.None) {return}
+			defer destroy_artifact(&artifact)
+			checker, checker_error := create_retained_checker(artifact, context.allocator)
+			if !testing.expect_value(t, checker_error, Error.None) {return}
+			defer destroy_retained_checker(&checker)
+			universe, _ := artifact_scope(artifact, 0, .Universe)
+			description := target.windows_amd64()
+			if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+			scope, _ := artifact_scope(artifact, universe, .File)
+			messages: [2]diagnostic.Message
+			storage: [256]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+				description = description, scratch = context.allocator, diagnostics = &sink,
+				number_reader = {decode = retained_matrix_test_source_number, user_data = rawptr(snapshot)},
+			}
+			report: Uncovered_Report
+			if example.first != "" {
+				without_sink := input
+				without_sink.diagnostics = nil
+				_, missing_sink := retained_resolve_type(without_sink, &report)
+				testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+			}
+			resolved, error := retained_resolve_type(input, &report)
+			if example.uncovered {
+				testing.expect_value(t, error, Error.Uncovered_Construct)
+				testing.expect_value(t, sink.message_count, 0)
+				continue
+			}
+			if !testing.expect_value(t, error, Error.None) {return}
+			info, info_error := type_info(artifact, resolved)
+			testing.expect_value(t, info_error, Error.None)
+			testing.expect_value(t, info.kind, Type_Kind.Matrix)
+			path: [65]Type_ID
+			testing.expect_value(t, retained_type_proven((^Artifact_Data)(artifact), resolved, &path, 0), example.first == "")
+			expected_count := (1 if example.first != "" else 0) + (1 if example.second != "" else 0)
+			if testing.expect_value(t, sink.message_count, expected_count) && expected_count > 0 {
+				testing.expect_value(t, messages[0].message, example.first)
+				if expected_count == 2 {testing.expect_value(t, messages[1].message, example.second)}
+				testing.expect_value(t, messages[expected_count - 1].primary, source.Span{1, 0, end})
+			}
+		}
 	}
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 13}, tokens = {0, 8}},

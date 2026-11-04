@@ -599,10 +599,11 @@ Missing diagnostic storage, unproven elements and non-direct array syntax remain
 uncovered; recovered types do not erase findings.
 Matrix type resolution checks both dimensions independently. Proven zero rows
 or columns report their respective diagnostics when the dimension expression
-can be rendered, then recover the matrix with the written dimensions and a
-proven valid element. That matrix is not a proven valid type. Missing
-diagnostic storage, unrenderable dimensions, invalid elements and dimensions
-requiring the element-count-limit diagnostic remain uncovered.
+can be rendered. A dimension above 64 or a product above 64 reports the
+element-count-limit diagnostic. These errors recover the matrix with the
+written dimensions and a proven valid element; that matrix is not a proven
+valid type. Missing diagnostic storage, unrenderable dimensions, counts not
+proven valid by the array-count check and invalid elements remain uncovered.
 Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.

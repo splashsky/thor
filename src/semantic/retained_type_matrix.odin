@@ -69,11 +69,10 @@ retained_matrix_dimensions :: proc(input: Retained_Check_Input, parameters: synt
 		if operand_error != .None {return 0, 0, operand_error}
 		count, covered, count_error := retained_array_count(dimension_input, operand)
 		if count_error != .None {return 0, 0, count_error}
-		if !covered {return 0, 0, retained_uncovered_node(dimension_input, report)}
+		if !covered || !retained_array_count_proven(count) {
+			return 0, 0, retained_uncovered_node(dimension_input, report)
+		}
 		values[i] = count
-	}
-	if values[0] > 64 || values[1] > 64 || values[0] * values[1] > 64 {
-		return 0, 0, retained_uncovered_node(input, report)
 	}
 	for node, i in ([2]syntax.Node_ID{row, column}) {
 		if values[i] != 0 {continue}
@@ -110,6 +109,24 @@ retained_matrix_dimensions :: proc(input: Retained_Check_Input, parameters: synt
 		})
 		delete(message, input.scratch)
 		delete(buffer, input.scratch)
+		if record_error != .None {return 0, 0, record_error}
+	}
+	if values[0] > 64 || values[1] > 64 || values[0] * values[1] > 64 {
+		if input.diagnostics == nil {return 0, 0, retained_uncovered_node(input, report)}
+		matrix_node, matrix_error := syntax.node(input.tree, input.node)
+		if matrix_error != .None {return 0, 0, .Invalid_Value}
+		buffer: [192]u8
+		at := copy(buffer[:], "Matrix types are limited to a maximum of 64 elements, got ")
+		at += write_digits(buffer[at:], values[0], decimal_digits(values[0]))
+		at += copy(buffer[at:], " by ")
+		at += write_digits(buffer[at:], values[1], decimal_digits(values[1]))
+		product := values[0] * values[1]
+		at += copy(buffer[at:], " (")
+		at += write_digits(buffer[at:], product, decimal_digits(product))
+		at += copy(buffer[at:], " elements)")
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM065", severity = .Error, primary = matrix_node.span, message = string(buffer[:at]),
+		})
 		if record_error != .None {return 0, 0, record_error}
 	}
 	return values[0], values[1], .None

@@ -94,7 +94,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 			case .Matrix_Type:
-				if frame.count == 0 || frame.columns == 0 {
+				if frame.count == 0 || frame.columns == 0 || frame.count > 64 || frame.columns > 64 ||
+				   frame.count * frame.columns > 64 {
 					if !retained_matrix_element_proven((^Artifact_Data)(data.artifact), result) {
 						uncovered := input
 						uncovered.node = frame.node
@@ -198,7 +199,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)
 					}
-					if info.rows == 0 || info.cols == 0 {
+					if info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
+					   info.rows * info.cols > 64 {
 						result, error = append_type((^Artifact_Data)(data.artifact), Type_Info{
 							kind = .Matrix, elem_a = info.elem_a, rows = info.rows, cols = info.cols,
 							matrix_row_major = frame.row_major, retained_matrix = true,
@@ -456,7 +458,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			   element_error != .None || element == 0 {return 0, .Invalid_Value}
 			next, next_error := syntax.next_sibling(input.tree, element)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
-			rows, columns, dimension_error := retained_matrix_dimensions(input, parameters, report)
+			matrix_input := input
+			matrix_input.node = current
+			rows, columns, dimension_error := retained_matrix_dimensions(matrix_input, parameters, report)
 			if dimension_error != .None {return 0, dimension_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
