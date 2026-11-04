@@ -21,6 +21,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
 	nested.scope, nested.expected_type = scope, 0
 	if part_node.kind != .Switch_Value && part_node.kind != .Switch_Body {
@@ -128,6 +129,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if statements != 0 {
 			case_scope, case_scope_error := artifact_scope(data.artifact, scope, .Block)
 			if case_scope_error != .None {return case_scope_error}
+			if proof_error := retained_body_note_lexical_scope(input, case_scope, statements); proof_error != .None {return proof_error}
 			case_input := nested
 			case_input.scope, case_input.node, case_input.expected_type = case_scope, statements, 0
 			first, first_error := syntax.first_child(input.tree, statements)

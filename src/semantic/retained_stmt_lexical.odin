@@ -7,12 +7,42 @@ import "../syntax"
 Retained_Lexical_Body :: distinct rawptr
 
 @(private="package")
+Retained_Lexical_Scope :: struct {
+	scope: Scope_ID,
+	node: syntax.Node_ID,
+	bindings_proven: bool,
+}
+
+@(private="package")
 Retained_Lexical_Body_Data :: struct {
 	tree: syntax.Tree,
 	snapshot: source.Snapshot,
 	body: syntax.Node_ID,
 	procedure_scope: Scope_ID,
 	signature: Type_ID,
+	scopes: [dynamic]Retained_Lexical_Scope,
+}
+
+@(private="package", require_results)
+retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Scope_ID, node: syntax.Node_ID) -> Error {
+	if input.lexical_body == nil {return .None}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	if body.tree != input.tree || body.snapshot != input.snapshot {return .Invalid_Value}
+	entry, entry_error := syntax.node(input.tree, node)
+	if entry_error != .None {return .Invalid_Value}
+	proven := true
+	if scope != body.procedure_scope && (entry.kind == .Block_Statement || entry.kind == .Case_Body) {
+		bindings, proof_error := retained_body_lexical_items_proven(input.tree, node)
+		if proof_error != .None {return proof_error}
+		proven = bindings
+	}
+	for previous in body.scopes {
+		if previous.scope == scope {return .Invalid_Scope}
+	}
+	if len(body.scopes) == max(int) {return .Too_Large}
+	if reserve(&body.scopes, len(body.scopes) + 1) != nil {return .Allocation_Failed}
+	append(&body.scopes, Retained_Lexical_Scope{scope, node, proven})
+	return .None
 }
 
 @(private="package", require_results)
@@ -121,6 +151,22 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 		if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
 		info := artifact.scopes[int(scope) - 1]
 		if scope != body.procedure_scope && info.kind != .Block {return false, .None}
+		found := false
+		for lexical in body.scopes {
+			if lexical.scope != scope {continue}
+			if found || !lexical.bindings_proven {return false, .None}
+			found = true
+			contains := false
+			for id := input.node; id != 0; {
+				if id == lexical.node {contains = true; break}
+				node, node_error := syntax.node(input.tree, id)
+				if node_error != .None {return false, .Invalid_Value}
+				if node.kind == .Procedure_Expression {break}
+				id = node.parent
+			}
+			if !contains {return false, .None}
+		}
+		if !found {return false, .None}
 		for edge in artifact.usings {
 			if edge.scope == scope {return false, .None}
 		}
@@ -132,10 +178,6 @@ retained_body_lexical_bindings_proven :: proc(input: Retained_Check_Input) -> (b
 		node, node_error := syntax.node(input.tree, id)
 		if node_error != .None {return false, .Invalid_Value}
 		if node.kind == .Procedure_Expression {return false, .None}
-		if node.kind == .Block_Statement || node.kind == .Case_Body {
-			proven, proof_error := retained_body_lexical_items_proven(input.tree, id)
-			if proof_error != .None || !proven {return false, proof_error}
-		}
 		if id == body.body {return true, .None}
 		id = node.parent
 	}

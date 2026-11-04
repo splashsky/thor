@@ -1178,7 +1178,8 @@ a lexical procedure scope, binds parameters and named results, and dispatches
 the body through the general statement checker. Incomplete package/file scopes
 make nonlocal lookups uncovered, including signature type lookups; lexical
 bindings can still resolve when the call-scoped body proof accounts for their
-scope chain and forward-visible bindings. Local constants, conditional
+scope chain and forward-visible bindings. The walker records each scope's
+source association as it enters it; lookups revalidate that chain. Local constants, conditional
 declarations, `using` and labels currently prevent that proof rather than
 allowing premature lookup or diagnostics. No checked-body or lowering evidence
 is published.

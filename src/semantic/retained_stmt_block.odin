@@ -34,6 +34,7 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
 	nested.scope = scope
 	nested.expected_type = 0
@@ -67,6 +68,7 @@ retained_check_control_body :: proc(input: Retained_Check_Input, report: ^Uncove
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
 	nested := input
 	nested.scope, nested.node = scope, statement
 	return check_retained_statement(nested, report)

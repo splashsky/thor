@@ -35,7 +35,14 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 		tree = input.tree, snapshot = input.snapshot, body = body,
 		procedure_scope = procedure_scope, signature = signature,
 	}
+	scopes, scopes_error := make([dynamic]Retained_Lexical_Scope, 0, 0, input.scratch)
+	if scopes_error != nil {return .Allocation_Failed}
+	lexical.scopes = scopes
+	defer delete(lexical.scopes)
 	nested.lexical_body = Retained_Lexical_Body(&lexical)
+	if proof_error := retained_body_note_lexical_scope(nested, procedure_scope, body); proof_error != .None {
+		return proof_error
+	}
 	breaks, breaks_error := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
 	if breaks_error != nil {return .Allocation_Failed}
 	statements, statements_error := make([dynamic]Retained_Control_Flow_Statement, 0, 0, input.scratch)

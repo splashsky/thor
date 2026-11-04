@@ -35,11 +35,16 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_proc_add(artifact, params, results, true, "result", integer, {}), Error.None)
 	signature, signature_error := retained_proc_type(artifact, params, results, "")
 	if !testing.expect_value(t, signature_error, Error.None) {return}
-	body := Retained_Lexical_Body_Data{tree, snapshot, 3, procedure, signature}
+	body := Retained_Lexical_Body_Data{tree = tree, snapshot = snapshot, body = 3,
+	                                   procedure_scope = procedure, signature = signature}
+	body.scopes = make([dynamic]Retained_Lexical_Scope, 0, 0, context.allocator)
+	defer delete(body.scopes)
 	input := Retained_Check_Input{
 		checker = checker, tree = tree, snapshot = snapshot, scope = block, node = 6,
 		enclosing_procedure = signature, lexical_body = Retained_Lexical_Body(&body), scratch = context.allocator,
 	}
+	testing.expect_value(t, retained_body_note_lexical_scope(input, procedure, 3), Error.None)
+	testing.expect_value(t, retained_body_note_lexical_scope(input, block, 3), Error.None)
 	proven, proof_error := retained_body_lexical_bindings_proven(input)
 	testing.expect_value(t, proof_error, Error.None)
 	testing.expect(t, !proven)
@@ -47,6 +52,12 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 	proven, proof_error = retained_body_lexical_bindings_proven(input)
 	testing.expect_value(t, proof_error, Error.None)
 	testing.expect(t, proven)
+	other, _ := artifact_scope(artifact, procedure, .Block)
+	input.scope = other
+	proven, proof_error = retained_body_lexical_bindings_proven(input)
+	testing.expect_value(t, proof_error, Error.None)
+	testing.expect(t, !proven)
+	input.scope = block
 	_, extra_error := artifact_symbol(artifact, "extra", procedure, .Variable, integer, false, {})
 	testing.expect_value(t, extra_error, Error.None)
 	proven, proof_error = retained_body_lexical_bindings_proven(input)

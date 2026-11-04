@@ -4280,10 +4280,12 @@ proof is unavailable. Direct statement callers must set it whenever those
 obligations are unverified. A named declaration in that scope reports uncovered
 instead of guessing whether a scope-exit diagnostic is required.
 
-The body checker also supplies call-scoped lexical lookup evidence. It checks
-the current node against the same immutable tree and snapshot, verifies the
-enclosing artifact scope chain and rejects unaccounted `using` edges. Each
-enclosing statement sequence is examined for declarations or directives that
+The body checker also supplies call-scoped lexical lookup evidence. It records
+the source association of each scope as the body walker creates it, checks the
+current node against the same immutable tree and snapshot, verifies that each
+scope in the live chain has an enclosing source association, and rejects
+unaccounted `using` edges. Each enclosing statement sequence is examined on
+scope entry for declarations or directives that
 can introduce bindings outside ordinary sequential variable declarations.
 Uncollected constants, conditional declarations, using statements, labels and
 other unclassified binding effects prevent the proof, and a lookup then fails
@@ -4293,9 +4295,12 @@ their type, source span and value or variable mode; missing, additional or
 changed bindings prevent the proof. Signature preparation must independently
 establish that no unrepresented parameter binding or `using` exists.
 The proof is not package/universe completeness or an undeclared-name proof.
-The caller must not mutate source,
-scopes or bindings during the body call. Proof is recomputed for each lookup,
-retains no syntax or scope storage, and is invalid outside that call.
+The caller must not mutate source, scopes or bindings during the body call.
+Each lookup revalidates the live chain and signature bindings; it reuses the
+entry-time source facts only while the tree remains immutable. The transient
+scope associations use caller scratch proportional to the scopes entered and
+are discarded at return; no syntax or scope storage is retained. The proof is
+invalid outside that call.
 
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The
