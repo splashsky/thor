@@ -495,7 +495,14 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	data.universe_scope = scope
 	for entry in RETAINED_UNIVERSE_TYPES {
-		if retained_universe_bedrock_excludes(entry.kind) && (!metadata.bedrock_known || metadata.bedrock) {continue}
+		if retained_universe_bedrock_excludes(entry.kind) {
+			if metadata.bedrock {continue}
+			if !metadata.bedrock_known {
+				_, add_error := retained_universe_add(data, entry.name, .Constant, {})
+				if add_error != .None {return add_error}
+				continue
+			}
+		}
 		type, error := retained_typed_basic(data.artifact, entry.kind)
 		if error != .None {return error}
 		_, add_error := retained_universe_add(data, entry.name, .Type_Name, {mode = .Type, type = type})
@@ -627,6 +634,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 		})
 		if builtin_error != .None {return builtin_error}
 	}
+	for name in RETAINED_REFERENCE_CONSTANT_NAMES {
+		if scope_member(artifact, scope, name, false) != 0 {continue}
+		_, unknown_error := retained_universe_add(data, name, .Constant, {})
+		if unknown_error != .None {return unknown_error}
+	}
 	return .None
 }
 
@@ -638,7 +650,10 @@ retained_universe_operand :: proc(checker: Retained_Checker, symbol: Symbol_ID) 
 	if error != .None {return {}, error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	for binding in data.universe {
-		if binding.symbol == symbol && binding.declaration == 0 {return binding.operand, .None}
+		if binding.symbol == symbol && binding.declaration == 0 {
+			if binding.operand.mode == .Invalid {return {}, .Unresolved}
+			return binding.operand, .None
+		}
 	}
 	return {}, .Unresolved
 }

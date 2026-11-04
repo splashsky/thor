@@ -3768,6 +3768,14 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_universe_version_binding",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_version_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_universe_subsystem",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_subsystem",

@@ -276,8 +276,11 @@ retained_universe_identity_requires_injected_values :: proc(t: ^testing.T) {
 		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
 		testing.expect(t, value.kind == .String && value.string_value == example.expected)
 	}
-	_, absent_error := lookup_name(artifact, universe, "ODIN_MICROARCH_STRING")
-	testing.expect_value(t, absent_error, Error.Unresolved)
+	missing, absent_error := lookup_name(artifact, universe, "ODIN_MICROARCH_STRING")
+	if testing.expect_value(t, absent_error, Error.None) {
+		_, value_error := retained_universe_operand(checker, missing)
+		testing.expect_value(t, value_error, Error.Unresolved)
+	}
 }
 
 // Reference: m3decl_universe_integer_default and a minimum-OS object build.
@@ -305,7 +308,10 @@ retained_universe_integer_requires_injected_values :: proc(t: ^testing.T) {
 		}) {
 			symbol, lookup_error := lookup_name(artifact, universe, example.name)
 			if !known {
-				testing.expect_value(t, lookup_error, Error.Unresolved)
+				if testing.expect_value(t, lookup_error, Error.None) {
+					_, value_error := retained_universe_operand(checker, symbol)
+					testing.expect_value(t, value_error, Error.Unresolved)
+				}
 				continue
 			}
 			if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -336,15 +342,22 @@ retained_universe_bedrock_requires_explicit_mode :: proc(t: ^testing.T) {
 		}
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
 		for name in ([?]string{"i128", "u128", "i128le", "u128le", "i128be", "u128be"}) {
-			_, type_error := lookup_name(artifact, universe, name)
-			expected := Error.None if example.known && !example.enabled else Error.Unresolved
+			symbol, type_error := lookup_name(artifact, universe, name)
+			expected := Error.Unresolved if example.enabled else Error.None
 			testing.expect_value(t, type_error, expected)
+			if !example.known && type_error == .None {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 		}
 		_, ordinary_error := lookup_name(artifact, universe, "i64")
 		testing.expect_value(t, ordinary_error, Error.None)
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_BEDROCK")
 		if !example.known {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
+			if testing.expect_value(t, lookup_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -382,7 +395,10 @@ retained_universe_allocator_flags_require_explicit_modes :: proc(t: ^testing.T) 
 		for name in ([2]string{"ODIN_DEFAULT_TO_NIL_ALLOCATOR", "ODIN_DEFAULT_TO_PANIC_ALLOCATOR"}) {
 			symbol, lookup_error := lookup_name(artifact, universe, name)
 			if !example.known {
-				testing.expect_value(t, lookup_error, Error.Unresolved)
+				if testing.expect_value(t, lookup_error, Error.None) {
+					_, value_error := retained_universe_operand(checker, symbol)
+					testing.expect_value(t, value_error, Error.Unresolved)
+				}
 				continue
 			}
 			if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -417,7 +433,10 @@ retained_universe_build_mode_uses_selected_output :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {build_mode = example.mode}), Error.None) {return}
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_BUILD_MODE")
 		if example.mode == .Unknown {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
+			if testing.expect_value(t, lookup_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -452,7 +471,10 @@ retained_universe_optimization_uses_selected_level :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {optimization = example.mode}), Error.None) {return}
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_OPTIMIZATION_MODE")
 		if example.mode == .Unknown {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
+			if testing.expect_value(t, lookup_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -487,8 +509,14 @@ retained_universe_selected_subsystem :: proc(t: ^testing.T) {
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_WINDOWS_SUBSYSTEM")
 		string_symbol, string_error := lookup_name(artifact, universe, "ODIN_WINDOWS_SUBSYSTEM_STRING")
 		if example.selection == .Unspecified {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
-			testing.expect_value(t, string_error, Error.Unresolved)
+			if testing.expect_value(t, lookup_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
+			if testing.expect_value(t, string_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, string_symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect_value(t, lookup_error, Error.None) || !testing.expect_value(t, string_error, Error.None) {return}
@@ -544,7 +572,10 @@ retained_universe_selected_subtarget_and_error_style :: proc(t: ^testing.T) {
 		}) {
 			symbol, lookup_error := lookup_name(artifact, universe, selected.name)
 			if len(selected.member) == 0 {
-				testing.expect_value(t, lookup_error, Error.Unresolved)
+				if testing.expect_value(t, lookup_error, Error.None) {
+					_, value_error := retained_universe_operand(checker, symbol)
+					testing.expect_value(t, value_error, Error.Unresolved)
+				}
 				continue
 			}
 			if !testing.expect_value(t, lookup_error, Error.None) {return}
@@ -596,8 +627,11 @@ retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
 		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
 		testing.expect(t, value.kind == .Bool && value.boolean == example.value)
 	}
-	_, absent_error := lookup_name(artifact, universe, "ODIN_VALGRIND_SUPPORT")
-	testing.expect_value(t, absent_error, Error.Unresolved)
+	missing, absent_error := lookup_name(artifact, universe, "ODIN_VALGRIND_SUPPORT")
+	if testing.expect_value(t, absent_error, Error.None) {
+		_, value_error := retained_universe_operand(checker, missing)
+		testing.expect_value(t, value_error, Error.Unresolved)
+	}
 }
 
 // Reference: m3decl_universe_sanitizer_default and selected sanitizer object builds.
@@ -620,7 +654,10 @@ retained_universe_sanitizer_requires_selected_mask :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, metadata), Error.None) {return}
 		symbol, lookup_error := lookup_name(artifact, universe, "ODIN_SANITIZER_FLAGS")
 		if !example.known {
-			testing.expect_value(t, lookup_error, Error.Unresolved)
+			if testing.expect_value(t, lookup_error, Error.None) {
+				_, value_error := retained_universe_operand(checker, symbol)
+				testing.expect_value(t, value_error, Error.Unresolved)
+			}
 			continue
 		}
 		if !testing.expect_value(t, lookup_error, Error.None) {return}

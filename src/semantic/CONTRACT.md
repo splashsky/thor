@@ -974,10 +974,11 @@ a valid explicit description; `ODIN_NO_ENTRY_POINT` and `ODIN_NO_RTTI` come
 from the supplied options and default to false. Its optional
 `Retained_Universe_Metadata` injects the selected compiler's bedrock flag:
 when `bedrock_known` is true, `ODIN_BEDROCK` is the supplied untyped boolean;
-otherwise no such binding is installed. `bedrock` cannot be true when
+otherwise the name is bound without a resolved value. `bedrock` cannot be true when
 `bedrock_known` is false. The signed and unsigned 128-bit integer names,
 including their endian variants, are installed only when bedrock is known
-to be disabled; they remain absent when it is enabled or unknown. The caller must establish the mode from the same
+to be disabled; they are absent when it is enabled and unresolved when it is
+unknown. The caller must establish the mode from the same
 selected invocation. `nil_allocator_known` and `panic_allocator_known` likewise
 independently inject `ODIN_DEFAULT_TO_NIL_ALLOCATOR` and
 `ODIN_DEFAULT_TO_PANIC_ALLOCATOR` from the exact selected invocation, as
@@ -985,33 +986,33 @@ untyped booleans. An unknown flag installs no binding; setting its value true
 while marking it unknown is invalid. No mode is inferred from the host or
 target. The metadata is copied for the call and no input pointer is retained.
 `build_mode: Retained_Build_Mode` selects the exact invocation's output mode.
-`.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
+`.Unknown` leaves the value unresolved; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
 Invalid enum values are rejected before initialization.
 `windows_subsystem: Retained_Windows_Subsystem` selects the exact invocation's
 Windows subsystem. `.Unspecified` leaves both `ODIN_WINDOWS_SUBSYSTEM` and
-`ODIN_WINDOWS_SUBSYSTEM_STRING` unbound. `.Unknown`, `.Console` and `.Windows`
+`ODIN_WINDOWS_SUBSYSTEM_STRING` unresolved. `.Unknown`, `.Console` and `.Windows`
 install the named integer-backed enum with all its members and the corresponding
 untyped string. Invalid selections are rejected before mutation; the caller
 supplies the effective reference selection, including the target-specific
 default, rather than deriving it from the host.
 `optimization: Retained_Optimization_Mode` supplies the exact selected
-optimization level for `ODIN_OPTIMIZATION_MODE`. `.Unknown` leaves it
-unbound; the other values install the named signed integer-backed
+optimization level for `ODIN_OPTIMIZATION_MODE`. `.Unknown` leaves its value
+unresolved; the other values install the named signed integer-backed
 `Odin_Optimization_Mode` enum, including `None=-1`, and selected member.
 Invalid enum values are rejected before mutation; the caller must supply the
 effective mode for the invocation rather than infer it from the host.
 `subtarget: Retained_Platform_Subtarget` and
 `error_pos_style: Retained_Error_Pos_Style` select the exact invocation's
 platform subtarget and diagnostic-position policy. `.Unknown` leaves the
-corresponding `ODIN_PLATFORM_SUBTARGET` or `ODIN_ERROR_POS_STYLE` unbound;
+corresponding `ODIN_PLATFORM_SUBTARGET` or `ODIN_ERROR_POS_STYLE` unresolved;
 known values install their named integer-backed enum and selected member.
 Invalid enum values are rejected before mutation. The caller must validate
 that a selected subtarget is valid for the target; no host default is inferred.
 The optional `flags: []Retained_Universe_Flag_Value` injects individually known
 boolean policies for the exact invocation. Each flag may occur at most once;
-invalid or duplicate flags are rejected before mutation. Omitted flags remain
-unbound rather than being inferred. The supported `Retained_Universe_Flag`
+invalid or duplicate flags are rejected before mutation. Omitted flag values remain
+unresolved rather than being inferred. The supported `Retained_Universe_Flag`
 values cover debug, disabled asserts, bounds/type-assert checks, CRT use,
 separate modules, test command, foreign error procedures and valgrind support.
 The same input supplies the selected compiler/target's
@@ -1023,14 +1024,14 @@ the selected invocation's vendor, version, root, build project name,
 microarchitecture and version hash. Each has a distinct
 `Retained_Universe_String` name, may occur at most once and may contain an
 empty value; invalid or duplicate names are rejected before mutation. Omitted
-names remain unbound. Values are untyped strings copied into checker-owned
+values remain unresolved. Values are untyped strings copied into checker-owned
 storage; the input slice and its bytes are borrowed for the call only.
 `minimum_os_known` and `compile_timestamp_known` independently inject
 `minimum_os_version` and `compile_timestamp` as exact untyped signed
 integers. The former is the selected reference's encoded minimum OS version;
 the latter is its compile timestamp in nanoseconds since the Unix epoch.
 Each value is supplied by the caller for the selected invocation, not read
-from the host. Unknown values install no binding and must be zero; supplied
+from the host. Unknown values remain unresolved and must be zero; supplied
 values accept the full signed 64-bit range and are copied into checker storage.
 When `sanitizer_known` is true, `sanitizer_mask` supplies the exact selected
 invocation's sanitizer bits: address 1, memory 2 and thread 4. Values outside
@@ -1039,7 +1040,7 @@ The installed `ODIN_SANITIZER_FLAGS` constant has the distinct named
 `Odin_Sanitizer_Flags` bit-set type with explicit `u32` backing and
 `Odin_Sanitizer_Flag` enum members Address=0, Memory=1 and Thread=2. The enum
 and bit-set names are not unqualified universe bindings. With unknown evidence
-the constant remains unbound; no host or target default is inferred.
+the constant remains unresolved; no host or target default is inferred.
 The enum values use the supplied
 target, not the compiler host; their nominal type names are available for
 diagnostic rendering but are not unqualified universe bindings. Input strings and options are
@@ -1055,7 +1056,8 @@ the caller must discard the checker and artifact rather than retry. No I/O is
 performed; cancellation is between calls, and results are deterministic.
 Package-private `retained_universe_operand` accepts the result of ordinary
 scope lookup and returns the resolved type, value mode, exact ID, or builtin ID
-for an installed universe symbol. Non-universe symbols return `Unresolved`;
+for an installed universe symbol. Symbols with unknown values and non-universe
+symbols return `Unresolved`;
 invalid handles fail. It allocates and retains nothing and does not attach
 source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
