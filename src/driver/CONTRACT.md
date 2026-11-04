@@ -206,7 +206,10 @@ to the already selected target is preserved; other or duplicate target
 requests remain uncovered. The harness also transports
 an authenticated build-mode target-feature list as a lowercase override on
 the explicit target description; unknown target features stay uncovered, and
-check-mode feature flags are not forwarded. It also transports
+check-mode feature flags are not forwarded. The harness injects the selected
+reference binary's digest; a match with the generated target profile and a
+validated target establish feature evidence only when no unsupported
+microarchitecture selection is present. It also transports
 conservatively validated definition, custom-attribute and vet-package names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values
 are preserved verbatim after command-line outer-quote handling. The

@@ -380,7 +380,8 @@ def windows_no_rtti_rejection(unsupported: list[str], target_os: str, target_arc
 
 def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Path,
              config: dict, kinds: list[str], target_os: str, target_arch: str,
-             arguments_probe: Path | None = None, intrinsics_profile: str | None = None) -> dict:
+             arguments_probe: Path | None = None, intrinsics_profile: str | None = None,
+             reference_sha256: str | None = None) -> dict:
     record = {"id": case["id"]}
     source = ROOT / "tests" / "corpus" / case["path"]
     bits, limit, string_options, unsupported = checking_options(
@@ -468,6 +469,9 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                        for flag in case["flags"]) else "report",
                    THOR_M3_JSON_ERRORS="1" if any(flag in ("-json-errors", "--json-errors") for flag in case["flags"]) else "0")
         env.pop("THOR_M3_TARGET_FEATURES", None)
+        env.pop("THOR_M3_REFERENCE_SHA256", None)
+        if reference_sha256 is not None:
+            env["THOR_M3_REFERENCE_SHA256"] = reference_sha256
         for flag in case["flags"]:
             word = flag[1:] if flag.startswith("--") else flag
             if word.startswith("-target-features:"):
@@ -564,7 +568,7 @@ def main() -> int:
         return evaluate(case, probe=probe, reference=reference, root=args.library_root.resolve(),
                         output=output, config=config, kinds=kinds,
                         target_os=args.target_os, target_arch=args.target_arch, arguments_probe=arguments_probe,
-                        intrinsics_profile=args.intrinsics_profile)
+                        intrinsics_profile=args.intrinsics_profile, reference_sha256=report["reference"]["sha256"])
     with (output / "cases.jsonl").open("w", encoding="utf-8", newline="\n") as evidence:
         with ThreadPoolExecutor(max_workers=args.jobs) as executor:
             for record in executor.map(run, cases):

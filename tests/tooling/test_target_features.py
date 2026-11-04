@@ -60,6 +60,7 @@ class TargetFeatureDiscoveryTests(unittest.TestCase):
         self.assertIn('WINDOWS_AMD64_DEFAULT_FEATURES :: "sse2"', result)
         self.assertIn("// Reference version output: <reference> version sample", result)
         self.assertIn("// Reference binary SHA-256: " + "a" * 64, result)
+        self.assertIn('TARGET_FEATURE_REFERENCE_SHA256 :: "' + "a" * 64 + '"', result)
 
     def test_main_uses_configured_source_suffix(self):
         config = {"source_suffix": ".fixture"}

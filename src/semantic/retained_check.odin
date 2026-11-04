@@ -78,7 +78,7 @@ Retained_Check_Input :: struct {
 	source_location_policy: Retained_Source_Location_Policy,
 	source_location_files: []Retained_Source_Location_File,
 	typeid_source_paths_proven: bool,
-	default_target_features: bool,
+	target_features_proven: bool,
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	conditional_lookup_guard: bool,
 	conditional_epoch: u64,

@@ -5,7 +5,7 @@ import "../target"
 
 @(private="package")
 retained_builtin_target_feature :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
-	if !input.default_target_features {return {}, retained_uncovered_builtin(input, id, report)}
+	if !input.target_features_proven {return {}, retained_uncovered_builtin(input, id, report)}
 	nested := input
 	nested.node, nested.expected_type = first, 0
 	operand, error := check_retained_expression(nested, report)

@@ -2174,12 +2174,12 @@ values. Cancellation is between calls. Results are deterministic for an
 unchanged provider view, and the provider must preserve the selected
 reference's per-compilation cache behavior. A nil callback or `Unknown` fails
 closed rather than inferring a result. Semantic performs no filesystem I/O.
-`default_target_features` is false when the selected features are unknown.
+`target_features_proven` is false when the selected features are unknown.
 It may be true only when the caller has established that the selected
-reference/compiler metadata and target match the target component's recorded
-default microarchitecture and feature set, without feature or
-microarchitecture overrides. This proof applies for the duration of the call;
-the checker does not infer it from the host or target layout.
+reference/compiler metadata match the target component's recorded profile, the
+target uses its default microarchitecture, and `description.feature_overrides`
+contains the exact selected override list. This proof applies for the duration
+of the call; the checker does not infer it from the host or target layout.
 `check_retained_expression` and
 `check_retained_statement` dispatch by node kind. `check_retained_builtin`
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
@@ -2494,10 +2494,9 @@ pointee type; a store checks its second operand with that type as a hint and
 returns no value. Non-pointers report at the first operand; tuple operands and
 unrepresented assignment diagnostics fail closed.
 The retained `has_target_feature` folds represented constant strings into
-untyped booleans only when `default_target_features` proves the selected
-configuration uses the target component's recorded default features. It
-borrows the exact string for the target validity and enabled-state queries.
-Unknown configurations, feature or microarchitecture overrides, procedure-type
+untyped booleans only when `target_features_proven` establishes the selected
+configuration described above. It borrows the exact string for the target
+validity and enabled-state queries. Unknown configurations, microarchitecture overrides, procedure-type
 arguments, invalid names and other unrepresented diagnostics fail closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic
 basic or pointer-like type and returns a value with the original pointee type.
@@ -4770,6 +4769,9 @@ missing mappings fail closed where a source-location value needs them.
 `package_inventory` is borrowed unchanged by every subcheck and has the
 selected-reference completeness, contents, and lifetime requirements of
 `Retained_Check_Input` above.
+`target_features_proven` is forwarded unchanged to every subcheck and has the
+same reference-profile and selected-feature proof requirements as the
+corresponding `Retained_Check_Input` field.
 `imports` supplies each direct file import, including attributed imports,
 exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these

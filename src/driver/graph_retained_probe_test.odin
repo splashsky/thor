@@ -232,7 +232,7 @@ graph_retained_package_order :: proc(graph: ^Package_Graph, order: []int, alloca
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -363,6 +363,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		file_reader = {user_data = &reader, read = graph_file_read},
 		error_limit = limit, scratch = allocator,
 		panic_policy = panic_policy,
+		target_features_proven = target_features_proven,
 	})
 }
 
@@ -374,6 +375,22 @@ graph_retained_intrinsics_profile :: proc(encoded: string, description: target.D
 		target_known = true, description = description,
 		atomic_memory_order_known = encoded[0] == '1', fast_math_known = encoded[1] == '1',
 	}, true
+}
+
+@(private="package", require_results)
+graph_retained_feature_profile :: proc(description: target.Description, reference_sha256: string) -> bool {
+	return target.valid_description(description) && reference_sha256 == target.TARGET_FEATURE_REFERENCE_SHA256
+}
+
+@(test)
+graph_retained_feature_profile_requires_matching_reference :: proc(t: ^testing.T) {
+	description := target.windows_amd64()
+	description.feature_overrides = "-sse2,+avx"
+	testing.expect(t, graph_retained_feature_profile(description, target.TARGET_FEATURE_REFERENCE_SHA256))
+	testing.expect(t, !graph_retained_feature_profile(description, ""))
+	testing.expect(t, !graph_retained_feature_profile(description, "different"))
+	description.feature_overrides = "neon"
+	testing.expect(t, !graph_retained_feature_profile(description, target.TARGET_FEATURE_REFERENCE_SHA256))
 }
 
 @(private="package", require_results)
@@ -634,7 +651,7 @@ graph_retained_census_preserves_error_position_style :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false, panic_policy := semantic.Retained_Panic_Policy.Unknown) -> (result: Retained_Graph_Probe, error: semantic.Error) {
+graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Description, diagnostics: ^semantic.Retained_Diagnostic_Sink, report: ^semantic.Uncovered_Report, allocator: mem.Allocator, coverage: []Retained_Graph_Package_Coverage = nil, atomic_order_known := false, supplied_universe: ^semantic.Retained_Universe_Metadata = nil, fast_math_known := false, panic_policy := semantic.Retained_Panic_Policy.Unknown, target_features_proven := false) -> (result: Retained_Graph_Probe, error: semantic.Error) {
 	if graph == nil || graph.tool_failure || graph.finding_count != 0 ||
 	   graph.package_count == 0 || graph.runtime_index < 0 || graph.runtime_index >= graph.package_count ||
 	   diagnostics == nil || diagnostics.message_count != 0 || diagnostics.label_count != 0 ||
@@ -888,6 +905,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						scratch = allocator, diagnostics = &signature_sink, declaration_files = contexts[:context_count],
 						foreign_import_paths = foreign_paths[:foreign_path_count],
 						panic_policy = panic_policy,
+						target_features_proven = target_features_proven,
 						retention_owner = declaration.symbol,
 						number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 						text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
@@ -1073,6 +1091,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			diagnostics = diagnostics, declaration_files = contexts[:context_count],
 			foreign_import_paths = foreign_paths[:foreign_path_count],
 			panic_policy = panic_policy,
+			target_features_proven = target_features_proven,
 			number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 			text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 		}
@@ -1161,6 +1180,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 				diagnostics = diagnostics, declaration_files = contexts[:context_count],
 				foreign_import_paths = foreign_paths[:foreign_path_count],
 				panic_policy = panic_policy,
+				target_features_proven = target_features_proven,
 				number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 				text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 			}
@@ -1257,6 +1277,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 					scratch = allocator, diagnostics = diagnostics, declaration_files = contexts[:context_count],
 					foreign_import_paths = foreign_paths[:foreign_path_count],
 					panic_policy = panic_policy,
+					target_features_proven = target_features_proven,
 					number_reader = {user_data = &file.unit, decode = graph_decode_number_literal},
 					text_reader = {user_data = &file.unit, decode = graph_decode_text_literal},
 				}
@@ -2051,7 +2072,7 @@ graph_retained_options_forward_universe_policy :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -2067,6 +2088,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		panic_size, panic_error := environment.read("THOR_M3_PANIC_POLICY", panic_storage[:])
 		intrinsic_size, intrinsic_error := environment.read("THOR_M3_INTRINSICS_PROFILE", intrinsic_storage[:])
 		feature_size, feature_error := environment.read("THOR_M3_TARGET_FEATURES", feature_storage[:])
+		reference_size, reference_error := environment.read("THOR_M3_REFERENCE_SHA256", reference_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
 		                      root_size > 0 && input_size > 0 && suffix_size > 0 && os_size > 0 && arch_size > 0) {return}
@@ -2093,6 +2115,12 @@ when #config(THOR_M3_COVERAGE, false) {
 			if !testing.expect(t, valid) {return}
 			intrinsics = profile
 		} else if !testing.expect(t, intrinsic_error == .Not_Found) {return}
+		target_features_proven := false
+		if reference_error == .None {
+			target_features_proven = graph_retained_feature_profile(description, string(reference_storage[:reference_size]))
+		} else if !testing.expect(t, reference_error == .Not_Found) {
+			return
+		}
 		definitions: [dynamic]semantic.Definition
 		attributes: [dynamic]string
 		vet_packages: [dynamic]string
@@ -2180,13 +2208,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1', metadata.error_pos_style == .Unix))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics)
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
@@ -2218,7 +2246,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		report := semantic.Uncovered_Report{builtins = builtins}
 		census_flags: [10]semantic.Retained_Universe_Flag_Value
 		census_metadata := graph_retained_census_metadata(description, &census_flags, metadata)
-		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true, panic_policy = panic_policy)
+		result, error := graph_retained_probe(&graph, description, &sink, &report, context.allocator, coverage, supplied_universe = &census_metadata, fast_math_known = true, panic_policy = panic_policy, target_features_proven = target_features_proven)
 		when #config(THOR_M3_GROUP_BENCH, false) {
 			if !testing.expectf(t, result.group_benchmark_error == .None, "group benchmark: %v", result.group_benchmark_error) {return}
 			path_storage: [8192]u8

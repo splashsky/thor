@@ -96,6 +96,7 @@ retained_check_procedure_feature_attributes :: proc(input: Retained_Check_Input,
 	if input.enclosing_procedure != 0 || input.foreign_syntax {return {}, false, retained_uncovered_node(input, report)}
 	if mode != .Unknown && mode != .Default && mode != .Default_Strict {return {}, false, .Invalid_Value}
 	if mode != .Unknown && !target.valid_description(input.description) {return {}, false, retained_uncovered_node(input, report)}
+	if mode != .Unknown && input.description.feature_overrides != "" {return {}, false, retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	entry: Retained_Declaration
 	found := false

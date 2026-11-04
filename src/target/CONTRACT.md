@@ -51,6 +51,9 @@ invalidate the description. Empty items are ignored. Overrides apply in order,
 so the last selection of a feature wins; omitted features retain the selected
 target's default microarchitecture value. The generated inventory records the
 same reference version, digest and command as the default list.
+`TARGET_FEATURE_REFERENCE_SHA256` is the generated lowercase hexadecimal
+binary digest for that profile. Comparing it does not itself establish the
+selected microarchitecture or invocation options.
 
 `target_feature_enabled(description, features)` tests every nonempty
 comma-separated item against those effective features. An unsigned or `+` item requires the feature to
