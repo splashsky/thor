@@ -1024,6 +1024,14 @@ nonconstant paths, and duplicate library names are rejected (5/5,
 
 ## Builtin checkpoint
 
+Scalar bit-count and reverse-bit typing is retained for integer/boolean
+operands; count constants fold using the selected target width and the
+reference's negative-magnitude behavior. The regression passed reference
+(1/1, `artifacts\corpus\20261104T114806Z-ef237f02`), and the distinct
+production candidate passed 0/1 (`artifacts\corpus\20261104T114755Z-653283f0`).
+Focused semantic tests and `python tools\check.py` passed. Selector lookup
+still requires the declaration owner to bind the seven appended IDs.
+
 Checked operands now retain direct intrinsic-operation classifications for
 atomic operations, memory copies and zeroing, unaligned accesses, and
 trap/unreachable. Unknown is not purity and nested effects are not aggregated;

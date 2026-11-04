@@ -77,7 +77,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	first, first_error := syntax.first_child(input.tree, list_id)
 	if first_error != .None {return {}, .Invalid_Value}
-	positional_only := retained_builtin_is_type_query(id) ||
+	positional_only := retained_builtin_is_type_query(id) || retained_builtin_is_bit_count(id) ||
 		id == Builtin_ID(Builtin_Kind.Offset_Of_By_String) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
@@ -118,6 +118,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Trap) || id == Builtin_ID(Builtin_Kind.Unreachable) {
 		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
 		return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
+	if retained_builtin_is_bit_count(id) {
+		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_bit_count(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Min) || id == Builtin_ID(Builtin_Kind.Max) {
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}

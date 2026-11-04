@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3builtin_bit_count",
+      "category": "constant_evaluation",
+      "path": "cases/m3builtin_bit_count",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_atomic_nonconstant_order",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_nonconstant_order",

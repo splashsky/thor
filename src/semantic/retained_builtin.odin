@@ -68,6 +68,13 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Is_Package_Imported), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Ones), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Zeros), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Trailing_Zeros), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Leading_Zeros), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Trailing_Ones), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Count_Leading_Ones), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Reverse_Bits), retained_builtin_query},
 }
 
 @(require_results)

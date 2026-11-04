@@ -2339,6 +2339,17 @@ integer, boolean and floating types, including distinct wrappers. It defaults
 and checks untyped values, returns a value of that type, and uses the selected
 target's byte extent. One-byte basic types report an error at the argument;
 named one-byte types, other domains, and conversion diagnostics fail closed.
+The retained bit-count intrinsics `count_ones`, `count_zeros`,
+`count_leading_zeros`, `count_trailing_zeros`, `count_leading_ones`, and
+`count_trailing_ones`, and `reverse_bits`, accept represented scalar integer
+and boolean values, including distinct basic types, and return the defaulted
+operand type. Integer constants are folded for the six counts with the
+selected target's 1-, 2-, 4-, 8-, or 16-byte width, using the reference's
+magnitude interpretation for negative constants. Reverse bits and boolean
+values remain runtime values. SIMD, enums, bit sets, invalid operand
+diagnostics and unsupported conversions remain uncovered.
+These append-only builtin IDs require declaration binding by the intrinsics
+universe owner before selector calls reach the checker.
 The retained `simd_add` intrinsic checks its first operand before checking both
 operands with the first type as the second's hint. Matching SIMD values with
 integer or floating elements return a value of the first type. Represented

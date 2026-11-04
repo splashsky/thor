@@ -110,6 +110,13 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Shl,
 	Intrinsic_SIMD_Shr,
 	Intrinsic_Is_Package_Imported,
+	Intrinsic_Count_Ones,
+	Intrinsic_Count_Zeros,
+	Intrinsic_Count_Trailing_Zeros,
+	Intrinsic_Count_Leading_Zeros,
+	Intrinsic_Count_Trailing_Ones,
+	Intrinsic_Count_Leading_Ones,
+	Intrinsic_Reverse_Bits,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
