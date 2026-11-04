@@ -5,23 +5,32 @@ import "../semantic"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3generics_group_poly_no_match and m3generics_group_poly_ambiguous.
+// Reference: m3generics_group_poly_mixed, m3generics_group_poly_only,
+// m3generics_group_poly_no_match and m3generics_group_poly_ambiguous.
 @(test)
 retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
-	for example in ([?]struct {text, message: string, notes: [6]string, count: int, accepted: bool}{
+	for example in ([?]struct {text, message: string, notes: [6]string, count: int, accepted, concrete: bool}{
 		{
 			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
 			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
-			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6, false,
+			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6, false, false,
 		},
 		{
 			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(3, 3)}\n",
 			"Ambiguous procedure group call 'g' that match with the given arguments",
-			{"\tGiven argument types:", "\t • untyped integer", "\t • untyped integer", "\ta :: proc(int, int) -> bool at main.odin(2:1)", "\tb :: proc(int, int) -> int at main.odin(3:1)", ""}, 5, false,
+			{"\tGiven argument types:", "\t • untyped integer", "\t • untyped integer", "\ta :: proc(int, int) -> bool at main.odin(2:1)", "\tb :: proc(int, int) -> int at main.odin(3:1)", ""}, 5, false, false,
 		},
 		{
 			"package main\na :: proc(x: $T, y: $U) -> T {return x}\nb :: proc(x: $V, y: int) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
-			"", {}, 0, true,
+			"", {}, 0, true, false,
+		},
+		{
+			"package main\na :: proc(x: $T) -> T {return x}\nb :: proc(x: int) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(x)}\n",
+			"", {}, 0, true, true,
+		},
+		{
+			"package main\na :: proc(x: $T) -> T {return x}\nb :: proc(x: int) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(z)}\n",
+			"", {}, 0, true, true,
 		},
 	}) {
 	text := example.text
@@ -58,6 +67,10 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 		symbol, _ := semantic.artifact_symbol(artifact, name, file, .Variable, boolean, false, {})
 		testing.expect_value(t, semantic.retained_register_resolved_entity(checker, symbol, .Variable), semantic.Error.None)
 	}
+	int_name, _ := semantic.lookup_name(artifact, universe, "int")
+	integer, _ := semantic.symbol_type(artifact, int_name)
+	z, _ := semantic.artifact_symbol(artifact, "z", file, .Variable, integer, false, {})
+	testing.expect_value(t, semantic.retained_register_resolved_entity(checker, z, .Variable), semantic.Error.None)
 	files := [?]semantic.Retained_Declaration_File{{
 		file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
 		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
@@ -75,6 +88,14 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 		runtime_scope = runtime, context_availability = .Available,
 	}
 	report: semantic.Uncovered_Report
+	if example.concrete {
+		input.node, input.retention_owner = declarations[1].declaration, declarations[1].symbol
+		signature, _, _, signature_error := semantic.retained_prepare_entity_procedure(input, declarations[1].symbol, &report)
+		testing.expect_value(t, signature_error, semantic.Error.None)
+		testing.expect_value(t, semantic.artifact_assign_symbol_type(artifact, declarations[1].symbol, signature), semantic.Error.None)
+		testing.expect_value(t, semantic.retained_register_resolved_entity(checker, declarations[1].symbol, .Value), semantic.Error.None)
+		input.retention_owner = 0
+	}
 	input.node = declarations[2].declaration
 	_, group_error := semantic.retained_resolve_declaration(input, declarations[2].symbol, &report)
 	testing.expectf(t, group_error == .None, "group: %v %v", group_error, report.first_kind)
