@@ -12,6 +12,12 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 		{"package p\nA :: (struct{b: (B)})\nB :: (struct{a: (A)})\n", 2, {10, 32, 0}, {49, 0}, false},
 		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A}\n", 3, {10, 28, 46}, {61, 0}, false},
 		{"package p\nA :: struct{b: B}\nB :: struct{a: A, again: A}\n", 2, {10, 28, 0}, {43, 53}, false},
+		{"package p\nA :: union{A}\n", 1, {10, 0, 0}, {21, 0}, false},
+		{"package p\nA :: union{A, int}\n", 1, {10, 0, 0}, {21, 0}, false},
+		{"package p\nA :: union{[2]A, int}\n", 1, {10, 0, 0}, {24, 0}, false},
+		{"package p\nA :: (union{(A), int})\n", 1, {10, 0, 0}, {23, 0}, false},
+		{"package p\nA :: union{A, Missing}\n", 1, {}, {}, true},
+		{"package p\nA :: union{A, A, int}\n", 1, {}, {}, true},
 		{"package p\nA :: struct{b: B, c: C}\nB :: struct{a: A}\nC :: struct{a: A}\n", 3, {}, {}, true},
 		{"package p\nA :: struct{b: B}\nB :: struct{c: C}\nC :: struct{a: A, b: B}\n", 3, {}, {}, true},
 	}) {
@@ -32,10 +38,14 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 		for declaration in declarations[:example.count] {
 			testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
 		}
-		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+		files := [?]semantic.Retained_Declaration_File{{
+			file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+		}}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = 1, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 		}
 		report: semantic.Uncovered_Report
 		_, no_sink_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
@@ -61,7 +71,7 @@ retained_mutual_type_cycle_diagnostics :: proc(t: ^testing.T) {
 		short_sink := semantic.Retained_Diagnostic_Sink{messages = short_messages[:], text = short_text[:]}
 		input.diagnostics = &short_sink
 		_, short_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
-		testing.expect_value(t, short_error, semantic.Error.Exhausted)
+		testing.expectf(t, short_error == semantic.Error.Exhausted, "%q: got %v at %v", example.text, short_error, report.first_kind)
 		testing.expect_value(t, short_sink.message_count, 0)
 		testing.expect_value(t, short_sink.error_count, 0)
 		messages: [6]diagnostic.Message

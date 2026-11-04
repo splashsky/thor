@@ -1357,8 +1357,9 @@ mutually recursive named structs, unions and procedure types across declarations
 including paths with inline struct or fixed-array edges. Named procedure types
 may also refer to themselves in their own signatures. Unions may refer to
 themselves through an indirect variant. Reservations are used only for construction
-until the complete graph is proven. Represented inline struct and fixed-array self-cycles
-are diagnosed as described above. A proven single direct cycle through named
+until the complete graph is proven. Represented inline struct, union and fixed-array self-cycles
+are diagnosed as described above when their other variant obligations are proven.
+A proven single direct cycle through named
 declarations is diagnosed at its head, followed by the other declarations in
 path order and each repeated invalid type use. Overlapping or inconsistent
 cycle paths and declarations with unproven independent obligations remain

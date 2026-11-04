@@ -65340,6 +65340,39 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3_type_cycle_self_union",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_self_union_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3_type_cycle_self_union_array",
+      "category": "type_rejection",
+      "path": "cases/m3_type_cycle_self_union_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `A`",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",

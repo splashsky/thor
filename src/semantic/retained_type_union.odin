@@ -11,8 +11,16 @@ retained_union_variants_equal :: proc(artifact: Artifact, a, b: Type_ID) -> (boo
 	equal, error := types_equal(artifact, a, b)
 	if error != .None || equal {return equal, error}
 	left, left_error := retained_underlying_type(artifact, a)
-	if left_error != .None {return false, left_error}
 	data := (^Artifact_Data)(artifact)
+	if left_error != .None {
+		identity, identity_error := type_identity(artifact, a)
+		if identity_error == .None && data.types[int(identity) - 1].kind == .Distinct &&
+		   data.types[int(identity) - 1].elem_a == 0 {
+			right, right_error := retained_underlying_type(artifact, b)
+			if right_error == .None && data.types[int(right) - 1].kind != .Proc {return false, .None}
+		}
+		return false, left_error
+	}
 	if data.types[int(left) - 1].kind != .Proc {return false, .None}
 	right, right_error := retained_underlying_type(artifact, b)
 	if right_error != .None {return false, right_error}

@@ -517,7 +517,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								#partial switch frame.kind {
 								case .Map_Type:
 									inline = false
-								case .Struct_Type, .Array_Type:
+								case .Struct_Type, .Union_Type, .Array_Type:
 								case: supported_inline = false
 								}
 							}
