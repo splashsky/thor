@@ -39,6 +39,76 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			retained_builtin_test_destroy(&f)
 			return
 		}
+
+		// Reference: m3expr_or_else_diverging.
+		@(test)
+		retained_or_else_diverging_fallback :: proc(t: ^testing.T) {
+			for wrapped in ([2]bool{false, true}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+				syntax.destroy_tree(&f.tree)
+				source.destroy_snapshot(&f.snapshot)
+				text := "f() or_else (unreachable())" if wrapped else "f() or_else unreachable()"
+				f.snapshot, _ = source.create_snapshot(1, "input", text, context.allocator)
+				tokens := [?]syntax.Token{
+					{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+					{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Kw_Or_Else, span = {1, 4, 11}},
+					{kind = .Identifier, span = {1, 12, 23}}, {kind = .Open_Paren, span = {1, 23, 24}},
+					{kind = .Close_Paren, span = {1, 24, 25}}, {kind = .EOF, span = {1, 25, 25}},
+				}
+				nodes := [?]syntax.Node{
+					{kind = .File, span = {1, 0, 25}, tokens = {0, 8}},
+					{kind = .Or_Else_Expression, parent = 1, span = {1, 0, 25}, tokens = {0, 7}},
+					{kind = .Call_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+					{kind = .Identifier_Expression, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+					{kind = .Argument_List, parent = 3, span = {1, 1, 3}, tokens = {1, 3}},
+					{kind = .Operator, parent = 2, span = {1, 4, 11}, tokens = {3, 4}},
+					{kind = .Call_Expression, parent = 2, span = {1, 12, 25}, tokens = {4, 7}},
+					{kind = .Identifier_Expression, parent = 7, span = {1, 12, 23}, tokens = {4, 5}},
+					{kind = .Argument_List, parent = 7, span = {1, 23, 25}, tokens = {5, 7}},
+				}
+				wrapped_tokens := [?]syntax.Token{
+					{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
+					{kind = .Close_Paren, span = {1, 2, 3}}, {kind = .Kw_Or_Else, span = {1, 4, 11}},
+					{kind = .Open_Paren, span = {1, 12, 13}}, {kind = .Identifier, span = {1, 13, 24}},
+					{kind = .Open_Paren, span = {1, 24, 25}}, {kind = .Close_Paren, span = {1, 25, 26}},
+					{kind = .Close_Paren, span = {1, 26, 27}}, {kind = .EOF, span = {1, 27, 27}},
+				}
+				wrapped_nodes := [?]syntax.Node{
+					{kind = .File, span = {1, 0, 27}, tokens = {0, 10}},
+					{kind = .Or_Else_Expression, parent = 1, span = {1, 0, 27}, tokens = {0, 9}},
+					{kind = .Call_Expression, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+					{kind = .Identifier_Expression, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+					{kind = .Argument_List, parent = 3, span = {1, 1, 3}, tokens = {1, 3}},
+					{kind = .Operator, parent = 2, span = {1, 4, 11}, tokens = {3, 4}},
+					{kind = .Parenthesized_Expression, parent = 2, span = {1, 12, 27}, tokens = {4, 9}},
+					{kind = .Call_Expression, parent = 7, span = {1, 13, 26}, tokens = {5, 8}},
+					{kind = .Identifier_Expression, parent = 8, span = {1, 13, 24}, tokens = {5, 6}},
+					{kind = .Argument_List, parent = 8, span = {1, 24, 26}, tokens = {6, 8}},
+				}
+				f.tree, _ = syntax.create_tree(f.snapshot, wrapped_tokens[:] if wrapped else tokens[:],
+				                                wrapped_nodes[:] if wrapped else nodes[:], context.allocator)
+				universe, _ := artifact_scope(f.artifact, 0, .Universe)
+				f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+				testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+				integer, _ := retained_typed_basic(f.artifact, .Int)
+				boolean, _ := retained_typed_basic(f.artifact, .Bool)
+				params, _ := artifact_scope(f.artifact, f.scope, .Block)
+				results, _ := artifact_scope(f.artifact, f.scope, .Block)
+				testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
+				testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", boolean, {}), Error.None)
+				procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
+				_, add_error := retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
+				testing.expect_value(t, add_error, Error.None)
+				report: Uncovered_Report
+				value, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+				testing.expect_value(t, error, Error.None)
+				testing.expect_value(t, value.mode, Addressing_Mode.Value)
+				testing.expect_value(t, value.type, integer)
+				testing.expect(t, !value.diverges)
+				retained_builtin_test_destroy(&f)
+			}
+		}
 		syntax.destroy_tree(&f.tree)
 		source.destroy_snapshot(&f.snapshot)
 		text := "f() or_else x()" if example.fallback_call else "f() or_else x"

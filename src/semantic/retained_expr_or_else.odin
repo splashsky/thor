@@ -40,6 +40,9 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	right_input.conditional_call_tree, right_input.conditional_call_root = input.tree, right
 	fallback, fallback_error := check_retained_expression(right_input, report)
 	if fallback_error != .None {return {}, fallback_error}
+	if fallback.mode == .No_Value && fallback.diverges {
+		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	}
 	if fallback.type == 0 || fallback.mode != .Value && fallback.mode != .Variable && fallback.mode != .Constant {
 		return retained_expr_uncovered(input, report)
 	}

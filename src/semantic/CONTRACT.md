@@ -2675,10 +2675,12 @@ multiple result values, not a scalar; consumers must account for its arity.
 Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
 `or_else` supports checked optional operands with a success value and boolean
-or nil-comparable failure status, including a two-result value or map index, using the success
+or nil-comparable failure status, including multiple-result values or map indices, using the success
 type as the fallback hint and producing a value of that type. Supported
 fallbacks pass the retained assignment proof, including nilability, exact
 constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
+An independently proven diverging no-value fallback needs no assignment;
+its conditional evaluation does not prove that the entire expression diverges.
 Conversions boxing a fallback in `any` remain uncovered when a retention
 owner or no-RTTI policy is present; their type-information dependencies and
 policy are not represented by this check.
@@ -2689,8 +2691,8 @@ unmatched or stale declarations, and deferred attributes remain uncovered.
 The conditional-call context borrows its tree and subtree root for the call;
 it applies only to descendants in that tree, not to declaration resolution.
 Nested fallback calls are checked independently and unknown callees fail closed.
-Other tuple arities, optional values, unproved status types, diverging fallbacks,
-and mismatched or unsupported conversions remain uncovered.
+Other optional values, unproved status types, and mismatched or unsupported
+conversions remain uncovered.
 Type assertions diagnose constant or untyped operands before resolving the
 asserted type when the operand spelling can be rendered by
 `retained_simple_expression_text`. These findings require a diagnostic sink;
