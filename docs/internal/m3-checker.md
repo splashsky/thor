@@ -288,10 +288,14 @@ Separately, it counts syntactically present procedure bodies, file-attributed
 imports and nested imports as potential blockers. Body and nested-import counts
 include inactive `when` branches; these counts do not represent attempted
 checks or active declarations. A file-attributed import is not classified as
-a nested import, and its attributes remain unchecked. Bodies are blocked on a
-public statement-owned procedure-body entry that validates the real declaration,
-binds its parameters/results and context, and accounts for flow and durable
-output; signature preparation alone is not body checking. Zero
+a nested import, and its attributes remain unchecked. The public statement-owned
+procedure-body entry checks a restricted zero-parameter, void subset using the
+real declaration and reports other bodies uncovered; it does not publish
+lowering evidence. During the pending scan the census calls it only when the
+signature is scope-independent and the body contains only empty statements or
+bare returns, so an incomplete name environment cannot contaminate later
+probes, even if the body entry learns additional statements. All other bodies
+are counted as deferred, not checked. Zero
 events in a stage not reached are not evidence of coverage. The
 `pending_collection_complete` flag distinguishes a whole-graph pending scan
 from a partial failure; it is not a scope-completeness proof. The walk
@@ -357,9 +361,13 @@ runtime, 1463/2/1461 for fmt, and 1902/40/1862 for demo. In the runtime
 package the 164 blocked events comprise 64 `Value_Declaration` and 100
 `Procedure_Type`; fmt's 74 are `Procedure_Type`, and demo has 36 prepared and
 one blocked `Procedure_Type`. These are separate partial observations, not
-successful global resolution or body checks.
+successful global resolution or whole-program checks.
+The restricted real-body attempts/checked/deferred counts across all packages
+are 0/0/0 for runtime, 0/0/2 for fmt, and 0/0/40 for demo. The deferred bodies
+are in `core:os` for fmt, and `core:os`, `core:thread`, and the demo package
+for demo.
 Per-package counts, first locations and raw output are retained under the local
-`build\m3-decl-collection-census-*` artifacts.
+`build\m3-decl-body-safe-census-*` artifacts.
 Checking signatures that use names requires a stage-owned completeness or
 exclusion proof for conditional, foreign, import, using, generated, universe,
 and lexical bindings, with explicit invalidation. Existing lookups only prove

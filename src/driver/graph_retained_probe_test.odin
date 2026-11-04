@@ -46,8 +46,11 @@ Retained_Graph_Package_Coverage :: struct {
 	collection_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	signature_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	signature_first: [int(syntax.Kind.Invalid) + 1]source.Span,
+	body_kinds: [int(syntax.Kind.Invalid) + 1]u64,
+	body_first: [int(syntax.Kind.Invalid) + 1]source.Span,
 	attributed_imports, nested_imports, source_procedures, blocked_bodies: u64,
 	signatures_attempted, signatures_prepared: u64,
+	bodies_attempted, bodies_checked, bodies_deferred: u64,
 	directives_attempted, directives_checked: u64,
 	first_collection, first_attributed_import, first_nested_import, first_source_procedure, first_blocked_body: source.Span,
 	first_collection_kind: syntax.Kind,
@@ -128,13 +131,15 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		if stats.walk_rank != 0 || stats.files != 0 || stats.declarations != 0 || stats.attributed_imports != 0 ||
 		   stats.nested_imports != 0 || stats.source_procedures != 0 || stats.blocked_bodies != 0 ||
 		   stats.signatures_attempted != 0 || stats.signatures_prepared != 0 ||
+		   stats.bodies_attempted != 0 || stats.bodies_checked != 0 || stats.bodies_deferred != 0 ||
 		   stats.directives_attempted != 0 || stats.directives_checked != 0 ||
 		   stats.first_collection.file != 0 || stats.first_source_procedure.file != 0 ||
 		   stats.first_attributed_import.file != 0 || stats.first_nested_import.file != 0 ||
 		   stats.first_blocked_body.file != 0 {return {}, .Invalid_Value}
 		for count, i in stats.collection_kinds {
 			if count != 0 || stats.collection_first[i].file != 0 ||
-			   stats.signature_kinds[i] != 0 || stats.signature_first[i].file != 0 {return {}, .Invalid_Value}
+			   stats.signature_kinds[i] != 0 || stats.signature_first[i].file != 0 ||
+			   stats.body_kinds[i] != 0 || stats.body_first[i].file != 0 {return {}, .Invalid_Value}
 		}
 	}
 	defer if error == .Uncovered_Construct {
@@ -347,6 +352,59 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 						if signature == 0 || body == 0 || signature_sink.message_count != 0 {return result, .Invalid_Value}
 						if entry.signatures_prepared == max(u64) {return result, .Too_Large}
 						entry.signatures_prepared += 1
+						body_node, body_node_error := syntax.node(owner.tree, body)
+						if body_node_error != .None || body_node.kind != .Block_Statement {return result, .Invalid_Value}
+						current, current_error := syntax.first_child(owner.tree, body)
+						if current_error != .None {return result, .Invalid_Value}
+						safe_body := true
+						for current != 0 {
+							statement, statement_error := syntax.node(owner.tree, current)
+							if statement_error != .None {return result, .Invalid_Value}
+							if statement.kind == .Return_Statement {
+								operator, operator_error := syntax.first_child(owner.tree, current)
+								if operator_error != .None || operator == 0 {return result, .Invalid_Value}
+								value, value_error := syntax.next_sibling(owner.tree, operator)
+								if value_error != .None {return result, .Invalid_Value}
+								if value != 0 {safe_body = false}
+							} else if statement.kind != .Empty_Statement {
+								safe_body = false
+							}
+							current, current_error = syntax.next_sibling(owner.tree, current)
+							if current_error != .None {return result, .Invalid_Value}
+						}
+						if !safe_body {
+							if entry.bodies_deferred == max(u64) {return result, .Too_Large}
+							entry.bodies_deferred += 1
+							continue
+						}
+						parent, parent_error := syntax.node(owner.tree, body_node.parent)
+						if parent_error != .None {return result, .Invalid_Value}
+						procedure := body_node.parent
+						if parent.kind == .Region {
+							procedure = parent.parent
+							parent, parent_error = syntax.node(owner.tree, procedure)
+							if parent_error != .None {return result, .Invalid_Value}
+						}
+						if parent.kind != .Procedure_Expression {return result, .Invalid_Value}
+						if entry.bodies_attempted == max(u64) {return result, .Too_Large}
+						entry.bodies_attempted += 1
+						input.node = procedure
+						body_report: semantic.Uncovered_Report
+						body_error := semantic.retained_check_procedure_body(input, &body_report)
+						if body_error == .Uncovered_Construct {
+							if body_report.node_total == 0 || body_report.builtin_total != 0 {return result, .Invalid_Value}
+							for count, i in body_report.node_counts {
+								if count > max(u64) - entry.body_kinds[i] {return result, .Too_Large}
+								if count != 0 && entry.body_kinds[i] == 0 {entry.body_first[i] = body_report.node_first[i]}
+								entry.body_kinds[i] += count
+							}
+						} else if body_error != .None {
+							return result, body_error
+						} else {
+							if signature_sink.message_count != 0 {return result, .Invalid_Value}
+							if entry.bodies_checked == max(u64) {return result, .Too_Large}
+							entry.bodies_checked += 1
+						}
 					}
 				}
 			}
@@ -598,7 +656,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
-	   path != "/retained-signatures" {
+	   path != "/retained-signatures" && path != "/retained-bodies" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -656,6 +714,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nsimple :: proc() {}\ntyped :: proc(x: int) {}\nwrapped :: (proc() {})\n@(private) hidden :: proc() {}\nforeign { foreign_func :: proc() --- }\n"
 	case "/retained-signatures/b.odin":
 		text = "package p\n"
+	case "/retained-bodies/a.odin":
+		text = "package p\nempty :: proc() {}\nreturned :: proc() { return }\ndeferred :: proc() { unknown() }\nlocal :: proc() { x := 1; _ = x }\nnested :: proc() { { unknown() } }\n"
+	case "/retained-bodies/b.odin":
+		text = "package p\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -702,7 +764,7 @@ graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/retained-census", "/retained-census-import", "/retained-directive", "/retained-true-directive", "/retained-signatures", "/retained-bodies", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -828,6 +890,12 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, coverage[0].signatures_attempted, u64(3))
 			testing.expect_value(t, coverage[0].signatures_prepared, u64(1))
 			testing.expect_value(t, coverage[0].signature_kinds[int(syntax.Kind.Procedure_Type)], u64(1))
+		case "/retained-bodies":
+			testing.expect_value(t, coverage[0].signatures_attempted, u64(5))
+			testing.expect_value(t, coverage[0].signatures_prepared, u64(5))
+			testing.expect_value(t, coverage[0].bodies_attempted, u64(2))
+			testing.expect_value(t, coverage[0].bodies_checked, u64(2))
+			testing.expect_value(t, coverage[0].bodies_deferred, u64(3))
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)
@@ -984,6 +1052,22 @@ when #config(THOR_M3_COVERAGE, false) {
 				position, position_error := source.locate(snapshot, span.start)
 				if !testing.expect(t, view_error == .None && position_error == .None) {return}
 				testing.expectf(t, false, "retained package signature blocked: %s kind=%v owner=decl_scope_or_expr_signature count=%d first=%s:%d:%d",
+					path, syntax.Kind(kind), count, view.name, position.line, position.column)
+			}
+			if stats.bodies_attempted != 0 || stats.bodies_deferred != 0 {
+				testing.expectf(t, false, "retained package body probes: %s attempted=%d checked=%d deferred=%d",
+					path, stats.bodies_attempted, stats.bodies_checked, stats.bodies_deferred)
+			}
+			for count, kind in stats.body_kinds {
+				if count == 0 {continue}
+				span := stats.body_first[kind]
+				index := int(span.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, span.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "retained package body blocked: %s kind=%v owner=stmt_procedure_body count=%d first=%s:%d:%d",
 					path, syntax.Kind(kind), count, view.name, position.line, position.column)
 			}
 			if stats.directives_attempted != 0 {
