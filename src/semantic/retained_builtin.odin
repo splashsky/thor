@@ -126,6 +126,10 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Count), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Return_Type), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Mul), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Div), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Mul_Sat), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Fixed_Point_Div_Sat), retained_builtin_query},
 }
 
 @(require_results)

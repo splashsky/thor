@@ -480,6 +480,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_fixed_point",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_fixed_point_bad_scale",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_bad_scale",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Scale parameter in 'fixed_point_mul' must be positive"
+    },
+    {
       "id": "m3builtin_type_proc_members",
       "category": "type_directives",
       "path": "cases/m3builtin_type_proc_members",

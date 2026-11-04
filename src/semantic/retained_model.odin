@@ -168,6 +168,10 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Type_Proc_Return_Count,
 	Intrinsic_Type_Proc_Parameter_Type,
 	Intrinsic_Type_Proc_Return_Type,
+	Intrinsic_Fixed_Point_Mul,
+	Intrinsic_Fixed_Point_Div,
+	Intrinsic_Fixed_Point_Mul_Sat,
+	Intrinsic_Fixed_Point_Div_Sat,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
