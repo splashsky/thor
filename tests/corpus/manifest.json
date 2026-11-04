@@ -480,6 +480,31 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_read_cycle_counter",
+      "category": "call_checking",
+      "path": "cases/m3builtin_read_cycle_counter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_read_cycle_counter_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_read_cycle_counter_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_read_cycle_counter_arity",
+      "category": "call_checking",
+      "path": "cases/m3builtin_read_cycle_counter_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Too many arguments"
+    },
+    {
       "id": "m3builtin_minmax_untyped_pair",
       "category": "call_checking",
       "path": "cases/m3builtin_minmax_untyped_pair",

@@ -130,6 +130,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_SIMD_Select,
 	Intrinsic_Type_Bit_Set_Elem_Type,
 	Intrinsic_Type_Elem_Type,
+	Intrinsic_Read_Cycle_Counter,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -142,6 +143,7 @@ Retained_Intrinsic_Effect :: enum u8 {
 	Unaligned_Store,
 	Trap,
 	Unreachable,
+	Read_Cycle_Counter,
 }
 
 Retained_Operand :: struct {

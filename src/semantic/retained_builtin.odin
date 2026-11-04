@@ -88,6 +88,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Select), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter), retained_builtin_query},
 }
 
 @(require_results)
@@ -121,6 +122,7 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 			case .Intrinsic_Unaligned_Store: operand.intrinsic_effect = .Unaligned_Store
 			case .Intrinsic_Trap: operand.intrinsic_effect = .Trap
 			case .Unreachable: operand.intrinsic_effect = .Unreachable
+			case .Intrinsic_Read_Cycle_Counter: operand.intrinsic_effect = .Read_Cycle_Counter
 			}
 		}
 		return operand, handler_error

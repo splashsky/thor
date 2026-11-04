@@ -947,7 +947,8 @@ of the directly checked operation, retained by transparent parentheses.
 For error-free calls it distinguishes atomic load, atomic read-modify-write
 (including conditionally writing compare-exchange), memory copy, memory zero,
 unaligned load and store, trap, and unreachable. The value carries no storage
-or allocation and has the operand's lifetime. It is not a record of execution,
+or allocation and has the operand's lifetime. Cycle-counter reads are classified
+separately as nondeterministic operations. It is not a record of execution,
 ordering, locations, memory-order arguments, or the effects of callee and
 argument evaluation. `Unknown` proves neither purity nor absence of effects,
 and composite expressions do not aggregate child classifications. Consumers

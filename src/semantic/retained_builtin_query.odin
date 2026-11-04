@@ -126,6 +126,13 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
 		return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
 	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter) {
+		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
+		data := (^Retained_Checker_Data)(input.checker)
+		type, type_error := retained_typed_basic(data.artifact, .I64)
+		if type_error != .None {return {}, type_error}
+		return Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+	}
 	if retained_builtin_is_bit_count(id) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_bit_count(input, id, report, node, first)
