@@ -508,7 +508,10 @@ Neither a zero binding count nor any recorded prefix proves a complete scope.
 `collect_retained_pending_file_foreign_declarations(artifact, package_scope,
 file_scope, snapshot, tree, declarations, pending, reader, foreign_paths)` has
 the same inputs, output and behavior as `collect_retained_pending_file_declarations`,
-except that each supported foreign block's checking event is deferred into
+except that file-attributed imports are deferred without a collection event:
+the caller must enumerate every direct import, validate its attributes and
+bind it separately before claiming the file is checked. Each supported foreign
+block's checking event is deferred into
 caller-owned `Retained_Pending_Foreign` storage. Its `blocks` records identify
 the file scope and exact foreign block node; its `members` records associate
 each collected member symbol and declaration ordinal with that block; its
@@ -4615,8 +4618,8 @@ missing mappings fail closed where a source-location value needs them.
 `package_inventory` is borrowed unchanged by every subcheck and has the
 selected-reference completeness, contents, and lifetime requirements of
 `Retained_Check_Input` above.
-`imports` supplies each direct
-file import exactly once: its file index and declaration node, resolved target
+`imports` supplies each direct file import, including attributed imports,
+exactly once: its file index and declaration node, resolved target
 package index, actual import name and name span. The caller authenticates these
 against the selected graph and source; intrinsics imports are identified
 explicitly and use a separate initialized intrinsic package scope. A direct
@@ -4631,7 +4634,10 @@ Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
 and recognized foreign imports. Other uncovered collection events remain
 independent. Resolved direct imports are bound after collection; unprovided or
-unresolved imports remain uncovered. Every single-path foreign import, including
+unresolved imports remain uncovered. Import attributes are checked before
+binding: a sole no-argument `require` is retained as a use fact; other,
+duplicate, or valued attributes remain uncovered rather than being ignored.
+Every single-path foreign import, including
 one in a conditional branch, requires a matching authoritative resolved-path
 fact before later diagnostics can be published; empty lists also remain
 uncovered. Nonempty brace lists defer their path checks. Pending records alone

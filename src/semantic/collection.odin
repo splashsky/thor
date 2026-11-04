@@ -272,7 +272,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				candidate_node, candidate_node_error := syntax.node(tree, candidate)
 				if next_error != .None || next != 0 || candidate_node_error != .None {return result, .Invalid_Value}
 				if defer_import && candidate_node.kind == .Import_Declaration {
-					record_collection_uncovered(&result, item, node, false)
+					if pending_foreign == nil {record_collection_uncovered(&result, item, node, false)}
 					item, item_error = syntax.next_sibling(tree, item)
 					if item_error != .None {return result, .Invalid_Value}
 					continue

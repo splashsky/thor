@@ -304,7 +304,12 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 			if path_error != .None {return {}, path_error}
 			foreign_count += resolved
 			for node, node_index in nodes {
-				if node.kind != .Import_Declaration || node.parent != 1 {continue}
+				if node.kind != .Import_Declaration {continue}
+				if node.parent != 1 {
+					parent, parent_error := syntax.node(tree, node.parent)
+					if parent_error != .None {return {}, .Invalid_Value}
+					if parent.kind != .Attributed_Declaration || parent.parent != 1 {continue}
+				}
 				import_index := -1
 				for start, i in unit.import_starts {
 					if start.file == node.span.file && start.start == node.span.start {import_index = i; break}

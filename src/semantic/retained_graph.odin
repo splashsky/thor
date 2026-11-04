@@ -300,11 +300,14 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if imp.file_index < 0 || imp.file_index >= len(files) {return {}, .Invalid_Value}
 		file := input.files[imp.file_index]
 		node, node_error := syntax.node(file.tree, imp.declaration)
-		if node_error != .None || node.kind != .Import_Declaration || node.parent != 1 ||
+		if node_error != .None || node.kind != .Import_Declaration ||
 		   imp.name_span.file != node.span.file || imp.name_span.start < node.span.start ||
 		   imp.name_span.end > node.span.end || imp.name_span.end < imp.name_span.start {
 			return {}, .Invalid_Value
 		}
+		required, attributes_supported, attributes_error := retained_import_attributes(file.tree, imp.declaration, file.snapshot)
+		if attributes_error != .None {return {}, attributes_error}
+		if !attributes_supported {return {stage = .Imports, first = node.span, first_kind = node.kind}, .Uncovered_Construct}
 		for previous in input.imports[:index] {
 			if previous.file_index == imp.file_index && previous.declaration == imp.declaration {return {}, .Invalid_Value}
 		}
@@ -326,8 +329,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 			target_scope = packages[imp.target_package]
 		}
-		_, import_error := collect_retained_import(checker, files[imp.file_index].scope, target_scope, imp.name, imp.name_span)
+		symbol, import_error := collect_retained_import(checker, files[imp.file_index].scope, target_scope, imp.name, imp.name_span)
 		if import_error != .None {return {}, import_error}
+		if required {
+			data := (^Retained_Checker_Data)(checker)
+			if len(data.imports) == 0 || data.imports[len(data.imports) - 1].symbol != symbol {return {}, .Invalid_Value}
+			data.imports[len(data.imports) - 1].required_by_attribute = true
+		}
 	}
 	for file, file_index in input.files {
 		item, item_error := syntax.first_child(file.tree, 1)
@@ -335,12 +343,24 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		for item != 0 {
 			node, node_error := syntax.node(file.tree, item)
 			if node_error != .None {return {}, .Invalid_Value}
-			if node.kind == .Import_Declaration {
+			declaration := item
+			if node.kind == .Attributed_Declaration {
+				list, list_error := syntax.first_child(file.tree, item)
+				if list_error != .None || list == 0 {return {}, .Invalid_Value}
+				candidate, candidate_error := syntax.next_sibling(file.tree, list)
+				if candidate_error != .None || candidate == 0 {return {}, .Invalid_Value}
+				inner, inner_error := syntax.node(file.tree, candidate)
+				if inner_error != .None {return {}, .Invalid_Value}
+				if inner.kind == .Import_Declaration {declaration = candidate}
+			}
+			import_node, import_node_error := syntax.node(file.tree, declaration)
+			if import_node_error != .None {return {}, .Invalid_Value}
+			if import_node.kind == .Import_Declaration {
 				found := false
 				for imp in input.imports {
-					if imp.file_index == file_index && imp.declaration == item {found = true; break}
+					if imp.file_index == file_index && imp.declaration == declaration {found = true; break}
 				}
-				if !found {return {stage = .Imports, first = node.span, first_kind = node.kind}, .Uncovered_Construct}
+				if !found {return {stage = .Imports, first = import_node.span, first_kind = import_node.kind}, .Uncovered_Construct}
 			}
 			item, item_error = syntax.next_sibling(file.tree, item)
 			if item_error != .None {return {}, .Invalid_Value}
