@@ -3,6 +3,7 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:mem"
 
 Retained_Program_File :: struct {
@@ -14,9 +15,20 @@ Retained_Program_File :: struct {
 	text_reader: Text_Literal_Reader,
 }
 
+Retained_Program_Import :: struct {
+	file_index: int,
+	declaration: syntax.Node_ID,
+	target_package: int,
+	name: string,
+	name_span: source.Span,
+	intrinsics: bool,
+}
+
 Retained_Program_Input :: struct {
 	package_count: int,
+	initial_package, runtime_package: int,
 	files: []Retained_Program_File,
+	imports: []Retained_Program_Import,
 	description: target.Description,
 	options: Check_Options,
 	scratch: mem.Allocator,
@@ -24,6 +36,14 @@ Retained_Program_Input :: struct {
 
 Retained_Program_Stage :: enum {
 	Collection,
+	Imports,
+	Names,
+	When,
+	Bindings,
+	Resolution,
+	Directives,
+	Bodies,
+	Entry,
 	Completeness,
 }
 
@@ -31,11 +51,49 @@ Retained_Program_Result :: struct {
 	stage: Retained_Program_Stage,
 	first: source.Span,
 	first_kind: syntax.Kind,
+	first_builtin: Builtin_ID,
+	first_is_builtin: bool,
+}
+
+@(private="package")
+Retained_Program_File_State :: struct {
+	scope: Scope_ID,
+	declarations: []Collected_Declaration,
+	count: int,
+}
+
+@(private="package")
+Retained_Program_Body :: struct {
+	file_index: int,
+	symbol: Symbol_ID,
+	expression: syntax.Node_ID,
+}
+
+@(private="package", require_results)
+retained_program_context :: proc(input: Retained_Program_Input, checker: Retained_Checker, scope, runtime_scope: Scope_ID, index: int, contexts: []Retained_Declaration_File, sink: ^Retained_Diagnostic_Sink) -> Retained_Check_Input {
+	file := input.files[index]
+	return {
+		checker = checker, tree = file.tree, scope = scope, snapshot = file.snapshot,
+		description = input.description, options = input.options, scratch = input.scratch,
+		diagnostics = sink, declaration_files = contexts, runtime_scope = runtime_scope,
+		number_reader = file.number_reader, text_reader = file.text_reader,
+	}
+}
+
+@(private="package", require_results)
+retained_program_uncovered :: proc(stage: Retained_Program_Stage, report: ^Uncovered_Report) -> (Retained_Program_Result, Error) {
+	if report.node_total == 0 && report.builtin_total == 0 {return {}, .Invalid_Value}
+	return {
+		stage = stage, first = report.first, first_kind = report.first_kind,
+		first_builtin = report.first_builtin, first_is_builtin = report.first_is_builtin,
+	}, .Uncovered_Construct
 }
 
 @(require_results)
 retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Program_Result, Error) {
-	if input.package_count <= 0 || len(input.files) == 0 {return {}, .Invalid_Value}
+	if input.package_count <= 0 || len(input.files) == 0 ||
+	   input.initial_package < 0 || input.initial_package >= input.package_count ||
+	   input.runtime_package < 0 || input.runtime_package >= input.package_count {return {}, .Invalid_Value}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	artifact, artifact_error := create_artifact(input.scratch)
 	if artifact_error != .None {return {}, artifact_error}
@@ -49,26 +107,37 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		return {}, error
 	}
 	packages := make([]Scope_ID, input.package_count, input.scratch)
-	defer if packages != nil {delete(packages, input.scratch)}
-	if len(packages) != input.package_count {return {}, .Allocation_Failed}
+	files := make([]Retained_Program_File_State, len(input.files), input.scratch)
+	defer {
+		for file in files {
+			if file.declarations != nil {delete(file.declarations, input.scratch)}
+		}
+		if files != nil {delete(files, input.scratch)}
+		if packages != nil {delete(packages, input.scratch)}
+	}
+	if len(packages) != input.package_count || len(files) != len(input.files) {return {}, .Allocation_Failed}
 	for &scope in packages {
 		scope_error: Error
 		scope, scope_error = artifact_scope(artifact, universe, .Package)
 		if scope_error != .None {return {}, scope_error}
 	}
-	for file in input.files {
+	for file, index in input.files {
 		if file.package_index < 0 || file.package_index >= len(packages) || file.declaration_capacity < 0 {
 			return {}, .Invalid_Value
 		}
 		file_scope, scope_error := artifact_scope(artifact, packages[file.package_index], .File)
 		if scope_error != .None {return {}, scope_error}
-		declarations := make([]Collected_Declaration, file.declaration_capacity, input.scratch)
-		if len(declarations) != file.declaration_capacity {return {}, .Allocation_Failed}
+		files[index].scope = file_scope
+		files[index].declarations = make([]Collected_Declaration, file.declaration_capacity, input.scratch)
+		if len(files[index].declarations) != file.declaration_capacity {return {}, .Allocation_Failed}
+	}
+	for file, index in input.files {
+		owner := &files[index]
 		collected, collection_error := collect_retained_pending_file_declarations(
-			artifact, packages[file.package_index], file_scope, file.snapshot, file.tree, declarations, file.text_reader,
+			artifact, packages[file.package_index], owner.scope, file.snapshot, file.tree, owner.declarations, file.text_reader,
 		)
-		if declarations != nil {delete(declarations, input.scratch)}
 		if collection_error != .None {return {}, collection_error}
+		owner.count = collected.count
 		first: syntax.Node_Ref
 		first_kind: syntax.Kind
 		for count, kind in collected.uncovered_kinds {
@@ -80,10 +149,270 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 		if first.id != 0 {
-			return {.Collection, first.span, first_kind}, .Uncovered_Construct
+			return {stage = .Collection, first = first.span, first_kind = first_kind}, .Uncovered_Construct
 		}
+	}
+	for _, index in input.files {
+		for declaration in files[index].declarations[:files[index].count] {
+			kind, kind_error := symbol_kind(artifact, declaration.symbol)
+			if kind_error != .None {return {}, kind_error}
+			if kind == .Constant || kind == .Procedure {
+				if error := retained_register_declaration(checker, files[index].scope, declaration); error != .None {
+					return {}, error
+				}
+			}
+		}
+	}
+	intrinsics := Scope_ID(0)
+	for imp, index in input.imports {
+		if imp.file_index < 0 || imp.file_index >= len(files) {return {}, .Invalid_Value}
+		file := input.files[imp.file_index]
+		node, node_error := syntax.node(file.tree, imp.declaration)
+		if node_error != .None || node.kind != .Import_Declaration || node.parent != 1 ||
+		   imp.name_span.file != node.span.file || imp.name_span.start < node.span.start ||
+		   imp.name_span.end > node.span.end || imp.name_span.end < imp.name_span.start {
+			return {}, .Invalid_Value
+		}
+		for previous in input.imports[:index] {
+			if previous.file_index == imp.file_index && previous.declaration == imp.declaration {return {}, .Invalid_Value}
+		}
+		target_scope: Scope_ID
+		if imp.intrinsics {
+			if intrinsics == 0 {
+				scope_error: Error
+				intrinsics, scope_error = artifact_scope(artifact, universe, .Package)
+				if scope_error != .None {return {}, scope_error}
+				if error := retained_initialize_intrinsics(checker, intrinsics); error != .None {return {}, error}
+			}
+			target_scope = intrinsics
+		} else {
+			if imp.target_package < 0 || imp.target_package >= len(packages) {
+				return {stage = .Imports, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+			}
+			target_scope = packages[imp.target_package]
+		}
+		_, import_error := collect_retained_import(checker, files[imp.file_index].scope, target_scope, imp.name, imp.name_span)
+		if import_error != .None {return {}, import_error}
+	}
+	for file, file_index in input.files {
+		item, item_error := syntax.first_child(file.tree, 1)
+		if item_error != .None {return {}, .Invalid_Value}
+		for item != 0 {
+			node, node_error := syntax.node(file.tree, item)
+			if node_error != .None {return {}, .Invalid_Value}
+			if node.kind == .Import_Declaration {
+				found := false
+				for imp in input.imports {
+					if imp.file_index == file_index && imp.declaration == item {found = true; break}
+				}
+				if !found {return {stage = .Imports, first = node.span, first_kind = node.kind}, .Uncovered_Construct}
+			}
+			item, item_error = syntax.next_sibling(file.tree, item)
+			if item_error != .None {return {}, .Invalid_Value}
+		}
+	}
+	capacity, text_capacity := 0, 0
+	for file in input.files {
+		view, view_error := source.view(file.snapshot)
+		if view_error != .None {return {}, .Invalid_Value}
+		if file.declaration_capacity > max(int) - capacity || len(view.text) > max(int) - text_capacity {
+			return {}, .Too_Large
+		}
+		capacity += file.declaration_capacity
+		text_capacity += len(view.text)
+	}
+	if capacity > (max(int) - text_capacity) / 256 {return {}, .Too_Large}
+	text_capacity += capacity * 256
+	messages := make([]diagnostic.Message, capacity, input.scratch)
+	labels := make([]diagnostic.Label, capacity, input.scratch)
+	notes := make([]string, capacity, input.scratch)
+	text := make([]u8, text_capacity, input.scratch)
+	name_messages := make([]diagnostic.Message, capacity, input.scratch)
+	name_labels := make([]diagnostic.Label, capacity, input.scratch)
+	name_text := make([]u8, text_capacity, input.scratch)
+	contexts := make([]Retained_Declaration_File, len(input.files), input.scratch)
+	bodies := make([]Retained_Program_Body, capacity, input.scratch)
+	defer {
+		if messages != nil {delete(messages, input.scratch)}
+		if labels != nil {delete(labels, input.scratch)}
+		if notes != nil {delete(notes, input.scratch)}
+		if text != nil {delete(text, input.scratch)}
+		if name_messages != nil {delete(name_messages, input.scratch)}
+		if name_labels != nil {delete(name_labels, input.scratch)}
+		if name_text != nil {delete(name_text, input.scratch)}
+		if contexts != nil {delete(contexts, input.scratch)}
+		if bodies != nil {delete(bodies, input.scratch)}
+	}
+	if len(messages) != capacity || len(labels) != capacity || len(notes) != capacity ||
+	   len(text) != text_capacity || len(name_messages) != capacity ||
+	   len(name_labels) != capacity || len(name_text) != text_capacity ||
+	   len(contexts) != len(input.files) || len(bodies) != capacity {return {}, .Allocation_Failed}
+	for file, index in input.files {
+		view, view_error := source.view(file.snapshot)
+		if view_error != .None {return {}, .Invalid_Value}
+		for previous in contexts[:index] {
+			if previous.file == view.file {return {}, .Invalid_Value}
+		}
+		contexts[index] = {
+			file = view.file, scope = files[index].scope, snapshot = file.snapshot, tree = file.tree,
+			number_reader = file.number_reader, text_reader = file.text_reader,
+		}
+	}
+	count, name_error := validate_names(artifact, name_messages, name_labels, name_text)
+	if name_error != .None {return {}, name_error}
+	if count != 0 {return {stage = .Names, first = name_messages[0].primary, first_kind = .Name}, .Uncovered_Construct}
+	sink := Retained_Diagnostic_Sink{messages = messages, labels = labels, notes = notes, text = text}
+	builtins: [1]Builtin_Uncovered
+	report := Uncovered_Report{builtins = builtins[:]}
+	for file, index in input.files {
+		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
+		item, item_error := syntax.first_child(file.tree, 1)
+		if item_error != .None {return {}, .Invalid_Value}
+		for item != 0 {
+			node, node_error := syntax.node(file.tree, item)
+			if node_error != .None {return {}, .Invalid_Value}
+			if node.kind == .When_Statement {
+				check.node = item
+				owner := &files[index]
+				added, when_error := retained_collect_when(check, owner.declarations[owner.count:], &report)
+				owner.count += added
+				if when_error == .Uncovered_Construct {
+					return retained_program_uncovered(.When, &report)
+				}
+				if when_error != .None {return {}, when_error}
+				if sink.message_count != 0 {
+					return {stage = .When, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+				}
+				count, name_error = validate_names(artifact, name_messages, name_labels, name_text)
+				if name_error != .None {return {}, name_error}
+				if count != 0 {return {stage = .Names, first = name_messages[0].primary, first_kind = .Name}, .Uncovered_Construct}
+			}
+			item, item_error = syntax.next_sibling(file.tree, item)
+			if item_error != .None {return {}, .Invalid_Value}
+		}
+	}
+	for file, index in input.files {
+		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
+		check.node = 1
+		complete, complete_error := retained_package_bindings_complete(check)
+		if complete_error != .None {return {}, complete_error}
+		if !complete {
+			root, root_error := syntax.node(file.tree, 1)
+			if root_error != .None {return {}, .Invalid_Value}
+			return {stage = .Bindings, first = root.span, first_kind = root.kind}, .Uncovered_Construct
+		}
+	}
+	body_count := 0
+	for file, index in input.files {
+		owner := &files[index]
+		for i in 1..<owner.count {
+			current := owner.declarations[i]
+			node, node_error := syntax.node(file.tree, current.declaration)
+			if node_error != .None {return {}, .Invalid_Value}
+			at := i
+			for at > 0 {
+				previous, previous_error := syntax.node(file.tree, owner.declarations[at - 1].declaration)
+				if previous_error != .None {return {}, .Invalid_Value}
+				if previous.span.start <= node.span.start {break}
+				owner.declarations[at] = owner.declarations[at - 1]
+				at -= 1
+			}
+			owner.declarations[at] = current
+		}
+		for declaration in owner.declarations[:owner.count] {
+			node, node_error := syntax.node(file.tree, declaration.declaration)
+			if node_error != .None {return {}, .Invalid_Value}
+			reserved, reserved_error := retained_check_reserved_entry(checker, packages[input.initial_package], declaration.symbol, &sink)
+			if reserved_error == .Uncovered_Construct {
+				return {stage = .Resolution, first = node.span, first_kind = node.kind}, reserved_error
+			}
+			if reserved_error != .None {return {}, reserved_error}
+			if reserved || sink.message_count != 0 {
+				if sink.message_count == 0 {return {}, .Invalid_Value}
+				return {stage = .Resolution, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+			}
+			kind, kind_error := symbol_kind(artifact, declaration.symbol)
+			if kind_error != .None {return {}, kind_error}
+			check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
+			check.node, check.retention_owner = declaration.declaration, declaration.symbol
+			if kind == .Procedure {
+				_, body, signature_error := retained_prepare_scope_independent_procedure(check, &report)
+				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+				if signature_error != .None {return {}, signature_error}
+				if sink.message_count != 0 {
+					return {stage = .Resolution, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+				}
+				body_node, body_error := syntax.node(file.tree, body)
+				if body_error != .None {return {}, .Invalid_Value}
+				expression := body_node.parent
+				for expression != 0 {
+					parent, parent_error := syntax.node(file.tree, expression)
+					if parent_error != .None {return {}, .Invalid_Value}
+					if parent.kind == .Procedure_Expression {break}
+					expression = parent.parent
+				}
+				if expression == 0 || body_count >= len(bodies) {return {}, .Invalid_Value}
+				bodies[body_count] = {index, declaration.symbol, expression}
+				body_count += 1
+			} else if kind == .Constant {
+				operand, resolve_error := retained_resolve_declaration(check, declaration.symbol, &report)
+				if resolve_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+				if resolve_error == .Unresolved {
+					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+				}
+				if resolve_error != .None {return {}, resolve_error}
+				if sink.message_count != 0 || (operand.mode != .Constant && operand.mode != .Type) {
+					first := node.span
+					if sink.message_count != 0 {first = sink.messages[0].primary}
+					return {stage = .Resolution, first = first, first_kind = node.kind}, .Uncovered_Construct
+				}
+			} else {
+				return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+			}
+		}
+	}
+	for file, index in input.files {
+		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
+		item, item_error := syntax.first_child(file.tree, 1)
+		if item_error != .None {return {}, .Invalid_Value}
+		for item != 0 {
+			node, node_error := syntax.node(file.tree, item)
+			if node_error != .None {return {}, .Invalid_Value}
+			if node.kind == .Expression_Statement {
+				check.node = item
+				directive_error := check_retained_statement(check, &report)
+				if directive_error == .Uncovered_Construct {return retained_program_uncovered(.Directives, &report)}
+				if directive_error != .None {return {}, directive_error}
+				if sink.message_count != 0 {
+					return {stage = .Directives, first = sink.messages[0].primary, first_kind = node.kind}, .Uncovered_Construct
+				}
+			}
+			item, item_error = syntax.next_sibling(file.tree, item)
+			if item_error != .None {return {}, .Invalid_Value}
+		}
+	}
+	for body in bodies[:body_count] {
+		check := retained_program_context(input, checker, files[body.file_index].scope, packages[input.runtime_package], body.file_index, contexts, &sink)
+		check.node, check.retention_owner = body.expression, body.symbol
+		body_error := retained_check_procedure_body(check, &report)
+		if body_error == .Uncovered_Construct {return retained_program_uncovered(.Bodies, &report)}
+		if body_error != .None {return {}, body_error}
+		if sink.message_count != 0 {
+			return {stage = .Bodies, first = sink.messages[0].primary, first_kind = .Procedure_Expression}, .Uncovered_Construct
+		}
+	}
+	for file in input.files {
+		if file.package_index != input.initial_package {continue}
+		first, token_error := syntax.token(file.tree, 0)
+		if token_error != .None {return {}, .Invalid_Value}
+		entry_error := retained_check_missing_entry(checker, packages[input.initial_package], first.span, input.options, &sink)
+		if entry_error != .None {return {}, entry_error}
+		if sink.message_count != 0 {
+			return {stage = .Entry, first = sink.messages[0].primary, first_kind = .File}, .Uncovered_Construct
+		}
+		break
 	}
 	root, root_error := syntax.node(input.files[0].tree, 1)
 	if root_error != .None {return {}, .Invalid_Value}
-	return {.Completeness, root.span, root.kind}, .Uncovered_Construct
+	return {stage = .Completeness, first = root.span, first_kind = root.kind}, .Uncovered_Construct
 }

@@ -86,6 +86,10 @@ Uncovered_Report :: struct {
 	builtins: []Builtin_Uncovered,
 	builtin_count: int,
 	builtin_total: u64,
+	first_kind: syntax.Kind,
+	first: source.Span,
+	first_builtin: Builtin_ID,
+	first_is_builtin: bool,
 }
 
 @(private="package", require_results)
@@ -188,6 +192,10 @@ retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	index := int(node.kind)
 	if index < 0 || index >= len(report.node_counts) {return .Invalid_Value}
 	if report.node_total == max(u64) || report.node_counts[index] == max(u64) {return .Too_Large}
+	if report.node_total == 0 && report.builtin_total == 0 {
+		report.first_kind = node.kind
+		report.first = node.span
+	}
 	if report.node_counts[index] == 0 {report.node_first[index] = node.span}
 	report.node_counts[index] += 1
 	report.node_total += 1
@@ -208,6 +216,12 @@ retained_uncovered_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		return .Uncovered_Construct
 	}
 	if report.builtin_count == len(report.builtins) {return .Exhausted}
+	if report.node_total == 0 && report.builtin_total == 0 {
+		report.first_kind = node.kind
+		report.first = node.span
+		report.first_builtin = id
+		report.first_is_builtin = true
+	}
 	report.builtins[report.builtin_count] = {id, 1, node.span}
 	report.builtin_count += 1
 	report.builtin_total += 1

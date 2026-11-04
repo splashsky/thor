@@ -46,8 +46,78 @@ retained_program_empty_collection_is_not_success :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
 	files := [?]Retained_Program_File{{package_index = 0, snapshot = snapshot, tree = tree, declaration_capacity = 1}}
-	result, error := retained_check_program({package_count = 1, files = files[:], description = target.windows_amd64(), scratch = context.allocator})
+	result, error := retained_check_program({package_count = 1, files = files[:], description = target.windows_amd64(), options = {no_entry_point = true}, scratch = context.allocator})
 	testing.expect_value(t, error, Error.Uncovered_Construct)
 	testing.expect_value(t, result.stage, Retained_Program_Stage.Completeness)
 	testing.expect_value(t, result.first_kind, syntax.Kind.File)
+}
+
+@(test)
+retained_program_requires_resolved_import :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input", "import \"x\"", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Import, span = {1, 0, 6}},
+		{kind = .String, span = {1, 7, 10}},
+		{kind = .EOF, span = {1, 10, 10}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 10}, tokens = {0, 3}},
+		{kind = .Import_Declaration, parent = 1, span = {1, 0, 10}, tokens = {0, 2}},
+		{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 7, 10}, tokens = {1, 2}},
+		{kind = .Literal_Expression, parent = 4, span = {1, 7, 10}, tokens = {1, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	files := [?]Retained_Program_File{{package_index = 0, snapshot = snapshot, tree = tree, declaration_capacity = len(nodes)}}
+	input := Retained_Program_Input{package_count = 2, files = files[:], description = target.windows_amd64(), options = {no_entry_point = true}, scratch = context.allocator}
+	result, error := retained_check_program(input)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Imports)
+	testing.expect_value(t, result.first_kind, syntax.Kind.Import_Declaration)
+	imports := [?]Retained_Program_Import{{
+		file_index = 0, declaration = 2, target_package = 1, name = "x", name_span = {1, 7, 10},
+	}}
+	input.imports = imports[:]
+	result, error = retained_check_program(input)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, Retained_Program_Stage.Completeness)
+}
+
+@(test)
+retained_uncovered_report_preserves_first_event :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input", "{}", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Open_Brace, span = {1, 0, 1}},
+		{kind = .Close_Brace, span = {1, 1, 2}},
+		{kind = .EOF, span = {1, 2, 2}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 2}, tokens = {0, 3}},
+		{kind = .Region, parent = 1, span = {1, 0, 2}, tokens = {0, 2}},
+		{kind = .Block_Statement, parent = 2, span = {1, 0, 2}, tokens = {0, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, scope_error := artifact_scope(artifact, 0, .Universe)
+	if !testing.expect_value(t, scope_error, Error.None) {return}
+	input := Retained_Check_Input{checker = checker, tree = tree, snapshot = snapshot, scope = scope, node = 2, scratch = context.allocator}
+	report: Uncovered_Report
+	testing.expect_value(t, retained_uncovered_node(input, &report), Error.Uncovered_Construct)
+	input.node = 3
+	testing.expect_value(t, retained_uncovered_node(input, &report), Error.Uncovered_Construct)
+	testing.expect_value(t, report.first_kind, syntax.Kind.Region)
+	testing.expect_value(t, report.first, source.Span{1, 0, 2})
 }

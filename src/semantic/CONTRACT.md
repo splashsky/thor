@@ -2726,7 +2726,9 @@ deterministic.
 `Uncovered_Report` belongs to the caller. For each uncovered syntax dispatch,
 it records a count and the first span by kind, plus a total. For each uncovered
 builtin dispatch it records the ID, count and first span in caller-provided
-`builtins` storage, in first-observed order, plus a total. A new ID without
+`builtins` storage, in first-observed order, plus a total. `first_kind` and
+`first` describe the first event across both categories; `first_is_builtin`
+and `first_builtin` distinguish and identify a builtin event. A new ID without
 capacity returns `Exhausted` without recording it; count overflow returns
 `Too_Large`. An uncovered event returns `Uncovered_Construct` after recording.
 All handles, callbacks, buffers and report storage are borrowed for a call;
@@ -3861,13 +3863,36 @@ and their immutable snapshots and trees for the duration of the call. Package
 indices are zero-based and less than `package_count`; each file supplies
 declaration capacity in records, literal readers, and the same authentic
 whole-file tree and source required by retained collection. The caller supplies
-the target, options, and a scratch allocator. The call owns and destroys its
+the initial and runtime package indices, target, options, and a scratch
+allocator. `imports` supplies each direct
+file import exactly once: its file index and declaration node, resolved target
+package index, actual import name and name span. The caller authenticates these
+against the selected graph and source; intrinsics imports are identified
+explicitly and use a separate initialized intrinsic package scope. A direct
+import without a resolved target is uncovered. Invalid indices, duplicate import
+records, mismatched source spans and invalid trees are errors. The call owns and destroys its
 semantic artifact, checker, scopes, and temporary declaration buffers; it
 retains no input and performs no I/O. Cancellation is between calls. It
 propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
 
-Collection defers import, conditional, and file-level expression checking.
+Collection defers conditional and file-level expression checking. Resolved direct
+imports are bound after collection; unprovided or unresolved imports remain
+uncovered. The call checks collected names, selects file-level conditional
+declarations, rechecks names, and invokes the package/file binding enumeration
+check. An emitted finding without the whole-program ordering proof, an
+uncovered conditional, or a failed binding enumeration remains uncovered at
+its corresponding stage. Binding enumeration is not a universe or lexical
+scope proof.
+The call then resolves registered constants on demand, prepares procedures,
+checks deferred file-level statements, checks every prepared body including
+library bodies, and checks for a missing initial entry. It propagates the
+subcheck's first uncovered syntax or builtin event, and treats findings as
+uncovered until their whole-program emission and ordering can be established.
+Only constant and type operands qualify as resolved constants; a generic
+template operand is not a checked declaration. These subchecks do not prove
+dependency-SCC scheduling, complete scope lookup, checked control flow,
+initialization, liveness or lowering.
 The first unsupported binding-affecting item in input file order is reported
 with stage `Collection`, syntax kind, and source byte span. A complete
 collection alone is not evidence that the program has been checked: in the
