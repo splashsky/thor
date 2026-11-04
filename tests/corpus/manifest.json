@@ -201,6 +201,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3_type_render_deep_indexed",
+      "category": "type_rejection",
+      "path": "cases/m3_type_render_deep_indexed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'a' of type '[Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index]int'",
+      "diagnostic_position": {"offset": 673, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_type_render_deep_arrays",
       "category": "type_rejection",
       "path": "cases/m3_type_render_deep_arrays",

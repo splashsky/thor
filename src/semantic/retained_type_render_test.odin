@@ -159,6 +159,52 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 							if !testing.expect_value(t, array_error, Error.None) {return}
 							type = next
 						}
+
+						// Reference: m3_type_render_deep_indexed.
+						@(test)
+						retained_type_deep_indexed_spelling :: proc(t: ^testing.T) {
+							storage: [16384]u8
+							arena: mem.Arena
+							mem.arena_init(&arena, storage[:])
+							scratch := mem.arena_allocator(&arena)
+							artifact, artifact_error := create_artifact(context.allocator)
+							if !testing.expect_value(t, artifact_error, Error.None) {return}
+							defer destroy_artifact(&artifact)
+							description := target.windows_amd64()
+							integer, _ := retained_typed_basic(artifact, .Int)
+							members, _ := artifact_scope(artifact, 0, .Block)
+							enum_type, _ := retained_enum_type(artifact, members, integer, description)
+							_, enum_error := retained_enum_add(artifact, enum_type, 0, "One", exact_test_int("0"), false, {}, description, context.allocator)
+							if !testing.expect_value(t, enum_error, Error.None) {return}
+							testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+							index, _ := artifact_distinct(artifact, enum_type)
+							names, _ := artifact_scope(artifact, 0, .Package)
+							_, _ = artifact_symbol(artifact, "Index", names, .Type_Name, index, false, {})
+							array, map_type := integer, integer
+							for _ in 0..<40 {
+								next_array, array_error := retained_enumerated_array(artifact, array, index, context.allocator)
+								if !testing.expect_value(t, array_error, Error.None) {return}
+								array = next_array
+								next_map, map_error := artifact_map(artifact, integer, map_type)
+								if !testing.expect_value(t, map_error, Error.None) {return}
+								map_type = next_map
+							}
+							rendered_array, array_ok := render_member_type(artifact, array, description, scratch)
+							testing.expect(t, array_ok)
+							testing.expect_value(t, rendered_array, "[Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index]int")
+							rendered_map, map_ok := render_member_type(artifact, map_type, description, scratch)
+							testing.expect(t, map_ok)
+							testing.expect_value(t, rendered_map, "map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]map[int]int")
+							data := (^Artifact_Data)(artifact)
+							data.types[int(map_type) - 1].elem_a = map_type
+							_, invalid_map_ok := render_member_type(artifact, map_type, description, scratch)
+							testing.expect(t, !invalid_map_ok)
+							data.types[int(map_type) - 1].elem_a = integer
+							data.types[int(array) - 1].elem_b = array
+							_, invalid_array_ok := render_member_type(artifact, array, description, scratch)
+							testing.expect(t, !invalid_array_ok)
+							data.types[int(array) - 1].elem_b = index
+						}
 						expected :: "[1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1][1]#simd[4]f32"
 						rendered, ok := render_member_type(artifact, type, target.windows_amd64(), scratch)
 						testing.expect(t, ok)

@@ -2686,43 +2686,10 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	case .Typeid:
 		return "typeid", true
 	case .Array, .SIMD, .Fixed_Dynamic_Array, .Dynamic_Array, .Slice,
-	     .Pointer, .SOA_Pointer, .Multi_Pointer, .Matrix:
-		return retained_render_linear_type(artifact, canonical, description, scratch, depth)
-	case .Enumerated_Array:
-		index, index_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
-		if !index_ok {return "", false}
-		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !element_ok {return "", false}
-		prefix := "["
-		if info.retained_enum_array_sparse {prefix = "#sparse["}
-		if len(element) > max(int) - len(prefix) - len(index) - 1 {return "", false}
-		out := make([]u8, len(prefix) + len(index) + 1 + len(element), scratch)
-		if out == nil {return "", false}
-		at := copy(out, prefix)
-		at += copy(out[at:], index)
-		at += copy(out[at:], "]")
-		at += copy(out[at:], element)
-		return string(out[:at]), true
+	     .Pointer, .SOA_Pointer, .Multi_Pointer, .Matrix, .Enumerated_Array, .Map:
+		return retained_render_type_chain(artifact, canonical, description, scratch, depth)
 	case .Bit_Field:
 		return render_member_bit_field(artifact, canonical, info, description, scratch, depth)
-	case .Map:
-		key, key_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
-		if !key_ok {
-			return "", false
-		}
-		value, value_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
-		if !value_ok {
-			return "", false
-		}
-		out := make([]u8, 4 + len(key) + 1 + len(value), scratch)
-		if out == nil {
-			return "", false
-		}
-		at := copy(out, "map[")
-		at += copy(out[at:], key)
-		at += copy(out[at:], "]")
-		at += copy(out[at:], value)
-		return string(out[:at]), true
 	case .Struct, .Distinct, .Enum, .Proc:
 		if info.kind == .Struct && info.retained_soa {
 			element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)

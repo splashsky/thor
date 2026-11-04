@@ -179,8 +179,9 @@ Diagnostic type rendering retains all parameter and result types in order,
 including signatures longer than the previous fixed member buffer. Union
 diagnostic spellings likewise retain every variant in declaration order.
 Procedure-group candidate signatures have no fixed parameter or result limit.
-Contiguous single-element type constructors render iteratively, so deeply
-nested arrays, pointers and slices no longer exhaust the diagnostic depth guard.
+Contiguous value-type constructor chains render iteratively, so deeply nested
+arrays, pointers, slices, enumerated-array elements and map values no longer
+exhaust the diagnostic depth guard. Branching key and index paths remain guarded.
 Typed assignment proves a recursive procedure signature from either its
 named wrapper or its underlying procedure handle when the cycle passes through
 a reserved named type. Anonymous cycles remain uncovered. Declaration
