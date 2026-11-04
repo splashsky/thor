@@ -54,6 +54,82 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		for node, i in nodes {
 			if node.kind == .Block_Statement {block = syntax.Node_ID(i + 1); break}
 		}
+
+		// Reference: m3expr_implicit_switch.
+		@(test)
+		retained_partial_enum_switch_checks_implicit_cases :: proc(t: ^testing.T) {
+			for example in ([?]struct {body: string, expected: semantic.Error}{
+				{"#partial switch e {case (.A), .B:; case:}", .None},
+				{"#partial switch (e) {case .C:}", .None},
+				{"#partial switch e {case e:; case .A:}", .None},
+				{"#partial switch e {case .A:; case (.A):}", .Uncovered_Construct},
+				{"switch e {case .A:; case:}", .Uncovered_Construct},
+			}) {
+				prefix := "package p\nf :: proc() {"
+				suffix := "}\nprovider :: proc(e: enum {A, B, C}) {}\n"
+				text := make([]u8, len(prefix) + len(example.body) + len(suffix))
+				defer delete(text)
+				at := copy(text, prefix)
+				at += copy(text[at:], example.body)
+				copy(text[at:], suffix)
+				bundle := check_text("input.odin", string(text), context.allocator, Build_Config{"windows", "amd64"},
+				                     inspect_package = true, file_id = 1, keep_parsed = true)
+				defer check_free(&bundle)
+				if !testing.expect(t, bundle.front_parsed != nil) {return}
+				nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+				tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+				if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+				defer syntax.destroy_tree(&tree)
+				block := syntax.Node_ID(0)
+				for node, i in nodes {
+					if node.kind == .Block_Statement {block = syntax.Node_ID(i + 1); break}
+				}
+				if !testing.expect(t, block != 0) {return}
+				artifact, artifact_error := semantic.create_artifact(context.allocator)
+				if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+				defer semantic.destroy_artifact(&artifact)
+				checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+				if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+				defer semantic.destroy_retained_checker(&checker)
+				universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+				pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+				file, _ := semantic.artifact_scope(artifact, pkg, .File)
+				if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+				declarations: [2]semantic.Collected_Declaration
+				collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+				if !testing.expect_value(t, collect_error, semantic.Error.None) || !testing.expect_value(t, collected.count, 2) {return}
+				for declaration in declarations {
+					if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
+				}
+				files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
+				files[0].number_reader = {user_data = &bundle, decode = graph_decode_number_literal}
+				messages: [4]diagnostic.Message
+				buffer: [512]u8
+				sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+				input := semantic.Retained_Check_Input{
+					checker = checker, tree = tree, scope = file, node = block, snapshot = bundle.snapshot,
+					retention_owner = declarations[0].symbol, declaration_files = files[:],
+					description = default_check_description(), diagnostics = &sink, scratch = context.allocator,
+					number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+				}
+				report: semantic.Uncovered_Report
+				signature, _, _, resolve_error := semantic.retained_prepare_entity_procedure(input, declarations[1].symbol, &report)
+				if !testing.expect_value(t, resolve_error, semantic.Error.None) {return}
+				info, info_error := semantic.type_info(artifact, signature)
+				if !testing.expect_value(t, info_error, semantic.Error.None) {return}
+				parameter, lookup_error := semantic.lookup_name(artifact, info.params, "e")
+				if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+				enum_type, type_error := semantic.symbol_type(artifact, parameter)
+				if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+				variable, variable_error := semantic.artifact_symbol(artifact, "e", file, .Variable, enum_type, false, {})
+				if !testing.expect_value(t, variable_error, semantic.Error.None) {return}
+				if !testing.expect_value(t, semantic.retained_register_resolved_entity(checker, variable, .Variable), semantic.Error.None) {return}
+				got := semantic.check_retained_statement(input, &report)
+				testing.expectf(t, got == example.expected, "%q: got %v, wanted %v (first %v at %v)",
+				                example.body, got, example.expected, report.first_kind, report.first)
+				testing.expect_value(t, sink.message_count, 0)
+			}
+		}
 		if !testing.expect(t, block != 0) {return}
 		artifact, artifact_error := semantic.create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}

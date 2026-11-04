@@ -5341,7 +5341,8 @@ and range-specific diagnostics remain uncovered.
 Value switches check an optional initializer in a new switch scope and check a
 present selector through the expression dispatcher; an omitted selector has
 boolean type. Supported selectors have boolean, integer, floating-point, or
-ordinary string type. Case values are checked and assigned to that type before
+ordinary string type. `#partial` value switches also accept a complete proven
+enum selector. Case values, including implicit selectors, are checked and assigned to that type before
 case bodies are checked in their own lexical scopes. Exact constant values are
 compared after conversion so duplicate cases, duplicate defaults, incompatible
 case assignments and unsupported comparisons fail closed instead of silently
