@@ -26,6 +26,10 @@ retained_intrinsics_fast_math_types :: proc(t: ^testing.T) {
 			if testing.expect(t, lookup_error == .None && exported) {
 				_, value_error := retained_intrinsics_operand(checker, flag_symbol)
 				testing.expect_value(t, value_error, Error.Unresolved)
+				kind, kind_error := symbol_kind(artifact, flag_symbol)
+				testing.expect(t, kind_error == .None && kind == .Type_Name)
+				type, type_error := symbol_type(artifact, flag_symbol)
+				testing.expect(t, type_error == .None && type == 0)
 			}
 			continue
 		}

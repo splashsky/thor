@@ -3784,6 +3784,14 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_intrinsics_type_names",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_intrinsics_type_names",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_universe_subsystem",
       "category": "checker_declarations",
       "path": "cases/m3decl_universe_subsystem",

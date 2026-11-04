@@ -142,7 +142,7 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		"objc_selector", "objc_class", "objc_ivar", "objc_instancetype", "c_va_list",
 	}) {
 		if scope_member(artifact, scope, name, false) != 0 {continue}
-		_, symbol_error := artifact_symbol(data.artifact, name, scope, .Constant, 0, false, {})
+		_, symbol_error := artifact_symbol(data.artifact, name, scope, .Type_Name, 0, false, {})
 		if symbol_error != .None {return symbol_error}
 	}
 	return .None
