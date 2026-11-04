@@ -132,3 +132,39 @@ retained_procedure_variadic_identity_and_validation :: proc(t: ^testing.T) {
 	_, error = retained_proc_type(artifact, params, results, "c", 1, false)
 	testing.expect_value(t, error, Error.Invalid_Value)
 }
+
+@(test)
+retained_variadic_signature_mutation_fails_closed :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	slice, _ := artifact_slice(artifact, integer)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, params, results, false, "items", slice, {})
+	procedure, procedure_error := retained_proc_type(artifact, params, results, "", 0)
+	if !testing.expect_value(t, procedure_error, Error.None) {return}
+	_, add_error := artifact_symbol(artifact, "later", params, .Variable, integer, false, {})
+	testing.expect_value(t, add_error, Error.None)
+	_, assign_error := retained_type_assignable(artifact, procedure, procedure)
+	testing.expect_value(t, assign_error, Error.Uncovered_Construct)
+	_, comparable_error := retained_type_comparable(artifact, procedure)
+	testing.expect_value(t, comparable_error, Error.Uncovered_Construct)
+	_, relation_error := retained_procedure_assignment_on_target(artifact, procedure, procedure, target.windows_amd64())
+	testing.expect_value(t, relation_error, Error.Uncovered_Construct)
+	other_params, _ := artifact_scope(artifact, 0, .Block)
+	other_results, _ := artifact_scope(artifact, 0, .Block)
+	_ = retained_proc_add(artifact, other_params, other_results, false, "items", slice, {})
+	other, other_error := retained_proc_type(artifact, other_params, other_results, "c", 0, true)
+	if !testing.expect_value(t, other_error, Error.None) {return}
+	data := (^Artifact_Data)(artifact)
+	for symbol, index in data.symbols {
+		if symbol.scope == other_params {
+			testing.expect_value(t, artifact_assign_symbol_type(artifact, Symbol_ID(index + 1), integer), Error.None)
+			break
+		}
+	}
+	_, assign_error = retained_type_assignable(artifact, other, other)
+	testing.expect_value(t, assign_error, Error.Uncovered_Construct)
+}

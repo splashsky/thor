@@ -706,7 +706,8 @@ second result and proven complete. Only the allocator-error policy accepts that 
 The resolver obtains it from `runtime_scope` and fails closed if unavailable.
 Typed assignment and comparability fail closed if a signature's result scope
 no longer matches its retained result type or violates its diverging or
-optional-result count invariant.
+optional-result count invariant, or if its variadic metadata no longer denotes
+a final slice parameter and a valid C-vararg convention.
 It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
 must validate target-specific conventions against the selected target first.

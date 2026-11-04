@@ -64,17 +64,28 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 	case .Proc:
 		if !info.retained_proc || info.params == 0 || info.results == 0 ||
 		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {return false}
-		if _, valid_convention := conv_canonical(data, info.conv_off, info.conv_len); !valid_convention {return false}
+		convention, valid_convention := conv_canonical(data, info.conv_off, info.conv_len)
+		if !valid_convention {return false}
+		parameter_count := 0
+		variadic_type := Type_ID(0)
 		result_count := 0
 		sole_result := Type_ID(0)
 		for symbol in data.symbols {
 			if symbol.scope != info.params && symbol.scope != info.results {continue}
 			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
+			if symbol.scope == info.params {
+				if u64(parameter_count) == u64(info.retained_proc_variadic_index) {variadic_type = symbol.type}
+				parameter_count += 1
+			}
 			if symbol.scope == info.results {
 				result_count += 1
 				sole_result = symbol.type
 			}
 		}
+		if info.retained_proc_c_vararg && (!info.retained_proc_variadic || convention == "" || convention == "contextless") {return false}
+		if info.retained_proc_variadic && (parameter_count == 0 ||
+		   u64(info.retained_proc_variadic_index) + 1 != u64(parameter_count) ||
+		   variadic_type == 0 || data.types[int(variadic_type) - 1].kind != .Slice) {return false}
 		if info.retained_proc_diverging && result_count != 0 ||
 		   info.retained_proc_optional && result_count != 2 {return false}
 		if result_count == 0 {return info.elem_a == 0}
