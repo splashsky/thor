@@ -1042,3 +1042,39 @@ Defer dispatch checks already-covered child statements and diagnoses direct
 local declarations; nested returns, named-result assignments, and control flow
 remain uncovered. The deferred-declaration and return-in-defer findings use
 point spans, matching the reference's token-position diagnostics.
+
+## Generics
+
+Specialization belongs to the defining declaration. A record instance must
+reuse its nominal identity for equal ordered type and constant arguments;
+type aliases are transparent, distinct types and different definitions are
+not. Constant arguments are compared by their converted types and exact values,
+not by the spelling or handle of the argument. Procedure specialization also
+compares the instantiated parameter and result tuple names and constant values,
+not just the ordinary procedure type identity. Stored instance keys and types
+must outlive the checker and must not borrow a source tree or checker-owned exact
+value. An incomplete recursive instance needs an explicit state and must not
+be exposed as a completed one.
+
+Check `where` clauses in source order after binding a particular instance,
+before checking its body. A false or non-constant/non-boolean condition rejects
+that instance; a failed speculative group candidate must not publish its
+findings. For a selected call, preserve the condition location, definitions
+and caller location. Template declarations and unselected candidates do not
+authorize skipping their independent declaration-time obligations.
+
+Group matching must bind and trial candidates in isolation, using the reference
+assignment scores rather than source order. On otherwise equal argument scores,
+the selected reference favors a value-polymorphic candidate over a concrete
+one, then a constrained type-polymorphic candidate over an unconstrained one;
+target-feature matching also affects scores. Tied best candidates and no-match
+findings have distinct diagnostics. Candidate trials cannot publish mutations,
+retention edges or findings for losing candidates. The selected candidate is
+checked with its actual context and its own errors. Global diagnostic ordering,
+body scheduling and source completeness remain graph-composition obligations.
+
+The retained checker currently has no resolved procedure/template or group
+declaration operand, and no artifact-owned polymorphic record-instance keys.
+Until these seams exist, the call and type paths must remain uncovered rather
+than fabricate a checked instance. The existing legacy generic checker does not
+by itself establish retained exact-value, scope or publication correctness.

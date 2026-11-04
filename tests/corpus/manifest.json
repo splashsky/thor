@@ -1,6 +1,34 @@
 {
   "cases": [
     {
+      "id": "m3generics_record_instance_identity",
+      "category": "polymorphic_records",
+      "path": "cases/m3generics_record_instance_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3generics_overload_priority",
+      "category": "procedure_groups",
+      "path": "cases/m3generics_overload_priority",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "10 20 30 40\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3generics_where_instance",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_where_instance",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false",
+      "diagnostic_position": {"offset": 46, "line": 3, "column": 33},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3builtin_raw_data_composites",
       "category": "type_acceptance",
       "path": "cases/m3builtin_raw_data_composites",
