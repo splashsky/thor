@@ -4824,7 +4824,10 @@ parent body proof at the literal's source position. The parent must remain
 unchanged until the child check returns. Name lookup may cross the capture
 boundary for visible constants and types but not for enclosing variables;
 package/universe lookup still needs its separate evidence. A failed or
-inconsistent parent proof cannot authorize a child lookup.
+inconsistent parent proof cannot authorize a child lookup. Resolving a lexical
+declaration from a nested body restores its own associated body proof, rather
+than using the consumer's inner proof; a package declaration has no body
+proof. Missing or mismatched associations fail closed.
 
 Procedure expressions reached inside a checked body prepare their own signature,
 bind it in a nested capture-boundary scope, and check their body with independent

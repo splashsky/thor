@@ -71,6 +71,18 @@ retained_body_lexical_proof_checks_signature_bindings :: proc(t: ^testing.T) {
 		found, lookup_error := retained_lookup_checked(input, "c", &report)
 		testing.expect_value(t, lookup_error, Error.None)
 		testing.expect_value(t, found, constant)
+		file_info := Retained_Declaration_File{file = 1, scope = file, snapshot = snapshot, tree = tree}
+		declaration := Retained_Declaration{
+			collected = {constant, 1, 4, 0}, file_scope = file, declaring_scope = outer_block,
+			enclosing_procedure = signature,
+		}
+		restored, restore_error := retained_declaration_input(input, declaration, file_info, &report)
+		testing.expect_value(t, restore_error, Error.None)
+		testing.expect_value(t, restored.lexical_body, Retained_Lexical_Body(&outer))
+		declaration.declaring_scope = file
+		restored, restore_error = retained_declaration_input(input, declaration, file_info, &report)
+		testing.expect_value(t, restore_error, Error.None)
+		testing.expect(t, restored.lexical_body == nil)
 		_, lookup_error = retained_lookup_checked(input, "x", &report)
 		testing.expect_value(t, lookup_error, Error.Uncovered_Construct)
 		input.conditional_lookup_guard = false

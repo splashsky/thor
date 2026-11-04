@@ -144,6 +144,24 @@ retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_
 	declaration_input.expected_type = 0
 	declaration_input.number_reader = file.number_reader
 	declaration_input.text_reader = file.text_reader
+	if input.lexical_body != nil {
+		declaration_input.lexical_body = nil
+		if entry.declaring_scope != entry.file_scope {
+			for current := input.lexical_body; current != nil; {
+				body := (^Retained_Lexical_Body_Data)(current)
+				if body.tree != file.tree || body.snapshot != file.snapshot {return {}, retained_uncovered_node(input, report)}
+				for scope in body.scopes {
+					if scope.scope == entry.declaring_scope {
+						declaration_input.lexical_body = current
+						break
+					}
+				}
+				if declaration_input.lexical_body != nil {break}
+				current = body.parent
+			}
+			if declaration_input.lexical_body == nil {return {}, retained_uncovered_node(input, report)}
+		}
+	}
 	return declaration_input, .None
 }
 
