@@ -22,101 +22,6 @@ retained_parameter_default_records_checked_constants :: proc(t: ^testing.T) {
 			{kind = .EOF, span = {1, 13, 13}}, {}, {},
 		}
 
-		// Reference: m3expr_default_nil.
-		@(test)
-		retained_parameter_default_records_checked_nil :: proc(t: ^testing.T) {
-			for wrapped in ([2]bool{false, true}) {
-				text := "proc(n:^int=nil)"
-				if wrapped {text = "proc(n:^int=(nil))"}
-				snapshot, _ := source.create_snapshot(1, "input", text, context.allocator)
-				tokens := [12]syntax.Token{
-					{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
-					{kind = .Identifier, span = {1, 5, 6}}, {kind = .Colon, span = {1, 6, 7}},
-					{kind = .Pointer, span = {1, 7, 8}}, {kind = .Identifier, span = {1, 8, 11}},
-					{kind = .Assign, span = {1, 11, 12}}, {kind = .Identifier, span = {1, 12, 15}},
-					{kind = .Close_Paren, span = {1, 15, 16}}, {kind = .EOF, span = {1, 16, 16}}, {}, {},
-				}
-
-				@(test)
-				retained_nil_default_requires_checked_nilable_destination :: proc(t: ^testing.T) {
-					f: Retained_Builtin_Test
-					if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
-					defer retained_builtin_test_destroy(&f)
-					universe, _ := artifact_scope(f.artifact, 0, .Universe)
-					f.scope, _ = artifact_scope(f.artifact, universe, .Package)
-					testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
-					integer, _ := retained_typed_basic(f.artifact, .Int)
-					pointer, _ := artifact_pointer(f.artifact, integer)
-					params, _ := artifact_scope(f.artifact, f.scope, .Block)
-					bad, _ := artifact_symbol(f.artifact, "bad", params, .Variable, integer, false, {})
-					testing.expect_value(t, retained_call_test_nil_default(&f, bad, integer), Error.Uncovered_Construct)
-					_, _, found, default_error := parameter_default_value(f.artifact, bad)
-					testing.expect_value(t, default_error, Error.None)
-					testing.expect(t, !found)
-					unchecked, _ := artifact_symbol(f.artifact, "unchecked", params, .Variable, pointer, false, {})
-					testing.expect_value(t, artifact_param_default_nil(f.artifact, unchecked, "nil"), Error.None)
-					present, proven, proof_error := retained_proven_parameter_default(retained_builtin_test_input(&f), unchecked)
-					testing.expect_value(t, proof_error, Error.None)
-					testing.expect(t, present && !proven)
-				}
-				nodes := [14]syntax.Node{
-					{kind = .File, span = {1, 0, 16}, tokens = {0, 10}},
-					{kind = .Procedure_Type, parent = 1, span = {1, 0, 16}, tokens = {0, 9}},
-					{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
-					{kind = .Parameter_List, parent = 2, span = {1, 4, 16}, tokens = {1, 9}},
-					{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 15}, tokens = {2, 8}},
-					{kind = .Name_List, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
-					{kind = .Name, parent = 6, span = {1, 5, 6}, tokens = {2, 3}},
-					{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
-					{kind = .Pointer_Type, parent = 5, span = {1, 7, 11}, tokens = {4, 6}},
-					{kind = .Operator, parent = 9, span = {1, 7, 8}, tokens = {4, 5}},
-					{kind = .Identifier_Expression, parent = 9, span = {1, 8, 11}, tokens = {5, 6}},
-					{kind = .Operator, parent = 5, span = {1, 11, 12}, tokens = {6, 7}},
-					{kind = .Identifier_Expression, parent = 5, span = {1, 12, 15}, tokens = {7, 8}}, {},
-				}
-				token_count, node_count := 10, 13
-				if wrapped {
-					tokens[7] = {kind = .Open_Paren, span = {1, 12, 13}}
-					tokens[8] = {kind = .Identifier, span = {1, 13, 16}}
-					tokens[9] = {kind = .Close_Paren, span = {1, 16, 17}}
-					tokens[10] = {kind = .Close_Paren, span = {1, 17, 18}}
-					tokens[11] = {kind = .EOF, span = {1, 18, 18}}
-					nodes[0].span.end, nodes[0].tokens.end = 18, 12
-					nodes[1].span.end, nodes[1].tokens.end = 18, 11
-					nodes[3].span.end, nodes[3].tokens.end = 18, 11
-					nodes[4].span.end, nodes[4].tokens.end = 17, 10
-					nodes[12] = {kind = .Parenthesized_Expression, parent = 5, span = {1, 12, 17}, tokens = {7, 10}}
-					nodes[13] = {kind = .Identifier_Expression, parent = 13, span = {1, 13, 16}, tokens = {8, 9}}
-					token_count, node_count = 12, 14
-				}
-				tree, _ := syntax.create_tree(snapshot, tokens[:token_count], nodes[:node_count], context.allocator)
-				artifact, _ := create_artifact(context.allocator)
-				checker, _ := create_retained_checker(artifact, context.allocator)
-				universe, _ := artifact_scope(artifact, 0, .Universe)
-				scope, _ := artifact_scope(artifact, universe, .Package)
-				testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
-				input := Retained_Check_Input{
-					checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-					description = target.windows_amd64(), scratch = context.allocator,
-				}
-				report: Uncovered_Report
-				procedure, error := retained_resolve_type(input, &report)
-				if testing.expect_value(t, error, Error.None) {
-					info, _ := type_info(artifact, procedure)
-					symbol, _ := lookup_name(artifact, info.params, "n")
-					constant, is_nil, found, default_error := parameter_default_value(artifact, symbol)
-					testing.expect_value(t, default_error, Error.None)
-					testing.expect(t, found && is_nil && constant == 0)
-					present, proven, proof_error := retained_proven_parameter_default(input, symbol)
-					testing.expect_value(t, proof_error, Error.None)
-					testing.expect(t, present && proven)
-				}
-				destroy_retained_checker(&checker)
-				destroy_artifact(&artifact)
-				syntax.destroy_tree(&tree)
-				source.destroy_snapshot(&snapshot)
-			}
-		}
 		nodes := [12]syntax.Node{
 			{kind = .File, span = {1, 0, 13}, tokens = {0, 9}},
 			{kind = .Procedure_Type, parent = 1, span = {1, 0, 13}, tokens = {0, 8}},
@@ -187,4 +92,101 @@ retained_parameter_default_records_checked_constants :: proc(t: ^testing.T) {
 		syntax.destroy_tree(&tree)
 		source.destroy_snapshot(&snapshot)
 	}
+}
+
+// Reference: m3expr_default_nil.
+@(test)
+retained_parameter_default_records_checked_nil :: proc(t: ^testing.T) {
+	for wrapped in ([2]bool{false, true}) {
+		text := "proc(n:^int=nil)"
+		if wrapped {text = "proc(n:^int=(nil))"}
+		snapshot, _ := source.create_snapshot(1, "input", text, context.allocator)
+		tokens := [12]syntax.Token{
+			{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+			{kind = .Identifier, span = {1, 5, 6}}, {kind = .Colon, span = {1, 6, 7}},
+			{kind = .Pointer, span = {1, 7, 8}}, {kind = .Identifier, span = {1, 8, 11}},
+			{kind = .Assign, span = {1, 11, 12}}, {kind = .Identifier, span = {1, 12, 15}},
+			{kind = .Close_Paren, span = {1, 15, 16}}, {kind = .EOF, span = {1, 16, 16}}, {}, {},
+		}
+
+		nodes := [14]syntax.Node{
+			{kind = .File, span = {1, 0, 16}, tokens = {0, 10}},
+			{kind = .Procedure_Type, parent = 1, span = {1, 0, 16}, tokens = {0, 9}},
+			{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+			{kind = .Parameter_List, parent = 2, span = {1, 4, 16}, tokens = {1, 9}},
+			{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 15}, tokens = {2, 8}},
+			{kind = .Name_List, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
+			{kind = .Name, parent = 6, span = {1, 5, 6}, tokens = {2, 3}},
+			{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
+			{kind = .Pointer_Type, parent = 5, span = {1, 7, 11}, tokens = {4, 6}},
+			{kind = .Operator, parent = 9, span = {1, 7, 8}, tokens = {4, 5}},
+			{kind = .Identifier_Expression, parent = 9, span = {1, 8, 11}, tokens = {5, 6}},
+			{kind = .Operator, parent = 5, span = {1, 11, 12}, tokens = {6, 7}},
+			{kind = .Identifier_Expression, parent = 5, span = {1, 12, 15}, tokens = {7, 8}}, {},
+		}
+		token_count, node_count := 10, 13
+		if wrapped {
+			tokens[7] = {kind = .Open_Paren, span = {1, 12, 13}}
+			tokens[8] = {kind = .Identifier, span = {1, 13, 16}}
+			tokens[9] = {kind = .Close_Paren, span = {1, 16, 17}}
+			tokens[10] = {kind = .Close_Paren, span = {1, 17, 18}}
+			tokens[11] = {kind = .EOF, span = {1, 18, 18}}
+			nodes[0].span.end, nodes[0].tokens.end = 18, 12
+			nodes[1].span.end, nodes[1].tokens.end = 18, 11
+			nodes[3].span.end, nodes[3].tokens.end = 18, 11
+			nodes[4].span.end, nodes[4].tokens.end = 17, 10
+			nodes[12] = {kind = .Parenthesized_Expression, parent = 5, span = {1, 12, 17}, tokens = {7, 10}}
+			nodes[13] = {kind = .Identifier_Expression, parent = 13, span = {1, 13, 16}, tokens = {8, 9}}
+			token_count, node_count = 12, 14
+		}
+		tree, _ := syntax.create_tree(snapshot, tokens[:token_count], nodes[:node_count], context.allocator)
+		artifact, _ := create_artifact(context.allocator)
+		checker, _ := create_retained_checker(artifact, context.allocator)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		scope, _ := artifact_scope(artifact, universe, .Package)
+		testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		procedure, error := retained_resolve_type(input, &report)
+		if testing.expect_value(t, error, Error.None) {
+			info, _ := type_info(artifact, procedure)
+			symbol, _ := lookup_name(artifact, info.params, "n")
+			constant, is_nil, found, default_error := parameter_default_value(artifact, symbol)
+			testing.expect_value(t, default_error, Error.None)
+			testing.expect(t, found && is_nil && constant == 0)
+			present, proven, proof_error := retained_proven_parameter_default(input, symbol)
+			testing.expect_value(t, proof_error, Error.None)
+			testing.expect(t, present && proven)
+		}
+		destroy_retained_checker(&checker)
+		destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
+@(test)
+retained_nil_default_requires_checked_nilable_destination :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+	defer retained_builtin_test_destroy(&f)
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+	integer, _ := retained_typed_basic(f.artifact, .Int)
+	pointer, _ := artifact_pointer(f.artifact, integer)
+	params, _ := artifact_scope(f.artifact, f.scope, .Block)
+	bad, _ := artifact_symbol(f.artifact, "bad", params, .Variable, integer, false, {})
+	testing.expect_value(t, retained_call_test_nil_default(&f, bad, integer), Error.Uncovered_Construct)
+	_, _, found, default_error := parameter_default_value(f.artifact, bad)
+	testing.expect_value(t, default_error, Error.None)
+	testing.expect(t, !found)
+	unchecked, _ := artifact_symbol(f.artifact, "unchecked", params, .Variable, pointer, false, {})
+	testing.expect_value(t, artifact_param_default_nil(f.artifact, unchecked, "nil"), Error.None)
+	present, proven, proof_error := retained_proven_parameter_default(retained_builtin_test_input(&f), unchecked)
+	testing.expect_value(t, proof_error, Error.None)
+	testing.expect(t, present && !proven)
 }
