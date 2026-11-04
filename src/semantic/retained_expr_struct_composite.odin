@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -121,6 +122,30 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 		elements += 1
 		current, first_error = syntax.next_sibling(input.tree, current)
 		if first_error != .None {return {}, .Invalid_Value}
+	}
+	if elements > count && input.diagnostics != nil && count < max(int) {
+		current := first
+		for field_type in fields {
+			element, element_error := syntax.node(input.tree, current)
+			if element_error != .None {return {}, .Invalid_Value}
+			if element.kind != .Literal_Expression {return retained_expr_uncovered(input, report)}
+			_, value_error := retained_composite_element(input, report, current, field_type)
+			if value_error != .None {return {}, value_error}
+			current, first_error = syntax.next_sibling(input.tree, current)
+			if first_error != .None {return {}, .Invalid_Value}
+		}
+		excess, excess_error := syntax.node(input.tree, current)
+		if excess_error != .None {return {}, .Invalid_Value}
+		messages: [1]diagnostic.Message
+		text: [128]u8
+		found, finding_error := check_composite_arity(count, count + 1, excess.span, messages[:], nil, text[:])
+		if finding_error != .None {return {}, finding_error}
+		if found != 1 {return {}, .Invalid_Value}
+		messages[0].help = ""
+		if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+			return {}, record_error
+		}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if elements != count {return retained_expr_uncovered(input, report)}
 	has_runtime := false
