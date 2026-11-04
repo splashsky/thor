@@ -94,7 +94,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {outer: for {}; {outer: for {break outer}}}\n", "Duplicate label with the name 'outer'", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() {outer: for {}}; outer: for {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {outer: for {_ = outer}}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {outer: for {defer break outer}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {outer: for {defer break outer}}\n", "A labelled 'break' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {outer: for {defer continue outer}}\n", "A labelled 'continue' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {outer: for {defer {break outer; _ = 1}}}\n", "Statements after this 'break' are never executed", 2, .None},
+		{"package p\nmain :: proc() {defer {outer: for {break outer}}}\n", "A labelled 'break' cannot be used within a 'defer'", 1, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {defer break outer}}}\n", "A labelled 'break' cannot be used within a 'defer'", 2, .None},
+		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {defer continue outer}}}\n", "A labelled 'continue' cannot be used within a 'defer'", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {for {break outer}}}}\n", "Missing return statement at the end of the procedure", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: {for {break outer}}}}\n", "Missing return statement at the end of the procedure", 1, .None},
 		{"package p\nmain :: proc() {_ = proc() -> proc() {outer: for {for {continue outer}}}}\n", "", 0, .None},
@@ -179,6 +184,27 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.message == "A labelled 'break' cannot be used within a 'defer'" ||
+			   example.message == "A labelled 'continue' cannot be used within a 'defer'" {
+				for node, i in nodes {
+					if node.kind != .Branch_Statement {continue}
+					operator, operator_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, operator_error, syntax.Error.None) || operator == 0 {break}
+					name, name_error := syntax.next_sibling(tree, operator)
+					if !testing.expect_value(t, name_error, syntax.Error.None) || name == 0 {break}
+					name_node, name_node_error := syntax.node(tree, name)
+					if testing.expect_value(t, name_node_error, syntax.Error.None) {
+						testing.expect_value(t, messages[0].primary, name_node.span)
+					}
+					break
+				}
+				if example.count == 2 {
+					testing.expect_value(t, messages[1].message, "Missing return statement at the end of the procedure")
+				}
+			}
+			if example.count == 2 && example.message == "Statements after this 'break' are never executed" {
+				testing.expect_value(t, messages[1].message, "A labelled 'break' cannot be used within a 'defer'")
+			}
 			if example.message == "Duplicate label with the name 'outer'" {
 				last := syntax.Node_ID(0)
 				for node, i in nodes {

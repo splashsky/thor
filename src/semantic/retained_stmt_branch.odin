@@ -48,7 +48,7 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 	if name == "" || name == "_" {return retained_uncovered_node(input, report)}
 	resolution, resolution_error := retained_resolve_branch_target(input, true, continuation, true)
 	if resolution_error != .None {return resolution_error}
-	if !resolution.procedure_found || resolution.in_defer || resolution.uncovered_context {
+	if !resolution.procedure_found || resolution.uncovered_context {
 		return retained_uncovered_node(input, report)
 	}
 	symbol, lookup_error := retained_lookup_checked(input, name, report)
@@ -90,6 +90,14 @@ retained_stmt_labeled_branch :: proc(input: Retained_Check_Input, label: syntax.
 			if flow_error := retained_flow_break(input, parent); flow_error != .None {return flow_error}
 		}
 		parent = ancestor.parent
+	}
+	if resolution.in_defer {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		message := "A labelled 'break' cannot be used within a 'defer'"
+		if continuation {message = "A labelled 'continue' cannot be used within a 'defer'"}
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = label_node.span, message = message,
+		})
 	}
 	return .None
 }

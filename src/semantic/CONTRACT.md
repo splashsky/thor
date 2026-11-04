@@ -4832,9 +4832,13 @@ body records each label's symbol and target; repeated names in the same
 procedure receive the reference duplicate-label diagnostic at the later name.
 Labeled branches resolve through the same checked lexical
 lookup, require an enclosing associated target, and fail closed for absent,
-shadowed, invalid, deferred or unsupported targets. A labeled break records
+shadowed, invalid or unsupported targets. When a resolved target is inside a
+defer, the branch records the reference's labeled-defer diagnostic at the
+label. A labeled branch followed by a statement reports unreachable code
+before its target diagnostics, including inside deferred blocks. A labeled break records
 the target and each exited loop or switch; a labeled continue records only
-exited inner loops or switches. Termination consults this checked flow
+exited inner loops or switches. This flow evidence also applies to an invalid
+deferred branch for reference missing-return recovery. Termination consults this checked flow
 evidence. Label tables and scopes are independent across nested procedures.
 
 Nested body evidence composes the inner capture-boundary scope with the live

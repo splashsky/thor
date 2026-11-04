@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3stmt_labeled_defer_flow",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_labeled_defer_flow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A labelled 'break' cannot be used within a 'defer'"
+    },
+    {
+      "id": "m3stmt_labeled_defer_unreachable",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_labeled_defer_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Statements after this 'break' are never executed"
+    },
+    {
       "id": "m3stmt_duplicate_labels",
       "category": "control_directive_error",
       "path": "cases/m3stmt_duplicate_labels",
