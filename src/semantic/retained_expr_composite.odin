@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 
 @(private="package", require_results)
@@ -92,7 +93,11 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
 	}
-	if count != info.count {return retained_expr_uncovered(input, report)}
+	short := count > 0 && count < info.count
+	if count != info.count && (!short || input.diagnostics == nil ||
+	   count > u64(max(int)) || info.count > u64(max(i64))) {
+		return retained_expr_uncovered(input, report)
+	}
 	has_runtime := false
 	for current := element; current != 0; {
 		value, value_error := retained_composite_element(input, report, current, info.elem_a)
@@ -100,6 +105,18 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if value.mode != .Constant {has_runtime = true}
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
+	}
+	if short {
+		messages: [1]diagnostic.Message
+		text: [128]u8
+		found, finding_error := check_array_few(info.count, int(count), node.span, messages[:], nil, text[:])
+		if finding_error != .None {return {}, finding_error}
+		if found != 1 {return {}, .Invalid_Value}
+		messages[0].help = ""
+		if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+			return {}, record_error
+		}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if !has_runtime {return retained_expr_uncovered(input, report)}
 	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None

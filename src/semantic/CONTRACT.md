@@ -1368,7 +1368,11 @@ basic element type, and exactly the required number of positional values are
 checked in source order. Each value receives the element hint and must have
 the identical element type after covered untyped conversion. If at least one
 element is nonconstant, the result is a runtime value of the array type with
-whole-literal provenance. Fully constant compounds, empty arrays, keyed values,
+whole-literal provenance. A nonempty short positional literal whose array count
+fits in a signed 64-bit integer checks all its elements first; if all are
+covered and a diagnostic sink is supplied, it records the reference count
+error at the literal span and returns an invalid operand. With no sink, it
+remains uncovered. Correctly sized fully constant compounds, empty arrays, keyed values,
 tuple expansion, assignment failures and other composite forms fail closed.
 Explicitly typed composites also fail closed with a nonzero retention owner:
 the type-expression resolver does not record written type-name dependencies.
