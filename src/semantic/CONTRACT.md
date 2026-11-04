@@ -3148,10 +3148,10 @@ It preserves a right-hand-side diagnostic without adding a duplicate. A single
 call returning a tuple can supply a matching list of two or more blank targets
 when its elements are typed and non-tuple; each element is checked as a blank
 assignment. Matching lists of multiple scalar expressions are checked in
-expression order before their corresponding blank assignments. A single plain
-identifier can be assigned a scalar when it resolves to a registered mutable
-lexical operand, vet/style options and file tags are absent, and it is not
-inside a defer; the destination type is the right-hand expression's hint.
+expression order before their corresponding assignments. Plain identifier
+targets can receive scalar expressions when they resolve to registered mutable
+lexical operands, vet/style options and file tags are absent, and they are not
+inside a defer; each destination type is its right-hand expression's hint.
 Other targets, compound assignments, other multiple-operand forms, optional
 values, deferred variable assignments, and unsupported calls remain uncovered. Scalar blank
 assignments and initialized local declarations accept single-valued literal,

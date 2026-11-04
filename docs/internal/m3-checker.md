@@ -620,9 +620,9 @@ assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
 Multiple blank assignment targets can discard a call's matching typed tuple or
-a matching scalar expression list. A registered mutable local can be assigned
-a single scalar expression outside a defer when local vet/style handling is
-known inactive.
+a matching scalar expression list. Lists of registered mutable locals and
+blanks can receive matching scalar expression lists outside a defer when local
+vet/style handling is known inactive.
 Conditionless loops and loops with a single identifier or literal condition
 check their block bodies; comparisons, init/post headers, branch statements,
 and lone-local control bodies still require additional checking.
