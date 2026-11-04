@@ -93,7 +93,15 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if artifact_error != .None {return artifact_error}
 	info := artifact.types[int(base) - 1]
 	any_tag := info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any
-	if any_tag && partial {return retained_uncovered_node(input, report)}
+	if any_tag && partial {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		statement, statement_error := syntax.node(input.tree, input.node)
+		if statement_error != .None {return .Invalid_Value}
+		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = statement.span,
+			message = "#partial switch statement may only be used with a union",
+		}); record_error != .None {return record_error}
+	}
 	if !any_tag && (info.kind != .Union || !info.retained_union || info.retained_union_invalid_nil) {
 		return retained_uncovered_node(nested, report)
 	}

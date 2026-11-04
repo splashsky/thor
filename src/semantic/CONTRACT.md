@@ -5578,8 +5578,8 @@ nil and unrenderable duplicate cases, pointer bindings and unsupported control f
 uncovered.
 An `any` type switch accepts represented case types without an exhaustiveness
 requirement, checks duplicates by type identity, and binds single-type cases to
-that type and multi-type or default cases to `any`. `#partial` on `any` remains
-uncovered.
+that type and multi-type or default cases to `any`. `#partial` on `any` reports
+the reference error over the switch and then continues checking its clauses.
 Checking does not retain lowering or whole-switch effects.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression

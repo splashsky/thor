@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_partial_any_type_switch",
+      "category": "control_directive_error",
+      "path": "cases/m3stmt_partial_any_type_switch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#partial switch statement may only be used with a union"
+    },
+    {
       "id": "m3stmt_any_type_switch",
       "category": "checker_statements",
       "path": "cases/m3stmt_any_type_switch",

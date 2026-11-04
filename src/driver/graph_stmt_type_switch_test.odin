@@ -40,10 +40,11 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 
 		@(test)
 		retained_any_type_switch_checks_cases :: proc(t: ^testing.T) {
-			for example in ([?]struct {text, message: string}{
-				{"package p\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v; case: _ = v}}\n", ""},
-				{"package p\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", ""},
-				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'"},
+			for example in ([?]struct {text, message: string, count: int}{
+				{"package p\nmain :: proc() {switch v in x {case int: _ = v + 1; case bool: _ = !v; case: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case int, bool: _ = v}}\n", "", 0},
+				{"package p\nmain :: proc() {switch v in x {case int:; case (int):}}\n", "Duplicate type case '(int)'", 1},
+				{"package p\nmain :: proc() {#partial switch v in x {case int:; case (int):}}\n", "#partial switch statement may only be used with a union", 2},
 			}) {
 				bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 				                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -55,7 +56,7 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				defer syntax.destroy_tree(&tree)
 				statement := syntax.Node_ID(0)
 				for node, i in nodes {
-					if node.kind == .Type_Switch_Statement {statement = syntax.Node_ID(i + 1); break}
+					if node.kind == .Control_Directive_Statement || node.kind == .Type_Switch_Statement {statement = syntax.Node_ID(i + 1); break}
 				}
 				if !testing.expect(t, statement != 0) {return}
 				artifact, artifact_error := semantic.create_artifact(context.allocator)
@@ -87,12 +88,20 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 				got := semantic.check_retained_statement(input, &report)
 				testing.expectf(t, got == .None, "%q: got %v (first %v at %v)",
 				                example.text, got, report.first_kind, report.first)
-				if example.message == "" {
-					testing.expect_value(t, sink.message_count, 0)
-				} else if testing.expect_value(t, sink.message_count, 1) {
+				if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 					testing.expect_value(t, messages[0].message, example.message)
-					if testing.expect_value(t, len(messages[0].labels), 1) {
-						testing.expect_value(t, messages[0].labels[0].message, "previous type case")
+					if example.count == 2 {
+						testing.expect_value(t, messages[1].message, "Duplicate type case '(int)'")
+						for node in nodes {
+							if node.kind == .Type_Switch_Statement {
+								testing.expect_value(t, messages[0].primary, node.span)
+								break
+							}
+						}
+					}
+					last := messages[example.count - 1]
+					if testing.expect_value(t, len(last.labels), 1) {
+						testing.expect_value(t, last.labels[0].message, "previous type case")
 					}
 				}
 			}

@@ -1755,7 +1755,7 @@ Missing union type-switch variants are diagnosed before repeated cases.
 Unmatched basic type cases are diagnosed in case order after exhaustiveness;
 their bindings retain the original union type.
 Type switches on `any` check case identities and bind each clause without
-requiring exhaustiveness.
+requiring exhaustiveness; `#partial` reports the reference error and continues.
 
 Inferred multi-name locals can unpack one checked tuple of matching typed basic
 elements, or initialize from equal-length lists of checked scalar basics.
