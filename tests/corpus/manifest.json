@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_private_file_tag",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_private_file_tag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3_type_render_long_union",
       "category": "type_rejection",
       "path": "cases/m3_type_render_long_union",

@@ -99,8 +99,11 @@ retained_package_bindings_reject_unresolved_using_and_when :: proc(t: ^testing.T
 		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 		file, _ := semantic.artifact_scope(artifact, pkg, .File)
 		declarations: [16]semantic.Collected_Declaration
-		_, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
 		if testing.expect_value(t, collect_error, semantic.Error.None) {
+			if text == "package p\nusing x: int\n" || text == "package p\nforeign { when true { x: int } }\n" {
+				testing.expect(t, collected.binding_uncovered != 0)
+			}
 			if text == "package p\nx :: 1\n" {
 				target, target_error := semantic.artifact_scope(artifact, universe, .Package)
 				if testing.expect_value(t, target_error, semantic.Error.None) {
@@ -168,4 +171,66 @@ retained_package_bindings_require_selected_when_declarations :: proc(t: ^testing
 	testing.expect(t, error == .None && complete)
 	_, lookup_error := semantic.lookup_name(artifact, file, "inactive")
 	testing.expect_value(t, lookup_error, semantic.Error.Unresolved)
+}
+
+@(test)
+retained_collection_applies_file_visibility_tags :: proc(t: ^testing.T) {
+	first := check_text("private.odin", "#+private file\n#+private package\npackage p\nlocal :: 1\n@(private=\"package\") shared :: 2\nforeign { external :: proc() --- }\nwhen 1 == 1 { conditional :: 3 }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&first)
+	second := check_text("other.odin", "package p\nlocal :: 4\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
+	defer check_free(&second)
+	bundles := [?]^Check_Bundle{&first, &second}
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	files: [2]semantic.Retained_Declaration_File
+	declarations: [16]semantic.Collected_Declaration
+	when_node := syntax.Node_ID(0)
+	for bundle, i in bundles {
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		files[i] = {file = source.File_ID(i + 1), snapshot = bundle.snapshot, tree = tree,
+			text_reader = {user_data = bundle, decode = graph_decode_text_literal},
+			number_reader = {user_data = bundle, decode = graph_decode_number_literal}}
+		files[i].scope, _ = semantic.artifact_scope(artifact, pkg, .File)
+		collected, collect_error := semantic.collect_retained_pending_file_declarations(artifact, pkg, files[i].scope, bundle.snapshot, tree, declarations[:], files[i].text_reader)
+		if !testing.expect_value(t, collect_error, semantic.Error.None) {return}
+		if i == 0 {
+			testing.expect_value(t, collected.uncovered, 1)
+			testing.expect_value(t, collected.binding_uncovered, 0)
+			for node, index in nodes {
+				if node.kind == .When_Statement && node.parent == 1 {when_node = syntax.Node_ID(index + 1)}
+			}
+		}
+	}
+	defer {
+		for &file in files {syntax.destroy_tree(&file.tree)}
+	}
+	if !testing.expect(t, when_node != 0) {return}
+	input := semantic.Retained_Check_Input{
+		checker = checker, scope = files[0].scope, snapshot = files[0].snapshot, tree = files[0].tree,
+		node = when_node, scratch = context.allocator, description = default_check_description(),
+		number_reader = files[0].number_reader, text_reader = files[0].text_reader, declaration_files = files[:],
+	}
+	report: semantic.Uncovered_Report
+	count, when_error := semantic.retained_collect_when(input, declarations[:], &report)
+	testing.expect_value(t, when_error, semantic.Error.None)
+	testing.expect_value(t, count, 1)
+	for name in ([?]string{"local", "external", "conditional"}) {
+		_, in_first := semantic.lookup_name(artifact, files[0].scope, name)
+		_, in_second := semantic.lookup_name(artifact, files[1].scope, name)
+		testing.expect_value(t, in_first, semantic.Error.None)
+		testing.expect_value(t, in_second, semantic.Error.None if name == "local" else semantic.Error.Unresolved)
+	}
+	_, exported, shared_error := semantic.lookup_package_member(artifact, pkg, "shared")
+	testing.expect(t, shared_error == .None && !exported)
+	complete, proof_error := semantic.retained_package_bindings_complete(input)
+	testing.expect(t, proof_error == .None && complete)
 }

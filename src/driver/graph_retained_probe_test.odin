@@ -405,7 +405,9 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 	result.files = order_count
 	result.direct_imports, result.links = direct_imports, graph.link_count
 	if order_count == 0 {return result, .Invalid_Value}
-	only_file_directives := true
+	bindings_incomplete := false
+	binding_first: source.Span
+	binding_first_kind := syntax.Kind.Invalid
 	for file_index in order[:order_count] {
 		file := &graph.files[file_index]
 		owner := &retained[file_index]
@@ -416,8 +418,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		owner.count = collected.count
 		result.declarations += collected.count
 		if collect_error != .None {return result, collect_error}
-		for count, kind in collected.uncovered_kinds {
-			if count != 0 && syntax.Kind(kind) != .Expression_Statement {only_file_directives = false}
+		if collected.binding_uncovered != 0 {
+			bindings_incomplete = true
+			if binding_first.file == 0 {
+				binding_first, binding_first_kind = collected.binding_first.span, collected.binding_first_kind
+			}
 		}
 		if coverage != nil {
 			entry := &coverage[file.package_index]
@@ -544,7 +549,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			coverage[package_index].plain_bindings_proven = proven
 		}
 	}
-	if coverage != nil && (unsupported_import.file != 0 || result.first.file != 0 && !only_file_directives) {
+	if coverage != nil && (unsupported_import.file != 0 || result.first.file != 0 && bindings_incomplete) {
 		has_nested_import := false
 		for stats in coverage {
 			if stats.nested_imports != 0 {has_nested_import = true; break}
@@ -561,7 +566,11 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 		return result, .Uncovered_Construct
 	}
 	if result.first.file != 0 {
-		if coverage == nil || !only_file_directives {return result, .Uncovered_Construct}
+		if coverage == nil {return result, .Uncovered_Construct}
+		if bindings_incomplete {
+			result.first, result.first_kind = binding_first, binding_first_kind
+			return result, .Uncovered_Construct
+		}
 		result.first = {}
 		result.first_kind = .Invalid
 	}

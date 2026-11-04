@@ -227,6 +227,13 @@ It classifies each constant initializer that is a direct, parenthesized, or
 call-policy-wrapped procedure literal as a procedure symbol; other initializers keep their existing
 classification. This identifies the declaration only and does not check its
 signature, body, attributes, or runtime effects.
+Retained collection applies the source file's `#+private` default to values
+and foreign block members, with an explicit declaration or block visibility
+taking precedence. Package-private names remain in the package scope;
+file-private names use the file scope. Explicitly exported foreign library
+bindings retain their package scope and inherit file privacy. An unrecognized
+non-ASCII private-tag spelling is uncovered rather than guessed. The older
+`collect_file_declarations` entry does not apply these retained-only rules.
 For those value declarations it does not check attributes, infer their effects,
 or authorize success. The caller must check attributes and the underlying
 declaration before publishing any result. Attribute groups containing `private`
@@ -266,6 +273,15 @@ block and import has been collected without unresolved binding-producing
 items. A file's collection additionally requires its file-local bindings.
 The absence of a name in a partial artifact is not an undeclared-name proof;
 universe and lexical bindings must also be complete for unqualified lookup.
+`Collection_Result.binding_uncovered` and its first node/kind separately count
+uncovered items that may leave pending bindings incomplete. A supported foreign
+block or explicitly named foreign library remains in the ordinary uncovered
+count for later library, attribute and declaration checking, but does not by
+itself increment this binding count; unsupported members do. File-level
+expression statements in the pending scan have no declaration bindings and
+remain uncovered for later checking. Deferred imports and `when` statements
+are excluded from the binding count and must still be handled separately.
+Neither a zero binding count nor any recorded prefix proves a complete scope.
 
 `retained_package_bindings_complete` re-examines the package enclosing
 `input.scope` and returns whether its currently recorded package/file source
@@ -282,7 +298,7 @@ persistent proof handle.
 
 The check matches names, source spans, scopes and private visibility, including
 supported attributed values, explicitly named foreign imports and supported
-foreign block members. It visits only justified literal/scope-independent
+foreign block members, as well as file-tag visibility defaults. It visits only justified literal/scope-independent
 `when` branches. It rejects missing or extra package/file symbols, duplicate
 file contexts, `using` edges, conditional imports and unsupported binding
 forms. Its `false, None` means evidence is insufficient, not that a program is

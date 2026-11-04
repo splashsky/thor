@@ -205,7 +205,7 @@ retained_foreign_value :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -
 }
 
 @(private="package", require_results)
-retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, tree: syntax.Tree, text: string, reader: Text_Literal_Reader, file: source.File_ID, block: syntax.Node_ID, block_private, block_file_private: bool, output: []Collected_Declaration, report: ^Collection_Result) -> (int, bool, Error) {
+retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, tree: syntax.Tree, text: string, reader: Text_Literal_Reader, file: source.File_ID, block: syntax.Node_ID, block_private, block_file_private, default_private, default_file_private: bool, output: []Collected_Declaration, report: ^Collection_Result) -> (int, bool, Error) {
 	count := 0
 	complete := true
 	for pass in 0..<2 {
@@ -240,6 +240,9 @@ retained_collect_foreign_block :: proc(artifact: Artifact, package_scope, file_s
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return count, false, .Invalid_Value}
 				continue
+			}
+			if !private {
+				private, file_private = default_private, default_file_private
 			}
 			name, name_error := syntax.first_child(tree, names)
 			if name_error != .None {return count, false, .Invalid_Value}

@@ -83,6 +83,12 @@ source and literal readers and installs universe bindings before creating
 package scopes. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
+For census only, it can advance past pending collection when all uncovered
+items have complete *pending bindings*: foreign blocks and explicitly named
+foreign libraries still retain their uncovered library, attribute and checking
+obligations, and file expressions still require checking. Deferred imports
+and conditional branches remain separate stages. Unsupported binding-producing
+items still stop the probe. No such deferral is compilation evidence.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
 conditional and resolution attempts where reached. Its plain-package binding

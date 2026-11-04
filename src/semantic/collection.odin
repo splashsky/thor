@@ -16,6 +16,9 @@ Collection_Result :: struct {
 	uncovered: int,
 	first: syntax.Node_Ref,
 	first_kind: syntax.Kind,
+	binding_uncovered: int,
+	binding_first: syntax.Node_Ref,
+	binding_first_kind: syntax.Kind,
 	uncovered_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 	uncovered_first: [int(syntax.Kind.Invalid) + 1]syntax.Node_Ref,
 }
@@ -130,7 +133,7 @@ collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_s
 }
 
 @(private="package")
-record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Node_ID, node: syntax.Node) {
+record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Node_ID, node: syntax.Node, binding := true) {
 	if result.uncovered == 0 {
 		result.first = {item, node.span}
 		result.first_kind = node.kind
@@ -139,6 +142,13 @@ record_collection_uncovered :: proc(result: ^Collection_Result, item: syntax.Nod
 	if result.uncovered_kinds[index] == 0 {result.uncovered_first[index] = {item, node.span}}
 	result.uncovered += 1
 	result.uncovered_kinds[index] += 1
+	if binding {
+		if result.binding_uncovered == 0 {
+			result.binding_first = {item, node.span}
+			result.binding_first_kind = node.kind
+		}
+		result.binding_uncovered += 1
+	}
 }
 
 @(private="package", require_results)
@@ -158,6 +168,13 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 	   root.span.file != view.file || root.span.start != 0 || root.span.end != u64(len(view.text)) {
 		return {}, .Invalid_Value
 	}
+	default_private, default_file_private := false, false
+	if retain_attributes {
+		supported: bool
+		default_private, default_file_private, supported, error = retained_file_visibility(tree, view.text)
+		if error != .None {return {}, error}
+		if !supported {return {}, .Uncovered_Construct}
+	}
 	parent, parent_error := syntax.node(tree, container)
 	if parent_error != .None || (container == 1 && parent.kind != .File) ||
 	   (container != 1 && parent.kind != .Block_Statement) {return {}, .Invalid_Value}
@@ -170,7 +187,6 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			block, is_block, block_error := retained_foreign_block(tree, item)
 			if block_error != .None {return result, block_error}
 			if is_block {
-				record_collection_uncovered(&result, item, node)
 				private, file_private, supported := false, false, true
 				if node.kind == .Attributed_Declaration {
 					list, list_error := syntax.first_child(tree, item)
@@ -178,10 +194,11 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					private, file_private, supported, error = retained_attributed_visibility(tree, list, view.text, reader)
 					if error != .None {return result, error}
 				}
+				record_collection_uncovered(&result, item, node, !supported)
 				if supported {
 					count, _, collect_error := retained_collect_foreign_block(
 						artifact, package_scope, file_scope, tree, view.text, reader, view.file, block,
-						private, file_private, declarations[result.count:], &result,
+						private, file_private, default_private, default_file_private, declarations[result.count:], &result,
 					)
 					result.count += count
 					if collect_error != .None {return result, collect_error}
@@ -197,11 +214,11 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if result.count >= len(declarations) {return result, .Exhausted}
 				name := view.text[int(name_span.start):int(name_span.end)]
 				scope := package_scope if exported else file_scope
-				symbol, symbol_error := artifact_symbol(artifact, name, scope, .Library_Name, 0, false, name_span)
+				symbol, symbol_error := artifact_symbol(artifact, name, scope, .Library_Name, 0, default_private, name_span)
 				if symbol_error != .None {return result, symbol_error}
 				declarations[result.count] = {symbol, view.file, foreign_decl, 0}
 				result.count += 1
-				record_collection_uncovered(&result, item, node)
+				record_collection_uncovered(&result, item, node, false)
 				item, item_error = syntax.next_sibling(tree, item)
 				if item_error != .None {return result, .Invalid_Value}
 				continue
@@ -244,6 +261,9 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			item, item_error = syntax.next_sibling(tree, item)
 			if item_error != .None {return result, .Invalid_Value}
 			continue
+		}
+		if !private {
+			private, file_private = default_private, default_file_private
 		}
 		#partial switch node.kind {
 		case .File_Tag, .Package_Clause, .Empty_Statement:
@@ -318,7 +338,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 				if child_error != .None {return result, .Invalid_Value}
 			}
 		case:
-			record_collection_uncovered(&result, item, node)
+			record_collection_uncovered(&result, item, node, !(defer_import && node.kind == .Expression_Statement))
 		}
 		item, item_error = syntax.next_sibling(tree, item)
 		if item_error != .None {return result, .Invalid_Value}

@@ -95,6 +95,8 @@ retained_scope_mark_import :: proc(state: ^Retained_Package_Binding_Check, file:
 retained_scope_mark_foreign :: proc(state: ^Retained_Package_Binding_Check, file: Retained_Declaration_File, item, block: syntax.Node_ID) -> (bool, Error) {
 	view, view_error := source.view(file.snapshot)
 	if view_error != .None {return false, .Invalid_Value}
+	default_private, default_file_private, tag_supported, visibility_error := retained_file_visibility(file.tree, view.text)
+	if visibility_error != .None || !tag_supported {return false, visibility_error}
 	private, file_private := false, false
 	item_node, item_error := syntax.node(file.tree, item)
 	if item_error != .None {return false, .Invalid_Value}
@@ -122,6 +124,9 @@ retained_scope_mark_foreign :: proc(state: ^Retained_Package_Binding_Check, file
 			if error != .None || !supported {return false, error}
 			local_private, local_file_private = private || p, file_private || f
 		}
+		if !local_private {
+			local_private, local_file_private = default_private, default_file_private
+		}
 		names, _, _, supported, value_error := retained_foreign_value(file.tree, declaration)
 		if value_error != .None || !supported {return false, value_error}
 		scope := file.scope if local_file_private else state.package_scope
@@ -137,6 +142,8 @@ retained_scope_mark_foreign :: proc(state: ^Retained_Package_Binding_Check, file
 retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, file: Retained_Declaration_File, container: syntax.Node_ID) -> (bool, Error) {
 	view, view_error := source.view(file.snapshot)
 	if view_error != .None {return false, .Invalid_Value}
+	default_private, default_file_private, tag_supported, visibility_error := retained_file_visibility(file.tree, view.text)
+	if visibility_error != .None || !tag_supported {return false, visibility_error}
 	pending, allocation_error := make([dynamic]syntax.Node_ID, 0, 0, state.input.scratch)
 	if allocation_error != nil {return false, .Allocation_Failed}
 	defer delete(pending)
@@ -160,7 +167,7 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 			if is_import {
 				scope := state.package_scope if exported else file.scope
 				name := view.text[int(span.start):int(span.end)]
-				marked, error := retained_scope_mark_name(state, file, scope, span, name, true, false)
+				marked, error := retained_scope_mark_name(state, file, scope, span, name, true, default_private)
 				if error != .None || !marked {return false, error}
 			} else {
 				declaration, scope, private := item, state.package_scope, false
@@ -176,8 +183,12 @@ retained_scope_items_complete :: proc(state: ^Retained_Package_Binding_Check, fi
 					node, node_error = syntax.node(file.tree, declaration)
 					if node_error != .None {return false, .Invalid_Value}
 				}
+				if !private {
+					private = default_private
+					if default_file_private {scope = file.scope}
+				}
 				#partial switch node.kind {
-				case .Package_Clause, .Empty_Statement:
+				case .File_Tag, .Package_Clause, .Empty_Statement:
 				case .Value_Declaration:
 					marked, error := retained_scope_mark_names(state, file, declaration, scope, private)
 					if error != .None || !marked {return false, error}

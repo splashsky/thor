@@ -328,9 +328,11 @@ not equivalent.
 Global declarations are checked in dependency-graph groups, with file
 directives and queued procedure bodies in later stages; an unconditional
 package-by-package source walk is not their checking order.
-For the opt-in census only, collection events consisting exclusively of
-file-scope directive statements are retained as uncovered but do not prevent
-probing earlier global stages: those directives introduce no declarations and
+For the opt-in census only, collection events whose pending bindings are
+already enumerated are retained as uncovered but do not prevent probing earlier
+global stages. These include file-scope expression statements, supported
+foreign blocks and explicitly named foreign libraries. Foreign library,
+attribute and member checking obligations remain uncovered. Expressions introduce no declarations and
 the reference checks them later. Other uncovered collection items still stop
 the probe. Deferral itself does not check the directives or authorize compilation.
 If the earlier stages complete, the census subsequently dispatches direct
@@ -455,6 +457,25 @@ checked-body claim follows from these probes.
 The census used the test runner with memory tracking disabled; the focused
 driver tests separately passed with vet, strict style, and warnings as errors.
 
+After distinguishing uncovered pending bindings from later checking
+obligations and honoring file-private tags, the same census reached the
+following stages (raw streams in `build\m3-decl-pending-census-*`):
+
+| Input graph | Stop | Bound imports | Remaining observed collection events |
+|---|---|---:|---:|
+| `base:runtime` | `When` | 16 | 18 |
+| `core:fmt` | `Imports` | 175 | 130 |
+| `examples/demo` | `Imports` | 200 | 137 |
+
+Runtime's remaining events are the same six foreign regions, five file
+expressions and five attributed foreign declarations, plus two attributed
+foreign declarations in `base:sanitizer`. These events remain unchecked; the
+pending binding scan alone can advance to `when`. The first runtime condition
+is at `base/runtime/core.odin:288:1`. Both other graphs stop at the attributed
+import in `core/unicode/utf8/utf8.odin:4:12`; they also include an uncovered
+foreign `when` and empty item in `core/sys/windows/user32.odin`. No census
+result proves complete scope or authorizes a diagnostic.
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
@@ -503,7 +524,7 @@ entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
 The current coverage inventory is syntactic, so initialization alone does not
 reduce its uncovered counts.
 The SIMD comparison, reduction, bitwise-XOR and shift entities have distinct
-IDs; their calls remain uncovered until a builtin handler is registered.
+IDs; dispatch behavior is described in the builtin checkpoint.
 Explicitly named foreign libraries are collected into their declaring file,
 or the package when an `export` attribute is present. Their paths and
 attributes remain uncovered and must not be treated as checked.
