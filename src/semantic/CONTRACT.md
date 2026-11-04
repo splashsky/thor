@@ -1420,7 +1420,7 @@ exclusively, uses its allocator, and records no type on failure. Identity
 compares both element and capacity and differs from ordinary fixed and dynamic
 arrays. Extent places a target machine integer length after the inline elements,
 with target alignment and overflow checks; the type is not nilable. The retained
-type resolver accepts constant, nonnegative capacities in `[dynamic; N]T`.
+type resolver accepts proven constant, nonnegative capacities in `[dynamic; N]T`.
 Polymorphic capacities and other value operations remain uncovered. Legacy
 publication and consumers reject this type. Calls are deterministic and
 cancellation is between calls.
@@ -1434,8 +1434,10 @@ enumerated arrays require that range not exceed the number of named members;
 `#sparse` permits gaps. Identity includes the element and index identities,
 count, and sparse flag, and differs from ordinary fixed arrays. Extent uses
 the element's supplied target layout and this count; the type is not nilable.
-Counts exceeding signed 64-bit range or otherwise unsupported index types and
-array operations are uncovered by retained resolution. Legacy publication and
+The constructor returns `Uncovered_Construct` for spans whose compliance with
+the selected reference's one-limb limit is not established by the conservative
+count proof described below. Counts exceeding signed 64-bit range or otherwise
+unsupported index types and array operations are uncovered by retained resolution. Legacy publication and
 consumers reject the kind. Calls are deterministic; cancellation is between
 calls.
 
@@ -2481,6 +2483,14 @@ array, enumerated array, fixed-capacity array, SIMD, matrix and map value chains
 do not consume the recursive proof budget; their ultimate element, each
 enumerated array's index and each map's key are still checked, including
 incomplete names.
+Array lengths and fixed dynamic capacities below 32768 are conservatively
+proven against the pinned reference's one-big-integer-limb rule, whose supported
+limb widths are at least 15 bits; larger counts fail closed until the selected
+reference build's limb width is explicitly established. The same bound applies
+to enumerated-array spans, fixed SOA lengths and SIMD counts within composite
+proofs. This is not a language diagnostic or an assertion that larger counts
+are invalid. Array and fixed-dynamic type resolution also stops uncovered on
+unproven counts, and other uses of integer values are unaffected.
 Legal recursion through reserved named types can be proven regardless of
 whether the query starts at the nominal wrapper or an underlying procedure or
 other component. A repeated cycle must contain a reserved named type;

@@ -14,6 +14,9 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		path[depth] = canonical
 		current := canonical
 		for {
+			if (info.kind == .Array || info.kind == .Fixed_Dynamic_Array ||
+			    info.kind == .Enumerated_Array || info.kind == .SIMD) &&
+			   !retained_array_count_proven(info.count) {return false}
 			if info.kind == .Matrix &&
 			   (info.rows == 0 || info.cols == 0 || info.rows > 64 || info.cols > 64 ||
 			    info.rows * info.cols > 64 || !retained_matrix_element_proven(data, info.elem_a)) {
@@ -90,7 +93,9 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		   info.kind == .Union && !info.retained_union || info.members == 0 ||
 		   u64(info.members) > u64(len(data.scopes)) {return false}
 		if _, found := find_policy(data, canonical); found {return false}
-		if info.retained_soa && !retained_type_proven(data, info.elem_a, path, next) {return false}
+		if info.retained_soa &&
+		   (!info.retained_soa_slice && !info.retained_soa_dynamic && !retained_array_count_proven(info.count) ||
+		    !retained_type_proven(data, info.elem_a, path, next)) {return false}
 		for symbol in data.symbols {
 			if symbol.scope != info.members {continue}
 			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}

@@ -3,6 +3,11 @@ package semantic
 import "../target"
 import "core:mem"
 
+@(private="package")
+retained_array_count_proven :: proc "contextless" (count: u64) -> bool {
+	return count < 1 << 15
+}
+
 @(private="package", require_results)
 retained_enumerated_array :: proc(artifact: Artifact, element, index: Type_ID, scratch: mem.Allocator, sparse := false) -> (Type_ID, Error) {
 	if scratch.procedure == nil {return 0, .Invalid_Allocator}
@@ -24,6 +29,7 @@ retained_enumerated_array :: proc(artifact: Artifact, element, index: Type_ID, s
 		count, error = range_width(high, low, false, scratch)
 		if error != .None {return 0, error}
 		if count > u64(max(i64)) {return 0, .Overflow}
+		if !retained_array_count_proven(count) {return 0, .Uncovered_Construct}
 	}
 	fields := u64(0)
 	for value in data.enum_values {

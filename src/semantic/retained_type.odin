@@ -87,7 +87,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				} else {
 					result, error = retained_enumerated_array(data.artifact, result, frame.key, input.scratch, frame.sparse)
 					if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type ||
-					   error == .Overflow {
+					   error == .Overflow || error == .Uncovered_Construct {
 						uncovered := input
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)
@@ -455,7 +455,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if operand_error != .None {return 0, operand_error}
 			count, covered, value_error := retained_array_count(input, operand)
 			if value_error != .None {return 0, value_error}
-			if !covered {return 0, retained_uncovered_node(count_input, report)}
+			if !covered || !retained_array_count_proven(count) {
+				return 0, retained_uncovered_node(count_input, report)
+			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Fixed_Dynamic_Array_Type, count = count})
@@ -492,7 +494,9 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			count, covered, value_error := retained_array_count(input, operand)
 			if value_error != .None {return 0, value_error}
-			if !covered {return 0, retained_uncovered_node(count_input, report)}
+			if !covered || !retained_array_count_proven(count) {
+				return 0, retained_uncovered_node(count_input, report)
+			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Array_Type, count = count})

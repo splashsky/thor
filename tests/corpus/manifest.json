@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3_sparse_span_proof_reject",
+      "category": "type_rejection",
+      "path": "cases/m3_sparse_span_proof_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Enumerated array length too large, 268435456"
+    },
+    {
+      "id": "m3_sparse_span_proof_reject_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_sparse_span_proof_reject_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Enumerated array length too large, 268435456"
+    },
+    {
+      "id": "m3_sparse_span_proof_accept",
+      "category": "type_acceptance",
+      "path": "cases/m3_sparse_span_proof_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_sparse_span_proof_accept_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_sparse_span_proof_accept_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_array_count_proof_reject",
+      "category": "type_rejection",
+      "path": "cases/m3_array_count_proof_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count too large, 268435456"
+    },
+    {
+      "id": "m3_array_count_proof_reject_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_array_count_proof_reject_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count too large, 268435456"
+    },
+    {
+      "id": "m3_array_count_proof_accept",
+      "category": "type_acceptance",
+      "path": "cases/m3_array_count_proof_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_array_count_proof_accept_wrapped",
+      "category": "type_acceptance",
+      "path": "cases/m3_array_count_proof_accept_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_typeid_optional_proc",
       "category": "type_checking",
       "path": "cases/m3_typeid_optional_proc",
