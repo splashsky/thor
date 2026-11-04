@@ -502,6 +502,8 @@ identifier callees, producing tuples for multiple fields or elements. Empty
 aggregates remain uncovered. The package-private checked-callee entry can also
 dispatch after expression checking proves the callee and records the
 legacy-alias finding; conservative direct calls still fail closed.
+`soa_unzip` returns ordered slice tuples for represented SOA slices with at
+least two fields; other forms and diagnostics remain uncovered.
 `byte_swap` covers basic scalar integer, boolean and floating operands,
 defaulted untyped values, and one-byte basic-type diagnostics. Vector, enum,
 bit-set and other diagnostics remain uncovered.

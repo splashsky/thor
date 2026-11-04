@@ -1192,6 +1192,10 @@ identifier callees except the legacy `expand_to_tuple` spelling at the
 conservative entry. The checked-callee entry also accepts the proven forms,
 after alias findings have been recorded. Empty aggregates and unrepresented
 diagnostics fail closed at either entry.
+The retained `soa_unzip` checks its input twice and accepts a represented SOA
+slice with at least two fields. It returns an artifact-owned tuple of ordinary
+slice types in field order. Other SOA forms, shorter tuples and unrepresented
+diagnostics fail closed.
 The retained `byte_swap` intrinsic checks its operand twice and covers basic
 integer, boolean and floating types, including distinct wrappers. It defaults
 and checks untyped values, returns a value of that type, and uses the selected
