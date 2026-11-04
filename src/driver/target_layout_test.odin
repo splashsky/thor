@@ -5,6 +5,41 @@ import "../semantic"
 import "core:testing"
 
 @(test)
+target_feature_reference_rules :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, valid: bool, invalid: string, enabled: bool}{
+		{"", true, "", true},
+		{",,", true, "", true},
+		{"sse2", true, "", true},
+		{"+sse2", true, "", true},
+		{"-sse2", true, "", false},
+		{"avx512f", true, "", false},
+		{"-avx512f", true, "", true},
+		{"neon", true, "", false},
+		{",+sse2,, -avx512f", false, " -avx512f", false},
+		{",,+sse2,,-avx512f,", true, "", true},
+		{"avx512f,sse2", true, "", false},
+		{"avx512f,bogus,other", false, "bogus", false},
+		{"sse2,-bogus", false, "-bogus", true},
+		{"+", false, "+", false},
+		{"-", false, "-", false},
+		{"++sse2", false, "++sse2", false},
+		{"-+sse2", false, "-+sse2", true},
+		{"SSE2", false, "SSE2", false},
+		{"sse2\x00extra", false, "sse2\x00extra", false},
+	}
+	description := target.windows_amd64()
+	for item in cases {
+		ok, invalid := target.target_feature_valid_globally(item.text)
+		testing.expect_value(t, ok, item.valid)
+		testing.expect_value(t, invalid, item.invalid)
+		testing.expect_value(t, target.target_feature_enabled(description, item.text), item.enabled)
+	}
+	description.architecture = "other"
+	testing.expect(t, !target.target_feature_enabled(description, ""))
+	testing.expect(t, !target.target_feature_enabled(description, "sse2"))
+}
+
+@(test)
 configured_target_basic_layouts :: proc(t: ^testing.T) {
 	description := target.windows_amd64()
 	testing.expect(t, target.valid_description(description))

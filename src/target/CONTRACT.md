@@ -31,6 +31,28 @@ These procedures allocate nothing, retain nothing, perform no I/O, cannot be
 cancelled during a call, and produce deterministic results for equal inputs.
 No target width, alignment, or ABI is inferred from the compiler host.
 
+`target_feature_valid_globally(features)` checks every nonempty comma-separated
+item against the union of feature names advertised by the recorded reference
+across its target architectures. Each item may have one leading `+` or `-`;
+a bare sign, whitespace, unknown name, or extra sign is invalid. Matching is
+case-sensitive and empty items are ignored. It returns the first invalid item
+as written, including its sign, or `true, ""` when all items are valid. The
+invalid string borrows the corresponding bytes of `features` and has the same
+lifetime. The generated data records its reference version, binary digest, and
+generation command.
+
+`target_feature_enabled(description, features)` tests every nonempty
+comma-separated item against the default microarchitecture's enabled features
+for the supplied description. An unsigned or `+` item requires the feature to
+be enabled; a `-` item requires it to be disabled. A bare sign returns false;
+empty items are ignored. For a valid description, an empty list returns true.
+This operation does not validate names: callers requiring the intrinsic's
+diagnostic must call `target_feature_valid_globally` separately. It models the
+default feature set, without command-line feature or microarchitecture overrides.
+An invalid description returns false. Both calls borrow their input strings for
+the call, allocate and retain nothing, perform no I/O, are deterministic, and
+allow cancellation between calls.
+
 Reachability and dead-code elimination are default, first-class compiler
 capabilities. Retention uses explicitly injected ABI, runtime, entry, export,
 and relocation policy; liveness must not assume the host ABI.

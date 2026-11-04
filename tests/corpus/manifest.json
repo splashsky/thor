@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3_target_feature_enabled",
+      "category": "target_features",
+      "path": "cases/m3_target_feature_enabled",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3_target_feature_disabled",
+      "category": "target_features",
+      "path": "cases/m3_target_feature_disabled",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3_target_feature_negative",
+      "category": "target_features",
+      "path": "cases/m3_target_feature_negative",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3_target_feature_invalid",
+      "category": "target_features",
+      "path": "cases/m3_target_feature_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Target feature 'not-a-target-feature' is not a valid target feature",
+      "diagnostic_position": {"offset": 81, "line": 5, "column": 42},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_for_array_large",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_array_large",
