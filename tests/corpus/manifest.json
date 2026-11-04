@@ -16776,6 +16776,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_member_link",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_member_link",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid link name: 1bad",
+      "diagnostic_position": {"offset": 27, "line": 4, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_foreign_thread_local",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_thread_local",

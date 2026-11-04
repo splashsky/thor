@@ -354,6 +354,26 @@ attributes, result-use requirements and other obligations are independent.
 Inputs are borrowed, allocation uses the checker and scratch allocators, and
 cancellation is between calls.
 
+`retained_check_foreign_member_link_name(input: Retained_Check_Input, symbol:
+Symbol_ID, attributes: Retained_Foreign_Block_Attributes, report:
+^Uncovered_Report) -> (Exact_ID, bool, Error)` checks one active foreign
+procedure or variable's `link_name`, `link_prefix` and `link_suffix`, and
+returns the effective checker-owned exact-string link name. The caller supplies
+the member authentication and active-branch evidence of the library check and
+the successful attributes for that exact block in the same immutable checking
+environment. Local affixes override the corresponding block affix; an explicit
+member link name overrides inherited affixes. A nonempty local affix and an
+explicit link name diagnose their conflict at the member name. For grouped
+declarations the caller checks the first name first and retains
+its attribute diagnostics; later names suppress duplicate attribute findings
+but still diagnose per-name conflicts. Other member
+attributes, duplicate link names across declarations, library, type, body and
+all other checking obligations remain independent. Unsupported encodings or
+expressions fail closed; false with no error means a diagnostic was recorded.
+On failure the sink is restored except for `Diagnostic_Limit`. Inputs are
+borrowed, diagnostic text and exact strings are copied, the handle expires
+with the checker, and cancellation is between calls.
+
 `retained_check_foreign_variable_initializer(input: Retained_Check_Input,
 symbol: Symbol_ID, report: ^Uncovered_Report) -> (bool, Error)` checks whether
 one registered, active file/package foreign variable has a corresponding
