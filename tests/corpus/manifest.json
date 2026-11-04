@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_type_info_variant_kinds",
+      "category": "type_checking",
+      "path": "cases/m3_type_info_variant_kinds",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3_unique_tuple_composites",
       "category": "polymorphic_procedures",
       "path": "cases/m3_unique_tuple_composites",

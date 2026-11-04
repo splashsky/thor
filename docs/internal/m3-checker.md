@@ -167,6 +167,9 @@ Fixed, slice and dynamic SOA records retain their original struct or short-array
 element, form and count; their synthesized field storage determines extent.
 SOA identity remains separate from an ordinary struct of the same fields.
 SOA pointers retain their pointee identity and use the explicit target layout.
+The retained Type_Info representation query selects the runtime variant
+declaration identity and target-explicit size and alignment for proven types.
+It does not establish runtime declaration initialization or produce RTTI data.
 Fixed-capacity dynamic arrays retain their element and capacity and model
 their inline storage and length using target data.
 Unpacked result-value tuples are artifact-owned ordered type lists with optional

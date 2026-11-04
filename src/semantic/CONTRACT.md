@@ -906,6 +906,19 @@ layout; the consumer must perform those checks and treat unavailable results as
 uncovered. Both procedures borrow the checker, allocate and retain nothing,
 perform no I/O, and are deterministic; cancellation is between calls.
 
+Package-private `retained_type_info_representation(artifact, type, description)`
+returns a `Retained_Type_Info_Representation` containing the runtime variant
+declaration identity, size and alignment in bytes for a proven complete
+retained type. Transparent aliases select their target's variant; a nominal type
+selects `Type_Info_Named` and keeps its target-specific extent. The supplied
+target description must pass `target.valid_description`. Invalid handles,
+unsupported or incomplete types, target mismatch and layout failures report
+errors. The result names a runtime declaration identity, not a resolved runtime
+type or proof of RTTI initialization, typeid value, payload, dependency
+retention or permission to lower. The query borrows the artifact for the call,
+allocates and retains nothing, performs no I/O and is deterministic; cancellation
+is between calls. Inputs must not mutate during the call.
+
 `retained_check_missing_entry` performs only the missing-entry check for an
 executable non-test command. The caller supplies the fully collected initial
 package scope and the first token span of its first selected file; inactive
