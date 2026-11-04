@@ -276,7 +276,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	}
 	_, value_node_error := syntax.node(declaration_input.tree, value_node)
 	if value_node_error != .None {return {}, .Invalid_Value}
-	type_root, _, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)
+	type_root, nominal_type, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)
 	if shape_error != .None {return {}, shape_error}
 	type_shape, type_shape_error := syntax.node(declaration_input.tree, type_root)
 	if type_shape_error != .None {return {}, .Invalid_Value}
@@ -309,6 +309,10 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if type_node == 0 && type_shape.kind == .Enum_Type &&
 	   artifact.symbols[int(symbol) - 1].kind == .Constant {
 		return retained_resolve_named_enum_declaration(declaration_input, index, type_root, report)
+	}
+	if type_node == 0 && artifact.symbols[int(symbol) - 1].kind == .Constant &&
+	   (nominal_type || retained_type_constructor(type_shape.kind)) {
+		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, nominal_type, report)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {

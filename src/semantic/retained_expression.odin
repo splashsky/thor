@@ -34,7 +34,9 @@ retained_expression_handler :: proc "contextless" (kind: syntax.Kind) -> Retaine
 	case .Checking_Expression: return retained_expr_checking
 	case .Partial_Expression: return retained_expr_partial
 	case .Call_Policy_Expression: return retained_expr_call_policy
+	case .Helper_Type, .Distinct_Type: return retained_expr_type
 	}
+	if retained_type_constructor(kind) {return retained_expr_type}
 	return nil
 }
 

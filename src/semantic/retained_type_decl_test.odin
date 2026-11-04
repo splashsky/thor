@@ -6,6 +6,114 @@ import "../target"
 import "core:testing"
 
 @(test)
+retained_type_helper_preserves_type_symbol :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input.odin", "#type int", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Hash, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 5}},
+		{kind = .Identifier, span = {1, 6, 9}}, {kind = .EOF, span = {1, 9, 9}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 9}, tokens = {0, 4}},
+		{kind = .Helper_Type, parent = 1, span = {1, 0, 9}, tokens = {0, 3}},
+		{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 2, span = {1, 1, 5}, tokens = {1, 2}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 6, 9}, tokens = {2, 3}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	symbol, _ := artifact_symbol(artifact, "int", scope, .Type_Name, integer, false, {1, 6, 9})
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	operand, error := check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
+	testing.expect_value(t, operand.type, integer)
+	testing.expect_value(t, operand.symbol, symbol)
+	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 9}})
+}
+
+@(test)
+retained_constructed_type_declaration_is_nominal :: proc(t: ^testing.T) {
+	text := "package main\nA::struct{}"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Package, span = {1, 0, 7}},
+		{kind = .Identifier, span = {1, 8, 12}},
+		{kind = .Identifier, span = {1, 13, 14}},
+		{kind = .Colon, span = {1, 14, 15}}, {kind = .Colon, span = {1, 15, 16}},
+		{kind = .Kw_Struct, span = {1, 16, 22}},
+		{kind = .Open_Brace, span = {1, 22, 23}}, {kind = .Close_Brace, span = {1, 23, 24}},
+		{kind = .EOF, span = {1, 24, 24}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 24}, tokens = {0, 9}},
+		{kind = .Package_Clause, parent = 1, span = {1, 0, 12}, tokens = {0, 2}},
+		{kind = .Name, parent = 2, span = {1, 8, 12}, tokens = {1, 2}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 13, 24}, tokens = {2, 8}},
+		{kind = .Name, parent = 4, span = {1, 13, 14}, tokens = {2, 3}},
+		{kind = .Value_Region, parent = 4, span = {1, 16, 24}, tokens = {5, 8}},
+		{kind = .Expression_List, parent = 6, span = {1, 16, 24}, tokens = {5, 8}},
+		{kind = .Struct_Type, parent = 7, span = {1, 16, 24}, tokens = {5, 8}},
+		{kind = .Operator, parent = 8, span = {1, 16, 22}, tokens = {5, 6}},
+		{kind = .Field_List, parent = 8, span = {1, 22, 24}, tokens = {6, 8}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	symbol, _ := artifact_symbol(artifact, "A", pkg, .Constant, 0, false, {1, 13, 14})
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {symbol, 1, 4, 0}), Error.None)
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, tree = tree, snapshot = snapshot}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 4, snapshot = snapshot,
+		description = description, scratch = context.allocator, declaration_files = files[:],
+	}
+	report: Uncovered_Report
+	operand, error := retained_resolve_declaration(input, symbol, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
+	testing.expect_value(t, operand.symbol, symbol)
+	info, info_error := type_info(artifact, operand.type)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect_value(t, info.kind, Type_Kind.Distinct)
+	input.node = 8
+	anonymous, anonymous_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, anonymous_error, Error.None)
+	equal, equal_error := types_equal(artifact, operand.type, anonymous)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	repeat, repeat_error := retained_resolve_declaration(input, symbol, &report)
+	testing.expect_value(t, repeat_error, Error.None)
+	testing.expect_value(t, repeat.type, operand.type)
+}
+
+@(test)
 retained_decl_type_shape_distinguishes_names_and_aliases :: proc(t: ^testing.T) {
 	text := "#type (distinct int)"
 	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)

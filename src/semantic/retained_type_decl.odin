@@ -66,3 +66,84 @@ retained_decl_type_allowed :: proc(artifact: Artifact, base: Type_ID) -> (bool, 
 	if info.kind == .Invalid || info.kind == .Void || info.kind == .Poly {return false, .Invalid_Kind}
 	return true, .None
 }
+
+@(private="package")
+retained_type_constructor :: proc "contextless" (kind: syntax.Kind) -> bool {
+	#partial switch kind {
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Dynamic_Array_Type,
+	     .Fixed_Dynamic_Array_Type, .Map_Type, .Struct_Type, .Union_Type, .Enum_Type,
+	     .Procedure_Type, .Matrix_Type, .Bit_Set_Type, .Bit_Field_Type, .Type_Directive,
+	     .Polymorphic_Type, .Typeid_Specialization:
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+	entry := data.declarations[index]
+	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
+		return {}, retained_uncovered_node(input, report)
+	}
+	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
+	if declaration_error != .None {return {}, .Invalid_Value}
+	if declaration.parent != 1 {return {}, retained_uncovered_node(input, report)}
+	names := 0
+	part, part_error := syntax.first_child(input.tree, entry.collected.declaration)
+	if part_error != .None {return {}, .Invalid_Value}
+	for part != 0 {
+		node, node_error := syntax.node(input.tree, part)
+		if node_error != .None {return {}, .Invalid_Value}
+		if node.kind == .Name {names += 1}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return {}, .Invalid_Value}
+	}
+	if names != 1 {return {}, retained_uncovered_node(input, report)}
+	symbol := entry.collected.symbol
+	info := artifact.symbols[int(symbol) - 1]
+	if info.kind != .Constant || info.type != 0 || info.no_alias || info.by_ptr ||
+	   info.no_capture || info.any_int {return {}, .Invalid_Value}
+	for default in artifact.defaults {
+		if default.symbol == symbol && default.is_nil {return {}, .Invalid_Value}
+	}
+	type_input := input
+	type_input.node = root
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
+	base, type_error := retained_resolve_type(type_input, report)
+	if type_error != .None {return {}, type_error}
+	node, node_error := syntax.node(input.tree, root)
+	if node_error != .None {return {}, .Invalid_Value}
+	if input.diagnostics != nil && input.diagnostics.message_count != before {
+		operand := Retained_Operand{mode = .Invalid, provenance = {root, node.span}}
+		data.declarations[index].operand = operand
+		data.declarations[index].state = .Failed
+		return operand, .None
+	}
+	result := base
+	if nominal {
+		allowed, allowed_error := retained_decl_type_allowed(data.artifact, base)
+		if allowed_error == .Invalid_Kind || !allowed && allowed_error == .None {
+			return {}, retained_uncovered_node(type_input, report)
+		}
+		if allowed_error != .None {return {}, allowed_error}
+		result, type_error = artifact_reserve_named(data.artifact)
+		if type_error != .None {return {}, type_error}
+		if error := artifact_complete_named(data.artifact, result, base); error != .None {return {}, error}
+		_, name_error := retained_typeid_bind_package_declaration(input, result, symbol)
+		if name_error != .None {return {}, name_error}
+	}
+	if error := artifact_assign_symbol_type(data.artifact, symbol, result); error != .None {return {}, error}
+	if error := artifact_assign_symbol_kind(data.artifact, symbol, .Type_Name); error != .None {return {}, error}
+	if !nominal {
+		if error := artifact_mark_symbol_alias(data.artifact, symbol); error != .None {return {}, error}
+	}
+	operand := Retained_Operand{mode = .Type, type = result, symbol = symbol, provenance = {root, node.span}}
+	data.declarations[index].operand = operand
+	data.declarations[index].state = .Resolved
+	return operand, .None
+}

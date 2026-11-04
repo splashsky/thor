@@ -1041,8 +1041,13 @@ registered identifier declaration; cycle and stable-binding requirements are
 the same as for constants. The checked alias retains the underlying type
 identity and is marked as an alias for type-name rendering. Forward references
 in type syntax remain uncovered until the referenced declaration has been
-resolved and promoted to a type-name. Other declaration type forms remain
-uncovered. Type resolution does not establish that the complete graph or
+resolved and promoted to a type-name. Direct single-name package/file type
+constructors also resolve through the type checker. Struct, union, procedure,
+bit-field and explicit `distinct` definitions receive fresh nominal identities;
+other constructors are transparent aliases. A diagnostic emitted while
+resolving the constructor marks its declaration failed without publishing
+the recovered type as a valid declaration. Recursive and unresolved forward
+type references remain uncovered. Type resolution does not establish that the complete graph or
 procedure bodies were checked or that the artifact can be published.
 The resolver checks in the declaring file or lexical scope and with that file's
 readers, not the use site's. It restores the lexical declaration's procedure
@@ -1805,6 +1810,9 @@ dependency; `type_info_of` additionally records its result pointer type. A
 typeid value operand requires the resolved runtime `__type_info_of` procedure
 and records its runtime-support dependency. A missing helper fails closed.
 The existing no-RTTI diagnostic precedes runtime type and operand checking.
+Written type constructors dispatch through the retained type resolver and
+return a type operand with the original node provenance. Unsupported type
+forms and failures retain the resolver's uncovered and error behavior.
 The retained `len`, `cap`, `size_of`, and `align_of` handlers check argument
 count before evaluating arguments and use the written callee for supported
 arity diagnostics. Their single argument is checked without an expected-type

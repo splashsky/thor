@@ -307,6 +307,13 @@ retained_type_resolves_union_nil_tag :: proc(t: ^testing.T) {
 	equal, equal_error := types_equal(artifact, resolved, expected)
 	testing.expect_value(t, equal_error, Error.None)
 	testing.expect(t, equal)
+	operand, expression_error := check_retained_expression(input, &report)
+	testing.expect_value(t, expression_error, Error.None)
+	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
+	equal, equal_error = types_equal(artifact, operand.type, expected)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 24}})
 	testing.expect_value(t, report.node_total, u64(0))
 }
 

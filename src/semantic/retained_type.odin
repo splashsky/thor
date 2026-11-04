@@ -407,6 +407,18 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			next, next_error := syntax.next_sibling(input.tree, child)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
 			current = child
+		case .Helper_Type:
+			hash, hash_error := syntax.first_child(input.tree, current)
+			if hash_error != .None || hash == 0 {return 0, .Invalid_Value}
+			hash_node, hash_node_error := syntax.node(input.tree, hash)
+			name, name_error := syntax.next_sibling(input.tree, hash)
+			if hash_node_error != .None || hash_node.kind != .Operator || name_error != .None || name == 0 {return 0, .Invalid_Value}
+			name_node, name_node_error := syntax.node(input.tree, name)
+			child, child_error := syntax.next_sibling(input.tree, name)
+			if name_node_error != .None || name_node.kind != .Name || child_error != .None || child == 0 {return 0, .Invalid_Value}
+			next, next_error := syntax.next_sibling(input.tree, child)
+			if next_error != .None || next != 0 {return 0, .Invalid_Value}
+			current = child
 		case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Dynamic_Array_Type:
 			first, first_error := syntax.first_child(input.tree, current)
 			if first_error != .None || first == 0 {return 0, .Invalid_Value}

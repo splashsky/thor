@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_type_expression_declarations",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_expression_declarations",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3_retained_union_shared_nil_elements",
       "category": "type_rejection",
       "path": "cases/m3_retained_union_shared_nil_elements",
