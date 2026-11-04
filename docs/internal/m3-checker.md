@@ -2155,6 +2155,18 @@ and no published graph error. Those two remain probe failures pending a
 reference-backed literal/exact-value correction; they must not be relabeled
 as valid source rejection.
 
+For statements nested under a foreign block, the recursive file parser now
+uses the enclosing procedure context for assignment placement, rather than
+the foreign declaration-scope flag. This follows the reference
+`parse_simple_stmt` and `parse_foreign_block` distinction: `curr_proc` governs
+simple-statement placement independently of `in_foreign_block`
+(`parser.cpp` 4383–4424, 4510–4538). The two foreign/unroll regression
+cases now pass the parser unit test. The distinct-candidate corpus comparison
+`artifacts\corpus\20261104T095736Z-8b3c7042` still fails 0/2 because the
+legacy production checker returns `thor: check pipeline failed` after parsing;
+it no longer reports the incorrect file-scope syntax errors. The retained
+coverage metric must not count this legacy tool failure as a match.
+
 The full integration-m retained-coverage manifest at compose commit
 `68434848` contains 5,304 cases. With the new policy-option transport it
 reports 0 covered-match, 0 covered-mismatch and 5,304 uncovered, including

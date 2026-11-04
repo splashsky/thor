@@ -128,6 +128,8 @@ consuming it as a type-switch binding.
 An empty parenthesized type does not add a separate empty-type finding when
 parsing its parentheses already produced a finding. A foreign block's opening
 brace may follow on the next line, but not after an intervening line.
+Assignment placement within a foreign block's nested statements uses the
+enclosing procedure context, independently of the block's declaration scope.
 
 `normalize_import_path` trims surrounding spaces, tabs, CR, and LF and validates decoded
 ordinary or single foreign import paths without filesystem access. It returns

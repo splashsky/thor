@@ -198,7 +198,7 @@ descent_count_text :: proc "contextless" (value: int, storage: ^[24]u8) -> strin
 }
 
 @(private="package", require_results)
-descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declaration: ^bool = nil) -> int {
+descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declaration: ^bool = nil, in_procedure := false) -> int {
 	start := state.position
 	left, left_count := descent_expression_list(state, true, lhs = true)
 	if left == 0 {return 0}
@@ -279,7 +279,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool, bad_declarat
 		return declaration
 	}
 	if descent_assignment(kind) {
-		if file_scope {
+		if file_scope && !in_procedure {
 			descent_error(state, state.position, "Syntax Error: You cannot use a simple statement in the file scope")
 			return descent_node(state, .Invalid, start, state.position)
 		}
@@ -430,7 +430,7 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 				return descent_label(state, file_scope, in_procedure)
 			}
 		}
-		node := descent_simple_statement(state, file_scope)
+		node := descent_simple_statement(state, file_scope, in_procedure = in_procedure)
 		descent_separator(state)
 		return node
 	}

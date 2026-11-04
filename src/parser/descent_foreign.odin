@@ -119,7 +119,7 @@ descent_using :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		return descent_node(state, .Using_Statement, start, state.position, children[:])
 	}
 	bad_declaration := false
-	value := descent_simple_statement(state, file_scope, &bad_declaration)
+	value := descent_simple_statement(state, file_scope, &bad_declaration, in_procedure)
 	if bad_declaration {
 		descent_error(state, start, "Syntax Error: Illegal use of 'using' statement")
 		return descent_node(state, .Invalid, start, state.position)

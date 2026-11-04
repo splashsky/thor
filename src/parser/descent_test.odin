@@ -513,6 +513,24 @@ descent_file_preserves_header_and_parameter_failures :: proc(t: ^testing.T) {
 }
 
 @(test)
+descent_foreign_conditional_assignment_uses_enclosing_procedure_scope :: proc(t: ^testing.T) {
+	for text in ([?]string{
+		"package p\nf :: proc() { foreign { when false { #unroll for i in 0..<3 { _ = i } } } }\n",
+		"package p\nf :: proc() { foreign { when false { #bounds_check #unroll for i in 0..<3 { _ = i } } } }\n",
+	}) {
+		fixture: Outline_Fixture
+		if !make_outline(t, text, &fixture) {continue}
+		messages: [8]diagnostic.Message
+		message_text: [1024]u8
+		nodes: [128]Descent_Node
+		state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+		_ = descent_file(&state)
+		testing.expect_value(t, state.message_count, 0)
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 descent_foreign_statement_span_respects_line_boundaries :: proc(t: ^testing.T) {
 	Example :: struct {body: string, width: u64}
 	examples := [?]Example{
