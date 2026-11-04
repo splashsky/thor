@@ -2901,7 +2901,8 @@ unmatched or stale declarations, and deferred attributes remain uncovered.
 `Retained_Check_Input.conditional_call_tree: syntax.Tree` and
 `conditional_call_root: syntax.Node_ID` borrow the tree and subtree root
 whose runtime-conditional calls require this proof. A zero root disables the
-context; otherwise the caller must supply a live tree and a valid root in that
+context; the conditional tree can differ from `tree` during cross-file declaration resolution.
+Otherwise the caller must supply a live tree and a valid root in that
 tree for the duration of checking. The context applies only to descendants in
 that tree, not to declaration resolution in a different tree or outside that
 subtree. Invalid ancestry reports an error.
