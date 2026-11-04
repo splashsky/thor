@@ -2090,6 +2090,17 @@ are syntactic counts, not supported-body coverage: the retained graph still
 stops at the universe-target constant needed by runtime. The census reproducer
 and raw output are retained under ignored artifacts.
 
+The checked interval and map fixtures pass the selected reference individually
+(`artifacts\corpus\20261104T134443Z-095661cc` and
+`artifacts\corpus\20261104T134808Z-c1941b89`). A distinct production candidate
+matches the map case (`artifacts\corpus\20261104T135112Z-b6e9f5bc`) but fails
+the interval case (`artifacts\corpus\20261104T134503Z-5dab1bfe`); neither
+result proves retained-body coverage. In the six-case retained run covering
+these fixtures and the four tuple-return fixtures, all six stop at the
+runtime target-constant identifier before body checking, with no tool
+failures (`build\stmt-work\retained-coverage`). Direct retained-input tests
+exercise the changed bodies independently of that graph blocker.
+
 The body entry now accepts a call-borrowed `polymorphic_bindings` mapping and
 checks bodies using a scope constructed from authenticated parameter names.
 It checks direct bound type parameters and their substituted signatures;
