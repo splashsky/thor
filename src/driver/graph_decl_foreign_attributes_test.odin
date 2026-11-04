@@ -21,7 +21,7 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		{"@(default_calling_convention=\"bad\")", "", "Unknown procedure calling convention: 'bad'", false, false, .None},
 		{"@(default_calling_convention=\"\")", "", "Unknown procedure calling convention: ''", false, false, .None},
 		{"@(default_calling_convention=\"c\", default_calling_convention=\"system\")", "cdecl", "Previous declaration of 'default_calling_convention'", false, false, .None},
-		{"@(default_calling_convention=123, link_prefix=\"x\")", "", "", false, false, .Uncovered_Construct},
+		{"@(default_calling_convention=123, unknown=\"x\")", "", "", false, false, .Uncovered_Construct},
 		{"@(require_results)", "", "", true, true, .None},
 		{"@(default_calling_convention=\"system\", require_results)", "stdcall", "", true, true, .None},
 		{"@(require_results=1)", "", "Expected no value for 'require_results'", false, true, .None},
@@ -34,6 +34,12 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 		{"@(private=1)", "", "'private'  expects no parameter, or a string literal containing \"file\" or \"package\"", false, false, .None},
 		{"@(private, private)", "", "Previous declaration of 'private'", false, false, .None},
 		{"@(private=missing)", "", "", false, false, .Uncovered_Construct},
+		{"@(link_prefix=\"  pre_ \", link_suffix=(\"_\" + \"end \"))", "", "", true, false, .None},
+		{"@(link_prefix=123)", "", "Expected a string value for 'link_prefix'", false, false, .None},
+		{"@(link_prefix=\"1wrong\")", "", "Invalid link prefix: '1wrong'", false, false, .None},
+		{"@(link_suffix=\"1wrong\")", "", "Invalid link suffix: '1wrong'", false, false, .None},
+		{"@(link_prefix=\"x\", link_prefix=\"y\")", "", "Previous declaration of 'link_prefix'", false, false, .None},
+		{"@(link_prefix=\"雪\")", "", "", false, false, .Uncovered_Construct},
 	}) {
 		buffer := make([]u8, len("package p\n") + len(example.attributes) + len(" foreign {}\n"), context.allocator)
 		defer delete(buffer, context.allocator)
@@ -85,6 +91,13 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 			example.attributes == "@(private=1)" || example.attributes == "@(private, private)"
 		testing.expect_value(t, result.private, is_private)
 		testing.expect_value(t, result.file_private, example.attributes == "@(private=(\"fi\" + \"le\"), default_calling_convention=\"system\")")
+		if example.attributes == "@(link_prefix=\"  pre_ \", link_suffix=(\"_\" + \"end \"))" {
+			buffer: [64]u8
+			prefix, prefix_error := semantic.retained_exact_format(checker, result.link_prefix, 64, buffer[:], context.allocator)
+			testing.expect(t, prefix_error == .None && prefix == "\"pre_\"")
+			suffix, suffix_error := semantic.retained_exact_format(checker, result.link_suffix, 64, buffer[:], context.allocator)
+			testing.expect(t, suffix_error == .None && suffix == "\"_end\"")
+		}
 		if example.message != "" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, example.message)
@@ -95,6 +108,9 @@ retained_foreign_block_default_calling_convention :: proc(t: ^testing.T) {
 					name := "default_calling_convention"
 					if example.require_results {name = "require_results"}
 					if is_private {name = "private"}
+					if example.attributes == "@(link_prefix=123)" || example.attributes == "@(link_prefix=\"1wrong\")" ||
+					   example.attributes == "@(link_prefix=\"x\", link_prefix=\"y\")" {name = "link_prefix"}
+					if example.attributes == "@(link_suffix=\"1wrong\")" {name = "link_suffix"}
 					testing.expect(t, span.file == 1 && span.end >= span.start + u64(len(name)) &&
 						text[int(span.start):int(span.start) + len(name)] == name)
 				}

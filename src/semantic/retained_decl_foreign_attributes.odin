@@ -9,6 +9,31 @@ Retained_Foreign_Block_Attributes :: struct {
 	default_convention: string,
 	require_results: bool,
 	private, file_private: bool,
+	link_prefix, link_suffix: Exact_ID,
+}
+
+@(private="package", require_results)
+retained_foreign_link_affix :: proc(text: string) -> (string, bool, bool) {
+	for i in 0..<len(text) {
+		if text[i] >= 0x80 {return "", false, false}
+	}
+	start, end := 0, len(text)
+	for end > 0 && (text[end-1] == ' ' || text[end-1] >= 9 && text[end-1] <= 13) {end -= 1}
+	for end > 0 && text[end-1] == 0 {end -= 1}
+	for start < end && (text[start] == ' ' || text[start] >= 9 && text[start] <= 13) {start += 1}
+	trimmed := text[start:end]
+	for index in 0..<len(trimmed) {
+		byte := trimmed[index]
+		if index == 0 {
+			letter := byte >= 'A' && byte <= 'Z' || byte >= 'a' && byte <= 'z'
+			if !letter && byte != '-' && byte != '$' && byte != '.' && byte != '_' && byte != ':' {
+				return trimmed, false, true
+			}
+		} else if byte < 0x20 || byte > 0x7e {
+			return trimmed, false, true
+		}
+	}
+	return trimmed, true, true
 }
 
 @(require_results)
@@ -52,6 +77,7 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 	defer if !complete && failure != .Diagnostic_Limit && sink != nil {sink^ = saved}
 	result: Retained_Foreign_Block_Attributes
 	seen := false
+	seen_prefix, seen_suffix := false, false
 	seen_require_results := false
 	seen_private := false
 	valid := true
@@ -199,14 +225,21 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				if entry_error != .None {return {}, false, .Invalid_Value}
 				continue
 			}
-			if spelling != "default_calling_convention" {return {}, false, retained_uncovered_node(input, report)}
-			if seen {
+			if spelling != "default_calling_convention" && spelling != "link_prefix" && spelling != "link_suffix" {
+				return {}, false, retained_uncovered_node(input, report)
+			}
+			duplicate := seen
+			if spelling == "link_prefix" {duplicate = seen_prefix}
+			if spelling == "link_suffix" {duplicate = seen_suffix}
+			if duplicate {
 				if sink == nil {return {}, false, retained_uncovered_node(input, report)}
 				diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false)
 				if diagnostic_error != .None {return {}, false, diagnostic_error}
 				valid = false
 			} else {
-				seen = true
+				if spelling == "default_calling_convention" {seen = true}
+				if spelling == "link_prefix" {seen_prefix = true}
+				if spelling == "link_suffix" {seen_suffix = true}
 				value := syntax.Node_ID(0)
 				if !single {
 					op, op_error := syntax.next_sibling(input.tree, name)
@@ -248,13 +281,18 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 				}
 				if !is_string {
 					if sink == nil {return {}, false, retained_uncovered_node(input, report)}
-					diagnostic_error := retained_record_diagnostic(sink, diagnostic.Message{
-						code = "SEM070", severity = .Error, primary = entry_node.span,
-						message = "Expected a string value for 'default_calling_convention'",
-					})
+					diagnostic_error: Error
+					if spelling == "default_calling_convention" {
+						diagnostic_error = retained_record_diagnostic(sink, diagnostic.Message{
+							code = "SEM070", severity = .Error, primary = entry_node.span,
+							message = "Expected a string value for 'default_calling_convention'",
+						})
+					} else {
+						diagnostic_error = retained_feature_attribute_error(input, report, entry_node.span, "Expected a string value for '", spelling, "'")
+					}
 					if diagnostic_error != .None {return {}, false, diagnostic_error}
 					valid = false
-				} else {
+				} else if spelling == "default_calling_convention" {
 					convention, convention_error := retained_proc_convention(written, input.description)
 					if written == "" {convention_error = .Invalid_Value}
 					if convention_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
@@ -266,6 +304,20 @@ retained_check_foreign_block_attributes :: proc(input: Retained_Check_Input, rep
 						return {}, false, convention_error
 					} else {
 						result.default_convention = "odin" if convention == "" else convention
+					}
+				} else {
+					trimmed, accepted, covered := retained_foreign_link_affix(written)
+					if !covered {return {}, false, retained_uncovered_node(input, report)}
+					if !accepted {
+						prefix := "Invalid link prefix: '" if spelling == "link_prefix" else "Invalid link suffix: '"
+						diagnostic_error := retained_feature_attribute_error(input, report, entry_node.span, prefix, trimmed, "'")
+						if diagnostic_error != .None {return {}, false, diagnostic_error}
+						valid = false
+					} else {
+						data := (^Retained_Checker_Data)(input.checker)
+						exact, exact_error := retained_store_exact(data, 0, exact_string(trimmed))
+						if exact_error != .None {return {}, false, exact_error}
+						if spelling == "link_prefix" {result.link_prefix = exact} else {result.link_suffix = exact}
 					}
 				}
 			}

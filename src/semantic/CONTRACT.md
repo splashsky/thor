@@ -366,6 +366,10 @@ immutable and remains valid independently of checker storage.
 members; `private` and `file_private` record its package- or file-private
 visibility. Collection must still independently establish the corresponding
 member bindings, including for constant-expression visibility values.
+`link_prefix` and `link_suffix` are checker-scoped exact-string handles, zero
+when absent, containing the validated and trimmed inherited affixes. Their
+lifetimes end with the checker; their values are consumed by semantic checks.
+Unhandled character encodings fail closed rather than guessing link validity.
 Invalid values or duplicates record reference diagnostics and return
 `valid = false`;
 unhandled attributes, expressions, targets or absent diagnostic capacity fail
@@ -374,8 +378,10 @@ already recorded diagnostics and the stopped budget. Attribute
 validation alone is not proof of complete block checking: library identity,
 members, types, bodies, link names, and all other obligations remain separate.
 The call borrows its inputs, uses the supplied scratch allocator and copies
-diagnostic text to the sink. Cancellation is between calls; failures and
-determinism follow other retained checking entries.
+diagnostic text to the sink. Accepted affixes are copied into checker-owned
+storage using the checker's allocator, including when a later attribute fails,
+and are released with the checker. Cancellation is between calls; failures
+and determinism follow other retained checking entries.
 
 `collect_retained_pending_file_declarations` has the same behavior and
 ownership as `collect_retained_file_declarations`, except direct file-scope

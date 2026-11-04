@@ -15565,6 +15565,17 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_link_affixes",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_link_affixes",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid link prefix: '1wrong'",
+      "diagnostic_position": {"offset": 13, "line": 3, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_foreign_empty_selected",
       "category": "foreign_declarations",
       "path": "cases/m3decl_foreign_empty_selected",
