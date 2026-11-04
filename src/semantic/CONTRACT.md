@@ -4715,6 +4715,19 @@ same inputs and checker state, and allow cancellation between calls.
 
 ## Retained generic instance identity
 
+`retained_check_generic_header(input: Retained_Check_Input, owner: Symbol_ID,
+report: ^Uncovered_Report) -> (bool, Error)` optionally reports one proven
+polymorphic parameter redeclaration on the registered procedure in its
+declaring file. A true result means the finding was recorded in the supplied
+diagnostic sink. False does not establish that the header is valid; unsupported
+types, results, defaults, attributes, and multiple findings remain for the
+ordinary checker. The supplied declaration contexts must remain live and
+authenticated. The operation borrows inputs, uses caller scratch, may allocate
+types while proving independent parameter types, and performs no I/O. It
+preserves the previous declaration location and emits no partial finding on
+failure. A recorded finding does not prove that the declaration or program
+has no other findings. It does not validate the body or authorize an instance.
+
 The package-private `retained_generic_instance_reserve(checker, owner,
 arguments, scratch)` associates an ordered generic-record argument list with a
 nominal artifact-owned `Type_ID`. The caller must establish the actual defining

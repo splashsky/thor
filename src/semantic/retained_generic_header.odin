@@ -1,0 +1,300 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
+@(private="package")
+Retained_Generic_Header_Name :: struct {
+	name: string,
+	span: source.Span,
+	type_parameter: bool,
+}
+
+@(private="package")
+Retained_Generic_Header :: struct {
+	names: [dynamic]Retained_Generic_Header_Name,
+	duplicate, previous: source.Span,
+	duplicate_name: string,
+	duplicate_count: int,
+	polymorphic: bool,
+}
+
+@(private="package", require_results)
+retained_generic_header_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID, type_parameter: bool, header: ^Retained_Generic_Header) -> Error {
+	node, error := syntax.node(input.tree, id)
+	view, view_error := source.view(input.snapshot)
+	if error != .None || view_error != .None || node.kind != .Name ||
+	   node.span.file != view.file || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+		return .Invalid_Value
+	}
+	name := view.text[int(node.span.start):int(node.span.end)]
+	if name == "" {return .Invalid_Value}
+	if name == "_" {return .None}
+	for previous in header.names {
+		if previous.name != name {continue}
+		header.duplicate_count += 1
+		if header.duplicate_count == 1 {
+			header.duplicate = {node.span.file, node.span.start, node.span.start}
+			header.previous = {previous.span.file, previous.span.start, previous.span.start}
+			header.duplicate_name = name
+		}
+		return .None
+	}
+	if reserve(&header.names, len(header.names) + 1) != nil {return .Allocation_Failed}
+	append(&header.names, Retained_Generic_Header_Name{name, node.span, type_parameter})
+	return .None
+}
+
+@(private="package", require_results)
+retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header, depth: int) -> (bool, Error) {
+	if depth >= 64 {return false, .None}
+	node, error := syntax.node(input.tree, id)
+	if error != .None {return false, .Invalid_Value}
+	#partial switch node.kind {
+	case .Polymorphic_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		name, name_error := syntax.next_sibling(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator || name_error != .None || name == 0 ||
+		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		after, after_error := syntax.next_sibling(input.tree, name)
+		if token_error != .None || token.kind != .Dollar || token.span != operator_node.span ||
+		   after_error != .None {return false, .Invalid_Value}
+		if after != 0 {return false, .None}
+		header.polymorphic = true
+		if add_error := retained_generic_header_name(input, name, true, header); add_error != .None {return false, add_error}
+		return true, .None
+	case .Parenthesized_Expression, .Type_Region:
+		child, child_error := syntax.first_child(input.tree, id)
+		if child_error != .None || child == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, child)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		return retained_generic_header_type(input, child, header, depth + 1)
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		prefix, prefix_error := syntax.node(input.tree, operator)
+		if prefix_error != .None {return false, .Invalid_Value}
+		if node.kind == .Pointer_Type {
+			if prefix.kind != .Operator || u64(prefix.tokens.end) != u64(prefix.tokens.start) + 1 {
+				return false, .Invalid_Value
+			}
+			token, token_error := syntax.token(input.tree, prefix.tokens.start)
+			if token_error != .None || token.span != prefix.span || token.kind != .Pointer {
+				return false, .Invalid_Value
+			}
+		} else {
+			if prefix.kind != .Type_Parameters {return false, .Invalid_Value}
+			marker, marker_error := syntax.first_child(input.tree, operator)
+			if marker_error != .None {return false, .Invalid_Value}
+			if node.kind == .Slice_Type {
+				if marker != 0 {return false, .Invalid_Value}
+			} else {
+				if marker == 0 {return false, .Invalid_Value}
+				marker_node, marker_node_error := syntax.node(input.tree, marker)
+				after_marker, after_marker_error := syntax.next_sibling(input.tree, marker)
+				if marker_node_error != .None || after_marker_error != .None || after_marker != 0 ||
+				   marker_node.kind != .Operator || u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
+					return false, .Invalid_Value
+				}
+				marker_token, marker_token_error := syntax.token(input.tree, marker_node.tokens.start)
+				if marker_token_error != .None || marker_token.span != marker_node.span || marker_token.kind != .Pointer {
+					return false, .Invalid_Value
+				}
+			}
+		}
+		element, element_error := syntax.next_sibling(input.tree, operator)
+		if element_error != .None || element == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, element)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		return retained_generic_header_type(input, element, header, depth + 1)
+	case .Identifier_Expression:
+		view, view_error := source.view(input.snapshot)
+		if view_error != .None || node.span.file != view.file ||
+		   node.span.end < node.span.start || node.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+		name := view.text[int(node.span.start):int(node.span.end)]
+		for previous in header.names {
+			if previous.name == name {return previous.type_parameter, .None}
+		}
+		nested := input
+		nested.node, nested.expected_type, nested.diagnostics = id, 0, nil
+		local_report: Uncovered_Report
+		type, type_error := retained_resolve_type(nested, &local_report)
+		if type_error == .Uncovered_Construct || type_error == .Unresolved {return false, .None}
+		if type_error != .None {return false, type_error}
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return false, .None}
+		_, known := retained_generic_self_cycle(nested, artifact, type, 0, &path, 0)
+		return known, .None
+	}
+	return false, .None
+}
+
+@(require_results)
+retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol_ID, report: ^Uncovered_Report) -> (bool, Error) {
+	if _, input_error := retained_check_node(input, report); input_error != .None {return false, input_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	owner_kind, owner_error := symbol_kind(data.artifact, owner)
+	if owner_error != .None {return false, owner_error}
+	if owner_kind != .Procedure {return false, .None}
+	entry: Retained_Declaration
+	found := false
+	for candidate in data.declarations {
+		if candidate.collected.symbol != owner {continue}
+		if found {return false, .Invalid_Value}
+		entry, found = candidate, true
+	}
+	if !found || entry.variable || entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
+		return false, .None
+	}
+	file_index := -1
+	for file, index in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return false, .Invalid_Value}
+		file_index = index
+	}
+	if file_index < 0 {return false, .None}
+	declaration_input, context_error := retained_declaration_input(input, entry, input.declaration_files[file_index], report)
+	if context_error != .None {return false, context_error}
+	declaration, declaration_error := syntax.node(declaration_input.tree, entry.collected.declaration)
+	if declaration_error != .None {return false, .Invalid_Value}
+	if declaration.kind != .Value_Declaration || declaration.parent != 1 {return false, .None}
+	name_count := 0
+	declaration_name := syntax.Node_ID(0)
+	for child, child_error := syntax.first_child(declaration_input.tree, entry.collected.declaration); child != 0; {
+		if child_error != .None {return false, .Invalid_Value}
+		node, node_error := syntax.node(declaration_input.tree, child)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Name {name_count += 1; declaration_name = child}
+		child, child_error = syntax.next_sibling(declaration_input.tree, child)
+		if child_error != .None {return false, .Invalid_Value}
+	}
+	if name_count != 1 {return false, .None}
+	name_info, name_info_error := syntax.node(declaration_input.tree, declaration_name)
+	view, view_error := source.view(declaration_input.snapshot)
+	owner_name, owner_name_error := symbol_name(data.artifact, owner)
+	if name_info_error != .None || view_error != .None || owner_name_error != .None ||
+	   name_info.span.file != view.file || name_info.span.end < name_info.span.start ||
+	   name_info.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+	if owner_name != view.text[int(name_info.span.start):int(name_info.span.end)] {return false, .None}
+	type_node := syntax.Node_ID(0)
+	value, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
+	if value_error != .None {return false, value_error}
+	if type_node != 0 {return false, .None}
+	inner, expression, shape_error := retained_builtin_unparen(declaration_input.tree, value)
+	if shape_error != .None {return false, shape_error}
+	if expression.kind != .Procedure_Expression {return false, .None}
+	signature, signature_error := syntax.first_child(declaration_input.tree, inner)
+	if signature_error != .None || signature == 0 {return false, .Invalid_Value}
+	signature_node, signature_node_error := syntax.node(declaration_input.tree, signature)
+	if signature_node_error != .None {return false, .Invalid_Value}
+	if signature_node.kind != .Procedure_Type {return false, .None}
+	body, body_error := syntax.next_sibling(declaration_input.tree, signature)
+	if body_error != .None || body == 0 {return false, .Invalid_Value}
+	body_node, body_node_error := syntax.node(declaration_input.tree, body)
+	after_body, after_body_error := syntax.next_sibling(declaration_input.tree, body)
+	if body_node_error != .None || after_body_error != .None {return false, .Invalid_Value}
+	if after_body != 0 {return false, .None}
+	if body_node.kind == .Region {
+		block, block_error := syntax.first_child(declaration_input.tree, body)
+		if block_error != .None || block == 0 {return false, .Invalid_Value}
+		after_block, after_block_error := syntax.next_sibling(declaration_input.tree, block)
+		body_node, body_node_error = syntax.node(declaration_input.tree, block)
+		if after_block_error != .None || body_node_error != .None {return false, .Invalid_Value}
+		if after_block != 0 {return false, .None}
+	}
+	if body_node.kind != .Block_Statement {return false, .None}
+	operator, operator_error := syntax.first_child(declaration_input.tree, signature)
+	if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(declaration_input.tree, operator)
+	if operator_node_error != .None || operator_node.kind != .Operator ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return false, .Invalid_Value}
+	operator_token, operator_token_error := syntax.token(declaration_input.tree, operator_node.tokens.start)
+	if operator_token_error != .None || operator_token.span != operator_node.span ||
+	   operator_token.kind != .Kw_Proc {return false, .Invalid_Value}
+	parameters, parameters_error := syntax.next_sibling(declaration_input.tree, operator)
+	if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+	parameters_node, parameters_node_error := syntax.node(declaration_input.tree, parameters)
+	after_parameters, after_parameters_error := syntax.next_sibling(declaration_input.tree, parameters)
+	if parameters_node_error != .None || after_parameters_error != .None {return false, .Invalid_Value}
+	if parameters_node.kind != .Parameter_List || after_parameters != 0 {return false, .None}
+	header := Retained_Generic_Header{}
+	defer delete(header.names)
+	part, part_error := syntax.first_child(declaration_input.tree, parameters)
+	if part_error != .None {return false, .Invalid_Value}
+	for part != 0 {
+		part_node, part_node_error := syntax.node(declaration_input.tree, part)
+		if part_node_error != .None {return false, .Invalid_Value}
+		if part_node.kind != .Parameter_Declaration {return false, .None}
+		names, names_error := syntax.first_child(declaration_input.tree, part)
+		if names_error != .None || names == 0 {return false, .Invalid_Value}
+		names_node, names_node_error := syntax.node(declaration_input.tree, names)
+		colon, colon_error := syntax.next_sibling(declaration_input.tree, names)
+		if names_node_error != .None || colon_error != .None || colon == 0 {return false, .Invalid_Value}
+		if names_node.kind != .Name_List {return false, .None}
+		colon_node, colon_node_error := syntax.node(declaration_input.tree, colon)
+		if colon_node_error != .None || colon_node.kind != .Operator ||
+		   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return false, .Invalid_Value}
+		colon_token, colon_token_error := syntax.token(declaration_input.tree, colon_node.tokens.start)
+		if colon_token_error != .None || colon_token.span != colon_node.span || colon_token.kind != .Colon {
+			return false, .Invalid_Value
+		}
+		value_type, type_error := syntax.next_sibling(declaration_input.tree, colon)
+		if type_error != .None || value_type == 0 {return false, .Invalid_Value}
+		after_type, after_type_error := syntax.next_sibling(declaration_input.tree, value_type)
+		if after_type_error != .None {return false, .Invalid_Value}
+		if after_type != 0 {return false, .None}
+		name, name_error := syntax.first_child(declaration_input.tree, names)
+		if name_error != .None || name == 0 {return false, .Invalid_Value}
+		for name != 0 {
+			name_node, name_node_error := syntax.node(declaration_input.tree, name)
+			if name_node_error != .None {return false, .Invalid_Value}
+			actual := name
+			if name_node.kind == .Polymorphic_Name {
+				dollar, dollar_error := syntax.first_child(declaration_input.tree, name)
+				if dollar_error != .None || dollar == 0 {return false, .Invalid_Value}
+				dollar_node, dollar_node_error := syntax.node(declaration_input.tree, dollar)
+				if dollar_node_error != .None || dollar_node.kind != .Operator ||
+				   u64(dollar_node.tokens.end) != u64(dollar_node.tokens.start) + 1 {return false, .Invalid_Value}
+				dollar_token, dollar_token_error := syntax.token(declaration_input.tree, dollar_node.tokens.start)
+				if dollar_token_error != .None || dollar_token.span != dollar_node.span || dollar_token.kind != .Dollar {
+					return false, .Invalid_Value
+				}
+				actual, dollar_error = syntax.next_sibling(declaration_input.tree, dollar)
+				if dollar_error != .None || actual == 0 {return false, .Invalid_Value}
+				after, after_error := syntax.next_sibling(declaration_input.tree, actual)
+				if after_error != .None || after != 0 {return false, .Invalid_Value}
+				header.polymorphic = true
+			} else if name_node.kind != .Name {return false, .None}
+			if add_error := retained_generic_header_name(declaration_input, actual, false, &header); add_error != .None {
+				return false, add_error
+			}
+			name, name_error = syntax.next_sibling(declaration_input.tree, name)
+			if name_error != .None {return false, .Invalid_Value}
+		}
+		known, known_error := retained_generic_header_type(declaration_input, value_type, &header, 0)
+		if known_error != .None {return false, known_error}
+		if !known {return false, .None}
+		part, part_error = syntax.next_sibling(declaration_input.tree, part)
+		if part_error != .None {return false, .Invalid_Value}
+	}
+	if !header.polymorphic || header.duplicate_count != 1 || input.diagnostics == nil {return false, .None}
+	messages: [1]diagnostic.Message
+	labels: [1]diagnostic.Label
+	text := make([]u8, len(header.duplicate_name) + 128, input.scratch)
+	if text == nil {return false, .Allocation_Failed}
+	defer delete(text, input.scratch)
+	count, check_error := check_name_redeclaration(header.duplicate_name, header.duplicate, header.previous, messages[:], labels[:], text)
+	if check_error != .None {return false, check_error}
+	if count != 1 {return false, .Invalid_Value}
+	if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+		return false, record_error
+	}
+	return true, .None
+}

@@ -1480,6 +1480,42 @@
       "diagnostic_contains": "Expected a procedure entity"
     },
     {
+      "id": "m3generics_header_duplicate_type",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_header_duplicate_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Redeclaration of 'T' in this scope"
+    },
+    {
+      "id": "m3generics_header_duplicate_type_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_header_duplicate_type_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Redeclaration of 'T' in this scope"
+    },
+    {
+      "id": "m3generics_header_duplicate_value",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_header_duplicate_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Redeclaration of 'N' in this scope"
+    },
+    {
+      "id": "m3generics_header_duplicate_value_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_header_duplicate_value_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Redeclaration of 'N' in this scope"
+    },
+    {
       "id": "m3generics_group_expressions",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_expressions",

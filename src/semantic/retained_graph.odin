@@ -401,6 +401,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
 			check.node, check.retention_owner = declaration.declaration, declaration.symbol
 			if kind == .Procedure {
+				header_reported, header_error := retained_check_generic_header(check, declaration.symbol, &report)
+				if header_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
+				if header_error != .None {return {}, header_error}
+				if header_reported {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				_, expression, _, signature_error := retained_prepare_entity_procedure(check, declaration.symbol, &report)
 				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if signature_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}

@@ -1430,6 +1430,12 @@ point spans, matching the reference's token-position diagnostics.
 
 ## Generics
 
+Fully proven duplicate polymorphic parameter declarations can be diagnosed
+before instantiation, with the original name location retained
+(`m3generics_header_duplicate_type` and `m3generics_header_duplicate_value`,
+including wrapped declarations). Unsupported independent parameter obligations
+remain uncovered rather than publishing an incomplete set of findings.
+
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;
 type aliases are transparent, distinct types and different definitions are
