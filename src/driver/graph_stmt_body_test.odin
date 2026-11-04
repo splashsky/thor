@@ -14,6 +14,14 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {if 1 == 1 {x := 1}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if (1 == 1) {x := 1; _ = 2}}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: _ = 1}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for ;; {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for _ = 0; 1 == 1; _ = 1 {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for _ = 0; (1 == 1); _ = 1 {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for _ = 0; true; _ = 1 {break}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for _ = 0; ; _ = 1 {break}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {for i := 0; i < 1; i += 1 {}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for ; 1; _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
+		{"package p\nmain :: proc() {for ; (1); _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
 		{"package p\nmain :: proc() {for {break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for {continue}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for {switch {case: break}}}\n", "", 0, .None},
@@ -78,6 +86,19 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expect_value(t, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.message == "Non-boolean condition in 'for' statement" {
+				for node, i in nodes {
+					if node.kind != .Condition {continue}
+					expression, child_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if testing.expect_value(t, child_error, syntax.Error.None) && expression != 0 {
+						expression_node, node_error := syntax.node(tree, expression)
+						if testing.expect_value(t, node_error, syntax.Error.None) {
+							testing.expect_value(t, messages[0].primary, expression_node.span)
+						}
+					}
+					break
+				}
+			}
 			for node in nodes {
 				if node.kind != .Branch_Statement {continue}
 				if example.message == "'break' only allowed in non-inline loops or 'switch' statements" ||

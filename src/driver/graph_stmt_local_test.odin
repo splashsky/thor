@@ -28,7 +28,7 @@ retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for {x := 1}}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 < 2 {x := 1}}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {for 1 < 2 {}}\n", false, .None},
-		{"package p\nmain :: proc() {for ;; {}}\n", false, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for ;; {}}\n", false, .None},
 		{"package p\nmain :: proc() {_, _ = 1, 2, 3}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; x, missing = 2, 3}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; defer x, _ = 2, 3}\n", false, .Uncovered_Construct},

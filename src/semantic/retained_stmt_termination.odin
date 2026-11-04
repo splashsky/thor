@@ -46,12 +46,18 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 	case .For_Statement:
 		operator, operator_error := syntax.first_child(input.tree, input.node)
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
-		body, body_error := syntax.next_sibling(input.tree, operator)
-		if body_error != .None || body == 0 {return false, .Invalid_Value}
-		part, part_error := syntax.node(input.tree, body)
-		if part_error != .None {return false, .Invalid_Value}
-		if part.kind == .Condition {return false, .None}
-		if part.kind != .Block_Statement {return false, retained_uncovered_node(input, report)}
+		part, part_error := syntax.next_sibling(input.tree, operator)
+		if part_error != .None || part == 0 {return false, .Invalid_Value}
+		body_found := false
+		for part != 0 {
+			part_node, node_error := syntax.node(input.tree, part)
+			if node_error != .None {return false, .Invalid_Value}
+			if part_node.kind == .Condition {return false, .None}
+			if part_node.kind == .Block_Statement {body_found = true; break}
+			part, part_error = syntax.next_sibling(input.tree, part)
+			if part_error != .None {return false, .Invalid_Value}
+		}
+		if !body_found {return false, retained_uncovered_node(input, report)}
 		if input.control_flow == nil {return false, retained_uncovered_node(input, report)}
 		flow := (^Retained_Control_Flow_Data)(input.control_flow)
 		if !flow.complete {return false, .Invalid_Value}

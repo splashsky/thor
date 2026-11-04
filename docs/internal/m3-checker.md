@@ -1174,9 +1174,10 @@ Compound integer arithmetic and bitwise assignments accept same-type mutable
 local operands. Literal zero divisors can report their checked diagnostics;
 successful constant conversions, shifts, and owned assignment evidence remain
 separate obligations.
-Conditionless loops and checked boolean conditions check their block bodies;
-init/post headers, labeled branches, and named locals in control scopes with
-unverified usage still require additional checking.
+Loop initializers, conditions, post statements and block bodies use the general
+checkers in reference order; named initializer declarations remain uncovered
+until scope-exit usage is proven. Labeled branches and named locals in control
+scopes with unverified usage still require additional checking.
 Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
 Value switches check initializers, boolean/integer/float/string selectors,

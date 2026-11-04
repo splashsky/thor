@@ -4267,10 +4267,11 @@ and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and
 assignment checking determine whether the value is covered.
 
-For statements with no header or one checked boolean condition and a
-block body are checked in a new loop scope. A non-boolean condition records
-the reference diagnostic when a sink is present. Expressions are checked
-through the general expression dispatcher. Init/post headers remain uncovered.
+For statements check the initializer, optional condition, post statement and
+block in a new loop scope and in reference diagnostic order, using the general
+statement and expression dispatchers. A non-boolean condition records the
+reference diagnostic when a sink is present. Named initializer declarations
+remain uncovered until scope-exit usage is proven; `do` bodies remain uncovered.
 Range-for checks an expression yielding a fixed array and binds up to two
 non-addressable identifier or blank elements in the new loop scope, after
 checking the iterable and before checking the body. The element has the

@@ -1,6 +1,25 @@
 {
   "cases": [
     {
+      "id": "m3stmt_for_headers",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_for_headers",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_for_header_conditions",
+      "category": "body_rejection",
+      "path": "cases/m3stmt_for_header_conditions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-boolean condition in 'for' statement",
+      "diagnostic_position": {"offset": 63, "line": 4, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_branch_scopes",
       "category": "checker_statements",
       "path": "cases/m3stmt_branch_scopes",

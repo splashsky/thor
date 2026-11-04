@@ -84,6 +84,16 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
 		{.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 5}, {.Block_Statement, 3},
 	}
+	header_loop := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2}, {.Operator, 3},
+		{.Assignment_Statement, 3}, {.Operator, 3}, {.Operator, 3},
+		{.Assignment_Statement, 3}, {.Block_Statement, 3},
+	}
+	conditional_header_loop := [?]Retained_Flow_Test_Node{
+		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2}, {.Operator, 3},
+		{.Assignment_Statement, 3}, {.Operator, 3}, {.Condition, 3}, {.Identifier_Expression, 7},
+		{.Operator, 3}, {.Assignment_Statement, 3}, {.Block_Statement, 3},
+	}
 	loop_with_break := [?]Retained_Flow_Test_Node{
 		{.File, 0}, {.Block_Statement, 1}, {.For_Statement, 2},
 		{.Operator, 3}, {.Block_Statement, 3}, {.Branch_Statement, 5},
@@ -113,6 +123,9 @@ retained_termination_checks_branches_and_loops :: proc(t: ^testing.T) {
 		{if_statement[:9], false, 0, .None},
 		{loop[:], true, 0, .None},
 		{conditional_loop[:], false, 0, .None},
+		{header_loop[:], true, 0, .None},
+		{header_loop[:], false, 3, .None},
+		{conditional_header_loop[:], false, 0, .None},
 		{loop_with_break[:], false, 3, .None},
 		{nested_loop_with_break[:], true, 6, .None},
 		{switch_default[:], true, 0, .None},

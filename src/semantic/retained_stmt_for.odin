@@ -16,6 +16,29 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 	if part_error != .None || part == 0 {return .Invalid_Value}
 	part_node, part_node_error := syntax.node(input.tree, part)
 	if part_node_error != .None {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	nested := input
+	nested.scope, nested.expected_type, nested.unverified_local_usage = scope, 0, true
+	if part_node.kind != .Condition && part_node.kind != .Block_Statement && part_node.kind != .Operator {
+		nested.node = part
+		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
+	has_separators := part_node.kind == .Operator
+	if has_separators {
+		if u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {return .Invalid_Value}
+		separator, separator_error := syntax.token(input.tree, part_node.tokens.start)
+		if separator_error != .None || separator.kind != .Semicolon {return .Invalid_Value}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
 	expression := syntax.Node_ID(0)
 	if part_node.kind == .Condition {
 		expression, part_error = syntax.first_child(input.tree, part)
@@ -27,14 +50,6 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 		part_node, part_node_error = syntax.node(input.tree, part)
 		if part_node_error != .None {return .Invalid_Value}
 	}
-	if part_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
-	next, next_error := syntax.next_sibling(input.tree, part)
-	if next_error != .None || next != 0 {return retained_uncovered_node(input, report)}
-	data := (^Retained_Checker_Data)(input.checker)
-	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
-	if scope_error != .None {return scope_error}
-	nested := input
-	nested.scope, nested.expected_type = scope, 0
 	if expression != 0 {
 		nested.node = expression
 		operand, check_error := check_retained_expression(nested, report)
@@ -56,7 +71,28 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 			}
 		}
 	}
+	if has_separators {
+		if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
+			return .Invalid_Value
+		}
+		separator, separator_error := syntax.token(input.tree, part_node.tokens.start)
+		if separator_error != .None || separator.kind != .Semicolon {return .Invalid_Value}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+		if part_node.kind != .Block_Statement && part_node.kind != .Do_Body {
+			nested.node = part
+			if post_error := check_retained_statement(nested, report); post_error != .None {return post_error}
+			part, part_error = syntax.next_sibling(input.tree, part)
+			if part_error != .None || part == 0 {return .Invalid_Value}
+			part_node, part_node_error = syntax.node(input.tree, part)
+			if part_node_error != .None {return .Invalid_Value}
+		}
+	}
+	if part_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	next, next_error := syntax.next_sibling(input.tree, part)
+	if next_error != .None || next != 0 {return retained_uncovered_node(input, report)}
 	nested.node = part
-	nested.unverified_local_usage = true
 	return check_retained_statement(nested, report)
 }
