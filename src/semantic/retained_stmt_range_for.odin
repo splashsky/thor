@@ -147,8 +147,10 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if base_error != .None {return base_error}
 		info, info_error := type_info(data.artifact, base)
 		if info_error != .None {return info_error}
+		indirect := false
 		if operand.mode != .Type && info.kind == .Pointer {
 			if info.elem_a == 0 {return retained_uncovered_node(nested, report)}
+			indirect = true
 			base, base_error = retained_underlying_type(data.artifact, info.elem_a)
 			if base_error != .None {return base_error}
 			info, info_error = type_info(data.artifact, base)
@@ -193,6 +195,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				return retained_uncovered_node(nested, report)
 			}
 			element, index = info.elem_a, info.elem_b
+			mutable[0] = indirect || operand.mode == .Variable
 		} else if info.kind == .Bit_Set {
 			path: [65]Type_ID
 			if info.elem_a == 0 ||
@@ -211,7 +214,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		} else if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 			if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
 			element = info.elem_a
-			mutable[0] = info.kind == .Slice || info.kind == .Dynamic_Array
+			mutable[0] = info.kind == .Slice || info.kind == .Dynamic_Array || indirect || operand.mode == .Variable
 		} else {
 			basic, basic_error := retained_basic_info(data.artifact, base)
 			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}

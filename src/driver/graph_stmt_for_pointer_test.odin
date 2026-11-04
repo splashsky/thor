@@ -15,6 +15,10 @@ retained_for_dereferences_one_iterable_pointer :: proc(t: ^testing.T) {
 		{"slice", 1, .None, true},
 		{"slice", 2, .Uncovered_Construct, true},
 		{"string", 1, .Uncovered_Construct, true},
+		{"array", 0, .Uncovered_Construct, true},
+		{"array", 1, .None, true},
+		{"array", 2, .Uncovered_Construct, true},
+		{"vararray", 0, .None, true},
 	}) {
 		text := "package p\nf :: proc() {for value, index in (values) {_, _ = value + 1, index + 1}}\n"
 		if example.addressable {text = "package p\nf :: proc() {for &value, index in (values) {value = value + index}}\n"}
@@ -45,7 +49,7 @@ retained_for_dereferences_one_iterable_pointer :: proc(t: ^testing.T) {
 		value_type := int_type
 		type_error: semantic.Error
 		switch example.kind {
-		case "array":
+		case "array", "vararray":
 			value_type, type_error = semantic.artifact_array(artifact, int_type, 2)
 		case "slice":
 			value_type, type_error = semantic.artifact_slice(artifact, int_type)
@@ -60,8 +64,10 @@ retained_for_dereferences_one_iterable_pointer :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, type_error, semantic.Error.None) {return}
 		}
 		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, value_type, false, {})
+		mode := semantic.Addressing_Mode.Value
+		if example.kind == "vararray" {mode = .Variable}
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
-		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
+		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, mode), semantic.Error.None) {return}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = block, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator,

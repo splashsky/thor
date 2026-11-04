@@ -6,11 +6,13 @@ import "core:testing"
 
 @(test)
 retained_for_dynamic_array_addressable_element :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, pointer: bool, error: semantic.Error}{
-		{"package p\nA :: [dynamic]int\nf :: proc() {for &value, index in values {value = value + index}}\n", false, .None},
-		{"package p\nA :: [dynamic]int\nf :: proc() {#reverse for &value in (values) {value = value + 1}}\n", true, .None},
-		{"package p\nA :: [dynamic]int\nf :: proc() {for value, &index in values {_, _ = value, index}}\n", false, .Uncovered_Construct},
-		{"package p\nA :: [dynamic; 4]int\nf :: proc() {for &value in values {_ = value}}\n", false, .Uncovered_Construct},
+	for example in ([?]struct {text: string, pointer, variable: bool, error: semantic.Error}{
+		{"package p\nA :: [dynamic]int\nf :: proc() {for &value, index in values {value = value + index}}\n", false, false, .None},
+		{"package p\nA :: [dynamic]int\nf :: proc() {#reverse for &value in (values) {value = value + 1}}\n", true, false, .None},
+		{"package p\nA :: [dynamic]int\nf :: proc() {for value, &index in values {_, _ = value, index}}\n", false, false, .Uncovered_Construct},
+		{"package p\nA :: [dynamic; 4]int\nf :: proc() {for &value in values {_ = value}}\n", false, false, .Uncovered_Construct},
+		{"package p\nA :: [dynamic; 4]int\nf :: proc() {for &value in values {value = value + 1}}\n", false, true, .None},
+		{"package p\nA :: [dynamic; 4]int\nf :: proc() {#reverse for &value in (values) {value = value + 1}}\n", true, false, .None},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
@@ -49,8 +51,10 @@ retained_for_dynamic_array_addressable_element :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, array_error, semantic.Error.None) {return}
 		}
 		symbol, symbol_error := semantic.artifact_symbol(artifact, "values", scope, .Variable, array.type, false, {})
+		mode := semantic.Addressing_Mode.Value
+		if example.variable {mode = .Variable}
 		if !testing.expect_value(t, symbol_error, semantic.Error.None) ||
-		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, .Value), semantic.Error.None) {return}
+		   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, symbol, mode), semantic.Error.None) {return}
 		input.node = block
 		got := semantic.check_retained_statement(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
