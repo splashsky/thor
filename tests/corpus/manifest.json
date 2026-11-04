@@ -276,6 +276,31 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_arrow_field_call_receiver",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_field_call_receiver",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3expr_arrow_field_call",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_field_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3expr_arrow_field_call_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_field_call_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_implicit_bit_set_diagnostic",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_bit_set_diagnostic",

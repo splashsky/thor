@@ -254,13 +254,20 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	callee_input := input
 	callee_input.node = callee_id
 	callee_input.expected_type = 0
-	callee, generic, check_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance)
-	if check_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
-	if check_error != .None {return {}, check_error}
-	if generic && callee.mode == .Invalid {return callee, .None}
-	if !generic {
-		callee, check_error = check_retained_expression(callee_input, report)
+	arrow, callee, receiver, arrow_error := retained_arrow_call_callee(input, report, callee_id)
+	if arrow_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+	if arrow_error != .None {return {}, arrow_error}
+	if !arrow {
+		generic: bool
+		check_error: Error
+		callee, generic, check_error = retained_generic_call_prepare(input, callee_id, args_id, report, instance)
+		if check_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if check_error != .None {return {}, check_error}
+		if generic && callee.mode == .Invalid {return callee, .None}
+		if !generic {
+			callee, check_error = check_retained_expression(callee_input, report)
+			if check_error != .None {return {}, check_error}
+		}
 	}
 	if callee.mode == .Generic_Record {
 		record, recognized, record_error := retained_generic_record_call(input, report, callee, callee_id, args_id)
@@ -363,11 +370,14 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, .Invalid_Value}
-	count := 0
+	count := 1 if arrow else 0
 	seen_named := false
 	for current := argument; current != 0; {
 		arg_node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
+		if arrow && (arg_node.kind == .Named_Argument || arg_node.kind == .Spread_Argument) {
+			return retained_expr_uncovered(input, report)
+		}
 		if arg_node.kind == .Named_Argument {
 			seen_named = true
 		} else if seen_named {
@@ -399,6 +409,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		current, argument_error = syntax.next_sibling(input.tree, current)
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
+	if arrow && (info.retained_proc_variadic || seen_named || count != parameter_count) {
+		return retained_expr_uncovered(input, report)
+	}
 	if info.retained_proc_variadic {
 		result, call_error := retained_variadic_call(input, report, callee.type, info.params, info.results, argument, parameter_count, int(info.retained_proc_variadic_index), node, info.retained_proc_c_vararg, callee.symbol)
 		if call_error != .None {return {}, call_error}
@@ -424,6 +437,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		node: syntax.Node_ID,
 		type: Type_ID,
 		any_int: bool,
+		receiver: bool,
 	}
 	prepared: []Prepared_Argument
 	if count > 0 {
@@ -435,17 +449,25 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	for i in 0..<count {
 		for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
 		if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
-		prepared[i] = {argument, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int}
+		if arrow && i == 0 {
+			prepared[i] = {receiver.provenance.id, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int, true}
+		} else {
+			prepared[i] = {argument, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int, false}
+			argument, argument_error = syntax.next_sibling(input.tree, argument)
+			if argument_error != .None {return {}, .Invalid_Value}
+		}
 		parameter += 1
-		argument, argument_error = syntax.next_sibling(input.tree, argument)
-		if argument_error != .None {return {}, .Invalid_Value}
 	}
 	for item in prepared {
-		argument_input := input
-		argument_input.node = item.node
-		argument_input.expected_type = item.type
-		value, value_error := check_retained_expression(argument_input, report)
-		if value_error != .None {return {}, value_error}
+		value := receiver
+		value_error: Error
+		if !item.receiver {
+			argument_input := input
+			argument_input.node = item.node
+			argument_input.expected_type = item.type
+			value, value_error = check_retained_expression(argument_input, report)
+			if value_error != .None {return {}, value_error}
+		}
 		if (value.mode != .Value && value.mode != .Variable && value.mode != .Constant) || value.type == 0 {
 			return retained_expr_uncovered(input, report)
 		}

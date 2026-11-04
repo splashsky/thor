@@ -184,6 +184,11 @@ retained_struct_selector :: proc(input: Retained_Check_Input, report: ^Uncovered
 	nested.expected_type = 0
 	base, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return {}, check_error}
+	return retained_struct_selector_value(input, report, node, base_id, member_name, base)
+}
+
+@(private="package")
+retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, base_id: syntax.Node_ID, member_name: string, base: Retained_Operand) -> (Retained_Operand, Error) {
 	if base.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if base.mode == .Type && base.type != 0 {
 		data := (^Retained_Checker_Data)(input.checker)

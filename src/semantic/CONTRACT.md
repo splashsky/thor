@@ -3041,6 +3041,13 @@ is diagnosed before checking any argument or comparing argument counts; the
 result is invalid. Variadic signatures must first pass the proof checks below.
 The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
+For an arrow call through a checked procedure-valued field, the receiver is
+checked once and reused as the first positional argument. This applies when the
+fixed, non-variadic signature has exactly the supplied arguments and the
+receiver already matches its first parameter. The receiver and all remaining
+arguments use ordinary call conversion and checking; named, spread, omitted,
+and mismatched receiver arguments fail closed. The selector borrows the checked
+operand only for this call and does not retain it.
 For an integer `#any_int` parameter, a nonconstant checked integer or enum
 argument may differ in type. This includes named arguments, fixed parameters
 of variadic calls, and tuple elements. Differently typed constant integer or
