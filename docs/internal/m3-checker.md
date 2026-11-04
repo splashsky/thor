@@ -1080,6 +1080,11 @@ must establish the actual record declaration, argument bindings, conversions,
 constraints and completed base; the key table alone checks none of them.
 Unsupported exact kinds fail closed.
 
+The current artifact publication gate rejects retained-only type kinds and
+retained-marked aggregates. A key table containing such an instance therefore
+remains usable only in a writable artifact or fork; successful publication
+requires a separately audited retained publication and lowering boundary.
+
 The retained checker currently has no resolved procedure/template or group
 declaration operand. Until those seams exist, the call paths must remain
 uncovered rather than fabricate a checked instance. The existing legacy generic

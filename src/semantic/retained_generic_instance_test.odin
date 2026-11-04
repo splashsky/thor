@@ -65,18 +65,62 @@ retained_generic_instance_identity :: proc(t: ^testing.T) {
 }
 
 @(test)
+retained_generic_instance_boolean_and_float_identity :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "Values", scope, .Constant, 0, false, {})
+	boolean_type, _ := retained_typed_basic(artifact, .Bool)
+	float_type, _ := retained_typed_basic(artifact, .F32)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	yes, _ := retained_store_exact(data, 0, exact_bool(true))
+	no, _ := retained_store_exact(data, 0, exact_bool(false))
+	one, _ := retained_store_exact(data, 0, Exact_Value{
+		kind = .Float, components = {Exact_Scalar{kind = .Float, float = 1}, {}, {}, {}},
+	})
+	two, _ := retained_store_exact(data, 0, Exact_Value{
+		kind = .Float, components = {Exact_Scalar{kind = .Float, float = 2}, {}, {}, {}},
+	})
+	args := [?]Retained_Operand{
+		{mode = .Constant, type = boolean_type, exact = yes},
+		{mode = .Constant, type = float_type, exact = one},
+	}
+	first, created, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect(t, created)
+	same, fresh, same_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, same_error, Error.None)
+	testing.expect(t, !fresh && same == first)
+	args[0].exact = no
+	other_bool, _, bool_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, bool_error, Error.None)
+	testing.expect(t, other_bool != first)
+	args[0].exact, args[1].exact = yes, two
+	other_float, _, float_error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
+	testing.expect_value(t, float_error, Error.None)
+	testing.expect(t, other_float != first && other_float != other_bool)
+}
+
+@(test)
 retained_generic_instance_lifetime_and_retry :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
 	scope, _ := artifact_scope(artifact, 0, .Package)
 	owner, _ := artifact_symbol(artifact, "Box", scope, .Constant, 0, false, {})
 	integer, _ := artifact_integer(artifact, true, 32)
+	text_type, _ := artifact_type(artifact, .String)
 	checker, _ := create_retained_checker(artifact, context.allocator)
 	data := (^Retained_Checker_Data)(checker)
 	buffer: [32]u8
 	value, _ := exact_rune(100, buffer[:])
 	exact, _ := retained_store_exact(data, 0, value)
-	args := [?]Retained_Operand{{mode = .Constant, type = integer, exact = exact}}
+	text, _ := retained_store_exact(data, 0, exact_string("hello"))
+	args := [?]Retained_Operand{
+		{mode = .Constant, type = integer, exact = exact},
+		{mode = .Constant, type = text_type, exact = text},
+	}
 	instance, created, error := retained_generic_instance_reserve(checker, owner, args[:], context.allocator)
 	if !testing.expect_value(t, error, Error.None) {destroy_retained_checker(&checker); return}
 	testing.expect(t, created)
@@ -95,16 +139,24 @@ retained_generic_instance_lifetime_and_retry :: proc(t: ^testing.T) {
 	value, _ = exact_rune(100, buffer[:])
 	exact, _ = retained_store_exact(fork_data, 0, value)
 	args[0].exact = exact
+	text, _ = retained_store_exact(fork_data, 0, exact_string("hello"))
+	args[1].exact = text
 	reused, fresh, reuse_error := retained_generic_instance_reserve(fork_checker, owner, args[:], context.allocator)
 	testing.expect_value(t, reuse_error, Error.None)
 	testing.expect_value(t, reused, instance)
 	testing.expect(t, !fresh)
+	other_text, _ := retained_store_exact(fork_data, 0, exact_string("bye"))
+	args[1].exact = other_text
+	different, other_fresh, other_error := retained_generic_instance_reserve(fork_checker, owner, args[:], context.allocator)
+	testing.expect_value(t, other_error, Error.None)
+	testing.expect(t, other_fresh && different != instance)
 	testing.expect_value(t, retained_generic_instance_resume(fork, instance), Error.None)
 	members, _ := artifact_scope(fork, scope, .Block)
 	pointer, _ := artifact_pointer(fork, instance)
 	_, _ = artifact_symbol(fork, "next", members, .Variable, pointer, false, {})
 	base, _ := artifact_struct(fork, members)
 	testing.expect_value(t, retained_generic_instance_complete(fork, instance, base), Error.None)
+	testing.expect_value(t, retained_generic_instance_complete(fork, different, base), Error.None)
 	state, _ = retained_generic_instance_state(fork, instance)
 	testing.expect_value(t, state, Retained_Generic_Instance_State.Complete)
 	testing.expect_value(t, publish_artifact(fork), Error.None)
