@@ -127,6 +127,10 @@ retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, r
 		}
 	}
 	for entry in path {
+		symbol := data.declarations[entry.declaration].collected.symbol
+		kind, kind_error := symbol_kind(data.artifact, symbol)
+		if kind_error != .None {return {}, kind_error}
+		if kind == .Variable {continue}
 		if error := retained_cycle_message(sink, input.scratch, entry.span, "Invalid declaration value '", entry.spelling, "'"); error != .None {
 			return {}, error
 		}

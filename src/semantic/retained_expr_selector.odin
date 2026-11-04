@@ -73,6 +73,9 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		return entity, .None
 	}
 	if entity_error != .Unresolved {return {}, entity_error}
+	if validation_error := retained_validate_entity_kind(input.checker, symbol); validation_error != .None {
+		return {}, validation_error
+	}
 	kind, kind_error = symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
 	if kind == .Type_Name {
@@ -84,7 +87,7 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		}
 		return {mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
 	}
-	resolved, resolve_error := retained_resolve_declaration(input, symbol, report)
+	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
 	if resolved.mode != .Invalid {

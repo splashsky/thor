@@ -59756,6 +59756,23 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_entity_variable",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_entity_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3expr_entity_variable_cycle",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_entity_variable_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Illegal declaration cycle"
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",

@@ -1,0 +1,131 @@
+package semantic
+
+import "../syntax"
+
+@(private="package")
+retained_validate_entity_kind :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> Error {
+	data := (^Retained_Checker_Data)(checker)
+	kind, error := symbol_kind(data.artifact, symbol)
+	if error != .None {return error}
+	for entry in data.declarations {
+		if entry.collected.symbol == symbol && entry.variable != (kind == .Variable) {
+			return .Invalid_Value
+		}
+	}
+	return .None
+}
+
+@(require_results)
+retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	_, input_error := retained_check_node(input, report)
+	if input_error != .None {return {}, input_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
+	index := -1
+	for declaration, i in data.declarations {
+		if declaration.collected.symbol == symbol {index = i; break}
+	}
+	if index < 0 {return {}, .Unresolved}
+	entry := data.declarations[index]
+	is_variable := artifact.symbols[int(symbol) - 1].kind == .Variable
+	if entry.variable != is_variable {return {}, .Invalid_Value}
+	if !is_variable {return retained_resolve_declaration(input, symbol, report)}
+	switch entry.state {
+	case .Resolved:
+		if entry.operand.mode != .Variable || entry.operand.type == 0 ||
+		   artifact.symbols[int(symbol) - 1].type != entry.operand.type {
+			return {}, .Invalid_Value
+		}
+		return entry.operand, .None
+	case .Failed:
+		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		return entry.operand, .None
+	case .Resolving:
+		return retained_declaration_cycle(input, index, report)
+	case .Unresolved:
+	}
+	if artifact.symbols[int(symbol) - 1].type != 0 {return {}, .Invalid_Value}
+	file_index := -1
+	for file, i in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return {}, .Invalid_Value}
+		file_index = i
+	}
+	if file_index < 0 {return {}, retained_uncovered_node(input, report)}
+	declaration_input, context_error := retained_declaration_input(input, entry, input.declaration_files[file_index], report)
+	if context_error != .None {return {}, context_error}
+	declaration, declaration_error := retained_check_node(declaration_input, report)
+	if declaration_error != .None {return {}, declaration_error}
+	if declaration.kind != .Value_Declaration || declaration.parent != 1 {
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	names := 0
+	part, part_error := syntax.first_child(declaration_input.tree, entry.collected.declaration)
+	if part_error != .None {return {}, .Invalid_Value}
+	for part != 0 {
+		node, node_error := syntax.node(declaration_input.tree, part)
+		if node_error != .None {return {}, .Invalid_Value}
+		if node.kind == .Name {names += 1}
+		part, part_error = syntax.next_sibling(declaration_input.tree, part)
+		if part_error != .None {return {}, .Invalid_Value}
+	}
+	if names != 1 || entry.collected.value_index != 0 {
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	type_node := syntax.Node_ID(0)
+	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
+	if value_error != .None {return {}, value_error}
+	parent := data.active_declaration
+	data.declarations[index].parent = parent
+	data.declarations[index].value_node = value_node
+	data.declarations[index].typed = type_node != 0
+	data.declarations[index].state = .Resolving
+	data.active_declaration = index + 1
+	defer {
+		data.active_declaration = parent
+		if data.declarations[index].state == .Resolving {
+			data.declarations[index].state = .Unresolved
+		}
+	}
+	destination := Type_ID(0)
+	if type_node != 0 {
+		declaration_input.node = type_node
+		type_error: Error
+		destination, type_error = retained_resolve_type(declaration_input, report)
+		if type_error != .None {return {}, type_error}
+		basic, basic_error := retained_underlying_basic(data.artifact, destination)
+		if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
+		if basic_error != .None {return {}, basic_error}
+		if basic.untyped != .Invalid || basic.typed == .Invalid {
+			return {}, retained_uncovered_node(declaration_input, report)
+		}
+		declaration_input.expected_type = destination
+	}
+	declaration_input.node = value_node
+	value, check_error := check_retained_expression(declaration_input, report)
+	if check_error != .None {return {}, check_error}
+	if data.declarations[index].state == .Failed {return data.declarations[index].operand, .None}
+	if value.mode != .Constant && value.mode != .Value && value.mode != .Variable {
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	assigned, assignment_error := retained_check_assignment(declaration_input, value, destination, "variable declaration", false, report)
+	if assignment_error != .None {return {}, assignment_error}
+	if assigned.mode == .Invalid || assigned.type == 0 {
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	basic, basic_error := retained_underlying_basic(data.artifact, assigned.type)
+	if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
+	if basic_error != .None {return {}, basic_error}
+	if basic.untyped != .Invalid || basic.typed == .Invalid {
+		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	if type_error := artifact_assign_symbol_type(data.artifact, symbol, assigned.type); type_error != .None {
+		return {}, type_error
+	}
+	operand := Retained_Operand{mode = .Variable, type = assigned.type, symbol = symbol}
+	data.declarations[index].operand = operand
+	data.declarations[index].state = .Resolved
+	return operand, .None
+}

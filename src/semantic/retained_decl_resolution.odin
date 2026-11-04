@@ -33,6 +33,7 @@ Retained_Declaration :: struct {
 	named_enum_owner: Type_ID,
 	typed: bool,
 	attribute_errors: bool,
+	variable: bool,
 }
 
 @(require_results)
@@ -41,12 +42,17 @@ retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Sco
 }
 
 @(require_results)
+retained_register_entity_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
+	return retained_register_declaration_in_scope(checker, file_scope, declaration, false, 0, true)
+}
+
+@(require_results)
 retained_register_lexical_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, enclosing_procedure := Type_ID(0)) -> Error {
 	return retained_register_declaration_in_scope(checker, file_scope, declaration, true, enclosing_procedure)
 }
 
 @(private="package", require_results)
-retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, lexical: bool, enclosing_procedure: Type_ID) -> Error {
+retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, lexical: bool, enclosing_procedure: Type_ID, allow_variable := false) -> Error {
 	if checker == nil {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -65,7 +71,8 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 	}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
 	if symbol.kind != .Constant && symbol.kind != .Type_Name &&
-	   (symbol.kind != .Procedure || lexical) {return .Invalid_Kind}
+	   (symbol.kind != .Procedure || lexical) &&
+	   (symbol.kind != .Variable || lexical || !allow_variable) {return .Invalid_Kind}
 	declaring_scope := file_scope
 	if lexical {
 		if enclosing_procedure != 0 {
@@ -91,6 +98,7 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 	}
 	for &previous in data.declarations {
 		if previous.collected.symbol != declaration.symbol {continue}
+		if previous.variable != (symbol.kind == .Variable) {return .Invalid_Value}
 		if previous.file_scope == file_scope && previous.declaring_scope == declaring_scope &&
 		   previous.collected == declaration {
 			if previous.enclosing_procedure == enclosing_procedure {return .None}
@@ -102,11 +110,12 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 		return .Invalid_Value
 	}
 	if symbol.kind == .Type_Name {return .Invalid_Kind}
+	if symbol.kind == .Variable && symbol.type != 0 {return .Invalid_Type}
 	if len(data.declarations) == max(int) {return .Too_Large}
 	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}
 	append(&data.declarations, Retained_Declaration{
 		collected = declaration, file_scope = file_scope, declaring_scope = declaring_scope,
-		enclosing_procedure = enclosing_procedure,
+		enclosing_procedure = enclosing_procedure, variable = symbol.kind == .Variable,
 	})
 	return .None
 }
@@ -182,7 +191,10 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 	region, region_error := syntax.node(input.tree, value_region)
 	if region_error != .None || region.tokens.start == 0 {return 0, .Invalid_Value}
 	marker, marker_error := syntax.token(input.tree, syntax.Token_Index(int(region.tokens.start) - 1))
-	if marker_error != .None || marker.kind != .Colon {return 0, .Invalid_Value}
+	if marker_error != .None || (symbol.kind == .Variable && marker.kind != .Assign) ||
+	   (symbol.kind != .Variable && marker.kind != .Colon) {
+		return 0, .Invalid_Value
+	}
 	list, list_error := syntax.first_child(input.tree, value_region)
 	if list_error != .None || list == 0 {return 0, .Invalid_Value}
 	list_node, list_node_error := syntax.node(input.tree, list)
@@ -213,12 +225,14 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
+	if artifact.symbols[int(symbol) - 1].kind == .Variable {return {}, .Invalid_Kind}
 	index := -1
 	for declaration, i in data.declarations {
 		if declaration.collected.symbol == symbol {index = i; break}
 	}
 	if index < 0 {return {}, .Unresolved}
 	entry := data.declarations[index]
+	if entry.variable {return {}, .Invalid_Value}
 	switch entry.state {
 	case .Resolved:
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}

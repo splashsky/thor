@@ -617,6 +617,14 @@ pointer in the record.
 Procedure declarations do not resolve successfully until their expression,
 signature, body, attributes, and effects can be checked; incomplete procedure
 resolution reports an uncovered construct rather than authorizing success.
+`retained_register_entity_declaration(checker, file_scope, declaration) -> Error`
+accepts the same records and additionally accepts package/file variables. The
+caller must supply the actual collected declaration and its declaring file
+scope, after collecting its binding; this records identity, not proof that its
+initializer or other obligations have been checked. The original symbol kind
+is retained so a variable changed into another kind, or vice versa, fails
+closed. Ownership, lifetime, idempotency, allocation, failure, determinism and
+cancellation match `retained_register_declaration`.
 `retained_register_lexical_declaration` instead requires a constant symbol in a
 procedure, block, or nested scope descending from that file scope. It records
 the lexical scope separately from the file scope and accepts the owning retained
@@ -743,7 +751,7 @@ without repeating the finding; calls without a diagnostic sink report
 collection, including recorded findings, throughout resolution on one checker.
 Local cycles remain uncovered because their reference diagnostic ordering
 differs. Package cycles through identifier initializers, optionally parenthesized, record the
-cycle path and invalid-declaration findings and cache invalid results. The
+cycle path and invalid-declaration findings for constants and cache invalid results. The
 supported paths are untyped declarations, optionally ending in a typed
 self-cycle; typed prefixes, multi-declaration typed cycles and other expressions
 return `Uncovered_Construct`. The caller must initiate declaration resolution
@@ -763,6 +771,28 @@ collection that can change name bindings must isolate its resolution trials.
 The checker
 requires exclusive access, performs no I/O, and is
 deterministic for identical supplied inputs; cancellation is between calls.
+
+`retained_resolve_entity(input, symbol, report) -> (Retained_Operand, Error)`
+dispatches registered constants and enums to `retained_resolve_declaration`,
+and resolves a registered package/file variable on demand. The supported
+variable is a direct, unattributed single-name declaration with exactly one
+initializer. The initializer must check as a value of a typed basic scalar, or
+an untyped boolean, integer, rune, float, or complex number which can be
+defaulted. An explicit type must resolve to a basic scalar and be assignable
+through the existing assignment checker. Untyped strings, aggregate values,
+missing initializers, multiple names, attributes, and unsupported conversions
+fail closed. Success sets the symbol's type and returns a variable operand;
+the exact initializer value is not a variable constant. An already assigned
+type or a changed symbol kind or resolved type fails closed. Package cycles
+use the declaration resolver's state, ordering, rollback and sink requirements,
+but variable entries do not receive constant-only invalid-declaration
+findings. Identifier and exported package-member expressions apply ordinary
+lookup and visibility before invoking this resolver and attach use-site
+provenance and dependency evidence. Checking the initializer does not establish
+complete declaration checking, lowering, initialization effects, procedure
+bodies or permission to compile. The declaration resolution inputs, state,
+ownership, stable-context requirements, allocation, errors and cancellation
+described above apply equally here. Unregistered entities return `Unresolved`.
 
 `Retained_Check_Input.runtime_scope` is the package scope explicitly selected
 by the driver for the loaded base runtime, or zero when that identity is not
