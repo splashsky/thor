@@ -395,7 +395,9 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		if a_id == b_id {return true}
 		a_info = data.types[int(a_id) - 1]
 		b_info = data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind || a_info.kind != .Pointer && a_info.kind != .Multi_Pointer {
+		if a_info.kind != b_info.kind ||
+		   a_info.kind != .Pointer && a_info.kind != .Multi_Pointer &&
+		   a_info.kind != .Slice && a_info.kind != .Dynamic_Array {
 			break
 		}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
@@ -423,9 +425,9 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
 	case .Float:
 		return a_info.bits == b_info.bits
-	case .SOA_Pointer, .Slice, .Dynamic_Array:
+	case .SOA_Pointer:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
-	case .Pointer, .Multi_Pointer:
+	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
 		return false
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
@@ -618,7 +620,9 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 		if a_id == b_id {return true}
 		a_info := data.types[int(a_id) - 1]
 		b_info := data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind || a_info.kind != .Pointer && a_info.kind != .Multi_Pointer {
+		if a_info.kind != b_info.kind ||
+		   a_info.kind != .Pointer && a_info.kind != .Multi_Pointer &&
+		   a_info.kind != .Slice && a_info.kind != .Dynamic_Array {
 			return equal_infos(data, a_id, b_id, a_info, b_info)
 		}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||

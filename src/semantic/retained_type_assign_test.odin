@@ -215,3 +215,69 @@ retained_deep_pointer_proof_distinguishes_named_and_anonymous_cycles :: proc(t: 
 	_, anonymous_error = retained_type_assignable(artifact, anonymous_pointer, anonymous_pointer)
 	testing.expect_value(t, anonymous_error, Error.Uncovered_Construct)
 }
+
+// Reference: m3_type_deep_container_identity.
+@(test)
+retained_deep_container_identity_and_proof :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	boolean, _ := retained_typed_basic(artifact, .Bool)
+	incomplete, _ := artifact_reserve_named(artifact)
+	left, right, different, unresolved := integer, integer, boolean, incomplete
+	for i in 0..<4096 {
+		switch i % 3 {
+		case 0:
+			left, _ = artifact_slice(artifact, left)
+			right, _ = artifact_slice(artifact, right)
+			different, _ = artifact_slice(artifact, different)
+			unresolved, _ = artifact_slice(artifact, unresolved)
+		case 1:
+			left, _ = retained_dynamic_array(artifact, left)
+			right, _ = retained_dynamic_array(artifact, right)
+			different, _ = retained_dynamic_array(artifact, different)
+			unresolved, _ = retained_dynamic_array(artifact, unresolved)
+		case 2:
+			left, _ = artifact_pointer(artifact, left)
+			right, _ = artifact_pointer(artifact, right)
+			different, _ = artifact_pointer(artifact, different)
+			unresolved, _ = artifact_pointer(artifact, unresolved)
+		}
+	}
+	equal, equal_error := types_equal(artifact, left, right)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+	equal, equal_error = types_equal(artifact, left, different)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	assignable, assign_error := retained_type_assignable(artifact, left, right)
+	testing.expect_value(t, assign_error, Error.None)
+	testing.expect(t, assignable)
+	comparable, comparable_error := retained_type_comparable(artifact, left)
+	testing.expect_value(t, comparable_error, Error.None)
+	testing.expect(t, !comparable)
+	_, unresolved_error := retained_type_assignable(artifact, unresolved, unresolved)
+	testing.expect_value(t, unresolved_error, Error.Uncovered_Construct)
+	a, _ := retained_assign_test_proc(artifact, left, 0, "")
+	b, _ := retained_assign_test_proc(artifact, right, 0, "")
+	c, _ := retained_assign_test_proc(artifact, different, 0, "")
+	params, _, shape_error := proc_shape_match(artifact, a, b)
+	testing.expect_value(t, shape_error, Error.None)
+	testing.expect(t, params)
+	params, _, shape_error = proc_shape_match(artifact, a, c)
+	testing.expect_value(t, shape_error, Error.None)
+	testing.expect(t, !params)
+	named, _ := artifact_reserve_named(artifact)
+	recursive_slice, _ := artifact_slice(artifact, named)
+	testing.expect_value(t, artifact_complete_named(artifact, named, recursive_slice), Error.None)
+	assignable, assign_error = retained_type_assignable(artifact, recursive_slice, recursive_slice)
+	testing.expect_value(t, assign_error, Error.None)
+	testing.expect(t, assignable)
+	fields, _ := artifact_scope(artifact, 0, .Block)
+	record, _ := retained_struct_type(artifact, fields)
+	anonymous_slice, _ := artifact_slice(artifact, record)
+	_, _ = artifact_symbol(artifact, "next", fields, .Variable, anonymous_slice, false, {})
+	_, anonymous_error := retained_type_assignable(artifact, anonymous_slice, anonymous_slice)
+	testing.expect_value(t, anonymous_error, Error.Uncovered_Construct)
+}
