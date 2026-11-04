@@ -1221,6 +1221,11 @@ bit-set backing type unchanged, or the unsigned basic type matching the
 target-layout extent of an inferred backing. Non-type and non-bit-set inputs
 report at the operand and produce an invalid result; unrepresented bit sets
 fail closed.
+The retained `type_has_field` and `type_field_type` intrinsics resolve
+represented ordinary struct fields, including promoted pointer fields.
+`type_has_field` produces an untyped boolean; `type_field_type` produces the
+selected field type. Nonconstant or non-string field arguments are diagnosed.
+Other type domains and missing `type_field_type` diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

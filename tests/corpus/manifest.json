@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_type_fields",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_type_fields",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_type_field_non_string",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_type_field_non_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant string for field argument"
+    },
+    {
       "id": "m3builtin_len_cstrings",
       "category": "type_acceptance",
       "path": "cases/m3builtin_len_cstrings",

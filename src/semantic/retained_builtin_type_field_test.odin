@@ -1,0 +1,83 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "core:testing"
+
+// Reference: m3builtin_intrinsic_type_fields.
+@(test)
+retained_builtin_type_fields_find_direct_and_promoted_fields :: proc(t: ^testing.T) {
+	for example in ([?]struct {name: string, found: bool, promoted: bool}{
+		{"direct", true, false}, {"field", true, true}, {"missing", false, false},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .I32)
+		boolean, _ := retained_typed_basic(f.artifact, .Bool)
+		inner_scope, _ := artifact_scope(f.artifact, 0, .Block)
+		_, _ = artifact_symbol(f.artifact, "field", inner_scope, .Variable, integer, false, {})
+		inner, _ := retained_struct_type(f.artifact, inner_scope)
+		pointer, _ := artifact_pointer(f.artifact, inner)
+		outer_scope, _ := artifact_scope(f.artifact, 0, .Block)
+		carrier, _ := artifact_symbol(f.artifact, "inner", outer_scope, .Variable, pointer, false, {})
+		_ = retained_struct_add_using(f.artifact, outer_scope, carrier, {})
+		_ = retained_struct_using_names(f.artifact, outer_scope, context.allocator)
+		_, _ = artifact_symbol(f.artifact, "direct", outer_scope, .Variable, boolean, false, {})
+		outer, _ := retained_struct_type(f.artifact, outer_scope)
+		_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = outer})
+		string_type, _ := retained_untyped_basic(f.artifact, .String)
+		exact, _ := retained_store_exact(data, 0, exact_string(example.name))
+		_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = string_type, exact = exact})
+		input := retained_builtin_test_input(&f)
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+			testing.expect_value(t, data.values[int(result.exact) - 1].value.boolean, example.found)
+		}
+		result, error = check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type), &report)
+		if example.found {
+			if testing.expect_value(t, error, Error.None) {
+				testing.expect_value(t, result.mode, Addressing_Mode.Type)
+				expected := integer if example.promoted else boolean
+				testing.expect_value(t, result.type, expected)
+			}
+		} else {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+// Reference: m3builtin_intrinsic_type_field_non_string.
+@(test)
+retained_builtin_type_fields_reject_non_string :: proc(t: ^testing.T) {
+	for kind in ([2]Builtin_Kind{.Intrinsic_Type_Has_Field, .Intrinsic_Type_Field_Type}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		members, _ := artifact_scope(f.artifact, 0, .Block)
+		struct_type, _ := retained_struct_type(f.artifact, members)
+		_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = struct_type})
+		integer, _ := retained_untyped_basic(f.artifact, .Integer)
+		exact, _ := retained_store_exact(data, 0, exact_test_int("1"))
+		_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = integer, exact = exact})
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [96]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Expected a constant string for field argument")
+				testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}

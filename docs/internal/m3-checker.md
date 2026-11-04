@@ -409,6 +409,9 @@ unrepresented diagnostics fail closed.
 `type_bit_set_underlying_type` preserves explicit backing types, including
 array backing, and determines inferred unsigned backing from target layout;
 represented non-type and non-bit-set inputs are diagnosed.
+`type_has_field` and `type_field_type` resolve represented ordinary struct
+fields, including promoted pointer fields, and diagnose represented non-string
+field arguments; missing-field diagnostics for the latter remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.
