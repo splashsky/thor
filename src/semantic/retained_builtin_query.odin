@@ -232,7 +232,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) || id == Builtin_ID(Builtin_Kind.Typeid_Of) {
-		return retained_builtin_reflection(input, id, report, node)
+		return retained_builtin_reflection(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Size_Of) && arg_node.kind == .Unary_Expression {
 		operator, operator_error := syntax.first_child(input.tree, first)

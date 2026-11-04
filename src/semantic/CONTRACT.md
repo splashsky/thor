@@ -1768,6 +1768,19 @@ rendering and unrepresentable target-int conversions fail closed. Iteration,
 body, later findings and success are not established by this check: it returns
 `Uncovered_Construct` after any recorded findings. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
+In check mode, retained `type_info_of` and `typeid_of` require a resolved
+`Type_Info` type from the selected runtime scope before checking an operand.
+Proven type operands produce values of pointer-to-that-type and `typeid`,
+respectively; `type_info_of` also accepts proven values of `typeid`. Other
+proven values receive the reference argument diagnostic. Unproven types and
+missing runtime identity fail closed. These check-mode operands do not claim
+canonical exact typeid encoding, runtime initialization, RTTI materialization,
+or lowering; the later consumers must establish those facts independently.
+With a retention owner, the queried default type is recorded as a type-info
+dependency; `type_info_of` additionally records its result pointer type. A
+typeid value operand requires the resolved runtime `__type_info_of` procedure
+and records its runtime-support dependency. A missing helper fails closed.
+The existing no-RTTI diagnostic precedes runtime type and operand checking.
 The retained `len`, `cap`, `size_of`, and `align_of` handlers check argument
 count before evaluating arguments and use the written callee for supported
 arity diagnostics. Their single argument is checked without an expected-type
@@ -1973,9 +1986,9 @@ its runtime-support edge. Missing, unresolved, or non-procedure helpers fail clo
 The retained `type_info_of` and `typeid_of` handlers check arity before their
 disabled-RTTI diagnostic, and report it before checking the argument when the
 enclosing package is known and differs from the injected runtime package. The diagnostic
-uses the canonical builtin name even through an alias. Runtime package scope,
-unknown package identity, and RTTI-enabled reflection fail closed: retention
-alone does not represent the queried type or runtime address for lowering.
+uses the canonical builtin name even through an alias. Runtime package scope
+and unknown package identity fail closed. Retention alone does not represent
+the queried type or runtime address for lowering.
 The retained `overflow_add`, `overflow_sub` and `overflow_mul` intrinsics
 check the first operand before checking both operands in order, and convert
 untyped values toward a typed counterpart. Matching native-endian integer

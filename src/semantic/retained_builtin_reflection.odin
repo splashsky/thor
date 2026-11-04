@@ -4,10 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node) -> (Retained_Operand, Error) {
-	if !input.options.no_rtti || input.diagnostics == nil {
-		return {}, retained_uncovered_builtin(input, id, report)
-	}
+retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -27,9 +24,82 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 		scope = current.parent
 	}
 	if enclosing_package == 0 || enclosing_package == input.runtime_scope {return {}, retained_uncovered_builtin(input, id, report)}
-	message := "'type_info_of' has been disallowed"
-	if id == Builtin_ID(Builtin_Kind.Typeid_Of) {message = "'typeid_of' has been disallowed"}
-	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = message}
-	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
-	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	if input.options.no_rtti {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		message := "'type_info_of' has been disallowed"
+		if id == Builtin_ID(Builtin_Kind.Typeid_Of) {message = "'typeid_of' has been disallowed"}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = message}
+		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	runtime_type, runtime_error := retained_runtime_type(input, .Type_Info)
+	if runtime_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
+	if runtime_error != .None {return {}, runtime_error}
+	operand, operand_error := retained_builtin_expression_or_type(input, report, argument)
+	if operand_error != .None {return {}, operand_error}
+	if operand.mode == .Invalid {
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if operand.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	default_type, default_error := retained_default_type(data.artifact, operand.type)
+	if default_error != .None {return {}, default_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, default_type, &path, 0) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	value := false
+	#partial switch operand.mode {
+	case .Value, .Variable, .Context, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+	     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+		value = true
+	case .Type:
+	case: return {}, retained_uncovered_builtin(input, id, report)
+	}
+	info_pointer: Type_ID
+	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) {
+		pointer, pointer_error := artifact_pointer(data.artifact, runtime_type)
+		if pointer_error != .None {return {}, pointer_error}
+		info_pointer = pointer
+	}
+	if input.retention_owner != 0 {
+		dependency_error := artifact_record_retention_dependency(data.artifact, {
+			owner = input.retention_owner, type = default_type, reason = .Type_Info, span = node.span,
+		})
+		if dependency_error != .None {return {}, dependency_error}
+		if info_pointer != 0 {
+			dependency_error = artifact_record_retention_dependency(data.artifact, {
+				owner = input.retention_owner, type = info_pointer, reason = .Type_Info, span = node.span,
+			})
+			if dependency_error != .None {return {}, dependency_error}
+		}
+	}
+	accept := operand.mode == .Type
+	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) && value {
+		basic, basic_error := retained_underlying_basic(data.artifact, default_type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+		accept = basic_error == .None && basic.typed == .Typeid
+		if accept && input.retention_owner != 0 {
+			helper_error := retained_builtin_runtime_support(input, id, report, node, .Type_Info_Of)
+			if helper_error != .None {return {}, helper_error}
+		}
+	}
+	if !accept {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		argument_node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return {}, .Invalid_Value}
+		message := "Expected a type or typeid for 'type_info_of'"
+		if id == Builtin_ID(Builtin_Kind.Typeid_Of) {message = "Expected a type for 'typeid_of'"}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument_node.span, message = message}
+		if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return {}, error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	result_type: Type_ID
+	result_error: Error
+	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) {
+		result_type = info_pointer
+	} else {
+		result_type, result_error = retained_typed_basic(data.artifact, .Typeid)
+	}
+	if result_error != .None {return {}, result_error}
+	return Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }
