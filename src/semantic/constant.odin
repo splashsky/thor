@@ -91,15 +91,19 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 			out[0] = '0'
 			return string(out[:1]), .None
 		}
-		at := 0
-		if negative {
-			out[at] = '-'
-			at += 1
+		sign := 1 if negative else 0
+		coefficient := digits[first:]
+		src := cast(uintptr)raw_data(coefficient)
+		dst := cast(uintptr)&out[sign]
+		if dst > src && dst - src < uintptr(len(coefficient)) {
+			for i := len(coefficient) - 1; i >= 0; i -= 1 {
+				out[sign + i] = '0' + coefficient[i]
+			}
+		} else {
+			for digit, i in coefficient {out[sign + i] = '0' + digit}
 		}
-		for digit in digits[first:] {
-			out[at] = '0' + digit
-			at += 1
-		}
+		if negative {out[0] = '-'}
+		at := sign + len(coefficient)
 		for _ in 0..<int(power) {
 			out[at] = '0'
 			at += 1

@@ -74,6 +74,23 @@ decimal_positive_power_preserves_canonical_sign_and_zero :: proc(t: ^testing.T) 
 }
 
 @(test)
+decimal_positive_power_supports_overlapping_output :: proc(t: ^testing.T) {
+	buffer: [32]u8
+	copy(buffer[:4], []u8{0, 1, 2, 3})
+	value, error := const_rational_from_parts(buffer[:4], 0, false, []u8{2}, true, buffer[:], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "-12300")
+	copy(buffer[2:6], []u8{0, 1, 2, 3})
+	value, error = const_rational_from_parts(buffer[2:6], 0, false, []u8{2}, false, buffer[:], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "12300")
+	copy(buffer[:4], []u8{0, 1, 2, 3})
+	value, error = const_rational_from_parts(buffer[:4], 0, false, []u8{2}, false, buffer[2:], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value, "12300")
+}
+
+@(test)
 integer_division_truncates :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	buffer: const_buffer

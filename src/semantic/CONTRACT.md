@@ -24,6 +24,7 @@ to semantic checking and do not cross the component boundary.
 `const_rational_from_parts` converts decimal digit values and a signed decimal
 exponent into canonical rational text in caller-owned output. Digits, exponent
 and output are borrowed only during the call; the returned text aliases output.
+Digit input may overlap the output buffer.
 It returns invalid-value or insufficient-buffer errors for invalid input or
 insufficient capacity. Negative powers may allocate from caller scratch;
 nonnegative powers write directly without scratch allocation. Results are
