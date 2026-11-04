@@ -480,6 +480,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_fixed_point_named",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_overflow_mixed_rune",
       "category": "call_checking",
       "path": "cases/m3builtin_overflow_mixed_rune",

@@ -2667,7 +2667,7 @@ with zero; incomplete or legacy signatures fail closed.
 member type from a proven non-polymorphic retained signature for an in-range
 constant integer index. Invalid inputs and unrepresented diagnostics fail closed.
 Fixed-point multiply/divide and saturating variants accept matching represented
-typed integers narrower than 64 bits and a positive constant integer scale no
+typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
 larger than the selected target width. The result is a runtime value of that
 integer type. Wider operations, which require runtime dependencies, and invalid
 inputs or unrepresented diagnostics fail closed.

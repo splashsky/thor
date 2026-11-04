@@ -48,7 +48,7 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 	same, same_error := types_equal(data.artifact, x.type, y.type)
 	if same_error != .None {return {}, same_error}
 	if !same {return {}, retained_uncovered_builtin(input, id, report)}
-	basic, basic_error := retained_basic_info(data.artifact, x.type)
+	basic, basic_error := retained_underlying_basic(data.artifact, x.type)
 	if basic_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if basic_error != .None {return {}, basic_error}
 	class, class_error := retained_value_class(data.artifact, x.type)

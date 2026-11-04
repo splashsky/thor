@@ -40,6 +40,32 @@ retained_builtin_fixed_point_checks_scale_and_width :: proc(t: ^testing.T) {
 						testing.expect_value(t, result.mode, Addressing_Mode.Value)
 						testing.expect_value(t, result.type, type)
 					}
+
+					// Reference: m3builtin_fixed_point_named.
+					@(test)
+					retained_builtin_fixed_point_preserves_distinct_integer :: proc(t: ^testing.T) {
+						f: Retained_Builtin_Test
+						defer retained_builtin_test_destroy(&f)
+						if !retained_builtin_simd_test_make(t, &f, 2, true) {return}
+						data := (^Retained_Checker_Data)(f.checker)
+						base, _ := retained_typed_basic(f.artifact, .I16)
+						type, _ := artifact_distinct(f.artifact, base)
+						for name in ([2]string{"x", "y"}) {
+							_, _ = retained_universe_add(data, name, .Variable, {mode = .Variable, type = type})
+						}
+						untyped, _ := retained_untyped_basic(f.artifact, .Integer)
+						exact, _ := retained_store_exact(data, 0, exact_test_int("8"))
+						_, _ = retained_universe_add(data, "z", .Constant, {mode = .Constant, type = untyped, exact = exact})
+						entries: [1]Builtin_Uncovered
+						report := Uncovered_Report{builtins = entries[:]}
+						for kind in ([?]Builtin_Kind{.Intrinsic_Fixed_Point_Mul, .Intrinsic_Fixed_Point_Div, .Intrinsic_Fixed_Point_Mul_Sat, .Intrinsic_Fixed_Point_Div_Sat}) {
+							result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+							if testing.expect_value(t, error, Error.None) {
+								testing.expect_value(t, result.mode, Addressing_Mode.Value)
+								testing.expect_value(t, result.type, type)
+							}
+						}
+					}
 					retained_builtin_test_destroy(&f)
 				}
 			}
