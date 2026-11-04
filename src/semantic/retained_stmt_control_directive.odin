@@ -27,26 +27,34 @@ retained_control_directive_parts :: proc(tree: syntax.Tree, snapshot: source.Sna
 	return view.text[int(name_node.span.start):int(name_node.span.end)], body, .None
 }
 
-@(private="package")
-retained_stmt_control_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
-	name, body, error := retained_control_directive_parts(input.tree, input.snapshot, input.node)
-	if error != .None {return error}
-	if name != "reverse" && name != "partial" {return retained_uncovered_node(input, report)}
+@(private="package", require_results)
+retained_control_directive_scoped :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (syntax.Node_ID, bool, Error) {
+	name, body, error := retained_control_directive_parts(input.tree, input.snapshot, id)
+	if error != .None {return 0, false, error}
+	if name != "reverse" && name != "partial" {return 0, false, .None}
 	target := body
 	for {
 		node, node_error := syntax.node(input.tree, target)
-		if node_error != .None {return .Invalid_Value}
+		if node_error != .None {return 0, false, .Invalid_Value}
 		if node.kind != .Checking_Statement {
 			if name == "reverse" && node.kind != .Range_For_Statement ||
 			   name == "partial" && node.kind != .Switch_Statement {
-				return retained_uncovered_node(input, report)
+				return 0, false, .None
 			}
 			break
 		}
 		_, target, error = retained_checking_statement_parts(input.tree, input.snapshot, target)
-		if error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
-		if error != .None {return error}
+		if error == .Uncovered_Construct {return 0, false, .None}
+		if error != .None {return 0, false, error}
 	}
+	return body, true, .None
+}
+
+@(private="package")
+retained_stmt_control_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	body, scoped, error := retained_control_directive_scoped(input, input.node)
+	if error != .None {return error}
+	if !scoped {return retained_uncovered_node(input, report)}
 	nested := input
 	nested.node = body
 	return check_retained_statement(nested, report)

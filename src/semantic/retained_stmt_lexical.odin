@@ -167,6 +167,9 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement,
 		     .Labeled_Statement, .Using_Statement:
+		case .Control_Directive_Statement:
+			_, scoped, scoped_error := retained_control_directive_scoped(input, statement)
+			if scoped_error != .None || !scoped {return false, scoped_error}
 		case .Local_Declaration:
 			names, _, constant, known, local_error := retained_body_local_binding(tree, statement)
 			if local_error != .None {return false, local_error}

@@ -1861,6 +1861,11 @@ passed.
 
 ## Generics
 
+ Instantiated enum parameters are usable as tags in both exhaustive and
+ `#partial` switches (`m3generics_enum_switch_partial` and
+ `m3generics_enum_switch_exhaustive`, with wrapped forms). Scoped control
+ directives participate in lexical-binding proof only when their directive
+ and underlying control statement are authenticated.
  Direct calls to registered polymorphic procedures infer type arguments in a
  fork, construct and check a concrete signature, evaluate the instance's
  `where` conditions, and check its body once per template and binding key

@@ -5168,6 +5168,10 @@ statement checking. Conditional branches are selected in source order using
 the declarations already collected at that point. During selection, lexical
 lookup requires independently checked evidence that the block and its
 conditional branches contain no unrepresented binding forms.
+Authenticated `#partial` value switches and `#reverse` range loops do not add
+bindings to their enclosing sequence; their own scopes are checked separately.
+Unknown directives or directives applied to other statements do not establish
+this proof.
 Their binding proof verifies the registered names, source positions and
 declaration/value indices. Blank names, duplicates and unresolved constant
 values fail closed; unclassified binding effects prevent the proof, and a lookup then fails

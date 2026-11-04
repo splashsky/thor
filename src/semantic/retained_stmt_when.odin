@@ -24,6 +24,9 @@ retained_body_when_preparation_safe :: proc(input: Retained_Check_Input, block: 
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .If_Statement,
 		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		case .Control_Directive_Statement:
+			_, scoped, scoped_error := retained_control_directive_scoped(input, statement)
+			if scoped_error != .None || !scoped {return false, scoped_error}
 		case .Defer_Statement:
 			operator, operator_error := syntax.first_child(tree, statement)
 			if operator_error != .None || operator == 0 {return false, .Invalid_Value}

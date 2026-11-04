@@ -1,6 +1,38 @@
 {
   "cases": [
     {
+      "id": "m3generics_enum_switch_partial",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_enum_switch_partial",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_enum_switch_partial_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_enum_switch_partial_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_enum_switch_exhaustive",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_enum_switch_exhaustive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_enum_switch_exhaustive_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_enum_switch_exhaustive_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_group_ambiguous_sixteen",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_ambiguous_sixteen",
