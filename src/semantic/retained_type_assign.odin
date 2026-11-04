@@ -142,85 +142,9 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 
 @(private="package", require_results)
 retained_type_assignable :: proc(artifact: Artifact, source, destination: Type_ID) -> (bool, Error) {
-	data, error := artifact_data(artifact)
+	relation, error := retained_type_assignment_query(artifact, source, destination, false)
 	if error != .None {return false, error}
-	_, source_error := type_identity(artifact, source)
-	if source_error != .None {return false, source_error}
-	_, target_error := type_identity(artifact, destination)
-	if target_error != .None {return false, target_error}
-	path: [65]Type_ID
-	if !retained_type_proven(data, source, &path, 0) ||
-	   !retained_type_proven(data, destination, &path, 0) {return false, .Uncovered_Construct}
-	return retained_type_assignable_proven(artifact, source, destination, 0)
-}
-
-@(private="package", require_results)
-retained_type_assignable_proven :: proc(artifact: Artifact, source, destination: Type_ID, depth: int) -> (bool, Error) {
-	if depth >= 64 {return false, .Uncovered_Construct}
-	same, same_error := types_equal(artifact, source, destination)
-	if same_error != .None || same {return same, same_error}
-	data := (^Artifact_Data)(artifact)
-	source_base, source_error := retained_underlying_type(artifact, source)
-	if source_error != .None {return false, source_error}
-	target_base, target_error := retained_underlying_type(artifact, destination)
-	if target_error != .None {return false, target_error}
-	from, to := data.types[int(source_base) - 1], data.types[int(target_base) - 1]
-	if to.kind == .Union {
-		count := 0
-		variant := Type_ID(0)
-		for symbol in data.symbols {
-			if symbol.scope != to.members {continue}
-			count += 1
-			variant = symbol.type
-			equal, equal_error := types_equal(artifact, source, variant)
-			if equal_error != .None || equal {return equal, equal_error}
-			variant_base, variant_error := retained_underlying_type(artifact, variant)
-			if variant_error != .None {return false, variant_error}
-			if from.kind == .Proc && data.types[int(variant_base) - 1].kind == .Proc {
-				equal, equal_error = types_equal(artifact, source_base, variant_base)
-				if equal_error != .None || equal {return equal, equal_error}
-			}
-		}
-		if from.kind == .Struct {return false, .Uncovered_Construct}
-		if from.kind == .Pointer || from.kind == .Multi_Pointer {
-			elem, elem_error := retained_underlying_type(artifact, from.elem_a)
-			if elem_error != .None {return false, elem_error}
-			if data.types[int(elem) - 1].kind == .Struct {return false, .Uncovered_Construct}
-		}
-		if count == 1 {return retained_type_assignable_proven(artifact, source, variant, depth + 1)}
-		return false, .None
-	}
-	if from.kind == .Proc && to.kind == .Proc {
-		equal, equal_error := types_equal(artifact, source_base, target_base)
-		if equal_error != .None || equal {return equal, equal_error}
-		return retained_type_proc_assignable(data, from, to)
-	}
-	if (from.kind == .Pointer || from.kind == .Multi_Pointer) &&
-	   (to.kind == .Pointer || to.kind == .Multi_Pointer) {
-		equal, equal_error := types_equal(artifact, from.elem_a, to.elem_a)
-		if equal_error != .None {return false, equal_error}
-		if equal && from.kind != to.kind {return true, .None}
-		elem, elem_error := retained_underlying_type(artifact, from.elem_a)
-		if elem_error != .None {return false, elem_error}
-		if data.types[int(elem) - 1].kind == .Struct {return false, .Uncovered_Construct}
-		return false, .None
-	}
-	if from.kind == .Pointer || from.kind == .Multi_Pointer {
-		canonical, identity_error := type_identity(artifact, destination)
-		if identity_error != .None {return false, identity_error}
-		actual := data.types[int(canonical) - 1]
-		if actual.kind == .Raw_Pointer || actual.kind == .Basic && actual.basic.typed == .Rawptr {return true, .None}
-	}
-	if from.kind == .Basic && to.kind == .Basic {
-		#partial switch to.basic.typed {
-		case .Complex32, .Quaternion64: return from.basic.typed == .F16, .None
-		case .Complex64, .Quaternion128: return from.basic.typed == .F32, .None
-		case .Complex128, .Quaternion256: return from.basic.typed == .F64, .None
-		case .Any: return false, .Uncovered_Construct
-		}
-		return false, .None
-	}
-	return false, .Uncovered_Construct
+	return relation.kind != .Not_Assignable, .None
 }
 
 @(private="package", require_results)

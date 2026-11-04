@@ -2169,7 +2169,9 @@ retains no storage, and is deterministic; cancellation is between calls.
 
 The package-private `retained_type_assignment_relation(artifact, source,
 destination)` classifies the same typed-only domain without treating an
-assignment decision as a complete operand conversion. A successful result is
+assignment decision as a complete operand conversion. Both entry points use
+the same assignment rules; the boolean query can prove an assignment even when
+classification cannot uniquely select a union variant. A successful result is
 `Not_Assignable`, `Identity`, `Procedure`, `Cross_Pointer`, `Pointer_To_Raw`,
 `Numeric`, or `Union`. An identity includes aliases and structurally identical
 anonymous types but not distinct nominal types. For a union injection, `variant`

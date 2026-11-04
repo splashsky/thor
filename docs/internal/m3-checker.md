@@ -194,6 +194,8 @@ It carries a type handle, source provenance and, for constants, an exact-value
 handle. Untyped values preserve their kind until conversion. The exact-value
 engine owns arithmetic and conversion; the checker must not introduce another
 constant arithmetic implementation.
+Typed assignment decisions and conversion relations share one rule engine;
+variant selection can remain uncovered even when assignability itself is proven.
 
 ## Scopes, entities, and collection
 
