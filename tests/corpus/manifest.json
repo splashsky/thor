@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3generics_call_mixed_named",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_call_mixed_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3generics_call_mixed_named_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3generics_call_mixed_named_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m3generics_call_named",
       "category": "polymorphic_procedures",
       "path": "cases/m3generics_call_named",

@@ -5581,7 +5581,7 @@ Scratch allocations and input borrows last only through the call; no I/O
 occurs and cancellation is between calls.
 
 Ordinary expression-call checking can prepare a registered, file-scope
-polymorphic procedure from positional or entirely named arguments, recheck the concrete
+polymorphic procedure from positional and named arguments, recheck the concrete
 signature through ordinary call checking, evaluate its `where` conditions and
 check each proven instance body once. Argument type trials use private
 artifact and checker forks; no fork-owned handles escape. The instance key is
@@ -5592,7 +5592,7 @@ signatures agree. Incomplete recursive instances and duplicate body findings
 at a shared span remain uncovered. A caller must still authenticate the
 complete package scope, overall diagnostic ordering, and all independent
 declaration obligations before treating a whole-program result as covered.
-Mixed positional and named arguments, unsupported parameter forms, defaults, variadics, value parameters, and
+Positional arguments after named arguments, unsupported parameter forms, defaults, variadics, value parameters, and
 polymorphic group members remain uncovered.
 Type-valued equality and inequality fold to untyped boolean constants when
 both types have proven identity; unsupported or unproven operands remain

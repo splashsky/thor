@@ -1868,7 +1868,8 @@ passed.
  `m3generics_call_where_false`). Type comparisons in constraints fold using
  proven type identity (`m3generics_type_equality`).
  Named arguments are matched to template parameters before inference, even
- when written out of order (`m3generics_call_named` and its wrapped form).
+ when written out of order or following positional arguments
+ (`m3generics_call_named`, `m3generics_call_mixed_named` and wrapped forms).
  Array argument dimensions supply count constants to both constraints and
  instance bodies (`m3generics_call_count_where` and its wrapped form).
  Deferred whole-program diagnostic ordering and package-scope completeness

@@ -154,13 +154,18 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	count := 0
 	argument, argument_error := syntax.first_child(input.tree, args_id)
 	if argument_error != .None {return {}, true, .Invalid_Value}
-	first_argument := argument
-	named, argument_count := false, 0
+	first_named := syntax.Node_ID(0)
+	named, argument_count, positional_count := false, 0, 0
 	for current := argument; current != 0; {
 		current_node, current_error := syntax.node(input.tree, current)
 		if current_error != .None {return {}, true, .Invalid_Value}
-		if argument_count == 0 {named = current_node.kind == .Named_Argument}
-		if named != (current_node.kind == .Named_Argument) {return {}, true, .Uncovered_Construct}
+		if current_node.kind == .Named_Argument {
+			if !named {first_named = current}
+			named = true
+		} else {
+			if named {return {}, true, .Uncovered_Construct}
+			positional_count += 1
+		}
 		argument_count += 1
 		current, current_error = syntax.next_sibling(input.tree, current)
 		if current_error != .None {return {}, true, .Invalid_Value}
@@ -204,7 +209,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 		if polymorphic_error != .None {return {}, true, polymorphic_error}
 		for _ in 0..<names {
 			actual_argument := argument
-			if named {
+			if parameter_count >= positional_count {
 				if name == 0 {return {}, true, .Uncovered_Construct}
 				name_node, name_error := syntax.node(definition.tree, name)
 				definition_view, definition_view_error := source.view(definition.snapshot)
@@ -212,7 +217,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				   name_node.span.file != definition_view.file || name_node.span.end < name_node.span.start ||
 				   name_node.span.end > u64(len(definition_view.text)) {return {}, true, .Invalid_Value}
 				actual_name := definition_view.text[int(name_node.span.start):int(name_node.span.end)]
-				matched_argument, match_error := retained_generic_call_named_argument(input, first_argument, actual_name)
+				matched_argument, match_error := retained_generic_call_named_argument(input, first_named, actual_name)
 				if match_error != .None {return {}, true, match_error}
 				actual_argument = matched_argument
 			} else if argument == 0 {
@@ -230,7 +235,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				name, argument_error = syntax.next_sibling(definition.tree, name)
 				if argument_error != .None {return {}, true, .Invalid_Value}
 			}
-			if !named {
+			if parameter_count <= positional_count {
 				argument, argument_error = syntax.next_sibling(input.tree, argument)
 				if argument_error != .None {return {}, true, .Invalid_Value}
 			}
