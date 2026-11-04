@@ -2364,8 +2364,10 @@ artifact-owned type and checker-owned exact value.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the
-type through named wrappers. Missing members, incomplete or unsupported types
-report uncovered; handle and allocation failures propagate. When the input has
+type through named wrappers. In a complete named enum context, an absent implicit
+member reports the reference diagnostic at its name when the ASCII member names
+have at most one close suggestion. Other missing members, incomplete or unsupported
+types report uncovered; handle and allocation failures propagate. When the input has
 a retention owner, the resolved enumerator is recorded as a reference dependency
 at the selector's span.
 An implicit selector without a hint records the reference diagnostic at the

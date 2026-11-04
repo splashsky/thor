@@ -63612,6 +63612,28 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_implicit_enum_unknown",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_enum_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name 'Appl' for type 'E'",
+      "diagnostic_position": {"offset": 63, "line": 3, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_implicit_enum_unknown_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_implicit_enum_unknown_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name 'Zebra' for type 'E'",
+      "diagnostic_position": {"offset": 64, "line": 3, "column": 26},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_or_else_nil_status",
       "category": "checker_expressions",
       "path": "cases/m3expr_or_else_nil_status",

@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_is_implicit_selector :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (bool, Error) {
@@ -76,6 +77,47 @@ retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 }
 
 @(private="package")
+retained_missing_implicit_enum :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node, name: syntax.Node, info: Type_Info, spelling: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	type_name, named := render_member_nominal(checker.artifact, input.expected_type, scratch)
+	if !named {return retained_expr_uncovered(input, report)}
+	for byte in spelling {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+	close := 0
+	size := 256
+	if len(spelling) > max(int) - size || len(type_name) > max(int) - size - len(spelling) {return {}, .Too_Large}
+	size += len(spelling) + len(type_name)
+	for member in artifact.symbols {
+		if member.scope != info.members || member.kind == .Import_Name {continue}
+		member_name := member_name(artifact, member)
+		if len(member_name) == 0 || member_name == "_" {continue}
+		for byte in member_name {if byte >= 128 {return retained_expr_uncovered(input, report)}}
+		distance, ok := offset_field_distance(spelling, member_name, scratch)
+		if !ok {return {}, .Allocation_Failed}
+		if distance <= 2 {close += 1}
+		if close > 1 {return retained_expr_uncovered(input, report)}
+		if len(member_name) > max(int) - size - 2 {return {}, .Too_Large}
+		size += len(member_name) + 2
+	}
+	text := make([]u8, size, scratch)
+	if text == nil {return {}, .Allocation_Failed}
+	messages: [1]diagnostic.Message
+	_, count, error := check_implicit_enum_selector(
+		checker.artifact, input.expected_type, type_name, spelling, name.span, scratch, messages[:], nil, text,
+	)
+	if error != .None {return {}, error}
+	if count != 1 {return retained_expr_uncovered(input, report)}
+	if error = retained_record_diagnostic(input.diagnostics, messages[0]); error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -141,6 +183,11 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 	if info_error != .None {return {}, info_error}
 	if info.kind == .Union {
 		return retained_implicit_union_selector(input, report, node, base, info, spelling)
+	}
+	if info.kind == .Enum && info.retained_enum && info.enum_complete {
+		_, member_error := retained_enum_member(data.artifact, input.expected_type, spelling)
+		if member_error == .Unresolved {return retained_missing_implicit_enum(input, report, node, name, info, spelling)}
+		if member_error != .None {return {}, member_error}
 	}
 	return retained_enum_selector(input, report, node, input.expected_type, spelling)
 }

@@ -6,6 +6,108 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3expr_implicit_enum_unknown and m3expr_implicit_enum_unknown_wrapped.
+@(test)
+retained_implicit_enum_reports_missing_member :: proc(t: ^testing.T) {
+	for wrapped in ([2]bool{false, true}) {
+		text := "(.Appl)" if wrapped else ".Appl"
+		snapshot, _ := source.create_snapshot(1, "input", text, context.allocator)
+		tokens: [5]syntax.Token
+		nodes: [5]syntax.Node
+		token_count, node_count := 3, 4
+		if wrapped {
+			tokens = {
+				{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}, origin = 1},
+				{kind = .Identifier, span = {1, 2, 6}, origin = 2}, {kind = .Close_Paren, span = {1, 6, 7}, origin = 3},
+				{kind = .EOF, span = {1, 7, 7}, origin = 4},
+			}
+			nodes = {
+				{kind = .File, span = {1, 0, 7}, tokens = {0, 5}},
+				{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 7}, tokens = {0, 4}},
+				{kind = .Implicit_Selector_Expression, parent = 2, span = {1, 1, 6}, tokens = {1, 3}},
+				{kind = .Operator, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+				{kind = .Name, parent = 3, span = {1, 2, 6}, tokens = {2, 3}},
+			}
+			token_count, node_count = 5, 5
+		} else {
+			tokens = {
+				{kind = .Dot, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 5}, origin = 1},
+				{kind = .EOF, span = {1, 5, 5}, origin = 2}, {}, {},
+			}
+			nodes = {
+				{kind = .File, span = {1, 0, 5}, tokens = {0, 3}},
+				{kind = .Implicit_Selector_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 2}},
+				{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+				{kind = .Name, parent = 2, span = {1, 1, 5}, tokens = {1, 2}}, {},
+			}
+		}
+		tree, _ := syntax.create_tree(snapshot, tokens[:token_count], nodes[:node_count], context.allocator)
+		artifact, _ := create_artifact(context.allocator)
+		checker, _ := create_retained_checker(artifact, context.allocator)
+		scope, _ := artifact_scope(artifact, 0, .Package)
+		members, _ := artifact_scope(artifact, scope, .Block)
+		description := target.windows_amd64()
+		base, _ := retained_typed_basic(artifact, .Int)
+		enum_type, _ := retained_enum_type(artifact, members, base, description)
+		named, _ := artifact_distinct(artifact, enum_type)
+		_, _ = artifact_symbol(artifact, "E", scope, .Type_Name, named, false, {})
+		_, _ = retained_enum_add(artifact, enum_type, named, "Apple", exact_test_int("0"), false, {}, description, context.allocator)
+		_ = retained_enum_finish(artifact, enum_type)
+		messages: [1]diagnostic.Message
+		notes: [2]string
+		buffer: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
+		input := Retained_Check_Input{checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator, diagnostics = &sink, expected_type = named}
+		report: Uncovered_Report
+		value, error := check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Undeclared name 'Appl' for type 'E'")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 6} if wrapped else source.Span{1, 1, 5})
+			if testing.expect_value(t, len(messages[0].notes), 2) {
+				testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean?")
+				testing.expect_value(t, messages[0].notes[1], "\t\tApple")
+			}
+		}
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		other_members, _ := artifact_scope(artifact, scope, .Block)
+		other_enum, _ := retained_enum_type(artifact, other_members, base, description)
+		other_named, _ := artifact_distinct(artifact, other_enum)
+		_, _ = artifact_symbol(artifact, "F", scope, .Type_Name, other_named, false, {})
+		_, _ = retained_enum_add(artifact, other_enum, other_named, "Banana", exact_test_int("0"), false, {}, description, context.allocator)
+		_ = retained_enum_finish(artifact, other_enum)
+		sink.message_count, sink.note_count, sink.text_count = 0, 0, 0
+		input.diagnostics, input.expected_type = &sink, other_named
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Undeclared name 'Appl' for type 'F'")
+			testing.expect_value(t, len(messages[0].notes), 0)
+		}
+		ambiguous_members, _ := artifact_scope(artifact, scope, .Block)
+		ambiguous_enum, _ := retained_enum_type(artifact, ambiguous_members, base, description)
+		ambiguous_named, _ := artifact_distinct(artifact, ambiguous_enum)
+		_, _ = artifact_symbol(artifact, "G", scope, .Type_Name, ambiguous_named, false, {})
+		_, _ = retained_enum_add(artifact, ambiguous_enum, ambiguous_named, "Apple", exact_test_int("0"), false, {}, description, context.allocator)
+		_, _ = retained_enum_add(artifact, ambiguous_enum, ambiguous_named, "Apply", exact_test_int("1"), false, {}, description, context.allocator)
+		_ = retained_enum_finish(artifact, ambiguous_enum)
+		sink.message_count, sink.note_count, sink.text_count = 0, 0, 0
+		input.expected_type = ambiguous_named
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		testing.expect_value(t, sink.message_count, 0)
+		destroy_retained_checker(&checker)
+		destroy_artifact(&artifact)
+		syntax.destroy_tree(&tree)
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
 // Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
 // or_else_pair_implicit_bool_group_reject, or_else_pair_implicit_spacing_reject
 // m3expr_implicit_basic_types and m3expr_implicit_union.
