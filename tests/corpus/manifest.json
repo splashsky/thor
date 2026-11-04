@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_generic_count",
+      "category": "procedure_rejection",
+      "path": "cases/m3stmt_return_generic_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 2 return values, got 1 (Maybe($T=int))"
+    },
+    {
       "id": "m3stmt_for_fixed_array_address_value",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_fixed_array_address_value",

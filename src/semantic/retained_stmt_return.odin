@@ -172,22 +172,28 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 				return retained_uncovered_node(nested, report)
 			}
 			if info.kind == .Distinct || info.kind == .Struct || info.kind == .Enum || info.kind == .Union {
-				_, instance_error := retained_generic_instance_state(data.artifact, identity)
-				if instance_error == .None {return retained_uncovered_node(nested, report)}
-				if instance_error != .Unresolved {return instance_error}
-				nominal, rendered := render_member_nominal(data.artifact, identity, scratch)
-				if !rendered {return retained_uncovered_node(nested, report)}
-				named := false
-				artifact := (^Artifact_Data)(data.artifact)
-				for symbol in artifact.symbols {
-					if symbol.kind != .Type_Name || symbol.type != identity || symbol.alias ||
-					   symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) ||
-					   member_name(artifact, symbol) != nominal {continue}
-					scope := artifact.scopes[int(symbol.scope) - 1]
-					if scope.kind == .Package || scope.kind == .File {named = true; break}
+				instance, instance_error := retained_generic_instance_state(data.artifact, identity)
+				if instance_error == .None {
+					if instance != .Complete {return retained_uncovered_node(nested, report)}
+					generic, rendered := render_member_type(data.artifact, identity, input.description, scratch)
+					if !rendered {return retained_uncovered_node(nested, report)}
+					spelling = generic
+				} else {
+					if instance_error != .Unresolved {return instance_error}
+					nominal, rendered := render_member_nominal(data.artifact, identity, scratch)
+					if !rendered {return retained_uncovered_node(nested, report)}
+					named := false
+					artifact := (^Artifact_Data)(data.artifact)
+					for symbol in artifact.symbols {
+						if symbol.kind != .Type_Name || symbol.type != identity || symbol.alias ||
+						   symbol.scope == 0 || u64(symbol.scope) > u64(len(artifact.scopes)) ||
+						   member_name(artifact, symbol) != nominal {continue}
+						scope := artifact.scopes[int(symbol.scope) - 1]
+						if scope.kind == .Package || scope.kind == .File {named = true; break}
+					}
+					if !named {return retained_uncovered_node(nested, report)}
+					spelling = nominal
 				}
-				if !named {return retained_uncovered_node(nested, report)}
-				spelling = nominal
 			} else if info.kind == .Bit_Set && info.retained_bit_set_range &&
 			          (info.elem_b == 0 || retained_return_structural_type(data.artifact, info.elem_b, 0)) ||
 			          retained_return_structural_type(data.artifact, identity, 0) {
