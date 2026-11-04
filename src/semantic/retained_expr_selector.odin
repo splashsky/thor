@@ -64,6 +64,15 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		return value, .None
 	}
 	if intrinsic_error != .Unresolved {return {}, intrinsic_error}
+	entity, entity_error := retained_resolved_entity(input.checker, symbol)
+	if entity_error == .None {
+		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
+			return {}, dependency_error
+		}
+		entity.provenance = {input.node, node.span}
+		return entity, .None
+	}
+	if entity_error != .Unresolved {return {}, entity_error}
 	kind, kind_error = symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
 	if kind == .Type_Name {

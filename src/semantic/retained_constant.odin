@@ -36,6 +36,7 @@ Retained_Checker_Data :: struct {
 	nested_procedures: [dynamic]Retained_Nested_Procedure,
 	active_declaration: int,
 	used_definitions: [dynamic]int,
+	resolved_entities: [dynamic]Retained_Resolved_Entity,
 }
 
 @(require_results)
@@ -122,6 +123,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.procedure_bodies)
 	delete(data.nested_procedures)
 	delete(data.used_definitions)
+	delete(data.resolved_entities)
 	free(data, data.allocator)
 	checker^ = nil
 }

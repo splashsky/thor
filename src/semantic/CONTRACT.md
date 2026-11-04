@@ -686,6 +686,29 @@ or caller buffers. Calls require exclusive checker access, perform no I/O,
 are deterministic, and allow cancellation between calls; allocation failures
 and invalid handles are returned separately.
 
+`retained_register_resolved_entity(checker, symbol, mode) -> Error` registers
+an already checked package- or file-scope variable or non-polymorphic
+procedure. The declaration owner must establish that the symbol denotes the
+actual declaration, its type and addressing mode are final, and all entity
+attributes and use-site policies relevant to an ordinary reference and call
+are checked or absent. In particular, it must not register an entity requiring
+unrepresented feature, deprecation, availability, overload or call policy.
+It must separately check the declaration, initialization, procedure body,
+usage, effects, and graph obligations; this registry proves none of them.
+Procedures have `Value` mode and a retained procedure type; variables have
+`Value` or `Variable` mode. Symbols must have a nonblank name and nonzero
+artifact-owned type. Registration requires a writable artifact, is idempotent
+for an identical binding, and rejects conflicting registrations. The checker
+owns the binding and allocates through its allocator; allocation failure
+preserves the prior prefix. Changing a registered symbol's kind or type makes
+later expression lookup fail with `Invalid_Value`. All inputs are borrowed,
+no source storage is retained, no I/O is performed, results are deterministic
+and cancellation is between calls. Unregistered entities still fail closed.
+Ordinary identifier lookup and direct exported package-member lookup use
+these bindings with use-site provenance and record reference dependencies
+when an owner is supplied; scope shadowing and private-member checks still
+precede registration lookup.
+
 `retained_resolve_declaration` resolves a registered constant on demand. The
 input's `declaration_files` slice maps file IDs to live trees, snapshots, file
 scopes and readers. Those inputs, reader contexts, options, diagnostic sink and

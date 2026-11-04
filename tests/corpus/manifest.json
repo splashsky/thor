@@ -59740,6 +59740,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_resolved_entities",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_resolved_entities",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_import_path_nul_before_invalid",
       "category": "package_loading",
       "path": "cases/m3_import_path_nul_before_invalid",
