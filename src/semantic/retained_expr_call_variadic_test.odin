@@ -186,7 +186,7 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 		slice, _ := artifact_slice(f.artifact, integer)
 		params, _ := artifact_scope(f.artifact, f.scope, .Block)
 		results, _ := artifact_scope(f.artifact, f.scope, .Block)
-		_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+		_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {}, true)
 		_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
 		procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1)
 		data := (^Retained_Checker_Data)(f.checker)
@@ -269,7 +269,7 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 		}
 	}
 
-	// Reference: m3expr_variadic_missing.
+	// Reference: m3expr_anyint_variadic_missing.
 	@(test)
 	retained_variadic_call_reports_missing_fixed_parameter :: proc(t: ^testing.T) {
 		for wrapped in ([2]bool{false, true}) {
@@ -300,7 +300,7 @@ retained_variadic_call_checks_spread_slice_and_wrappers :: proc(t: ^testing.T) {
 			slice, _ := artifact_slice(f.artifact, integer)
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
-			_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {})
+			_ = retained_proc_add(f.artifact, params, results, false, "n", integer, {}, true)
 			_ = retained_proc_add(f.artifact, params, results, false, "items", slice, {})
 			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless", 1)
 			_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})

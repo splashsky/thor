@@ -2235,8 +2235,8 @@ spread marker. A missing sink fails closed and recording errors propagate.
 Mismatched `#any_int` arguments remain uncovered because this seam has no
 artifact-owned record of the runtime argument conversion.
 Ordinary variadic calls with proven signatures and no defaults or parameter
-modifiers bind each required parameter once, and zero or more positional
-variadic elements using the element type as their expected type. A final spread
+modifiers other than `#any_int` bind each required parameter once, and zero or
+more positional variadic elements using the element type as their expected type. A final spread
 argument instead binds one slice of the declared variadic slice type; a named
 variadic argument also binds that slice type. Positional tuples expand across
 the fixed and variadic parameters in order. After the supplied arguments check
@@ -2248,8 +2248,10 @@ calls. A named variadic binding after positional variadic elements or a spread
 reports the reference conflict at the call span before other binding findings,
 with an invalid result; recording failures roll back all these findings.
 Named bindings may follow a spread. All values must match after representable
-untyped conversion, and child findings, mixed element/spread bindings, C varargs, missing sinks and other
-unsupported conversions fail closed. An unspread slice is not a variadic
+untyped conversion; an integer argument of a different type to `#any_int`
+still fails closed pending a retained conversion. Child findings, mixed
+element/spread bindings, C varargs, missing sinks and other unsupported
+conversions fail closed. An unspread slice is not a variadic
 element unless its type matches the declared element type.
 Diverging signatures with no result symbols use the same argument
 checks; invalid or stale result scopes remain uncovered.

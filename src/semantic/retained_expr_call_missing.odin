@@ -5,13 +5,14 @@ import "../syntax"
 import "core:mem"
 
 @(private="package")
-retained_call_signature_supported :: proc(input: Retained_Check_Input, params, results: Scope_ID) -> (bool, Error) {
+retained_call_signature_supported :: proc(input: Retained_Check_Input, params, results: Scope_ID, allow_any_int := false) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return false, artifact_error}
 	for parameter, index in artifact.symbols {
 		if parameter.scope != params && parameter.scope != results {continue}
-		if parameter.kind != .Variable || parameter.type == 0 || parameter.any_int ||
+		if parameter.kind != .Variable || parameter.type == 0 ||
+		   parameter.any_int && (!allow_any_int || parameter.scope != params) ||
 		   parameter.by_ptr || parameter.no_alias || parameter.no_capture {
 			return false, .None
 		}
@@ -27,12 +28,12 @@ retained_call_signature_supported :: proc(input: Retained_Check_Input, params, r
 }
 
 @(private="package")
-retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node) -> (Retained_Operand, Error) {
+retained_call_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, params, results: Scope_ID, missing: Symbol_ID, node: syntax.Node, allow_any_int := false) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	checker := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	supported, signature_error := retained_call_signature_supported(input, params, results)
+	supported, signature_error := retained_call_signature_supported(input, params, results, allow_any_int)
 	if signature_error != .None {return {}, signature_error}
 	if !supported {return retained_expr_uncovered(input, report)}
 	if missing == 0 || u64(missing) > u64(len(artifact.symbols)) ||

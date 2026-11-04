@@ -188,7 +188,7 @@ retained_variadic_call :: proc(
 			}
 		}
 		if missing != 0 {
-			_, missing_error := retained_call_missing(input, report, params, results, missing, node)
+			_, missing_error := retained_call_missing(input, report, params, results, missing, node, true)
 			if missing_error != .None {return {}, missing_error}
 		}
 		for binding in binding_errors {
