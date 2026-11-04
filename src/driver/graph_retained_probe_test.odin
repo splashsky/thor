@@ -357,24 +357,6 @@ graph_retained_has_error :: proc(graph: ^Package_Graph) -> bool {
 }
 
 @(private="package", require_results)
-graph_retained_has_source_error :: proc(graph: ^Package_Graph) -> bool {
-	for finding in graph.findings[:graph.finding_count] {
-		if finding.message.severity != .Error || finding.snapshot == nil {continue}
-		for file in graph.files[:graph.file_count] {
-			unit := file.unit
-			if unit.snapshot != finding.snapshot || !unit.parse_phase {continue}
-			for message in unit.messages[:unit.finding_count] {
-				if message.severity == .Error && message.code == finding.message.code &&
-				   message.primary.start == finding.message.primary.start {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-@(private="package", require_results)
 graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: bool) -> bool {
 	if graph.tool_failure || !graph_retained_has_error(graph) || !package_sort_findings(graph) {return false}
 	records := make([]diagnostic.Reference_Record, graph.finding_count, context.allocator)
@@ -416,7 +398,7 @@ graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json: b
 }
 
 @(private="package", require_results)
-graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status: u8, result: semantic.Retained_Program_Result, code := "") -> bool {
+graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status: u8, result: semantic.Retained_Program_Result) -> bool {
 	name := ""
 	if result.first.file != 0 {
 		index := int(result.first.file) - 1
@@ -425,16 +407,9 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 		if error != .None {return false}
 		name = view.name
 	}
-	extra := len(name)
-	if status == 4 {
-		if code == "" || len(code) > max(int) - extra - 1 {return false}
-		extra += 1 + len(code)
-	} else if code != "" {
-		return false
-	}
-	if extra > max(int) - 29 {return false}
-	bytes := make([]u8, 29 + extra, context.allocator)
-	if len(bytes) != 29 + extra {return false}
+	if len(name) > max(int) - 29 {return false}
+	bytes := make([]u8, 29 + len(name), context.allocator)
+	if len(bytes) != 29 + len(name) {return false}
 	defer delete(bytes)
 	bytes[0], bytes[1] = status, u8(result.stage)
 	kind := u16(result.first_kind)
@@ -449,42 +424,11 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 	for i in 0..<4 {bytes[24 + i] = u8((builtin >> uint(i * 8)) & 255)}
 	if result.first_is_builtin {bytes[28] = 1}
 	copy(bytes[29:29 + len(name)], transmute([]u8)name)
-	if status == 4 {copy(bytes[30 + len(name):], transmute([]u8)code)}
 	return os.write_entire_file(path, bytes) == nil
 }
 
-@(private="package", require_results)
-graph_retained_graph_failure :: proc(graph: ^Package_Graph) -> (u8, semantic.Retained_Program_Result, string) {
-	if graph.tool_failure {return 2, {}, ""}
-	if graph_retained_has_error(graph) {
-		finding := graph.findings[0]
-		result := semantic.Retained_Program_Result{first = finding.message.primary, first_kind = .Invalid}
-		code := finding.message.code
-		valid_code := len(code) > 3 && (code[:3] == "PAR" || code[:3] == "LEX" || code[:3] == "LIT")
-		if valid_code {
-			for value in code[3:] {
-				if value < '0' || value > '9' {valid_code = false; break}
-			}
-		}
-		if valid_code {
-			for file in graph.files[:graph.file_count] {
-				if finding.snapshot == nil || finding.snapshot != file.unit.snapshot {continue}
-				for message in file.unit.messages[:file.unit.finding_count] {
-					if message.code == code && message.severity == finding.message.severity &&
-					   message.primary.file == finding.message.primary.file &&
-					   message.primary.start == finding.message.primary.start {
-						return 4, result, code
-					}
-				}
-			}
-		}
-		return 1, result, ""
-	}
-	return 0, {}, ""
-}
-
 @(test)
-graph_retained_source_errors_stop_before_checking :: proc(t: ^testing.T) {
+graph_retained_errors_stop_before_checking :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input.odin", "bad", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -501,18 +445,12 @@ graph_retained_source_errors_stop_before_checking :: proc(t: ^testing.T) {
 		packages = packages[:], package_count = 1, files = files[:], file_count = 1,
 		findings = findings[:], finding_count = 1, root_files = 1, budget = &budget,
 	}
-	testing.expect(t, graph_retained_has_source_error(&graph))
+	testing.expect(t, graph_retained_has_error(&graph))
 	findings[0].message.severity = .Warning
-	testing.expect(t, !graph_retained_has_source_error(&graph) && !graph_retained_has_error(&graph))
+	testing.expect(t, !graph_retained_has_error(&graph))
 	findings[0].message.severity = .Error
-	status, result, code := graph_retained_graph_failure(&graph)
-	testing.expect_value(t, status, u8(4))
-	testing.expect_value(t, result.first, message.primary)
-	testing.expect_value(t, code, "PAR001")
 	findings[0].snapshot = nil
-	status, _, _ = graph_retained_graph_failure(&graph)
-	testing.expect_value(t, status, u8(1))
-	testing.expect(t, !graph_retained_has_source_error(&graph) && graph_retained_has_error(&graph))
+	testing.expect(t, graph_retained_has_error(&graph))
 }
 
 @(test)
@@ -531,8 +469,7 @@ graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, view_error, source.Error.None) {return}
 	graph_add_finding(&graph, diagnostic.Message{code = "PAR091", severity = .Warning, primary = {view.file, 0, 0}, message = "warning"}, snapshot)
 	if !testing.expect(t, graph.finding_count == 1) {return}
-	status, _, _ := graph_retained_graph_failure(&graph)
-	testing.expect_value(t, status, u8(0))
+	testing.expect(t, !graph_retained_has_error(&graph))
 	_, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, graph.finding_count, 1)
@@ -1989,14 +1926,15 @@ when #config(THOR_M3_COVERAGE, false) {
 		if !graph.tool_failure {graph_load(&graph, string(suffix_storage[:suffix_size]), config, true)}
 		if output_error == .None && output_size > 0 {
 			output := string(output_storage[:output_size])
-			if !graph.tool_failure && graph_retained_has_source_error(&graph) {
-				if !testing.expect(t, json_error == .None && json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
-				testing.expect(t, graph_retained_write_errors(output, &graph, json_storage[0] == '1'))
+			if graph.tool_failure {
+				testing.expect(t, graph_retained_write_result(output, &graph, 2, {}))
 				return
 			}
-			status, failure, code := graph_retained_graph_failure(&graph)
-			if status != 0 {
-				testing.expect(t, graph_retained_write_result(output, &graph, status, failure, code))
+			if graph_retained_has_error(&graph) {
+				if json_error == .None {
+					if !testing.expect(t, json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
+				} else if !testing.expect(t, json_error == .Not_Found) {return}
+				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1'))
 				return
 			}
 			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata)

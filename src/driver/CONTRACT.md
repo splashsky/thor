@@ -150,10 +150,10 @@ node count. A graph-owned file-reader context is live through the program call,
 then destroys its cache; it forwards the source-file and collection path
 semantics documented for `Retained_Check_Input.file_reader`.
 Its optional binary output
-contains the program result, rendered source-phase errors or an explicit
-graph-finding/tool-failure status; it never converts any of these into a
-successful compilation or invokes a compiler. A source-phase error stops
-checking, and source and graph findings collected so far are sorted, merged
+contains the program result, rendered source/graph errors or an explicit
+tool-failure status; it never converts any of these into a successful
+compilation or invokes a compiler. A source or graph error stops checking,
+and source and graph findings collected so far are sorted, merged
 and rendered in the requested text or JSON format. This is the candidate's
 output, not an assertion of parser parity: the coverage harness compares
 status and streams with the reference and reports matches or mismatches.

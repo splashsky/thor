@@ -1929,7 +1929,7 @@ reference fingerprint under `build\`; unsupported checking options are
 uncovered and process/graph failures are separately counted as tool failures.
 Its checked-result comparison requires exact exit status and diagnostic streams
 apart from documented path normalization. The program entry itself never emits
-a checked-result record. A source-phase error instead produces the candidate's
+a checked-result record. A source- or graph-phase error instead produces the candidate's
 complete early-exit output for comparison; coverage classifies it as a match
 or mismatch rather than asserting parser equivalence. Warnings alone continue
 to semantic checking, where an uncovered result stays uncovered.

@@ -215,29 +215,17 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
             raise ToolError("The retained probe returned an invalid stdout length.")
         return {"status": "covered", "exit_code": exit_code,
                 "stdout": payload[8:8 + stdout_len], "stderr": payload[8 + stdout_len:]}
-    if status not in (0, 1, 2, 4) or kind >= len(kinds) or end < start or is_builtin not in (0, 1):
+    if status not in (0, 2) or kind >= len(kinds) or end < start or is_builtin not in (0, 1):
         raise ToolError("The retained probe returned an invalid record.")
     if bool(builtin) != bool(is_builtin) or (status != 0 and is_builtin):
         raise ToolError("The retained probe returned an invalid builtin identity.")
     try:
-        payload = data[HEADER.size:]
-        code = None
-        if status == 4:
-            path_data, separator, code_data = payload.partition(b"\x00")
-            if not separator:
-                raise ToolError("The retained probe returned a missing source diagnostic code.")
-            code = code_data.decode("ascii")
-            if not re.fullmatch(r"(?:PAR|LEX|LIT)[0-9]+", code):
-                raise ToolError("The retained probe returned an invalid source diagnostic code.")
-        else:
-            path_data = payload
-        path = path_data.decode("utf-8")
+        path = data[HEADER.size:].decode("utf-8")
     except UnicodeDecodeError as error:
         raise ToolError("The retained probe returned a non-UTF-8 source path.") from error
     if bool(file_id) != bool(path):
         raise ToolError("The retained probe returned inconsistent source identity.")
-    construct = (f"Builtin#{builtin}" if is_builtin else kinds[kind]) if status == 0 else (
-        "Graph_Diagnostic" if status == 1 else "Graph_Failure" if status == 2 else f"Source_Diagnostic:{code}")
+    construct = (f"Builtin#{builtin}" if is_builtin else kinds[kind]) if status == 0 else "Graph_Failure"
     owner = "builtins" if is_builtin else "decl" if status == 0 and stage == 0 else "compose"
     return {"status": "uncovered", "construct": construct, "stage": stage,
             "source": path or None, "file": file_id, "start": start, "end": end,
