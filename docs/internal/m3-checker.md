@@ -1462,3 +1462,21 @@ Its checked-result comparison requires exact exit status and diagnostic streams
 apart from documented path normalization. The current program entry never emits
 a checked-result record, so covered-match and covered-mismatch counts remain
 zero and cannot establish compatibility.
+
+On the manifest based on `43570aec`, the first complete run recorded
+0 covered-match, 0 covered-mismatch and 5,112 uncovered records. The leading
+categories were `Region` 4,385, `Graph_Diagnostic` 615 and
+`Checking_Options` 96. Sixteen records were tool failures, not valid source
+outcomes: 13 `Probe_Failure` and 3 `Graph_Failure`. A separate serial retry
+reached `Region` for five of those cases and still had 11 `Probe_Failure`
+records. The original report and retry remain separate under
+`build\m3compose-coverage-rebased-all` and
+`build\m3compose-coverage-rebased-retest`; both retain the reference version
+and binary digest. These results identify stopping points, not feature
+coverage or a production readiness claim.
+
+After rebase all ten composition fixtures passed their reference expectations
+(`artifacts\corpus\20261104T064304Z-58a576d5`). The distinct existing-driver
+candidate matched 2/10 (`artifacts\corpus\20261104T064325Z-da4de921`);
+this is not a retained-checker comparison. A focused whole-program test also
+checks that the held budget is applied before sorting across two files.
