@@ -26,7 +26,13 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if binding_error := retained_body_bind_signature(checked, signature, procedure_scope); binding_error != .None {
 		return binding_error
 	}
-	nested := checked
+	return retained_check_prepared_body(checked, signature, body, procedure_scope, report)
+}
+
+@(private="package", require_results)
+retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Type_ID, body: syntax.Node_ID, procedure_scope: Scope_ID, report: ^Uncovered_Report) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	nested := input
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
 	nested.enclosing_procedure = signature
 	nested.context_availability = .Unknown
