@@ -29,11 +29,19 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		view, view_error := source.view(input.snapshot)
 		if after_name_error != .None || after_name != 0 || hash_node_error != .None ||
 		   name_node_error != .None || view_error != .None || hash.kind != .Operator || name.kind != .Name ||
+		   u64(hash.tokens.end) != u64(hash.tokens.start) + 1 ||
 		   name.span.file != view.file || name.span.end < name.span.start || name.span.end > u64(len(view.text)) {
+			return {}, .Invalid_Value
+		}
+		hash_token, hash_token_error := syntax.token(input.tree, hash.tokens.start)
+		if hash_token_error != .None || hash_token.kind != .Hash || hash_token.span != hash.span {
 			return {}, .Invalid_Value
 		}
 		if view.text[int(name.span.start):int(name.span.end)] == "config" {
 			return retained_decl_config(input, report)
+		}
+		if view.text[int(name.span.start):int(name.span.end)] == "assert" {
+			return retained_expr_assert(input, args_id, report)
 		}
 		return retained_expr_uncovered(input, report)
 	}

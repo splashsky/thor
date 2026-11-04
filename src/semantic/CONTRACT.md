@@ -1392,8 +1392,16 @@ outer composite. It borrows input and source for the call and follows the
 expression checker's exact-value, allocation and diagnostic lifetimes.
 
 Call dispatch routes a direct `#config` directive by its parsed name to
-`retained_decl_config`, including when whitespace follows `#`. Other direct
-directive calls remain uncovered. Ordinary call dispatch checks the callee
+`retained_decl_config`, including when whitespace follows `#`. The package-private
+`retained_expr_assert` checks a direct `#assert` call whose condition is a
+constant boolean true, optionally followed by a string literal (including a
+parenthesized literal). It checks the condition without a type hint and returns
+a checker-owned exact boolean with an artifact-owned untyped bool type and call
+provenance. False or nonconstant conditions, other messages and arities fail
+closed rather than omit their required diagnostics. It borrows the input tree
+and snapshot during the call, uses the expression checker's allocation and
+diagnostic behavior, and is cancellable between calls. Other direct directive
+calls remain uncovered. Ordinary call dispatch checks the callee
 without a result-type hint. After a successful callee check, a resolved builtin
 operand is routed by its stored ID to `retained_check_builtin_after_callee` with
 the original call input; argument checking belongs to that builtin. The public

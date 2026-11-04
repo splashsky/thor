@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3expr_assert_true",
+      "category": "expressions",
+      "path": "cases/m3expr_assert_true",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3expr_procedure_signature",
       "category": "expressions",
       "path": "cases/m3expr_procedure_signature",
