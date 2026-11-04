@@ -1766,7 +1766,9 @@ argument, then named-argument syntax and the first value in reference emission
 order. It records supported non-constant, non-integer, below-one and
 above-1024 amount findings with their original spans. With no amount or a
 valid amount, it checks represented range endpoints and records interval-order
-or runtime-endpoint diagnostics. Unsupported expression rendering and
+or runtime-endpoint diagnostics. A non-nested integer range whose proven
+iteration count reaches 1024 records the reference depth diagnostic; nested
+depths and unrepresentable counts fail closed. Unsupported expression rendering and
 unrepresentable target-int conversions fail closed. Iteration,
 body, later findings and success are not established by this check: it returns
 `Uncovered_Construct` after any recorded findings. Sink and allocation

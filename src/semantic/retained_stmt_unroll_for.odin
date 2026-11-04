@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -7,6 +8,61 @@ import "../syntax"
 retained_unroll_finding :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, text: string) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	return retained_record_diagnostic(input.diagnostics, {code = "SEM020", severity = .Error, primary = span, message = text})
+}
+
+@(private="package")
+retained_unroll_range_depth :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, checked: Retained_Checked_Range) -> Error {
+	if checked.lower.mode != .Constant || checked.upper.mode != .Constant {
+		return retained_uncovered_node(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	if checked.lower.exact == 0 || checked.upper.exact == 0 ||
+	   u64(checked.lower.exact) > u64(len(data.values)) ||
+	   u64(checked.upper.exact) > u64(len(data.values)) {return .Invalid_Constant}
+	lower := data.values[int(checked.lower.exact)-1].value
+	upper := data.values[int(checked.upper.exact)-1].value
+	if lower.kind != .Integer || upper.kind != .Integer {return retained_uncovered_node(input, report)}
+	difference_storage, count_storage: [128]u8
+	difference, difference_error := exact_binary(.Sub, upper, lower, {}, difference_storage[:], input.scratch)
+	if difference_error == .Too_Small || difference_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+	if difference_error != .None {return difference_error}
+	if !checked.half_open {
+		one := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1"}, {}, {}, {}}}
+		difference, difference_error = exact_binary(.Add, difference, one, {}, count_storage[:], input.scratch)
+		if difference_error == .Too_Small || difference_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+		if difference_error != .None {return difference_error}
+	}
+	depth, known := parse_decimal_i64(difference.components[0].text)
+	if !known || depth <= 0 {return retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return .Invalid_Value}
+	for parent := node.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		if ancestor_error != .None {return .Invalid_Value}
+		if ancestor.kind == .Procedure_Expression {break}
+		if ancestor.kind == .Unroll_For_Statement {return retained_uncovered_node(input, report)}
+		parent = ancestor.parent
+	}
+	if depth < 1024 {return retained_uncovered_node(input, report)}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	hash, hash_error := syntax.first_child(input.tree, input.node)
+	if hash_error != .None || hash == 0 {return .Invalid_Value}
+	name, name_error := syntax.next_sibling(input.tree, hash)
+	if name_error != .None || name == 0 {return .Invalid_Value}
+	name_node, name_node_error := syntax.node(input.tree, name)
+	if name_node_error != .None || name_node.kind != .Name {return .Invalid_Value}
+	digits: [32]u8
+	number := render_u64(u64(depth), digits[:])
+	buffer: [192]u8
+	at := copy(buffer[:], "'#unroll for' loop cannot be inlined as it exceeds the maximum '#unroll for' depth (")
+	at += copy(buffer[at:], number)
+	at += copy(buffer[at:], " levels >= 1024 maximum levels)")
+	notes := [1]string{"\tUse a normal 'for' loop instead by removing the 'inline' prefix"}
+	span := node.span
+	span.start = name_node.span.start
+	finding := diagnostic.Message{code = "SEM020", severity = .Error, primary = span, message = string(buffer[:at]), notes = notes[:]}
+	if error := retained_record_diagnostic(input.diagnostics, finding); error != .None {return error}
+	return retained_uncovered_node(input, report)
 }
 
 @(private="package")
@@ -27,9 +83,9 @@ retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovere
 				if expression_node.kind != .Range_Expression {return retained_uncovered_node(input, report)}
 				nested := input
 				nested.node, nested.expected_type = unwrapped, 0
-				_, range_error := retained_check_range(nested, report, true, true)
+				checked, range_error := retained_check_range(nested, report, true, true)
 				if range_error != .None {return range_error}
-				return retained_uncovered_node(input, report)
+				return retained_unroll_range_depth(input, report, checked)
 			}
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)

@@ -994,6 +994,10 @@ Represented nonconstant range endpoints now report the reference's interval
 constant requirement after endpoint type checking. Their reference cases passed
 2/2 (`artifacts\corpus\20261104T091614Z-50bef065`); the old candidate passed
 0/2 (`artifacts\corpus\20261104T091642Z-edce9d3b`).
+Non-nested integer intervals also report the proven 1024-iteration depth
+boundary. The reference cases passed 2/2
+(`artifacts\corpus\20261104T091939Z-4475bced`); the old candidate passed 0/2
+(`artifacts\corpus\20261104T092002Z-7c26ec47`). Nested depth remains uncovered.
 
 After rebasing onto integration m, the independent dispatch inventory reported
 24 uncovered builtin events in runtime and 101 in fmt: respectively
