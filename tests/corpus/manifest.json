@@ -1,6 +1,30 @@
 {
   "cases": [
     {
+      "id": "m3decl_universe_policy_enabled",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_policy_enabled",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-debug", "-disable-assert", "-no-bounds-check", "-no-type-assert", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_universe_policy_default",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_policy_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_universe_policy_foreign",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_universe_policy_foreign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-foreign-error-procedures", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_intrinsics_atomic_order",
       "category": "checker_declarations",
       "path": "cases/m3decl_intrinsics_atomic_order",

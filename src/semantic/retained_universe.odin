@@ -161,6 +161,38 @@ Retained_Build_Mode :: enum {
 	LLVM_IR,
 }
 
+Retained_Universe_Flag :: enum {
+	Invalid,
+	Debug,
+	Disable_Assert,
+	No_Bounds_Check,
+	No_Type_Assert,
+	No_CRT,
+	Use_Separate_Modules,
+	Test,
+	Foreign_Error_Procedures,
+	Valgrind_Support,
+}
+
+Retained_Universe_Flag_Value :: struct {
+	flag: Retained_Universe_Flag,
+	value: bool,
+}
+
+@(private="package")
+RETAINED_UNIVERSE_FLAG_NAMES :: [Retained_Universe_Flag]string{
+	.Invalid = "",
+	.Debug = "ODIN_DEBUG",
+	.Disable_Assert = "ODIN_DISABLE_ASSERT",
+	.No_Bounds_Check = "ODIN_NO_BOUNDS_CHECK",
+	.No_Type_Assert = "ODIN_NO_TYPE_ASSERT",
+	.No_CRT = "ODIN_NO_CRT",
+	.Use_Separate_Modules = "ODIN_USE_SEPARATE_MODULES",
+	.Test = "ODIN_TEST",
+	.Foreign_Error_Procedures = "ODIN_FOREIGN_ERROR_PROCEDURES",
+	.Valgrind_Support = "ODIN_VALGRIND_SUPPORT",
+}
+
 Retained_Universe_Metadata :: struct {
 	bedrock_known: bool,
 	bedrock: bool,
@@ -169,6 +201,7 @@ Retained_Universe_Metadata :: struct {
 	panic_allocator_known: bool,
 	panic_allocator: bool,
 	build_mode: Retained_Build_Mode,
+	flags: []Retained_Universe_Flag_Value,
 }
 
 @(require_results)
@@ -187,6 +220,12 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	case .Assembly: build_mode = "Assembly"
 	case .LLVM_IR: build_mode = "LLVM_IR"
 	case: return .Invalid_Value
+	}
+	for flag, i in metadata.flags {
+		if flag.flag <= .Invalid || int(flag.flag) >= len(RETAINED_UNIVERSE_FLAG_NAMES) {return .Invalid_Value}
+		for earlier in metadata.flags[:i] {
+			if earlier.flag == flag.flag {return .Invalid_Value}
+		}
 	}
 	if !target.valid_description(description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
@@ -228,6 +267,11 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	if metadata.panic_allocator_known {
 		error := retained_universe_constant(data, "ODIN_DEFAULT_TO_PANIC_ALLOCATOR", bool_type, exact_bool(metadata.panic_allocator))
+		if error != .None {return error}
+	}
+	flag_names := RETAINED_UNIVERSE_FLAG_NAMES
+	for flag in metadata.flags {
+		error := retained_universe_constant(data, flag_names[flag.flag], bool_type, exact_bool(flag.value))
 		if error != .None {return error}
 	}
 	string_type, string_error := retained_untyped_basic(data.artifact, .String)

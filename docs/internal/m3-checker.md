@@ -680,6 +680,12 @@ enum case and retained tests passed; the old-driver candidate failed comparison
 (`artifacts\corpus\20261104T072758Z-adfb3304`). This is not an intrinsics or
 universe completeness proof.
 
+Universe initialization accepts individually supplied policy booleans. The
+development probe explicitly supplies the reference check-mode defaults;
+omitted facts remain unbound. Default, enabled and foreign-error cases passed
+against the reference, as did focused retained tests; the old-driver candidate
+failed all three comparisons (`artifacts\corpus\20261104T073104Z-ddbaae43`).
+
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,

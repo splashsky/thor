@@ -642,6 +642,14 @@ target. The metadata is copied for the call and no input pointer is retained.
 `.Unknown` installs no `ODIN_BUILD_MODE` binding; the other values install the
 named integer-backed `Odin_Build_Mode_Type` enum and its selected member.
 Invalid enum values are rejected before initialization.
+The optional `flags: []Retained_Universe_Flag_Value` injects individually known
+boolean policies for the exact invocation. Each flag may occur at most once;
+invalid or duplicate flags are rejected before mutation. Omitted flags remain
+unbound rather than being inferred. The supported `Retained_Universe_Flag`
+values cover debug, disabled asserts, bounds/type-assert checks, CRT use,
+separate modules, test command, foreign error procedures and valgrind support.
+Values are copied into checker-owned exact constants; the slice is borrowed for
+the call only.
 The enum values use the supplied
 target, not the compiler host; their nominal type names are available for
 diagnostic rendering but are not unqualified universe bindings. Input strings and options are

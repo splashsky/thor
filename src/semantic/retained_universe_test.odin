@@ -234,6 +234,43 @@ retained_universe_build_mode_uses_selected_output :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3decl_universe_policy_default, m3decl_universe_policy_enabled and m3decl_universe_policy_foreign.
+@(test)
+retained_universe_policy_flags_require_supplied_values :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	duplicates := [?]Retained_Universe_Flag_Value{{.Debug, true}, {.Debug, false}}
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {flags = duplicates[:]}), Error.Invalid_Value)
+	invalid := [?]Retained_Universe_Flag_Value{{.Invalid, false}}
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {flags = invalid[:]}), Error.Invalid_Value)
+	flags := [?]Retained_Universe_Flag_Value{
+		{.Debug, true}, {.Disable_Assert, false}, {.No_Bounds_Check, true}, {.No_Type_Assert, false},
+		{.No_CRT, true}, {.Use_Separate_Modules, false}, {.Test, true}, {.Foreign_Error_Procedures, false},
+	}
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {flags = flags[:]}), Error.None) {return}
+	flags[0].value = false
+	for example in ([?]struct {name: string, value: bool}{
+		{"ODIN_DEBUG", true}, {"ODIN_DISABLE_ASSERT", false},
+		{"ODIN_NO_BOUNDS_CHECK", true}, {"ODIN_NO_TYPE_ASSERT", false},
+		{"ODIN_NO_CRT", true}, {"ODIN_USE_SEPARATE_MODULES", false},
+		{"ODIN_TEST", true}, {"ODIN_FOREIGN_ERROR_PROCEDURES", false},
+	}) {
+		symbol, lookup_error := lookup_name(artifact, universe, example.name)
+		if !testing.expect_value(t, lookup_error, Error.None) {return}
+		operand, operand_error := retained_universe_operand(checker, symbol)
+		if !testing.expect(t, operand_error == .None && operand.mode == .Constant) {return}
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		testing.expect(t, value.kind == .Bool && value.boolean == example.value)
+	}
+	_, absent_error := lookup_name(artifact, universe, "ODIN_VALGRIND_SUPPORT")
+	testing.expect_value(t, absent_error, Error.Unresolved)
+}
+
 // Reference: m3decl_target_enums.
 @(test)
 retained_universe_target_enums_match_explicit_target :: proc(t: ^testing.T) {
