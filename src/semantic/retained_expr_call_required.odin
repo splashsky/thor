@@ -27,7 +27,20 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			current = node.parent
 			continue
 		}
-		if parent.kind == .Unary_Expression || parent.kind == .Binary_Expression {
+		if parent.kind == .Conditional_Expression {
+			children: [5]syntax.Node_ID
+			child, child_error := syntax.first_child(input.tree, node.parent)
+			if child_error != .None {return false, .Invalid_Value}
+			for i in 0..<len(children) {
+				if child == 0 {return false, .Invalid_Value}
+				children[i] = child
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return false, .Invalid_Value}
+			}
+			if child != 0 {return false, .Invalid_Value}
+			return children[0] == current || children[2] == current || children[4] == current, .None
+		}
+		if parent.kind == .Unary_Expression || parent.kind == .Binary_Expression || parent.kind == .Or_Else_Expression {
 			first, first_error := syntax.first_child(input.tree, node.parent)
 			if first_error != .None || first == 0 {return false, .Invalid_Value}
 			second, second_error := syntax.next_sibling(input.tree, first)
