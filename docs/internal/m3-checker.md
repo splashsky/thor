@@ -2088,3 +2088,33 @@ For example, `label_name_group` reaches the reference checker, which reports
 an invalid label name and an undeclared name; the production parser instead
 reports two syntax errors at different offsets. `unroll_foreign_procedure`
 exits 0 in the reference but exits 1 with production syntax errors.
+
+The full integration-m retained-coverage manifest at compose commit
+`68434848` contains 5,304 cases. With the new policy-option transport it
+reports 0 covered-match, 0 covered-mismatch and 5,304 uncovered, including
+11 tool failures. The four policy and allocator fixtures formerly stopped at
+`Checking_Options`; they now reach the runtime foreign block. The new
+intrinsics metadata pass-through was added after the probe was built, with
+unknown metadata by default, so this measurement predates that seam.
+Raw evidence is in `build\m3compose-m-coverage\report.json`; the manifest
+SHA-256 is `a6e4ebd8dcc239217a9109a08b6d94e979431b89f27191631a611de2d528b1ad`
+and probe SHA-256 is
+`337ed585c37a78d8f038a7db68ad41839d3c35cb17a8c75d22ebfdec34722ced`.
+
+| First stop | Instrumentation owner | Cases |
+|---|---|---:|
+| `Foreign_Block_Declaration` | decl | 4,617 |
+| `Source_Diagnostic:PAR147` | compose | 454 |
+| `Source_Diagnostic:PAR150` | compose | 49 |
+| `Graph_Diagnostic` | compose | 47 |
+| `Checking_Options` | compose | 45 |
+| `Source_Diagnostic:PAR090` | compose | 14 |
+| `Source_Diagnostic:LIT003` | compose | 13 |
+| `Source_Diagnostic:PAR002` | compose | 8 |
+| `Source_Diagnostic:PAR091` | compose | 7 |
+| `Source_Diagnostic:PAR149` | compose | 7 |
+| `Source_Diagnostic:PAR003` | compose | 5 |
+| `Source_Diagnostic:PAR001` | compose | 5 |
+| `Source_Diagnostic:LIT006` | compose | 4 |
+| `Source_Diagnostic:LEX007` | compose | 3 |
+| `Source_Diagnostic:LIT001` | compose | 3 |

@@ -4313,8 +4313,8 @@ allocator. `universe_metadata` is forwarded unchanged to
 borrowing, and failure requirements; omitted values remain unknown.
 `intrinsics_metadata` is forwarded unchanged to `retained_initialize_intrinsics`
 when an intrinsics package is imported, with its same evidence, borrowing and
-failure requirements. An explicitly known intrinsics target must equal the
-program target.
+failure requirements. In that case an explicitly known intrinsics target must
+equal the program target.
 `file_reader` is forwarded unchanged to each nested check and has the provider,
 provenance, borrowing, cache, failure and cancellation requirements of
 `Retained_Check_Input` above.
