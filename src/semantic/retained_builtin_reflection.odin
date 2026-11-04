@@ -117,9 +117,11 @@ retained_builtin_reflection :: proc(input: Retained_Check_Input, id: Builtin_ID,
 	}
 	accept := operand.mode == .Type
 	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) && value {
-		basic, basic_error := retained_underlying_basic(data.artifact, default_type)
-		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-		accept = basic_error == .None && basic.typed == .Typeid
+		base, base_error := retained_underlying_type(data.artifact, default_type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		accept = retained_legacy_basic(info) == .Typeid
 		if accept && input.retention_owner != 0 {
 			helper_error := retained_builtin_runtime_support(input, id, report, node, .Type_Info_Of)
 			if helper_error != .None {return {}, helper_error}
