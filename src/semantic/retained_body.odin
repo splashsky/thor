@@ -40,9 +40,11 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 			value, value_error := syntax.next_sibling(input.tree, operator)
 			if value_error != .None {return .Invalid_Value}
 			if value != 0 {
+				uncovered := input
+				uncovered.node = current
 				list, list_error := syntax.node(input.tree, value)
 				if list_error != .None {return .Invalid_Value}
-				if list.kind != .Expression_List {return retained_uncovered_node(input, report)}
+				if list.kind != .Expression_List {return retained_uncovered_node(uncovered, report)}
 				expression, expression_error := syntax.first_child(input.tree, value)
 				if expression_error != .None || expression == 0 {return .Invalid_Value}
 				expression_node, expression_node_error := syntax.node(input.tree, expression)
@@ -52,7 +54,7 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 					return .Invalid_Value
 				}
 				if expression_node.kind != .Literal_Expression || next != 0 || list_next != 0 {
-					return retained_uncovered_node(input, report)
+					return retained_uncovered_node(uncovered, report)
 				}
 			}
 			returned = true
@@ -120,6 +122,8 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 	case .Empty_Statement, .Switch_Statement:
 		return check_retained_statement(input, report)
 	case .Expression_Statement, .Defer_Statement, .If_Statement:
+		expression_statement := syntax.Node_ID(0)
+		if node.kind == .Expression_Statement {expression_statement = input.node}
 		if node.kind == .Defer_Statement {
 			operator, operator_error := syntax.first_child(input.tree, input.node)
 			if operator_error != .None || operator == 0 {return .Invalid_Value}
@@ -130,6 +134,12 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 			if deferred.kind != .Expression_Statement && deferred.kind != .Local_Declaration {
 				return retained_uncovered_node(input, report)
 			}
+			if deferred.kind == .Expression_Statement {expression_statement = child}
+		}
+		if expression_statement != 0 {
+			covered, covered_error := retained_body_literal_expression_statement(input, expression_statement)
+			if covered_error != .None {return covered_error}
+			if !covered {return retained_uncovered_node(input, report)}
 		}
 		if node.kind == .If_Statement {
 			covered, covered_error := retained_body_diagnostic_if_shape(input)
@@ -139,6 +149,39 @@ retained_body_check_no_effect_statement :: proc(input: Retained_Check_Input, rep
 		return retained_body_check_diagnostic_statement(input, report)
 	case:
 		return retained_uncovered_node(input, report)
+	}
+}
+
+@(private="package", require_results)
+retained_body_literal_expression_statement :: proc(input: Retained_Check_Input, statement: syntax.Node_ID) -> (bool, Error) {
+	list, list_error := syntax.first_child(input.tree, statement)
+	if list_error != .None || list == 0 {return false, .Invalid_Value}
+	list_node, node_error := syntax.node(input.tree, list)
+	next, next_error := syntax.next_sibling(input.tree, list)
+	if node_error != .None || next_error != .None || next != 0 {return false, .Invalid_Value}
+	if list_node.kind != .Expression_List {return false, .None}
+	current, child_error := syntax.first_child(input.tree, list)
+	if child_error != .None || current == 0 {return false, .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, current)
+	if next_error != .None || next != 0 {return false, .Invalid_Value}
+	for {
+		node, error := syntax.node(input.tree, current)
+		if error != .None {return false, .Invalid_Value}
+		#partial switch node.kind {
+		case .Literal_Expression:
+			return true, .None
+		case .Parenthesized_Expression:
+			current, child_error = syntax.first_child(input.tree, current)
+		case .Unary_Expression:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return false, .Invalid_Value}
+			current, child_error = syntax.next_sibling(input.tree, operator)
+		case:
+			return false, .None
+		}
+		if child_error != .None || current == 0 {return false, .Invalid_Value}
+		next, next_error = syntax.next_sibling(input.tree, current)
+		if next_error != .None || next != 0 {return false, .Invalid_Value}
 	}
 }
 

@@ -8,6 +8,8 @@ import "core:testing"
 @(test)
 retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T) {
 	ordered_source :: "package p\nmain :: proc() {1; {if 1 {}}}\n"
+	partial_source :: "package p\nmain :: proc() {{1; _ = 1}}\n"
+	shadow_source :: "package p\nwhen true {bool :: 1}\nmain :: proc() {bool}\n"
 	for example in ([?]struct {text, message: string, error: semantic.Error}{
 		{"package p\nmain :: proc() {}\n", "", .None},
 		{"package p\nmain :: proc() {return}\n", "", .None},
@@ -19,6 +21,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {{{}; switch {case:}}; return}\n", "", .None},
 		{"package p\nmain :: proc() {{1}}\n", "Expression is not used: '1'", .None},
 		{"package p\nmain :: proc() {{_ = 1}}\n", "", .Uncovered_Construct},
+		{partial_source, "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{return}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {{defer x := _}}\n", "You cannot defer a declaration", .None},
 		{"package p\nmain :: proc() {defer 1}\n", "Expression is not used: '1'", .None},
@@ -38,6 +41,13 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {switch {case: break}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch 1 {case:}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {1}\n", "Expression is not used: '1'", .None},
+		{"package p\nmain :: proc() {(1)}\n", "Expression is not used: '(1)'", .None},
+		{"package p\nmain :: proc() {-(1)}\n", "Expression is not used: '-(1)'", .None},
+		{shadow_source, "", .Uncovered_Construct},
+		{"package p\nwhen true {bool :: 1}\nmain :: proc() {(bool)}\n", "", .Uncovered_Construct},
+		{"package p\nwhen true {bool :: 1}\nmain :: proc() {-(bool)}\n", "", .Uncovered_Construct},
+		{"package p\nwhen true {bool :: 1}\nmain :: proc() {defer bool}\n", "", .Uncovered_Construct},
+		{"package p\nwhen true {bool :: 1}\nmain :: proc() {switch {case: bool}}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {_ = 1}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {missing()}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc(value: int) {}\n", "", .Uncovered_Construct},
@@ -87,6 +97,16 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		report: semantic.Uncovered_Report
 		got := semantic.retained_check_procedure_body(input, &report)
 		testing.expectf(t, got == example.error, "%q: got %v, wanted %v", example.text, got, example.error)
+		if example.text == shadow_source {testing.expect_value(t, sink.message_count, 0)}
+		if example.text == "package p\nmain :: proc() {return 1, 2}\n" {
+			testing.expect_value(t, report.node_counts[int(syntax.Kind.Return_Statement)], u64(1))
+			for node in nodes {
+				if node.kind == .Return_Statement {
+					testing.expect_value(t, report.node_first[int(syntax.Kind.Return_Statement)], node.span)
+					break
+				}
+			}
+		}
 		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
@@ -99,7 +119,9 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 				           example.message == "No return values expected") && node.kind == .Literal_Expression {
 					testing.expect_value(t, messages[0].primary, node.span)
 					break
-				} else if example.message == "Expression is not used: '1'" && node.kind == .Expression_Statement {
+				} else if (example.message == "Expression is not used: '1'" ||
+				           example.message == "Expression is not used: '(1)'" ||
+				           example.message == "Expression is not used: '-(1)'") && node.kind == .Expression_Statement {
 					testing.expect_value(t, messages[0].primary, node.span)
 					break
 				}
@@ -125,6 +147,11 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 				}
 			}
 			testing.expect_value(t, index, 2)
+		}
+		if example.text == partial_source && testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "Expression is not used: '1'")
+			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			testing.expect_value(t, report.node_counts[int(syntax.Kind.Assignment_Statement)], u64(1))
 		}
 		if example.text == "package p\nmain :: proc() {}\n" {
 			input.diagnostics = nil

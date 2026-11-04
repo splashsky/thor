@@ -781,8 +781,12 @@ restricted to no-parameter, void procedures with no-op bodies, a final bare
 return or diagnostic-only literal return, expression errors, diagnostic-only
 defers and literal-condition `if` statements, or a headerless default-only
 switch with no-op or diagnostic-only contents. Such statements can also
-appear in nested blocks; returns there remain uncovered. It does not publish
-checked-body or lowering evidence.
+appear in nested blocks; returns there remain uncovered. Expression statements,
+including those inside defers and switch cases, require a literal root through
+unary or parenthesized expressions: a supplied scope does not prove that all
+selected package `when` declarations have been collected. Name-dependent
+statements remain uncovered. The entry does not publish checked-body or
+lowering evidence.
 
 Direct return checks use the enclosing retained signature and the nearest
 procedure-expression boundary. Bare returns handle void and named-result
@@ -804,9 +808,9 @@ and lone-local control bodies still require additional checking.
 Fixed-array range loops with up to two immutable value/index bindings can check
 their bodies; range expressions and other iterable kinds remain uncovered.
 A headerless switch with a sole default clause checks an empty case, records
-expression-statement errors, or checks nested no-effect blocks; effectful
-statements remain uncovered until durable lowering evidence exists. Selectors,
-other clauses and control flow remain open.
+literal-rooted expression-statement errors, or checks nested no-effect blocks;
+effectful statements remain uncovered until durable lowering evidence exists.
+Selectors, other clauses and control flow remain open.
 Body termination, general tuple unpacking, and traversal through nested blocks
 containing returns remain separate obligations. A direct procedure-body block
 can check a final return followed only by empty statements.

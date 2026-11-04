@@ -3347,10 +3347,15 @@ If the owner already has a type, it must equal that prepared signature.
 Currently it covers only fixed, untagged procedures with no parameters or
 results, with vet/style options and file tags absent. Empty statements and a
 final bare return are no-ops; a final return with one literal is checked only
-when it records a new error. An expression statement is checked only when it
-records a new error in the supplied diagnostic sink. A headerless switch with
-a sole default clause is checked when its case contains only empty statements
-or expression statements recording errors, or nested no-effect blocks.
+when it records a new error. An expression statement is checked only when its
+expression is rooted in a literal through zero or more unary or parenthesized
+expressions and it records a new error in the supplied diagnostic sink. This
+restriction also applies inside defers and default switch cases: the caller's
+scope is not proof that all declarations selected by package `when` statements
+have been collected. Name-dependent statements fail closed before lookup.
+A headerless switch with a sole default clause is checked when its case
+contains only empty statements or expression statements recording errors, or
+nested no-effect blocks.
 Nested blocks may contain only such switches, empty statements, expression
 errors, diagnostic-only defers, diagnostic-only `if` statements, and further
 nested blocks. A defer is covered
@@ -3365,12 +3370,14 @@ The call borrows the tree, snapshot, declaration files, report and diagnostic
 buffers for its duration. Signature types and procedure/body scopes belong to
 the checker artifact and can remain allocated after an error or uncovered
 result. No owner type, checked-body record, or lowering evidence is published.
-Retries may allocate new types and scopes and repeat diagnostics; callers
-must manage diagnostic state. `None` means the covered body was semantically
-checked, not that compilation or artifact publication is authorized.
+Errors and uncovered results can leave partial diagnostics; retries may
+allocate new types and scopes and repeat diagnostics, so callers must manage
+diagnostic state. `None` means the covered body was semantically checked,
+not that compilation or artifact publication is authorized.
 Allocation, invalid-input and diagnostic-capacity failures propagate; an
-uncovered construct updates the report. Calls are deterministic and perform
-no I/O; cancellation is between calls.
+uncovered construct updates the report; return-value forms rejected during
+body preflight are reported at the return statement. Calls are deterministic
+and perform no I/O; cancellation is between calls.
 
 `Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
 resolved retained procedure signature owned by the same checker artifact. The
@@ -3467,9 +3474,11 @@ and range-specific diagnostics remain uncovered.
 
 A headerless switch directly inside a block can check its sole default clause
 when vet/style options and file tags are absent. An empty case or a case with
-only empty statements is a no-op. Expression statements are checked only to
+only empty statements is a no-op. Expression statements are checked only when
+rooted in a literal through unary or parenthesized expressions, and only to
 record their errors in a diagnostic sink; every such statement must add an
-error. Nested blocks may also contain the restricted no-effect statements
+error. This avoids name-dependent diagnostics without a complete scope.
+Nested blocks may also contain the restricted no-effect statements
 covered by `retained_check_procedure_body`. Successful effectful statements
 remain uncovered because their lowering evidence is not retained. Selectors,
 initializers, multiple clauses, case values, directives, direct case
