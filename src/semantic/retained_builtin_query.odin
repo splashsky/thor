@@ -146,6 +146,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if arg_node.kind == .Named_Argument || arg_node.kind == .Spread_Argument {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
+	if id == Builtin_ID(Builtin_Kind.Type_Info_Of) || id == Builtin_ID(Builtin_Kind.Typeid_Of) {
+		return retained_builtin_reflection(input, id, report, node)
+	}
 	if id == Builtin_ID(Builtin_Kind.Size_Of) && arg_node.kind == .Unary_Expression {
 		operator, operator_error := syntax.first_child(input.tree, first)
 		if operator_error != .None || operator == 0 {return {}, .Invalid_Value}

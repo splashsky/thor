@@ -1192,6 +1192,12 @@ Its call remains an observable trap; checking the call is not permission to
 remove it, and graph composition must account for its effect.
 The retained `unreachable` builtin likewise accepts no arguments and returns
 no value. Graph composition must preserve its control-flow semantics.
+The retained `type_info_of` and `typeid_of` handlers check arity before their
+disabled-RTTI diagnostic, and report it before checking the argument when the
+current scope is known not to be the runtime package scope. The diagnostic
+uses the canonical builtin name even through an alias. Runtime package scope,
+unknown package identity, and RTTI-enabled reflection fail closed: retention
+alone does not represent the queried type or runtime address for lowering.
 The retained `overflow_add`, `overflow_sub` and `overflow_mul` intrinsics
 check the first operand before checking both operands in order, and convert
 untyped values toward a typed counterpart. Matching native-endian integer

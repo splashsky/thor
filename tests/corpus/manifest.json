@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3builtin_typeinfo_no_rtti",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_typeinfo_no_rtti",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64"],
+      "diagnostic_contains": "'type_info_of' has been disallowed"
+    },
+    {
+      "id": "m3builtin_typeid_no_rtti",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_typeid_no_rtti",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64"],
+      "diagnostic_contains": "'typeid_of' has been disallowed"
+    },
+    {
+      "id": "m3builtin_reflection_no_rtti_arity",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_reflection_no_rtti_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-rtti", "-target:freestanding_amd64_win64"],
+      "diagnostic_contains": "Too few arguments for 'info'"
+    },
+    {
       "id": "m3builtin_unreachable",
       "category": "type_acceptance",
       "path": "cases/m3builtin_unreachable",

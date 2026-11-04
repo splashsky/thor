@@ -395,6 +395,10 @@ diagnostics; tuple operands and unrepresented conversions fail closed.
 the responsibility of graph composition. `unreachable` also accepts no
 arguments and returns no value; graph composition must preserve its
 control-flow semantics.
+`type_info_of` and `typeid_of` report represented disabled-RTTI diagnostics
+before checking the argument, after arity validation. RTTI-enabled reflection
+remains uncovered: type IDs are noncanonical artifact handles, and retention
+edges do not identify a query's runtime type-info result for lowering.
 `overflow_add`, `overflow_sub` and `overflow_mul` produce typed result/boolean
 tuples for matching native-endian integers and report represented basic-domain
 and mismatch errors; other conversions and tuple inputs remain uncovered.
