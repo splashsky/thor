@@ -473,6 +473,9 @@ graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
 	_, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, graph.finding_count, 1)
+	graph.findings[0].message.severity = .Error
+	_, rejected := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, rejected, semantic.Error.Invalid_Value)
 }
 
 @(private="package", require_results)
