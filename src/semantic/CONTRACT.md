@@ -1683,11 +1683,13 @@ Aliases are transparent and distinct names remain nominal except where the
 reference permits an underlying procedure or cross-pointer conversion.
 Incomplete, polymorphic, recursive anonymous, legacy aggregate, subtype-dependent,
 and other unmodeled cases return `Uncovered_Construct`, not a guessed boolean.
-Contiguous single- and multi-pointer, slice, and dynamic-array chains do not
-consume the recursive proof budget; their ultimate element is still checked,
-including incomplete names.
+Contiguous single- and multi-pointer, SOA-pointer, slice, dynamic-array, fixed
+array, fixed-capacity array, SIMD and matrix chains do not consume the recursive
+proof budget; their ultimate element is still checked, including incomplete names.
 Legal recursion through named types can be proven, while anonymous cycles fail
-closed.
+closed. Callers must already have validated named declaration resolution and
+inline-cycle legality; this predicate cannot establish either from the type
+graph alone.
 The caller excludes type, builtin, context, nil, uninitialized, untyped, and
 other non-value operands; exact conversion, array-programming policy, diagnostics,
 and runtime conversion ownership remain with the caller. Handles belong to the
@@ -1823,8 +1825,9 @@ successful checking; ordering and publication belong to the driver.
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
-and distinct bindings never do. Contiguous pointer, slice, and dynamic-array
-chains are compared iteratively, including in procedure-shape matching.
+and distinct bindings never do. Contiguous pointer, slice, dynamic-array,
+fixed-array, fixed-capacity array, SIMD and matrix chains are compared
+iteratively, including in procedure-shape matching.
 Ordinary operands must already exist;
 reserved named types can refer forward as described above. Machine-sized
 integers use the supplied target's `int_size`; pointer-sized integers use its

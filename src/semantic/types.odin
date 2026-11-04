@@ -378,6 +378,27 @@ match_scope_shapes :: proc "contextless" (data: ^Artifact_Data, x, y: Scope_ID) 
 	return true
 }
 
+@(private="package", require_results)
+single_element_type :: proc "contextless" (kind: Type_Kind) -> bool {
+	#partial switch kind {
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array,
+	     .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+single_element_attributes_equal :: proc "contextless" (a, b: Type_Info) -> bool {
+	#partial switch a.kind {
+	case .Array, .SIMD, .Fixed_Dynamic_Array:
+		return a.count == b.count
+	case .Matrix:
+		return a.rows == b.rows && a.cols == b.cols && a.matrix_row_major == b.matrix_row_major
+	}
+	return true
+}
+
 // Compares canonical structure with polymorphic variables equal
 // to each other and nominal types identical only by identity.
 // Corrupted references fail closed.
@@ -395,11 +416,10 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		if a_id == b_id {return true}
 		a_info = data.types[int(a_id) - 1]
 		b_info = data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind ||
-		   a_info.kind != .Pointer && a_info.kind != .Multi_Pointer &&
-		   a_info.kind != .Slice && a_info.kind != .Dynamic_Array {
+		if a_info.kind != b_info.kind || !single_element_type(a_info.kind) {
 			break
 		}
+		if !single_element_attributes_equal(a_info, b_info) {return false}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
 		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
 		left, right = a_info.elem_a, b_info.elem_a
@@ -425,19 +445,13 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
 	case .Float:
 		return a_info.bits == b_info.bits
-	case .SOA_Pointer:
-		return shape_equal(data, a_info.elem_a, b_info.elem_a)
-	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array,
+	     .Array, .SIMD, .Fixed_Dynamic_Array, .Matrix:
 		return false
-	case .Array, .SIMD, .Fixed_Dynamic_Array:
-		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Enumerated_Array:
 		return a_info.count == b_info.count && a_info.retained_enum_array_sparse == b_info.retained_enum_array_sparse &&
 		       shape_equal(data, a_info.elem_a, b_info.elem_a) &&
 		       shape_equal(data, a_info.elem_b, b_info.elem_b)
-	case .Matrix:
-		return a_info.rows == b_info.rows && a_info.cols == b_info.cols &&
-		       a_info.matrix_row_major == b_info.matrix_row_major && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Map:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
@@ -620,11 +634,10 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 		if a_id == b_id {return true}
 		a_info := data.types[int(a_id) - 1]
 		b_info := data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind ||
-		   a_info.kind != .Pointer && a_info.kind != .Multi_Pointer &&
-		   a_info.kind != .Slice && a_info.kind != .Dynamic_Array {
+		if a_info.kind != b_info.kind || !single_element_type(a_info.kind) {
 			return equal_infos(data, a_id, b_id, a_info, b_info)
 		}
+		if !single_element_attributes_equal(a_info, b_info) {return false}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
 		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
 		left, right = a_info.elem_a, b_info.elem_a

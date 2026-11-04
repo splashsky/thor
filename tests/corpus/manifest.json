@@ -59178,6 +59178,14 @@
       "diagnostic_contains": "Syntax Error: Path does not exist: missing"
     },
     {
+      "id": "m3_type_deep_array_identity",
+      "category": "type_checking",
+      "path": "cases/m3_type_deep_array_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_type_deep_container_identity",
       "category": "type_checking",
       "path": "cases/m3_type_deep_container_identity",

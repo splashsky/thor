@@ -15,9 +15,21 @@ retained_type_comparable :: proc(artifact: Artifact, type: Type_ID) -> (bool, Er
 retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simple: bool, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .Uncovered_Construct}
 	data := (^Artifact_Data)(artifact)
-	base, base_error := retained_underlying_type(artifact, type)
-	if base_error != .None {return false, base_error}
-	info := data.types[int(base) - 1]
+	current := type
+	base: Type_ID
+	info: Type_Info
+	steps := 0
+	for {
+		if steps > len(data.types) {return false, .Uncovered_Construct}
+		steps += 1
+		base_error: Error
+		base, base_error = retained_underlying_type(artifact, current)
+		if base_error != .None {return false, base_error}
+		info = data.types[int(base) - 1]
+		if info.kind != .Array && info.kind != .Matrix {break}
+		if info.elem_a == 0 || u64(info.elem_a) >= u64(base) {return false, .Uncovered_Construct}
+		current = info.elem_a
+	}
 	#partial switch info.kind {
 	case .Basic:
 		if !simple {return info.basic.typed != .Any, .None}
@@ -36,7 +48,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		if !valid {return false, .Uncovered_Construct}
 		if len(elements) != 1 {return false, .None}
 		return retained_type_comparable_proven(artifact, elements[0].type, true, depth + 1)
-	case .Enum, .Array, .Enumerated_Array, .Matrix:
+	case .Enum, .Enumerated_Array:
 		return retained_type_comparable_proven(artifact, info.elem_a, simple, depth + 1)
 	case .Bit_Field:
 		if simple {return true, .None}
