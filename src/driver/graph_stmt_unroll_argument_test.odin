@@ -74,7 +74,8 @@ retained_unroll_argument_findings_remain_uncovered :: proc(t: ^testing.T) {
 		input.node = syntax.Node_ID(i + 1)
 		sink.message_count, sink.text_count = 0, 0
 		report: semantic.Uncovered_Report
-		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		want := semantic.Error.Uncovered_Construct if found < 6 else semantic.Error.None
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), want)
 		if testing.expect_value(t, sink.message_count, len(expected[found])) {
 			for want, j in expected[found] {
 				testing.expect_value(t, messages[j].severity, diagnostic.Severity.Error)
@@ -89,7 +90,7 @@ retained_unroll_argument_findings_remain_uncovered :: proc(t: ^testing.T) {
 			}
 		}
 		input.diagnostics = nil
-		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), want)
 		input.diagnostics = &sink
 		found += 1
 	}

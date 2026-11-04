@@ -43,7 +43,7 @@ retained_unroll_range_depth :: proc(input: Retained_Check_Input, report: ^Uncove
 		if ancestor.kind == .Unroll_For_Statement {return retained_uncovered_node(input, report)}
 		parent = ancestor.parent
 	}
-	if depth < 1024 {return retained_uncovered_node(input, report)}
+	if depth < 1024 {return .None}
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	hash, hash_error := syntax.first_child(input.tree, input.node)
 	if hash_error != .None || hash == 0 {return .Invalid_Value}
@@ -66,12 +66,75 @@ retained_unroll_range_depth :: proc(input: Retained_Check_Input, report: ^Uncove
 }
 
 @(private="package")
+retained_unroll_range_body :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, bindings, expression: syntax.Node_ID, checked: Retained_Checked_Range) -> Error {
+	known, known_error := retained_block_local_options_known(input)
+	if known_error != .None {return known_error}
+	if !known {return retained_uncovered_node(input, report)}
+	body, body_error := syntax.next_sibling(input.tree, expression)
+	if body_error != .None || body == 0 {return .Invalid_Value}
+	after, after_error := syntax.next_sibling(input.tree, body)
+	if after_error != .None || after != 0 {return .Invalid_Value}
+	body_node, body_node_error := syntax.node(input.tree, body)
+	if body_node_error != .None {return .Invalid_Value}
+	if body_node.kind != .Block_Statement && body_node.kind != .Do_Body {return retained_uncovered_node(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return .Invalid_Value}
+	names: [2]string
+	spans: [2]source.Span
+	count := 0
+	if bindings != 0 {
+		name, name_error := syntax.first_child(input.tree, bindings)
+		if name_error != .None {return .Invalid_Value}
+		for name != 0 {
+			if count == len(names) {return retained_uncovered_node(input, report)}
+			node, node_error := syntax.node(input.tree, name)
+			if node_error != .None || node.kind != .Name ||
+			   u64(node.tokens.end) != u64(node.tokens.start) + 1 {return .Invalid_Value}
+			token, token_error := syntax.token(input.tree, node.tokens.start)
+			if token_error != .None || token.kind != .Identifier || token.span != node.span ||
+			   node.span.file != view.file || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
+				return .Invalid_Value
+			}
+			names[count] = view.text[int(node.span.start):int(node.span.end)]
+			spans[count] = node.span
+			if names[count] == "" {return .Invalid_Value}
+			if count > 0 && names[count] != "_" && names[count] == names[0] {
+				return retained_uncovered_node(input, report)
+			}
+			count += 1
+			name, name_error = syntax.next_sibling(input.tree, name)
+			if name_error != .None {return .Invalid_Value}
+		}
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
+	index, index_error := retained_typed_basic(data.artifact, .Int)
+	if index_error != .None {return index_error}
+	types := [2]Type_ID{checked.lower.type, index}
+	for i in 0..<count {
+		if names[i] == "_" {continue}
+		symbol, symbol_error := artifact_symbol(data.artifact, names[i], scope, .Variable, types[i], false, spans[i])
+		if symbol_error != .None {return symbol_error}
+		if register_error := retained_register_lexical_operand(input.checker, symbol, .Value); register_error != .None {
+			return register_error
+		}
+	}
+	nested := input
+	nested.scope, nested.node, nested.expected_type, nested.unverified_local_usage = scope, body, 0, true
+	return retained_check_control_body(nested, report)
+}
+
+@(private="package")
 retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
+	bindings: syntax.Node_ID
 	for child != 0 {
 		node, node_error := syntax.node(input.tree, child)
 		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Name_List {bindings = child}
 		if node.kind == .Operator && u64(node.tokens.end) == u64(node.tokens.start) + 1 {
 			token, token_error := syntax.token(input.tree, node.tokens.start)
 			if token_error != .None {return .Invalid_Value}
@@ -85,7 +148,10 @@ retained_unroll_iteration :: proc(input: Retained_Check_Input, report: ^Uncovere
 				nested.node, nested.expected_type = unwrapped, 0
 				checked, range_error := retained_check_range(nested, report, true, true)
 				if range_error != .None {return range_error}
-				return retained_unroll_range_depth(input, report, checked)
+				if depth_error := retained_unroll_range_depth(input, report, checked); depth_error != .None {
+					return depth_error
+				}
+				return retained_unroll_range_body(input, report, bindings, expression, checked)
 			}
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)

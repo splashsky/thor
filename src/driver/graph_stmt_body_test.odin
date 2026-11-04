@@ -10,6 +10,11 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, count: int, error: semantic.Error}{
 		{"package p\nmain :: proc() {}\n", "", 0, .None},
 		{"package p\nmain :: proc() {_ = 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in 0..<3 {_ = i}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll(2) for v, i in ((-2)..=(2)) {_, _ = (v), (i)}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for in 0..<4 {}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for _ in (2..<3) do _ = 1}\n", "", 0, .None},
+		{"package p\nmain :: proc() {#unroll for i in 0..<3 {return}; _ = 1}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) {_ = 1} else {_ = 2}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},

@@ -118,7 +118,7 @@ retained_body_lexical_items_proven :: proc(input: Retained_Check_Input, scope: S
 		#partial switch node.kind {
 		case .Empty_Statement, .Block_Statement, .Expression_Statement, .Assignment_Statement,
 		     .Return_Statement, .Branch_Statement, .Defer_Statement, .If_Statement,
-		     .For_Statement, .Range_For_Statement, .Switch_Statement, .Type_Switch_Statement:
+		     .For_Statement, .Range_For_Statement, .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement:
 		case .Local_Declaration:
 			names, _, constant, known, local_error := retained_body_local_binding(tree, statement)
 			if local_error != .None {return false, local_error}

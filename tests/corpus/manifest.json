@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3directive_unroll_range_body",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_range_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
+      "id": "m3directive_unroll_range_body_wrapped",
+      "category": "unroll_loops",
+      "path": "cases/m3directive_unroll_range_body_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-no-entry-point"]
+    },
+    {
       "id": "m3directive_unroll_range_depth",
       "category": "unroll_error",
       "path": "cases/m3directive_unroll_range_depth",

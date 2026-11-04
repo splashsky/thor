@@ -1768,10 +1768,11 @@ above-1024 amount findings with their original spans. With no amount or a
 valid amount, it checks represented range endpoints and records interval-order
 or runtime-endpoint diagnostics. A non-nested integer range whose proven
 iteration count reaches 1024 records the reference depth diagnostic; nested
-depths and unrepresentable counts fail closed. Unsupported expression rendering and
-unrepresentable target-int conversions fail closed. Iteration,
-body, later findings and success are not established by this check: it returns
-`Uncovered_Construct` after any recorded findings. Sink and allocation
+depths and unrepresentable counts fail closed. A valid non-nested integer
+range below that threshold introduces immutable value and index bindings in
+the loop scope and checks its body once; normal declaration, control-flow and
+diagnostic obligations still apply. Unsupported expression rendering and
+unrepresentable target-int conversions fail closed. Sink and allocation
 failures propagate; source and scratch are borrowed for the call.
 `checking_policy` supplies the currently scoped bounds and type-assertion
 policy to retained checking. Its zero value enables both checks. A checking

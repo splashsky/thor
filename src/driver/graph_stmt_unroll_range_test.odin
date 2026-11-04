@@ -58,7 +58,8 @@ retained_unroll_checks_range_before_body :: proc(t: ^testing.T) {
 		input.node = syntax.Node_ID(i + 1)
 		sink = {messages = messages[:], notes = notes[:], text = storage[:]}
 		report: semantic.Uncovered_Report
-		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		want := semantic.Error.None if found == 2 || found == 5 else semantic.Error.Uncovered_Construct
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), want)
 		count := 0 if found == 2 || found == 5 || found >= 8 else 1
 		if testing.expect_value(t, sink.message_count, count) && count == 1 {
 			message := "Invalid interval range"
