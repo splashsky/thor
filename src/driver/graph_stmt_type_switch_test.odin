@@ -20,7 +20,9 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case int:; case int:}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool, string}\nmain :: proc() {switch v in x {case int:}}\n", .None, "Unhandled switch cases:", {"\tbool", "\tstring", ""}},
+		{"package p\nU :: union {^int, ^bool}\nmain :: proc() {switch v in x {case ^int: _ = v}}\n", .None, "Unhandled switch case: ^bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (string): _ = v}}\n", .None, "Unknown variant type, got 'string'", {}},
+		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case ^int: _ = v}}\n", .None, "Unknown variant type, got '^int'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {switch v in x {case string: _ = v; case int: _ = v}}\n", .None, "Unhandled switch case: bool", {"\tSuggestion: Was '#partial switch' wanted?", "", ""}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case int:; case int:}}\n", .None, "Duplicate type case 'int'", {}},
 		{"package p\nU :: union {int, bool}\nmain :: proc() {#partial switch v in x {case (int):; case ((int)):}}\n", .None, "Duplicate type case '((int))'", {}},
@@ -193,7 +195,9 @@ retained_type_switch_checks_variant_binding :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].primary.end, node.span.start)
 					break
 				}
-			} else if example.message != "Unknown variant type, got 'string'" && testing.expect_value(t, len(messages[0].labels), 1) {
+			} else if example.message != "Unknown variant type, got 'string'" &&
+			          example.message != "Unknown variant type, got '^int'" &&
+			          testing.expect_value(t, len(messages[0].labels), 1) {
 				testing.expect_value(t, messages[0].labels[0].message, "previous type case")
 				for node, i in nodes {
 					if node.kind != .Case_Clause {continue}

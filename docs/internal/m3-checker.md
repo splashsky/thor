@@ -1754,6 +1754,7 @@ The single missing-enum finding has its reference location-only text rendering.
 Missing union type-switch variants are diagnosed before repeated cases.
 Unmatched basic type cases are diagnosed in case order after exhaustiveness;
 their bindings retain the original union type.
+Missing or unmatched pointer-to-basic variants use their reference spelling.
 Type switches on `any` check case identities and bind each clause without
 requiring exhaustiveness; `#partial` reports the reference error and continues.
 Nil cases retain the original binding type and do not cover union variants;

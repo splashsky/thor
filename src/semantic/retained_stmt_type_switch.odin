@@ -268,16 +268,18 @@ retained_stmt_type_switch :: proc(input: Retained_Check_Input, report: ^Uncovere
 @(private="package")
 retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, value: syntax.Node_ID, type: Type_ID) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-	checker := (^Retained_Checker_Data)(input.checker)
-	basic, basic_error := retained_basic_info(checker.artifact, type)
-	if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
-	if basic_error != .None {return basic_error}
-	spelling := retained_basic_spelling(basic)
-	if basic.untyped != .Invalid || spelling == "" {return retained_uncovered_node(input, report)}
+	spelling, spelling_error := retained_type_switch_basic_pointer_text(input, type)
+	if spelling_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+	if spelling_error != .None {return spelling_error}
+	defer delete(spelling, input.scratch)
 	node, node_error := syntax.node(input.tree, value)
 	if node_error != .None {return .Invalid_Value}
-	message: [128]u8
-	at := copy(message[:], "Unknown variant type, got '")
+	prefix := "Unknown variant type, got '"
+	if len(spelling) > max(int) - len(prefix) - 1 {return .Too_Large}
+	message := make([]u8, len(prefix) + len(spelling) + 1, input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
 	at += copy(message[at:], spelling)
 	at += copy(message[at:], "'")
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
@@ -285,25 +287,61 @@ retained_type_switch_unknown :: proc(input: Retained_Check_Input, report: ^Uncov
 	})
 }
 
+@(private="package", require_results)
+retained_type_switch_basic_pointer_text :: proc(input: Retained_Check_Input, type: Type_ID) -> (string, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(checker.artifact)
+	if artifact_error != .None {return "", artifact_error}
+	current := type
+	depth := 0
+	for depth <= len(artifact.types) {
+		canonical, canonical_error := type_identity(checker.artifact, current)
+		if canonical_error != .None {return "", canonical_error}
+		info, info_error := type_info(checker.artifact, canonical)
+		if info_error != .None {return "", info_error}
+		if info.kind == .Pointer {
+			current = info.elem_a
+			depth += 1
+			continue
+		}
+		basic, basic_error := retained_basic_info(checker.artifact, canonical)
+		if basic_error == .Invalid_Kind {return "", .Uncovered_Construct}
+		if basic_error != .None {return "", basic_error}
+		spelling := retained_basic_spelling(basic)
+		if basic.untyped != .Invalid || spelling == "" {return "", .Uncovered_Construct}
+		if depth > max(int) - len(spelling) {return "", .Too_Large}
+		buffer := make([]u8, depth + len(spelling), input.scratch)
+		if buffer == nil {return "", .Allocation_Failed}
+		for i in 0..<depth {buffer[i] = '^'}
+		copy(buffer[depth:], spelling)
+		return string(buffer), .None
+	}
+	return "", .Uncovered_Construct
+}
+
 @(private="package")
 retained_type_switch_missing :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, variants: []Retained_Type_Switch_Variant, missing: int) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-	checker := (^Retained_Checker_Data)(input.checker)
 	statement, statement_error := syntax.node(input.tree, input.node)
 	if statement_error != .None || missing <= 0 {return .Invalid_Value}
 	spellings := make([]string, missing, input.scratch)
 	if spellings == nil {return .Allocation_Failed}
-	defer delete(spellings, input.scratch)
+	defer {
+		for spelling in spellings {if spelling != "" {delete(spelling, input.scratch)}}
+		delete(spellings, input.scratch)
+	}
 	count, size := 0, len("Unhandled switch case: ")
 	for variant in variants {
 		if variant.seen {continue}
-		basic, basic_error := retained_basic_info(checker.artifact, variant.type)
-		if basic_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
-		if basic_error != .None {return basic_error}
-		spelling := retained_basic_spelling(basic)
-		if basic.untyped != .Invalid || spelling == "" {return retained_uncovered_node(input, report)}
-		if count >= missing || len(spelling) > max(int) - size - 1 {return .Too_Large}
+		spelling, spelling_error := retained_type_switch_basic_pointer_text(input, variant.type)
+		if spelling_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
+		if spelling_error != .None {return spelling_error}
+		if count >= missing {
+			delete(spelling, input.scratch)
+			return .Invalid_Value
+		}
 		spellings[count] = spelling
+		if len(spelling) > max(int) - size - 1 {return .Too_Large}
 		count += 1
 		size += len(spelling) + 1
 	}
