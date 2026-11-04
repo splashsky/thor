@@ -21,6 +21,15 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if expression_node_error != .None || expression_node.span.end < expression_node.span.start ||
 	   expression_node.span.end - expression_node.span.start > u64(max(int) - 128) {return .Invalid_Value}
 
+	if expression_node.kind == .Or_Return_Expression || expression_node.kind == .Or_Branch_Expression {
+		nested := input
+		nested.node, nested.expected_type = expression, 0
+		value, error := retained_stmt_optional_exit(nested, report)
+		if error != .None {return error}
+		if value.mode != .No_Value {return retained_uncovered_node(nested, report)}
+		return .None
+	}
+
 	buffer := make([]u8, max(1, int(expression_node.span.end - expression_node.span.start)), input.scratch)
 	if buffer == nil {return .Allocation_Failed}
 	defer delete(buffer, input.scratch)

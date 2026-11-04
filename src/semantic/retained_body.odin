@@ -208,8 +208,16 @@ retained_body_optional_statement :: proc(input: Retained_Check_Input, report: ^U
 	if !covered {return true, retained_uncovered_node(input, report)}
 	nested := input
 	nested.node = expression
+	if input.diagnostics == nil {return true, retained_uncovered_node(nested, report)}
+	before := input.diagnostics.message_count
 	_, error := retained_stmt_optional_exit(nested, report)
-	return true, error
+	if error != .None {return true, error}
+	after := input.diagnostics.message_count
+	if before < 0 || after < before || after > len(input.diagnostics.messages) {return true, .Invalid_Value}
+	for message in input.diagnostics.messages[before:after] {
+		if message.severity == .Error {return true, .None}
+	}
+	return true, retained_uncovered_node(nested, report)
 }
 
 @(private="package", require_results)

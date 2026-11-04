@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_optional_branch_valid",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_optional_branch_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_optional_branch_no_loop",
       "category": "checker_statements",
       "path": "cases/m3stmt_optional_branch_no_loop",

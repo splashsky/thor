@@ -24,6 +24,7 @@ retained_procedure_body_checks_real_owner_and_fails_closed :: proc(t: ^testing.T
 		{"package p\nmain :: proc() {(1 == 1) or_break outer}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {defer (1 == 1) or_break}\n", "", .Uncovered_Construct},
 		{"package p\nmain :: proc() {switch {case: (1 == 1) or_break}}\n", "", .Uncovered_Construct},
+		{"package p\nmain :: proc() {switch {case: (1 == 1) or_continue}}\n", "'or_continue' only allowed in non-inline loops", .None},
 		{"package p\nmain :: proc() {(1 == 1) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
 		{"package p\nmain :: proc() {((1 + 2) == 3) or_return}\n", "'or_return' requires the current procedure to have at least one return value", .None},
 		{"package p\nmain :: proc() {(1 + 1) or_return}\n", "", .Uncovered_Construct},

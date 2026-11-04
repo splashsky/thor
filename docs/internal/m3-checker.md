@@ -865,8 +865,10 @@ lowering evidence.
 An `or_return` expression statement with a scope-independent literal/unary/
 binary operand can report the missing procedure result after checking that
 the optional split is a scalar boolean. Unlabeled `or_break` and `or_continue`
-with the same operand can report a missing target outside loops and switches.
-Other optional exit cases remain uncovered by this entry.
+with the same operand can report a missing matching loop or switch target.
+Other optional exit cases remain uncovered by this entry. General statement
+dispatch can check valid scalar-boolean branches in non-unrolled loop bodies
+and value-switch case bodies, without publishing control-flow evidence.
 Deferred blocks containing one return and otherwise only empty statements
 report the return-in-defer error without checking its operands; other deferred
 blocks remain uncovered.

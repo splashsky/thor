@@ -11,21 +11,6 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	   input.enclosing_procedure == 0 {
 		return retained_expr_uncovered(input, report)
 	}
-	found_procedure := false
-	for parent := node.parent; parent != 0; {
-		ancestor, ancestor_error := syntax.node(input.tree, parent)
-		if ancestor_error != .None {return {}, .Invalid_Value}
-		if ancestor.kind == .Defer_Statement {return retained_expr_uncovered(input, report)}
-		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
-		if node.kind == .Or_Branch_Expression &&
-		   (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement ||
-		    ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Switch_Statement ||
-		    ancestor.kind == .Type_Switch_Statement) {
-			return retained_expr_uncovered(input, report)
-		}
-		parent = ancestor.parent
-	}
-	if !found_procedure {return retained_expr_uncovered(input, report)}
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None || child == 0 {return {}, .Invalid_Value}
 	operator, operator_error := syntax.next_sibling(input.tree, child)
@@ -48,6 +33,34 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
+	found_procedure, target_found, case_body := false, false, false
+	path := input.node
+	for parent := node.parent; parent != 0; {
+		ancestor, ancestor_error := syntax.node(input.tree, parent)
+		path_node, path_error := syntax.node(input.tree, path)
+		if ancestor_error != .None || path_error != .None {return {}, .Invalid_Value}
+		if ancestor.kind == .Defer_Statement {return retained_expr_uncovered(input, report)}
+		if ancestor.kind == .Procedure_Expression {found_procedure = true; break}
+		if node.kind == .Or_Branch_Expression {
+			if ancestor.kind == .Case_Body {case_body = true}
+			if ancestor.kind == .Unroll_For_Statement || ancestor.kind == .Type_Switch_Statement {
+				return retained_expr_uncovered(input, report)
+			}
+			if (ancestor.kind == .For_Statement || ancestor.kind == .Range_For_Statement) &&
+			   path_node.kind == .Block_Statement {
+				target_found = true
+			}
+			if ancestor.kind == .Switch_Statement {
+				if path_node.kind == .Switch_Body && case_body && token.kind == .Kw_Or_Break {
+					target_found = true
+				}
+				case_body = false
+			}
+		}
+		path = parent
+		parent = ancestor.parent
+	}
+	if !found_procedure {return retained_expr_uncovered(input, report)}
 	nested := input
 	nested.node = child
 	value, value_error := check_retained_expression(nested, report)
@@ -60,6 +73,9 @@ retained_stmt_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncove
 	if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if class_error != .None {return {}, class_error}
 	if success != 0 || class != .Bool {return retained_expr_uncovered(input, report)}
+	if node.kind == .Or_Branch_Expression && target_found {
+		return {mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if node.kind == .Or_Branch_Expression {
 		message := "'or_break' only allowed in non-inline loops or 'switch' statements"

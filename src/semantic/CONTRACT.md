@@ -3497,8 +3497,9 @@ have been collected. As a diagnostic-only exception, an `or_return` expression
 statement with a scope-independent literal/unary/binary operand can report the
 missing procedure result when its checked operand splits to a scalar boolean.
 The same operand restriction permits unlabeled `or_break` and `or_continue`
-to report a missing target when no enclosing loop or switch exists. Deferred
-and labeled optional exits and exits inside loops or switches remain uncovered.
+to report a missing target when no matching enclosing loop or switch body
+exists. Successful control exits, deferred exits, labeled exits and type
+switches remain uncovered by this body entry.
 Name-dependent statements fail closed before lookup.
 A headerless switch with a sole default clause is checked when its case
 contains only empty statements or expression statements recording errors, or
@@ -3561,7 +3562,12 @@ report uncovered. Branch blocks allocate their own child scopes. The scope
 rules above continue to apply inside both branches.
 
 Expression statements check simple identifier, literal, parenthesized and unary
-spellings through the expression dispatcher. A value produces the reference's
+spellings through the expression dispatcher. Scalar-boolean optional branches
+also check their nearest lexical target: `or_break` accepts a non-unrolled loop
+body or value-switch case body, while `or_continue` accepts a non-unrolled loop
+body. Missing targets are diagnosed; labeled, deferred and type-switch cases
+remain uncovered. Checking does not retain control-flow or lowering evidence.
+A value produces the reference's
 unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate
 statement finding. Other spellings and operand modes report uncovered; a missing
