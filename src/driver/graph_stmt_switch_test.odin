@@ -35,6 +35,8 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {switch {case: x := 1; _ = x}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: break}}\n", false, .None, ""},
 		{"package p\nmain :: proc() {switch {case: return}}\n", false, .Uncovered_Construct, ""},
+		{"package p\nmain :: proc() {#partial switch 1 {case 1:}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
+		{"package p\nmain :: proc() {#partial #no_bounds_check switch (1) {case (1):}}\n", false, .None, "#partial switch statement can be only used with an enum type"},
 		{"package p\nmain :: proc() {#partial switch {case:}}\n", false, .Uncovered_Construct, ""},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
@@ -75,7 +77,16 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
-			for node in nodes {
+			for node, i in nodes {
+				if example.message == "#partial switch statement can be only used with an enum type" {
+					if node.kind != .Switch_Value {continue}
+					tag, tag_error := syntax.first_child(tree, syntax.Node_ID(i + 1))
+					if !testing.expect_value(t, tag_error, syntax.Error.None) {return}
+					tag_node, tag_node_error := syntax.node(tree, tag)
+					if !testing.expect_value(t, tag_node_error, syntax.Error.None) {return}
+					testing.expect_value(t, messages[0].primary, tag_node.span)
+					break
+				}
 				if node.kind == .Literal_Expression {testing.expect_value(t, messages[0].primary, node.span); break}
 			}
 			input.diagnostics = nil
@@ -85,7 +96,7 @@ retained_switch_checks_cases_in_lexical_scopes :: proc(t: ^testing.T) {
 			for node, i in nodes {
 				if node.kind == .Switch_Statement {
 					input.node = syntax.Node_ID(i + 1)
-					testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.None)
+					testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
 					break
 				}
 			}

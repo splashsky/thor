@@ -1960,8 +1960,10 @@ Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
 The retained `#reverse` statement delegates represented fixed-array iteration
-to the range checker, preserving nested checking policies. Other iteration
-domains and `#partial` switches remain uncovered. Enclosing lexical and
+to the range checker, preserving nested checking policies. A `#partial`
+switch with a checked explicit non-enum scalar tag records the reference error
+at that tag before its cases are checked. Other iteration domains, enum and
+type switches, and untagged `#partial` switches remain uncovered. Enclosing lexical and
 termination analysis must also prove the directive wrapper before accepting a
 whole procedure. The package-private `retained_control_directive_parts`
 borrows a tree and snapshot for the call and returns the directive spelling

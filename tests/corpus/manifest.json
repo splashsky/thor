@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "m3directive_partial_switch_type",
+      "category": "control_directives",
+      "path": "cases/m3directive_partial_switch_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#partial switch statement can be only used with an enum type",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 44, "line": 3, "column": 21}
+    },
+    {
+      "id": "m3directive_partial_switch_type_wrapped",
+      "category": "control_directives",
+      "path": "cases/m3directive_partial_switch_type_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-entry-point", "-json-errors"],
+      "diagnostic_contains": "#partial switch statement can be only used with an enum type",
+      "diagnostic_severity": "error",
+      "diagnostic_position": {"offset": 61, "line": 3, "column": 38}
+    },
+    {
       "id": "m3directive_panic_procedure",
       "category": "control_directives",
       "path": "cases/m3directive_panic_procedure",

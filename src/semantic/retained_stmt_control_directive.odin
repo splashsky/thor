@@ -31,13 +31,16 @@ retained_control_directive_parts :: proc(tree: syntax.Tree, snapshot: source.Sna
 retained_stmt_control_directive :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	name, body, error := retained_control_directive_parts(input.tree, input.snapshot, input.node)
 	if error != .None {return error}
-	if name != "reverse" {return retained_uncovered_node(input, report)}
+	if name != "reverse" && name != "partial" {return retained_uncovered_node(input, report)}
 	target := body
 	for {
 		node, node_error := syntax.node(input.tree, target)
 		if node_error != .None {return .Invalid_Value}
 		if node.kind != .Checking_Statement {
-			if node.kind != .Range_For_Statement {return retained_uncovered_node(input, report)}
+			if name == "reverse" && node.kind != .Range_For_Statement ||
+			   name == "partial" && node.kind != .Switch_Statement {
+				return retained_uncovered_node(input, report)
+			}
 			break
 		}
 		_, target, error = retained_checking_statement_parts(input.tree, input.snapshot, target)
@@ -47,4 +50,30 @@ retained_stmt_control_directive :: proc(input: Retained_Check_Input, report: ^Un
 	nested := input
 	nested.node = body
 	return check_retained_statement(nested, report)
+}
+
+@(private="package", require_results)
+retained_switch_partial_directive :: proc(input: Retained_Check_Input) -> (bool, Error) {
+	node, error := syntax.node(input.tree, input.node)
+	if error != .None {return false, .Invalid_Value}
+	current := input.node
+	for parent := node.parent; parent != 0; {
+		wrapper, wrapper_error := syntax.node(input.tree, parent)
+		if wrapper_error != .None {return false, .Invalid_Value}
+		if wrapper.kind == .Checking_Statement {
+			_, body, parts_error := retained_checking_statement_parts(input.tree, input.snapshot, parent)
+			if parts_error == .Uncovered_Construct {return false, parts_error}
+			if parts_error != .None {return false, parts_error}
+			if body != current {return false, .Invalid_Value}
+		} else if wrapper.kind == .Control_Directive_Statement {
+			name, body, parts_error := retained_control_directive_parts(input.tree, input.snapshot, parent)
+			if parts_error != .None {return false, parts_error}
+			if body != current {return false, .Invalid_Value}
+			return name == "partial", .None
+		} else {
+			return false, .None
+		}
+		current, parent = parent, wrapper.parent
+	}
+	return false, .None
 }
