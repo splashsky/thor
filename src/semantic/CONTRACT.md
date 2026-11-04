@@ -519,6 +519,15 @@ input's `declaration_files` slice maps file IDs to live trees, snapshots, file
 scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
 scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
+An untyped, unattributed direct package/file enum declaration resolves to a
+nominal type operand and promotes its existing constant symbol to a type-name.
+Its reserved identity is private until all fields succeed, and is reused for
+retries after uncovered or resource failures. Named member operands retain
+that nominal identity, including through forward expression references.
+Incomplete fields, local or attributed enums, parenthesized type expressions,
+other declaration type forms, and forward references in type syntax remain
+uncovered. Enum resolution does not establish that the complete graph or
+procedure bodies were checked or that the artifact can be published.
 The resolver checks in the declaring file or lexical scope and with that file's
 readers, not the use site's. It restores the lexical declaration's procedure
 signature and clears it for file/package declarations. It resets the separately

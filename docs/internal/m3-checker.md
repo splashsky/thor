@@ -120,7 +120,8 @@ and sparse flag; ordinary forms require a contiguous enumeration. The
 type-expression resolver builds anonymous enums and their bit sets. A named
 declaration can pass its reserved wrapper and exact enum node; the resolver
 binds and retargets members only after all fields succeed, so a failed attempt
-leaves the wrapper reusable. Declaration-side wiring remains separate work.
+leaves the wrapper reusable. Declaration-side support and its restrictions
+are described in the declaration checkpoint below.
 Anonymous unions compare their ordered variant types and nil policy; distinct
 procedure variants with the same underlying signature are duplicates. Named
 wrappers remain nominal. Layout uses the target's variant alignment and tag
@@ -400,6 +401,12 @@ name there does not establish a valid entry signature.
 retaining syntax storage. `retained_resolve_declaration` uses the caller's
 borrowed `Retained_Declaration_File` records to restore declaring-file context,
 then dispatches the initializer and caches successful constant operands.
+Direct unattributed package/file enum declarations reserve a nominal identity,
+complete it through the atomic enum seam, and publish it as a type-name only
+after all fields succeed. Forward expression references can resolve those
+declarations, while type-syntax forward references, attributes, local enums,
+and other type declaration forms remain uncovered. Nested declaration replay
+clears the outer enum construction context.
 Supported typed basic constants use the assignment checker's exact conversion.
 Basic integer overflow of an untyped integer or rune records an error for
 initializers covered by the retained expression-spelling routine. The failed

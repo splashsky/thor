@@ -297,7 +297,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 			}
 			kind, kind_error := semantic.symbol_kind(artifact, declaration.symbol)
 			if kind_error != .None {return result, kind_error}
-			if kind != .Constant && kind != .Procedure {
+			if kind != .Constant && kind != .Procedure && kind != .Type_Name {
 				result.first, result.first_kind = node.span, node.kind
 				return result, .Uncovered_Construct
 			}
@@ -331,7 +331,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
-	   path != "/retained-order" {
+	   path != "/retained-order" && path != "/retained-enum" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -365,6 +365,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwhen true { Selected :: Missing }\nLater :: 1 / 0\n"
 	case "/retained-order/b.odin":
 		text = "package p\n"
+	case "/retained-enum/a.odin":
+		text = "package p\nfirst :: E.One\nE :: enum u8 {Zero, One = 7}\n"
+	case "/retained-enum/b.odin":
+		text = "package p\n"
 	case:
 		return graph_test_read(path, output)
 	}
@@ -376,7 +380,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 @(test)
 graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
-	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/multi", "/explicit"}) {
+	for path in ([?]string{"/retained", "/retained-unknown", "/retained-intrinsic", "/retained-order", "/retained-enum", "/multi", "/explicit"}) {
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
@@ -419,6 +423,11 @@ graph_retained_checks_selected_declarations_and_fails_closed :: proc(t: ^testing
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.first.start, u64(22))
 			testing.expect_value(t, sink.message_count, 0)
+		case "/retained-enum":
+			testing.expect_value(t, result.stage, Retained_Graph_Stage.Completeness)
+			testing.expect_value(t, result.resolved, 2)
+			testing.expect_value(t, sink.message_count, 0)
+			testing.expect_value(t, report.node_total, u64(0))
 		case "/explicit":
 			testing.expect_value(t, result.stage, Retained_Graph_Stage.Resolution)
 			testing.expect_value(t, result.imports, 1)

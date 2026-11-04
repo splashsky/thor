@@ -30,6 +30,7 @@ Retained_Declaration :: struct {
 	operand: Retained_Operand,
 	parent: int,
 	value_node: syntax.Node_ID,
+	named_enum_owner: Type_ID,
 	typed: bool,
 	attribute_errors: bool,
 }
@@ -63,7 +64,8 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 		return .Invalid_Symbol
 	}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
-	if symbol.kind != .Constant && (symbol.kind != .Procedure || lexical) {return .Invalid_Kind}
+	if symbol.kind != .Constant && symbol.kind != .Type_Name &&
+	   (symbol.kind != .Procedure || lexical) {return .Invalid_Kind}
 	declaring_scope := file_scope
 	if lexical {
 		if enclosing_procedure != 0 {
@@ -99,6 +101,7 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 		}
 		return .Invalid_Value
 	}
+	if symbol.kind == .Type_Name {return .Invalid_Kind}
 	if len(data.declarations) == max(int) {return .Too_Large}
 	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}
 	append(&data.declarations, Retained_Declaration{
@@ -123,6 +126,8 @@ retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_
 	declaration_input.foreign_syntax = false
 	declaration_input.foreign_proc_declaration = 0
 	declaration_input.foreign_default_convention = ""
+	declaration_input.named_enum_owner = 0
+	declaration_input.named_enum_root = 0
 	declaration_input.retention_owner = entry.collected.symbol
 	declaration_input.node = entry.collected.declaration
 	declaration_input.expected_type = 0
@@ -250,6 +255,12 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 		if data.declarations[index].state == .Resolving {
 			data.declarations[index].state = .Unresolved
 		}
+	}
+	value, value_node_error := syntax.node(declaration_input.tree, value_node)
+	if value_node_error != .None {return {}, .Invalid_Value}
+	if type_node == 0 && value.kind == .Enum_Type &&
+	   artifact.symbols[int(symbol) - 1].kind == .Constant {
+		return retained_resolve_named_enum_declaration(declaration_input, index, value_node, report)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {
