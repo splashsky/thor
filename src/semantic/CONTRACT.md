@@ -854,15 +854,17 @@ artifact-owned `Type_ID`s for the exact operand returned by checking
 that child in the same checker and tree. The caller must not fabricate or alter
 the operand and must keep the checker, artifact and tree live for the call;
 the procedure verifies the node reference and span but does not authenticate
-the checking transaction. A two-element value or optional-ok tuple returns its
-element types. A checked map-index or type-assertion operand returns its value
+the checking transaction. A value or optional-ok tuple with at least two elements
+returns its final element as the failure and its leading element as the success.
+For more than two elements the success is a newly allocated tuple retaining the
+leading types and names. A checked map-index or type-assertion operand returns its value
 type and a typed `bool`; the latter reuses the first existing retained basic
 `bool` type or allocates one in the writable artifact. A scalar value,
 variable or constant returns zero for success and its own type for failure.
-Other modes, scalar optional calls, optional pointers and tuples of other arities return
+Other modes, scalar optional calls, optional pointers and shorter tuples return
 `Uncovered_Construct`. Invalid handles or mismatched provenance return an
-error. If the artifact is published and lacks a retained basic `bool`, this returns
-`Published`; allocation failures propagate without publishing a split. The result
+error. If the artifact is published, a longer tuple or a missing retained basic
+`bool` returns `Published`; allocation failures propagate without publishing a split. The result
 borrows no tree or checker storage: its types belong to the artifact and remain
 valid for that artifact's lifetime. It does not guarantee that the artifact
 passes publication validation. This is type-splitting only; it does not

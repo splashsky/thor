@@ -36,12 +36,29 @@ retained_optional_split :: proc(checker: Retained_Checker, tree: syntax.Tree, ch
 		if child.mode != .Value && child.mode != .Optional_Ok {return 0, 0, .Uncovered_Construct}
 		count, count_error := tuple_count(data.artifact, identity)
 		if count_error != .None {return 0, 0, count_error}
-		if count != 2 {return 0, 0, .Uncovered_Construct}
-		first, first_error := tuple_element(data.artifact, identity, 0)
-		if first_error != .None {return 0, 0, first_error}
-		last, last_error := tuple_element(data.artifact, identity, 1)
+		if count < 2 {return 0, 0, .Uncovered_Construct}
+		last, last_error := tuple_element(data.artifact, identity, count - 1)
 		if last_error != .None {return 0, 0, last_error}
-		return first, last, .None
+		if count == 2 {
+			first, first_error := tuple_element(data.artifact, identity, 0)
+			if first_error != .None {return 0, 0, first_error}
+			return first, last, .None
+		}
+		records, ok := retained_tuple_range(artifact, identity)
+		if !ok {return 0, 0, .Dangling_Reference}
+		elements, allocation_error := make([]Tuple_Element, count - 1, data.allocator)
+		if allocation_error != nil {return 0, 0, .Allocation_Failed}
+		defer delete(elements, data.allocator)
+		for record, index in records[:count - 1] {
+			if u64(record.name_off) + u64(record.name_len) > u64(len(artifact.pool)) {
+				return 0, 0, .Dangling_Reference
+			}
+			name := artifact.pool[int(record.name_off):int(record.name_off + record.name_len)]
+			elements[index] = {record.type, string(name)}
+		}
+		leading, leading_error := artifact_tuple(data.artifact, elements)
+		if leading_error != .None {return 0, 0, leading_error}
+		return leading, last, .None
 	}
 	optional := child.mode == .Map_Index && node.kind == .Index_Expression ||
 	            child.mode == .Optional_Ok && node.kind == .Type_Assertion_Expression

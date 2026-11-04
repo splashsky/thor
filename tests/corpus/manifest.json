@@ -63612,6 +63612,15 @@
       "diagnostic_contains": "Illegal declaration cycle"
     },
     {
+      "id": "m3expr_optional_multi",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_optional_multi",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3expr_conditional_enum_calls",
       "category": "checker_expressions",
       "path": "cases/m3expr_conditional_enum_calls",
