@@ -2477,6 +2477,13 @@ parameter, the reference rejects a nonconstant argument at the identifier;
 other operand forms still require independent checking.
 An invalid non-variadic `#c_vararg` prefix cannot publish a generic group
 member; declaration checking remains responsible for the reference finding.
+The full reference run passed 5946/5946 cases
+(`artifacts\corpus\20261104T153029Z-4eb069fa`); the subsequently added invalid
+prefix case passed separately (`artifacts\corpus\20261104T153431Z-34ef8d41`).
+The distinct production candidate passed 0/6 focused comparisons
+(`artifacts\corpus\20261104T152927Z-82a98fa0`), and the later mixed-name and
+invalid-prefix comparisons also failed. These results do not establish whole
+program compatibility for the retained checker.
 
 Specialization belongs to the defining declaration. A record instance must
 reuse its nominal identity for equal ordered type and constant arguments;
