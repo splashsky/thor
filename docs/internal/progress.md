@@ -532,3 +532,30 @@ warning-only cases require a complete check, not unconditional warning output.
 The exact-number limits require the reference's normalized coefficient and
 overflow rules as well as exponent bounds; they are not addressed by a simple
 exponent cutoff.
+
+## M3 retained checker integrations
+
+The retained checker in `src/semantic` is developed by component branches and
+integrated onto `main` in batches. Production `thor check` still uses the
+previous checker; retained-only corpus cases therefore fail in production
+comparisons until the single switch, which happens once retained coverage
+includes every corpus case plus `base:runtime`, `core:fmt` and `examples/demo`,
+with library bodies checked strictly. Each integration is accepted only with
+zero regressions after isolated reruns of reference process crashes
+(exit codes 0x80000003, 0xC000012D, 0xC0000142 and 0xC0000409 under host
+memory pressure; each rerun case passed in isolation).
+
+| Main | Compare | Report |
+| --- | --- | --- |
+| `6daf0186` | 3452/5021 | `20261104T023138Z-ecca8885` |
+| `5049a88e` | 3456/5046 | `20261104T031656Z-7b39712a` |
+| `1bbc0a86` | 3458/5067 | `20261104T050202Z-3d5aadfd` |
+| `43570aec` | 3460/5102 | `20261104T054639Z-05dcd087` |
+| `bfb94a7f` | 3461/5133 | `20261104T065617Z-80ac2278` |
+| `a19a6c86` | 3470/5202 | `20261104T075115Z-00fe046d` |
+
+Existing fixtures are not extended with new forms; additional forms get new
+cases (for example `m3expr_*_wrapped`) so that earlier evidence stays
+comparable. The retained development coverage harness reports 603 cases
+covered with matching output, 5 covered with mismatches under correction, and
+the rest uncovered; most first stops are foreign-block declaration proofs.
