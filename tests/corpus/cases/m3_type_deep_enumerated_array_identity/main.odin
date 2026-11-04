@@ -1,0 +1,9 @@
+package main
+Index :: enum { Only }
+A :: [Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index]int
+B :: [Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index]int
+C :: [Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index][Index]bool
+#assert(A == B)
+#assert(A != C)
+convert :: proc(value: A) -> B {return value}
+main :: proc() {}

@@ -8,21 +8,26 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 	canonical, valid := canonical_id(data, id)
 	if !valid {return false}
 	info := data.types[int(canonical) - 1]
-	if single_element_type(info.kind) {
+	if single_element_type(info.kind) || info.kind == .Enumerated_Array {
 		// These constructors only refer to older types, so a contiguous
 		// chain cannot cycle without passing through a named type.
+		path[depth] = canonical
 		current := canonical
-		element := info.elem_a
 		for {
+			if info.kind == .Enumerated_Array {
+				if info.elem_b == 0 || u64(info.elem_b) >= u64(current) ||
+				   !retained_type_proven(data, info.elem_b, path, depth + 1) {return false}
+			}
+			element := info.elem_a
 			if element == 0 || u64(element) >= u64(current) {return false}
 			nested, valid_nested := canonical_id(data, element)
 			if !valid_nested {return false}
 			nested_info := data.types[int(nested) - 1]
-			if !single_element_type(nested_info.kind) {
+			if !single_element_type(nested_info.kind) && nested_info.kind != .Enumerated_Array {
 				return retained_type_proven(data, nested, path, depth)
 			}
 			current = nested
-			element = nested_info.elem_a
+			info = nested_info
 		}
 	}
 	for previous in path[:depth] {
@@ -37,7 +42,7 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		return true
 	case .Distinct:
 		return info.elem_a != 0 && retained_type_proven(data, info.elem_a, path, next)
-	case .Map, .Enumerated_Array:
+	case .Map:
 		return retained_type_proven(data, info.elem_a, path, next) &&
 		       retained_type_proven(data, info.elem_b, path, next)
 	case .Enum:

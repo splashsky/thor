@@ -1808,8 +1808,9 @@ reference permits an underlying procedure or cross-pointer conversion.
 Incomplete, polymorphic, recursive anonymous, legacy aggregate, subtype-dependent,
 and other unmodeled cases return `Uncovered_Construct`, not a guessed boolean.
 Contiguous single- and multi-pointer, SOA-pointer, slice, dynamic-array, fixed
-array, fixed-capacity array, SIMD and matrix chains do not consume the recursive
-proof budget; their ultimate element is still checked, including incomplete names.
+array, enumerated array, fixed-capacity array, SIMD and matrix chains do not
+consume the recursive proof budget; their ultimate element and each enumerated
+array's index type are still checked, including incomplete names.
 Legal recursion through named types can be proven, while anonymous cycles fail
 closed. Callers must already have validated named declaration resolution and
 inline-cycle legality; this predicate cannot establish either from the type
@@ -1950,8 +1951,9 @@ Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
 and distinct bindings never do. Contiguous pointer, slice, dynamic-array,
-fixed-array, fixed-capacity array, SIMD and matrix chains are compared
-iteratively, including in procedure-shape matching.
+fixed-array, enumerated-array, fixed-capacity array, SIMD and matrix chains
+are compared iteratively, including in procedure-shape matching. Enumerated
+array index types and sparse flags remain part of identity.
 Ordinary operands must already exist;
 reserved named types can refer forward as described above. Machine-sized
 integers use the supplied target's `int_size`; pointer-sized integers use its

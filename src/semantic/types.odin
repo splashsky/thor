@@ -416,10 +416,17 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		if a_id == b_id {return true}
 		a_info = data.types[int(a_id) - 1]
 		b_info = data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind || !single_element_type(a_info.kind) {
+		if a_info.kind != b_info.kind ||
+		   (!single_element_type(a_info.kind) && a_info.kind != .Enumerated_Array) {
 			break
 		}
 		if !single_element_attributes_equal(a_info, b_info) {return false}
+		if a_info.kind == .Enumerated_Array {
+			if a_info.count != b_info.count || a_info.retained_enum_array_sparse != b_info.retained_enum_array_sparse ||
+			   a_info.elem_b == 0 || u64(a_info.elem_b) >= u64(a_id) ||
+			   b_info.elem_b == 0 || u64(b_info.elem_b) >= u64(b_id) ||
+			   !shape_equal(data, a_info.elem_b, b_info.elem_b) {return false}
+		}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
 		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
 		left, right = a_info.elem_a, b_info.elem_a
@@ -585,9 +592,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
 	case .Enumerated_Array:
-		return a.count == b.count && a.retained_enum_array_sparse == b.retained_enum_array_sparse &&
-		       operands_equal(data, a.elem_a, b.elem_a) &&
-		       operands_equal(data, a.elem_b, b.elem_b)
+		return operands_equal(data, a_id, b_id)
 	case .Matrix:
 		return a.rows == b.rows && a.cols == b.cols &&
 		       a.matrix_row_major == b.matrix_row_major && operands_equal(data, a.elem_a, b.elem_a)
@@ -634,10 +639,17 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 		if a_id == b_id {return true}
 		a_info := data.types[int(a_id) - 1]
 		b_info := data.types[int(b_id) - 1]
-		if a_info.kind != b_info.kind || !single_element_type(a_info.kind) {
+		if a_info.kind != b_info.kind ||
+		   (!single_element_type(a_info.kind) && a_info.kind != .Enumerated_Array) {
 			return equal_infos(data, a_id, b_id, a_info, b_info)
 		}
 		if !single_element_attributes_equal(a_info, b_info) {return false}
+		if a_info.kind == .Enumerated_Array {
+			if a_info.count != b_info.count || a_info.retained_enum_array_sparse != b_info.retained_enum_array_sparse ||
+			   a_info.elem_b == 0 || u64(a_info.elem_b) >= u64(a_id) ||
+			   b_info.elem_b == 0 || u64(b_info.elem_b) >= u64(b_id) ||
+			   !operands_equal(data, a_info.elem_b, b_info.elem_b) {return false}
+		}
 		if a_info.elem_a == 0 || u64(a_info.elem_a) >= u64(a_id) ||
 		   b_info.elem_a == 0 || u64(b_info.elem_a) >= u64(b_id) {return false}
 		left, right = a_info.elem_a, b_info.elem_a

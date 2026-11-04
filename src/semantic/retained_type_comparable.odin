@@ -26,7 +26,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		base, base_error = retained_underlying_type(artifact, current)
 		if base_error != .None {return false, base_error}
 		info = data.types[int(base) - 1]
-		if info.kind != .Array && info.kind != .Matrix {break}
+		if info.kind != .Array && info.kind != .Enumerated_Array && info.kind != .Matrix {break}
 		if info.elem_a == 0 || u64(info.elem_a) >= u64(base) {return false, .Uncovered_Construct}
 		current = info.elem_a
 	}
@@ -48,7 +48,7 @@ retained_type_comparable_proven :: proc(artifact: Artifact, type: Type_ID, simpl
 		if !valid {return false, .Uncovered_Construct}
 		if len(elements) != 1 {return false, .None}
 		return retained_type_comparable_proven(artifact, elements[0].type, true, depth + 1)
-	case .Enum, .Enumerated_Array:
+	case .Enum:
 		return retained_type_comparable_proven(artifact, info.elem_a, simple, depth + 1)
 	case .Bit_Field:
 		if simple {return true, .None}
