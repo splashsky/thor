@@ -21,6 +21,14 @@ descriptors rather than reparsing literal digits. The semantic-to-literal
 dependency permits that direct consumption. Its values and buffers are confined
 to semantic checking and do not cross the component boundary.
 
+`const_rational_from_parts` converts decimal digit values and a signed decimal
+exponent into canonical rational text in caller-owned output. Digits, exponent
+and output are borrowed only during the call; the returned text aliases output.
+It returns invalid-value or insufficient-buffer errors for invalid input or
+insufficient capacity. Negative powers may allocate from caller scratch;
+nonnegative powers write directly without scratch allocation. Results are
+deterministic and cancellation is between calls.
+
 `check_if`, `check_for_cond`, and `check_when` accept boolean types through
 transparent aliases and distinct wrappers. `check_when` additionally requires a
 constant; `check_when_taken` returns true or false only for a constant boolean,

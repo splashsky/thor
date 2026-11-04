@@ -58,6 +58,22 @@ rationals_normalize_exactly :: proc(t: ^testing.T) {
 }
 
 @(test)
+decimal_positive_power_preserves_canonical_sign_and_zero :: proc(t: ^testing.T) {
+	buffer: [32]u8
+	for item in ([?]struct {digits: []u8, negative: bool, expected: string}{
+		{[]u8{0, 0, 1, 2}, false, "12000"},
+		{[]u8{0, 0, 1, 2}, true, "-12000"},
+		{[]u8{0, 0, 0}, true, "0"},
+	}) {
+		value, error := const_rational_from_parts(item.digits, 0, false, []u8{3}, item.negative, buffer[:], context.allocator)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value, item.expected)
+	}
+	_, short_error := const_rational_from_parts([]u8{1}, 0, false, []u8{3}, false, buffer[:11], context.allocator)
+	testing.expect_value(t, short_error, Error.Too_Small)
+}
+
+@(test)
 integer_division_truncates :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	buffer: const_buffer

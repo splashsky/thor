@@ -74,6 +74,38 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 			return "", .Invalid_Value
 		}
 	}
+	exponent, exponent_error := decimal_exponent(exp_negative, exp_digits, fraction_digits)
+	if exponent_error != .None {
+		return "", exponent_error
+	}
+	if exponent >= 0 {
+		power := u64(exponent)
+		capacity := u64(len(out))
+		if power > capacity || u64(len(digits)) > capacity - power ||
+		   capacity - power - u64(len(digits)) < 8 {
+			return "", .Too_Small
+		}
+		first := 0
+		for first < len(digits) && digits[first] == 0 {first += 1}
+		if first == len(digits) {
+			out[0] = '0'
+			return string(out[:1]), .None
+		}
+		at := 0
+		if negative {
+			out[at] = '-'
+			at += 1
+		}
+		for digit in digits[first:] {
+			out[at] = '0' + digit
+			at += 1
+		}
+		for _ in 0..<int(power) {
+			out[at] = '0'
+			at += 1
+		}
+		return string(out[:at]), .None
+	}
 	coefficient: big.Int
 	defer big.int_destroy(&coefficient)
 	for digit in digits {
@@ -84,10 +116,6 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 			return "", error
 		}
 	}
-	exponent, exponent_error := decimal_exponent(exp_negative, exp_digits, fraction_digits)
-	if exponent_error != .None {
-		return "", exponent_error
-	}
 	numerator: big.Int
 	defer big.int_destroy(&numerator)
 	denominator: big.Int
@@ -97,20 +125,11 @@ const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negati
 		return "", magnitude_error
 	}
 	defer big.int_destroy(&magnitude)
-	if exponent >= 0 {
-		if error := map_big_error(big.int_mul(&numerator, &coefficient, &magnitude, scratch)); error != .None {
-			return "", error
-		}
-		if error := map_big_error(big.int_add_digit(&denominator, &denominator, 1, scratch)); error != .None {
-			return "", error
-		}
-	} else {
-		if error := map_big_error(big.int_copy(&numerator, &coefficient, false, scratch)); error != .None {
-			return "", error
-		}
-		if error := map_big_error(big.int_copy(&denominator, &magnitude, false, scratch)); error != .None {
-			return "", error
-		}
+	if error := map_big_error(big.int_copy(&numerator, &coefficient, false, scratch)); error != .None {
+		return "", error
+	}
+	if error := map_big_error(big.int_copy(&denominator, &magnitude, false, scratch)); error != .None {
+		return "", error
 	}
 	if negative {
 		flipped: big.Int
