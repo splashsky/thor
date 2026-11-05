@@ -2667,7 +2667,8 @@ error and returns an invalid operand without checking the index. A negative or
 out-of-range index representable as target `int` reports
 the reference diagnostic at the index expression and returns an invalid operand;
 represented nonconstant or noninteger value indices report the reference's
-constant-integer diagnostic. Other invalid indices and unrepresented diagnostics
+constant-integer diagnostic, including represented enum and bit-set values.
+Other invalid indices and unrepresented diagnostics
 fail closed.
 `atomic_compare_exchange_strong_explicit` shares the weak form's nominal
 memory-order checks, ordering-pair rules and direct read-modify-write effect.

@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_index_integer_like",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_integer_like",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
+      "id": "m3builtin_generic_record_index_integer_like_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_integer_like_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
       "id": "m3builtin_fixed_point_scale_variable",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point_scale_variable",

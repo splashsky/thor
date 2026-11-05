@@ -95,9 +95,21 @@ retained_builtin_generic_record_value :: proc(input: Retained_Check_Input, id: B
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	class, class_error := retained_value_class(data.artifact, index.type)
-	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
-	if class_error != .None {return {}, class_error}
-	if index.mode != .Constant || class != .Integer {
+	integer := class_error == .None && class == .Integer
+	if class_error == .Invalid_Kind {
+		base, base_error := retained_underlying_type(data.artifact, index.type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		if info.kind != .Enum && info.kind != .Bit_Set {return {}, retained_uncovered_builtin(input, id, report)}
+		type_data, type_data_error := artifact_data(data.artifact)
+		if type_data_error != .None {return {}, type_data_error}
+		path: [65]Type_ID
+		if !retained_type_proven(type_data, index.type, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
+	} else if class_error != .None {
+		return {}, class_error
+	}
+	if index.mode != .Constant || !integer {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		index_node, node_error := syntax.node(input.tree, second)
 		if node_error != .None {return {}, .Invalid_Value}
