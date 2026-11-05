@@ -1313,6 +1313,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-opt-minimal" && path != "/retained-opt-none" &&
 	   path != "/retained-require-results" && path != "/retained-require-results-wrapped" &&
 	   path != "/retained-require-void" && path != "/retained-require-extra" &&
+	   path != "/retained-import-alias" && path != "/retained-import-alias-wrapped" &&
+	   path != "/retained-import-alias-value" && path != "/retained-import-alias-value-wrapped" &&
+	   path != "/retained-import-alias-conditional" && path != "/retained-import-alias-conditional-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1502,6 +1505,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(require_results) value :: proc() {}\n"
 	case "/retained-require-extra/a.odin":
 		text = "package p\n@(require_results, unknown) value :: proc() -> int {return 1}\n"
+	case "/retained-import-alias/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: intrinsics\nNext :: Alias\n_ :: Next\nValue :: Next.type_is_integer(int)\nok :: #assert(Value)\n"
+	case "/retained-import-alias-wrapped/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: ((intrinsics))\nNext :: (Alias)\n_ :: (Next)\nValue :: (Next.type_is_integer((int)))\nok :: #assert((Value))\n"
+	case "/retained-import-alias-value/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: intrinsics\nwork :: proc() {_ = Alias}\n"
+	case "/retained-import-alias-value-wrapped/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: (intrinsics)\nwork :: proc() {_ = (Alias)}\n"
+	case "/retained-import-alias-conditional/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: intrinsics\nBad :: Alias when true else Alias\n"
+	case "/retained-import-alias-conditional-wrapped/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nAlias :: (intrinsics)\nBad :: ((Alias when (true) else Alias))\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -1916,6 +1931,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin",
 	     "/retained-require-results/b.odin", "/retained-require-results-wrapped/b.odin",
 	     "/retained-require-void/b.odin", "/retained-require-extra/b.odin",
+	     "/retained-import-alias/b.odin", "/retained-import-alias-wrapped/b.odin",
+	     "/retained-import-alias-value/b.odin", "/retained-import-alias-value-wrapped/b.odin",
+	     "/retained-import-alias-conditional/b.odin", "/retained-import-alias-conditional-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2573,6 +2591,28 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_resolves_import_aliases :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-import-alias", .Completeness}, {"/retained-import-alias-wrapped", .Completeness},
+		{"/retained-import-alias-value", .Bodies}, {"/retained-import-alias-value-wrapped", .Bodies},
+		{"/retained-import-alias-conditional", .Resolution}, {"/retained-import-alias-conditional-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

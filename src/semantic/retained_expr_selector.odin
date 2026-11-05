@@ -52,7 +52,17 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if lookup_error != .None {return {}, lookup_error}
 	kind, kind_error := symbol_kind(data.artifact, import_symbol)
 	if kind_error != .None {return {}, kind_error}
-	if kind != .Import_Name {return retained_struct_selector(input, report, node, base_id, member_name)}
+	if kind != .Import_Name {
+		if kind != .Constant {return retained_struct_selector(input, report, node, base_id, member_name)}
+		base_input := input
+		base_input.node = base_id
+		base_value, base_error := retained_expr_identifier_internal(base_input, report, true)
+		if base_error != .None {return {}, base_error}
+		if base_value.mode != .Import_Name {
+			return retained_struct_selector_value(input, report, node, base_id, member_name, base_value)
+		}
+		import_symbol = base_value.symbol
+	}
 	target_scope, target_error := retained_import_target(input.checker, import_symbol)
 	if target_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if target_error != .None {return {}, target_error}
@@ -97,6 +107,7 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode == .Import_Name {return retained_expr_uncovered(input, report)}
 	if resolved.mode != .Invalid {
 		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
 			return {}, dependency_error

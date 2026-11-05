@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3runtime_import_alias_conditional",
+      "category": "checker_declaration_rejection",
+      "path": "cases/m3runtime_import_alias_conditional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Use of import name 'Alias' not in the form of 'x.y'"
+    },
+    {
+      "id": "m3runtime_import_alias_conditional_wrapped",
+      "category": "checker_declaration_rejection",
+      "path": "cases/m3runtime_import_alias_conditional_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Use of import name 'Alias' not in the form of 'x.y'"
+    },
+    {
+      "id": "m3runtime_import_alias_value",
+      "category": "checker_declaration_rejection",
+      "path": "cases/m3runtime_import_alias_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Use of import name 'Alias' not in the form of 'x.y'"
+    },
+    {
+      "id": "m3runtime_import_alias_value_wrapped",
+      "category": "checker_declaration_rejection",
+      "path": "cases/m3runtime_import_alias_value_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Use of import name 'Alias' not in the form of 'x.y'"
+    },
+    {
+      "id": "m3runtime_import_alias",
+      "category": "checker_declarations",
+      "path": "cases/m3runtime_import_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_import_alias_wrapped",
+      "category": "checker_declarations",
+      "path": "cases/m3runtime_import_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3runtime_caller_expression",
       "category": "checker_procedures",
       "path": "cases/m3runtime_caller_expression",

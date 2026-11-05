@@ -301,6 +301,13 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	switch entry.state {
 	case .Resolved:
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		if entry.operand.mode == .Import_Name {
+			if artifact.symbols[int(symbol) - 1].kind != .Constant || artifact.symbols[int(symbol) - 1].type != 0 {
+				return {}, .Invalid_Value
+			}
+			_, target_error := retained_import_target(input.checker, entry.operand.symbol)
+			if target_error != .None {return {}, .Invalid_Value}
+		}
 		if artifact.symbols[int(symbol) - 1].kind == .Constant && entry.operand.mode == .Builtin &&
 		   (entry.operand.symbol != symbol || entry.operand.builtin == 0 ||
 		    artifact.symbols[int(symbol) - 1].type != 0) {return {}, .Invalid_Value}
@@ -450,7 +457,20 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		declaration_input.expected_type = destination
 	}
 	declaration_input.node = value_node
-	operand, expression_error := check_retained_expression(declaration_input, report)
+	operand: Retained_Operand
+	expression_error: Error
+	if group_shape.kind == .Identifier_Expression {
+		identifier_input := declaration_input
+		identifier_input.node = group_node
+		operand, expression_error = retained_expr_identifier_internal(identifier_input, report, true)
+		if expression_error == .None {
+			value, value_error := syntax.node(declaration_input.tree, value_node)
+			if value_error != .None {return {}, .Invalid_Value}
+			operand.provenance = {value_node, value.span}
+		}
+	} else {
+		operand, expression_error = check_retained_expression(declaration_input, report)
+	}
 	if expression_error != .None {return {}, expression_error}
 	if data.declarations[index].state == .Failed {
 		return data.declarations[index].operand, .None
@@ -478,8 +498,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if operand.mode == .Type {
 		return retained_resolve_type_alias_declaration(declaration_input, index, operand, report)
 	}
-	if (operand.mode == .Value || operand.mode == .Builtin) && entry.declaring_scope == entry.file_scope && type_node == 0 {
-		return retained_resolve_callable_alias_declaration(declaration_input, index, operand, report)
+	if (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name) &&
+	   entry.declaring_scope == entry.file_scope && type_node == 0 {
+		return retained_resolve_alias_declaration(declaration_input, index, operand, report)
 	}
 	if operand.mode != .Constant {
 		return {}, retained_uncovered_node(declaration_input, report)

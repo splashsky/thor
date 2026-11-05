@@ -1350,6 +1350,15 @@ dependency edges, and therefore retains the original call policies and
 defaults; it does not schedule another body. A changed target kind or type
 invalidates a cached alias. Attributed aliases, typed aliases and unproven
 procedure values remain uncovered.
+An unattributed, untyped package/file constant may alias a resolved import,
+including another such alias and transparent parentheses. Its
+`Addressing_Mode.Import_Name` operand retains the original import symbol; it
+does not represent a runtime value. Identifier lookup still reports the
+reference's bare-import error outside alias initialization and direct package
+selection. Direct selection through an alias resolves in the original import's
+target scope. An imported package member that resolves to an import alias
+remains uncovered rather than being treated as an exported value. Aliases do
+not prove unused-import, attribute, body, or complete graph obligations.
 An unattributed untyped package/file constant whose checked initializer denotes
 a builtin similarly preserves its stable builtin ID and uses the alias symbol
 for source-name-sensitive call checks. Reserved builtin IDs remain uncovered

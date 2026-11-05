@@ -39,6 +39,7 @@ Addressing_Mode :: enum {
 	Builtin,
 	Procedure_Group,
 	Generic_Record,
+	Import_Name,
 	Map_Index,
 	Optional_Ok,
 	Optional_Ok_Pointer,

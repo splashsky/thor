@@ -47,6 +47,11 @@ retained_undeclared_name :: proc(input: Retained_Check_Input, report: ^Uncovered
 
 @(private="package")
 retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_expr_identifier_internal(input, report, false)
+}
+
+@(private="package")
+retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, allow_import: bool) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	view, view_error := source.view(input.snapshot)
@@ -123,21 +128,11 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 		_, target_error := retained_import_target(input.checker, symbol)
 		if target_error == .Unresolved {return retained_expr_uncovered(input, report)}
 		if target_error != .None {return {}, target_error}
-		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-		prefix := "Use of import name '"
-		suffix := "' not in the form of 'x.y'"
-		if len(name) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
-		message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
-		if message == nil {return {}, .Allocation_Failed}
-		defer delete(message, input.scratch)
-		at := copy(message, prefix)
-		at += copy(message[at:], name)
-		at += copy(message[at:], suffix)
-		finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(message[:at])}
-		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {
-			return {}, record_error
+		if !allow_import {return retained_import_value_error(input, report, node, name)}
+		if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+			return {}, dependency_error
 		}
-		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+		return {mode = .Import_Name, symbol = symbol, provenance = {input.node, node.span}}, .None
 	}
 	if kind == .Variable {
 		binding, binding_error := retained_lexical_operand(input.checker, input.scope, symbol)
@@ -161,12 +156,36 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode == .Import_Name && !allow_import {
+		return retained_import_value_error(input, report, node, name)
+	}
 	if resolved.mode != .Invalid {
 		if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
 			return {}, dependency_error
 		}
 	}
-	if kind != .Constant || resolved.mode != .Value || resolved.symbol == 0 {resolved.symbol = symbol}
+	if kind != .Constant || (resolved.mode != .Value && resolved.mode != .Import_Name) || resolved.symbol == 0 {
+		resolved.symbol = symbol
+	}
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None
+}
+
+@(private="package")
+retained_import_value_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, name: string) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	prefix := "Use of import name '"
+	suffix := "' not in the form of 'x.y'"
+	if len(name) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], suffix)
+	finding := diagnostic.Message{code = "SEM010", severity = .Error, primary = node.span, message = string(message[:at])}
+	if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {
+		return {}, record_error
+	}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

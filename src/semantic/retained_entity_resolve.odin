@@ -93,7 +93,7 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 }
 
 @(private="package")
-retained_resolve_callable_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_resolve_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -137,6 +137,11 @@ retained_resolve_callable_alias_declaration :: proc(input: Retained_Check_Input,
 			return {}, retained_uncovered_node(input, report)
 		}
 		alias.symbol = symbol
+	case .Import_Name:
+		if operand.type != 0 || operand.exact != 0 {return {}, retained_uncovered_node(input, report)}
+		_, target_error := retained_import_target(input.checker, operand.symbol)
+		if target_error == .Unresolved {return {}, retained_uncovered_node(input, report)}
+		if target_error != .None {return {}, target_error}
 	case:
 		return {}, retained_uncovered_node(input, report)
 	}
