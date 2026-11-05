@@ -665,7 +665,8 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			polymorphic := name_node.kind == .Polymorphic_Name
 			if polymorphic {
 				if type_error != .None && !specialized_typeid || !constant_type ||
-				   info.any_int || info.no_alias || info.default_node != 0 {return false, .None}
+				   info.any_int || info.no_alias || info.no_broadcast && parameter_typeid ||
+				   info.default_node != 0 {return false, .None}
 				marker, marker_error := syntax.first_child(definition.tree, name)
 				actual, name_error = syntax.next_sibling(definition.tree, marker)
 				if marker_error != .None || name_error != .None || actual == 0 {return false, .Invalid_Value}
@@ -714,7 +715,8 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 					if info_error == .Uncovered_Construct {return false, .None}
 					if info_error != .None {return false, info_error}
 					if info.type_node == 0 || info.default_node != 0 || info.variadic ||
-					   info.c_vararg || info.invalid_c_vararg || info.any_int || info.no_alias || info.using_param {
+					   info.c_vararg || info.invalid_c_vararg || info.any_int || info.no_alias ||
+					   info.no_broadcast || info.using_param {
 						return false, .None
 					}
 					result_type = info.type_node

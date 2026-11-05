@@ -1387,6 +1387,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-specialized-typeid-group" && path != "/retained-specialized-typeid-group-wrapped" &&
 	   path != "/retained-specialized-typeid-group-duplicate" && path != "/retained-specialized-typeid-group-duplicate-wrapped" &&
 	   path != "/retained-specialized-typeid-group-mixed" && path != "/retained-specialized-typeid-group-mixed-wrapped" &&
+	   path != "/retained-generic-no-broadcast" && path != "/retained-generic-no-broadcast-wrapped" &&
+	   path != "/retained-generic-no-broadcast-value" && path != "/retained-generic-no-broadcast-value-wrapped" &&
+	   path != "/retained-generic-no-broadcast-invalid" && path != "/retained-generic-no-broadcast-invalid-wrapped" &&
+	   path != "/retained-generic-no-broadcast-group" && path != "/retained-generic-no-broadcast-group-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1786,6 +1790,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\na :: proc($T: typeid) {}\nb :: proc($U: typeid/[]$F) {}\ng :: proc{a, b}\n"
 	case "/retained-specialized-typeid-group-mixed-wrapped/a.odin":
 		text = "package p\na :: (proc($T: (typeid)) {})\nb :: (proc($U: typeid/([]($F))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-no-broadcast/a.odin":
+		text = "package p\nwork :: proc(x: $T, #no_broadcast y: T) {}\n"
+	case "/retained-generic-no-broadcast-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: ($T), #no_broadcast y: (T)) {})\n"
+	case "/retained-generic-no-broadcast-value/a.odin":
+		text = "package p\nwork :: proc(#no_broadcast $n: int, x: $T) {}\n"
+	case "/retained-generic-no-broadcast-value-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_broadcast $n: (int), x: ($T)) {})\n"
+	case "/retained-generic-no-broadcast-invalid/a.odin":
+		text = "package p\nwork :: proc(#no_broadcast $T: typeid, x: $U) {}\n"
+	case "/retained-generic-no-broadcast-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_broadcast $T: (typeid), x: ($U)) {})\n"
+	case "/retained-generic-no-broadcast-group/a.odin":
+		text = "package p\na :: proc(x: $T, #no_broadcast y: T) {}\nb :: proc(x: $U, y: U) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-no-broadcast-group-wrapped/a.odin":
+		text = "package p\na :: (proc(x: ($T), #no_broadcast y: (T)) {})\nb :: (proc(x: ($U), y: (U)) {})\ng :: (proc{a, b})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1908,6 +1928,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-specialized-typeid-group/b.odin", "/retained-specialized-typeid-group-wrapped/b.odin",
 	     "/retained-specialized-typeid-group-duplicate/b.odin", "/retained-specialized-typeid-group-duplicate-wrapped/b.odin",
 	     "/retained-specialized-typeid-group-mixed/b.odin", "/retained-specialized-typeid-group-mixed-wrapped/b.odin",
+	     "/retained-generic-no-broadcast/b.odin", "/retained-generic-no-broadcast-wrapped/b.odin",
+	     "/retained-generic-no-broadcast-value/b.odin", "/retained-generic-no-broadcast-value-wrapped/b.odin",
+	     "/retained-generic-no-broadcast-invalid/b.odin", "/retained-generic-no-broadcast-invalid-wrapped/b.odin",
+	     "/retained-generic-no-broadcast-group/b.odin", "/retained-generic-no-broadcast-group-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -3015,6 +3039,32 @@ graph_retained_program_checks_specialized_typeid_groups :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		if example.expected == .Resolution {testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)}
+	}
+}
+
+@(test)
+graph_retained_program_defers_no_broadcast_templates :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-no-broadcast", .Completeness}, {"/retained-generic-no-broadcast-wrapped", .Completeness},
+		{"/retained-generic-no-broadcast-value", .Completeness}, {"/retained-generic-no-broadcast-value-wrapped", .Completeness},
+		{"/retained-generic-no-broadcast-invalid", .Resolution}, {"/retained-generic-no-broadcast-invalid-wrapped", .Resolution},
+		{"/retained-generic-no-broadcast-group", .Resolution}, {"/retained-generic-no-broadcast-group-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-generic-no-broadcast-group" || example.path == "/retained-generic-no-broadcast-group-wrapped" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)
+		}
 	}
 }
 

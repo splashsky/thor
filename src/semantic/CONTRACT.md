@@ -5147,6 +5147,9 @@ calling convention's context availability. Represented bounds and type-assertion
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
 pointer-like parameters and their bodies use the checked signature. Calls
 carrying that policy and invalid parameter types remain uncovered.
+`#no_broadcast` on represented generic procedure parameters other than type
+parameters may be validated for template deferral; ordinary signatures and
+calls retain no such proof.
 Fixed-array lengths and fixed-capacity dynamic-array capacities in deferred
 headers may be independently checked integer constants, unconstrained
 polymorphic type names, or authenticated polymorphic value parameters.

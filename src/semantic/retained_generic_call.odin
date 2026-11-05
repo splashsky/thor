@@ -231,7 +231,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			uncovered.node = part
 			return {}, true, retained_uncovered_node(uncovered, report)
 		}
-		if info.no_alias {
+		if info.no_alias || info.no_broadcast {
 			uncovered := definition
 			uncovered.node = part
 			return {}, true, retained_uncovered_node(uncovered, report)
