@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil, features: ^Retained_Procedure_Features = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil, features: ^Retained_Procedure_Features = nil, no_sanitize: ^u8 = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -145,6 +145,13 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 				if instrumentation_error := retained_instrumentation_attribute(input, name, single, instrumentation, report); instrumentation_error != .None {
 					return false, instrumentation_error
 				}
+			case "no_sanitize_address", "no_sanitize_memory", "no_sanitize_thread":
+				if no_sanitize == nil || value != 0 {return false, retained_uncovered_node(input, report)}
+				bit := u8(1)
+				if spelling == "no_sanitize_memory" {bit = 2}
+				if spelling == "no_sanitize_thread" {bit = 4}
+				if no_sanitize^ & bit != 0 {return false, retained_uncovered_node(input, report)}
+				no_sanitize^ |= bit
 			case "optimization_mode":
 				if optimization_error := retained_optimization_attribute(input, name, single, optimization, report); optimization_error != .None {
 					return false, optimization_error
@@ -183,7 +190,8 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	if !found && !found_private && !found_builtin && !found_disabled &&
 	   found_lifecycle == .Invalid && found_deferred.kind == .None && !found_link &&
 	   (instrumentation == nil || instrumentation^ == .Default) &&
-	   (optimization == nil || optimization^ == .Default) && !found_features {
+	   (optimization == nil || optimization^ == .Default) && !found_features &&
+	   (no_sanitize == nil || no_sanitize^ == 0) {
 		return false, retained_uncovered_node(input, report)
 	}
 	return found, .None

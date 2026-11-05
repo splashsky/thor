@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3runtime_no_sanitize_generic", "category": "checker_attributes", "path": "cases/m3runtime_no_sanitize_generic", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_no_sanitize_generic_wrapped", "category": "checker_attributes", "path": "cases/m3runtime_no_sanitize_generic_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_no_sanitize_procedure", "category": "checker_attributes", "path": "cases/m3runtime_no_sanitize_procedure", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_no_sanitize_procedure_wrapped", "category": "checker_attributes", "path": "cases/m3runtime_no_sanitize_procedure_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_no_sanitize_value", "category": "checker_attribute_rejection", "path": "cases/m3runtime_no_sanitize_value", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'no_sanitize_address' expects no parameter"},
+    {"id": "m3runtime_no_sanitize_value_wrapped", "category": "checker_attribute_rejection", "path": "cases/m3runtime_no_sanitize_value_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'no_sanitize_address' expects no parameter"},
     {"id": "m3runtime_generic_simd_signature", "category": "checker_polymorphism", "path": "cases/m3runtime_generic_simd_signature", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_generic_simd_signature_wrapped", "category": "checker_polymorphism", "path": "cases/m3runtime_generic_simd_signature_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_target_feature_generic", "category": "checker_attributes", "path": "cases/m3runtime_target_feature_generic", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

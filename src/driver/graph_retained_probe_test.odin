@@ -1380,6 +1380,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-target-feature-generic-call" && path != "/retained-target-feature-generic-call-wrapped" &&
 	   path != "/retained-target-feature-generic-invalid" && path != "/retained-target-feature-generic-invalid-wrapped" &&
 	   path != "/retained-generic-simd-signature" && path != "/retained-generic-simd-signature-wrapped" &&
+	   path != "/retained-no-sanitize-generic" && path != "/retained-no-sanitize-generic-wrapped" &&
+	   path != "/retained-no-sanitize-procedure" && path != "/retained-no-sanitize-procedure-wrapped" &&
+	   path != "/retained-no-sanitize-value" && path != "/retained-no-sanitize-value-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1845,6 +1848,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(private=\"file\") Vec :: #simd[4]u32\nf :: proc \"contextless\" (value: Vec, $N:int) -> Vec {return value}\n"
 	case "/retained-generic-simd-signature-wrapped/a.odin":
 		text = "package p\n@(private=\"file\") Vec :: (#simd[4](u32))\nf :: (proc \"contextless\" (value: (Vec), $N:(int)) -> (Vec) {return (value)})\n"
+	case "/retained-no-sanitize-generic/a.odin":
+		text = "package p\n@(no_sanitize_address) f :: proc \"contextless\" (value: $T/[]$E) {}\n"
+	case "/retained-no-sanitize-generic-wrapped/a.odin":
+		text = "package p\n@(no_sanitize_address) f :: (proc \"contextless\" (value: ($T/[]$E)) {})\n"
+	case "/retained-no-sanitize-procedure/a.odin":
+		text = "package p\n@(private, no_sanitize_address, no_sanitize_memory, no_sanitize_thread) f :: proc \"contextless\" () {}\n"
+	case "/retained-no-sanitize-procedure-wrapped/a.odin":
+		text = "package p\n@(private, no_sanitize_address, no_sanitize_memory, no_sanitize_thread) f :: (proc \"contextless\" () {})\n"
+	case "/retained-no-sanitize-value/a.odin":
+		text = "package p\n@(no_sanitize_address=true) f :: proc() {}\n"
+	case "/retained-no-sanitize-value-wrapped/a.odin":
+		text = "package p\n@(no_sanitize_address=(true)) f :: (proc() {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2324,6 +2339,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-target-feature-generic-call/b.odin", "/retained-target-feature-generic-call-wrapped/b.odin",
 	     "/retained-target-feature-generic-invalid/b.odin", "/retained-target-feature-generic-invalid-wrapped/b.odin",
 	     "/retained-generic-simd-signature/b.odin", "/retained-generic-simd-signature-wrapped/b.odin",
+	     "/retained-no-sanitize-generic/b.odin", "/retained-no-sanitize-generic-wrapped/b.odin",
+	     "/retained-no-sanitize-procedure/b.odin", "/retained-no-sanitize-procedure-wrapped/b.odin",
+	     "/retained-no-sanitize-value/b.odin", "/retained-no-sanitize-value-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3118,6 +3136,28 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_no_sanitize_attributes :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-no-sanitize-generic", .Completeness}, {"/retained-no-sanitize-generic-wrapped", .Completeness},
+		{"/retained-no-sanitize-procedure", .Bodies}, {"/retained-no-sanitize-procedure-wrapped", .Bodies},
+		{"/retained-no-sanitize-value", .Resolution}, {"/retained-no-sanitize-value-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

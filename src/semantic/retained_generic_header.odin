@@ -561,7 +561,8 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 		attributes := definition
 		attributes.diagnostics = nil
 		features: Retained_Procedure_Features
-		require_results, attribute_error = retained_procedure_attributes(attributes, entry.collected.declaration, entry.conditional_selected, &report, features = &features)
+		no_sanitize := u8(0)
+		require_results, attribute_error = retained_procedure_attributes(attributes, entry.collected.declaration, entry.conditional_selected, &report, features = &features, no_sanitize = &no_sanitize)
 		if attribute_error == .Uncovered_Construct {return false, .None}
 		if attribute_error != .None {return false, attribute_error}
 	}

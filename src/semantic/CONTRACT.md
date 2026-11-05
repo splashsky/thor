@@ -3621,6 +3621,14 @@ instrumentation remains uncovered until its possible hook effects are represente
 The absence of this attribute does not establish an effective instrumentation
 policy or authorize lowering. Non-Boolean and unproven attribute values remain
 uncovered.
+Unvalued `no_sanitize_address`, `no_sanitize_memory` and `no_sanitize_thread`
+attributes record their respective per-procedure exclusions alongside the
+instrumentation policy, including through trial forks and rollback. Generic
+headers may validate them without instantiating their bodies; generic
+instantiations with exclusions remain uncovered. Bodies and direct calls to
+procedures with exclusions also remain uncovered until the selected sanitizer
+configuration and its effects are represented. Values and duplicate
+exclusions remain uncovered.
 Checked procedure `optimization_mode` values `none` and `favor_size` are
 retained independently of type identity. A `none` attribute combined with
 `#force_inline` records the selected reference's conflict at the procedure
