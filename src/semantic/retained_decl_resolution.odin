@@ -300,6 +300,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	switch entry.state {
 	case .Resolved:
 		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		if artifact.symbols[int(symbol) - 1].kind == .Constant && entry.operand.mode == .Builtin &&
+		   (entry.operand.symbol != symbol || entry.operand.builtin == 0 ||
+		    artifact.symbols[int(symbol) - 1].type != 0) {return {}, .Invalid_Value}
 		if artifact.symbols[int(symbol) - 1].kind == .Constant && entry.operand.mode == .Value {
 			target := entry.operand.symbol
 			if target == 0 || u64(target) > u64(len(artifact.symbols)) || entry.operand.type == 0 ||
@@ -474,8 +477,8 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if operand.mode == .Type {
 		return retained_resolve_type_alias_declaration(declaration_input, index, operand, report)
 	}
-	if operand.mode == .Value && entry.declaring_scope == entry.file_scope && type_node == 0 {
-		return retained_resolve_procedure_alias_declaration(declaration_input, index, operand, report)
+	if (operand.mode == .Value || operand.mode == .Builtin) && entry.declaring_scope == entry.file_scope && type_node == 0 {
+		return retained_resolve_callable_alias_declaration(declaration_input, index, operand, report)
 	}
 	if operand.mode != .Constant {
 		return {}, retained_uncovered_node(declaration_input, report)

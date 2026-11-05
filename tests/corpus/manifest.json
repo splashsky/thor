@@ -70761,6 +70761,22 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-no-bounds-check"],
       "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_builtin_alias",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_builtin_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_builtin_alias_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_builtin_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

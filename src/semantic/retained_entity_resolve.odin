@@ -63,7 +63,7 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 }
 
 @(private="package")
-retained_resolve_procedure_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_resolve_callable_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -82,25 +82,37 @@ retained_resolve_procedure_alias_declaration :: proc(input: Retained_Check_Input
 		if parent_error != .None {return {}, .Invalid_Value}
 		if parent.kind == .Attributed_Declaration {return {}, retained_uncovered_node(input, report)}
 	}
-	if operand.mode != .Value || operand.symbol == 0 || operand.type == 0 ||
-	   u64(operand.symbol) > u64(len(artifact.symbols)) {return {}, retained_uncovered_node(input, report)}
-	target := artifact.symbols[int(operand.symbol) - 1]
-	if target.kind != .Procedure || target.type != operand.type {return {}, retained_uncovered_node(input, report)}
-	base, base_error := retained_underlying_type(data.artifact, operand.type)
-	if base_error != .None {return {}, base_error}
-	if artifact.types[int(base) - 1].kind != .Proc {return {}, retained_uncovered_node(input, report)}
-	path: [65]Type_ID
-	if !retained_type_proven(artifact, operand.type, &path, 0) {return {}, retained_uncovered_node(input, report)}
 	symbol := entry.collected.symbol
 	if artifact.symbols[int(symbol) - 1].kind != .Constant || artifact.symbols[int(symbol) - 1].type != 0 {
 		return {}, .Invalid_Value
 	}
-	if type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); type_error != .None {
-		return {}, type_error
+	alias := operand
+	#partial switch operand.mode {
+	case .Value:
+		if operand.symbol == 0 || operand.type == 0 || u64(operand.symbol) > u64(len(artifact.symbols)) {
+			return {}, retained_uncovered_node(input, report)
+		}
+		target := artifact.symbols[int(operand.symbol) - 1]
+		if target.kind != .Procedure || target.type != operand.type {return {}, retained_uncovered_node(input, report)}
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return {}, base_error}
+		if artifact.types[int(base) - 1].kind != .Proc {return {}, retained_uncovered_node(input, report)}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) {return {}, retained_uncovered_node(input, report)}
+		if type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); type_error != .None {
+			return {}, type_error
+		}
+	case .Builtin:
+		if operand.builtin == 0 || operand.type != 0 || operand.exact != 0 {
+			return {}, retained_uncovered_node(input, report)
+		}
+		alias.symbol = symbol
+	case:
+		return {}, retained_uncovered_node(input, report)
 	}
-	data.declarations[index].operand = operand
+	data.declarations[index].operand = alias
 	data.declarations[index].state = .Resolved
-	return operand, .None
+	return alias, .None
 }
 
 @(require_results)

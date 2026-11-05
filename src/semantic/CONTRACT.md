@@ -1339,6 +1339,11 @@ dependency edges, and therefore retains the original call policies and
 defaults; it does not schedule another body. A changed target kind or type
 invalidates a cached alias. Attributed aliases, typed aliases and unproven
 procedure values remain uncovered.
+An unattributed untyped package/file constant whose checked initializer denotes
+a builtin similarly preserves its stable builtin ID and uses the alias symbol
+for source-name-sensitive call checks. Reserved builtin IDs remain uncovered
+when called unless their dispatcher is represented; resolving an alias does not
+establish that a builtin call is supported.
 An untyped, unattributed direct package/file enum declaration resolves to a
 nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for

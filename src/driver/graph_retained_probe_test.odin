@@ -1314,7 +1314,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
 	   path != "/retained-proc-bounds-tag" && path != "/retained-proc-global-no-bounds" &&
-	   path != "/retained-proc-nested-bounds" {
+	   path != "/retained-proc-nested-bounds" && path != "/retained-builtin-alias" &&
+	   path != "/retained-builtin-alias-wrapped" && path != "/retained-builtin-alias-attribute" &&
+	   path != "/retained-builtin-alias-unknown-call" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1407,6 +1409,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nvalues: [1]int\nuse :: proc() {_ = values[2]}\n"
 	case "/retained-proc-nested-bounds/a.odin":
 		text = "package p\nvalues: [1]int\nouter :: proc() #no_bounds_check {inner :: proc() {_ = values[2]}; inner()}\n"
+	case "/retained-builtin-alias/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nTrap :: intrinsics.debug_trap\nLength :: len\nValue :: Length(\"abc\")\nok :: #assert(Value == 3)\n"
+	case "/retained-builtin-alias-wrapped/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nTrap :: (intrinsics.debug_trap)\nLength :: (len)\nValue :: (Length)((\"abc\"))\nok :: #assert((Value) == (3))\n"
+	case "/retained-builtin-alias-attribute/a.odin":
+		text = "package p\n@(private) Length :: len\n"
+	case "/retained-builtin-alias-unknown-call/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nTrap :: intrinsics.debug_trap\nuse :: proc() {Trap()}\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1421,7 +1431,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
 	     "/retained-proc-bounds-tag/b.odin", "/retained-proc-global-no-bounds/b.odin",
-	     "/retained-proc-nested-bounds/b.odin":
+	     "/retained-proc-nested-bounds/b.odin", "/retained-builtin-alias/b.odin",
+	     "/retained-builtin-alias-wrapped/b.odin", "/retained-builtin-alias-attribute/b.odin",
+	     "/retained-builtin-alias-unknown-call/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1988,6 +2000,28 @@ graph_retained_program_applies_procedure_checking_tags :: proc(t: ^testing.T) {
 		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Bodies
 		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		if !example.covered {testing.expect_value(t, result.first_kind, syntax.Kind.Index_Expression)}
+	}
+}
+
+@(test)
+graph_retained_program_resolves_builtin_aliases :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage, builtin: bool}{
+		{"/retained-builtin-alias", .Completeness, false}, {"/retained-builtin-alias-wrapped", .Completeness, false},
+		{"/retained-builtin-alias-attribute", .Resolution, false}, {"/retained-builtin-alias-unknown-call", .Bodies, true},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		testing.expect_value(t, result.first_is_builtin, example.builtin)
 	}
 }
 
