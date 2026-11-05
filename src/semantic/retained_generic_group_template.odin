@@ -16,6 +16,10 @@ Retained_Generic_Group_Template :: struct {
 	result_polymorphic: string,
 	result_spelling: string,
 	result_parentheses: int,
+	result_prefixes: [64]syntax.Kind,
+	result_prefix_parentheses: [64]int,
+	result_prefix_count: int,
+	result_leaf_parentheses: int,
 	has_result: bool,
 }
 
@@ -254,11 +258,24 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		result_shape_error: Error
 		result, result_node, parentheses, result_shape_error = retained_generic_group_unwrap_type(definition.tree, result)
 		if result_shape_error != .None {return {}, false, result_shape_error}
+		template.result_parentheses = parentheses
+		parentheses = 0
+		for result_node.kind == .Pointer_Type || result_node.kind == .Multi_Pointer_Type || result_node.kind == .Slice_Type {
+			if template.result_prefix_count == len(template.result_prefixes) {return {}, false, .None}
+			index := template.result_prefix_count
+			template.result_prefixes[index] = result_node.kind
+			template.result_prefix_parentheses[index] = parentheses
+			template.result_prefix_count += 1
+			element, element_error := retained_generic_prefix_type_element(definition.tree, result, result_node.kind)
+			if element_error != .None {return {}, false, element_error}
+			result, result_node, parentheses, result_shape_error = retained_generic_group_unwrap_type(definition.tree, element)
+			if result_shape_error != .None {return {}, false, result_shape_error}
+		}
 		if result_node.kind != .Identifier_Expression {return {}, false, .None}
 		name, name_error := retained_generic_syntax_identifier(definition, result)
 		if name_error != .None {return {}, false, name_error}
 		template.has_result = true
-		template.result_spelling, template.result_parentheses = name, parentheses
+		template.result_spelling, template.result_leaf_parentheses = name, parentheses
 		for poly_name in template.polymorphic_names[:template.count] {
 			if name == poly_name {template.result_polymorphic = name; break}
 		}

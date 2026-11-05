@@ -1229,6 +1229,24 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3generics_group_pointer_result",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_group_pointer_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "proc(x: $T) -> ^T"
+    },
+    {
+      "id": "m3generics_group_pointer_result_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_group_pointer_result_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "proc(x: ($T)) -> (: ^T)"
+    },
+    {
       "id": "m3generics_value_nonconstant_scalar",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_nonconstant_scalar",

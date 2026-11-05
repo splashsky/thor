@@ -24,6 +24,15 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 	if template.has_result {
 		if len(template.result_spelling) > max(int) - need - 4 {return "", .Too_Large}
 		need += len(template.result_spelling) + 4
+		for i in 0..<template.result_prefix_count {
+			prefix_size := 1 if template.result_prefixes[i] == .Pointer_Type else 3 if template.result_prefixes[i] == .Multi_Pointer_Type else 2
+			if need > max(int) - prefix_size {return "", .Too_Large}
+			need += prefix_size
+			if template.result_prefix_parentheses[i] > (max(int) - need) / 2 {return "", .Too_Large}
+			need += 2 * template.result_prefix_parentheses[i]
+		}
+		if template.result_leaf_parentheses > (max(int) - need) / 2 {return "", .Too_Large}
+		need += 2 * template.result_leaf_parentheses
 		if template.result_parentheses > 0 {
 			if template.result_parentheses > (max(int) - need - 2) / 2 {return "", .Too_Large}
 			need += 2 * template.result_parentheses + 2
@@ -49,7 +58,17 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 			at += copy(buffer[at:], "(: ")
 			for _ in 1..<template.result_parentheses {at += copy(buffer[at:], "(")}
 		}
+		for i in 0..<template.result_prefix_count {
+			for _ in 0..<template.result_prefix_parentheses[i] {at += copy(buffer[at:], "(")}
+			prefix := "^" if template.result_prefixes[i] == .Pointer_Type else "[^]" if template.result_prefixes[i] == .Multi_Pointer_Type else "[]"
+			at += copy(buffer[at:], prefix)
+		}
+		for _ in 0..<template.result_leaf_parentheses {at += copy(buffer[at:], "(")}
 		at += copy(buffer[at:], template.result_spelling)
+		for _ in 0..<template.result_leaf_parentheses {at += copy(buffer[at:], ")")}
+		for i := template.result_prefix_count - 1; i >= 0; i -= 1 {
+			for _ in 0..<template.result_prefix_parentheses[i] {at += copy(buffer[at:], ")")}
+		}
 		if template.result_parentheses > 0 {
 			for _ in 0..<template.result_parentheses {at += copy(buffer[at:], ")")}
 		}

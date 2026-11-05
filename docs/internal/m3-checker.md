@@ -167,6 +167,9 @@ given where a case exists.
 - Unmatched generic overload signatures preserve parameter parentheses and
   render a parenthesized result as `(: T)`
   (`m3generics_group_return` and `_wrapped`).
+- Generic group results retain pointer, multipointer, slice and nested
+  parentheses around inferred types in trial and unmatched signatures
+  (`m3generics_group_pointer_result` and `_wrapped`).
 - Group scores: unconstrained generic −2; `#any_int` distance 10; cross-family constants distance 3; scores sum across arguments (`m3generics_group_any_int`, `m3generics_group_cross_family`).
 - Untyped boolean constants score distance 3 for integers, then are rejected after selection; only the selected candidate reports conversions (`m3generics_group_bool_rank_conversion`).
 - On equal scores value-polymorphic beats concrete, then constrained beats unconstrained; the score sort is unstable above eight matches (`m3generics_group_ambiguous_nine`).

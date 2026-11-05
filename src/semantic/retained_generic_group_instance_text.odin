@@ -10,12 +10,16 @@ retained_generic_group_instance_text :: proc(input: Retained_Check_Input, proced
 	info, info_error := type_info(artifact, procedure)
 	if info_error != .None {return "", info_error}
 	if info.kind != .Proc {return "", .Invalid_Kind}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, scratch, scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	render_scratch := mem.dynamic_arena_allocator(&arena)
 	parameters: [16]string
 	count := 0
 	result := ""
 	for member in data.symbols {
 		if member.scope != info.params && member.scope != info.results {continue}
-		text, ok := render_member_type(artifact, member.type, input.description, scratch)
+		text, ok := render_member_type(artifact, member.type, input.description, render_scratch)
 		if !ok {return "", .Uncovered_Construct}
 		if member.scope == info.params {
 			if count == len(parameters) {return "", .Uncovered_Construct}
