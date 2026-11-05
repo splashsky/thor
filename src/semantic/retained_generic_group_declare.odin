@@ -1,6 +1,24 @@
 package semantic
 
 @(private="package", require_results)
+retained_generic_group_resolved_member :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> (Retained_Operand, Error) {
+	operand, error := retained_resolved_entity(checker, symbol)
+	if error != .Unresolved {return operand, error}
+	data := (^Retained_Checker_Data)(checker)
+	entry, found, entry_error := retained_generic_declaration(data, symbol)
+	if entry_error != .None {return {}, entry_error}
+	if !found || entry.state != .Resolved || entry.attribute_errors || entry.variable {return {}, .Unresolved}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	info := artifact.symbols[int(symbol) - 1]
+	if info.kind != .Procedure || entry.operand.mode != .Value ||
+	   entry.operand.symbol != symbol || entry.operand.type == 0 || info.type != entry.operand.type {
+		return {}, .Unresolved
+	}
+	return entry.operand, .None
+}
+
+@(private="package", require_results)
 retained_generic_group_signature :: proc(input: Retained_Check_Input, signature: Type_ID) -> (Type_Info, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	data, error := artifact_data(checker.artifact)
@@ -75,13 +93,13 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 		for earlier in members[:index] {
 			if member == earlier {return {}, .Uncovered_Construct}
 		}
-		operand, operand_error := retained_resolved_entity(input.checker, member)
+		operand, operand_error := retained_generic_group_resolved_member(input.checker, member)
 		if operand_error == .Unresolved {
 			template, generic, generic_error := retained_generic_group_template(input, member)
 			if generic_error != .None {return {}, generic_error}
 			if !generic {return {}, .Uncovered_Construct}
 			for earlier in members[:index] {
-				_, earlier_error := retained_resolved_entity(input.checker, earlier)
+				_, earlier_error := retained_generic_group_resolved_member(input.checker, earlier)
 				if earlier_error == .None {continue}
 				if earlier_error != .Unresolved {return {}, earlier_error}
 				previous, known, previous_error := retained_generic_group_template(input, earlier)
@@ -106,7 +124,7 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 		signature, signature_error := retained_generic_group_signature(input, operand.type)
 		if signature_error != .None {return {}, signature_error}
 		for earlier in members[:index] {
-			previous, previous_error := retained_resolved_entity(input.checker, earlier)
+			previous, previous_error := retained_generic_group_resolved_member(input.checker, earlier)
 			if previous_error == .Unresolved {
 				_, generic, generic_error := retained_generic_group_template(input, earlier)
 				if generic_error != .None {return {}, generic_error}

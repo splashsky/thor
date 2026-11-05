@@ -6064,11 +6064,13 @@ Published group membership and member signatures must remain unchanged.
 Scalar overload trials score representable untyped constants before final
 argument conversion, including the reference's cross-family boolean-to-integer
 score. Only the selected candidate publishes conversion diagnostics.
-The declaration resolver can publish groups of already registered procedure
-entities when all memberships, fixed scalar signatures, independent type
-obligations, and pairwise parameter distinctions are proven. Unsupported or
-duplicate members and incomplete signature obligations remain uncovered;
-failed construction does not publish a partial group.
+The declaration resolver can publish groups of registered procedure entities
+or successfully resolved procedure declarations when all memberships, fixed
+scalar signatures, independent type obligations, and pairwise parameter
+distinctions are proven. Selection and diagnostic rendering use the same
+resolved-member evidence; failed or attribute-diagnosed declarations do not
+provide it. Unsupported or duplicate members and incomplete signature
+obligations remain uncovered; failed construction does not publish a partial group.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete

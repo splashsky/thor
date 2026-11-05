@@ -125,7 +125,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 					kind, kind_error := symbol_kind(checker.artifact, symbol)
 					if kind_error != .None {return {}, kind_error}
 					if kind == .Procedure {
-						_, resolved_error := retained_resolved_entity(input.checker, symbol)
+						_, resolved_error := retained_generic_group_resolved_member(input.checker, symbol)
 						if resolved_error == .Unresolved {
 							_, generic, generic_error := retained_generic_group_template(argument, symbol)
 							if generic_error != .None {return {}, generic_error}
@@ -148,7 +148,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 				kind, kind_error := symbol_kind(checker.artifact, operand.symbol)
 				if kind_error != .None {return {}, kind_error}
 				if kind != .Procedure {return retained_expr_uncovered(argument, report)}
-				registered, registered_error := retained_resolved_entity(input.checker, operand.symbol)
+				registered, registered_error := retained_generic_group_resolved_member(input.checker, operand.symbol)
 				if registered_error == .Unresolved {return retained_expr_uncovered(argument, report)}
 				if registered_error != .None {return {}, registered_error}
 				if registered.mode != .Value || registered.type != operand.type {return retained_expr_uncovered(argument, report)}

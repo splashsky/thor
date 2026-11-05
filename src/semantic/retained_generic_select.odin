@@ -27,7 +27,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 			if earlier.group == entry.group && earlier.member == entry.member {return {}, .Uncovered_Construct}
 		}
 		count += 1
-		member, member_error := retained_resolved_entity(input.checker, entry.member)
+		member, member_error := retained_generic_group_resolved_member(input.checker, entry.member)
 		matched := false
 		score: i64
 		signature := ""

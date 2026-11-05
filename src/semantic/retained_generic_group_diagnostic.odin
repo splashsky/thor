@@ -152,7 +152,7 @@ retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Ret
 	max_name, max_signature, locations := 0, 0, 0
 	for entry in data.group_members {
 		if entry.group != callee.symbol {continue}
-		member, member_error := retained_resolved_entity(input.checker, entry.member)
+		member, member_error := retained_generic_group_resolved_member(input.checker, entry.member)
 		signature := ""
 		if member_error == .Unresolved {
 			template, known, template_error := retained_generic_group_template(input, entry.member)
