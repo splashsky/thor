@@ -43,6 +43,11 @@ retained_body_using_policy :: proc(input: Retained_Check_Input, no_instrumentati
 				if child_error != .None {return false, false, .Invalid_Value}
 				continue
 			}
+			if input.options.vet == {} && retained_body_vet_disables_only(tag) {
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return false, false, .Invalid_Value}
+				continue
+			}
 			if len(tag) <= len("feature") || tag[:len("feature")] != "feature" ||
 			   (tag[len("feature")] != ' ' && tag[len("feature")] != '\t') {
 				return false, false, .None
@@ -55,6 +60,30 @@ retained_body_using_policy :: proc(input: Retained_Check_Input, no_instrumentati
 		if child_error != .None {return false, false, .Invalid_Value}
 	}
 	return enabled, true, .None
+}
+
+@(private="package", require_results)
+retained_body_vet_disables_only :: proc(tag: string) -> bool {
+	if len(tag) <= len("vet ") || tag[:len("vet ")] != "vet " {return false}
+	rest := retained_tag_trim(tag[len("vet "):])
+	if rest == "" {return false}
+	for rest != "" {
+		end := 0
+		for end < len(rest) && rest[end] != ' ' && rest[end] != '\t' &&
+		    rest[end] != '\r' && rest[end] != '\n' && rest[end] != '\v' && rest[end] != '\f' {
+			end += 1
+		}
+		word := rest[:end]
+		switch word {
+		case "!unused", "!unused-variables", "!unused-imports", "!unused-procedures",
+		     "!shadowing", "!using-stmt", "!using-param", "!style", "!semicolon",
+		     "!deprecated", "!cast", "!tabs", "!explicit-allocators", "!when-shadowing":
+		case:
+			return false
+		}
+		rest = retained_tag_trim(rest[end:])
+	}
+	return true
 }
 
 @(private="package")

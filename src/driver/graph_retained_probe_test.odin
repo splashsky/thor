@@ -3100,7 +3100,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-body-census/b.odin":
 		text = "package p\n"
 	case "/retained-body-file-policy/a.odin":
-		text = "#+vet !cast\npackage p\nouter :: proc() { unknown() }\n"
+		text = "#+vet cast\npackage p\nouter :: proc() { unknown() }\n"
 	case "/retained-body-nested-policy/a.odin":
 		text = "package p\nouter :: proc() { @(no_instrumentation) inner :: proc() {}; inner() }\n"
 	case "/retained-body-file-policy/b.odin", "/retained-body-nested-policy/b.odin":

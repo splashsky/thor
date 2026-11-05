@@ -5829,8 +5829,10 @@ body; an unresolved name in the resulting lexical chain is diagnosed.
 Vet/style options and file tags are not assumed absent. Selected files with
 `#+build` or the supported `#+private`, `#+private package` and `#+private file`
 tags do not alter body checking; file selection and collection must already
-have established their effects. Other unrepresented file policies remain
-uncovered. Context availability is not inferred. Diverging bodies must
+have established their effects. When invocation vet flags are empty, file vet
+tags containing only recognized negated flags also leave vetting disabled.
+Other unrepresented file policies remain uncovered. Context availability is
+not inferred. Diverging bodies must
 terminate; a return reports at the return keyword and fallthrough reports the reference missing-diverging-call finding at
 the closing brace, including the procedure name when known.
 
