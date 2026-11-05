@@ -446,16 +446,34 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		before := input.diagnostics.message_count
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return check_error}
-		if operand.mode != .Value || operand.diverges || input.diagnostics.message_count != before {
+		if operand.mode != .Value && operand.mode != .Optional_Ok || operand.diverges || input.diagnostics.message_count != before {
 			return retained_uncovered_node(nested, report)
 		}
-		count, count_error := tuple_count(data.artifact, operand.type)
-		if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-		if count_error != .None {return count_error}
+		optional := operand.mode == .Optional_Ok
+		count := 2
+		success, failure := Type_ID(0), Type_ID(0)
+		if optional {
+			is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
+			if tuple_error != .None {return tuple_error}
+			if is_tuple {return retained_uncovered_node(nested, report)}
+			split_error: Error
+			success, failure, split_error = retained_optional_split(input.checker, input.tree, operand)
+			if split_error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+			if split_error != .None {return split_error}
+		} else {
+			count_error: Error
+			count, count_error = tuple_count(data.artifact, operand.type)
+			if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+			if count_error != .None {return count_error}
+		}
 		if count != len(bindings) {return retained_uncovered_node(input, report)}
 		for &binding, index in bindings {
-			element, element_error := tuple_element(data.artifact, operand.type, index)
-			if element_error != .None {return element_error}
+			element := success if index == 0 else failure
+			if !optional {
+				element_error: Error
+				element, element_error = tuple_element(data.artifact, operand.type, index)
+				if element_error != .None {return element_error}
+			}
 			if destination == 0 {
 				supported, support_error := retained_stmt_inferred_type_supported(data.artifact, element)
 				if support_error != .None {return support_error}
@@ -463,7 +481,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 				binding.type = element
 			} else {
 				value := operand
-				value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
+				value.mode, value.type, value.exact, value.symbol, value.builtin = .Value, element, 0, 0, 0
 				before_assignment := input.diagnostics.message_count
 				assigned, assignment_error := retained_check_assignment(nested, value, destination, "variable declaration", false, report)
 				if assignment_error != .None {return assignment_error}

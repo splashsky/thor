@@ -6427,6 +6427,11 @@ when its arity matches, all element types are proven and neither tuple nor
 empty-union types, at least one name is nonblank, and duplicate, `using`,
 named-result and local-usage collisions are excluded. The initializer is
 checked once before names are installed, including validation of blank elements.
+The same rules accept a scalar optional-ok type assertion for two names, using
+the asserted type and Boolean status from the optional split. The assertion
+checker retains its type-information and runtime-helper dependencies before
+the bindings are introduced. Tuple-valued optional successes and other
+unrepresented optional forms remain uncovered.
 An equal-length list of two or more scalar initializers is checked in source
 order before assigning each value and installing any name, provided each value
 defaults to a proven admissible type and all the same collision exclusions hold.

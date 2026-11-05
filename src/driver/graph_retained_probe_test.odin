@@ -1596,6 +1596,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-inline-local" && path != "/retained-inline-local-wrapped" &&
 	   path != "/retained-inline-call" && path != "/retained-inline-call-wrapped" &&
 	   path != "/retained-inline-call-conflict" && path != "/retained-inline-call-conflict-wrapped" &&
+	   path != "/retained-assertion-multi" && path != "/retained-assertion-multi-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2420,6 +2421,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: #force_no_inline proc \"contextless\" (x: int) -> int {return x}\ng :: proc \"contextless\" (x: int) -> int {return #force_inline f(x)}\n"
 	case "/retained-inline-call-conflict-wrapped/a.odin":
 		text = "package p\nf :: (#force_no_inline (proc \"contextless\" (x: int) -> int {return x}))\ng :: proc \"contextless\" (x: int) -> int {return (#force_inline (f)((x)))}\n"
+	case "/retained-assertion-multi/a.odin":
+		text = "package p\nf :: proc \"contextless\" (v: any) #no_type_assert {x, ok := v.(int); if ok {_ = x + 1}; _, ok2 := v.(int); _ = ok2}\n"
+	case "/retained-assertion-multi-wrapped/a.odin":
+		text = "package p\nf :: proc \"contextless\" (v: (any)) #no_type_assert {x, ok := ((v).((int))); if (ok) {_ = (x) + (1)}; _, ok2 := ((v).((int))); _ = (ok2)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2931,7 +2936,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-inline/b.odin", "/retained-inline-wrapped/b.odin", "/retained-inline-conflict/b.odin",
 	     "/retained-inline-runtime/b.odin", "/retained-inline-local/b.odin", "/retained-inline-local-wrapped/b.odin",
 	     "/retained-inline-call/b.odin", "/retained-inline-call-wrapped/b.odin", "/retained-inline-call-conflict/b.odin",
-	     "/retained-inline-call-conflict-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-inline-call-conflict-wrapped/b.odin", "/retained-assertion-multi/b.odin",
+	     "/retained-assertion-multi-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -5188,6 +5194,24 @@ graph_retained_program_reports_inline_call_conflict :: proc(t: ^testing.T) {
 		testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Expression)
 		testing.expect_value(t, result.first.start, u64(len(example.prefix)))
 		testing.expect_value(t, result.first.end, u64(len(example.prefix) + len(example.call)))
+	}
+}
+
+@(test)
+graph_retained_program_checks_optional_assertion_declarations :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-assertion-multi", "/retained-assertion-multi-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 
