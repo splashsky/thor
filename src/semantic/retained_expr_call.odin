@@ -189,6 +189,22 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 }
 
 @(private="package")
+retained_optional_call_result :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, optional: bool) -> (Retained_Operand, Error) {
+	if !optional || operand.mode == .Invalid {return operand, .None}
+	if operand.mode != .Value || operand.type == 0 {return retained_expr_uncovered(input, report)}
+	artifact := (^Retained_Checker_Data)(input.checker).artifact
+	count, count_error := tuple_count(artifact, operand.type)
+	if count_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if count_error != .None {return {}, count_error}
+	if count != 2 {return retained_expr_uncovered(input, report)}
+	first, first_error := tuple_element(artifact, operand.type, 0)
+	if first_error != .None {return {}, first_error}
+	result := operand
+	result.mode, result.type, result.optional_results = .Optional_Ok, first, operand.type
+	return result, .None
+}
+
+@(private="package")
 retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, instance: ^Retained_Generic_Call) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -375,7 +391,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc || info.retained_proc_optional {
+	if info.kind != .Proc || !info.retained_proc {
 		return retained_expr_uncovered(input, report)
 	}
 	if retained_procedure_requires_results(input.checker, type) {
@@ -481,7 +497,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			result.diverges = info.retained_proc_diverging
 			result.call_falls_through = !info.retained_proc_diverging
 		}
-		return result, .None
+		return retained_optional_call_result(input, report, result, info.retained_proc_optional)
 	}
 	if count > parameter_count && !seen_named {
 		return retained_many_call_arguments(input, report, callee_id, args_id, info.params, info.results, node)
@@ -495,7 +511,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			result.diverges = info.retained_proc_diverging
 			result.call_falls_through = !info.retained_proc_diverging
 		}
-		return result, .None
+		return retained_optional_call_result(input, report, result, info.retained_proc_optional)
 	}
 	Prepared_Argument :: struct {
 		node: syntax.Node_ID,
@@ -560,8 +576,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}, .None
 	}
 	if info.retained_proc_diverging {return retained_expr_uncovered(input, report)}
-	return {
+	result := Retained_Operand{
 		mode = .Value, type = result_type, provenance = {input.node, node.span},
 		call_falls_through = retained_call_diagnostics_clean(input, diagnostic_start),
-	}, .None
+	}
+	return retained_optional_call_result(input, report, result, info.retained_proc_optional)
 }

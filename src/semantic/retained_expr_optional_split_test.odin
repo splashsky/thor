@@ -5,6 +5,36 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_optional_forward and m3runtime_optional_forward_wrapped.
+@(test)
+retained_optional_call_keeps_result_tuple :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {return}
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+	params, _ := artifact_scope(f.artifact, f.scope, .Block)
+	results, _ := artifact_scope(f.artifact, f.scope, .Block)
+	integer, _ := retained_typed_basic(f.artifact, .Int)
+	boolean, _ := retained_typed_basic(f.artifact, .Bool)
+	testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
+	testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", boolean, {}), Error.None)
+	procedure, procedure_error := retained_proc_type(f.artifact, params, results, "contextless", optional = .Boolean)
+	if !testing.expect_value(t, procedure_error, Error.None) {return}
+	_, _ = retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
+	report: Uncovered_Report
+	operand, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, operand.mode, Addressing_Mode.Optional_Ok)
+	testing.expect_value(t, operand.type, integer)
+	testing.expect(t, operand.optional_results != 0)
+	success, failure, split_error := retained_optional_split(f.checker, f.tree, operand)
+	testing.expect_value(t, split_error, Error.None)
+	testing.expect_value(t, success, integer)
+	testing.expect_value(t, failure, boolean)
+}
+
 // Reference: m3expr_optional_split.
 @(test)
 retained_optional_split_checked_calls :: proc(t: ^testing.T) {

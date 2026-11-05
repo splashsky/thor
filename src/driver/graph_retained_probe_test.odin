@@ -1637,6 +1637,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-context-default" && path != "/retained-generic-context-default-wrapped" &&
 	   path != "/retained-generic-contextless-default" && path != "/retained-generic-contextless-default-wrapped" &&
 	   path != "/retained-generic-optional-alloc" && path != "/retained-generic-optional-alloc-wrapped" &&
+	   path != "/retained-optional-forward" && path != "/retained-optional-forward-wrapped" &&
 	   path != "/retained-generic-optional-bool" && path != "/retained-generic-optional-bool-wrapped" &&
 	   path != "/retained-generic-optional-wrong" && path != "/retained-generic-optional-wrong-wrapped" &&
 	   path != "/retained-generic-optional-typeid" && path != "/retained-generic-optional-typeid-wrapped" &&
@@ -2575,6 +2576,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: (proc \"contextless\" (x: ($T), allocator := (context.allocator)) {})\n"
 	case "/retained-generic-optional-alloc/a.odin":
 		text = "package p\nimport \"base:runtime\"\nwork :: proc(x: $T) -> (res: T, err: runtime.Allocator_Error) #optional_allocator_error {return}\n"
+	case "/retained-optional-forward/a.odin":
+		text = "package p\nimport \"base:runtime\"\nboolean :: proc \"contextless\" () -> (int, bool) #optional_ok {return 7, true}\nboolean_forward :: proc \"contextless\" () -> (int, bool) #optional_ok {return boolean()}\nallocation :: proc \"contextless\" () -> (res: int, err: runtime.Allocator_Error) #optional_allocator_error {return}\nallocation_forward :: proc \"contextless\" () -> (int, runtime.Allocator_Error) #optional_allocator_error {return allocation()}\n"
+	case "/retained-optional-forward-wrapped/a.odin":
+		text = "package p\nimport \"base:runtime\"\nboolean :: (proc \"contextless\" () -> ((int), (bool)) #optional_ok {return (7), (true)})\nboolean_forward :: (proc \"contextless\" () -> ((int), (bool)) #optional_ok {return ((boolean)())})\nallocation :: (proc \"contextless\" () -> (res:(int), err:(runtime.Allocator_Error)) #optional_allocator_error {return})\nallocation_forward :: (proc \"contextless\" () -> ((int), (runtime.Allocator_Error)) #optional_allocator_error {return ((allocation)())})\n"
 	case "/retained-generic-optional-alloc-wrapped/a.odin":
 		text = "package p\nimport \"base:runtime\"\nwork :: (proc(x: ($T)) -> (res: (T), err: (runtime.Allocator_Error)) #optional_allocator_error {return})\n"
 	case "/retained-generic-optional-bool/a.odin":
@@ -2939,6 +2944,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-context-default/b.odin", "/retained-generic-context-default-wrapped/b.odin",
 	     "/retained-generic-contextless-default/b.odin", "/retained-generic-contextless-default-wrapped/b.odin",
 	     "/retained-generic-optional-alloc/b.odin", "/retained-generic-optional-alloc-wrapped/b.odin",
+	     "/retained-optional-forward/b.odin", "/retained-optional-forward-wrapped/b.odin",
 	     "/retained-generic-optional-bool/b.odin", "/retained-generic-optional-bool-wrapped/b.odin",
 	     "/retained-generic-optional-wrong/b.odin", "/retained-generic-optional-wrong-wrapped/b.odin",
 	     "/retained-generic-optional-typeid/b.odin", "/retained-generic-optional-typeid-wrapped/b.odin",
@@ -5364,6 +5370,7 @@ graph_retained_program_defers_generic_context_defaults :: proc(t: ^testing.T) {
 graph_retained_program_defers_generic_optional_results :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
 		{"/retained-generic-optional-alloc", .Completeness}, {"/retained-generic-optional-alloc-wrapped", .Completeness},
+		{"/retained-optional-forward", .Completeness}, {"/retained-optional-forward-wrapped", .Completeness},
 		{"/retained-generic-optional-bool", .Completeness}, {"/retained-generic-optional-bool-wrapped", .Completeness},
 		{"/retained-generic-optional-wrong", .Resolution}, {"/retained-generic-optional-wrong-wrapped", .Resolution},
 		{"/retained-generic-optional-typeid", .Resolution}, {"/retained-generic-optional-typeid-wrapped", .Resolution},

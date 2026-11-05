@@ -15,7 +15,7 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		{false, true, false, false, false, false, false, false},
 		{true, true, true, false, false, false, false, false},
 		{true, false, false, true, true, false, false, false},
-		{true, true, false, false, false, true, false, false},
+		{true, true, false, true, false, true, false, false},
 		{true, false, false, true, false, false, true, true},
 		{true, false, false, false, false, false, true, false},
 	}) {
@@ -93,7 +93,8 @@ retained_procedure_call_unpacks_one_result_tuple :: proc(t: ^testing.T) {
 		value, error := check_retained_expression(input, &report)
 		if example.covered {
 			testing.expect_value(t, error, Error.None)
-			testing.expect_value(t, value.mode, Addressing_Mode.Value if example.result else Addressing_Mode.No_Value)
+			mode := Addressing_Mode.Optional_Ok if example.optional else Addressing_Mode.Value if example.result else Addressing_Mode.No_Value
+			testing.expect_value(t, value.mode, mode)
 			testing.expect_value(t, value.diverges, example.diverging)
 			if example.result {testing.expect_value(t, value.type, integer)}
 		} else {

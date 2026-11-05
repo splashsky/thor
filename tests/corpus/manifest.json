@@ -74968,6 +74968,24 @@
       "diagnostic_contains": "? can only be used in conjunction with compound literals"
     },
     {
+      "id": "m3runtime_optional_forward",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_optional_forward",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3runtime_optional_forward_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_optional_forward_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3runtime_untyped_runtime_shift",
       "category": "checker_expressions",
       "path": "cases/m3runtime_untyped_runtime_shift",

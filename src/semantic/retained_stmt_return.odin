@@ -158,6 +158,13 @@ retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncover
 	}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
+	if expected_count == 2 && operand.mode == .Optional_Ok && operand.optional_results != 0 {
+		_, _, optional_error := retained_optional_split(input.checker, input.tree, operand)
+		if optional_error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+		if optional_error != .None {return optional_error}
+		operand.mode, operand.type = .Value, operand.optional_results
+		operand.optional_results = 0
+	}
 	if operand.mode != .Value && operand.mode != .Variable && operand.mode != .Constant {
 		return retained_uncovered_node(nested, report)
 	}

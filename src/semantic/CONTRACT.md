@@ -899,6 +899,10 @@ not a constructor, layout, identity comparison, or a claim that the older
 `Type_Kind` represents every category. `Retained_Operand` carries an
 `Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
+An `Optional_Ok` procedure-call operand also carries its complete two-result
+tuple in `optional_results`, while `type` is its first result type. Transparent
+parentheses preserve this artifact-scoped handle. Consumers must promote the
+optional call when two results are requested and must not fabricate the tuple.
 Its `writable_indirect` bit is checker evidence that a variable operand
 designates a checked writable package/file variable, storage reached through
 an ordinary pointer dereference, a non-bit-field projection from such storage

@@ -32,6 +32,18 @@ retained_optional_split :: proc(checker: Retained_Checker, tree: syntax.Tree, ch
 	if identity_error != .None {return 0, 0, identity_error}
 	info, info_error := type_info(data.artifact, identity)
 	if info_error != .None {return 0, 0, info_error}
+	if child.mode == .Optional_Ok && child.optional_results != 0 && node.kind == .Call_Expression {
+		count, count_error := tuple_count(data.artifact, child.optional_results)
+		if count_error != .None {return 0, 0, count_error}
+		if count != 2 {return 0, 0, .Invalid_Value}
+		first, first_error := tuple_element(data.artifact, child.optional_results, 0)
+		if first_error != .None {return 0, 0, first_error}
+		same, same_error := types_equal(data.artifact, first, child.type)
+		if same_error != .None {return 0, 0, same_error}
+		if !same {return 0, 0, .Invalid_Value}
+		last, last_error := tuple_element(data.artifact, child.optional_results, 1)
+		return first, last, last_error
+	}
 	if info.kind == .Tuple {
 		if child.mode != .Value && child.mode != .Optional_Ok {return 0, 0, .Uncovered_Construct}
 		count, count_error := tuple_count(data.artifact, identity)

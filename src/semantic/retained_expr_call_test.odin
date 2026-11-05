@@ -141,7 +141,7 @@ retained_wrapped_call_preserves_checked_termination :: proc(t: ^testing.T) {
 }
 
 @(test)
-retained_optional_call_fails_closed :: proc(t: ^testing.T) {
+retained_optional_call_retains_result_mode :: proc(t: ^testing.T) {
 	for optional in ([?]Retained_Proc_Optional{.None, .Boolean}) {
 		f: Retained_Builtin_Test
 		if !retained_builtin_test_make(t, &f, "f()", .Identifier) {
@@ -168,7 +168,10 @@ retained_optional_call_fails_closed :: proc(t: ^testing.T) {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.mode, Addressing_Mode.Value)
 		} else {
-			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Optional_Ok)
+			testing.expect_value(t, result.type, integer)
+			testing.expect(t, result.optional_results != 0)
 		}
 		retained_builtin_test_destroy(&f)
 	}

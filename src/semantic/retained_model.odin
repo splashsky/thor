@@ -222,6 +222,7 @@ Retained_Operand :: struct {
 	intrinsic_effect: Retained_Intrinsic_Effect,
 	utf16_cstring_source: Exact_ID,
 	generic_record_owner: Symbol_ID,
+	optional_results: Type_ID,
 	diverges: bool,
 	call_falls_through: bool,
 	optional_exit_statement: bool,
