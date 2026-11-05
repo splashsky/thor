@@ -448,6 +448,8 @@ All runs record the reference version and binary digest. Outputs go under
     `THOR_M3_JSON_ERRORS`, `THOR_M3_STRING_OPTIONS`,
     `THOR_M3_ERROR_POS_STYLE`, `THOR_M3_PANIC_POLICY`,
     `THOR_M3_INTRINSICS_PROFILE`, `THOR_M3_TARGET_FEATURES`.
+  - `THOR_M3_BODY_CENSUS` optionally supplies a second output path together
+    with `THOR_M3_OUTPUT`, enabling independent body-stop observations.
   With `THOR_M3_OUTPUT` it calls `retained_check_program` and writes one binary
   record: the first uncovered event, a graph/tool failure, or a complete early
   source/graph rejection for comparison. Without it, it runs the per-package
@@ -492,3 +494,19 @@ python tools/retained_coverage.py --probe <graph-probe> [--arguments-probe <argu
 - The record `owner` field is only an instrumentation default: `builtins` for
   a resolved builtin, `decl` for a collection-stage stop, otherwise `compose`.
   It does not say which component must fix the stop.
+
+For a single graph, run the body census instead of the corpus:
+
+```
+python tools\retained_coverage.py --probe build\body-census-probe.exe --library-root <root> --target-os windows --target-arch amd64 --intrinsics-profile 11 --output build\body-census --body-census <input>
+```
+
+Build the graph probe with `odin test src\driver -keep-executable
+-out:build\body-census-probe.exe -o:speed -define:THOR_M3_COVERAGE=true
+-define:ODIN_TEST_NAMES=driver.graph_retained_development`, supplying the
+required probe environment for its initial run. The tool prints individual
+stops grouped by kind and by file, with diagnostic-bearing bodies separately
+identified; `--census-timeout` sets the positive timeout in seconds (default
+300). It fails rather than reporting an empty body worklist if an earlier
+stage stops. The census is an observation of each body's first stop, not
+proof that the remaining body checks or the program succeed.

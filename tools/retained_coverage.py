@@ -21,6 +21,7 @@ from corpus import expectations, fingerprint, load_cases, normalized, read_case_
 
 
 HEADER = struct.Struct("<BBHQQIIB")
+BODY_RECORD = struct.Struct("<BBHQQIIBQQIIIB")
 NEUTRAL_FLAGS = {"-json-errors", "-thread-count:1"}
 CHECK_FLAGS = ("-no-entry-point", "-strict-style", "-vet", "-warnings-as-errors")
 VET_FLAGS = (
@@ -396,6 +397,121 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
             "owner": owner, "tool_failure": status == 2}
 
 
+def decode_body_census(data: bytes, kinds: list[str]) -> list[dict]:
+    if len(data) < 9 or data[:5] != b"THBC1":
+        raise ToolError("The body census returned an invalid header.")
+    count, = struct.unpack_from("<I", data, 5)
+    offset = 9
+    records = []
+    for _ in range(count):
+        if len(data) - offset < BODY_RECORD.size:
+            raise ToolError("The body census returned a truncated record.")
+        status, stage, kind, start, end, file_id, builtin, is_builtin, line, column, diagnostics, path_size, name_size, owner = BODY_RECORD.unpack_from(data, offset)
+        offset += BODY_RECORD.size
+        if (status not in (0, 1) or stage != 7 or kind >= len(kinds) or end < start
+                or not file_id or is_builtin not in (0, 1) or bool(builtin) != bool(is_builtin)
+                or (status == 1 and (not diagnostics or is_builtin)) or not line or not column
+                or owner != (2 if is_builtin else 1)
+                or not path_size or not name_size or path_size + name_size > len(data) - offset):
+            raise ToolError("The body census returned an invalid record.")
+        try:
+            path = data[offset:offset + path_size].decode("utf-8")
+            name = data[offset + path_size:offset + path_size + name_size].decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise ToolError("The body census returned invalid UTF-8.") from error
+        offset += path_size + name_size
+        if os.name == "nt":
+            path = path.replace("/", "\\")
+        construct = f"Builtin#{builtin}" if is_builtin else kinds[kind]
+        records.append({"status": "diagnostic" if status else "uncovered", "stage": stage,
+                        "construct": construct, "owner": "builtins" if owner == 2 else "stmt_or_expr",
+                        "source": path, "line": line, "column": column, "start": start, "end": end,
+                        "file": file_id, "procedure": name, "diagnostic_count": diagnostics})
+    if offset != len(data):
+        raise ToolError("The body census returned trailing data.")
+    return records
+
+
+def format_body_census(records: list[dict]) -> str:
+    stops = [record for record in records if record["status"] == "uncovered"]
+    lines = [f"Body stops: {len(stops)}; bodies with diagnostics: {len(records) - len(stops)}",
+             "", "By construct:"]
+    constructs = Counter(record["construct"] for record in stops)
+    for kind, count in sorted(constructs.items(), key=lambda item: (-item[1], item[0])):
+        lines.append(f"  {kind}: {count}")
+        for record in stops:
+            if record["construct"] == kind:
+                lines.append(f"    {record['source']}:{record['line']}:{record['column']}  "
+                             f"{record['procedure']}  owner={record['owner']}  diagnostics={record['diagnostic_count']}")
+    lines.extend(["", "By file:"])
+    files = Counter(record["source"] for record in records)
+    for path, count in sorted(files.items(), key=lambda item: (-item[1], item[0])):
+        lines.append(f"  {path}: {count}")
+        for record in records:
+            if record["source"] == path:
+                kind = record["construct"] if record["status"] == "uncovered" else "Diagnostic"
+                lines.append(f"    {record['line']}:{record['column']}  {record['procedure']}  "
+                             f"{kind}  owner={record['owner']}  diagnostics={record['diagnostic_count']}")
+    return "\n".join(lines)
+
+
+def body_census(args: argparse.Namespace, config: dict, probe: Path, reference: Path) -> int:
+    output = args.output.resolve()
+    if not output.is_relative_to((ROOT / "build").resolve()):
+        raise ToolError("Coverage output must be inside build.")
+    output.mkdir(parents=True, exist_ok=True)
+    binary, census_file = output / "result.bin", output / "body-census.bin"
+    binary.unlink(missing_ok=True)
+    census_file.unlink(missing_ok=True)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("THOR_M3_")}
+    env.update(config["environment"])
+    reference_info = fingerprint(reference, config["reference"], config, env)
+    bits, limit, _, unsupported = checking_options([], args.target_os, args.target_arch)
+    if unsupported:
+        raise ToolError("Cannot construct the default checking options.")
+    env.update(THOR_M3_ROOT=str(args.library_root.resolve()), THOR_M3_INPUT=str(args.body_census.resolve()),
+               THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=args.target_os, THOR_M3_ARCH=args.target_arch,
+               THOR_M3_OUTPUT=str(binary), THOR_M3_BODY_CENSUS=str(census_file), THOR_M3_OPTIONS=bits,
+               THOR_M3_ERROR_LIMIT=limit, THOR_M3_ERROR_POS_STYLE="default", THOR_M3_PANIC_POLICY="report",
+               THOR_M3_JSON_ERRORS="0", THOR_M3_REFERENCE_SHA256=reference_info["sha256"])
+    if args.intrinsics_profile is not None:
+        env["THOR_M3_INTRINSICS_PROFILE"] = args.intrinsics_profile
+    try:
+        completed = measured_probe([str(probe)], cwd=ROOT, env=env, timeout=args.census_timeout)
+    except subprocess.TimeoutExpired as error:
+        raise ToolError(f"Body census timed out after {args.census_timeout} seconds.") from error
+    if completed.returncode != 0 or not binary.is_file() or not census_file.is_file():
+        raise ToolError("Body census probe failed: " + completed.stderr.decode("utf-8", errors="replace"))
+    kinds = syntax_kinds()
+    result = decode_result(binary.read_bytes(), kinds)
+    if result["status"] != "uncovered" or result.get("tool_failure"):
+        raise ToolError("Body census did not reach semantic checking.")
+    records = decode_body_census(census_file.read_bytes(), kinds)
+    print(f"Input: {args.body_census.resolve()}")
+    print(f"Library root: {args.library_root.resolve()}")
+    version = stream(reference_info["version"], "stdout").decode("utf-8", errors="replace").strip()
+    print(f"Reference: {version} SHA-256 {reference_info['sha256']}")
+    print(f"Probe SHA-256: {digest(probe)}; target: {args.target_os}_{args.target_arch}; "
+          f"intrinsics profile: {args.intrinsics_profile}")
+    if result["stage"] < 7:
+        location = result["source"]
+        if location:
+            if os.name == "nt":
+                location = location.replace("/", "\\")
+            data = Path(location).read_bytes()
+            if result["start"] > len(data):
+                raise ToolError("The first stop is outside its source file.")
+            prefix = data[:result["start"]].decode("utf-8")
+            location = f"{location}:{prefix.count(chr(10)) + 1}:{len(prefix.rsplit(chr(10), 1)[-1]) + 1}"
+        print(f"Body census not reached: stage={result['stage']} construct={result['construct']} "
+              f"location={location} offset={result['start']}")
+        return 1
+    if result["stage"] == 7 and not records:
+        raise ToolError("The body census omitted the first body stop.")
+    print(format_body_census(records))
+    return 0
+
+
 def compare_diagnostics(candidate: dict, reference: dict, source: Path, output: Path) -> list[str]:
     if reference["error"] or reference["exit_code"] not in (0, 1):
         raise ToolError(f"Reference compilation failed to complete: {reference['error'] or reference['exit_code']}")
@@ -508,6 +624,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     binary.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update(config["environment"])
+    env.pop("THOR_M3_BODY_CENSUS", None)
     env.pop("THOR_M3_INTRINSICS_PROFILE", None)
     if intrinsics_profile is not None:
         env["THOR_M3_INTRINSICS_PROFILE"] = intrinsics_profile
@@ -660,13 +777,19 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--intrinsics-profile", choices=("00", "01", "10", "11"),
                         help="Attest selected-reference atomic-order and fast-math profiles, respectively.")
+    parser.add_argument("--body-census", type=Path, help="Census procedure body stops for this input instead of the corpus.")
+    parser.add_argument("--census-timeout", type=int, default=300)
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 4:
         raise ToolError("Use between one and four coverage jobs.")
+    if args.census_timeout <= 0:
+        raise ToolError("The census timeout must be positive.")
+    config = load_config()
+    if args.body_census:
+        return body_census(args, config, executable(args.probe), reference_executable(config, args.reference))
     output = args.output.resolve()
     if not output.is_relative_to((ROOT / "build").resolve()):
         raise ToolError("Coverage output must be inside build.")
-    config = load_config()
     cases = load_cases(ROOT / "tests" / "corpus" / "manifest.json", config["source_suffix"])
     if args.case_list:
         names, _ = read_case_list(args.case_list)

@@ -179,7 +179,7 @@ graph_retained_inventory_uses_selected_package_names :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false, target_feature_mode := semantic.Retained_Target_Feature_Mode.Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false, target_feature_mode := semantic.Retained_Target_Feature_Mode.Unknown, census: ^semantic.Retained_Body_Census = nil) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -315,6 +315,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		panic_policy = panic_policy,
 		target_features_proven = target_features_proven,
 		target_feature_mode = target_feature_mode,
+		body_census = census,
 	})
 }
 
@@ -421,6 +422,69 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 	if result.first_is_builtin {bytes[28] = 1}
 	copy(bytes[29:29 + len(name)], transmute([]u8)name)
 	return os.write_entire_file(path, bytes) == nil
+}
+
+@(private="package")
+graph_retained_census_uint :: proc(bytes: []u8, offset: ^int, value: u64, size: int) {
+	for i in 0..<size {bytes[offset^ + i] = u8((value >> uint(i * 8)) & 255)}
+	offset^ += size
+}
+
+@(private="package", require_results)
+graph_retained_write_body_census :: proc(path: string, graph: ^Package_Graph, census: semantic.Retained_Body_Census) -> bool {
+	if census.count < 0 || census.count > len(census.records) || u64(census.count) > u64(max(u32)) {return false}
+	size := 9
+	for record in census.records[:census.count] {
+		index, owner := int(record.result.first.file) - 1, int(record.procedure.file) - 1
+		if index < 0 || index >= graph.file_count || owner < 0 || owner >= graph.file_count {return false}
+		view, view_error := source.view(graph.files[index].unit.snapshot)
+		_, owner_error := source.view(graph.files[owner].unit.snapshot)
+		if view_error != .None || owner_error != .None ||
+		   source.validate_span(graph.files[index].unit.snapshot, record.result.first) != .None ||
+		   source.validate_span(graph.files[owner].unit.snapshot, record.procedure) != .None ||
+		   record.diagnostic_count < 0 || u64(record.diagnostic_count) > u64(max(u32)) {return false}
+		name_size := int(record.procedure.end - record.procedure.start)
+		if u64(len(view.name)) > u64(max(u32)) || u64(name_size) > u64(max(u32)) ||
+		   len(view.name) > max(int) - size - 58 || name_size > max(int) - size - 58 - len(view.name) {
+			return false
+		}
+		size += 58 + len(view.name) + name_size
+	}
+	bytes := make([]u8, size, context.allocator)
+	if len(bytes) != size {return false}
+	defer delete(bytes)
+	copy(bytes, "THBC1")
+	offset := 5
+	graph_retained_census_uint(bytes, &offset, u64(census.count), 4)
+	for record in census.records[:census.count] {
+		snapshot := graph.files[int(record.result.first.file) - 1].unit.snapshot
+		view, _ := source.view(snapshot)
+		position, error := source.locate(snapshot, record.result.first.start)
+		owner_view, _ := source.view(graph.files[int(record.procedure.file) - 1].unit.snapshot)
+		if error != .None {return false}
+		name := owner_view.text[int(record.procedure.start):int(record.procedure.end)]
+		status := u64(1) if record.diagnostic else 0
+		builtin := u64(1) if record.result.first_is_builtin else 0
+		graph_retained_census_uint(bytes, &offset, status, 1)
+		graph_retained_census_uint(bytes, &offset, u64(record.result.stage), 1)
+		graph_retained_census_uint(bytes, &offset, u64(record.result.first_kind), 2)
+		graph_retained_census_uint(bytes, &offset, record.result.first.start, 8)
+		graph_retained_census_uint(bytes, &offset, record.result.first.end, 8)
+		graph_retained_census_uint(bytes, &offset, u64(record.result.first.file), 4)
+		graph_retained_census_uint(bytes, &offset, u64(record.result.first_builtin), 4)
+		graph_retained_census_uint(bytes, &offset, builtin, 1)
+		graph_retained_census_uint(bytes, &offset, position.line, 8)
+		graph_retained_census_uint(bytes, &offset, position.column, 8)
+		graph_retained_census_uint(bytes, &offset, u64(record.diagnostic_count), 4)
+		graph_retained_census_uint(bytes, &offset, u64(len(view.name)), 4)
+		graph_retained_census_uint(bytes, &offset, u64(len(name)), 4)
+		graph_retained_census_uint(bytes, &offset, 2 if record.result.first_is_builtin else 1, 1)
+		copy(bytes[offset:], transmute([]u8)view.name)
+		offset += len(view.name)
+		copy(bytes[offset:], transmute([]u8)name)
+		offset += len(name)
+	}
+	return offset == len(bytes) && os.write_entire_file(path, bytes) == nil
 }
 
 @(test)
@@ -1286,7 +1350,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-policy-init" && path != "/retained-policy-fini" && path != "/retained-policy-init-unknown" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
-	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
+	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
 	   path != "/retained-imaginary" && path != "/retained-replay" && path != "/retained-replay-wrapped" &&
@@ -3013,6 +3077,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nempty :: proc() {}\nreturned :: proc() { return }\ndeferred :: proc() { unknown() }\nlocal :: proc() { x := 1; _ = x }\nnested :: proc() { { unknown() } }\n"
 	case "/retained-bodies/b.odin":
 		text = "package p\n"
+	case "/retained-body-census/a.odin":
+		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nsecond :: proc() { x := struct {}{}; _ = x }\n"
+	case "/retained-body-census/b.odin":
+		text = "package p\n"
 	case "/retained-shadow/a.odin":
 		text = "package p\ntyped :: proc(x: int) {}\n"
 	case "/retained-shadow/b.odin":
@@ -3035,6 +3103,44 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	if len(output) < len(text) {return 0, .Too_Large}
 	copy(output, text)
 	return len(text), .None
+}
+
+@(test)
+graph_retained_body_census_isolates_findings :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-body-census", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	normal, normal_error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, normal_error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, normal.stage, semantic.Retained_Program_Stage.Bodies)
+	records: [3]semantic.Retained_Body_Census_Record
+	census := semantic.Retained_Body_Census{records = records[:]}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, census = &census)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result, normal)
+	if !testing.expect_value(t, census.count, 3) {return}
+	testing.expect(t, !records[0].diagnostic && records[1].diagnostic && !records[2].diagnostic)
+	testing.expect(t, records[0].diagnostic_count > 0 && records[1].diagnostic_count > 0 && records[2].diagnostic_count == 0)
+	testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Call_Expression)
+	testing.expect_value(t, records[2].result.first_kind, syntax.Kind.Composite_Expression)
+	for record, index in records {
+		snapshot := graph.files[int(record.procedure.file) - 1].unit.snapshot
+		view, view_error := source.view(snapshot)
+		if !testing.expect(t, view_error == .None && source.validate_span(snapshot, record.procedure) == .None) {return}
+		names := [?]string{"first", "diagnostic", "second"}
+		testing.expect_value(t, view.text[int(record.procedure.start):int(record.procedure.end)], names[index])
+	}
+	testing.expect_value(t, graph.finding_count, 0)
+	small := semantic.Retained_Body_Census{records = records[:1]}
+	_, small_error := graph_retained_program(&graph, default_check_description(), context.allocator, census = &small)
+	testing.expect_value(t, small_error, semantic.Error.Exhausted)
+	testing.expect_value(t, small.count, 1)
 }
 
 @(test)
@@ -5934,7 +6040,7 @@ graph_retained_target_selection :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, target_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, target_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage, census_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -5943,6 +6049,10 @@ when #config(THOR_M3_COVERAGE, false) {
 		arch_size, arch_error := environment.read("THOR_M3_ARCH", arch_storage[:])
 		target_size, target_error := environment.read("THOR_M3_TARGET", target_storage[:])
 		output_size, output_error := environment.read("THOR_M3_OUTPUT", output_storage[:])
+		census_size, census_error := environment.read("THOR_M3_BODY_CENSUS", census_storage[:])
+		if census_error == .None {
+			if !testing.expect(t, census_size > 0 && output_error == .None && output_size > 0) {return}
+		} else if !testing.expect(t, census_error == .Not_Found) {return}
 		option_size, option_error := environment.read("THOR_M3_OPTIONS", option_storage[:])
 		limit_size, limit_error := environment.read("THOR_M3_ERROR_LIMIT", limit_storage[:])
 		json_size, json_error := environment.read("THOR_M3_JSON_ERRORS", json_storage[:])
@@ -6075,14 +6185,36 @@ when #config(THOR_M3_COVERAGE, false) {
 				return
 			}
 			if graph_retained_has_error(&graph) {
+				if census_error == .None {
+					testing.expectf(t, false, "body census input has source or graph findings")
+					return
+				}
 				if json_error == .None {
 					if !testing.expect(t, json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
 				} else if !testing.expect(t, json_error == .Not_Found) {return}
 				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1', metadata.error_pos_style == .Unix))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode)
+			census: semantic.Retained_Body_Census
+			census_ptr: ^semantic.Retained_Body_Census
+			if census_error == .None {
+				capacity := 0
+				for file in graph.files[:graph.file_count] {
+					if file.unit.excluded || file.unit.front_parsed == nil {continue}
+					count := len((^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes)
+					if !testing.expect(t, count <= max(int) - capacity) {return}
+					capacity += count
+				}
+				census.records = make([]semantic.Retained_Body_Census_Record, capacity, context.allocator)
+				if !testing.expect(t, len(census.records) == capacity) {return}
+				census_ptr = &census
+			}
+			defer if census.records != nil {delete(census.records)}
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode, census_ptr)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
+			if census_ptr != nil {
+				if !testing.expect(t, graph_retained_write_body_census(string(census_storage[:census_size]), &graph, census)) {return}
+			}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}

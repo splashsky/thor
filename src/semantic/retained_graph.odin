@@ -43,6 +43,7 @@ Retained_Program_Input :: struct {
 	panic_policy: Retained_Panic_Policy,
 	target_features_proven: bool,
 	target_feature_mode: Retained_Target_Feature_Mode,
+	body_census: ^Retained_Body_Census,
 }
 
 Retained_Program_Stage :: enum {
@@ -63,6 +64,18 @@ Retained_Program_Result :: struct {
 	first_kind: syntax.Kind,
 	first_builtin: Builtin_ID,
 	first_is_builtin: bool,
+}
+
+Retained_Body_Census_Record :: struct {
+	result: Retained_Program_Result,
+	procedure: source.Span,
+	diagnostic: bool,
+	diagnostic_count: int,
+}
+
+Retained_Body_Census :: struct {
+	records: []Retained_Body_Census_Record,
+	count: int,
 }
 
 @(private="package")
@@ -238,6 +251,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	   input.initial_package < 0 || input.initial_package >= input.package_count ||
 	   input.runtime_package < 0 || input.runtime_package >= input.package_count ||
 	   input.error_limit < 0 {return {}, .Invalid_Value}
+	if input.body_census != nil && input.body_census.count != 0 {return {}, .Invalid_Value}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	artifact, artifact_error := create_artifact(input.scratch)
 	if artifact_error != .None {return {}, artifact_error}
@@ -662,10 +676,38 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 	}
+	census_first: Retained_Program_Result
 	for body in bodies[:body_count] {
 		check := retained_program_context(input, checker, files[body.file_index].scope, packages[input.runtime_package], body.file_index, contexts, &sink)
 		check.node, check.retention_owner = body.expression, body.symbol
+		saved_sink := sink
+		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:]}}
 		body_error := retained_check_procedure_body(check, &report)
+		if input.body_census != nil {
+			diagnostic_count := sink.message_count - saved_sink.message_count
+			is_diagnostic := body_error == .Diagnostic_Limit || body_error == .None && diagnostic_count > 0
+			if body_error != .None && body_error != .Uncovered_Construct && body_error != .Diagnostic_Limit {
+				return {}, body_error
+			}
+			if body_error == .Uncovered_Construct || is_diagnostic {
+				if input.body_census.count >= len(input.body_census.records) {return {}, .Exhausted}
+				result: Retained_Program_Result
+				result_error: Error
+				if is_diagnostic {
+					result, result_error = retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)
+				} else {
+					result, result_error = retained_program_uncovered(.Bodies, &report)
+				}
+				if result_error != .Uncovered_Construct {return {}, result_error}
+				procedure, span_error := symbol_span(artifact, body.symbol)
+				if span_error != .None {return {}, span_error}
+				input.body_census.records[input.body_census.count] = {result, procedure, is_diagnostic, diagnostic_count}
+				input.body_census.count += 1
+				if input.body_census.count == 1 {census_first = result}
+			}
+			sink = saved_sink
+			continue
+		}
 		if body_error == .Uncovered_Construct {return retained_program_uncovered(.Bodies, &report)}
 		if body_error == .Diagnostic_Limit {return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)}
 		if body_error != .None {return {}, body_error}
@@ -673,6 +715,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)
 		}
 	}
+	if input.body_census != nil && input.body_census.count != 0 {return census_first, .Uncovered_Construct}
 	if foreign_pending.import_count != 0 {
 		first := foreign_pending.imports[0]
 		return {stage = .Completeness, first = first.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct

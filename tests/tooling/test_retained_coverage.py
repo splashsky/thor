@@ -16,6 +16,23 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_body_census_decodes_and_groups_records(self):
+        record = struct.Struct("<BBHQQIIBQQIIIB")
+        data = b"THBC1" + struct.pack("<I", 2)
+        data += record.pack(0, 7, 0, 5, 6, 1, 0, 0, 2, 3, 0, 6, 3, 1) + b"a.odinfoo"
+        data += record.pack(1, 7, 0, 9, 10, 1, 0, 0, 4, 5, 1, 6, 3, 1) + b"a.odinbar"
+        entries = retained_coverage.decode_body_census(data, ["Identifier_Expression"])
+        self.assertEqual(entries[0]["procedure"], "foo")
+        self.assertEqual(entries[0]["owner"], "stmt_or_expr")
+        self.assertEqual(entries[1]["status"], "diagnostic")
+        grouped = retained_coverage.format_body_census(entries)
+        self.assertIn("Identifier_Expression: 1", grouped)
+        self.assertIn("a.odin: 2", grouped)
+        self.assertIn("a.odin:2:3", grouped)
+        for invalid in (data[:-1], data + b"x", b"wrong" + data[5:]):
+            with self.assertRaises(ToolError):
+                retained_coverage.decode_body_census(invalid, ["Identifier_Expression"])
+
     def test_intrinsics_attestation_is_explicit(self):
         case = {"id": "test-intrinsics-profile", "path": "cases/example", "mode": "check", "flags": []}
         config = {"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1}}
@@ -25,7 +42,7 @@ class RetainedCoverageTests(unittest.TestCase):
             environments.append(kwargs["env"])
             raise retained_coverage.subprocess.TimeoutExpired(args[0], 1)
 
-        with patch.dict(os.environ, {"THOR_M3_INTRINSICS_PROFILE": "11"}), \
+        with patch.dict(os.environ, {"THOR_M3_INTRINSICS_PROFILE": "11", "THOR_M3_BODY_CENSUS": "unexpected"}), \
              patch.object(retained_coverage, "measured_probe", side_effect=timeout):
             for profile in (None, "01"):
                 retained_coverage.evaluate(
@@ -34,6 +51,7 @@ class RetainedCoverageTests(unittest.TestCase):
                     target_os="windows", target_arch="amd64", intrinsics_profile=profile)
         self.assertNotIn("THOR_M3_INTRINSICS_PROFILE", environments[0])
         self.assertEqual(environments[1]["THOR_M3_INTRINSICS_PROFILE"], "01")
+        self.assertTrue(all("THOR_M3_BODY_CENSUS" not in environment for environment in environments))
 
     def test_error_position_style_selection_and_fail_closed_options(self):
         select = retained_coverage.selected_error_pos_style

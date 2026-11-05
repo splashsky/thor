@@ -5313,6 +5313,26 @@ and before entry checking; it does not treat an unvalidated name as unique.
 It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
+The optional development-only `body_census` borrows an exclusive
+`Retained_Body_Census` with `count = 0` and caller-owned fixed-capacity record
+storage. Once the bodies stage is reached, it checks each queued body in order,
+records that body's first uncovered event or completed diagnostic outcome, and
+restores the complete by-value diagnostic sink after every body. A record
+contains the normal stage, kind, builtin identity and source span, the
+enclosing procedure's name span, whether the body stopped with diagnostics
+rather than an uncovered event, and the number of buffered diagnostics. An
+uncovered body may also have buffered partial diagnostics, which are counted
+but never published. Completed bodies without diagnostics have no record.
+Insufficient record capacity returns `Exhausted` with the recorded prefix;
+other subcheck failures propagate. The caller retains the record values and
+must keep the source snapshots live to interpret spans. The checker retains
+neither the census nor its storage, performs no I/O for it, and allocates no
+record storage. Its regular scratch and diagnostic allocation rules still
+apply. If any body is recorded, the overall result is the first record's
+uncovered result and never a successful check; earlier-stage stops remain
+unchanged. Census results are development observations, not proof of
+whole-program checking or publishable diagnostics. Results are deterministic
+for equal inputs and allocator behavior; cancellation is between calls.
 An authenticated polymorphic procedure declaration whose parameters and
 results are proven by the retained generic-header rules, whose represented
 attributes and calling convention are valid, and whose body is present remains
