@@ -67622,9 +67622,31 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_return_undeclared_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_undeclared_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_proc_where_multiple_instances",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_proc_where_multiple_instances",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false:",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_proc_where_multiple_instances_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_proc_where_multiple_instances_wrapped",
       "mode": "check",
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
@@ -67641,6 +67663,17 @@
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'",
       "diagnostic_position": {"offset": 53, "line": 3, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_value_call_wrong_bool_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_call_wrong_bool_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(true)' to 'int' from 'untyped bool'",
+      "diagnostic_position": {"offset": 55, "line": 3, "column": 21},
       "diagnostic_severity": "error"
     },
     {
@@ -67669,6 +67702,17 @@
       "id": "m3generics_group_nested_siblings",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_nested_siblings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got identifier",
+      "diagnostic_position": {"offset": 105, "line": 5, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_nested_siblings_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_nested_siblings_wrapped",
       "mode": "check",
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
