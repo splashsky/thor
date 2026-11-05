@@ -1,6 +1,110 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_capacity",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_capacity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_capacity_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_capacity_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_capacity_value",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_capacity_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_capacity_value_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_capacity_value_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_capacity_variable",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "m3runtime_generic_capacity_variable_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "m3runtime_generic_capacity_specialized",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_specialized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Polymorphic array length cannot have a specialization"
+    },
+    {
+      "id": "m3runtime_generic_capacity_specialized_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_specialized_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Polymorphic array length cannot have a specialization"
+    },
+    {
+      "id": "m3runtime_generic_capacity_typeid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_typeid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "m3runtime_generic_capacity_typeid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_typeid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "m3runtime_generic_capacity_constrained",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_constrained",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Polymorphic array length cannot have a specialization"
+    },
+    {
+      "id": "m3runtime_generic_capacity_constrained_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_capacity_constrained_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Polymorphic array length cannot have a specialization"
+    },
+    {
       "id": "m3runtime_generic_no_alias_type",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_no_alias_type",

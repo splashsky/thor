@@ -1339,6 +1339,12 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-flagged-invalid" && path != "/retained-generic-flagged-invalid-wrapped" &&
 	   path != "/retained-generic-flagged-shadow" && path != "/retained-generic-flagged-shadow-wrapped" &&
 	   path != "/retained-generic-flagged-alias" && path != "/retained-generic-flagged-alias-wrapped" &&
+	   path != "/retained-generic-capacity" && path != "/retained-generic-capacity-wrapped" &&
+	   path != "/retained-generic-capacity-value" && path != "/retained-generic-capacity-value-wrapped" &&
+	   path != "/retained-generic-capacity-invalid" && path != "/retained-generic-capacity-invalid-wrapped" &&
+	   path != "/retained-generic-capacity-specialized" && path != "/retained-generic-capacity-specialized-wrapped" &&
+	   path != "/retained-generic-capacity-typeid" && path != "/retained-generic-capacity-typeid-wrapped" &&
+	   path != "/retained-generic-capacity-constrained" && path != "/retained-generic-capacity-constrained-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1544,6 +1550,30 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nPtr :: ^int\nwork :: proc(#no_alias p: Ptr, x: $T) {}\n"
 	case "/retained-generic-flagged-alias-wrapped/a.odin":
 		text = "package p\nPtr :: (^int)\nwork :: (proc(#no_alias p: (Ptr), x: ($T)) {})\n"
+	case "/retained-generic-capacity/a.odin":
+		text = "package p\nwork :: proc(a: ^$D/[dynamic; $N]$T, b: [N]T, loc := #caller_location) #no_bounds_check {}\n"
+	case "/retained-generic-capacity-wrapped/a.odin":
+		text = "package p\nwork :: (proc(a: (^($D/([dynamic; ($N)]($T)))), b: ([(N)](T)), loc := (#caller_location)) #no_bounds_check {})\n"
+	case "/retained-generic-capacity-value/a.odin":
+		text = "package p\nwork :: proc($n: bool, a: [dynamic; n]$T) {}\n"
+	case "/retained-generic-capacity-value-wrapped/a.odin":
+		text = "package p\nwork :: (proc($n: (bool), a: ([dynamic; (n)]($T))) {})\n"
+	case "/retained-generic-capacity-invalid/a.odin":
+		text = "package p\nwork :: proc(n: int, a: [dynamic; n]$T) {}\n"
+	case "/retained-generic-capacity-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(n: (int), a: ([dynamic; (n)]($T))) {})\n"
+	case "/retained-generic-capacity-specialized/a.odin":
+		text = "package p\nwork :: proc(a: [dynamic; $N/int]$T) {}\n"
+	case "/retained-generic-capacity-specialized-wrapped/a.odin":
+		text = "package p\nwork :: (proc(a: ([dynamic; ($N/(int))]($T))) {})\n"
+	case "/retained-generic-capacity-typeid/a.odin":
+		text = "package p\nwork :: proc($T: typeid, a: [dynamic; T]u8) {}\n"
+	case "/retained-generic-capacity-typeid-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid, a: ([dynamic; (T)](u8))) {})\n"
+	case "/retained-generic-capacity-constrained/a.odin":
+		text = "package p\nwork :: proc(a: $T/[]$E, b: [dynamic; T]u8) {}\n"
+	case "/retained-generic-capacity-constrained-wrapped/a.odin":
+		text = "package p\nwork :: (proc(a: ($T/([]($E))), b: ([dynamic; (T)](u8))) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1619,6 +1649,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-flagged-invalid/b.odin", "/retained-generic-flagged-shadow/b.odin",
 	     "/retained-generic-flagged-invalid-wrapped/b.odin", "/retained-generic-flagged-shadow-wrapped/b.odin",
 	     "/retained-generic-flagged-alias/b.odin", "/retained-generic-flagged-alias-wrapped/b.odin",
+	     "/retained-generic-capacity/b.odin", "/retained-generic-capacity-wrapped/b.odin",
+	     "/retained-generic-capacity-value/b.odin", "/retained-generic-capacity-value-wrapped/b.odin",
+	     "/retained-generic-capacity-invalid/b.odin", "/retained-generic-capacity-invalid-wrapped/b.odin",
+	     "/retained-generic-capacity-specialized/b.odin", "/retained-generic-capacity-specialized-wrapped/b.odin",
+	     "/retained-generic-capacity-typeid/b.odin", "/retained-generic-capacity-typeid-wrapped/b.odin",
+	     "/retained-generic-capacity-constrained/b.odin", "/retained-generic-capacity-constrained-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2387,6 +2423,31 @@ graph_retained_program_defers_flagged_generic_headers :: proc(t: ^testing.T) {
 		{"/retained-generic-flagged-invalid", .Resolution}, {"/retained-generic-flagged-invalid-wrapped", .Resolution},
 		{"/retained-generic-flagged-shadow", .Resolution}, {"/retained-generic-flagged-shadow-wrapped", .Resolution},
 		{"/retained-generic-flagged-alias", .Completeness}, {"/retained-generic-flagged-alias-wrapped", .Completeness},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_defers_generic_capacities :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-capacity", .Completeness}, {"/retained-generic-capacity-wrapped", .Completeness},
+		{"/retained-generic-capacity-value", .Completeness}, {"/retained-generic-capacity-value-wrapped", .Completeness},
+		{"/retained-generic-capacity-invalid", .Resolution}, {"/retained-generic-capacity-invalid-wrapped", .Resolution},
+		{"/retained-generic-capacity-specialized", .Resolution}, {"/retained-generic-capacity-specialized-wrapped", .Resolution},
+		{"/retained-generic-capacity-typeid", .Resolution}, {"/retained-generic-capacity-typeid-wrapped", .Resolution},
+		{"/retained-generic-capacity-constrained", .Resolution}, {"/retained-generic-capacity-constrained-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

@@ -9,6 +9,7 @@ Retained_Generic_Header_Name :: struct {
 	name: string,
 	span: source.Span,
 	type_parameter: bool,
+	symbolic_count: bool,
 }
 
 @(private="package")
@@ -24,7 +25,7 @@ Retained_Generic_Header :: struct {
 }
 
 @(private="package", require_results)
-retained_generic_header_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID, type_parameter: bool, header: ^Retained_Generic_Header) -> Error {
+retained_generic_header_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID, type_parameter: bool, header: ^Retained_Generic_Header, symbolic_count := false) -> Error {
 	node, error := syntax.node(input.tree, id)
 	view, view_error := source.view(input.snapshot)
 	if error != .None || view_error != .None || node.kind != .Name ||
@@ -45,7 +46,7 @@ retained_generic_header_name :: proc(input: Retained_Check_Input, id: syntax.Nod
 		return .None
 	}
 	if reserve(&header.names, len(header.names) + 1) != nil {return .Allocation_Failed}
-	append(&header.names, Retained_Generic_Header_Name{name, node.span, type_parameter})
+	append(&header.names, Retained_Generic_Header_Name{name, node.span, type_parameter, symbolic_count})
 	return .None
 }
 
@@ -107,7 +108,7 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 		   after_error != .None {return false, .Invalid_Value}
 		if after != 0 {return false, .None}
 		header.polymorphic = true
-		if add_error := retained_generic_header_name(input, name, true, header); add_error != .None {return false, add_error}
+		if add_error := retained_generic_header_name(input, name, true, header, true); add_error != .None {return false, add_error}
 		return true, .None
 	case .Parenthesized_Expression, .Type_Region:
 		child, child_error := syntax.first_child(input.tree, id)
@@ -183,10 +184,78 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 			if known_error != .None || !known {return known, known_error}
 		}
 		header.polymorphic = true
-		if add_error := retained_generic_header_name(input, name_node, true, header); add_error != .None {return false, add_error}
+		if add_error := retained_generic_header_name(input, name_node, true, header, slash == 0); add_error != .None {return false, add_error}
 		return true, .None
+	case .Array_Type, .Fixed_Dynamic_Array_Type:
+		parameters, parameters_error := syntax.first_child(input.tree, id)
+		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		element, element_error := syntax.next_sibling(input.tree, parameters)
+		if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   element_error != .None || element == 0 {return false, .Invalid_Value}
+		after_element, after_error := syntax.next_sibling(input.tree, element)
+		if after_error != .None || after_element != 0 {return false, .Invalid_Value}
+		count, count_error := syntax.first_child(input.tree, parameters)
+		if count_error != .None || count == 0 {return false, .Invalid_Value}
+		if node.kind == .Fixed_Dynamic_Array_Type {
+			marker, marker_error := syntax.node(input.tree, count)
+			separator, separator_error := syntax.next_sibling(input.tree, count)
+			if marker_error != .None || marker.kind != .Operator || marker.tokens.end != marker.tokens.start + 1 ||
+			   separator_error != .None || separator == 0 {return false, .Invalid_Value}
+			marker_token, marker_token_error := syntax.token(input.tree, marker.tokens.start)
+			separator_node, separator_node_error := syntax.node(input.tree, separator)
+			if marker_token_error != .None || marker_token.kind != .Kw_Dynamic || marker_token.span != marker.span ||
+			   separator_node_error != .None || separator_node.kind != .Operator ||
+			   separator_node.tokens.end != separator_node.tokens.start + 1 {return false, .Invalid_Value}
+			separator_token, separator_token_error := syntax.token(input.tree, separator_node.tokens.start)
+			if separator_token_error != .None || separator_token.kind != .Semicolon || separator_token.span != separator_node.span {
+				return false, .Invalid_Value
+			}
+			count, count_error = syntax.next_sibling(input.tree, separator)
+			if count_error != .None || count == 0 {return false, .Invalid_Value}
+		}
+		after_count, after_count_error := syntax.next_sibling(input.tree, count)
+		if after_count_error != .None || after_count != 0 {return false, .Invalid_Value}
+		known, known_error := retained_generic_declaration_count(input, count, header)
+		if known_error != .None || !known {return known, known_error}
+		return retained_generic_declaration_type(input, element, header, depth + 1)
 	}
 	return retained_generic_header_type(input, id, header, depth)
+}
+
+@(private="package", require_results)
+retained_generic_declaration_count :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+	inner, node, node_error := retained_builtin_unparen(input.tree, id)
+	if node_error != .None {return false, node_error}
+	if node.kind == .Polymorphic_Type {
+		_, _, name_error := retained_generic_syntax_name(input, inner)
+		if name_error == .Uncovered_Construct {return false, .None}
+		if name_error != .None {return false, name_error}
+		marker, marker_error := syntax.first_child(input.tree, inner)
+		name, name_node_error := syntax.next_sibling(input.tree, marker)
+		if marker_error != .None || name_node_error != .None || name == 0 {return false, .Invalid_Value}
+		header.polymorphic = true
+		if add_error := retained_generic_header_name(input, name, true, header, true); add_error != .None {return false, add_error}
+		return true, .None
+	}
+	if node.kind == .Identifier_Expression {
+		name, name_error := retained_generic_syntax_identifier(input, inner)
+		if name_error != .None {return false, name_error}
+		for previous in header.names {
+			if previous.name == name {return previous.symbolic_count, .None}
+		}
+	}
+	independent, independent_error := retained_generic_default_independent(input, inner, header)
+	if independent_error != .None || !independent {return independent, independent_error}
+	nested := input
+	nested.node, nested.expected_type, nested.diagnostics = inner, 0, nil
+	report: Uncovered_Report
+	operand, operand_error := check_retained_expression(nested, &report)
+	if operand_error == .Uncovered_Construct || operand_error == .Unresolved {return false, .None}
+	if operand_error != .None {return false, operand_error}
+	count, known, count_error := retained_array_count(nested, operand)
+	if count_error != .None {return false, count_error}
+	return known && retained_array_count_proven(count), .None
 }
 
 @(private="package", require_results)
@@ -403,7 +472,8 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 				if _, _, poly_error := retained_polymorphic_name(definition, name); poly_error != .None {return false, poly_error}
 				header.polymorphic = true
 			} else if name_node.kind != .Name {return false, .None}
-			if add_error := retained_generic_header_name(definition, actual, polymorphic && parameter_typeid, &header); add_error != .None {
+			symbolic_count := polymorphic && !parameter_typeid && type_error == .None
+			if add_error := retained_generic_header_name(definition, actual, polymorphic && parameter_typeid, &header, symbolic_count); add_error != .None {
 				return false, add_error
 			}
 			name_count += 1

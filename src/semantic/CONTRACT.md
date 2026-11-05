@@ -5143,6 +5143,11 @@ header bindings. Represented bounds and type-assertion checking tags are
 validated before deferral. Calls and ordinary signatures carrying `#no_alias`
 remain uncovered until their parameter metadata and body obligations are
 checked.
+Fixed-array lengths and fixed-capacity dynamic-array capacities in deferred
+headers may be independently checked integer constants, unconstrained
+polymorphic type names, or authenticated polymorphic value parameters.
+Specialized generic lengths, runtime variables, typeid value parameters,
+and unproven count expressions remain uncovered.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it
