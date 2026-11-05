@@ -118,7 +118,7 @@ retained_builtin_target_feature_diagnoses_invalid_names_and_recovers :: proc(t: 
 		_, unknown_error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature), &report)
 		testing.expect_value(t, unknown_error, Error.Uncovered_Construct)
 		testing.expect_value(t, sink.message_count, 0)
-		input.default_target_features = true
+		input.target_features_proven = true
 		report = Uncovered_Report{builtins = entries[:]}
 		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Has_Target_Feature), &report)
 		testing.expect_value(t, error, Error.None)
