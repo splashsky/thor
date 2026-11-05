@@ -6,10 +6,10 @@ import "../syntax"
 
 @(private="package", require_results)
 retained_generic_return_error :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
-	node, node_error := syntax.node(input.tree, id)
+	inner, node, node_error := retained_builtin_unparen(input.tree, id)
 	if node_error != .None {return false, .Invalid_Value}
 	if node.kind != .Polymorphic_Type {return false, .None}
-	operator, operator_error := syntax.first_child(input.tree, id)
+	operator, operator_error := syntax.first_child(input.tree, inner)
 	if operator_error != .None || operator == 0 {return false, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)
 	name, name_error := syntax.next_sibling(input.tree, operator)
