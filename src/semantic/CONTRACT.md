@@ -3236,7 +3236,14 @@ expressions and missing sinks fail closed.
 
 Fixed-array composite literals with an explicit or contextual type, a proven
 non-tuple element type (including chains of nonempty arrays), and exactly
-the required number of positional values are checked in source order. Each
+the required number of positional values are checked in source order. An
+explicit plain `[?]T{...}` infers its array count from positional elements,
+provided each is checked as a single non-tuple value. The inferred count is
+private to that literal's type resolution; `[?]T` outside a literal remains
+uncovered. Unlike parentheses around the whole literal, parentheses around
+its written type do not supply an inferred-count context in the reference.
+Tagged inferred arrays, empty or keyed inferred literals and tuple expansion
+remain uncovered. Each
 value receives the element hint and must have the identical element type
 after covered untyped conversion, or a proven runtime assignment relation.
 Untyped nil uses the assignment checker's nilability proof. SIMD vector

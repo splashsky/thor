@@ -120,15 +120,46 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		list_id, list_error := syntax.next_sibling(input.tree, first)
 		if list_error != .None || list_id == 0 {return {}, .Invalid_Value}
 		list = list_id
-		type_input := input
-		type_input.node = first
-		type, error = retained_resolve_type(type_input, report)
-		if error != .None {return {}, error}
 	}
 	list_node, list_node_error := syntax.node(input.tree, list)
 	after, after_error := syntax.next_sibling(input.tree, list)
 	if list_node_error != .None || list_node.kind != .Element_List || after_error != .None || after != 0 {
 		return {}, .Invalid_Value
+	}
+	inferred := syntax.Node_ID(0)
+	count: u64
+	if first_node.kind != .Element_List {
+		if first_node.kind == .Array_Type {
+			parameters, parameters_error := syntax.first_child(input.tree, first)
+			if parameters_error != .None || parameters == 0 {return {}, .Invalid_Value}
+			marker, marker_error := syntax.first_child(input.tree, parameters)
+			if marker_error != .None || marker == 0 {return {}, .Invalid_Value}
+			marker_node, node_error := syntax.node(input.tree, marker)
+			if node_error != .None {return {}, .Invalid_Value}
+			if marker_node.kind == .Operator && marker_node.tokens.end == marker_node.tokens.start + 1 {
+				token, token_error := syntax.token(input.tree, marker_node.tokens.start)
+				if token_error != .None {return {}, .Invalid_Value}
+				if token.kind == .Question {
+					inferred = first
+					element, element_error := syntax.first_child(input.tree, list)
+					if element_error != .None {return {}, .Invalid_Value}
+					for current := element; current != 0; {
+						element_node, element_node_error := syntax.node(input.tree, current)
+						if element_node_error != .None {return {}, .Invalid_Value}
+						if element_node.kind == .Element_Value || count == max(u64) {
+							return retained_expr_uncovered(input, report)
+						}
+						count += 1
+						current, element_error = syntax.next_sibling(input.tree, current)
+						if element_error != .None {return {}, .Invalid_Value}
+					}
+				}
+			}
+		}
+		type_input := input
+		type_input.node = first
+		type, error = retained_resolve_type(type_input, report, inferred, count)
+		if error != .None {return {}, error}
 	}
 	if type == 0 {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -156,14 +187,15 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if !supported {return retained_expr_uncovered(input, report)}
 	element, element_error := syntax.first_child(input.tree, list)
 	if element_error != .None {return {}, .Invalid_Value}
-	count: u64
-	for current := element; current != 0; {
-		element_node, node_error := syntax.node(input.tree, current)
-		if node_error != .None {return {}, .Invalid_Value}
-		if element_node.kind == .Element_Value || count == max(u64) {return retained_expr_uncovered(input, report)}
-		count += 1
-		current, element_error = syntax.next_sibling(input.tree, current)
-		if element_error != .None {return {}, .Invalid_Value}
+	if inferred == 0 {
+		for current := element; current != 0; {
+			element_node, node_error := syntax.node(input.tree, current)
+			if node_error != .None {return {}, .Invalid_Value}
+			if element_node.kind == .Element_Value || count == max(u64) {return retained_expr_uncovered(input, report)}
+			count += 1
+			current, element_error = syntax.next_sibling(input.tree, current)
+			if element_error != .None {return {}, .Invalid_Value}
+		}
 	}
 	short := is_array && count > 0 && count < info.count
 	if is_array && count != info.count && (!short || input.diagnostics == nil ||

@@ -148,7 +148,10 @@ retained_provisional_type_alias :: proc(input: Retained_Check_Input, index: int)
 }
 
 @(private="package", require_results)
-retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
+retained_resolve_type :: proc(
+	original: Retained_Check_Input, report: ^Uncovered_Report,
+	inferred_array: syntax.Node_ID = 0, inferred_count: u64 = 0,
+) -> (Type_ID, Error) {
 	input := original
 	_, input_error := retained_check_node(input, report)
 	if input_error != .None {return 0, input_error}
@@ -950,6 +953,23 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			count_input := input
 			count_input.node = count_node
 			count_input.expected_type = 0
+			if current == inferred_array {
+				marker, marker_error := syntax.node(input.tree, count_node)
+				if marker_error != .None || marker.kind != .Operator ||
+				   marker.tokens.end != marker.tokens.start + 1 {return 0, .Invalid_Value}
+				token, token_error := syntax.token(input.tree, marker.tokens.start)
+				if token_error != .None || token.kind != .Question || token.span != marker.span {
+					return 0, .Invalid_Value
+				}
+				if !retained_array_count_proven(inferred_count) {
+					return 0, retained_uncovered_node(count_input, report)
+				}
+				if len(frames) == max(int) {return 0, .Too_Large}
+				if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+				append(&frames, Retained_Type_Frame{kind = .Array_Type, count = inferred_count})
+				current = element
+				continue
+			}
 			operand, operand_error := check_retained_expression(count_input, report)
 			if operand_error != .None {return 0, operand_error}
 			if operand.mode == .Type {

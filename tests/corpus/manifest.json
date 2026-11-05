@@ -74252,6 +74252,74 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_inferred_array",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_inferred_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_inferred_array_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_inferred_array_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_inferred_array_special",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_inferred_array_special",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_inferred_array_special_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_inferred_array_special_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_inferred_array_type_parentheses",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_inferred_array_type_parentheses",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "? can only be used in conjunction with compound literals"
+    },
+    {
+      "id": "m3fmt_inferred_array_type_parentheses_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_inferred_array_type_parentheses_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "? can only be used in conjunction with compound literals"
+    },
+    {
+      "id": "m3fmt_inferred_array_outside",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_inferred_array_outside",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "? can only be used in conjunction with compound literals"
+    },
+    {
+      "id": "m3fmt_inferred_array_outside_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_inferred_array_outside_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "? can only be used in conjunction with compound literals"
+    },
+    {
       "id": "m3runtime_disabled_result_wrapped",
       "category": "expression_rejection",
       "path": "cases/m3runtime_disabled_result_wrapped",
