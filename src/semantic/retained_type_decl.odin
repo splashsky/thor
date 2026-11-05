@@ -92,7 +92,13 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	}
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return {}, .Invalid_Value}
-	if declaration.parent != 1 {return {}, retained_uncovered_node(input, report)}
+	if declaration.parent != 1 {
+		parent, parent_error := syntax.node(input.tree, declaration.parent)
+		if parent_error != .None {return {}, .Invalid_Value}
+		if !entry.conditional_selected || parent.kind == .Attributed_Declaration {
+			return {}, retained_uncovered_node(input, report)
+		}
+	}
 	names := 0
 	part, part_error := syntax.first_child(input.tree, entry.collected.declaration)
 	if part_error != .None {return {}, .Invalid_Value}

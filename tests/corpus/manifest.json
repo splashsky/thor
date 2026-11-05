@@ -70945,6 +70945,22 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "A thread local variable declaration cannot have initialization values"
+    },
+    {
+      "id": "m3runtime_selected_type",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_selected_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_selected_type_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_selected_type_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

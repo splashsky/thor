@@ -1367,8 +1367,9 @@ declaration depending on an incomplete identity is not bound as a type name or
 returned to ordinary callers until its complete type graph is proven. Such
 declarations retain their constructed identities across retries; unresolved
 dependencies remain uncovered and never become valid merely because another
-declaration constructed a type that refers to them. Direct single-name package/file type
-constructors also resolve through the type checker. Struct, union, procedure,
+declaration constructed a type that refers to them. Unattributed single-name
+package/file type constructors, including declarations from selected file-scope
+conditional branches, also resolve through the type checker. Struct, union, procedure,
 bit-field and explicit `distinct` definitions receive fresh nominal identities;
 other constructors are transparent aliases. A diagnostic emitted while
 resolving the constructor marks its declaration failed without publishing
