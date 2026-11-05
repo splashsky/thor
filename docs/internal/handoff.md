@@ -3,9 +3,9 @@
 Read this first when resuming. It is the entry point to the internal notes:
 `progress.md` (state, milestones, integration evidence), `m3-checker.md`
 (M3 design rules, component ownership and queues), `frontend-todos.md`
-(path to parity). Machine-local state (absolute paths, worktree tips, agent
-ids, integration helper scripts and the agent brief) is kept outside Git in
-`build/handoff/`; read `build/handoff/local-state.md` next.
+(path to parity). The agent brief (workflow, verification, cleanup and finish
+protocol for component agents) is kept outside Git in
+`build/handoff/agent-brief.md`; read it next.
 
 ## Goal and working model
 
@@ -34,27 +34,30 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
 ## State at handoff
 
 - Milestones M1 and M2 are closed; M3 (retained-tree checker) is in progress.
-  Main carries integrations g through s; the last row of the integration table
-  in `progress.md` is the current baseline (3518/5978, zero regressions).
+  Main carries integrations g through u; the last row of the integration table
+  in `progress.md` is the current baseline. All component work is integrated;
+  there are no open component branches or worktrees.
 - Production `thor check` still uses the old checker, so production compare
   counts move little until the single switch. Retained progress is measured
-  with `tools/retained_coverage.py`.
-- Component branches have unintegrated work (see `build/handoff/local-state.md`):
-  - stmt contains the deletion of the per-lookup lexical proof (sequential local
-    insertion); integrate it first.
-  - builtins is blocked until each new builtin kind has a scope binding
-    (`retained_dispatched_builtins_have_scope_bindings` fails otherwise): it
-    appends its own intrinsic-table rows, then decl collapses the two tables.
-  - compose must rebase without the deleted package-proof machinery before it
-    can be integrated; the probe test is its usual conflict site.
-  - core and expr worktrees had uncommitted changes; inspect before continuing.
+  with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
+  library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
+- Nearly every retained case first stops while checking `base:runtime`, so
+  component fixes rarely move coverage until that chain is walked. The empty
+  program's next runtime stop is `core_builtin.odin:92` (`$T/[]$E`
+  specialization). Walking the chain is done by one agent with a cross-owner
+  exception, one commit per stop.
 
 ## Next steps
 
-1. Relaunch the component agents with the brief in `build/handoff/` and the
-   queues in `m3-checker.md`. Each first inspects its worktree, then rebases.
-2. Integrate in batches (procedure below); stmt first, then core, generics,
-   expr, compose, builtins once their prerequisites land.
+1. Continue the `base:runtime` stop chain, then `core:fmt` and
+   `examples/demo`. Re-run the full census after each batch.
+2. Component queues in parallel (one agent per component, brief in
+   `build/handoff/`): core nilability for optional-exit status operands;
+   generics record-`where` deduplication and imported-group replay (both touch
+   compose tests/graph); compose cyclic `when` choice trials, foreign-block
+   `when` ordering and rejection diagnostics; builtins explicit-order atomic and
+   constant-rounding intrinsics (new `Builtin_Kind` IDs). Integrate in batches
+   (procedure below), cross-owner branches first.
 3. Drive retained coverage to the switch criteria: every corpus case plus
    `base:runtime`, `core:fmt` and `examples/demo`, library bodies checked
    strictly, no tool failures or timeouts.
@@ -63,28 +66,29 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
    directory in the same change. Then run the sol milestone review and report
    M3: scope, result, evidence, confirmed and rejected findings, commit range,
    remaining distance to parity.
-5. Known bugs to schedule: a driver-test crash, a builtins test run that timed
-   out, an 826 MiB allocation failure in the decl census, a 120 s timeout when
-   composing `core:fmt`/`examples/demo`, graph-load performance, and
-   leading-NUL import path parity.
+5. Known bugs to schedule: a driver-test crash, leading-NUL import path
+   parity, and retained probe memory (about 444 MiB peak commit for small
+   programs). Recheck `core:fmt`/`examples/demo` probe time once the runtime
+   chain passes; earlier timeouts no longer reproduce before the first stop.
 6. M4: `build` through typed IR, direct machine-code emission and the linker
    (about 184 run-mode corpus cases).
 
 ## Integration procedure
 
-1. Create a temporary worktree and branch `m3/int` at `main`; rebase copies of
-   the selected component tips onto it with the integration helper, which also
-   merges corpus manifest conflicts and verifies manifest ids and the absence
-   of trailers. Resolve other conflicts by hand; stage sequentially.
+1. Create a temporary worktree and branch `m3/int` at `main`; replay the
+   selected component branches onto it in order, running `python tools/check.py`
+   after each. Keep every corpus manifest entry from both sides, verify
+   manifest ids and fixture paths, and verify the absence of trailers.
 2. Drop a branch whose tests fail instead of patching around it, and send it
    back to its owner with the failing test.
 3. In the worktree: `python tools/check.py`; build a fresh, distinct candidate;
    run `python tools/corpus.py reference --jobs 5` and
    `python tools/corpus.py compare --candidate <exe> --jobs 5`.
-4. Compare against the previous report with the regression helper; rerun
-   every reference failure in isolation twice. Accept only with zero
-   regressions.
-5. Fast-forward `main`, copy both run directories to `artifacts/corpus`, add
-   the row to the integration table in `progress.md`, commit
-   "Record integration <x> retained checker evidence", remove the worktree and
-   branch, and tell the agents to rebase.
+4. Compare per case against the previous accepted reports in `build/evidence/`;
+   rerun every reference failure and regression in isolation twice. Accept
+   only with zero regressions.
+5. Fast-forward `main`, replace `build/evidence/` with the two accepted
+   reports (the corpus runner keeps only its latest run), add the row to the
+   integration table in `progress.md`, commit
+   "Record integration <x> retained checker evidence", and remove the worktree
+   and every integrated branch.
