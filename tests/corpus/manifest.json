@@ -24040,6 +24040,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3numeric_wide_compound",
+      "category": "expressions",
+      "path": "cases/m3numeric_wide_compound",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_wide_compound_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_wide_compound_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",

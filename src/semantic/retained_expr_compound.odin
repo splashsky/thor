@@ -134,12 +134,12 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if !equal {
 		return retained_compound_uncovered(input, report)
 	}
-	if destination.size_bytes > 8 {
-		if right.mode != .Variable || right.symbol == 0 {return retained_compound_uncovered(input, report)}
-		registered, registered_error := retained_lexical_operand(input.checker, input.scope, right.symbol)
-		if registered_error == .Unresolved {return retained_compound_uncovered(input, report)}
-		if registered_error != .None {return {}, {}, registered_error}
-		if registered.mode != .Variable || registered.type != right.type {return retained_compound_uncovered(input, report)}
+	helper_free := op == .Add || op == .Sub || op == .And || op == .Or || op == .Xor || op == .And_Not
+	if op == .Mul && input.description.architecture != "wasm32" && input.description.architecture != "wasm64" {
+		helper_free = true
+	}
+	if destination.size_bytes > 8 && !helper_free {
+		return retained_compound_uncovered(input, report)
 	}
 	if right.mode == .Constant && (right.exact == 0 || u64(right.exact) > u64(len(data.values))) {
 		return {}, {}, .Invalid_Value

@@ -6387,7 +6387,11 @@ Compound arithmetic and bitwise assignment accepts registered mutable or
 writable-indirect integer targets with checked, assignable operands; addition,
 subtraction, multiplication and division also accept floating targets with
 matching or representable untyped operands. A floating zero divisor is not an
-integer-division-by-zero finding. Compound
+integer-division-by-zero finding. For wide integers, addition, subtraction and
+bitwise operations, and multiplication on non-WebAssembly targets, accept
+checked matching runtime expressions and constants without helper dependencies.
+Wide division and remainder and WebAssembly wide multiplication remain
+uncovered until their runtime helpers are retained. Compound
 shifts also accept an untyped integer constant or a typed unsigned shift count;
 constant counts must be between zero and 1024 inclusive and are diagnosed at
 the count otherwise. Untyped counts convert to target `uint` after this check.
