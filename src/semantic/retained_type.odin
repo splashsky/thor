@@ -23,6 +23,7 @@ Retained_Type_Frame :: struct {
 	part_variadic: bool,
 	part_c_vararg: bool,
 	part_any_int: bool,
+	inferred_default: Retained_Operand,
 	variadic_index: int,
 	c_vararg: bool,
 	diverging: bool,
@@ -430,7 +431,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				}
 				before := 0
 				if input.diagnostics != nil {before = input.diagnostics.message_count}
-				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, frame.part_any_int, report)
+				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, frame.part_any_int, report, frame.inferred_default)
 				if part_error != .None {return 0, part_error}
 				if input.diagnostics != nil && input.diagnostics.message_count != before {frame.invalid_procedure = true}
 				next, next_error := syntax.next_sibling(input.tree, frame.value)
@@ -460,8 +461,16 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					frame.part_variadic = part.variadic
 					frame.part_c_vararg = part.c_vararg
 					frame.part_any_int = part.any_int
-					current = part.type_node
-					result = 0
+					frame.inferred_default = {}
+					if part.type_node == 0 {
+						inferred, infer_error := retained_proc_inferred_default(input, part, report)
+						if infer_error != .None {return 0, infer_error}
+						frame.inferred_default = inferred
+						result = inferred.type
+					} else {
+						current = part.type_node
+						result = 0
+					}
 					continue
 				}
 				if using_error := retained_proc_using_validate(input, frame.node, frame.members, frame.results, report); using_error != .None {
@@ -1176,7 +1185,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, invalid_procedure = invalid_names, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
 			input.scope = results if in_results else params
-			current = signature_part.type_node
+			if signature_part.type_node == 0 {
+				inferred, infer_error := retained_proc_inferred_default(input, signature_part, report)
+				if infer_error != .None {return 0, infer_error}
+				frames[len(frames) - 1].inferred_default = inferred
+				result = inferred.type
+			} else {
+				current = signature_part.type_node
+			}
 		case .Union_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
 			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}

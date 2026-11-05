@@ -70523,6 +70523,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_inferred_location_default",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_inferred_location_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_inferred_location_default_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_inferred_location_default_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

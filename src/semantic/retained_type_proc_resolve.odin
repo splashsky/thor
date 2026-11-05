@@ -17,6 +17,21 @@ Retained_Proc_Part :: struct {
 }
 
 @(private="package", require_results)
+retained_proc_inferred_default :: proc(input: Retained_Check_Input, part: Retained_Proc_Part, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	if part.type_node != 0 || part.default_node == 0 {return {}, .Invalid_Value}
+	nested := input
+	nested.node, nested.expected_type = part.default_node, 0
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
+	value, is_nil, error := retained_checked_parameter_default(nested, 0, report)
+	if error != .None {return {}, error}
+	if is_nil || value.type == 0 || input.diagnostics != nil && input.diagnostics.message_count != before {
+		return {}, retained_uncovered_node(nested, report)
+	}
+	return value, .None
+}
+
+@(private="package", require_results)
 retained_proc_parameters :: proc(tree: syntax.Tree, procedure: syntax.Node_ID) -> (syntax.Node_ID, Error) {
 	operator, operator_error := syntax.first_child(tree, procedure)
 	if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
@@ -463,6 +478,20 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 		if colon_node_error != .None || colon_node.kind != .Operator {return {}, .Invalid_Value}
 		type_node, error = syntax.next_sibling(input.tree, colon)
 		if error != .None || type_node == 0 {return {}, retained_uncovered_node(uncovered, report)}
+		candidate, candidate_error := syntax.node(input.tree, type_node)
+		if candidate_error != .None {return {}, .Invalid_Value}
+		if candidate.kind == .Operator && candidate.tokens.end == candidate.tokens.start + 1 {
+			token, token_error := syntax.token(input.tree, candidate.tokens.start)
+			if token_error != .None || token.span != candidate.span {return {}, .Invalid_Value}
+			if token.kind == .Assign {
+				if result {return {}, retained_uncovered_node(uncovered, report)}
+				default_node, default_error := syntax.next_sibling(input.tree, type_node)
+				if default_error != .None || default_node == 0 {return {}, .Invalid_Value}
+				after, after_error := syntax.next_sibling(input.tree, default_node)
+				if after_error != .None || after != 0 {return {}, .Invalid_Value}
+				return {any_int = any_int, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
+			}
+		}
 	}
 	next, next_error := syntax.next_sibling(input.tree, type_node)
 	if next_error != .None {return {}, .Invalid_Value}
@@ -573,7 +602,7 @@ retained_proc_result_name_diagnostics :: proc(input: Retained_Check_Input, part:
 }
 
 @(private="package", require_results)
-retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report) -> Error {
+retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Scope_ID, part: syntax.Node_ID, result: bool, value_type: Type_ID, any_int: bool, report: ^Uncovered_Report, inferred_default: Retained_Operand = {}) -> Error {
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
 	if part_error != .None {return part_error}
@@ -592,14 +621,19 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	default_value := Retained_Operand{}
 	default_is_nil := false
 	if part_info.default_node != 0 {
-		default_input := input
-		default_input.node, default_input.expected_type = part_info.default_node, value_type
-		before := 0
-		if input.diagnostics != nil {before = input.diagnostics.message_count}
-		default_value, default_is_nil, part_error = retained_checked_parameter_default(default_input, value_type, report)
-		if part_error != .None {return part_error}
-		if input.diagnostics != nil && input.diagnostics.message_count != before {
-			return retained_uncovered_node(default_input, report)
+		if part_info.type_node == 0 {
+			if inferred_default.type != value_type || inferred_default.mode == .Invalid {return .Invalid_Value}
+			default_value = inferred_default
+		} else {
+			default_input := input
+			default_input.node, default_input.expected_type = part_info.default_node, value_type
+			before := 0
+			if input.diagnostics != nil {before = input.diagnostics.message_count}
+			default_value, default_is_nil, part_error = retained_checked_parameter_default(default_input, value_type, report)
+			if part_error != .None {return part_error}
+			if input.diagnostics != nil && input.diagnostics.message_count != before {
+				return retained_uncovered_node(default_input, report)
+			}
 		}
 	}
 	valid_any_int := any_int

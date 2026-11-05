@@ -60,23 +60,34 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 	error: Error
 	if !handled {value, error = check_retained_expression(input, report)}
 	if error != .None {return {}, false, error}
+	goal := destination
+	if goal == 0 {
+		if value.type == 0 {return {}, false, retained_uncovered_node(input, report)}
+		basic, basic_error := retained_basic_info(data.artifact, value.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
+		if basic_error == .None && (basic.untyped == .Nil || basic.untyped == .Uninit) {
+			return {}, false, retained_uncovered_node(input, report)
+		}
+		goal, error = retained_default_type(data.artifact, value.type)
+		if error != .None {return {}, false, error}
+	}
 	if value.mode == .Value && value.type != 0 && value.exact == 0 {
 		basic, basic_error := retained_basic_info(data.artifact, value.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
 		if basic_error == .None && basic.untyped == .Nil {
-			nilable, nil_error := retained_nilable(data.artifact, destination)
+			nilable, nil_error := retained_nilable(data.artifact, goal)
 			if nil_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
 			if nil_error != .None {return {}, false, nil_error}
-			if !nilable || !goal_is_nilable(data.artifact, destination) {
+			if !nilable || !goal_is_nilable(data.artifact, goal) {
 				return {}, false, retained_uncovered_node(input, report)
 			}
-			value.type = destination
+			value.type = goal
 			return value, true, .None
 		}
 	}
 	if value.mode != .Constant && value.type != 0 {
 		if location_symbol != 0 {
-			equal, equal_error := types_equal(data.artifact, value.type, destination)
+			equal, equal_error := types_equal(data.artifact, value.type, goal)
 			if equal_error != .None {return {}, false, equal_error}
 			if !equal {return {}, false, retained_uncovered_node(input, report)}
 		}
@@ -88,7 +99,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, value)
 		if tuple_error != .None {return {}, false, tuple_error}
 		if is_tuple {return {}, false, retained_uncovered_node(input, report)}
-		assignable, assign_error := retained_is_assignable_to(input, value, destination, true)
+		assignable, assign_error := retained_is_assignable_to(input, value, goal, true)
 		if assign_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
 		if assign_error != .None {return {}, false, assign_error}
 		if !assignable {return {}, false, retained_uncovered_node(input, report)}
@@ -97,7 +108,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 				owner = input.retention_owner, symbol = location_symbol, reason = .Runtime_Support, span = expression.span,
 			}); dependency_error != .None {return {}, false, dependency_error}
 		}
-		value.type = destination
+		value.type = goal
 		return value, false, .None
 	}
 	if value.mode != .Constant || value.type == 0 || value.exact == 0 ||
@@ -105,18 +116,18 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 	basic, basic_error := retained_basic_info(data.artifact, value.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
 	if basic_error == .None && basic.untyped != .Invalid {
-		value, error = retained_convert_to_typed(input, value, destination)
+		value, error = retained_convert_to_typed(input, value, goal)
 		if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {
 			return {}, false, retained_uncovered_node(input, report)
 		}
 		if error != .None {return {}, false, error}
 	}
-	equal, equal_error := types_equal(data.artifact, value.type, destination)
+	equal, equal_error := types_equal(data.artifact, value.type, goal)
 	if equal_error != .None {return {}, false, equal_error}
 	if !equal || value.exact == 0 || u64(value.exact) > u64(len(data.values)) {
 		return {}, false, retained_uncovered_node(input, report)
 	}
-	value.type = destination
+	value.type = goal
 	exact := data.values[int(value.exact) - 1].value
 	if exact.kind != .Integer && exact.kind != .Bool && exact.kind != .String {
 		return {}, false, retained_uncovered_node(input, report)

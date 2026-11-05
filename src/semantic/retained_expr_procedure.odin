@@ -58,6 +58,7 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 		if info_error != .None {return info_error}
 		if info.c_vararg {return retained_uncovered_node(input, report)}
 		if info.any_int {
+			if info.type_node == 0 {return retained_uncovered_node(input, report)}
 			if len(input.polymorphic_bindings) == 0 {return retained_uncovered_node(input, report)}
 			valid, valid_error := retained_generic_concrete_any_int(input, info.type_node)
 			if valid_error != .None {return valid_error}

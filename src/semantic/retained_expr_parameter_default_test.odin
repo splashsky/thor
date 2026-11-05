@@ -5,6 +5,69 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_inferred_location_default and its wrapped form.
+@(test)
+retained_inferred_parameter_default_uses_default_type :: proc(t: ^testing.T) {
+	text := "proc(n:=1)"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+		{kind = .Identifier, span = {1, 5, 6}}, {kind = .Colon, span = {1, 6, 7}},
+		{kind = .Assign, span = {1, 7, 8}}, {kind = .Integer, span = {1, 8, 9}},
+		{kind = .Close_Paren, span = {1, 9, 10}}, {kind = .EOF, span = {1, 10, 10}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 10}, tokens = {0, 8}},
+		{kind = .Procedure_Type, parent = 1, span = {1, 0, 10}, tokens = {0, 7}},
+		{kind = .Operator, parent = 2, span = {1, 0, 4}, tokens = {0, 1}},
+		{kind = .Parameter_List, parent = 2, span = {1, 4, 10}, tokens = {1, 7}},
+		{kind = .Parameter_Declaration, parent = 4, span = {1, 5, 9}, tokens = {2, 6}},
+		{kind = .Name_List, parent = 5, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Name, parent = 6, span = {1, 5, 6}, tokens = {2, 3}},
+		{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {3, 4}},
+		{kind = .Operator, parent = 5, span = {1, 7, 8}, tokens = {4, 5}},
+		{kind = .Literal_Expression, parent = 5, span = {1, 8, 9}, tokens = {5, 6}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	scope, _ := artifact_scope(artifact, universe, .Package)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+		number_reader = {user_data = &text, decode = retained_conditional_test_number},
+	}
+	report: Uncovered_Report
+	procedure, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, procedure)
+	if !testing.expect_value(t, info_error, Error.None) {return}
+	parameter, lookup_error := lookup_name(artifact, info.params, "n")
+	if !testing.expect_value(t, lookup_error, Error.None) {return}
+	parameter_type, parameter_error := symbol_type(artifact, parameter)
+	testing.expect_value(t, parameter_error, Error.None)
+	basic, basic_error := retained_basic_info(artifact, parameter_type)
+	testing.expect_value(t, basic_error, Error.None)
+	testing.expect_value(t, basic.typed, target.Basic_Kind.Int)
+	constant, is_nil, found, default_error := parameter_default_value(artifact, parameter)
+	testing.expect_value(t, default_error, Error.None)
+	testing.expect(t, found && !is_nil)
+	value, value_error := constant_text(artifact, constant)
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value, "1")
+}
+
 // Reference: m3runtime_caller_location_default and its wrapped form.
 @(test)
 retained_caller_location_default_keeps_runtime_dependency :: proc(t: ^testing.T) {

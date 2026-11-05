@@ -1659,6 +1659,11 @@ instead, and also recovers an unproven signature when following parameters
 have checked defaults.
 An explicit variadic default is diagnosed at the element type before the
 default itself is checked. Checked recovery signatures remain unproven.
+An untyped parameter declaration with a checked default infers its type from
+that operand using the ordinary untyped defaults, and records the same checked
+operand as its default without evaluating it twice. Inference from nil or
+uninitialised values remains uncovered. Generic-call deduction with an inferred
+parameter remains uncovered.
 Blank named results are diagnosed before resolving their type; recovered
 signatures are unproven, while blank input parameter names remain valid.
 Optional-result tags with a result count other than two report the reference
@@ -3003,9 +3008,9 @@ syntax records `#procedure may only be used within procedures` at the hash;
 absent diagnostic storage fails closed. These rules borrow inputs only during
 the call, allocate exact values using the checker allocator, retain no source
 buffers, perform no I/O, and are deterministic with cancellation between calls.
-In an explicitly typed procedure parameter default, `#caller_location` and
+In a procedure parameter default, `#caller_location` and
 transparent parentheses around it use the proven `Source_Code_Location` type
-from the selected runtime scope. The declared type must be identical; other
+from the selected runtime scope. An explicit type must be identical; other
 assignment conversions remain uncovered. The checker records a runtime-support
 dependency when an owner is supplied and proves the omitted argument without
 inventing a call-site location. Its runtime default proof and source spelling

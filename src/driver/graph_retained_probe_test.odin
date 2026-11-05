@@ -1301,7 +1301,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-runtime-builtin" && path != "/retained-runtime-builtin-wrapped" &&
 	   path != "/retained-runtime-builtin-extra" && path != "/retained-user-builtin-record" &&
 	   path != "/retained-location-default" && path != "/retained-location-default-wrapped" &&
-	   path != "/retained-location-wrong" && path != "/retained-location-outside" {
+	   path != "/retained-location-wrong" && path != "/retained-location-outside" &&
+	   path != "/retained-location-inferred" && path != "/retained-location-inferred-wrapped" &&
+	   path != "/retained-location-inferred-nil" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1344,8 +1346,16 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nuse :: proc(loc: int = #caller_location) {}\n"
 	case "/retained-location-outside/a.odin":
 		text = "package p\nvalue :: #caller_location\n"
+	case "/retained-location-inferred/a.odin":
+		text = "package p\nCallback :: proc \"contextless\" (count := 7, loc := #caller_location)\nvalue: Callback\ninvoke :: proc() {value()}\n"
+	case "/retained-location-inferred-wrapped/a.odin":
+		text = "package p\nCallback :: (proc \"contextless\" (count := (7), loc := (#caller_location)))\nvalue: (Callback)\ninvoke :: proc() {(value)()}\n"
+	case "/retained-location-inferred-nil/a.odin":
+		text = "package p\nCallback :: proc(loc := nil)\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
-	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin":
+	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
+	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
+	     "/retained-location-inferred-nil/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1727,6 +1737,28 @@ graph_retained_program_checks_caller_location_defaults :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, covered: bool}{
 		{"/retained-location-default", true}, {"/retained-location-default-wrapped", true},
 		{"/retained-location-wrong", false}, {"/retained-location-outside", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_infers_parameter_default_types :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, covered: bool}{
+		{"/retained-location-inferred", true}, {"/retained-location-inferred-wrapped", true},
+		{"/retained-location-inferred-nil", false},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
