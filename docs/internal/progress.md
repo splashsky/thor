@@ -96,6 +96,7 @@ memory pressure; each rerun case passed in isolation).
 | `7c60f964` | 3518/5978 | `20261104T161153Z-98f11fe7` |
 | `463bbe1c` | 3537/6256 | `20261105T035609Z-83d57bc8` |
 | `3a7a9a67` | 3551/6388 | `20261105T072626Z-eab4ca47` |
+| `c1e64ece` | 3551/6558 | `20261105T105204Z-3b93ae8c` |
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays
