@@ -125,6 +125,12 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Nand), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Or), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Xor), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Add_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Sub_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_And_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Nand_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Or_Explicit), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Xor_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter_Frequency), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Enumerated_Array), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Union), retained_builtin_query},
@@ -170,7 +176,9 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 			     .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit:
 				operand.intrinsic_effect = .Atomic_Read_Modify_Write
 			case .Intrinsic_Atomic_Add, .Intrinsic_Atomic_Sub, .Intrinsic_Atomic_And,
-			     .Intrinsic_Atomic_Nand, .Intrinsic_Atomic_Or, .Intrinsic_Atomic_Xor:
+			     .Intrinsic_Atomic_Nand, .Intrinsic_Atomic_Or, .Intrinsic_Atomic_Xor,
+			     .Intrinsic_Atomic_Add_Explicit, .Intrinsic_Atomic_Sub_Explicit, .Intrinsic_Atomic_And_Explicit,
+			     .Intrinsic_Atomic_Nand_Explicit, .Intrinsic_Atomic_Or_Explicit, .Intrinsic_Atomic_Xor_Explicit:
 				operand.intrinsic_effect = .Atomic_Read_Modify_Write
 			case .Intrinsic_Mem_Copy, .Intrinsic_Mem_Copy_Non_Overlapping: operand.intrinsic_effect = .Memory_Copy
 			case .Intrinsic_Mem_Zero: operand.intrinsic_effect = .Memory_Zero

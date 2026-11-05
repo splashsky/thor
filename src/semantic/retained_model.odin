@@ -182,6 +182,12 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Constant_Log2,
 	Intrinsic_Type_Is_Specialization_Of,
 	Intrinsic_Constant_UTF16_CString,
+	Intrinsic_Atomic_Add_Explicit,
+	Intrinsic_Atomic_Sub_Explicit,
+	Intrinsic_Atomic_And_Explicit,
+	Intrinsic_Atomic_Nand_Explicit,
+	Intrinsic_Atomic_Or_Explicit,
+	Intrinsic_Atomic_Xor_Explicit,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

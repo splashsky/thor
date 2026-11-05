@@ -2639,6 +2639,94 @@
       "diagnostic_contains": "Expected a type for 'typeid_of'"
     },
     {
+      "id": "m3builtin_atomic_arithmetic_explicit",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_order",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal Atomic_Memory_Order value, got 6"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_order_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_order_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal Atomic_Memory_Order value, got 6"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_type",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type for 'atomic_sub_explicit', got f32"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_type_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_type_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type for 'atomic_sub_explicit', got f32"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_nonconstant",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant Atomic_Memory_Order value for 'atomic_xor_explicit'"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_nonconstant_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_nonconstant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant Atomic_Memory_Order value for 'atomic_xor_explicit'"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_endian",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_endian",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type of the same platform endianness for 'atomic_or_explicit', got u32be"
+    },
+    {
+      "id": "m3builtin_atomic_arithmetic_explicit_endian_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_arithmetic_explicit_endian_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an integer type of the same platform endianness for 'atomic_or_explicit', got u32be"
+    },
+    {
       "id": "m3builtin_atomic_arithmetic",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_arithmetic",

@@ -14,6 +14,12 @@ retained_builtin_atomic_arithmetic_name :: proc(id: Builtin_ID) -> string {
 	case .Intrinsic_Atomic_Nand: return "atomic_nand"
 	case .Intrinsic_Atomic_Or: return "atomic_or"
 	case .Intrinsic_Atomic_Xor: return "atomic_xor"
+	case .Intrinsic_Atomic_Add_Explicit: return "atomic_add_explicit"
+	case .Intrinsic_Atomic_Sub_Explicit: return "atomic_sub_explicit"
+	case .Intrinsic_Atomic_And_Explicit: return "atomic_and_explicit"
+	case .Intrinsic_Atomic_Nand_Explicit: return "atomic_nand_explicit"
+	case .Intrinsic_Atomic_Or_Explicit: return "atomic_or_explicit"
+	case .Intrinsic_Atomic_Xor_Explicit: return "atomic_xor_explicit"
 	}
 	return ""
 }
@@ -21,6 +27,16 @@ retained_builtin_atomic_arithmetic_name :: proc(id: Builtin_ID) -> string {
 @(private="package")
 retained_builtin_is_atomic_arithmetic :: proc(id: Builtin_ID) -> bool {
 	return retained_builtin_atomic_arithmetic_name(id) != ""
+}
+
+@(private="package")
+retained_builtin_is_atomic_arithmetic_explicit :: proc(id: Builtin_ID) -> bool {
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Atomic_Add_Explicit, .Intrinsic_Atomic_Sub_Explicit, .Intrinsic_Atomic_And_Explicit,
+	     .Intrinsic_Atomic_Nand_Explicit, .Intrinsic_Atomic_Or_Explicit, .Intrinsic_Atomic_Xor_Explicit:
+		return true
+	}
+	return false
 }
 
 @(private="package")
@@ -42,6 +58,13 @@ retained_builtin_atomic_arithmetic :: proc(input: Retained_Check_Input, id: Buil
 	assigned, assignment_error := retained_check_assignment(nested, value, pointee.type, name, false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	if retained_builtin_is_atomic_arithmetic_explicit(id) {
+		order_id, next_error := syntax.next_sibling(input.tree, second)
+		if next_error != .None || order_id == 0 {return {}, .Invalid_Value}
+		order, order_error := retained_builtin_atomic_order(input, id, report, order_id, "")
+		if order_error != .None {return {}, order_error}
+		if order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	basic, basic_error := retained_underlying_basic(data.artifact, pointee.type)
 	if basic_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}

@@ -15,7 +15,7 @@ retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
 	case .Intrinsic_Atomic_Load_Explicit: return "atomic_load_explicit"
 	case .Intrinsic_Atomic_Store_Explicit: return "atomic_store_explicit"
 	}
-	return ""
+	return retained_builtin_atomic_arithmetic_name(id)
 }
 
 @(private="package")

@@ -344,7 +344,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_specialization_identity(input, id, report, node, first)
 	}
 	if retained_builtin_is_atomic_arithmetic(id) {
-		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		want := 3 if retained_builtin_is_atomic_arithmetic_explicit(id) else 2
+		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
 		return retained_builtin_atomic_arithmetic(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit) ||

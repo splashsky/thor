@@ -2742,6 +2742,12 @@ release and acquire-release while retaining the reference recovery value.
 `atomic_store_explicit` checks the assigned value and nominal constant order,
 rejects consume, acquire and acquire-release, and reports a direct atomic-store
 effect only on a clean call.
+The explicit-order atomic add, sub, and, nand, or and xor operations check
+the pointer and replacement assignment, then the nominal constant order before
+the integer-like and target-endianness checks. They accept all six valid orders,
+preserve the pointee type, and classify clean calls as atomic read-modify-write
+effects. The same unsupported domains and failure behavior as the corresponding
+non-explicit arithmetic operations remain uncovered.
 `constant_log2` computes the reference bit-count-minus-one of the magnitude
 of a constant integer, including zero and arbitrary-precision inputs. Represented
 enum and bit-set operands report the reference's constant-integer diagnostic.

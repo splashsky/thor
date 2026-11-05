@@ -17,11 +17,9 @@ Retained_Intrinsic_Entry :: struct {
 @(private="package")
 RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Invalid = {reserved = []Retained_Reserved_Intrinsic{
-		{"__entry_point", 0}, {"alloca", 1}, {"atomic_add_explicit", 3},
-		{"atomic_and_explicit", 5}, {"atomic_compare_exchange_strong", 6}, {"atomic_compare_exchange_weak", 8},
-		{"atomic_exchange", 10}, {"atomic_nand_explicit", 15}, {"atomic_or_explicit", 17},
-		{"atomic_signal_fence", 18}, {"atomic_store", 19}, {"atomic_sub_explicit", 22},
-		{"atomic_thread_fence", 23}, {"atomic_type_is_lock_free", 24}, {"atomic_xor_explicit", 26},
+		{"__entry_point", 0}, {"alloca", 1}, {"atomic_compare_exchange_strong", 6},
+		{"atomic_compare_exchange_weak", 8}, {"atomic_exchange", 10}, {"atomic_signal_fence", 18},
+		{"atomic_store", 19}, {"atomic_thread_fence", 23}, {"atomic_type_is_lock_free", 24},
 		{"c_va_arg", 28}, {"c_va_copy", 29}, {"c_va_end", 30},
 		{"c_va_start", 31}, {"concatenate", 32}, {"constant_ceil", 33},
 		{"constant_floor", 34}, {"constant_round", 36}, {"constant_trunc", 37},
@@ -205,4 +203,10 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Constant_Log2 = {name = "constant_log2", order = 69},
 	.Intrinsic_Type_Is_Specialization_Of = {name = "type_is_specialization_of", order = 70},
 	.Intrinsic_Constant_UTF16_CString = {name = "constant_utf16_cstring", order = 104},
+	.Intrinsic_Atomic_Add_Explicit = {name = "atomic_add_explicit", order = 105},
+	.Intrinsic_Atomic_Sub_Explicit = {name = "atomic_sub_explicit", order = 106},
+	.Intrinsic_Atomic_And_Explicit = {name = "atomic_and_explicit", order = 107},
+	.Intrinsic_Atomic_Nand_Explicit = {name = "atomic_nand_explicit", order = 108},
+	.Intrinsic_Atomic_Or_Explicit = {name = "atomic_or_explicit", order = 109},
+	.Intrinsic_Atomic_Xor_Explicit = {name = "atomic_xor_explicit", order = 110},
 }
