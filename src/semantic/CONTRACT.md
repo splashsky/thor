@@ -1481,8 +1481,12 @@ entity, dispatches registered constants and enums to `retained_resolve_declarati
 and resolves a registered package/file variable on demand. The supported
 variable is a declaration either directly in a file or collected from a selected
 file-scope `when` by `retained_check_program`. Its attributes must be absent or
-consist solely of a represented `private` form whose collected scope and
-visibility are verified. Without an initializer, each
+consist of represented `private` and `thread_local` forms. Collected privacy
+and scope are verified. The thread-local attribute accepts no value or a
+recognized literal model and requires no initializer; its declared model is
+recorded with the symbol in checker-owned storage, copied into trial checkers
+and removed by rollback. It is not an effective target/flag-specific storage
+decision and does not authorize lowering. Without an initializer, each
 name resolves to its explicitly declared, proven non-polymorphic type; a
 direct or named empty union remains uncovered. With an initializer, the
 declaration must have one name and one initializer. The initializer must check as a value of a typed basic scalar, or

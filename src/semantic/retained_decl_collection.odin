@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil, only_private: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil, only_variable: ^bool = nil, thread_local: ^Retained_Foreign_Thread_Local = nil) -> (private, file_private, supported: bool, error: Error) {
 	list_node, list_error := syntax.node(tree, list)
 	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
@@ -48,7 +48,8 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 			   name_node.span.end > u64(len(text)) {return false, false, false, .Invalid_Value}
 			attribute_name := text[int(name_node.span.start):int(name_node.span.end)]
 			if only_builtin != nil && attribute_name != "builtin" {only_builtin^ = false}
-			if only_private != nil && attribute_name != "private" {only_private^ = false}
+			if only_variable != nil && attribute_name != "private" &&
+			   (thread_local == nil || attribute_name != "thread_local") {only_variable^ = false}
 			if builtin != nil && attribute_name == "builtin" {
 				if builtin^ || argument != 0 {return false, false, false, .Uncovered_Construct}
 				builtin^ = true
@@ -83,6 +84,40 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 					value := string(buffer[:decoded.byte_count])
 					if value != "file" && value != "package" {return false, false, false, .None}
 					file_private = value == "file"
+				}
+			}
+			if thread_local != nil && attribute_name == "thread_local" {
+				if thread_local^ != .None {return false, false, false, .Uncovered_Construct}
+				thread_local^ = .Default
+				if argument != 0 {
+					if reader.decode == nil {return false, false, false, .None}
+					region, region_error := syntax.node(tree, argument)
+					expression, expression_error := syntax.first_child(tree, argument)
+					if region_error != .None || expression_error != .None || expression == 0 {return false, false, false, .Invalid_Value}
+					next, next_error = syntax.next_sibling(tree, expression)
+					if next_error != .None || next != 0 || region.kind != .Value_Region {return false, false, false, .Invalid_Value}
+					_, expression_node, unparen_error := retained_builtin_unparen(tree, expression)
+					if unparen_error != .None {return false, false, false, unparen_error}
+					if expression_node.kind != .Literal_Expression ||
+					   expression_node.tokens.end != expression_node.tokens.start + 1 {return false, false, false, .None}
+					token, token_error := syntax.token(tree, expression_node.tokens.start)
+					if token_error != .None {return false, false, false, .Invalid_Value}
+					buffer: [13]u8
+					decoded, is_text, decode_error := reader.decode(reader.user_data, token, buffer[:])
+					if decode_error == .Too_Small {return false, false, false, .None}
+					if decode_error != .None {return false, false, false, decode_error}
+					if !is_text || token.kind == .Rune {return false, false, false, .None}
+					if decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(buffer) {
+						return false, false, false, .Invalid_Value
+					}
+					switch string(buffer[:decoded.byte_count]) {
+					case "default": thread_local^ = .Default
+					case "globaldynamic": thread_local^ = .Global_Dynamic
+					case "localdynamic": thread_local^ = .Local_Dynamic
+					case "initialexec": thread_local^ = .Initial_Exec
+					case "localexec": thread_local^ = .Local_Exec
+					case: return false, false, false, .None
+					}
 				}
 			}
 			if single {break}

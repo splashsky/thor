@@ -6,6 +6,36 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+@(test)
+retained_thread_local_facts_follow_trial_and_rollback :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	variable, _ := artifact_symbol(artifact, "value", pkg, .Variable, 0, false, {})
+	saved := retained_generic_checkpoint(checker)
+	testing.expect_value(t, retained_record_thread_local(checker, variable, .Local_Exec), Error.None)
+	testing.expect_value(t, retained_record_thread_local(checker, variable, .Local_Exec), Error.None)
+	testing.expect_value(t, retained_record_thread_local(checker, variable, .Default), Error.Invalid_Value)
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if testing.expect_value(t, trial_error, Error.None) {
+		entries := (^Retained_Checker_Data)(trial).thread_local_variables
+		if testing.expect_value(t, len(entries), 1) {
+			testing.expect_value(t, entries[0].model, Retained_Foreign_Thread_Local.Local_Exec)
+		}
+		destroy_retained_checker(&trial)
+	}
+	destroy_artifact(&fork)
+	retained_generic_rollback(checker, saved)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).thread_local_variables), 0)
+}
+
 // Reference: m3runtime_procedure_alias and its wrapped form.
 @(test)
 retained_procedure_alias_keeps_original_identity_and_dependencies :: proc(t: ^testing.T) {

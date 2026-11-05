@@ -70911,6 +70911,40 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "A parameter must be a valid constant type"
+    },
+    {
+      "id": "m3runtime_thread_local",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_thread_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_thread_local_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_thread_local_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_thread_local_init",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_thread_local_init",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A thread local variable declaration cannot have initialization values"
+    },
+    {
+      "id": "m3runtime_thread_local_init_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_thread_local_init_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A thread local variable declaration cannot have initialization values"
     }
   ]
 }

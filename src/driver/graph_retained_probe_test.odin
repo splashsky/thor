@@ -1328,7 +1328,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
-	   path != "/retained-generic-deferred-call" && path != "/retained-generic-deferred-bad-value" {
+	   path != "/retained-generic-deferred-call" && path != "/retained-generic-deferred-bad-value" &&
+	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
+	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1481,6 +1483,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(x: $T) -> T {return x}\nuse :: proc() {x := work(3); _ = x}\n"
 	case "/retained-generic-deferred-bad-value/a.odin":
 		text = "package p\nwork :: proc($n: ^int, x: $T) {}\n"
+	case "/retained-thread-local/a.odin":
+		text = "package p\n@thread_local value: int\n"
+	case "/retained-thread-local-wrapped/a.odin":
+		text = "package p\nwhen true {@(private, thread_local = (\"localexec\")) value: (int)}\n"
+	case "/retained-thread-local-invalid/a.odin":
+		text = "package p\n@(thread_local = \"invalid\") value: int\n"
+	case "/retained-thread-local-init/a.odin":
+		text = "package p\n@thread_local value := 3\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1506,7 +1516,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
-	     "/retained-generic-deferred-bad-value/b.odin":
+	     "/retained-generic-deferred-bad-value/b.odin", "/retained-thread-local/b.odin",
+	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
+	     "/retained-thread-local-init/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2198,6 +2210,27 @@ graph_retained_program_defers_generic_procedure_bodies :: proc(t: ^testing.T) {
 		graph := graph_create(fs, context.allocator)
 		defer graph_free(&graph)
 		graph.options.no_entry_point = example.path != "/retained-generic-deferred-entry"
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_thread_local_variables :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-thread-local", .Completeness}, {"/retained-thread-local-wrapped", .Completeness},
+		{"/retained-thread-local-invalid", .Resolution}, {"/retained-thread-local-init", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)

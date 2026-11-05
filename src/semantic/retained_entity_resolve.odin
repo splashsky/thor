@@ -4,6 +4,35 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+Retained_Thread_Local_Entry :: struct {
+	symbol: Symbol_ID,
+	model: Retained_Foreign_Thread_Local,
+}
+
+@(private="package", require_results)
+retained_record_thread_local :: proc(checker: Retained_Checker, symbol: Symbol_ID, model: Retained_Foreign_Thread_Local) -> Error {
+	if model == .None {return .None}
+	data := (^Retained_Checker_Data)(checker)
+	kind, kind_error := symbol_kind(data.artifact, symbol)
+	if kind_error != .None {return kind_error}
+	if kind != .Variable {return .Invalid_Kind}
+	for entry in data.thread_local_variables {
+		if entry.symbol != symbol {continue}
+		if entry.model != model {return .Invalid_Value}
+		return .None
+	}
+	if data.thread_local_variables == nil {
+		entries, allocation_error := make([dynamic]Retained_Thread_Local_Entry, 0, 4, data.allocator)
+		if allocation_error != nil || cap(entries) < 4 {delete(entries); return .Allocation_Failed}
+		data.thread_local_variables = entries
+	}
+	if len(data.thread_local_variables) == max(int) {return .Too_Large}
+	if reserve(&data.thread_local_variables, len(data.thread_local_variables) + 1) != nil {return .Allocation_Failed}
+	append(&data.thread_local_variables, Retained_Thread_Local_Entry{symbol, model})
+	return .None
+}
+
+@(private="package")
 retained_validate_entity_kind :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> Error {
 	data := (^Retained_Checker_Data)(checker)
 	kind, error := symbol_kind(data.artifact, symbol)
@@ -210,6 +239,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	if declaration.kind != .Value_Declaration {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
+	thread_local := Retained_Foreign_Thread_Local.None
 	if declaration.parent != 1 {
 		parent, parent_error := syntax.node(declaration_input.tree, declaration.parent)
 		if parent_error != .None {return {}, .Invalid_Value}
@@ -219,14 +249,17 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 			if list_error != .None || list == 0 {return {}, .Invalid_Value}
 			view, view_error := source.view(declaration_input.snapshot)
 			if view_error != .None {return {}, .Invalid_Value}
-			only_private := true
+			only_variable := true
 			private, file_private, supported, visibility_error := retained_attributed_visibility(
-				declaration_input.tree, list, view.text, declaration_input.text_reader, nil, nil, &only_private,
+				declaration_input.tree, list, view.text, declaration_input.text_reader, nil, nil, &only_variable, &thread_local,
 			)
+			if visibility_error == .Uncovered_Construct {return {}, retained_uncovered_node(declaration_input, report)}
 			if visibility_error != .None {return {}, visibility_error}
-			if !supported || !private || !only_private {return {}, retained_uncovered_node(declaration_input, report)}
-			if visibility_error = retained_validate_collected_visibility(declaration_input, file_private, report); visibility_error != .None {
-				return {}, visibility_error
+			if !supported || !only_variable || !private && thread_local == .None {return {}, retained_uncovered_node(declaration_input, report)}
+			if private {
+				if visibility_error = retained_validate_collected_visibility(declaration_input, file_private, report); visibility_error != .None {
+					return {}, visibility_error
+				}
 			}
 		} else if !entry.conditional_selected {
 			return {}, retained_uncovered_node(declaration_input, report)
@@ -245,6 +278,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	type_node := syntax.Node_ID(0)
 	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report, true)
 	if value_error != .None {return {}, value_error}
+	if thread_local != .None && value_node != 0 {return {}, retained_uncovered_node(declaration_input, report)}
 	if value_node != 0 && (names != 1 || entry.collected.value_index != 0) {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
@@ -288,6 +322,9 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 					if member.scope == info.members {has_variant = true; break}
 				}
 				if !has_variant {return {}, retained_uncovered_node(declaration_input, report)}
+			}
+			if record_error := retained_record_thread_local(input.checker, symbol, thread_local); record_error != .None {
+				return {}, record_error
 			}
 			if assign_error := artifact_assign_symbol_type(data.artifact, symbol, destination); assign_error != .None {
 				return {}, assign_error
