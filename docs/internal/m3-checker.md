@@ -49,11 +49,10 @@ These are planner decisions. Change them only through the planner.
   get new cases so earlier evidence stays comparable.
 - **One name-lookup entry.** All retained name lookup goes through
   `retained_lookup_checked`.
-- **Intrinsics tables.** decl currently keeps two tables:
-  `RETAINED_INTRINSICS` (name to `Builtin_Kind`) and `RETAINED_INTRINSIC_NAMES`
-  (catalogued names; unlisted names get reserved IDs `0x8000_0000 + index` and
-  their calls fail closed). Planned: collapse both into one
-  `Builtin_Kind`-indexed enumerated array so the compiler enforces completeness.
+- **Intrinsics inventory.** decl keeps one `Builtin_Kind`-indexed
+  `RETAINED_INTRINSICS` array. The invalid-kind entry holds catalogued
+  undispatched names with reserved IDs `0x8000_0000 + index`; their calls fail
+  closed. The enumerated array lets the compiler enforce completeness.
 - **Exact values.** The exact-value engine (`exact*.odin`) is the only constant
   arithmetic. It keeps scalar components separately (including invalid
   components of complex and quaternion values), folds and converts with
@@ -262,8 +261,8 @@ do not add evidence logs, counts or per-commit narration.
 - Known gaps: identity metadata (`ODIN_VERSION_HASH`, vendor, build-project
   name, microarchitecture, compile timestamp) is not supplied by the
   development probe; graph-wide link-name validation is not implemented.
-- Queue: collapse the intrinsic tables; `@(builtin)` runtime entities;
-  kernel32 foreign import names; forward `when`; the allocation failure
+- Queue: `@(builtin)` runtime entities; kernel32 foreign import names;
+  forward `when`; the allocation failure
   (826 MiB peak) seen in the census on `shared_name_later_const_runtime`.
 - Notes:
 
@@ -277,10 +276,9 @@ do not add evidence logs, counts or per-commit narration.
   runtime-helper retention edges, `#panic`/`#assert`, and intrinsic effect
   classification. Unrepresented domains fail closed.
 - Target: windows_amd64 only (`src/target` has no arm64).
-- Queue: append its own rows to the intrinsic table (a one-time ownership
-  exception, then the collapse); polymorphic-record introspection;
-  explicit-order atomics; constant intrinsics; name the fixed-point runtime
-  dependencies; record the timed-out test run as a bug.
+- Queue: polymorphic-record introspection; explicit-order atomics; constant
+  intrinsics; name the fixed-point runtime dependencies; record the timed-out
+  test run as a bug.
 - Notes:
   - 2026-11-04: A source-package test command timed out without output;
     its cause remains unconfirmed.
