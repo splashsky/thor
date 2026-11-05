@@ -111,31 +111,33 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			message = "Expected a valid entity name in procedure group, got unary expression"
 		case .Procedure_Expression:
 			message = "Expected a valid entity name in procedure group, got procedure literal"
-		case .Identifier_Expression:
+		case .Identifier_Expression, .Selector_Expression:
 			argument := input
 			argument.node, argument.expected_type = member_id, 0
 			argument.diagnostics = nil
-			name, name_error := retained_generic_syntax_identifier(argument, member_id)
-			if name_error != .None {return {}, name_error}
-			symbol, lookup_error := retained_lookup_checked(argument, name, report)
-			if lookup_error != .None && lookup_error != .Unresolved {return {}, lookup_error}
-			if lookup_error == .None {
-				checker := (^Retained_Checker_Data)(input.checker)
-				kind, kind_error := symbol_kind(checker.artifact, symbol)
-				if kind_error != .None {return {}, kind_error}
-				if kind == .Procedure {
-					_, resolved_error := retained_resolved_entity(input.checker, symbol)
-					if resolved_error == .Unresolved {
-						_, generic, generic_error := retained_generic_group_template(argument, symbol)
-						if generic_error != .None {return {}, generic_error}
-						if generic {
-							if reserve(&members, len(members) + 1) != nil {return {}, .Allocation_Failed}
-							append(&members, symbol)
-							entry, entry_error = syntax.next_sibling(input.tree, entry)
-							if entry_error != .None {return {}, .Invalid_Value}
-							continue
-						}
-					} else if resolved_error != .None {return {}, resolved_error}
+			if member.kind == .Identifier_Expression {
+				name, name_error := retained_generic_syntax_identifier(argument, member_id)
+				if name_error != .None {return {}, name_error}
+				symbol, lookup_error := retained_lookup_checked(argument, name, report)
+				if lookup_error != .None && lookup_error != .Unresolved {return {}, lookup_error}
+				if lookup_error == .None {
+					checker := (^Retained_Checker_Data)(input.checker)
+					kind, kind_error := symbol_kind(checker.artifact, symbol)
+					if kind_error != .None {return {}, kind_error}
+					if kind == .Procedure {
+						_, resolved_error := retained_resolved_entity(input.checker, symbol)
+						if resolved_error == .Unresolved {
+							_, generic, generic_error := retained_generic_group_template(argument, symbol)
+							if generic_error != .None {return {}, generic_error}
+							if generic {
+								if reserve(&members, len(members) + 1) != nil {return {}, .Allocation_Failed}
+								append(&members, symbol)
+								entry, entry_error = syntax.next_sibling(input.tree, entry)
+								if entry_error != .None {return {}, .Invalid_Value}
+								continue
+							}
+						} else if resolved_error != .None {return {}, resolved_error}
+					}
 				}
 			}
 			operand, operand_error := check_retained_expression(argument, report)
@@ -173,7 +175,11 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 				kind, kind_error := symbol_kind(checker.artifact, operand.symbol)
 				if kind_error != .None {return {}, kind_error}
 				if kind != .Procedure_Group {return retained_expr_uncovered(argument, report)}
-				message = "Expected a valid entity name in procedure group, got identifier"
+				if member.kind == .Selector_Expression {
+					message = "Expected a procedure entity"
+				} else {
+					message = "Expected a valid entity name in procedure group, got identifier"
+				}
 			case .Constant:
 				data := (^Retained_Checker_Data)(input.checker)
 				type, type_error := retained_underlying_type(data.artifact, operand.type)

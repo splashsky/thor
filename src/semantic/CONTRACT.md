@@ -6020,8 +6020,11 @@ attributes must be proven valid before membership errors can be published;
 otherwise their independent findings leave the declaration uncovered.
 Reference-compatible group syntax rejects parenthesized entries themselves,
 without evaluating their contents, even though parentheses around the whole
-group are transparent. A proven procedure-group member is rejected as an
-identifier, rather than flattened. Invalid binary, call, index, and slice entries are
+group are transparent. A proven procedure-group member is rejected rather than
+flattened: an identifier reports an invalid entity name and a resolved selector
+reports a non-procedure entity. Resolved selectors can supply procedure members
+under the same signature and publication checks as identifiers.
+Invalid binary, call, index, and slice entries are
 classified without evaluating their operands. A proven constant Boolean `where` condition is evaluated
 before its member: false omits the entry, and true checks the underlying member.
 An all-omitted group and unproven conditions remain uncovered. A recovered

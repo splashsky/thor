@@ -67787,6 +67787,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_group_nested_selector",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_nested_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a procedure entity",
+      "diagnostic_position": {"offset": 65, "line": 4, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_nested_selector_wrapped",
+      "category": "procedure_group_error",
+      "path": "cases/m3generics_group_nested_selector_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a procedure entity",
+      "diagnostic_position": {"offset": 66, "line": 4, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_nested_rejection",
       "category": "procedure_group_error",
       "path": "cases/m3generics_group_nested_rejection",

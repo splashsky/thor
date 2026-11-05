@@ -161,6 +161,9 @@ given where a case exists.
 - Instances render with labels, e.g. `Maybe($T=int)` and `Box($T=Pair($T=int, $U=string))` (`m3generics_record_instance_render`).
 - In a record parameter list `T: typeid` is a type parameter but `T: (typeid)` is a constant (`Expected a constant value for this polymorphic type argument`); `(Box)((i32))` equals `Box(i32)` (`m3generics_parenthesized_typeid`).
 - In a group, `proc{int}` is a non-procedure entity but `proc{(int)}` is an invalid parentheses expression (`m3generics_group_invalid_members`, `m3generics_group_parenthesized_members`).
+- A nested group selected from another package is a non-procedure entity;
+  valid sibling overloads remain usable (`m3generics_group_nested_selector`
+  and `_wrapped`).
 - A parenthesized `identity` assigned to `proc(int) -> int` yields a nil procedure value (`m3generics_procedure_value_identity`).
 - Group scores: unconstrained generic −2; `#any_int` distance 10; cross-family constants distance 3; scores sum across arguments (`m3generics_group_any_int`, `m3generics_group_cross_family`).
 - Untyped boolean constants score distance 3 for integers, then are rejected after selection; only the selected candidate reports conversions (`m3generics_group_bool_rank_conversion`).
