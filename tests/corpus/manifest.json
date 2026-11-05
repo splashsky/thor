@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3runtime_lifecycle",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_lifecycle",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_lifecycle_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_lifecycle_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_lifecycle_parameter",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_lifecycle_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "@(fini) procedures must have a signature type with no parameters nor results"
+    },
+    {
+      "id": "m3runtime_lifecycle_parameter_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_lifecycle_parameter_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "@(fini) procedures must have a signature type with no parameters nor results"
+    },
+    {
       "id": "m3runtime_selected_procedure",
       "category": "checker_procedures",
       "path": "cases/m3runtime_selected_procedure",

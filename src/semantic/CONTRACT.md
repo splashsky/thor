@@ -3564,6 +3564,14 @@ Procedure `private` attributes accept the represented unvalued or literal
 `file`/`package` forms only when collection's symbol privacy and scope agree.
 An unattributed procedure collected from a selected file-level conditional
 has no declaration attributes; its signature and body remain separately checked.
+Unvalued `init` or `fini`, optionally with `private`, on a nonblank
+file-level procedure with a valid contextless signature and no parameters or
+results records the corresponding initialization or finalization retention
+root. The caller must separately preserve reference source order for
+initialization and reverse order for finalization, check the body and effects,
+and discharge all other graph obligations. Unsupported attribute combinations,
+signatures, conventions and disabled lifecycle checking remain uncovered.
+The recorded root alone does not authorize lowering or execution.
 An unvalued `require_results` attribute on a checked procedure signature with
 results is retained by the checker against that exact artifact-scoped type
 handle, without changing structural type identity. A call through that

@@ -36,6 +36,63 @@ retained_package_procedure_registration :: proc(t: ^testing.T) {
 		testing.expect_value(t, kind, expected)
 		if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declarations[i]), semantic.Error.None) {return}
 	}
+
+	// Reference: m3runtime_lifecycle and m3runtime_lifecycle_parameter.
+	@(test)
+	retained_lifecycle_procedures_record_roots :: proc(t: ^testing.T) {
+		text := "package p\n@(init, private) start :: proc \"contextless\" () {}\n@(fini, private) stop :: proc \"contextless\" () {}\n@(fini, private) bad :: proc \"contextless\" (value: int) {}\n"
+		bundle := check_text("lifecycle.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := semantic.create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+		defer semantic.destroy_artifact(&artifact)
+		checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+		defer semantic.destroy_retained_checker(&checker)
+		universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
+		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+		file, _ := semantic.artifact_scope(artifact, pkg, .File)
+		declarations: [3]semantic.Collected_Declaration
+		collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+		if !testing.expect_value(t, collect_error, semantic.Error.None) ||
+		   !testing.expect_value(t, collected.count, 3) {return}
+		for declaration in declarations {
+			if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
+		}
+		files := [?]semantic.Retained_Declaration_File{{
+			file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		input := semantic.Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = declarations[0].declaration, snapshot = bundle.snapshot,
+			description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+			number_reader = files[0].number_reader, text_reader = files[0].text_reader,
+		}
+		report: semantic.Uncovered_Report
+		for declaration, i in declarations[:2] {
+			operand, error := semantic.retained_resolve_declaration(input, declaration.symbol, &report)
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Value)
+			root, root_error := semantic.retention_root_at(artifact, i)
+			span, span_error := semantic.symbol_span(artifact, declaration.symbol)
+			testing.expect_value(t, root_error, semantic.Error.None)
+			testing.expect_value(t, span_error, semantic.Error.None)
+			reason := semantic.Retention_Root_Reason.Initialization if i == 0 else .Finalization
+			testing.expect_value(t, root, semantic.Retention_Root{symbol = declaration.symbol, reason = reason, span = span})
+		}
+		_, bad_error := semantic.retained_resolve_declaration(input, declarations[2].symbol, &report)
+		testing.expect_value(t, bad_error, semantic.Error.Uncovered_Construct)
+		count, count_error := semantic.retention_root_count(artifact)
+		testing.expect_value(t, count_error, semantic.Error.None)
+		testing.expect_value(t, count, 2)
+	}
 	reserved, reserved_error := semantic.retained_check_reserved_entry(checker, pkg, declarations[3].symbol, nil)
 	testing.expect_value(t, reserved_error, semantic.Error.None)
 	testing.expect(t, !reserved)

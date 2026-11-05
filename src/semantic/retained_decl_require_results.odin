@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -45,6 +45,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 		}
 	}
 	found, found_private, found_builtin, found_disabled := false, false, false, false
+	found_lifecycle := Retention_Root_Reason.Invalid
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -113,6 +114,11 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 				if checked.kind != .Bool || checked.boolean {return false, retained_uncovered_node(input, report)}
 				found_disabled = true
 				disabled_false^ = true
+			case "init", "fini":
+				if lifecycle == nil || found_lifecycle != .Invalid || value != 0 {
+					return false, retained_uncovered_node(input, report)
+				}
+				found_lifecycle = .Initialization if spelling == "init" else .Finalization
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -123,8 +129,39 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 		group, group_error = syntax.next_sibling(input.tree, group)
 		if group_error != .None {return false, .Invalid_Value}
 	}
-	if !found && !found_private && !found_builtin && !found_disabled {return false, retained_uncovered_node(input, report)}
+	if found_lifecycle != .Invalid && (found || found_builtin || found_disabled) {
+		return false, retained_uncovered_node(input, report)
+	}
+	if lifecycle != nil {lifecycle^ = found_lifecycle}
+	if !found && !found_private && !found_builtin && !found_disabled && found_lifecycle == .Invalid {
+		return false, retained_uncovered_node(input, report)
+	}
 	return found, .None
+}
+
+@(private="package", require_results)
+retained_record_lifecycle_root :: proc(input: Retained_Check_Input, signature: Type_ID, reason: Retention_Root_Reason, report: ^Uncovered_Report) -> Error {
+	if reason != .Initialization && reason != .Finalization {return .Invalid_Kind}
+	if input.options.disable_init_fini {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if input.retention_owner == 0 || u64(input.retention_owner) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return .Invalid_Type}
+	owner := artifact.symbols[int(input.retention_owner) - 1]
+	info := artifact.types[int(signature) - 1]
+	if owner.kind != .Procedure || owner.span.file == 0 || is_blank(member_name(artifact, owner)) ||
+	   info.kind != .Proc || !info.retained_proc || info.retained_proc_invalid ||
+	   info.retained_proc_variadic || info.retained_proc_diverging || info.retained_proc_optional {
+		return retained_uncovered_node(input, report)
+	}
+	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)
+	if !convention_ok {return .Invalid_Value}
+	if convention != "contextless" {return retained_uncovered_node(input, report)}
+	for member in artifact.symbols {
+		if member.scope == info.params || member.scope == info.results {return retained_uncovered_node(input, report)}
+	}
+	return artifact_record_retention_root(data.artifact, {symbol = input.retention_owner, reason = reason, span = owner.span})
 }
 
 @(private="package", require_results)
