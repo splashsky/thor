@@ -111,6 +111,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	require_results := false
 	disabled_false := false
 	lifecycle := Retention_Root_Reason.Invalid
+	deferred: Retained_Deferred_Procedure
 	if declaration.parent != 1 {
 		if input.options.disable_init_fini && input.diagnostics != nil && polymorphic_scope == 0 {
 			attribute_error: Error
@@ -119,7 +120,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -150,7 +151,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
-		if lifecycle != .Invalid {return 0, 0, retained_uncovered_node(input, report)}
+		if lifecycle != .Invalid || deferred.kind != .None {return 0, 0, retained_uncovered_node(input, report)}
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return 0, 0, artifact_error}
 		if u64(polymorphic_scope) > u64(len(artifact.scopes)) {return 0, 0, .Invalid_Scope}
@@ -178,6 +179,14 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if lifecycle != .Invalid {
 		if lifecycle_error := retained_record_lifecycle_root(input, signature, lifecycle, report); lifecycle_error != .None {
 			return 0, 0, lifecycle_error
+		}
+	}
+	if deferred.kind != .None {
+		if deferred_error := retained_check_foreign_deferred(input, deferred.owner, signature, deferred.target, deferred.kind, report); deferred_error != .None {
+			return 0, 0, deferred_error
+		}
+		if record_error := retained_record_deferred_procedure(input, signature, deferred); record_error != .None {
+			return 0, 0, record_error
 		}
 	}
 	if disabled_error := retained_false_disabled_signature(input, signature, disabled_false, report); disabled_error != .None {

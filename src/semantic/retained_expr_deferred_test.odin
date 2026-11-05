@@ -5,6 +5,43 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+@(test)
+retained_deferred_procedures_follow_trial_and_rollback :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	pkg, _ := artifact_scope(artifact, 0, .Package)
+	params, _ := artifact_scope(artifact, pkg, .Block)
+	results, _ := artifact_scope(artifact, pkg, .Block)
+	signature, signature_error := retained_proc_type(artifact, params, results, "contextless")
+	if !testing.expect_value(t, signature_error, Error.None) {return}
+	owner, _ := artifact_symbol(artifact, "start", pkg, .Procedure, signature, false, {})
+	target, _ := artifact_symbol(artifact, "finish", pkg, .Procedure, signature, false, {})
+	input := Retained_Check_Input{checker = checker}
+	deferred := Retained_Deferred_Procedure{owner = owner, target = target, kind = .No_Arguments}
+	saved := retained_generic_checkpoint(checker)
+	testing.expect_value(t, retained_record_deferred_procedure(input, signature, deferred), Error.None)
+	testing.expect_value(t, retained_record_deferred_procedure(input, signature, deferred), Error.None)
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if testing.expect_value(t, trial_error, Error.None) {
+		entries := (^Retained_Checker_Data)(trial).deferred_procedures
+		if testing.expect_value(t, len(entries), 1) {
+			testing.expect_value(t, entries[0].owner, owner)
+			testing.expect_value(t, entries[0].target, target)
+			testing.expect_value(t, entries[0].kind, Retained_Foreign_Deferred_Kind.No_Arguments)
+		}
+		destroy_retained_checker(&trial)
+	}
+	destroy_artifact(&fork)
+	retained_generic_rollback(checker, saved)
+	testing.expect_value(t, len((^Retained_Checker_Data)(checker).deferred_procedures), 0)
+}
+
 // Reference: m3expr_conditional_direct_calls.
 @(test)
 retained_optional_fallback_proves_direct_callee :: proc(t: ^testing.T) {

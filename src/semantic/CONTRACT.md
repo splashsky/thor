@@ -3572,6 +3572,15 @@ initialization and reverse order for finalization, check the body and effects,
 and discharge all other graph obligations. Unsupported attribute combinations,
 signatures, conventions and disabled lifecycle checking remain uncovered.
 The recorded root alone does not authorize lowering or execution.
+Represented deferred-procedure attributes on non-polymorphic declarations
+resolve a nondeferred procedure target and validate its parameter types against
+the selected input and output types, including pointer variants. A checked
+attribute records its target dependency and checker-owned procedure facts;
+forks copy those facts and rollback removes facts added after a checkpoint.
+Calls through the original procedure entity remain uncovered until implicit
+scope-exit effects are represented. Unsupported targets, combinations,
+signature mismatches and polymorphic cases remain uncovered. These facts do
+not authorize lowering or omit checking the target body.
 An unvalued `require_results` attribute on a checked procedure signature with
 results is retained by the checker against that exact artifact-scoped type
 handle, without changing structural type identity. A call through that

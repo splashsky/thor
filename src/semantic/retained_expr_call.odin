@@ -344,6 +344,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_expr_uncovered(input, report)
 	}
 	if callee.symbol != 0 {
+		for deferred in (^Retained_Checker_Data)(input.checker).deferred_procedures {
+			if deferred.owner == callee.symbol {return retained_expr_uncovered(input, report)}
+		}
 		facts, facts_error := retained_foreign_entity_attributes(input.checker, callee.symbol)
 		if facts_error == .None {
 			if facts.deferred_kind != .None {return retained_expr_uncovered(input, report)}

@@ -1322,6 +1322,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-selected-procedure-body" && path != "/retained-selected-procedure-body-wrapped" &&
 	   path != "/retained-lifecycle" && path != "/retained-lifecycle-wrapped" &&
 	   path != "/retained-lifecycle-parameter" && path != "/retained-lifecycle-parameter-wrapped" &&
+	   path != "/retained-deferred-procedure" && path != "/retained-deferred-procedure-wrapped" &&
+	   path != "/retained-deferred-procedure-call" && path != "/retained-deferred-procedure-call-wrapped" &&
+	   path != "/retained-deferred-procedure-mismatch" && path != "/retained-deferred-procedure-mismatch-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1547,6 +1550,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(fini, private) stop :: proc \"contextless\" (value: int) {}\n"
 	case "/retained-lifecycle-parameter-wrapped/a.odin":
 		text = "package p\nwhen (true) { @(fini, private) stop :: (proc \"contextless\" (value: (int)) {}) }\n"
+	case "/retained-deferred-procedure/a.odin":
+		text = "package p\nfinish :: proc(x: int) {}\n@(deferred_out=finish) start :: proc() -> int {return 1}\n"
+	case "/retained-deferred-procedure-wrapped/a.odin":
+		text = "package p\nwhen (true) { finish :: (proc(x: (int)) {}) }\n@(deferred_out=(finish)) start :: (proc() -> (int) {return (1)})\n"
+	case "/retained-deferred-procedure-call/a.odin":
+		text = "package p\nfinish :: proc() {}\n@(deferred_none=finish) start :: proc() {}\nuse :: proc() {start()}\n"
+	case "/retained-deferred-procedure-call-wrapped/a.odin":
+		text = "package p\nfinish :: (proc() {})\n@(deferred_none=(finish)) start :: (proc() {})\nuse :: (proc() {(start)()})\n"
+	case "/retained-deferred-procedure-mismatch/a.odin":
+		text = "package p\nfinish :: proc(x: bool) {}\n@(deferred_out=finish) start :: proc() -> int {return 1}\n"
+	case "/retained-deferred-procedure-mismatch-wrapped/a.odin":
+		text = "package p\nfinish :: (proc(x: (bool)) {})\n@(deferred_out=(finish)) start :: (proc() -> (int) {return (1)})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -1970,6 +1985,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-selected-procedure-body/b.odin", "/retained-selected-procedure-body-wrapped/b.odin",
 	     "/retained-lifecycle/b.odin", "/retained-lifecycle-wrapped/b.odin",
 	     "/retained-lifecycle-parameter/b.odin", "/retained-lifecycle-parameter-wrapped/b.odin",
+	     "/retained-deferred-procedure/b.odin", "/retained-deferred-procedure-wrapped/b.odin",
+	     "/retained-deferred-procedure-call/b.odin", "/retained-deferred-procedure-call-wrapped/b.odin",
+	     "/retained-deferred-procedure-mismatch/b.odin", "/retained-deferred-procedure-mismatch-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2627,6 +2645,29 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_deferred_procedure_attributes :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, call: bool}{
+		{"/retained-deferred-procedure", .Bodies, false}, {"/retained-deferred-procedure-wrapped", .Bodies, false},
+		{"/retained-deferred-procedure-call", .Bodies, true}, {"/retained-deferred-procedure-call-wrapped", .Bodies, true},
+		{"/retained-deferred-procedure-mismatch", .Resolution, false}, {"/retained-deferred-procedure-mismatch-wrapped", .Resolution, false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.call {testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)}
 	}
 }
 

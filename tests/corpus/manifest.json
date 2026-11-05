@@ -1,6 +1,56 @@
 {
   "cases": [
     {
+      "id": "m3runtime_deferred_procedure",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_deferred_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_deferred_procedure_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_deferred_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_deferred_procedure_call",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_deferred_procedure_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_deferred_procedure_call_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_deferred_procedure_call_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_deferred_procedure_mismatch",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_deferred_procedure_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "parameters do not match the results"
+    },
+    {
+      "id": "m3runtime_deferred_procedure_mismatch_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_deferred_procedure_mismatch_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "parameters do not match the results"
+    },
+    {
       "id": "m3runtime_lifecycle",
       "category": "checker_procedures",
       "path": "cases/m3runtime_lifecycle",

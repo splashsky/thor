@@ -8,12 +8,12 @@ retained_check_foreign_deferred :: proc(input: Retained_Check_Input, owner: Symb
 	}
 	if target == 0 || target == owner {return retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
-	target_operand, target_error := retained_resolved_entity(input.checker, target)
+	target_operand, target_error := retained_deferred_target_operand(input, target)
 	if target_error == .Unresolved {return retained_uncovered_node(input, report)}
 	if target_error != .None {return target_error}
 	if target_operand.mode != .Value {return retained_uncovered_node(input, report)}
 	target_attributes, attributes_error := retained_foreign_entity_attributes(input.checker, target)
-	if attributes_error == .Invalid_Kind {
+	if attributes_error == .Invalid_Kind || attributes_error == .Unresolved {
 		free, free_error := retained_deferred_free_call(input, target_operand)
 		if free_error != .None {return free_error}
 		if !free {return retained_uncovered_node(input, report)}

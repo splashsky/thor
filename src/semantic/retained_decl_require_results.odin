@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -46,6 +46,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	}
 	found, found_private, found_builtin, found_disabled := false, false, false, false
 	found_lifecycle := Retention_Root_Reason.Invalid
+	found_deferred: Retained_Deferred_Procedure
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -119,6 +120,23 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 					return false, retained_uncovered_node(input, report)
 				}
 				found_lifecycle = .Initialization if spelling == "init" else .Finalization
+			case "deferred_none", "deferred_in", "deferred_out", "deferred_in_out",
+			     "deferred_in_by_ptr", "deferred_out_by_ptr", "deferred_in_out_by_ptr":
+				if deferred == nil || found_deferred.kind != .None {
+					return false, retained_uncovered_node(input, report)
+				}
+				target, target_error := retained_foreign_deferred_attribute(input, name, single, report)
+				if target_error != .None {return false, target_error}
+				found_deferred.owner, found_deferred.target = input.retention_owner, target
+				switch spelling {
+				case "deferred_none": found_deferred.kind = .No_Arguments
+				case "deferred_in": found_deferred.kind = .Inputs
+				case "deferred_out": found_deferred.kind = .Outputs
+				case "deferred_in_out": found_deferred.kind = .Inputs_And_Outputs
+				case "deferred_in_by_ptr": found_deferred.kind = .Inputs_By_Pointer
+				case "deferred_out_by_ptr": found_deferred.kind = .Outputs_By_Pointer
+				case "deferred_in_out_by_ptr": found_deferred.kind = .Inputs_And_Outputs_By_Pointer
+				}
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -129,11 +147,14 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 		group, group_error = syntax.next_sibling(input.tree, group)
 		if group_error != .None {return false, .Invalid_Value}
 	}
-	if found_lifecycle != .Invalid && (found || found_builtin || found_disabled) {
+	if found_lifecycle != .Invalid && (found || found_builtin || found_disabled || found_deferred.kind != .None) ||
+	   found_deferred.kind != .None && (found || found_builtin || found_disabled) {
 		return false, retained_uncovered_node(input, report)
 	}
 	if lifecycle != nil {lifecycle^ = found_lifecycle}
-	if !found && !found_private && !found_builtin && !found_disabled && found_lifecycle == .Invalid {
+	if deferred != nil {deferred^ = found_deferred}
+	if !found && !found_private && !found_builtin && !found_disabled &&
+	   found_lifecycle == .Invalid && found_deferred.kind == .None {
 		return false, retained_uncovered_node(input, report)
 	}
 	return found, .None
