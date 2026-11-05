@@ -74252,6 +74252,108 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_array_key_ranges",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_ranges",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_ranges_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_ranges_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_values",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_values",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_values_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_values_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_sparse",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_sparse",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_sparse_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_array_key_sparse_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_array_key_overlap",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_overlap",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Duplicate field index"
+    },
+    {
+      "id": "m3fmt_array_key_overlap_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_overlap_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Duplicate field index"
+    },
+    {
+      "id": "m3fmt_array_key_float",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant integer as an array field"
+    },
+    {
+      "id": "m3fmt_array_key_float_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_float_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant integer as an array field"
+    },
+    {
+      "id": "m3fmt_array_key_range_parentheses",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_range_parentheses",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant integer as an array field"
+    },
+    {
+      "id": "m3fmt_array_key_range_parentheses_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_array_key_range_parentheses_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant integer as an array field"
+    },
+    {
       "id": "m3fmt_global_composite",
       "category": "checker_expressions",
       "path": "cases/m3fmt_global_composite",

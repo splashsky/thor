@@ -3254,12 +3254,18 @@ runtime value of the array or vector type with whole-literal provenance.
 Constant arrays and vectors retain ordered checker-owned exact element handles;
 the vector type determines its full lane count, including omitted zero lanes.
 The element list is copied into generic trial checkers and released on rollback
-or checker destruction. Operations that do not represent compound values
-remain uncovered. A nonempty short positional array literal whose array count
+or checker destruction. Fixed arrays also accept constant integer keys and
+integer inclusive or half-open key ranges when they are in bounds, do not
+overlap and cover every element. Keys and values are checked in source order;
+constant entries are retained in index order, and any runtime value makes the
+result runtime-valued. Sparse, invalid or otherwise unproven keys remain
+uncovered. Parenthesizing an entire key range is not transparent in the
+reference; parentheses on the range bounds are transparent. Operations that do
+not represent compound values remain uncovered. A nonempty short positional array literal whose array count
 fits in a signed 64-bit integer checks all its elements first; if all are
 covered and a diagnostic sink is supplied, it records the reference count
 error at the literal span and returns an invalid operand. With no sink, it
-remains uncovered. Empty arrays, excess vector elements, keyed values,
+remains uncovered. Empty arrays, excess vector elements, other keyed values,
 tuple expansion, assignment failures and other composite forms fail closed.
 Explicit type resolution records written type dependencies for the retention
 owner; element checks record their own dependencies. The caller supplies

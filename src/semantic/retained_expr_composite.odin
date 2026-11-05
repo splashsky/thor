@@ -187,6 +187,13 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if !supported {return retained_expr_uncovered(input, report)}
 	element, element_error := syntax.first_child(input.tree, list)
 	if element_error != .None {return {}, .Invalid_Value}
+	if element != 0 {
+		element_node, node_error := syntax.node(input.tree, element)
+		if node_error != .None {return {}, .Invalid_Value}
+		if element_node.kind == .Element_Value && is_array {
+			return retained_keyed_array_composite(input, report, node, element, type, info)
+		}
+	}
 	if inferred == 0 {
 		for current := element; current != 0; {
 			element_node, node_error := syntax.node(input.tree, current)
