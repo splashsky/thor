@@ -62,29 +62,49 @@ retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^U
 }
 
 @(private="package", require_results)
-retained_enum_set_constant_in_range :: proc(input: Retained_Check_Input, set: Type_Info, value: Retained_Operand) -> (bool, Error) {
+retained_set_constant_index :: proc(input: Retained_Check_Input, set: Type_Info, value: Retained_Operand) -> (u64, bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
-	if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return false, .None}
+	if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return 0, false, .None}
 	exact := checker.values[int(value.exact) - 1].value
 	if exact.kind != .Integer || exact.components[0].kind != .Integer ||
-	   !valid_canonical_int(exact.components[0].text) {return false, .None}
-	enum_base, enum_error := retained_underlying_type(checker.artifact, set.elem_a)
-	if enum_error != .None {return false, enum_error}
-	info, info_error := type_info(checker.artifact, enum_base)
-	if info_error != .None {return false, info_error}
-	if info.kind != .Enum || info.enum_min == 0 || info.enum_max == 0 {return false, .None}
-	lower := "0"
-	if set.elem_b == 0 {
-		lower, enum_error = constant_text(checker.artifact, info.enum_min)
-		if enum_error != .None {return false, enum_error}
+	   !valid_canonical_int(exact.components[0].text) {return 0, false, .None}
+	lower, upper := set.retained_bit_set_lower, set.retained_bit_set_upper
+	if !set.retained_bit_set_range {
+		enum_base, enum_error := retained_underlying_type(checker.artifact, set.elem_a)
+		if enum_error != .None {return 0, false, enum_error}
+		info, info_error := type_info(checker.artifact, enum_base)
+		if info_error != .None {return 0, false, info_error}
+		if info.kind != .Enum || info.enum_min == 0 || info.enum_max == 0 {return 0, false, .None}
+		lower_text := "0"
+		if set.elem_b == 0 {
+			lower_text, enum_error = constant_text(checker.artifact, info.enum_min)
+			if enum_error != .None {return 0, false, enum_error}
+		}
+		upper_text, text_error := constant_text(checker.artifact, info.enum_max)
+		if text_error != .None {return 0, false, text_error}
+		lower_bits, lower_error := const_to_integer(lower_text, true, 64, input.description, input.scratch)
+		upper_bits, upper_error := const_to_integer(upper_text, true, 64, input.description, input.scratch)
+		if lower_error == .Overflow || upper_error == .Overflow {return 0, false, .None}
+		if lower_error != .None {return 0, false, lower_error}
+		if upper_error != .None {return 0, false, upper_error}
+		lower, upper = i64(lower_bits), i64(upper_bits)
 	}
-	upper, upper_error := constant_text(checker.artifact, info.enum_max)
-	if upper_error != .None {return false, upper_error}
-	low_cmp, low_error := const_cmp(exact.components[0].text, lower, input.scratch)
-	if low_error != .None {return false, low_error}
-	high_cmp, high_error := const_cmp(exact.components[0].text, upper, input.scratch)
-	if high_error != .None {return false, high_error}
-	return low_cmp >= 0 && high_cmp <= 0, .None
+	raw, raw_error := const_to_integer(exact.components[0].text, true, 64, input.description, input.scratch)
+	if raw_error == .Overflow || raw_error == .Invalid_Value || raw_error == .Truncates {return 0, false, .None}
+	if raw_error != .None {return 0, false, raw_error}
+	ordinal := i64(raw)
+	if ordinal < lower || ordinal > upper {return 0, false, .None}
+	index: u64
+	if lower >= 0 {
+		index = u64(ordinal) - u64(lower)
+	} else if ordinal < 0 {
+		index = u64(-(lower + 1)) - u64(-(ordinal + 1))
+	} else {
+		negative := u64(-(lower + 1)) + 1
+		if u64(ordinal) > max(u64) - negative {return 0, false, .None}
+		index = u64(ordinal) + negative
+	}
+	return index, index < set.count, .None
 }
 
 @(private="package")
@@ -97,8 +117,8 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if first_node_error != .None {return {}, .Invalid_Value}
 	type := input.expected_type
 	list := first
+	explicit_type := first_node.kind != .Element_List
 	if first_node.kind != .Element_List {
-		if input.retention_owner != 0 {return retained_expr_uncovered(input, report)}
 		list_id, list_error := syntax.next_sibling(input.tree, first)
 		if list_error != .None || list_id == 0 {return {}, .Invalid_Value}
 		list = list_id
@@ -118,15 +138,16 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if base_error != .None {return {}, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
+	is_set := info.kind == .Bit_Set && info.retained_bit_set
+	if explicit_type && input.retention_owner != 0 && !is_set {return retained_expr_uncovered(input, report)}
 	if info.kind == .Struct {
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}
 	is_array := info.kind == .Array
-	is_enum_set := info.kind == .Bit_Set && info.retained_bit_set && !info.retained_bit_set_range
-	if !is_array && info.kind != .Slice && !is_enum_set || is_array && info.count == 0 {
+	if !is_array && info.kind != .Slice && !is_set || is_array && info.count == 0 {
 		return retained_expr_uncovered(input, report)
 	}
-	if is_enum_set {
+	if is_set {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}
 		path: [65]Type_ID
@@ -152,13 +173,56 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return retained_expr_uncovered(input, report)
 	}
 	has_runtime := false
+	mask_storage, bit_storage, combined_storage: [256]u8
+	mask := "0"
+	mask_known := true
 	for current := element; current != 0; {
+		if is_set {
+			element_node, node_error := syntax.node(input.tree, current)
+			if node_error != .None {return {}, .Invalid_Value}
+			if element_node.kind == .Binary_Expression {
+				left, left_error := syntax.first_child(input.tree, current)
+				if left_error != .None || left == 0 {return {}, .Invalid_Value}
+				operator, operator_error := syntax.next_sibling(input.tree, left)
+				if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
+				operator_node, operator_node_error := syntax.node(input.tree, operator)
+				if operator_node_error != .None || operator_node.kind != .Operator ||
+				   operator_node.tokens.end != operator_node.tokens.start + 1 {return {}, .Invalid_Value}
+				token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+				if token_error != .None || token.span != operator_node.span {return {}, .Invalid_Value}
+				if token.kind == .Or {
+					uncovered := input
+					uncovered.node = current
+					return {}, retained_uncovered_node(uncovered, report)
+				}
+			}
+		}
 		value, value_error := retained_checked_same_type_value(input, report, current, info.elem_a)
 		if value_error != .None {return {}, value_error}
-		if is_enum_set && value.mode == .Constant {
-			in_range, range_error := retained_enum_set_constant_in_range(input, info, value)
+		if is_set && value.mode == .Constant {
+			index, in_range, range_error := retained_set_constant_index(input, info, value)
 			if range_error != .None {return {}, range_error}
 			if !in_range {return retained_expr_uncovered(input, report)}
+			if index > u64(max(int)) {mask_known = false}
+			if mask_known {
+				digits: [32]u8
+				bit, bit_error := const_shl("1", render_u64(index, digits[:]), bit_storage[:], input.scratch)
+				if bit_error == .Too_Small {
+					mask_known = false
+				} else if bit_error != .None {
+					return {}, bit_error
+				} else {
+					combined, combine_error := const_bit_or(mask, bit, combined_storage[:], input.scratch)
+					if combine_error == .Too_Small {
+						mask_known = false
+					} else if combine_error != .None {
+						return {}, combine_error
+					} else {
+						copy(mask_storage[:], combined)
+						mask = string(mask_storage[:len(combined)])
+					}
+				}
+			}
 		}
 		if value.mode != .Constant {has_runtime = true}
 		current, element_error = syntax.next_sibling(input.tree, current)
@@ -176,6 +240,13 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	if !has_runtime {return retained_expr_uncovered(input, report)}
+	if !has_runtime {
+		if !is_set || !mask_known {return retained_expr_uncovered(input, report)}
+		exact, exact_error := retained_store_exact(data, 0, Exact_Value{
+			kind = .Integer, components = {{kind = .Integer, text = mask}, {}, {}, {}},
+		})
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
 }

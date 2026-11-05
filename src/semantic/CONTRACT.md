@@ -3041,19 +3041,23 @@ covered and a diagnostic sink is supplied, it records the reference count
 error at the literal span and returns an invalid operand. With no sink, it
 remains uncovered. Correctly sized fully constant compounds, empty arrays, keyed values,
 tuple expansion, assignment failures and other composite forms fail closed.
-Explicitly typed composites also fail closed with a nonzero retention owner:
-the type-expression resolver does not record written type-name dependencies.
-The caller supplies contextual type hints and is responsible for dependencies
-from their written declaration or type expression.
+Explicitly typed non-bit-set composites also fail closed with a nonzero
+retention owner. For represented bit-set composites, resolution records the
+written type and element dependencies. The caller supplies contextual type
+hints and is responsible for dependencies from their written declaration or
+type expression.
 Positional slice composites with the same supported element types use the same element
 checks and produce a runtime slice operand when any element is nonconstant;
 empty and wholly constant slices remain uncovered.
-Proven enum-based bit-set composites similarly check positional values against
-their enum element type, including implicit selectors, and produce a runtime
-value only when an element is nonconstant and every constant element falls
-within the enum bounds (or zero through the maximum with an explicit backing).
-Out-of-range constants remain uncovered. Range-based sets, keyed elements,
-constant-only literals and failed conversions remain uncovered.
+Proven enum- or range-based bit-set composites similarly check positional values
+against their element type, including implicit enum selectors. Constant elements
+must be in range: enum sets use the enum minimum, or zero with an explicit
+backing, while range sets use the declared lower bound. Constant-only and empty
+sets produce an exact integer mask using the exact-value engine; duplicates are
+idempotent. Masks exceeding the bounded scratch buffer remain uncovered.
+Any nonconstant element yields a runtime value after all constant elements are
+validated. Out-of-range constants, keyed elements, direct binary `|` elements
+requiring the reference's suggestion, and failed conversions remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 

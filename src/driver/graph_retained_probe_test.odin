@@ -1303,7 +1303,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-location-default" && path != "/retained-location-default-wrapped" &&
 	   path != "/retained-location-wrong" && path != "/retained-location-outside" &&
 	   path != "/retained-location-inferred" && path != "/retained-location-inferred-wrapped" &&
-	   path != "/retained-location-inferred-nil" {
+	   path != "/retained-location-inferred-nil" && path != "/retained-constant-set" &&
+	   path != "/retained-constant-set-wrapped" && path != "/retained-constant-set-range" &&
+	   path != "/retained-constant-set-bounds" && path != "/retained-constant-set-or" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1352,10 +1354,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nCallback :: (proc \"contextless\" (count := (7), loc := (#caller_location)))\nvalue: (Callback)\ninvoke :: proc() {(value)()}\n"
 	case "/retained-location-inferred-nil/a.odin":
 		text = "package p\nCallback :: proc(loc := nil)\n"
+	case "/retained-constant-set/a.odin":
+		text = "package p\nE :: enum {A = -2, B = 1, C = 2}\nS :: bit_set[E]\nMask :: S{.A, .B, .B}\nEmpty :: S{}\nok :: #assert(.A in Mask && .B in Mask && .C not_in Mask && .A not_in Empty)\nE2 :: enum {A = 3, B = 5, C = 4}\nS2 :: bit_set[E2; u8]\nMask2 :: S2{.A, .B}\nok2 :: #assert(.A in Mask2 && .B in Mask2 && .C not_in Mask2)\n"
+	case "/retained-constant-set-wrapped/a.odin":
+		text = "package p\nE :: enum {A = -2, B = 1, C = 2}\nS :: (bit_set[(E)])\nMask :: (S{(.A), (.B), (.B)})\nEmpty :: (S{})\nok :: #assert((.A) in (Mask) && (.B) in (Mask) && (.C) not_in (Mask) && (.A) not_in (Empty))\nE2 :: enum {A = 3, B = 5, C = 4}\nS2 :: (bit_set[(E2); (u8)])\nMask2 :: (S2{(.A), (.B)})\nok2 :: #assert((.A) in (Mask2) && (.B) in (Mask2) && (.C) not_in (Mask2))\n"
+	case "/retained-constant-set-range/a.odin":
+		text = "package p\nS :: bit_set[3..=5; u8]\nMask :: S{3, 5}\n"
+	case "/retained-constant-set-bounds/a.odin":
+		text = "package p\nS :: bit_set[0..=2]\nMask :: S{3}\n"
+	case "/retained-constant-set-or/a.odin":
+		text = "package p\nE :: enum {A, B}\nS :: bit_set[E]\nMask :: S{.A | .B}\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
-	     "/retained-location-inferred-nil/b.odin":
+	     "/retained-location-inferred-nil/b.odin", "/retained-constant-set/b.odin",
+	     "/retained-constant-set-wrapped/b.odin", "/retained-constant-set-range/b.odin",
+	     "/retained-constant-set-bounds/b.odin", "/retained-constant-set-or/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1767,6 +1781,29 @@ graph_retained_program_infers_parameter_default_types :: proc(t: ^testing.T) {
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_folds_constant_bit_sets :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, covered: bool}{
+		{"/retained-constant-set", true}, {"/retained-constant-set-wrapped", true},
+		{"/retained-constant-set-range", true}, {"/retained-constant-set-bounds", false},
+		{"/retained-constant-set-or", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)

@@ -70539,6 +70539,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_constant_bit_set",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_constant_bit_set",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_constant_bit_set_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_constant_bit_set_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }
