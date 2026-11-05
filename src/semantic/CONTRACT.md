@@ -6135,7 +6135,7 @@ order before assigning each value and installing any name, provided each value
 defaults to a proven admissible type and all the same collision exclusions hold.
 Other tuple declarations, multiple-value expansions and unproven collisions remain uncovered.
 An inferred local
-declaration accepts checked value, variable, or constant operands of proven
+declaration accepts checked value, variable, context, or constant operands of proven
 non-basic types, except tuple and empty-union types. The expression checker
 still requires procedure literals to have a checked body association.
 Explicit non-basic declarations remain covered only as described below.

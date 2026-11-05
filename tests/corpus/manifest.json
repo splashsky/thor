@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_context_infer", "category": "checker_expressions", "path": "cases/m3runtime_context_infer", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_context_infer_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_context_infer_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_cold", "category": "checker_expressions", "path": "cases/m3runtime_cold", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_cold_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_cold_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_cold_invalid", "category": "expression_rejection", "path": "cases/m3runtime_cold_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Expected a boolean value for 'cold' or no value whatsoever"},

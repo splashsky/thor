@@ -217,7 +217,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if destination == 0 {
 		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
 		if basic_error == .Invalid_Kind &&
-		   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Constant {
+		   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Context && assigned.mode != .Constant {
 			return retained_uncovered_node(nested, report)
 		}
 		supported, support_error := retained_stmt_inferred_type_supported(data.artifact, type)
@@ -372,7 +372,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 			_, basic_error := retained_underlying_basic(data.artifact, assigned.type)
 			if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
 			if basic_error == .Invalid_Kind &&
-			   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Constant {
+			   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Context && assigned.mode != .Constant {
 				return retained_uncovered_node(nested, report)
 			}
 			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, assigned.type)
