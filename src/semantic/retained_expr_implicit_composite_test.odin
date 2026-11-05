@@ -5,6 +5,66 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_constant_compound_sequence and m3runtime_constant_compound_simd_short.
+@(test)
+retained_constant_sequence_owns_elements_across_trials :: proc(t: ^testing.T) {
+	text := "{3,5}"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Open_Brace, span = {1, 0, 1}}, {kind = .Integer, span = {1, 1, 2}},
+		{kind = .Comma, span = {1, 2, 3}}, {kind = .Integer, span = {1, 3, 4}},
+		{kind = .Close_Brace, span = {1, 4, 5}}, {kind = .EOF, span = {1, 5, 5}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
+		{kind = .Composite_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},
+		{kind = .Element_List, parent = 2, span = {1, 0, 5}, tokens = {0, 5}},
+		{kind = .Literal_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+		{kind = .Literal_Expression, parent = 3, span = {1, 3, 4}, tokens = {3, 4}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	scope, _ := artifact_scope(artifact, universe, .Package)
+	integer, _ := retained_typed_basic(artifact, .I32)
+	vector, _ := retained_simd_type(artifact, integer, 4)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, expected_type = vector,
+		number_reader = {user_data = &text, decode = retained_conditional_test_number},
+	}
+	checkpoint := retained_generic_checkpoint(checker)
+	report: Uncovered_Report
+	value, error := check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, value.mode, Addressing_Mode.Constant)
+	data := (^Retained_Checker_Data)(checker)
+	stored := data.values[int(value.exact) - 1]
+	if !testing.expect_value(t, len(stored.compound_elements), 2) {return}
+	testing.expect_value(t, data.values[int(stored.compound_elements[0]) - 1].value.components[0].text, "3")
+	testing.expect_value(t, data.values[int(stored.compound_elements[1]) - 1].value.components[0].text, "5")
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if !testing.expect_value(t, trial_error, Error.None) {return}
+	defer destroy_retained_checker(&trial)
+	retained_generic_rollback(checker, checkpoint)
+	fork_data := (^Retained_Checker_Data)(trial)
+	fork_value := fork_data.values[int(value.exact) - 1]
+	if !testing.expect_value(t, len(fork_value.compound_elements), 2) {return}
+	testing.expect_value(t, fork_data.values[int(fork_value.compound_elements[1]) - 1].value.components[0].text, "5")
+}
+
 // Reference: m3runtime_constant_bit_set and its wrapped form.
 @(test)
 retained_constant_range_bit_set_uses_lower_bound :: proc(t: ^testing.T) {
@@ -242,16 +302,21 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
-		if !example.complete || example.constant && example.kind != 4 {
+		if !example.complete || example.constant && example.kind != 2 && example.kind != 4 {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 		} else {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.mode, Addressing_Mode.Constant if example.constant else Addressing_Mode.Value)
 			testing.expect_value(t, result.type, hint)
 			testing.expect_value(t, report.node_total, u64(0))
-			if example.constant && result.exact != 0 {
+			if example.constant && result.exact != 0 && example.kind == 4 {
 				exact := (^Retained_Checker_Data)(checker).values[int(result.exact) - 1].value
 				testing.expect_value(t, exact.components[0].text, "1")
+			}
+			if example.constant && result.exact != 0 && example.kind == 2 {
+				exact := (^Retained_Checker_Data)(checker).values[int(result.exact) - 1]
+				testing.expect_value(t, exact.value.kind, Exact_Kind.Compound)
+				testing.expect_value(t, len(exact.compound_elements), 2)
 			}
 		}
 	}

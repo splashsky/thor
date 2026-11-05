@@ -122,7 +122,10 @@ retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {
 				testing.expect_value(t, retention_error, semantic.Error.Uncovered_Construct)
 				input.retention_owner = 0
 			}
-		case "[2]int{1,2}", "[2]int{x}":
+		case "[2]int{1,2}":
+			testing.expect_value(t, error, semantic.Error.None)
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Constant)
+		case "[2]int{x}":
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		case: continue
 		}
@@ -188,14 +191,12 @@ retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.provenance, syntax.Node_Ref{input.node, node.span})
 		case "[]int{1,2}", "[]int{}", "[]int{x,true}":
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		case "[2][2]int{{x,1},{2,(x)}}", "{{(x),1},{2,x}}":
+		case "[2][2]int{{x,1},{2,(x)}}", "{{(x),1},{2,x}}", "[2][2]int{{x,1},{2,3}}":
 			if !testing.expect_value(t, error, semantic.Error.None) {return}
 			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
 			equal, equal_error := semantic.types_equal(artifact, result.type, nested_array)
 			testing.expect_value(t, equal_error, semantic.Error.None)
 			testing.expect(t, equal)
-		case "[2][2]int{{x,1},{2,3}}":
-			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		case "struct {a:[2]int,b:int}{a={x,1}}":
 			testing.expect_value(t, error, semantic.Error.None)
 			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)

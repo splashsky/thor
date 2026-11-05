@@ -1369,6 +1369,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-private-constructed-selected" && path != "/retained-private-constructed-selected-wrapped" &&
 	   path != "/retained-private-constructed-unknown" && path != "/retained-private-constructed-unknown-wrapped" &&
 	   path != "/retained-private-constructed-cross" && path != "/retained-private-constructed-cross-wrapped" &&
+	   path != "/retained-constant-compound-sequence" && path != "/retained-constant-compound-sequence-wrapped" &&
+	   path != "/retained-constant-compound-short" && path != "/retained-constant-compound-short-wrapped" &&
+	   path != "/retained-constant-compound-over" && path != "/retained-constant-compound-over-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1794,6 +1797,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nvalue: Vec\n"
 	case "/retained-private-constructed-cross-wrapped/b.odin":
 		text = "package p\nvalue: (Vec)\n"
+	case "/retained-constant-compound-sequence/a.odin":
+		text = "package p\nVec :: #simd[4]u32\n@(private=\"file\") value: Vec : {1,2,3,4}\ncopy :: value\nArray :: [2]int\narray: Array : {3,4}\n"
+	case "/retained-constant-compound-sequence-wrapped/a.odin":
+		text = "package p\nVec :: (#simd[4](u32))\n@(private=\"file\") value: (Vec) : ({(1),(2),(3),(4)})\ncopy :: (value)\nArray :: ([2](int))\narray: (Array) : ({(3),(4)})\n"
+	case "/retained-constant-compound-short/a.odin":
+		text = "package p\nVec :: #simd[4]i32\none: Vec : {7}\nempty: Vec : {}\n"
+	case "/retained-constant-compound-short-wrapped/a.odin":
+		text = "package p\nVec :: (#simd[4](i32))\none: (Vec) : ({(7)})\nempty: (Vec) : ({})\n"
+	case "/retained-constant-compound-over/a.odin":
+		text = "package p\nvector: #simd[4]int : {1,2,3,4,5}\n"
+	case "/retained-constant-compound-over-wrapped/a.odin":
+		text = "package p\nvector: (#simd[4](int)) : ({(1),(2),(3),(4),(5)})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2263,6 +2278,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-private-constructed-enum/b.odin", "/retained-private-constructed-enum-wrapped/b.odin",
 	     "/retained-private-constructed-selected/b.odin", "/retained-private-constructed-selected-wrapped/b.odin",
 	     "/retained-private-constructed-unknown/b.odin", "/retained-private-constructed-unknown-wrapped/b.odin",
+	     "/retained-constant-compound-sequence/b.odin", "/retained-constant-compound-sequence-wrapped/b.odin",
+	     "/retained-constant-compound-short/b.odin", "/retained-constant-compound-short-wrapped/b.odin",
+	     "/retained-constant-compound-over/b.odin", "/retained-constant-compound-over-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3057,6 +3075,29 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_constant_sequences :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, accepted: bool}{
+		{"/retained-constant-compound-sequence", true}, {"/retained-constant-compound-sequence-wrapped", true},
+		{"/retained-constant-compound-short", true}, {"/retained-constant-compound-short-wrapped", true},
+		{"/retained-constant-compound-over", false}, {"/retained-constant-compound-over-wrapped", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.accepted else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

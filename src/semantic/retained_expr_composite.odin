@@ -144,7 +144,8 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}
 	is_array := info.kind == .Array
-	if !is_array && info.kind != .Slice && !is_set || is_array && info.count == 0 {
+	is_vector := info.kind == .SIMD
+	if !is_array && !is_vector && info.kind != .Slice && !is_set || is_array && info.count == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	if is_set {
@@ -172,7 +173,10 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	   count > u64(max(int)) || info.count > u64(max(i64))) {
 		return retained_expr_uncovered(input, report)
 	}
+	if is_vector && count > info.count {return retained_expr_uncovered(input, report)}
 	has_runtime := false
+	elements := make([dynamic]Exact_ID, 0, 0, input.scratch)
+	defer delete(elements)
 	mask_storage, bit_storage, combined_storage: [256]u8
 	mask := "0"
 	mask_known := true
@@ -225,6 +229,11 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			}
 		}
 		if value.mode != .Constant {has_runtime = true}
+		if (is_array || is_vector) && value.mode == .Constant {
+			if value.exact == 0 || u64(value.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+			if reserve(&elements, len(elements) + 1) != nil {return {}, .Allocation_Failed}
+			append(&elements, value.exact)
+		}
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
 	}
@@ -241,6 +250,11 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if !has_runtime {
+		if is_array || is_vector {
+			exact, exact_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound}, elements[:])
+			if exact_error != .None {return {}, exact_error}
+			return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+		}
 		if !is_set || !mask_known {return retained_expr_uncovered(input, report)}
 		exact, exact_error := retained_store_exact(data, 0, Exact_Value{
 			kind = .Integer, components = {{kind = .Integer, text = mask}, {}, {}, {}},

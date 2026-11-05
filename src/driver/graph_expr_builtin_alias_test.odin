@@ -57,7 +57,7 @@ retained_parsed_builtin_alias_reports_reference_error :: proc(t: ^testing.T) {
 	builtins: [4]semantic.Builtin_Uncovered
 	report := semantic.Uncovered_Report{builtins = builtins[:]}
 	_, error := semantic.check_retained_expression(input, &report)
-	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, error, semantic.Error.None)
 	if !testing.expect_value(t, sink.message_count, 1) {return}
 	testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 	testing.expect_value(t, messages[0].primary, source.Span{1, 36, 53})
@@ -77,7 +77,7 @@ retained_parsed_builtin_alias_reports_reference_error :: proc(t: ^testing.T) {
 	testing.expect_value(t, sink.message_count, 0)
 	input.node = when_call
 	_, error = semantic.check_retained_expression(input, &report)
-	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, error, semantic.Error.None)
 	if !testing.expect_value(t, sink.message_count, 1) {return}
 	callee_id, callee_error := syntax.first_child(tree, when_call)
 	callee_node, callee_node_error := syntax.node(tree, callee_id)

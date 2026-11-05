@@ -446,14 +446,21 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		destination, type_error = retained_resolve_type(declaration_input, report)
 		if type_error != .None {return {}, type_error}
 		basic, basic_error := retained_underlying_basic(data.artifact, destination)
-		if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
-		if basic_error != .None {return {}, basic_error}
-		if basic.untyped != .Invalid || basic.typed == .Invalid {
-			return {}, retained_uncovered_node(declaration_input, report)
+		if basic_error == .Invalid_Kind {
+			base, base_error := retained_underlying_type(data.artifact, destination)
+			if base_error != .None {return {}, base_error}
+			info, info_error := type_info(data.artifact, base)
+			if info_error != .None {return {}, info_error}
+			if info.kind != .Array && info.kind != .SIMD {return {}, retained_uncovered_node(declaration_input, report)}
+		} else {
+			if basic_error != .None {return {}, basic_error}
+			if basic.untyped != .Invalid || basic.typed == .Invalid {
+				return {}, retained_uncovered_node(declaration_input, report)
+			}
+			_, destination_error := retained_exact_destination(declaration_input.description, basic.typed)
+			if destination_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
+			if destination_error != .None {return {}, destination_error}
 		}
-		_, destination_error := retained_exact_destination(declaration_input.description, basic.typed)
-		if destination_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
-		if destination_error != .None {return {}, destination_error}
 		declaration_input.expected_type = destination
 	}
 	declaration_input.node = value_node

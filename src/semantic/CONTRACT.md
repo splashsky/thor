@@ -3120,13 +3120,19 @@ Fixed-array composite literals with an explicit or contextual type, scalar
 basic element type or a complete proven enum or struct (or a chain of nonempty arrays of
 such elements), and exactly
 the required number of positional values are checked in source order. Each value receives the element hint and must have
-the identical element type after covered untyped conversion. If at least one
-element is nonconstant, the result is a runtime value of the array type with
-whole-literal provenance. A nonempty short positional literal whose array count
+the identical element type after covered untyped conversion. SIMD vector
+composites use the same element checks and permit fewer elements, with omitted
+lanes zero-initialized. If at least one element is nonconstant, the result is a
+runtime value of the array or vector type with whole-literal provenance.
+Constant arrays and vectors retain ordered checker-owned exact element handles;
+the vector type determines its full lane count, including omitted zero lanes.
+The element list is copied into generic trial checkers and released on rollback
+or checker destruction. Operations that do not represent compound values
+remain uncovered. A nonempty short positional array literal whose array count
 fits in a signed 64-bit integer checks all its elements first; if all are
 covered and a diagnostic sink is supplied, it records the reference count
 error at the literal span and returns an invalid operand. With no sink, it
-remains uncovered. Correctly sized fully constant compounds, empty arrays, keyed values,
+remains uncovered. Empty arrays, excess vector elements, keyed values,
 tuple expansion, assignment failures and other composite forms fail closed.
 Explicitly typed non-bit-set composites also fail closed with a nonzero
 retention owner. For represented bit-set composites, resolution records the

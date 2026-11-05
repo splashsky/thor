@@ -27,7 +27,7 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	to.active_declaration, to.conditional_epoch = from.active_declaration, from.conditional_epoch
 	to.intrinsic_atomic_order_symbol, to.intrinsic_atomic_order_type = from.intrinsic_atomic_order_symbol, from.intrinsic_atomic_order_type
 	for value in from.values {
-		_, value_error := retained_store_exact(to, value.symbol, value.value)
+		_, value_error := retained_store_exact(to, value.symbol, value.value, value.compound_elements)
 		if value_error != .None {return nil, value_error}
 	}
 	if !retained_generic_trial_table(&to.imports, from.imports[:], allocator) ||

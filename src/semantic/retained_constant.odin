@@ -18,6 +18,7 @@ Retained_Exact :: struct {
 	symbol: Symbol_ID,
 	value: Exact_Value,
 	storage: []u8,
+	compound_elements: []Exact_ID,
 }
 
 @(private="package")
@@ -129,6 +130,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	data := (^Retained_Checker_Data)(checker^)
 	for value in data.values {
 		if value.storage != nil {delete(value.storage, data.allocator)}
+		if value.compound_elements != nil {delete(value.compound_elements, data.allocator)}
 	}
 	delete(data.values)
 	delete(data.imports)
@@ -157,7 +159,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 }
 
 @(private="package", require_results)
-retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, value: Exact_Value) -> (Exact_ID, Error) {
+retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, value: Exact_Value, elements: []Exact_ID = nil) -> (Exact_ID, Error) {
 	if u64(len(data.values)) >= u64(max(u32)) {return 0, .Too_Large}
 	size := len(value.string_value)
 	for part in value.components {
@@ -170,6 +172,15 @@ retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, va
 		storage = make([]u8, size, data.allocator)
 		if storage == nil {return 0, .Allocation_Failed}
 	}
+	owned_elements: []Exact_ID
+	if len(elements) > 0 {
+		owned_elements = make([]Exact_ID, len(elements), data.allocator)
+		if owned_elements == nil {
+			if storage != nil {delete(storage, data.allocator)}
+			return 0, .Allocation_Failed
+		}
+		copy(owned_elements, elements)
+	}
 	owned := value
 	at := copy(storage, value.string_value)
 	owned.string_value = string(storage[:at]) if at > 0 else ""
@@ -178,7 +189,7 @@ retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, va
 		owned.components[i].text = string(storage[at:end]) if end > at else ""
 		at = end
 	}
-	append(&data.values, Retained_Exact{symbol, owned, storage})
+	append(&data.values, Retained_Exact{symbol, owned, storage, owned_elements})
 	return Exact_ID(len(data.values)), .None
 }
 

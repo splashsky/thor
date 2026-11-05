@@ -36,6 +36,7 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	artifact := (^Artifact_Data)(data.artifact)
 	for value in data.values[saved.values:] {
 		if value.storage != nil {delete(value.storage, data.allocator)}
+		if value.compound_elements != nil {delete(value.compound_elements, data.allocator)}
 	}
 	for cycle in data.type_cycles[saved.type_cycles:] {
 		delete(cycle.path, data.allocator)
