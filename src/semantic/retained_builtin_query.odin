@@ -82,6 +82,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Map_Cell_Info) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type) ||
@@ -443,6 +444,22 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	operand, operand_error := retained_builtin_expression_or_type(input, report, first)
 	error = operand_error
 	if error != .None {return {}, error}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Map_Cell_Info) {
+		if operand.mode != .Type || operand.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		cell, cell_error := retained_runtime_type(input, .Map_Cell_Info)
+		if cell_error == .Unresolved || cell_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if cell_error != .None {return {}, cell_error}
+		pointer, pointer_error := artifact_pointer(data.artifact, cell)
+		if pointer_error != .None {return {}, pointer_error}
+		return {mode = .Value, type = pointer, provenance = {input.node, node.span}}, .None
+	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type) ||
 	   id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) {
 		return retained_builtin_bit_set_type(input, id, report, node, operand)

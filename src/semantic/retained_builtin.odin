@@ -72,6 +72,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Map_Cell_Info), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Underlying_Type), retained_builtin_query},

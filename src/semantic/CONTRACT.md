@@ -2792,6 +2792,10 @@ for an incomplete or otherwise unproved operand type.
 numeric arrays and complete enum bases follow their element or backing types.
 `type_is_enumerated_array` and `type_is_union` classify their represented
 type constructors through distinct wrappers.
+`type_map_cell_info` checks a proven type argument and returns a runtime value
+of pointer-to-`Map_Cell_Info` from the injected runtime scope. Missing runtime
+type evidence, non-type arguments and unproven types remain uncovered. The
+returned operand alone does not materialize the type-specific cell data.
 `simd_reduce_min`, `simd_reduce_max` and the add/mul bisect, ordered and
 pairs reductions return the represented SIMD vector's integer or floating
 element type as a runtime value; other cases fail closed.

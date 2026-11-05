@@ -74968,6 +74968,24 @@
       "diagnostic_contains": "? can only be used in conjunction with compound literals"
     },
     {
+      "id": "m3runtime_map_cell_info",
+      "category": "checker_intrinsics",
+      "path": "cases/m3runtime_map_cell_info",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3runtime_map_cell_info_wrapped",
+      "category": "checker_intrinsics",
+      "path": "cases/m3runtime_map_cell_info_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
       "id": "m3runtime_sparse_integer_array",
       "category": "expression_acceptance",
       "path": "cases/m3runtime_sparse_integer_array",
