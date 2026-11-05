@@ -114,6 +114,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	deferred: Retained_Deferred_Procedure
 	link: Retained_Procedure_Link
 	instrumentation := Retained_Instrumentation_Policy.Default
+	optimization := Retained_Procedure_Optimization_Mode.Default
 	if declaration.parent != 1 {
 		if input.options.disable_init_fini && input.diagnostics != nil && polymorphic_scope == 0 {
 			attribute_error: Error
@@ -122,7 +123,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -154,7 +155,8 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
 		if lifecycle != .Invalid || deferred.kind != .None || link.seen_name || link.seen_prefix ||
-		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export || instrumentation != .Default {
+		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export ||
+		   instrumentation != .Default || optimization != .Default {
 			return 0, 0, retained_uncovered_node(input, report)
 		}
 		artifact, artifact_error := artifact_data(data.artifact)
@@ -181,6 +183,20 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	}
 	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
 	if signature_error != .None {return 0, 0, signature_error}
+	if optimization == .None && inline_policy == .Force_Inline {
+		if input.diagnostics == nil {return 0, 0, retained_uncovered_node(input, report)}
+		point := source.Span{name_node.span.file, name_node.span.start, name_node.span.start}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM_OPTIMIZATION", severity = .Error, primary = point,
+			message = "#force_inline cannot be used in conjunction with the attribute 'optimization_mode' with neither \"none\" nor \"minimal\"",
+		}); diagnostic_error != .None {return 0, 0, diagnostic_error}
+		return signature, body, .None
+	}
+	if optimization != .Default {
+		if optimization_error := retained_record_optimization(input.checker, input.retention_owner, optimization); optimization_error != .None {
+			return 0, 0, optimization_error
+		}
+	}
 	if lifecycle != .Invalid {
 		if lifecycle_error := retained_record_lifecycle_root(input, signature, lifecycle, report); lifecycle_error != .None {
 			return 0, 0, lifecycle_error

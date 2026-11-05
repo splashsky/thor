@@ -3602,6 +3602,13 @@ instrumentation remains uncovered until its possible hook effects are represente
 The absence of this attribute does not establish an effective instrumentation
 policy or authorize lowering. Non-Boolean and unproven attribute values remain
 uncovered.
+Checked procedure `optimization_mode` values `none` and `favor_size` are
+retained independently of type identity. A `none` attribute combined with
+`#force_inline` records the selected reference's conflict at the procedure
+name; without diagnostic storage it remains uncovered. Other or unproven
+attribute values remain uncovered. Forks copy the checked policy and rollback
+removes facts added after the checkpoint; the policy does not itself authorize
+optimization or lowering.
 An unvalued `require_results` attribute on a checked procedure signature with
 results is retained by the checker against that exact artifact-scoped type
 handle, without changing structural type identity. A call through that

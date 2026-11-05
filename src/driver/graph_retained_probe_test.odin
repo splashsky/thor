@@ -1359,6 +1359,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-private-type-alias-selected" && path != "/retained-private-type-alias-selected-wrapped" &&
 	   path != "/retained-private-type-alias-unknown" && path != "/retained-private-type-alias-unknown-wrapped" &&
 	   path != "/retained-private-type-alias-cross" && path != "/retained-private-type-alias-cross-wrapped" &&
+	   path != "/retained-procedure-optimization" && path != "/retained-procedure-optimization-wrapped" &&
+	   path != "/retained-procedure-optimization-none" && path != "/retained-procedure-optimization-none-wrapped" &&
+	   path != "/retained-procedure-optimization-inline" && path != "/retained-procedure-optimization-inline-wrapped" &&
+	   path != "/retained-procedure-optimization-invalid" && path != "/retained-procedure-optimization-invalid-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1740,6 +1744,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nvalue: Alias\n"
 	case "/retained-private-type-alias-cross-wrapped/b.odin":
 		text = "package p\nvalue: (Alias)\n"
+	case "/retained-procedure-optimization/a.odin":
+		text = "package p\n@(optimization_mode=\"favor_size\") f :: #force_no_inline proc() {}\n@(optimization_mode=\"favor_size\") g :: #force_inline proc() {}\n"
+	case "/retained-procedure-optimization-wrapped/a.odin":
+		text = "package p\nMode :: \"favor_size\"\n@(optimization_mode=(Mode)) f :: (#force_no_inline proc() {})\n@(optimization_mode=(Mode)) g :: (#force_inline proc() {})\n"
+	case "/retained-procedure-optimization-none/a.odin":
+		text = "package p\n@(optimization_mode=\"none\") f :: proc() {}\n"
+	case "/retained-procedure-optimization-none-wrapped/a.odin":
+		text = "package p\nMode :: \"none\"\n@(optimization_mode=(Mode)) f :: (proc() {})\n"
+	case "/retained-procedure-optimization-inline/a.odin":
+		text = "package p\n@(optimization_mode=\"none\") f :: #force_inline proc() {}\n"
+	case "/retained-procedure-optimization-inline-wrapped/a.odin":
+		text = "package p\nMode :: \"none\"\n@(optimization_mode=(Mode)) f :: (#force_inline proc() {})\n"
+	case "/retained-procedure-optimization-invalid/a.odin":
+		text = "package p\n@(optimization_mode=\"speed\") f :: proc() {}\n"
+	case "/retained-procedure-optimization-invalid-wrapped/a.odin":
+		text = "package p\nMode :: \"speed\"\n@(optimization_mode=(Mode)) f :: (proc() {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2200,6 +2220,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-private-type-alias/b.odin", "/retained-private-type-alias-wrapped/b.odin",
 	     "/retained-private-type-alias-selected/b.odin", "/retained-private-type-alias-selected-wrapped/b.odin",
 	     "/retained-private-type-alias-unknown/b.odin", "/retained-private-type-alias-unknown-wrapped/b.odin",
+	     "/retained-procedure-optimization/b.odin", "/retained-procedure-optimization-wrapped/b.odin",
+	     "/retained-procedure-optimization-none/b.odin", "/retained-procedure-optimization-none-wrapped/b.odin",
+	     "/retained-procedure-optimization-inline/b.odin", "/retained-procedure-optimization-inline-wrapped/b.odin",
+	     "/retained-procedure-optimization-invalid/b.odin", "/retained-procedure-optimization-invalid-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2994,6 +3018,30 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_procedure_optimization :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, accepted: bool}{
+		{"/retained-procedure-optimization", true}, {"/retained-procedure-optimization-wrapped", true},
+		{"/retained-procedure-optimization-none", true}, {"/retained-procedure-optimization-none-wrapped", true},
+		{"/retained-procedure-optimization-inline", false}, {"/retained-procedure-optimization-inline-wrapped", false},
+		{"/retained-procedure-optimization-invalid", false}, {"/retained-procedure-optimization-invalid-wrapped", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.accepted else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

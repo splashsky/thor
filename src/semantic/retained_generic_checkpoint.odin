@@ -8,7 +8,7 @@ Retained_Generic_Checkpoint :: struct {
 	constant_returns, call_returns, empty_procedures, retention_roots, retention_dependencies: int,
 	pointer_subtypes, proc_target_features, retained_procedures, generic_instances, generic_arguments, pool: int,
 	values, imports, universe, intrinsics, declarations, lexical_operands, procedure_bodies: int,
-	nested_procedures, generic_parameters, used_definitions, resolved_entities, parameter_defaults, type_cycles, require_results_types, inline_policies, deferred_procedures, procedure_links, procedure_instrumentation, thread_local_variables: int,
+	nested_procedures, generic_parameters, used_definitions, resolved_entities, parameter_defaults, type_cycles, require_results_types, inline_policies, deferred_procedures, procedure_links, procedure_instrumentation, procedure_optimizations, thread_local_variables: int,
 }
 
 @(private="package", require_results)
@@ -26,7 +26,7 @@ retained_generic_checkpoint :: proc(checker: Retained_Checker) -> Retained_Gener
 		len(artifact.retained_procedures), len(artifact.generic_instances), len(artifact.generic_arguments), len(artifact.pool),
 		len(data.values), len(data.imports), len(data.universe), len(data.intrinsics), len(data.declarations),
 		len(data.lexical_operands), len(data.procedure_bodies), len(data.nested_procedures), len(data.generic_parameters),
-		len(data.used_definitions), len(data.resolved_entities), len(data.parameter_defaults), len(data.type_cycles), len(data.require_results_types), len(data.inline_policies), len(data.deferred_procedures), len(data.procedure_links), len(data.procedure_instrumentation), len(data.thread_local_variables),
+		len(data.used_definitions), len(data.resolved_entities), len(data.parameter_defaults), len(data.type_cycles), len(data.require_results_types), len(data.inline_policies), len(data.deferred_procedures), len(data.procedure_links), len(data.procedure_instrumentation), len(data.procedure_optimizations), len(data.thread_local_variables),
 	}
 }
 
@@ -65,6 +65,7 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	resize(&data.deferred_procedures, saved.deferred_procedures)
 	resize(&data.procedure_links, saved.procedure_links)
 	resize(&data.procedure_instrumentation, saved.procedure_instrumentation)
+	resize(&data.procedure_optimizations, saved.procedure_optimizations)
 	resize(&data.thread_local_variables, saved.thread_local_variables)
 	resize(&artifact.scopes, saved.scopes)
 	resize(&artifact.symbols, saved.symbols)

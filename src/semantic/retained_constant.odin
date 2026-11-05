@@ -50,6 +50,7 @@ Retained_Checker_Data :: struct {
 	deferred_procedures: [dynamic]Retained_Deferred_Procedure,
 	procedure_links: [dynamic]Retained_Procedure_Link,
 	procedure_instrumentation: [dynamic]Retained_Procedure_Instrumentation,
+	procedure_optimizations: [dynamic]Retained_Procedure_Optimization,
 	thread_local_variables: [dynamic]Retained_Thread_Local_Entry,
 	type_cycles: [dynamic]Retained_Type_Cycle,
 }
@@ -147,6 +148,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.deferred_procedures)
 	delete(data.procedure_links)
 	delete(data.procedure_instrumentation)
+	delete(data.procedure_optimizations)
 	delete(data.thread_local_variables)
 	for cycle in data.type_cycles {delete(cycle.path, data.allocator)}
 	delete(data.type_cycles)

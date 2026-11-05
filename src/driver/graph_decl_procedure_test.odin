@@ -154,6 +154,69 @@ retained_package_procedure_registration :: proc(t: ^testing.T) {
 						for declaration in declarations {
 							if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
 						}
+
+						// Reference: m3runtime_procedure_optimization_inline and its wrapped form.
+						@(test)
+						retained_procedure_optimization_reports_inline_conflict :: proc(t: ^testing.T) {
+							for path in ([?]string{"/retained-procedure-optimization-inline/a.odin", "/retained-procedure-optimization-inline-wrapped/a.odin"}) {
+								storage: [1024]u8
+								size, read_error := graph_retained_test_read(path, storage[:])
+								if !testing.expect_value(t, read_error, platform.File_Error.None) {return}
+								text := string(storage[:size])
+								bundle := check_text("optimization.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+								if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+								nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+								tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+								if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+								artifact, artifact_error := semantic.create_artifact(context.allocator)
+								if !testing.expect_value(t, artifact_error, semantic.Error.None) {syntax.destroy_tree(&tree); check_free(&bundle); return}
+								checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+								if !testing.expect_value(t, checker_error, semantic.Error.None) {
+									semantic.destroy_artifact(&artifact); syntax.destroy_tree(&tree); check_free(&bundle); return
+								}
+								universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+								testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+								pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+								file, _ := semantic.artifact_scope(artifact, pkg, .File)
+								declarations: [2]semantic.Collected_Declaration
+								collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+								if testing.expect_value(t, collect_error, semantic.Error.None) && testing.expect(t, collected.count > 0) {
+									for declaration in declarations[:collected.count] {
+										testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
+									}
+									files := [?]semantic.Retained_Declaration_File{{
+										file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+										number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+										text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+									}}
+									messages: [2]diagnostic.Message
+									output: [512]u8
+									sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = output[:]}
+									owner := declarations[collected.count - 1]
+									input := semantic.Retained_Check_Input{
+										checker = checker, tree = tree, scope = file, node = owner.declaration, snapshot = bundle.snapshot,
+										description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+										number_reader = files[0].number_reader, text_reader = files[0].text_reader, diagnostics = &sink,
+									}
+									report: semantic.Uncovered_Report
+									value, error := semantic.retained_resolve_declaration(input, owner.symbol, &report)
+									testing.expect_value(t, error, semantic.Error.None)
+									testing.expect_value(t, value.mode, semantic.Addressing_Mode.Invalid)
+									if testing.expect_value(t, sink.message_count, 1) {
+										testing.expect_value(t, messages[0].message, "#force_inline cannot be used in conjunction with the attribute 'optimization_mode' with neither \"none\" nor \"minimal\"")
+										span := messages[0].primary
+										testing.expect(t, span.start == span.end && int(span.start) < len(text) && text[int(span.start)] == 'f')
+									}
+									input.diagnostics = nil
+									_, error = semantic.retained_resolve_declaration(input, owner.symbol, &report)
+									testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+								}
+								semantic.destroy_retained_checker(&checker)
+								semantic.destroy_artifact(&artifact)
+								syntax.destroy_tree(&tree)
+								check_free(&bundle)
+							}
+						}
 						files := [?]semantic.Retained_Declaration_File{{
 							file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
 							number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
