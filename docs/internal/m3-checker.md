@@ -29,12 +29,8 @@ These are planner decisions. Change them only through the planner.
 
 - **Completeness by construction.** Scopes are filled by collection and lookup
   returns what is there, as upstream does. There is no per-use re-proof
-  machinery. The package-binding proof has been deleted. The per-lookup
-  lexical proof (`retained_body_lexical_bindings_proven` and related procedures
-  in `retained_stmt_lexical.odin`, called from `retained_lookup_checked`) still
-  exists on main and is being replaced on the stmt branch by upstream's
-  sequential local insertion: a local becomes visible after its declaration
-  statement is checked, so `x := x` sees the outer `x`.
+  machinery. Sequential local insertion makes a local visible after its
+  declaration statement is checked, so `x := x` sees the outer `x`.
 - **Deferral.** The only legitimate deferral is a file-level `when` forward
   reference, handled by upstream's ordering (global conditional sources are
   scanned and resolved as a graph, not in source order against a partial
@@ -246,19 +242,10 @@ do not add evidence logs, counts or per-commit narration.
   loops, range loops, `#unroll`, value/enum/type switches with exhaustiveness,
   labels and branches, `defer`, body `when`, statement and parameter `using`,
   `or_return` statements, and termination/missing-return analysis.
-- Queue: finish deleting the lexical proof (sequential local insertion) with
-  reference cases.
+- Queue: improve statement-owned retained first stops.
 - Notes:
-  - 2026-11-04: Diagnose generic type switch variants.
-  - 2026-11-04: Construct lexical bindings in statement order.
-  - 2026-11-04: Render generic instance return counts.
-  - 2026-11-04: Check addressable fixed array iteration values.
-  - 2026-11-04: Check addressable dynamic array iteration values.
-  - 2026-11-04: Check addressable slice iteration values.
-  - 2026-11-04: Check addressable map iteration values.
-  - 2026-11-04: Resolve branches through type switches.
-  - 2026-11-04: Render range bit-set return count types.
-  - 2026-11-04: Render structural scalar return count types.
+  - 2026-11-04: Sequential scopes replace the lexical proof; body `when`
+    conditions are checked during collection and again at statement order.
 
 ### expr: expressions, selectors, calls
 

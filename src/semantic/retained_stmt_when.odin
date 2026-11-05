@@ -1,9 +1,10 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 
 @(private="package", require_results)
-retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, depth: int, prior_names: []string, prior_using: bool) -> Error {
+retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, depth: int) -> Error {
 	if depth >= 64 {return retained_uncovered_node(input, report)}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	if body == nil {return .Invalid_Value}
@@ -23,17 +24,10 @@ retained_body_prepare_when :: proc(input: Retained_Check_Input, report: ^Uncover
 	nested := input
 	nested.node = selected
 	if node.kind == .When_Statement {
-		operator, operator_error := syntax.first_child(input.tree, selected)
-		if operator_error != .None || operator == 0 {return .Invalid_Value}
-		condition, condition_error := syntax.next_sibling(input.tree, operator)
-		if condition_error != .None || condition == 0 {return .Invalid_Value}
-		depends, depends_error := retained_body_when_depends_on_prior(nested, condition, prior_names, prior_using, 0)
-		if depends_error != .None {return depends_error}
-		if depends {return retained_uncovered_node(nested, report)}
-		return retained_body_prepare_when(nested, report, depth + 1, prior_names, prior_using)
+		return retained_body_prepare_when(nested, report, depth + 1)
 	}
 	if node.kind != .Block_Statement {return retained_uncovered_node(nested, report)}
-	return retained_body_collect_constants(nested, input.scope, selected, report, depth + 1, prior_names, prior_using)
+	return retained_body_collect_constants(nested, input.scope, selected, report, depth + 1)
 }
 
 @(private="package", require_results)
@@ -51,6 +45,55 @@ retained_stmt_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if input.lexical_body == nil || input.control_flow == nil {return retained_uncovered_node(input, report)}
 	selected, found := retained_body_when_selection(input, input.node)
 	if !found {return retained_uncovered_node(input, report)}
+	operator, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	condition, condition_error := syntax.next_sibling(input.tree, operator)
+	if condition_error != .None || condition == 0 {return .Invalid_Value}
+	expression, expression_error := syntax.first_child(input.tree, condition)
+	if expression_error != .None || expression == 0 {return .Invalid_Value}
+	expression_node, expression_node_error := syntax.node(input.tree, expression)
+	if expression_node_error != .None {return .Invalid_Value}
+	if expression_node.kind == .Value_Region {
+		expression, expression_error = syntax.first_child(input.tree, expression)
+		if expression_error != .None || expression == 0 {return .Invalid_Value}
+		expression_node, expression_node_error = syntax.node(input.tree, expression)
+		if expression_node_error != .None {return .Invalid_Value}
+	}
+	nested := input
+	nested.node, nested.expected_type = expression, 0
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode == .Invalid {return retained_uncovered_node(nested, report)}
+	if operand.mode != .Constant {
+		if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = expression_node.span,
+			message = "Non-constant boolean 'when' condition",
+		}); error != .None {return error}
+		selected = 0
+	} else {
+		data := (^Retained_Checker_Data)(input.checker)
+		class, class_error := retained_value_class(data.artifact, operand.type)
+		if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if class_error != .None {return class_error}
+		if class != .Bool {return retained_uncovered_node(nested, report)}
+		if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return .Invalid_Value}
+		value := data.values[int(operand.exact) - 1].value
+		if value.kind != .Bool {return .Invalid_Value}
+		body, body_error := syntax.next_sibling(input.tree, condition)
+		if body_error != .None || body == 0 {return .Invalid_Value}
+		actual := body
+		if !value.boolean {
+			alternative, alternative_error := syntax.next_sibling(input.tree, body)
+			if alternative_error != .None {return .Invalid_Value}
+			actual = 0
+			if alternative != 0 {
+				actual, alternative_error = syntax.next_sibling(input.tree, alternative)
+				if alternative_error != .None || actual == 0 {return .Invalid_Value}
+			}
+		}
+		if actual != selected {return retained_uncovered_node(nested, report)}
+	}
 	flow := (^Retained_Control_Flow_Data)(input.control_flow)
 	if flow.complete {return .Invalid_Value}
 	if flow.selections == nil {
@@ -62,7 +105,7 @@ retained_stmt_when :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if reserve(&flow.selections, len(flow.selections) + 1) != nil {return .Allocation_Failed}
 	append(&flow.selections, Retained_Control_Flow_Selection{input.node, selected})
 	if selected == 0 {return .None}
-	nested := input
+	nested = input
 	nested.node = selected
 	selected_node, selected_node_error := syntax.node(input.tree, selected)
 	if selected_node_error != .None {return .Invalid_Value}

@@ -133,10 +133,11 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 		{"using (s); _ = (x)", false, .None},
 		{"when 1 == 1 {using s}; _ = x", false, .None},
 		{"using s; {x := 1; _ = x}; _ = x", false, .None},
-		{"using s; when true {_ = x}", false, .Uncovered_Construct},
+		{"using s; when true {_ = x}", false, .None},
+		{"using (s); when (true) {_ = (x)}", false, .None},
 		{"using s; x = 1", true, .None},
 		{"x :: 1 == 1; {defer {using s; _ = x}; when x {_ = 1}}", false, .None},
-		{"x :: 1 == 1; {defer using s; when x {_ = 1}}", false, .Uncovered_Construct},
+		{"x :: 1 == 1; {defer using s; when x {_ = 1}}", false, .None},
 		{"using s; x = 1", false, .None},
 		{"_ = x; using s", false, .None},
 		{"x := 1; using s; _ = x", false, .Uncovered_Construct},
@@ -218,6 +219,10 @@ retained_procedure_body_checks_enabled_using :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].notes[0], "\tSuggestion: Did you mean to pass 'x' by pointer?")
 				}
 			}
+		} else if example.body == "x :: 1 == 1; {defer using s; when x {_ = 1}}" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Non-constant boolean 'when' condition")
+			}
 		} else if example.body == "_ = x; using s" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, "Undeclared name: x")
@@ -246,13 +251,16 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {_ = proc() -> proc() {_: for {for {(1 == 1) or_break}}}}\n", "A label's name cannot be a blank identifier", 2, .None},
 		{"package p\n\nmain :: proc() {\n\t_ = value\n\tvalue := 1\n\t_ = value\n}\n", "Undeclared name: value", 1, .None},
 		{"package p\n\nmain :: proc() {\n\tx := 1\n\t{x := x + 1; _ = x}\n\t{x := true; _ = x}\n\t_ = x + 1\n}\n", "", 0, .None},
+		{"package p\nmain :: proc() {x := 7; {x := x; _ = x; {_ = limit; limit :: 3; _ = limit}}; when true {chosen := x}; _ = chosen; for i in 0..<2 {inner: for {_ = i; break inner}; _ = i}}\n", "", 0, .None},
+		{"package p\nmain :: proc() {x := (7); {x := ((x)); _ = (x); {_ = (limit); limit :: (3); _ = (limit)}}; when (true) {chosen := (x)}; _ = (chosen); for i in ((0)..<(2)) {inner: for {_ = (i); break inner}; _ = (i)}}\n", "", 0, .None},
 		{"package p\n\nmain :: proc() {\n\twhen true {value := 1}\n\t_ = value\n}\n", "", 0, .None},
 		{"package p\n\nmain :: proc() {\n\t_ = value\n\twhen true {value := 1}\n\t_ = value\n}\n", "Undeclared name: value", 1, .None},
 		{"package p\nmain :: proc() {value := 1; when true {_ = value}}\n", "", 0, .None},
-		{"package p\nmain :: proc() {flag :: true; {flag := false; when flag {_ = 1}; _ = flag}}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {true := false; when true {_ = 1}; _ = true}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {flag := true; when true {when flag {_ = 1}}; _ = flag}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() {when true {flag := true}; when flag {_ = 1}; _ = flag}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {flag :: true; {flag := false; when flag {_ = 1}; _ = flag}}\n", "Non-constant boolean 'when' condition", 1, .None},
+		{"package p\nmain :: proc() {flag :: (true); {flag := (false); when (flag) {_ = (1)}; _ = (flag)}}\n", "Non-constant boolean 'when' condition", 1, .None},
+		{"package p\nmain :: proc() {true := false; when true {_ = 1}; _ = true}\n", "Non-constant boolean 'when' condition", 1, .None},
+		{"package p\nmain :: proc() {flag := true; when true {when flag {_ = 1}}; _ = flag}\n", "Undeclared name: flag", 1, .Uncovered_Construct},
+		{"package p\nmain :: proc() {when true {flag := true}; when flag {_ = 1}; _ = flag}\n", "Undeclared name: flag", 1, .Uncovered_Construct},
 		{"package p\n\nmain :: proc() {\n\touter := 1\n\t_ = proc() {_ = outer}\n\tinner :: proc() {_ = outer}\n\t_ = inner\n\t_ = outer\n}\n", "Undeclared name: outer", 2, .None},
 		{"package p\nmain :: proc() {outer := 1; g :: proc() {_ = outer}; _ = g; _ = outer}\n", "Undeclared name: outer", 1, .None},
 		{"package p\n\nmain :: proc() {\n\tif true {unused := 1}\n}\n", "'unused' declared but not used", 1, .None},
@@ -596,6 +604,14 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			if example.message == "Undeclared name: value" {
 				testing.expect_value(t, messages[0].primary.start, u64(33))
 				testing.expect_value(t, messages[0].primary.end, u64(38))
+			}
+			if example.text == "package p\nmain :: proc() {flag :: true; {flag := false; when flag {_ = 1}; _ = flag}}\n" {
+				testing.expect_value(t, messages[0].primary.start, u64(61))
+				testing.expect_value(t, messages[0].primary.end, u64(65))
+			}
+			if example.text == "package p\nmain :: proc() {flag :: (true); {flag := (false); when (flag) {_ = (1)}; _ = (flag)}}\n" {
+				testing.expect_value(t, messages[0].primary.start, u64(65))
+				testing.expect_value(t, messages[0].primary.end, u64(71))
 			}
 			if example.message == "'fallthrough' statement not allowed within a type switch statement" {
 				testing.expect_value(t, messages[0].primary.start, messages[0].primary.end)

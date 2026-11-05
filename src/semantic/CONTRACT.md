@@ -629,9 +629,8 @@ conditional branches, `using` edges and shadowing must all be accounted for.
 The eventual diagnostic decision also needs the complete selected package/file
 and universe scopes, validated imports and a lookup from the nearest lexical
 scope through the file, package and universe scopes in visibility order. The
-body proof and package/file evidence must refer to the same live
-artifact, selected graph and source; mutation invalidates their composition.
-Lexical evidence alone does not establish absence.
+scopes and package/file evidence must refer to the same live artifact,
+selected graph and source; mutation invalidates their composition.
 
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
@@ -729,8 +728,8 @@ for the checker's lifetime. Other bindings and
 insufficient evidence are uncovered. It does not diagnose an absent name or prove
 a complete scope.
 Retained name resolution uses the package-private `retained_lookup_checked`
-entry. A lexical binding proven by the call-scoped body proof is not subject
-to the separate package conditional guard; that guard applies when lookup
+entry. A lexical binding in the live body scope is not subject to the separate
+package conditional guard; that guard applies when lookup
 reaches package, file or universe bindings while conditions are selected.
 Imported members still require normal checking in the target package.
 
@@ -5269,9 +5268,9 @@ The body walker enters parameters and polymorphic bindings before the body,
 and introduces ordinary local variables only after checking their initializers.
 Direct local constants and constants in selected body `when` branches are
 collected before sequential variables. Selected `when` statements introduce
-ordinary locals when checked. A condition whose early selection could refer
-to an earlier sequential binding or promoted using name fails closed instead
-of choosing a branch using the not-yet-entered binding. A nested procedure cannot capture outer local
+ordinary locals when checked. Their conditions are checked again against the
+live sequential scope; a nonconstant condition reports the reference finding,
+and a changed branch selection remains uncovered. A nested procedure cannot capture outer local
 variables, but can resolve visible constants and package declarations. The
 body records scope-to-source associations for resolving lexical declarations;
 these call-scoped associations use scratch proportional to the scopes entered.

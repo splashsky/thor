@@ -1,6 +1,56 @@
 {
   "cases": [
     {
+      "id": "m3stmt_when_after_using",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_after_using",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_when_after_using_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_after_using_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_sequential_bindings",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_sequential_bindings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_sequential_bindings_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_sequential_bindings_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_when_local_shadow",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_local_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-constant boolean 'when' condition"
+    },
+    {
+      "id": "m3stmt_when_local_shadow_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_when_local_shadow_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Non-constant boolean 'when' condition"
+    },
+    {
       "id": "m3stmt_type_switch_fallthrough",
       "category": "procedure_rejection",
       "path": "cases/m3stmt_type_switch_fallthrough",
