@@ -3504,7 +3504,8 @@ base, a symbol-free indirect base, a matching registered lexical variable, or
 a matching registered lexical value when indirect. Slice and dynamic-array
 indices carry it for an already-proven base, a symbol-free value, or a matching
 registered lexical value or variable. Other named origins remain readable
-without authorizing assignment. Known constant indices must be nonnegative and, for fixed arrays,
+without authorizing assignment. With bounds checking enabled, known constant
+indices must be nonnegative except on multi-pointers and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
 Proven multi-pointer indexing also yields an element variable. Its writable
@@ -3526,9 +3527,11 @@ the upper bound is omitted; with an upper bound it produces a slice of the
 element type. Unrepresented bounds remain uncovered.
 The package-private `retained_runtime_bound` checks and converts one explicit
 bound without a contextual hint; it returns its nonnegative constant value and
-`known=true`, or `known=false` for an integer runtime value. It borrows inputs
-for the call, uses checker and scratch storage for conversion, propagates child
-errors and recorded findings, and reports unsupported bounds as uncovered.
+`known=true`, or `known=false` for an integer runtime value. With explicit
+unbounded policy it also returns `known=false` for integer constants that do
+not fit the nonnegative count representation. It borrows inputs for the call,
+uses checker and scratch storage for conversion, propagates child errors and
+recorded findings, and reports unsupported bounds as uncovered.
 
 Dereference checks its operand without an expected type. A regular pointer to a
 non-union target produces a variable operand of its element type with writable

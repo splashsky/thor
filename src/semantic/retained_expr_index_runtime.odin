@@ -4,7 +4,7 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_runtime_bound :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, id: syntax.Node_ID) -> (u64, bool, Error) {
+retained_runtime_bound :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, id: syntax.Node_ID, unbounded := false) -> (u64, bool, Error) {
 	nested := input
 	nested.node = id
 	nested.expected_type = 0
@@ -27,7 +27,13 @@ retained_runtime_bound :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if index.mode != .Constant {return 0, false, .None}
 	bound, known, count_error := retained_array_count(input, index)
 	if count_error != .None {return 0, false, count_error}
-	if !known {return 0, false, retained_uncovered_node(input, report)}
+	if !known {
+		if unbounded && index.exact != 0 && u64(index.exact) <= u64(len(data.values)) &&
+		   data.values[int(index.exact) - 1].value.kind == .Integer {
+			return 0, false, .None
+		}
+		return 0, false, retained_uncovered_node(input, report)
+	}
 	return bound, true, .None
 }
 
@@ -119,7 +125,8 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		return retained_expr_uncovered(input, report)
 	}
 	if result_type == 0 && basic_result == .Invalid {return {}, .Invalid_Type}
-	bound, known, bound_error := retained_runtime_bound(input, report, index_id)
+	bound, known, bound_error := retained_runtime_bound(input, report, index_id,
+	                                                      info.kind == .Multi_Pointer || input.checking_policy.no_bounds_check)
 	if bound_error != .None {return {}, bound_error}
 	if known && fixed && bound >= info.count && !input.checking_policy.no_bounds_check {
 		return retained_expr_uncovered(input, report)

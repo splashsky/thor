@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3stmt_unbounded_runtime_index", "category": "checker_indexing", "path": "cases/m3stmt_unbounded_runtime_index", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_unbounded_runtime_index_wrapped", "category": "checker_indexing", "path": "cases/m3stmt_unbounded_runtime_index_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_runtime_index_oob", "category": "checker_index_rejection", "path": "cases/m3stmt_runtime_index_oob", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "out of bounds range"},
+    {"id": "m3stmt_runtime_index_oob_wrapped", "category": "checker_index_rejection", "path": "cases/m3stmt_runtime_index_oob_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "out of bounds range"},
     {"id": "m3stmt_local_typed_pointer", "category": "checker_statements", "path": "cases/m3stmt_local_typed_pointer", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_local_typed_pointer_wrapped", "category": "checker_statements", "path": "cases/m3stmt_local_typed_pointer_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_local_typed_pointer_invalid", "category": "expression_rejection", "path": "cases/m3stmt_local_typed_pointer_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot convert untyped value"},

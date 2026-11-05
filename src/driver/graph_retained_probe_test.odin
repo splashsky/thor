@@ -3800,7 +3800,7 @@ graph_retained_program_checks_cold_procedures :: proc(t: ^testing.T) {
 graph_retained_program_checks_multipointer_indices :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-multipointer-index", .Completeness}, {"/retained-multipointer-index-wrapped", .Completeness},
-		{"/retained-multipointer-index-negative", .Bodies}, {"/retained-multipointer-index-negative-wrapped", .Bodies},
+		{"/retained-multipointer-index-negative", .Completeness}, {"/retained-multipointer-index-negative-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

@@ -24,12 +24,14 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 	array, _ := artifact_array(artifact, integer, 2)
 	slice, _ := artifact_slice(artifact, integer)
 	pointer, _ := artifact_pointer(artifact, array)
+	multi, _ := artifact_multi_pointer(artifact, integer)
 	data := (^Retained_Checker_Data)(checker)
 	for binding in ([?]struct {name: string, value: Retained_Operand}{
 		{"a", {mode = .Variable, type = array}},
 		{"r", {mode = .Value, type = array}},
 		{"s", {mode = .Value, type = slice}},
 		{"p", {mode = .Value, type = pointer}},
+		{"m", {mode = .Value, type = multi}},
 		{"t", {mode = .Variable, type = string_type}},
 		{"i", {mode = .Value, type = integer}},
 	}) {
@@ -43,13 +45,22 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, store_error, Error.None) {return}
 	_, binding_error := retained_universe_add(data, "j", .Constant, {mode = .Constant, type = integer, exact = exact})
 	if !testing.expect_value(t, binding_error, Error.None) {return}
-	for example in ([?]struct {text: string, mode: Addressing_Mode, type: Type_ID, covered: bool}{
-		{"a[i]", .Variable, integer, true},
-		{"r[i]", .Value, integer, true},
-		{"s[i]", .Variable, integer, true},
-		{"p[i]", .Variable, integer, true},
-		{"t[i]", .Value, u8_type, true},
-		{"a[j]", .Invalid, 0, false},
+	negative := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "-1"}, {}, {}, {}}}
+	negative_id, negative_error := retained_store_exact(data, 0, negative)
+	if !testing.expect_value(t, negative_error, Error.None) {return}
+	_, binding_error = retained_universe_add(data, "k", .Constant, {mode = .Constant, type = integer, exact = negative_id})
+	if !testing.expect_value(t, binding_error, Error.None) {return}
+	for example in ([?]struct {text: string, mode: Addressing_Mode, type: Type_ID, covered, unchecked: bool}{
+		{"a[i]", .Variable, integer, true, false},
+		{"r[i]", .Value, integer, true, false},
+		{"s[i]", .Variable, integer, true, false},
+		{"p[i]", .Variable, integer, true, false},
+		{"t[i]", .Value, u8_type, true, false},
+		{"a[j]", .Invalid, 0, false, false},
+		{"a[k]", .Invalid, 0, false, false},
+		{"m[k]", .Variable, integer, true, false},
+		{"a[k]", .Variable, integer, true, true},
+		{"a[j]", .Variable, integer, true, true},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
@@ -76,6 +87,7 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 			description = description, scratch = context.allocator,
 		}
+		input.checking_policy.no_bounds_check = example.unchecked
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
 		if example.covered {
