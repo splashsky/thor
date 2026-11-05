@@ -1318,7 +1318,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-builtin-alias-wrapped" && path != "/retained-builtin-alias-attribute" &&
 	   path != "/retained-builtin-alias-unknown-call" && path != "/retained-private-proc" &&
 	   path != "/retained-private-proc-wrapped" && path != "/retained-private-proc-required" &&
-	   path != "/retained-private-proc-cross-file" {
+	   path != "/retained-private-proc-cross-file" && path != "/retained-diverging" &&
+	   path != "/retained-diverging-wrapped" && path != "/retained-diverging-required" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1429,6 +1430,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(private=\"file\") hidden :: proc() {}\n"
 	case "/retained-private-proc-cross-file/b.odin":
 		text = "package p\nAlias :: hidden\n"
+	case "/retained-diverging/a.odin":
+		text = "package p\nT :: #type proc() -> !\nnever :: proc() -> ! {for {}}\n"
+	case "/retained-diverging-wrapped/a.odin":
+		text = "package p\nT :: (#type proc() -> !)\nnever :: (proc() -> ! {for {}})\n"
+	case "/retained-diverging-required/a.odin":
+		text = "package p\n@require_results never :: proc() -> ! {for {}}\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1446,7 +1453,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-proc-nested-bounds/b.odin", "/retained-builtin-alias/b.odin",
 	     "/retained-builtin-alias-wrapped/b.odin", "/retained-builtin-alias-attribute/b.odin",
 	     "/retained-builtin-alias-unknown-call/b.odin", "/retained-private-proc/b.odin",
-	     "/retained-private-proc-wrapped/b.odin", "/retained-private-proc-required/b.odin":
+	     "/retained-private-proc-wrapped/b.odin", "/retained-private-proc-required/b.odin",
+	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2056,6 +2064,30 @@ graph_retained_program_checks_private_procedures :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_prepares_diverging_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-diverging", .Bodies}, {"/retained-diverging-wrapped", .Bodies},
+		{"/retained-diverging-required", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-diverging-required" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		}
 	}
 }
 

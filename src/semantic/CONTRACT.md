@@ -3467,7 +3467,9 @@ symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 registered declaration's sole value is that expression, allowing transparent
 parentheses around it. It accepts a direct
 block or a region containing one block, and a fixed, non-polymorphic
-signature with no defaults or explicit calling convention. Parameter and result
+signature with no defaults or explicit calling convention. A `-> !` result
+marker is prepared as a diverging signature; its body obligations remain
+separate. Parameter and result
 types are checked by the retained type resolver. Unsupported associations,
 types and syntax record an uncovered event; malformed handles and allocation
 failures return their errors. On success it returns an artifact-owned retained

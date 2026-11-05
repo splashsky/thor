@@ -250,8 +250,19 @@ retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input
 			first_result, first_result_error := syntax.first_child(input.tree, results)
 			if first_result_error != .None {return 0, 0, .Invalid_Value}
 			if first_result == 0 {return 0, 0, retained_uncovered_node(input, report)}
-			if parts_error := retained_prepare_procedure_parts(input, results, true, report); parts_error != .None {
-				return 0, 0, parts_error
+			first_node, first_node_error := syntax.node(input.tree, first_result)
+			if first_node_error != .None {return 0, 0, .Invalid_Value}
+			diverging := false
+			if first_node.kind == .Operator && first_node.tokens.end == first_node.tokens.start + 1 {
+				marker, marker_error := syntax.token(input.tree, first_node.tokens.start)
+				after_marker, after_marker_error := syntax.next_sibling(input.tree, first_result)
+				if marker_error != .None || after_marker_error != .None {return 0, 0, .Invalid_Value}
+				diverging = marker.kind == .Not && marker.span == first_node.span && after_marker == 0
+			}
+			if !diverging {
+				if parts_error := retained_prepare_procedure_parts(input, results, true, report); parts_error != .None {
+					return 0, 0, parts_error
+				}
 			}
 			arrow = after_results
 		}
