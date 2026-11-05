@@ -445,6 +445,11 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 		if input_error != .None {return {}, input_error}
 	}
 	if destination == 0 {return result, .None}
+	if !untyped && (result.mode == .Value || result.mode == .Variable) {
+		relation, relation_error := retained_type_assignment_relation(data.artifact, result.type, destination)
+		if relation_error != .None && relation_error != .Uncovered_Construct {return {}, relation_error}
+		if relation_error == .None && relation.kind != .Not_Assignable {return result, .None}
+	}
 	assignable, assign_error := retained_is_assignable_to(input, result, destination, allow_array_programming)
 	if assign_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if assign_error != .None {return {}, assign_error}

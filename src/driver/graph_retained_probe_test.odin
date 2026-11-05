@@ -1410,6 +1410,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-local-uninitialized" && path != "/retained-local-uninitialized-wrapped" &&
 	   path != "/retained-pointer-assignment" && path != "/retained-pointer-assignment-wrapped" &&
 	   path != "/retained-pointer-parameter-assign" && path != "/retained-pointer-parameter-assign-wrapped" &&
+	   path != "/retained-field-assignment" && path != "/retained-field-assignment-wrapped" &&
+	   path != "/retained-bit-field-write" && path != "/retained-bit-field-write-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -1999,6 +2001,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" (a, b:^int) {a=b}\n"
 	case "/retained-pointer-parameter-assign-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" (a, b:(^(int))) {(a)=(b)})\n"
+	case "/retained-field-assignment/a.odin":
+		text = "package p\nP :: distinct proc \"contextless\" ()\nInner :: struct {f:P, x:int}\nOuter :: struct {inner:Inner}\nwork :: proc \"contextless\" () {}\nf :: proc \"contextless\" (p:^Outer) {p.inner.f=work; p.inner.x=1}\n"
+	case "/retained-field-assignment-wrapped/a.odin":
+		text = "package p\nP :: (distinct (proc \"contextless\" ()))\nInner :: (struct {f:(P), x:(int)})\nOuter :: (struct {inner:(Inner)})\nwork :: (proc \"contextless\" () {})\nf :: (proc \"contextless\" (p:(^(Outer))) {((p).inner.f)=(work); ((p).inner.x)=(1)})\n"
+	case "/retained-bit-field-write/a.odin":
+		text = "package p\nB :: bit_field u8 {x:u8|3}\nf :: proc \"contextless\" (b:^B) {b.x=8}\n"
+	case "/retained-bit-field-write-wrapped/a.odin":
+		text = "package p\nB :: (bit_field (u8) {x:(u8)|(3)})\nf :: (proc \"contextless\" (b:(^(B))) {((b).x)=(8)})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2534,6 +2544,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-local-uninitialized/b.odin", "/retained-local-uninitialized-wrapped/b.odin",
 	     "/retained-pointer-assignment/b.odin", "/retained-pointer-assignment-wrapped/b.odin",
 	     "/retained-pointer-parameter-assign/b.odin", "/retained-pointer-parameter-assign-wrapped/b.odin",
+	     "/retained-field-assignment/b.odin", "/retained-field-assignment-wrapped/b.odin",
+	     "/retained-bit-field-write/b.odin", "/retained-bit-field-write-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3356,6 +3368,27 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_pointer_field_assignments :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-field-assignment", .Completeness}, {"/retained-field-assignment-wrapped", .Completeness},
+		{"/retained-bit-field-write", .Bodies}, {"/retained-bit-field-write-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

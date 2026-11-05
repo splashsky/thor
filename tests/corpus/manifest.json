@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_field_assignment", "category": "checker_assignments", "path": "cases/m3runtime_field_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_field_assignment_wrapped", "category": "checker_assignments", "path": "cases/m3runtime_field_assignment_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_bit_field_write", "category": "checker_assignment_rejection", "path": "cases/m3runtime_bit_field_write", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "maximum value that can be represented"},
+    {"id": "m3runtime_bit_field_write_wrapped", "category": "checker_assignment_rejection", "path": "cases/m3runtime_bit_field_write_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "maximum value that can be represented"},
     {"id": "m3runtime_pointer_assignment", "category": "checker_assignments", "path": "cases/m3runtime_pointer_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_pointer_assignment_wrapped", "category": "checker_assignments", "path": "cases/m3runtime_pointer_assignment_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_pointer_parameter_assign", "category": "checker_assignment_rejection", "path": "cases/m3runtime_pointer_parameter_assign", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "which is a procedure parameter"},

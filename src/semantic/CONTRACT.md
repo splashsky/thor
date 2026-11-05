@@ -890,7 +890,8 @@ not a constructor, layout, identity comparison, or a claim that the older
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 Its `writable_indirect` bit is expression-checker evidence that a variable
 operand designates storage reached through a checked ordinary pointer
-dereference; it is false by default and is not an ownership or lowering handle.
+dereference or a non-bit-field projection from such storage. It is false by
+default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 When a direct `#simd` array has a proven but unsupported element type, type
 resolution records the reference diagnostic at the element and recovers as the
@@ -3942,6 +3943,8 @@ An untyped nil value with no exact value is accepted for an explicit, proven
 nilable destination. Its result retains the untyped nil type for non-basic
 destinations and for `any`, and uses the destination type for other basic
 destinations. An absent, non-nilable or unproven destination remains uncovered.
+Nonconstant typed values also use proven type-assignment relations, preserving
+the source operand after a successful assignment check.
 Typed basic assignment failures retain nominal names, rather than replacing
 them with their underlying basic type. If the underlying types are identical,
 the finding includes the reference's direct-cast suggestion. When two named
@@ -6071,7 +6074,8 @@ exactly match nonblank destination types. Matching lists of multiple scalar
 expressions are checked in
 expression order before their corresponding assignments. Plain identifier targets can receive scalar expressions when they resolve to
 registered mutable lexical operands; checked writable-indirect operands are
-also valid targets. Vet/style options must be absent, file tags supported,
+also valid targets, including non-bit-field selectors reached through pointers.
+Vet/style options must be absent, file tags supported,
 and targets outside a defer; each destination type is its right-hand
 expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable integer

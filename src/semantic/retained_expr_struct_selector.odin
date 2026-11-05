@@ -330,5 +330,16 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 	mode := Addressing_Mode.Value
 	if selected.indirect || base.mode == .Variable {mode = .Variable}
 	if !selected.indirect && base.mode == .Context {mode = .Context}
-	return {mode = mode, type = field.type, symbol = selected.field, provenance = {input.node, node.span}}, .None
+	writable_indirect := mode == .Variable && (selected.indirect || base.writable_indirect)
+	if writable_indirect {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		for bit in artifact.bit_fields {
+			if bit.symbol == selected.field {writable_indirect = false; break}
+		}
+	}
+	return {
+		mode = mode, type = field.type, symbol = selected.field, provenance = {input.node, node.span},
+		writable_indirect = writable_indirect,
+	}, .None
 }
