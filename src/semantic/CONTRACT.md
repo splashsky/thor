@@ -6037,14 +6037,15 @@ target there. This transient fact is not published or sufficient for lowering.
 Calls perform no I/O, are deterministic for the same checker state, and permit
 cancellation between calls.
 
-Direct local-declaration dispatch checks one mutable name with one initializer
-in a procedure, nested-procedure, or block scope. It resolves an explicit basic
-type if present, evaluates the initializer in the existing scope, and uses the
-assignment checker before adding an artifact-owned variable symbol with its
-declared or inferred basic type. A blank name records the no-new-declarations finding
-and its suggestion, still checks the initializer, and adds no binding.
+Direct local-declaration dispatch checks one mutable name in a procedure,
+nested-procedure, or block scope. An explicit, proven type without an
+initializer creates a mutable variable of that type, including an empty union.
+With an initializer it resolves any explicit type, evaluates the initializer
+in the existing scope, and uses the assignment checker before adding the
+artifact-owned variable. A blank name records the no-new-declarations finding
+and its suggestion, still checks the type and any initializer, and adds no binding.
 Redeclarations, using imports in the same scope, constants, multiple names or
-values, omitted initializers, and unsupported conversions report uncovered.
+values and unsupported conversions report uncovered.
 A direct procedure-body declaration that shadows a named result reports the
 reference finding with a label at the result declaration, checks its
 initializer, and leaves the result binding unchanged.

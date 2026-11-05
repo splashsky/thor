@@ -1407,6 +1407,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-runtime-equality-invalid" && path != "/retained-runtime-equality-invalid-wrapped" &&
 	   path != "/retained-runtime-composite" && path != "/retained-runtime-composite-wrapped" &&
 	   path != "/retained-runtime-composite-invalid" && path != "/retained-runtime-composite-invalid-wrapped" &&
+	   path != "/retained-local-uninitialized" && path != "/retained-local-uninitialized-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -1984,6 +1985,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nR :: struct {x:int}\nf :: proc \"contextless\" () -> R {return R{nil}}\n"
 	case "/retained-runtime-composite-invalid-wrapped/a.odin":
 		text = "package p\nR :: (struct {x:(int)})\nf :: (proc \"contextless\" () -> (R) {return (R{(nil)})})\n"
+	case "/retained-local-uninitialized/a.odin":
+		text = "package p\nS :: struct {x:int}\nU :: union {}\nf :: proc \"contextless\" () {a:int; _=a; p:^int; _=p; s:S; _=s; u:U; _=u}\n"
+	case "/retained-local-uninitialized-wrapped/a.odin":
+		text = "package p\nS :: (struct {x:(int)})\nU :: (union {})\nf :: (proc \"contextless\" () {a:(int); _=(a); p:(^(int)); _=(p); s:(S); _=(s); u:(U); _=(u)})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2516,6 +2521,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-runtime-equality-invalid/b.odin", "/retained-runtime-equality-invalid-wrapped/b.odin",
 	     "/retained-runtime-composite/b.odin", "/retained-runtime-composite-wrapped/b.odin",
 	     "/retained-runtime-composite-invalid/b.odin", "/retained-runtime-composite-invalid-wrapped/b.odin",
+	     "/retained-local-uninitialized/b.odin", "/retained-local-uninitialized-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3338,6 +3344,24 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_uninitialized_locals :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-local-uninitialized", "/retained-local-uninitialized-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 

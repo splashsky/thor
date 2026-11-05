@@ -5,6 +5,18 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+retained_stmt_blank_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	node, statement_error := syntax.node(input.tree, input.node)
+	if statement_error != .None {return .Invalid_Value}
+	notes := [1]string{"\tSuggestion: Try changing the declaration (:=) to an assignment (=)"}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = node.span,
+		message = "No new declarations on the left hand side", notes = notes[:],
+	})
+}
+
+@(private="package")
 retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	constant, constant_error := retained_body_constant_statement(input, input.node)
 	if constant_error != .None {return constant_error}
@@ -92,7 +104,21 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 		type_node = part
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return .Invalid_Value}
-		if part == 0 {return retained_uncovered_node(input, report)}
+		if part == 0 {
+			if name == "_" {
+				if blank_error := retained_stmt_blank_declaration(input, report); blank_error != .None {return blank_error}
+			}
+			nested := input
+			nested.node, nested.expected_type = type_node, 0
+			type, type_error := retained_resolve_type(nested, report)
+			if type_error != .None {return type_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, type, &path, 0) {return retained_uncovered_node(nested, report)}
+			if name == "_" || result_shadow {return .None}
+			symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
+			if symbol_error != .None {return symbol_error}
+			return retained_register_lexical_operand(input.checker, symbol, .Variable)
+		}
 		part_node, part_node_error = syntax.node(input.tree, part)
 		if part_node_error != .None {return .Invalid_Value}
 	}
@@ -115,14 +141,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if next_error != .None {return .Invalid_Value}
 	if next != 0 {return retained_uncovered_node(input, report)}
 	if name == "_" {
-		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		node, statement_error := syntax.node(input.tree, input.node)
-		if statement_error != .None {return .Invalid_Value}
-		notes := [1]string{"\tSuggestion: Try changing the declaration (:=) to an assignment (=)"}
-		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM010", severity = .Error, primary = node.span,
-			message = "No new declarations on the left hand side", notes = notes[:],
-		}); record_error != .None {return record_error}
+		if blank_error := retained_stmt_blank_declaration(input, report); blank_error != .None {return blank_error}
 	}
 
 	nested := input
