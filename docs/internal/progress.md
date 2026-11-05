@@ -97,6 +97,13 @@ memory pressure; each rerun case passed in isolation).
 | `463bbe1c` | 3537/6256 | `20261105T035609Z-83d57bc8` |
 | `3a7a9a67` | 3551/6388 | `20261105T072626Z-eab4ca47` |
 | `c1e64ece` | 3551/6558 | `20261105T105204Z-3b93ae8c` |
+| `5593e239c` | 3551/6734 | `20261105T150853Z-9517f53e` |
+
+Integration w's reference passed 6734/6734, with zero comparison regressions.
+The cross-owner branch was dropped after its imported-group alias driver test
+failed against the runtime replay; see `handoff.md`. The full environment
+digest differs from r3; configured overrides match, and w used worktree-local
+temporary storage.
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays

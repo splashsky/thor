@@ -34,30 +34,30 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
 ## State at handoff
 
 - Milestones M1 and M2 are closed; M3 (retained-tree checker) is in progress.
-  Main carries integrations g through v; the last row of the integration table
-  in `progress.md` is the current baseline. All component work is integrated;
-  there are no open component branches or worktrees.
+  Main carries integrations g through w; the last row of the integration table
+  in `progress.md` is the current baseline. The `m3/cross` branch remains
+  open; there are no open component worktrees.
 - Production `thor check` still uses the old checker, so production compare
   counts move little until the single switch. Retained progress is measured
   with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
   library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
 - Nearly every retained case first stops while checking `base:runtime`, so
-  component fixes rarely move coverage until that chain is walked. The empty
-  program's next runtime stop is `core_builtin_soa.odin:4` (an import alias).
-  Walking the chain is done by one agent with a cross-owner exception, one
-  commit per stop.
+  component fixes rarely move coverage until that chain is walked. Before
+  integration w, the empty program's next runtime stop was
+  `core_builtin_soa.odin:4` (an import alias). Walking the chain is done by
+  one agent with a cross-owner exception, one commit per stop.
 
 ## Next steps
 
 1. Continue the `base:runtime` stop chain, then `core:fmt` and
    `examples/demo`. Re-run the full census after each batch.
-2. Cross-owner queue items (each needs a second component's files):
-   non-nilable `or_else` diagnostics (expr call site of the core nilability
-   predicate); imported procedure-group aliases (decl resolution); record
-   `where` failure merging (diagnostic rendering); atomic fences (core effect
-   classification); cyclic `when` choice trials, foreign-block `when` ordering
-   and conditional rejection diagnostics (compose with decl's collector).
-   Integrate in batches (procedure below), cross-owner branches first.
+2. Return `m3/cross` to its owner before resubmitting it: after the runtime
+   replay, `driver.retained_program_imported_group_aliases` expected a
+   body-stage stop in file 2 but reached completeness in file 1, for both bare
+   and wrapped forms. Its other changes cover non-nilable `or_else`, record
+   `where` failure merging and atomic fences. Further cross-owner queue items
+   are cyclic `when` choice trials, foreign-block `when` ordering and
+   conditional rejection diagnostics (compose with decl's collector).
 3. Drive retained coverage to the switch criteria: every corpus case plus
    `base:runtime`, `core:fmt` and `examples/demo`, library bodies checked
    strictly, no tool failures or timeouts.
