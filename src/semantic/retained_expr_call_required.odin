@@ -27,6 +27,15 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			current = node.parent
 			continue
 		}
+		if parent.kind == .Condition && parent.parent != 0 {
+			condition, condition_error := syntax.first_child(input.tree, node.parent)
+			if condition_error != .None || condition != current {return false, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, condition)
+			if after_error != .None || after != 0 {return false, .Invalid_Value}
+			owner, owner_error := syntax.node(input.tree, parent.parent)
+			if owner_error != .None {return false, .Invalid_Value}
+			return owner.kind == .If_Statement || owner.kind == .For_Statement, .None
+		}
 		if parent.kind == .Or_Return_Expression || parent.kind == .Or_Branch_Expression {
 			operand, operand_error := syntax.first_child(input.tree, node.parent)
 			if operand_error != .None || operand == 0 {return false, .Invalid_Value}
