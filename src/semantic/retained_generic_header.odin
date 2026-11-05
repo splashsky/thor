@@ -250,6 +250,50 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		known, known_error := retained_generic_declaration_count(input, count, header)
 		if known_error != .None || !known {return known, known_error}
 		return retained_generic_declaration_type(input, element, header, depth + 1)
+	case .Map_Type:
+		if input.options.bedrock {return false, .None}
+		key, value, parts_error := retained_generic_map_parts(input.tree, id)
+		if parts_error != .None {return false, parts_error}
+		known, known_error := retained_generic_declaration_type(input, key, header, depth + 1)
+		if known_error != .None || !known {return known, known_error}
+		polymorphic, polymorphic_error := retained_generic_type_polymorphic(input, key, header)
+		if polymorphic_error != .None || !polymorphic {return polymorphic, polymorphic_error}
+		key_inner, key_node, key_error := retained_builtin_unparen(input.tree, key)
+		if key_error != .None {return false, key_error}
+		valid_key := key_node.kind == .Polymorphic_Type || key_node.kind == .Pointer_Type ||
+		             key_node.kind == .Multi_Pointer_Type
+		if key_node.kind == .Identifier_Expression {
+			name, name_error := retained_generic_syntax_identifier(input, key_inner)
+			if name_error != .None {return false, name_error}
+			for previous in header.names {
+				if previous.name == name {valid_key = previous.polymorphic_type; break}
+			}
+		}
+		if !valid_key {return false, .None}
+		known, known_error = retained_generic_declaration_type(input, value, header, depth + 1)
+		if known_error != .None || !known {return known, known_error}
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		runtime_symbols: [4]Symbol_ID
+		for identity, index in ([?]Retained_Runtime_Entity{.Allocator, .Map_Info, .Map_Cell_Info, .Raw_Map}) {
+			runtime_type, runtime_error := retained_runtime_type(input, identity)
+			if runtime_error == .Unresolved || runtime_error == .Invalid_Kind {return false, .None}
+			if runtime_error != .None {return false, runtime_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, runtime_type, &path, 0) {return false, .None}
+			symbol, symbol_error := retained_runtime_entity(input, identity)
+			if symbol_error != .None {return false, symbol_error}
+			runtime_symbols[index] = symbol
+		}
+		if input.retention_owner != 0 {
+			for symbol in runtime_symbols {
+				if dependency_error := artifact_record_retention_dependency(data.artifact, {
+					owner = input.retention_owner, symbol = symbol, reason = .Runtime_Support, span = node.span,
+				}); dependency_error != .None {return false, dependency_error}
+			}
+		}
+		return true, .None
 	}
 	return retained_generic_header_type(input, id, header, depth)
 }

@@ -1271,7 +1271,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
 	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" ||
 	   path == "/runtime-inline/base/runtime" || path == "/runtime-context-default/base/runtime" ||
-	   path == "/runtime-disabled/base/runtime" || path == "/runtime-soa/base/runtime" {
+	   path == "/runtime-disabled/base/runtime" || path == "/runtime-soa/base/runtime" ||
+	   path == "/runtime-map/base/runtime" {
 		name := "runtime.odin"
 		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
 		copy(pool, name)
@@ -1359,6 +1360,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-named-result-blank" && path != "/retained-generic-named-result-blank-wrapped" &&
 	   path != "/retained-no-alias" && path != "/retained-no-alias-wrapped" &&
 	   path != "/retained-no-alias-invalid" && path != "/retained-no-alias-invalid-wrapped" &&
+	   path != "/retained-generic-map" && path != "/retained-generic-map-wrapped" &&
+	   path != "/retained-generic-map-previous" && path != "/retained-generic-map-previous-wrapped" &&
+	   path != "/retained-generic-map-invalid" && path != "/retained-generic-map-invalid-wrapped" &&
+	   path != "/retained-generic-map-shadow" && path != "/retained-generic-map-shadow-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1405,6 +1410,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package runtime\nFlag :: false\n@(builtin, disabled=Flag) Work :: proc() {}\n"
 	case "/runtime-soa/base/runtime/runtime.odin":
 		text = "package runtime\nAllocator :: struct {}\nSource_Code_Location :: struct {line: int}\n"
+	case "/runtime-map/base/runtime/runtime.odin":
+		text = "package runtime\nAllocator :: struct {}\nMap_Info :: struct {}\nMap_Cell_Info :: struct {}\nRaw_Map :: struct {}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1646,6 +1653,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(#no_alias p: int) {}\n"
 	case "/retained-no-alias-invalid-wrapped/a.odin":
 		text = "package p\nwork :: (proc(#no_alias p: (int)) {})\n"
+	case "/retained-generic-map/a.odin":
+		text = "package p\nwork :: proc(m: ^$T/map[$K]$V) {}\n"
+	case "/retained-generic-map-wrapped/a.odin":
+		text = "package p\nwork :: (proc(m: (^($T/(map[($K)]($V))))) {})\n"
+	case "/retained-generic-map-previous/a.odin":
+		text = "package p\nwork :: proc(k: $K, m: map[K]$V) {}\n"
+	case "/retained-generic-map-previous-wrapped/a.odin":
+		text = "package p\nwork :: (proc(k: ($K), m: (map[(K)]($V))) {})\n"
+	case "/retained-generic-map-invalid/a.odin":
+		text = "package p\nwork :: proc(m: map[[]$K]$V) {}\n"
+	case "/retained-generic-map-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(m: (map[([]($K))]($V))) {})\n"
+	case "/retained-generic-map-shadow/a.odin":
+		text = "package p\nK :: []int\nwork :: proc(m: map[K]$K) {}\n"
+	case "/retained-generic-map-shadow-wrapped/a.odin":
+		text = "package p\nK :: ([]int)\nwork :: (proc(m: (map[(K)]($K))) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1741,6 +1764,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-named-result-blank/b.odin", "/retained-generic-named-result-blank-wrapped/b.odin",
 	     "/retained-no-alias/b.odin", "/retained-no-alias-wrapped/b.odin",
 	     "/retained-no-alias-invalid/b.odin", "/retained-no-alias-invalid-wrapped/b.odin",
+	     "/retained-generic-map/b.odin", "/retained-generic-map-wrapped/b.odin",
+	     "/retained-generic-map-previous/b.odin", "/retained-generic-map-previous-wrapped/b.odin",
+	     "/retained-generic-map-invalid/b.odin", "/retained-generic-map-invalid-wrapped/b.odin",
+	     "/retained-generic-map-shadow/b.odin", "/retained-generic-map-shadow-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2639,6 +2666,41 @@ graph_retained_program_checks_no_alias_parameters :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
+}
+
+@(test)
+graph_retained_program_defers_generic_maps :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-map", .Completeness}, {"/retained-generic-map-wrapped", .Completeness},
+		{"/retained-generic-map-previous", .Completeness}, {"/retained-generic-map-previous-wrapped", .Completeness},
+		{"/retained-generic-map-invalid", .Resolution}, {"/retained-generic-map-invalid-wrapped", .Resolution},
+		{"/retained-generic-map-shadow", .Resolution}, {"/retained-generic-map-shadow-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-map", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", "/retained-generic-map", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
 }
 
 @(test)

@@ -22,6 +22,29 @@ Retained_Polymorphic_Syntax_Binding :: struct {
 }
 
 @(private="package", require_results)
+retained_generic_map_parts :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node_ID, Error) {
+	operator, operator_error := syntax.first_child(tree, id)
+	if operator_error != .None || operator == 0 {return 0, 0, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(tree, operator)
+	parameters, parameters_error := syntax.next_sibling(tree, operator)
+	if operator_node_error != .None || operator_node.kind != .Operator ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 ||
+	   parameters_error != .None || parameters == 0 {return 0, 0, .Invalid_Value}
+	token, token_error := syntax.token(tree, operator_node.tokens.start)
+	parameters_node, parameters_node_error := syntax.node(tree, parameters)
+	value, value_error := syntax.next_sibling(tree, parameters)
+	if token_error != .None || token.kind != .Kw_Map || token.span != operator_node.span ||
+	   parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+	   value_error != .None || value == 0 {return 0, 0, .Invalid_Value}
+	after, after_error := syntax.next_sibling(tree, value)
+	key, key_error := syntax.first_child(tree, parameters)
+	if after_error != .None || after != 0 || key_error != .None || key == 0 {return 0, 0, .Invalid_Value}
+	after_key, after_key_error := syntax.next_sibling(tree, key)
+	if after_key_error != .None || after_key != 0 {return 0, 0, .Invalid_Value}
+	return key, value, .None
+}
+
+@(private="package", require_results)
 retained_generic_syntax_name :: proc(input: Retained_Check_Input, id: syntax.Node_ID, allow_specialization := false) -> (string, source.Span, Error) {
 	node, error := syntax.node(input.tree, id)
 	if error != .None || node.kind != .Polymorphic_Type {return "", {}, .Invalid_Value}
@@ -337,24 +360,8 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		if info.kind != .Pointer && info.kind != .Multi_Pointer {return false, .Uncovered_Construct}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
 	case .Map_Type:
-		operator, operator_error := syntax.first_child(input.tree, id)
-		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
-		operator_node, operator_node_error := syntax.node(input.tree, operator)
-		parameters, parameters_error := syntax.next_sibling(input.tree, operator)
-		if operator_node_error != .None || operator_node.kind != .Operator ||
-		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 ||
-		   parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
-		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
-		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
-		value, value_error := syntax.next_sibling(input.tree, parameters)
-		if token_error != .None || token.kind != .Kw_Map || token.span != operator_node.span ||
-		   parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
-		   value_error != .None || value == 0 {return false, .Invalid_Value}
-		after, after_error := syntax.next_sibling(input.tree, value)
-		key, key_error := syntax.first_child(input.tree, parameters)
-		if after_error != .None || after != 0 || key_error != .None || key == 0 {return false, .Invalid_Value}
-		after_key, after_key_error := syntax.next_sibling(input.tree, key)
-		if after_key_error != .None || after_key != 0 {return false, .Invalid_Value}
+		key, value, parts_error := retained_generic_map_parts(input.tree, id)
+		if parts_error != .None {return false, parts_error}
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, argument, &path, 0) {return false, .Uncovered_Construct}
 		actual, actual_error := type_identity(data.artifact, argument)

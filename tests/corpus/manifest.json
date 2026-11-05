@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_map",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_previous",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_previous",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_previous_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_previous_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_invalid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "m3runtime_generic_map_invalid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "m3runtime_generic_map_shadow",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "m3runtime_generic_map_shadow_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_shadow_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
       "id": "m3runtime_no_alias",
       "category": "checker_procedures",
       "path": "cases/m3runtime_no_alias",
