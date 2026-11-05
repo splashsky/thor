@@ -70,6 +70,12 @@ retained_keyed_array_preserves_element_order :: proc(t: ^testing.T) {
 		testing.expect_value(t, data.values[int(id) - 1].value.components[0].text, expected)
 	}
 	input.expected_type, _ = artifact_array(artifact, element, 5)
-	_, error = check_retained_expression(input, &report)
-	testing.expect_value(t, error, Error.Uncovered_Construct)
+	value, error = check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	stored = data.values[int(value.exact) - 1]
+	if !testing.expect_value(t, len(stored.compound_elements), 5) {return}
+	for expected, index in ([?]string{"3", "3", "7", "7", "0"}) {
+		id := stored.compound_elements[index]
+		testing.expect_value(t, data.values[int(id) - 1].value.components[0].text, expected)
+	}
 }

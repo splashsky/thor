@@ -87,8 +87,28 @@ retained_keyed_array_composite :: proc(input: Retained_Check_Input, report: ^Unc
 		current, entry_error = syntax.next_sibling(input.tree, current)
 		if entry_error != .None {return {}, .Invalid_Value}
 	}
+	sparse := false
 	for present in filled {
-		if !present {return retained_expr_uncovered(input, report)}
+		if !present {sparse = true; break}
+	}
+	if sparse {
+		basic, basic_error := retained_underlying_basic(checker.artifact, info.elem_a)
+		if basic_error == .Invalid_Kind || basic_error == .Unresolved {return retained_expr_uncovered(input, report)}
+		if basic_error != .None {return {}, basic_error}
+		class, class_error := retained_value_class(checker.artifact, info.elem_a)
+		if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if class_error != .None {return {}, class_error}
+		if basic.typed == .Invalid || class != .Integer {return retained_expr_uncovered(input, report)}
+		if !has_runtime {
+			buffer: [32]u8
+			zero, zero_error := exact_rune(0, buffer[:])
+			if zero_error != .None {return {}, zero_error}
+			zero_id, store_error := retained_store_exact(checker, 0, zero)
+			if store_error != .None {return {}, store_error}
+			for present, i in filled {
+				if !present {elements[i] = zero_id}
+			}
+		}
 	}
 	if has_runtime {return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None}
 	exact, exact_error := retained_store_exact(checker, 0, Exact_Value{kind = .Compound}, elements)

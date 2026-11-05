@@ -3257,10 +3257,12 @@ Constant arrays and vectors retain ordered checker-owned exact element handles;
 the vector type determines its full lane count, including omitted zero lanes.
 The element list is copied into generic trial checkers and released on rollback
 or checker destruction. Fixed arrays also accept constant integer keys and
-integer inclusive or half-open key ranges when they are in bounds, do not
-overlap and cover every element. Keys and values are checked in source order;
+integer inclusive or half-open key ranges when they are in bounds and do not
+overlap. Sparse arrays are covered for basic integer elements, with omitted
+elements represented by exact integer zero when the array is constant.
+Keys and values are checked in source order;
 constant entries are retained in index order, and any runtime value makes the
-result runtime-valued. Sparse, invalid or otherwise unproven keys remain
+result runtime-valued. Other sparse element types and invalid or otherwise unproven keys remain
 uncovered. Parenthesizing an entire key range is not transparent in the
 reference; parentheses on the range bounds are transparent. Operations that do
 not represent compound values remain uncovered. A nonempty short positional array literal whose array count
