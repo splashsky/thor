@@ -4,6 +4,32 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
+retained_procedure_checking_policy :: proc(input: Retained_Check_Input, base: Retained_Checking_Policy, report: ^Uncovered_Report) -> (Retained_Checking_Policy, Error) {
+	procedure, procedure_error := syntax.node(input.tree, input.node)
+	if procedure_error != .None || procedure.kind != .Procedure_Expression {return {}, .Invalid_Value}
+	signature, signature_error := syntax.first_child(input.tree, input.node)
+	if signature_error != .None || signature == 0 {return {}, .Invalid_Value}
+	signature_node, signature_node_error := syntax.node(input.tree, signature)
+	if signature_node_error != .None || signature_node.kind != .Procedure_Type {return {}, .Invalid_Value}
+	part, part_error := syntax.first_child(input.tree, signature)
+	if part_error != .None {return {}, .Invalid_Value}
+	policy := base
+	for part != 0 {
+		node, node_error := syntax.node(input.tree, part)
+		if node_error != .None {return {}, .Invalid_Value}
+		if node.kind == .Procedure_Tag_List {
+			_, checking, tag_error := retained_proc_optional_tag(input, part, report)
+			if tag_error != .None {return {}, tag_error}
+			if checking.bounds_set {policy.no_bounds_check = checking.no_bounds_check}
+			if checking.assert_set {policy.no_type_assert = checking.no_type_assert}
+		}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return {}, .Invalid_Value}
+	}
+	return policy, .None
+}
+
+@(private="package", require_results)
 retained_checking_statement_parts :: proc(tree: syntax.Tree, snapshot: source.Snapshot, id: syntax.Node_ID) -> (string, syntax.Node_ID, Error) {
 	hash, hash_error := syntax.first_child(tree, id)
 	if hash_error != .None || hash == 0 {return "", 0, .Invalid_Value}

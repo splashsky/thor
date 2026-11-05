@@ -16,6 +16,12 @@ Retained_Proc_Part :: struct {
 	default_node: syntax.Node_ID,
 }
 
+@(private="package")
+Retained_Proc_Checking_Tags :: struct {
+	bounds_set, no_bounds_check: bool,
+	assert_set, no_type_assert: bool,
+}
+
 @(private="package", require_results)
 retained_proc_inferred_default :: proc(input: Retained_Check_Input, part: Retained_Proc_Part, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	if part.type_node != 0 || part.default_node == 0 {return {}, .Invalid_Value}
@@ -325,58 +331,66 @@ retained_proc_using_collision :: proc(input: Retained_Check_Input, name, field: 
 }
 
 @(private="package", require_results)
-retained_proc_optional_tag :: proc(input: Retained_Check_Input, list: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Proc_Optional, Error) {
+retained_proc_optional_tag :: proc(input: Retained_Check_Input, list: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Proc_Optional, Retained_Proc_Checking_Tags, Error) {
 	uncovered := input
 	uncovered.node = list
 	list_node, list_error := syntax.node(input.tree, list)
-	if list_error != .None {return .None, .Invalid_Value}
-	if list_node.kind != .Procedure_Tag_List {return .None, retained_uncovered_node(uncovered, report)}
+	if list_error != .None {return .None, {}, .Invalid_Value}
+	if list_node.kind != .Procedure_Tag_List {return .None, {}, retained_uncovered_node(uncovered, report)}
 	tag, tag_error := syntax.first_child(input.tree, list)
-	if tag_error != .None {return .None, .Invalid_Value}
-	if tag == 0 {return .None, retained_uncovered_node(uncovered, report)}
+	if tag_error != .None {return .None, {}, .Invalid_Value}
+	if tag == 0 {return .None, {}, retained_uncovered_node(uncovered, report)}
 	view, view_error := source.view(input.snapshot)
-	if view_error != .None {return .None, .Invalid_Value}
+	if view_error != .None {return .None, {}, .Invalid_Value}
 	boolean, allocator := false, false
+	checking: Retained_Proc_Checking_Tags
 	for tag != 0 {
 		tag_node, tag_node_error := syntax.node(input.tree, tag)
-		if tag_node_error != .None {return .None, .Invalid_Value}
-		if tag_node.kind != .Procedure_Tag {return .None, retained_uncovered_node(uncovered, report)}
+		if tag_node_error != .None {return .None, {}, .Invalid_Value}
+		if tag_node.kind != .Procedure_Tag {return .None, {}, retained_uncovered_node(uncovered, report)}
 		hash, hash_error := syntax.first_child(input.tree, tag)
-		if hash_error != .None || hash == 0 {return .None, .Invalid_Value}
+		if hash_error != .None || hash == 0 {return .None, {}, .Invalid_Value}
 		name, name_error := syntax.next_sibling(input.tree, hash)
-		if name_error != .None {return .None, .Invalid_Value}
-		if name == 0 {return .None, retained_uncovered_node(uncovered, report)}
+		if name_error != .None {return .None, {}, .Invalid_Value}
+		if name == 0 {return .None, {}, retained_uncovered_node(uncovered, report)}
 		hash_node, hash_node_error := syntax.node(input.tree, hash)
 		name_node, name_node_error := syntax.node(input.tree, name)
 		extra, extra_error := syntax.next_sibling(input.tree, name)
 		if hash_node_error != .None || name_node_error != .None || extra_error != .None ||
 		   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
-			return .None, .Invalid_Value
+			return .None, {}, .Invalid_Value
 		}
 		if hash_node.kind != .Operator || name_node.kind != .Name || extra != 0 {
-			return .None, retained_uncovered_node(uncovered, report)
+			return .None, {}, retained_uncovered_node(uncovered, report)
 		}
 		hash_token, token_error := syntax.token(input.tree, hash_node.tokens.start)
-		if token_error != .None {return .None, .Invalid_Value}
+		if token_error != .None {return .None, {}, .Invalid_Value}
 		if hash_token.kind != .Hash || u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {
-			return .None, retained_uncovered_node(uncovered, report)
+			return .None, {}, retained_uncovered_node(uncovered, report)
 		}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
 		switch spelling {
 		case "optional_ok":
-			if boolean {return .None, retained_uncovered_node(uncovered, report)}
+			if boolean {return .None, {}, retained_uncovered_node(uncovered, report)}
 			boolean = true
 		case "optional_allocator_error":
-			if allocator {return .None, retained_uncovered_node(uncovered, report)}
+			if allocator {return .None, {}, retained_uncovered_node(uncovered, report)}
 			allocator = true
-		case: return .None, retained_uncovered_node(uncovered, report)
+		case "bounds_check", "no_bounds_check":
+			if checking.bounds_set {return .None, {}, retained_uncovered_node(uncovered, report)}
+			checking.bounds_set, checking.no_bounds_check = true, spelling == "no_bounds_check"
+		case "type_assert", "no_type_assert":
+			if checking.assert_set {return .None, {}, retained_uncovered_node(uncovered, report)}
+			checking.assert_set, checking.no_type_assert = true, spelling == "no_type_assert"
+		case: return .None, {}, retained_uncovered_node(uncovered, report)
 		}
 		tag, tag_error = syntax.next_sibling(input.tree, tag)
-		if tag_error != .None {return .None, .Invalid_Value}
+		if tag_error != .None {return .None, {}, .Invalid_Value}
 	}
-	if boolean && allocator {return .Both, .None}
-	if boolean {return .Boolean, .None}
-	return .Allocator_Error, .None
+	if boolean && allocator {return .Both, checking, .None}
+	if boolean {return .Boolean, checking, .None}
+	if allocator {return .Allocator_Error, checking, .None}
+	return .None, checking, .None
 }
 
 @(private="package", require_results)

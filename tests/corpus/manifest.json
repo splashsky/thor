@@ -70673,6 +70673,94 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "requires that its results must be handled"
+    },
+    {
+      "id": "m3runtime_proc_no_bounds",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_proc_no_bounds",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_proc_no_bounds_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_proc_no_bounds_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_proc_bounds_override",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_bounds_override",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_proc_bounds_override_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_bounds_override_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_proc_bounds_tag",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_bounds_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-bounds-check"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_proc_bounds_tag_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_bounds_tag_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-bounds-check"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_proc_nested_bounds",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_nested_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_proc_nested_bounds_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_proc_nested_bounds_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_global_no_bounds_static",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_global_no_bounds_static",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-bounds-check"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "m3runtime_global_no_bounds_static_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_global_no_bounds_static_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-no-bounds-check"],
+      "diagnostic_contains": "out of bounds"
     }
   ]
 }

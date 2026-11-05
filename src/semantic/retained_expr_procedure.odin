@@ -259,9 +259,19 @@ retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input
 			clause, clause_error := syntax.node(input.tree, arrow)
 			after_clause, after_clause_error := syntax.next_sibling(input.tree, arrow)
 			if clause_error != .None || after_clause_error != .None {return 0, 0, .Invalid_Value}
-			if len(input.polymorphic_bindings) == 0 || input.lexical_body != nil || input.enclosing_procedure != 0 ||
-			   clause.kind != .Where_Clause || after_clause != 0 {
-				return 0, 0, retained_uncovered_node(input, report)
+			if clause.kind == .Where_Clause {
+				if len(input.polymorphic_bindings) == 0 || input.lexical_body != nil || input.enclosing_procedure != 0 {
+					return 0, 0, retained_uncovered_node(input, report)
+				}
+				arrow = after_clause
+			}
+			if arrow != 0 {
+				tags, tags_error := syntax.node(input.tree, arrow)
+				after_tags, after_tags_error := syntax.next_sibling(input.tree, arrow)
+				if tags_error != .None || after_tags_error != .None {return 0, 0, .Invalid_Value}
+				if tags.kind != .Procedure_Tag_List || after_tags != 0 {
+					return 0, 0, retained_uncovered_node(input, report)
+				}
 			}
 		}
 	}

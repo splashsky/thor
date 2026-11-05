@@ -1091,7 +1091,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				}
 				if after != 0 {
 					tag_error: Error
-					optional, tag_error = retained_proc_optional_tag(input, after, report)
+					optional, _, tag_error = retained_proc_optional_tag(input, after, report)
 					if tag_error != .None {return 0, tag_error}
 					next, next_error := syntax.next_sibling(input.tree, after)
 					if next_error != .None {return 0, .Invalid_Value}

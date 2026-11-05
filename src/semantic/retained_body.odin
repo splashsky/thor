@@ -65,14 +65,19 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 @(private="package", require_results)
 retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Type_ID, body: syntax.Node_ID, procedure_scope: Scope_ID, report: ^Uncovered_Report, polymorphic_scope := Scope_ID(0)) -> Error {
 	data := (^Retained_Checker_Data)(input.checker)
+	base_policy := input.checking_policy
+	if input.lexical_body != nil {base_policy = (^Retained_Lexical_Body_Data)(input.lexical_body).base_checking_policy}
+	policy, policy_error := retained_procedure_checking_policy(input, base_policy, report)
+	if policy_error != .None {return policy_error}
 	nested := input
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
 	nested.enclosing_procedure = signature
 	nested.context_availability = .Unknown
+	nested.checking_policy = policy
 	lexical := Retained_Lexical_Body_Data{
 		tree = input.tree, snapshot = input.snapshot, body = body,
 		procedure_scope = procedure_scope, polymorphic_scope = polymorphic_scope,
-		signature = signature, name_owner = input.retention_owner,
+		signature = signature, name_owner = input.retention_owner, base_checking_policy = base_policy,
 	}
 	if input.lexical_body != nil {
 		expression, expression_error := syntax.node(input.tree, input.node)

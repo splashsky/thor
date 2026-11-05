@@ -41,6 +41,7 @@ Retained_Lexical_Body_Data :: struct {
 	polymorphic_scope: Scope_ID,
 	signature: Type_ID,
 	name_owner: Symbol_ID,
+	base_checking_policy: Retained_Checking_Policy,
 	unroll_node: syntax.Node_ID,
 	unroll_depth: int,
 	parent: Retained_Lexical_Body,

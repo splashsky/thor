@@ -1829,7 +1829,8 @@ consumers must separately prove a call before treating it as terminating.
 `retained_proc_is_optional` has the same borrowing, error, and determinism
 contract and returns the shared identity flag for `#optional_ok` and
 `#optional_allocator_error`; callers obtain the second result type from the
-procedure's result tuple. Other unrecognized or combined procedure tags are uncovered.
+procedure's result tuple. Procedure checking tags can accompany those tags;
+other unrecognized combinations remain uncovered.
 
 `Retained_Check_Input.foreign_syntax` is supplied by the declaration owner for
 syntax parsed in a foreign block. Its omitted procedure conventions default to
@@ -2304,10 +2305,14 @@ selected reference; nonconstant or nonstring represented values record its
 argument diagnostic. Unauthenticated inventories and unrepresented operands
 fail closed. Wrong-arity diagnostics precede operand checking.
 `checking_policy` supplies the currently scoped bounds and type-assertion
-policy to retained checking. Its zero value enables both checks. A checking
-statement overrides only its named policy while checking its attached
+policy to retained checking. Its zero value enables both checks. A procedure's
+`#bounds_check`, `#no_bounds_check`, `#type_assert`, or `#no_type_assert`
+overrides the corresponding policy for its body; nested procedures start from
+the original supplied policy rather than inheriting their parent's override.
+A checking statement overrides only its named policy while checking its attached
 statement, without introducing a scope, and restores the caller's policy on
-return. Runtime array indexing and slicing respect disabled bounds checks;
+return. The command-wide `-no-bounds-check` setting alone does not disable
+reference compile-time index checks. Runtime array indexing and slicing respect disabled bounds checks;
 constant string indexing and slicing remain checked. Unsupported index,
 assertion and control-flow forms still fail closed. The policy describes
 checking context only and does not authorize lowering without preserving it.
@@ -3456,7 +3461,7 @@ symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
 registered declaration's sole value is that expression, allowing transparent
 parentheses around it. It accepts a direct
-block or a region containing one block, and a fixed, untagged, non-polymorphic
+block or a region containing one block, and a fixed, non-polymorphic
 signature with no defaults or explicit calling convention. Parameter and result
 types are checked by the retained type resolver. Unsupported associations,
 types and syntax record an uncovered event; malformed handles and allocation

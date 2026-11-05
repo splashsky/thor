@@ -10,9 +10,18 @@ retained_body_needs_direct_signature :: proc(input: Retained_Check_Input, report
 	if node.kind != .Procedure_Expression {return false, .None}
 	procedure, procedure_error := syntax.first_child(input.tree, input.node)
 	if procedure_error != .None || procedure == 0 {return false, .Invalid_Value}
+	part, part_error := syntax.first_child(input.tree, procedure)
+	if part_error != .None {return false, .Invalid_Value}
+	for part != 0 {
+		part_node, part_node_error := syntax.node(input.tree, part)
+		if part_node_error != .None {return false, .Invalid_Value}
+		if part_node.kind == .Procedure_Tag_List {return true, .None}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return false, .Invalid_Value}
+	}
 	list, list_error := retained_proc_parameters(input.tree, procedure)
 	if list_error != .None {return false, list_error}
-	part, part_error := syntax.first_child(input.tree, list)
+	part, part_error = syntax.first_child(input.tree, list)
 	if part_error != .None {return false, .Invalid_Value}
 	for part != 0 {
 		info, info_error := retained_proc_part_type(input, part, false, report)
