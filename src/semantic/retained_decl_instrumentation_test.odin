@@ -1,0 +1,32 @@
+package semantic
+
+import "core:testing"
+
+@(test)
+retained_instrumentation_policy_follows_trial_and_rollback :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	owner, _ := artifact_symbol(artifact, "work", scope, .Procedure, 0, false, {})
+	saved := retained_generic_checkpoint(checker)
+	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Enabled), Error.None)
+	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Enabled), Error.None)
+	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Disabled), Error.Invalid_Value)
+	testing.expect(t, retained_instrumentation_enabled(checker, owner))
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if testing.expect_value(t, trial_error, Error.None) {
+		testing.expect(t, retained_instrumentation_enabled(trial, owner))
+		destroy_retained_checker(&trial)
+	}
+	destroy_artifact(&fork)
+	retained_generic_rollback(checker, saved)
+	testing.expect(t, !retained_instrumentation_enabled(checker, owner))
+	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Disabled), Error.None)
+	testing.expect(t, !retained_instrumentation_enabled(checker, owner))
+}

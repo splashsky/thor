@@ -45,6 +45,7 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	   !retained_generic_trial_table(&to.inline_policies, from.inline_policies[:], allocator) ||
 	   !retained_generic_trial_table(&to.deferred_procedures, from.deferred_procedures[:], allocator) ||
 	   !retained_generic_trial_table(&to.procedure_links, from.procedure_links[:], allocator) ||
+	   !retained_generic_trial_table(&to.procedure_instrumentation, from.procedure_instrumentation[:], allocator) ||
 	   !retained_generic_trial_table(&to.thread_local_variables, from.thread_local_variables[:], allocator) {
 		return nil, .Allocation_Failed
 	}

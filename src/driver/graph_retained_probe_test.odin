@@ -1347,6 +1347,11 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-procedure-link-affixes" && path != "/retained-procedure-link-affixes-wrapped" &&
 	   path != "/retained-procedure-link-conflict" && path != "/retained-procedure-link-conflict-wrapped" &&
 	   path != "/retained-procedure-require-inline" && path != "/retained-procedure-require-inline-wrapped" &&
+	   path != "/retained-no-instrumentation" && path != "/retained-no-instrumentation-wrapped" &&
+	   path != "/retained-instrumentation-enabled" && path != "/retained-instrumentation-enabled-wrapped" &&
+	   path != "/retained-instrumentation-invalid" && path != "/retained-instrumentation-invalid-wrapped" &&
+	   path != "/retained-instrumentation-required" && path != "/retained-instrumentation-required-wrapped" &&
+	   path != "/retained-instrumentation-call" && path != "/retained-instrumentation-call-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1672,6 +1677,26 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(require) keep :: #force_inline proc() {}\n"
 	case "/retained-procedure-require-inline-wrapped/a.odin":
 		text = "package p\nFlag :: true\n@(require=(Flag)) keep :: (#force_inline proc() {})\n"
+	case "/retained-no-instrumentation/a.odin":
+		text = "package p\n@(no_instrumentation) f :: proc() {}\n"
+	case "/retained-no-instrumentation-wrapped/a.odin":
+		text = "package p\nFlag :: true\n@(no_instrumentation=(Flag)) f :: (proc() {})\n"
+	case "/retained-instrumentation-enabled/a.odin":
+		text = "package p\n@(no_instrumentation=false) f :: proc() {}\n"
+	case "/retained-instrumentation-enabled-wrapped/a.odin":
+		text = "package p\nFlag :: false\n@(no_instrumentation=(Flag)) f :: (proc() {})\n"
+	case "/retained-instrumentation-invalid/a.odin":
+		text = "package p\n@(no_instrumentation=1) f :: proc() {}\n"
+	case "/retained-instrumentation-invalid-wrapped/a.odin":
+		text = "package p\n@(no_instrumentation=(1)) f :: (proc() {})\n"
+	case "/retained-instrumentation-required/a.odin":
+		text = "package p\n@(no_instrumentation, require) f :: proc() {}\n"
+	case "/retained-instrumentation-required-wrapped/a.odin":
+		text = "package p\n@(no_instrumentation=(true), require=(true)) f :: (proc() {})\n"
+	case "/retained-instrumentation-call/a.odin":
+		text = "package p\n@(no_instrumentation=false) f :: proc \"contextless\" () -> int {return 1}\nvalue := f()\n"
+	case "/retained-instrumentation-call-wrapped/a.odin":
+		text = "package p\n@(no_instrumentation=(false)) f :: (proc \"contextless\" () -> (int) {return (1)})\nvalue := (f)()\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2120,6 +2145,11 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-procedure-link-affixes/b.odin", "/retained-procedure-link-affixes-wrapped/b.odin",
 	     "/retained-procedure-link-conflict/b.odin", "/retained-procedure-link-conflict-wrapped/b.odin",
 	     "/retained-procedure-require-inline/b.odin", "/retained-procedure-require-inline-wrapped/b.odin",
+	     "/retained-no-instrumentation/b.odin", "/retained-no-instrumentation-wrapped/b.odin",
+	     "/retained-instrumentation-enabled/b.odin", "/retained-instrumentation-enabled-wrapped/b.odin",
+	     "/retained-instrumentation-invalid/b.odin", "/retained-instrumentation-invalid-wrapped/b.odin",
+	     "/retained-instrumentation-required/b.odin", "/retained-instrumentation-required-wrapped/b.odin",
+	     "/retained-instrumentation-call/b.odin", "/retained-instrumentation-call-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2777,6 +2807,33 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_instrumentation_policy :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-no-instrumentation", .Completeness}, {"/retained-no-instrumentation-wrapped", .Completeness},
+		{"/retained-instrumentation-enabled", .Bodies}, {"/retained-instrumentation-enabled-wrapped", .Bodies},
+		{"/retained-instrumentation-invalid", .Resolution}, {"/retained-instrumentation-invalid-wrapped", .Resolution},
+		{"/retained-instrumentation-required", .Completeness}, {"/retained-instrumentation-required-wrapped", .Completeness},
+		{"/retained-instrumentation-call", .Resolution}, {"/retained-instrumentation-call-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-instrumentation-call" || example.path == "/retained-instrumentation-call-wrapped" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)
+		}
 	}
 }
 

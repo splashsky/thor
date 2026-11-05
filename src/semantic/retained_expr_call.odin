@@ -344,6 +344,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_expr_uncovered(input, report)
 	}
 	if callee.symbol != 0 {
+		if retained_instrumentation_enabled(input.checker, callee.symbol) {return retained_expr_uncovered(input, report)}
 		for deferred in (^Retained_Checker_Data)(input.checker).deferred_procedures {
 			if deferred.owner == callee.symbol {return retained_expr_uncovered(input, report)}
 		}
