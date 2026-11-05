@@ -153,8 +153,14 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	if context_error != .None {return {}, context_error}
 	declaration, declaration_error := retained_check_node(declaration_input, report)
 	if declaration_error != .None {return {}, declaration_error}
-	if declaration.kind != .Value_Declaration || declaration.parent != 1 {
+	if declaration.kind != .Value_Declaration {
 		return {}, retained_uncovered_node(declaration_input, report)
+	}
+	if declaration.parent != 1 {
+		if !entry.conditional_selected {return {}, retained_uncovered_node(declaration_input, report)}
+		parent, parent_error := syntax.node(declaration_input.tree, declaration.parent)
+		if parent_error != .None {return {}, .Invalid_Value}
+		if parent.kind == .Attributed_Declaration {return {}, retained_uncovered_node(declaration_input, report)}
 	}
 	names := 0
 	part, part_error := syntax.first_child(declaration_input.tree, entry.collected.declaration)

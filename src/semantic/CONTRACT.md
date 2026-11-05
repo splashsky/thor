@@ -1462,7 +1462,8 @@ deterministic for identical supplied inputs; cancellation is between calls.
 returns the initialized intrinsic atomic-order type operand for that exact
 entity, dispatches registered constants and enums to `retained_resolve_declaration`,
 and resolves a registered package/file variable on demand. The supported
-variable is a direct, unattributed declaration. Without an initializer, each
+variable is an unattributed declaration either directly in a file or collected
+from a selected file-scope `when` by `retained_check_program`. Without an initializer, each
 name resolves to its explicitly declared, proven non-polymorphic type; a
 direct or named empty union remains uncovered. With an initializer, the
 declaration must have one name and one initializer. The initializer must check as a value of a typed basic scalar, or

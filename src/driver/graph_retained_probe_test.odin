@@ -1280,7 +1280,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
 	   path != "/retained-imaginary" && path != "/retained-replay" && path != "/retained-replay-wrapped" &&
 	   path != "/retained-uninitialized" && path != "/retained-uninitialized-wrapped" &&
-	   path != "/retained-empty-variable" && path != "/retained-empty-variable-wrapped" {
+	   path != "/retained-empty-variable" && path != "/retained-empty-variable-wrapped" &&
+	   path != "/retained-when-variable" && path != "/retained-when-variable-wrapped" &&
+	   path != "/retained-when-variable-attribute" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1323,6 +1325,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-empty-variable-wrapped/a.odin":
 		text = "package p\nEmpty :: union {}\nvalue: (Empty)\n"
 	case "/retained-empty-variable/b.odin", "/retained-empty-variable-wrapped/b.odin":
+		text = "package p\n"
+	case "/retained-when-variable/a.odin":
+		text = "package p\nwhen true { E :: enum {First, Second}; value: E; active := true; when true { nested: int } } else { value: Missing }\n"
+	case "/retained-when-variable-wrapped/a.odin":
+		text = "package p\nwhen (true) { E :: enum {First, Second}; value: (E); active := (true); when (true) { nested: (int) } } else { value: Missing }\n"
+	case "/retained-when-variable-attribute/a.odin":
+		text = "package p\nwhen true { @(unknown) value: int }\n"
+	case "/retained-when-variable/b.odin", "/retained-when-variable-wrapped/b.odin", "/retained-when-variable-attribute/b.odin":
 		text = "package p\n"
 	case "/retained-panic/a.odin":
 		text = "package p\n#panic(\"message\")\n"
@@ -1524,6 +1534,26 @@ graph_retained_program_does_not_accept_empty_union_variables :: proc(t: ^testing
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+	}
+}
+
+@(test)
+graph_retained_program_resolves_selected_when_variables :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-when-variable", "/retained-when-variable-wrapped", "/retained-when-variable-attribute"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness
+		if path == "/retained-when-variable-attribute" {expected = .Resolution}
+		testing.expect_value(t, result.stage, expected)
 	}
 }
 
