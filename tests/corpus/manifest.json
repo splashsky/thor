@@ -68829,6 +68829,40 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_optional_exit_panic",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_optional_exit_panic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors", "-internal-ignore-panic"]
+    },
+    {
+      "id": "m3expr_optional_exit_panic_wrapped",
+      "category": "expression_acceptance",
+      "path": "cases/m3expr_optional_exit_panic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors", "-internal-ignore-panic"]
+    },
+    {
+      "id": "m3expr_optional_exit_diverging",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_optional_exit_diverging",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "call does not return a value and cannot be used as a value"
+    },
+    {
+      "id": "m3expr_optional_exit_diverging_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_optional_exit_diverging_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "call does not return a value and cannot be used as a value"
+    },
+    {
       "id": "m3expr_optional_exit_nonvalue",
       "category": "expression_rejection",
       "path": "cases/m3expr_optional_exit_nonvalue",

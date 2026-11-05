@@ -5806,9 +5806,10 @@ same tree and checker. The caller must pass that checked operand unchanged and
 must preserve its diagnostics and contextual type hint; matching node provenance
 is validated, but the operation cannot authenticate the checking transaction.
 For an invalid child it preserves the child finding without checking the exit
-context. A nondiverging no-result call or a type used as an expression reports
-the reference finding at the child and likewise stops before exit-context
-checking; type expressions with a typeid hint remain uncovered. Otherwise it
+context. A no-result call or a type used as an expression reports the reference
+finding at the child and likewise stops before exit-context checking. A checked
+`#panic` or `#assert` call preserves its existing findings without a no-value
+finding. Type expressions with a typeid hint remain uncovered. Otherwise it
 splits the operand using `retained_optional_split` and checks the status,
 enclosing procedure results, lexical branch target, and defer restrictions
 described above. A boolean failure is also accepted when assignment to the final

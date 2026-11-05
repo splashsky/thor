@@ -1,29 +1,38 @@
 package semantic
 
 import "../diagnostic"
+import "../literal"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
 
+@(private="package")
+retained_optional_panic_test_text :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Text_Result, bool, Error) {
+	if token.kind != .String || len(output) < 1 {return {}, false, .Invalid_Value}
+	output[0] = 'x'
+	return {byte_count = 1}, true, .None
+}
+
 // Reference: m3expr_optional_exit_nonvalue and its wrapped form.
 @(test)
 retained_optional_exit_rejects_nonvalue_child :: proc(t: ^testing.T) {
-	for variant in 0..<4 {
-		call := variant == 0 || variant == 2
+	for variant in 0..<6 {
+		call := variant == 0 || variant == 2 || variant >= 4
+		branch := variant == 2 || variant == 3 || variant == 5
 		text := "f() or_return"
 		if variant == 1 {text = "int or_return"}
-		if variant == 2 {text = "f() or_break"}
+		if variant == 2 || variant == 5 {text = "f() or_break"}
 		if variant == 3 {text = "int or_continue"}
 		end := u64(len(text))
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 		defer source.destroy_snapshot(&snapshot)
 		operator := syntax.Token{kind = .Kw_Or_Return, span = {1, 4, end}}
-		if variant == 2 {operator.kind = .Kw_Or_Break}
+		if variant == 2 || variant == 5 {operator.kind = .Kw_Or_Break}
 		if variant == 3 {operator.kind = .Kw_Or_Continue}
 		kind := syntax.Kind.Or_Return_Expression
-		if variant >= 2 {kind = .Or_Branch_Expression}
+		if branch {kind = .Or_Branch_Expression}
 		tokens: [5]syntax.Token
 		nodes: [6]syntax.Node
 		token_count, node_count := 3, 4
@@ -33,6 +42,72 @@ retained_optional_exit_rejects_nonvalue_child :: proc(t: ^testing.T) {
 				{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
 				{kind = .Close_Paren, span = {1, 2, 3}, origin = 2},
 				operator, {kind = .EOF, span = {1, end, end}, origin = 4},
+			}
+
+			// Reference: m3expr_optional_exit_panic and its wrapped form.
+			@(test)
+			retained_optional_exit_preserves_ignored_panic :: proc(t: ^testing.T) {
+				for variant in 0..<3 {
+					text := "(#panic(\"x\")) or_return"
+					if variant == 1 {text = "(#panic(\"x\")) or_break"}
+					if variant == 2 {text = "(#panic(\"x\")) or_continue"}
+					end := u64(len(text))
+					snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+					if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+					defer source.destroy_snapshot(&snapshot)
+					tokens := [?]syntax.Token{
+						{kind = .Open_Paren, span = {1, 0, 1}},
+						{kind = .Hash, span = {1, 1, 2}, origin = 1},
+						{kind = .Identifier, span = {1, 2, 7}, origin = 2},
+						{kind = .Open_Paren, span = {1, 7, 8}, origin = 3},
+						{kind = .String, span = {1, 8, 11}, origin = 4},
+						{kind = .Close_Paren, span = {1, 11, 12}, origin = 5},
+						{kind = .Close_Paren, span = {1, 12, 13}, origin = 6},
+						{kind = .Kw_Or_Return, span = {1, 14, end}, origin = 7},
+						{kind = .EOF, span = {1, end, end}, origin = 8},
+					}
+					kind := syntax.Kind.Or_Return_Expression
+					if variant == 1 {tokens[7].kind, kind = .Kw_Or_Break, .Or_Branch_Expression}
+					if variant == 2 {tokens[7].kind, kind = .Kw_Or_Continue, .Or_Branch_Expression}
+					nodes := [?]syntax.Node{
+						{kind = .File, span = {1, 0, end}, tokens = {0, 9}},
+						{kind = kind, parent = 1, span = {1, 0, end}, tokens = {0, 8}},
+						{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 13}, tokens = {0, 7}},
+						{kind = .Call_Expression, parent = 3, span = {1, 1, 12}, tokens = {1, 6}},
+						{kind = .Basic_Directive, parent = 4, span = {1, 1, 7}, tokens = {1, 3}},
+						{kind = .Operator, parent = 5, span = {1, 1, 2}, tokens = {1, 2}},
+						{kind = .Name, parent = 5, span = {1, 2, 7}, tokens = {2, 3}},
+						{kind = .Argument_List, parent = 4, span = {1, 7, 12}, tokens = {3, 6}},
+						{kind = .Literal_Expression, parent = 8, span = {1, 8, 11}, tokens = {4, 5}},
+						{kind = .Operator, parent = 2, span = {1, 14, end}, tokens = {7, 8}},
+					}
+					tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+					if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+					defer syntax.destroy_tree(&tree)
+					artifact, artifact_error := create_artifact(context.allocator)
+					if !testing.expect_value(t, artifact_error, Error.None) {return}
+					defer destroy_artifact(&artifact)
+					checker, checker_error := create_retained_checker(artifact, context.allocator)
+					if !testing.expect_value(t, checker_error, Error.None) {return}
+					defer destroy_retained_checker(&checker)
+					universe, _ := artifact_scope(artifact, 0, .Universe)
+					scope, _ := artifact_scope(artifact, universe, .Procedure)
+					params, _ := artifact_scope(artifact, scope, .Block)
+					results, _ := artifact_scope(artifact, scope, .Block)
+					procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless")
+					if !testing.expect_value(t, procedure_error, Error.None) ||
+					   !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
+					input := Retained_Check_Input{
+						checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+						enclosing_procedure = procedure, panic_policy = .Ignore, scratch = context.allocator,
+						description = target.windows_amd64(), text_reader = {decode = retained_optional_panic_test_text},
+					}
+					report: Uncovered_Report
+					value, error := check_retained_expression(input, &report)
+					testing.expect_value(t, error, Error.None)
+					testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+					testing.expect_value(t, value.provenance, syntax.Node_Ref{2, nodes[1].span})
+				}
 			}
 			tokens[3].origin = 3
 			nodes = [6]syntax.Node{
@@ -68,7 +143,7 @@ retained_optional_exit_rejects_nonvalue_child :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None) {return}
 		params, _ := artifact_scope(artifact, scope, .Block)
 		results, _ := artifact_scope(artifact, scope, .Block)
-		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless")
+		procedure, procedure_error := retained_proc_type(artifact, params, results, "contextless", diverging = variant >= 4)
 		if !testing.expect_value(t, procedure_error, Error.None) {return}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "f", .Variable, {mode = .Value, type = procedure})
 		if !testing.expect_value(t, add_error, Error.None) {return}

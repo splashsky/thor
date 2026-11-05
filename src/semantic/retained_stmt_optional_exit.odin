@@ -3,6 +3,7 @@ package semantic
 import "core:mem"
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -72,11 +73,31 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			}
 		}
 		if value.mode == .No_Value {
-			_, unwrapped, unwrap_error := retained_builtin_unparen(input.tree, child)
+			call, unwrapped, unwrap_error := retained_builtin_unparen(input.tree, child)
 			if unwrap_error != .None {return {}, unwrap_error}
-			if !value.call_falls_through || unwrapped.kind != .Call_Expression {
+			if unwrapped.kind != .Call_Expression {
 				return retained_expr_uncovered(input, report)
 			}
+			callee, callee_error := syntax.first_child(input.tree, call)
+			if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
+			resolved_callee, callee_node, callee_node_error := retained_builtin_unparen(input.tree, callee)
+			if callee_node_error != .None {return {}, callee_node_error}
+			if callee_node.kind == .Basic_Directive {
+				hash, hash_error := syntax.first_child(input.tree, resolved_callee)
+				if hash_error != .None || hash == 0 {return {}, .Invalid_Value}
+				name, name_error := syntax.next_sibling(input.tree, hash)
+				if name_error != .None || name == 0 {return {}, .Invalid_Value}
+				name_node, name_node_error := syntax.node(input.tree, name)
+				view, view_error := source.view(input.snapshot)
+				if name_node_error != .None || view_error != .None || name_node.kind != .Name ||
+				   name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
+				   name_node.span.end > u64(len(view.text)) {return {}, .Invalid_Value}
+				directive := view.text[int(name_node.span.start):int(name_node.span.end)]
+				if directive == "panic" || directive == "assert" {
+					return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+				}
+			}
+			if !value.call_falls_through && !value.diverges {return retained_expr_uncovered(input, report)}
 		}
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		if child_node.span.end < child_node.span.start ||
