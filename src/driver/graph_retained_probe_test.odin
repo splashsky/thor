@@ -1330,6 +1330,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
 	   path != "/retained-generic-deferred-call" && path != "/retained-generic-deferred-bad-value" &&
+	   path != "/retained-generic-specialization-self" && path != "/retained-generic-specialization-self-wrapped" &&
+	   path != "/retained-generic-specialization-outer" && path != "/retained-generic-specialization-outer-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1499,6 +1501,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(x: $T) -> T {return x}\nuse :: proc() {x := work(3); _ = x}\n"
 	case "/retained-generic-deferred-bad-value/a.odin":
 		text = "package p\nwork :: proc($n: ^int, x: $T) {}\n"
+	case "/retained-generic-specialization-self/a.odin":
+		text = "package p\nwork :: proc(x: $T/T) {}\n"
+	case "/retained-generic-specialization-self-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: ($T/(T))) {})\n"
+	case "/retained-generic-specialization-outer/a.odin":
+		text = "package p\nT :: int\nwork :: proc(x: $T/T) {}\n"
+	case "/retained-generic-specialization-outer-wrapped/a.odin":
+		text = "package p\nT :: (int)\nwork :: (proc(x: ($T/(T))) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1565,6 +1575,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
 	     "/retained-generic-deferred-bad-value/b.odin", "/retained-thread-local/b.odin",
+	     "/retained-generic-specialization-self/b.odin", "/retained-generic-specialization-self-wrapped/b.odin",
+	     "/retained-generic-specialization-outer/b.odin", "/retained-generic-specialization-outer-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2301,6 +2313,8 @@ graph_retained_program_defers_generic_procedure_bodies :: proc(t: ^testing.T) {
 		{"/retained-generic-deferred-missing", .Resolution}, {"/retained-generic-deferred-duplicate", .Resolution},
 		{"/retained-generic-deferred-unknown", .Resolution}, {"/retained-generic-deferred-entry", .Resolution},
 		{"/retained-generic-deferred-call", .Bodies}, {"/retained-generic-deferred-bad-value", .Resolution},
+		{"/retained-generic-specialization-self", .Resolution}, {"/retained-generic-specialization-self-wrapped", .Resolution},
+		{"/retained-generic-specialization-outer", .Completeness}, {"/retained-generic-specialization-outer-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

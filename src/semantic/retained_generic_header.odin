@@ -167,19 +167,22 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		slash, slash_error := syntax.next_sibling(input.tree, name_node)
 		if marker_error != .None || name_node_error != .None || slash_error != .None {return false, .Invalid_Value}
 		if name == "" {return false, .None}
+		if slash != 0 {
+			operator, operator_error := syntax.node(input.tree, slash)
+			specialization, specialization_error := syntax.next_sibling(input.tree, slash)
+			if operator_error != .None || operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 ||
+			   specialization_error != .None || specialization == 0 {return false, .Invalid_Value}
+			token, token_error := syntax.token(input.tree, operator.tokens.start)
+			after, after_error := syntax.next_sibling(input.tree, specialization)
+			if token_error != .None || token.kind != .Divide || token.span != operator.span || after_error != .None || after != 0 {
+				return false, .Invalid_Value
+			}
+			known, known_error := retained_generic_declaration_type(input, specialization, header, depth + 1)
+			if known_error != .None || !known {return known, known_error}
+		}
 		header.polymorphic = true
 		if add_error := retained_generic_header_name(input, name_node, true, header); add_error != .None {return false, add_error}
-		if slash == 0 {return true, .None}
-		operator, operator_error := syntax.node(input.tree, slash)
-		specialization, specialization_error := syntax.next_sibling(input.tree, slash)
-		if operator_error != .None || operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 ||
-		   specialization_error != .None || specialization == 0 {return false, .Invalid_Value}
-		token, token_error := syntax.token(input.tree, operator.tokens.start)
-		after, after_error := syntax.next_sibling(input.tree, specialization)
-		if token_error != .None || token.kind != .Divide || token.span != operator.span || after_error != .None || after != 0 {
-			return false, .Invalid_Value
-		}
-		return retained_generic_declaration_type(input, specialization, header, depth + 1)
+		return true, .None
 	}
 	return retained_generic_header_type(input, id, header, depth)
 }

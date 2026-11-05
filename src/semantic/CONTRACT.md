@@ -5133,6 +5133,9 @@ instantiation instead of during declaration traversal. Unknown parameter
 forms, declaration attributes, result obligations, or entry-point signatures
 remain uncovered; deferral does not itself resolve a generic call or prove
 whole-program completeness.
+The specialization of a polymorphic type is checked before its own name is
+bound. It may resolve earlier parameter bindings or an enclosing-scope type;
+an unresolved self-reference does not authorize template deferral.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it

@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3runtime_specialization_scope",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: T"
+    },
+    {
+      "id": "m3runtime_specialization_scope_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_scope_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: T"
+    },
+    {
+      "id": "m3runtime_specialization_outer",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialization_outer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialization_outer_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialization_outer_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3stmt_when_after_using",
       "category": "checker_statements",
       "path": "cases/m3stmt_when_after_using",
