@@ -167,7 +167,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	nested := input
 	nested.expected_type = 0
 	destination := Type_ID(0)
-	composite_destination := false
+	nonbasic_destination := false
 	if type_node != 0 {
 		nested.node = type_node
 		type_error: Error
@@ -175,19 +175,11 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 		if type_error != .None {return type_error}
 		basic, basic_error := retained_underlying_basic(data.artifact, destination)
 		if basic_error == .Invalid_Kind {
-			composite, composite_error := syntax.node(input.tree, expression)
-			if composite_error != .None {return .Invalid_Value}
-			if composite.kind != .Composite_Expression {return retained_uncovered_node(nested, report)}
-			first, first_error := syntax.first_child(input.tree, expression)
-			if first_error != .None || first == 0 {return .Invalid_Value}
-			first_node, first_node_error := syntax.node(input.tree, first)
-			if first_node_error != .None {return .Invalid_Value}
 			path: [65]Type_ID
-			if first_node.kind != .Element_List || !retained_type_proven(artifact, destination, &path, 0) {
+			if !retained_type_proven(artifact, destination, &path, 0) {
 				return retained_uncovered_node(nested, report)
 			}
-			if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-			composite_destination = true
+			nonbasic_destination = true
 		} else {
 			if basic_error != .None {return basic_error}
 			if basic.typed == .Invalid || basic.untyped != .Invalid {
@@ -201,7 +193,8 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if input.diagnostics != nil {before_expression = input.diagnostics.message_count}
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
-	if composite_destination && (operand.diverges || input.diagnostics.message_count != before_expression) {
+	if nonbasic_destination && (operand.diverges ||
+	   input.diagnostics != nil && input.diagnostics.message_count != before_expression) {
 		return retained_uncovered_node(nested, report)
 	}
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
@@ -223,8 +216,9 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 		supported, support_error := retained_stmt_inferred_type_supported(data.artifact, type)
 		if support_error != .None {return support_error}
 		if !supported {return retained_uncovered_node(nested, report)}
-	} else if basic_error == .Invalid_Kind && composite_destination {
-		if assigned.mode != .Value || assigned.type != destination {
+	} else if basic_error == .Invalid_Kind && nonbasic_destination {
+		if assigned.mode != .Value && assigned.mode != .Variable &&
+		   assigned.mode != .Constant && assigned.mode != .Context {
 			return retained_uncovered_node(nested, report)
 		}
 	} else if basic_error == .Invalid_Kind {

@@ -6204,11 +6204,10 @@ An inferred local
 declaration accepts checked value, variable, context, or constant operands of proven
 non-basic types, except tuple and empty-union types. The expression checker
 still requires procedure literals to have a checked body association.
-Explicit non-basic declarations remain covered only as described below.
-An explicitly typed non-basic local additionally accepts a contextual compound
-literal when the resolved destination is complete, the expression checker
-returns a clean value of that exact type, and all ordinary declaration collision
-checks hold. Other non-basic initializers remain uncovered.
+An explicitly typed non-basic local accepts a proven destination and a clean,
+nondiverging value, variable, context, or constant initializer checked through
+the general assignment rules. Ordinary declaration collision checks still
+apply; unsupported conversions and error-recovery expressions remain uncovered.
 Checked literal signatures may have an explicit supported calling convention;
 calls still require that convention's independent call-context evidence.
 Literal arguments use the same checked owner/body association and the ordinary
