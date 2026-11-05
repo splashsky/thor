@@ -397,6 +397,12 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () {h()}; h :: proc \"contextless\" () {g()}; _, _ = g, h}\n", "", 0, .None},
 		{"package p\nmain :: proc() {@(static) x := 1; x += 2; _ = x}\n", "", 0, .None},
 		{"package p\nmain :: proc() {@(thread_local) x: int; x += 1; _ = x}\n", "", 0, .None},
+		{"package p\nmain :: proc() {a, b: int; a, b = 1, 2; _, _ = a, b}\n", "", 0, .None},
+		{"package p\nmain :: proc() {@(static) a, b := 1, 2; @(thread_local) c, d: int; a, c = b, d; _, _ = a, c}\n", "", 0, .None},
+		{"package p\nmain :: proc() {@(static) a, b: u8 = 1, 2; _, _ = a, b}\n", "", 0, .None},
+		{"package p\nmain :: proc() {@(static, rodata) a, b := 1, 2; a, b = 3, 4}\n", "Assignment to variable 'a' marked as @(rodata) is not allowed", 2, .None},
+		{"package p\nf :: proc(v: int) {@(static) a, b := 1, v; _, _ = a, b}\n", "A static variable declaration with a default value must be constant", 1, .None},
+		{"package p\nmain :: proc() {pair :: proc \"contextless\" () -> (int, int) {return 1, 2}; @(static) a, b := pair(); _, _ = a, b}\n", "A static variable declaration with a default value must be constant", 2, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; @(static) x := 1; _ = g()}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; @(thread_local = \"localexec\") x := 1; _ = g()}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; x := 1; _ = x; _ = g()}\n", "Undeclared name: x", 1, .None},
@@ -406,6 +412,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {@(rodata) x := 1; _ = x}\n", "Only global or @(static) variables can have @(rodata) applied", 1, .None},
 		{"package p\nmain :: proc() {@(static = true) x := 1; _ = x}\n", "'static' does not have any parameters", 1, .None},
 		{"package p\nmain :: proc() {@(thread_local = \"invalid\") x: int; _ = x}\n", "Invalid thread local model 'invalid'. Valid models:", 1, .None},
+		{"package p\nmain :: proc() {@(thread_local = \"bad\\x00tail\") x: int; _ = x}\n", "Invalid thread local model 'bad'. Valid models:", 1, .None},
 		{"package p\nmain :: proc() {@(static, thread_local) x: int; _ = x}\n", "The 'static' attribute is not needed if 'thread_local' is applied", 1, .None},
 		{"package p\nf :: proc(v: int) {@(static) x := v; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; x[0] = 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
@@ -603,6 +610,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; x = 2}\n" {
 				testing.expect_value(t, messages[0].primary, source.Span{1, 52, 53})
+			} else if example.text == "package p\nmain :: proc() {@(static, rodata) a, b := 1, 2; a, b = 3, 4}\n" {
+				testing.expect_value(t, messages[1].message, "Assignment to variable 'b' marked as @(rodata) is not allowed")
 			} else if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; (x) = 2}\n" {
 				testing.expect_value(t, messages[0].primary, source.Span{1, 52, 55})
 			} else if example.text == "package p\nmain :: proc() {@(rodata) x := 1; _ = x}\n" {

@@ -6206,7 +6206,13 @@ checked once before names are installed, including validation of blank elements.
 An equal-length list of two or more scalar initializers is checked in source
 order before assigning each value and installing any name, provided each value
 defaults to a proven admissible type and all the same collision exclusions hold.
-Other tuple declarations, multiple-value expansions and unproven collisions remain uncovered.
+Other tuple declarations, multiple-value expansions and unproven collisions
+remain uncovered except for the explicit-type cases below.
+An explicitly typed multi-name local also binds a proven declared type when
+uninitialized, and checks matching scalar lists or tuple elements against that
+type. Static and thread-local multi-name locals retain the same per-binding
+storage and constant-initializer rules; unproved arities, conversions and
+blank-name storage diagnostics remain uncovered.
 An inferred local
 declaration accepts checked value, variable, context, or constant operands of proven
 non-basic types, except tuple and empty-union types. The expression checker
@@ -6216,12 +6222,13 @@ nondiverging value, variable, context, or constant initializer checked through
 the general assignment rules. Ordinary declaration collision checks still
 apply; unsupported conversions and error-recovery expressions remain uncovered.
 Local variable attributes check `static`, `rodata`, `thread_local`, and `tag`
-with duplicate detection and checked constant thread-local models. A checked
+with duplicate detection and checked constant thread-local models. An invalid
+model's diagnostic displays its bytes only through the first NUL. A checked
 static or thread-local local has static storage; a valid `rodata` local is
 read-only and requires the explicit `static` attribute. The checker diagnoses
 proven nonconstant static initializers and invalid attribute uses while leaving
-unproved constantness, deferred declarations and unsupported multi-name storage
-forms uncovered. Static and read-only flags are established when the local is
+unproved constantness and deferred declarations uncovered. Static and
+read-only flags are established when the local is
 bound. Assignments to a read-only local or an index whose immediate base is its
 unparenthesized identifier report the reference diagnostic after checking the
 right operand. The reference does not apply that index check when the base

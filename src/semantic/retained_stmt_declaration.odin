@@ -36,6 +36,55 @@ retained_stmt_inferred_type_supported :: proc(artifact: Artifact, type: Type_ID)
 	return true, .None
 }
 
+@(private="package", require_results)
+retained_stmt_storage_name_check :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, name: string, storage: Retained_Local_Storage) -> Error {
+	if name == "_" && (storage.is_static || storage.readonly || storage.thread_local != .None) {
+		return retained_uncovered_node(input, report)
+	}
+	if storage.readonly && !storage.is_static {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM070", severity = .Error, primary = {span.file, span.start, span.start},
+			message = "Only global or @(static) variables can have @(rodata) applied",
+		}); error != .None {return error}
+	}
+	if storage.is_static && storage.thread_local != .None {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM070", severity = .Error, primary = {span.file, span.start, span.start},
+			message = "The 'static' attribute is not needed if 'thread_local' is applied",
+		}); error != .None {return error}
+	}
+	return .None
+}
+
+@(private="package", require_results)
+retained_stmt_storage_initializer_check :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, storage: Retained_Local_Storage, operand: Retained_Operand, arity_mismatch := false) -> Error {
+	if !storage.is_static && storage.thread_local == .None {return .None}
+	if !arity_mismatch && operand.mode == .Constant {return .None}
+	nonconstant := arity_mismatch || operand.mode == .Variable || operand.mode == .Context
+	data := (^Retained_Checker_Data)(input.checker)
+	if !nonconstant && operand.mode == .Value && operand.symbol != 0 {
+		kind, kind_error := symbol_kind(data.artifact, operand.symbol)
+		if kind_error != .None {return kind_error}
+		if kind == .Variable {
+			registered, registered_error := retained_lexical_operand(input.checker, input.scope, operand.symbol)
+			if registered_error != .None && registered_error != .Unresolved {return registered_error}
+			nonconstant = registered_error == .None && registered.mode == .Value && registered.type == operand.type
+		}
+	}
+	if !nonconstant && operand.type != 0 {
+		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
+		if basic_error == .None && basic.untyped == .Nil {nonconstant = true}
+	}
+	if !nonconstant || input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM070", severity = .Error, primary = {span.file, span.start, span.start},
+		message = "A static variable declaration with a default value must be constant",
+	})
+}
+
 @(private="package")
 retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	return retained_stmt_declaration_storage(input, report, {})
@@ -66,12 +115,7 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	if name_error != .None || name_node_id == 0 {return .Invalid_Value}
 	next, next_error := syntax.next_sibling(input.tree, name_node_id)
 	if next_error != .None {return .Invalid_Value}
-	if next != 0 {
-		if storage.is_static || storage.readonly || storage.thread_local != .None {
-			return retained_uncovered_node(input, report)
-		}
-		return retained_stmt_multi_declaration(input, report, names)
-	}
+	if next != 0 {return retained_stmt_multi_declaration(input, report, names, storage)}
 	name_node, node_error := syntax.node(input.tree, name_node_id)
 	if node_error != .None {return .Invalid_Value}
 	if name_node.kind != .Name {return retained_uncovered_node(input, report)}
@@ -80,22 +124,8 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	name := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if name == "" {return .Invalid_Value}
-	if name == "_" && (storage.is_static || storage.readonly || storage.thread_local != .None) {
-		return retained_uncovered_node(input, report)
-	}
-	if storage.readonly && !storage.is_static {
-		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM070", severity = .Error, primary = {name_node.span.file, name_node.span.start, name_node.span.start},
-			message = "Only global or @(static) variables can have @(rodata) applied",
-		}); record_error != .None {return record_error}
-	}
-	if storage.is_static && storage.thread_local != .None {
-		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM070", severity = .Error, primary = {name_node.span.file, name_node.span.start, name_node.span.start},
-			message = "The 'static' attribute is not needed if 'thread_local' is applied",
-		}); record_error != .None {return record_error}
+	if storage_error := retained_stmt_storage_name_check(input, report, name_node.span, name, storage); storage_error != .None {
+		return storage_error
 	}
 	result_shadow := false
 	if name != "_" {
@@ -233,25 +263,8 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
 	if assignment_error != .None {return assignment_error}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}
-	if (storage.is_static || storage.thread_local != .None) && operand.mode != .Constant {
-		nonconstant := operand.mode == .Variable || operand.mode == .Context
-		if operand.mode == .Value && operand.symbol != 0 {
-			kind, kind_error := symbol_kind(data.artifact, operand.symbol)
-			if kind_error != .None {return kind_error}
-			if kind == .Variable {
-				registered, registered_error := retained_lexical_operand(input.checker, input.scope, operand.symbol)
-				if registered_error != .None && registered_error != .Unresolved {return registered_error}
-				nonconstant = registered_error == .None && registered.mode == .Value && registered.type == operand.type
-			}
-		}
-		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
-		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
-		if basic_error == .None && basic.untyped == .Nil {nonconstant = true}
-		if !nonconstant || input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM070", severity = .Error, primary = {name_node.span.file, name_node.span.start, name_node.span.start},
-			message = "A static variable declaration with a default value must be constant",
-		}); record_error != .None {return record_error}
+	if storage_error := retained_stmt_storage_initializer_check(nested, report, name_node.span, storage, operand); storage_error != .None {
+		return storage_error
 	}
 	if name == "_" || result_shadow {return .None}
 	type := destination if destination != 0 else assigned.type
@@ -293,7 +306,7 @@ Retained_Multi_Declaration_Binding :: struct {
 }
 
 @(private="package", require_results)
-retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, names: syntax.Node_ID) -> Error {
+retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, names: syntax.Node_ID, storage: Retained_Local_Storage) -> Error {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
@@ -310,6 +323,9 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		   node.span.end > u64(len(view.text)) {return .Invalid_Value}
 		spelling := view.text[int(node.span.start):int(node.span.end)]
 		if spelling == "" {return .Invalid_Value}
+		if storage_error := retained_stmt_storage_name_check(input, report, node.span, spelling, storage); storage_error != .None {
+			return storage_error
+		}
 		if spelling != "_" {
 			nonblank = true
 			if scope_member(artifact, input.scope, spelling, false) != 0 {
@@ -350,6 +366,25 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 	if operator_error != .None || operator == 0 {return .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)
 	if operator_node_error != .None {return .Invalid_Value}
+	nested := input
+	nested.expected_type = 0
+	destination := Type_ID(0)
+	if operator_node.kind != .Operator {
+		nested.node = operator
+		type_error: Error
+		destination, type_error = retained_resolve_type(nested, report)
+		if type_error != .None {return type_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, destination, &path, 0) {return retained_uncovered_node(nested, report)}
+		operator, operator_error = syntax.next_sibling(input.tree, operator)
+		if operator_error != .None {return .Invalid_Value}
+		if operator == 0 {
+			for &binding in bindings {binding.type = destination}
+			return retained_stmt_bind_multi(input, bindings[:], storage)
+		}
+		operator_node, operator_node_error = syntax.node(input.tree, operator)
+		if operator_node_error != .None {return .Invalid_Value}
+	}
 	if operator_node.kind != .Operator || operator_node.tokens.end != operator_node.tokens.start + 1 {
 		return retained_uncovered_node(input, report)
 	}
@@ -367,7 +402,6 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 	after, after_error = syntax.next_sibling(input.tree, expression)
 	if after_error != .None {return .Invalid_Value}
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-	nested := input
 	nested.expected_type = 0
 	if after == 0 {
 		nested.node = expression
@@ -384,10 +418,25 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		for &binding, index in bindings {
 			element, element_error := tuple_element(data.artifact, operand.type, index)
 			if element_error != .None {return element_error}
-			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, element)
-			if support_error != .None {return support_error}
-			if !supported {return retained_uncovered_node(nested, report)}
-			binding.type = element
+			if destination == 0 {
+				supported, support_error := retained_stmt_inferred_type_supported(data.artifact, element)
+				if support_error != .None {return support_error}
+				if !supported {return retained_uncovered_node(nested, report)}
+				binding.type = element
+			} else {
+				value := operand
+				value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
+				before_assignment := input.diagnostics.message_count
+				assigned, assignment_error := retained_check_assignment(nested, value, destination, "variable declaration", false, report)
+				if assignment_error != .None {return assignment_error}
+				if assigned.mode == .Invalid || input.diagnostics.message_count != before_assignment {
+					return retained_uncovered_node(nested, report)
+				}
+				binding.type = destination
+			}
+			if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operand, true); storage_error != .None {
+				return storage_error
+			}
 		}
 	} else {
 		operands := make([dynamic]Retained_Operand, 0, 0, input.scratch)
@@ -396,7 +445,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		defer delete(nodes)
 		for expression != 0 {
 			if len(operands) >= len(bindings) {return retained_uncovered_node(input, report)}
-			nested.node = expression
+			nested.node, nested.expected_type = expression, destination
 			before := input.diagnostics.message_count
 			operand, check_error := check_retained_expression(nested, report)
 			if check_error != .None {return check_error}
@@ -411,7 +460,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		for &binding, index in bindings {
 			nested.node = nodes[index]
 			before := input.diagnostics.message_count
-			assigned, assignment_error := retained_check_assignment(nested, operands[index], 0, "variable declaration", false, report)
+			assigned, assignment_error := retained_check_assignment(nested, operands[index], destination, "variable declaration", false, report)
 			if assignment_error != .None {return assignment_error}
 			if assigned.mode == .Invalid || input.diagnostics.message_count != before {
 				return retained_uncovered_node(nested, report)
@@ -422,16 +471,27 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 			   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Context && assigned.mode != .Constant {
 				return retained_uncovered_node(nested, report)
 			}
-			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, assigned.type)
+			type := destination if destination != 0 else assigned.type
+			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, type)
 			if support_error != .None {return support_error}
 			if !supported {return retained_uncovered_node(nested, report)}
-			binding.type = assigned.type
+			binding.type = type
+			if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operands[index]); storage_error != .None {
+				return storage_error
+			}
 		}
 	}
+	return retained_stmt_bind_multi(input, bindings[:], storage)
+}
+
+@(private="package", require_results)
+retained_stmt_bind_multi :: proc(input: Retained_Check_Input, bindings: []Retained_Multi_Declaration_Binding, storage: Retained_Local_Storage) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
 	for binding in bindings {
 		if binding.name == "_" {continue}
 		symbol, symbol_error := artifact_symbol(data.artifact, binding.name, input.scope, .Variable, binding.type, false, binding.span)
 		if symbol_error != .None {return symbol_error}
+		if storage_error := retained_stmt_record_local_storage(input, symbol, storage); storage_error != .None {return storage_error}
 		if register_error := retained_register_lexical_operand(input.checker, symbol, .Variable); register_error != .None {
 			return register_error
 		}

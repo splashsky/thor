@@ -114,11 +114,15 @@ retained_stmt_storage_attributes :: proc(input: Retained_Check_Input, list: synt
 								storage.thread_local = .None
 								if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 								prefix, suffix := "Invalid thread local model '", "'. Valid models:"
-								if len(value.string_value) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
-								message := make([]u8, len(prefix) + len(value.string_value) + len(suffix), input.scratch)
+								shown := value.string_value
+								for byte, index in shown {
+									if byte == 0 {shown = shown[:index]; break}
+								}
+								if len(shown) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+								message := make([]u8, len(prefix) + len(shown) + len(suffix), input.scratch)
 								if message == nil {return {}, .Allocation_Failed}
 								at := copy(message, prefix)
-								at += copy(message[at:], value.string_value)
+								at += copy(message[at:], shown)
 								at += copy(message[at:], suffix)
 								notes := [?]string{"\tdefault", "\tglobaldynamic", "\tlocaldynamic", "\tinitialexec", "\tlocalexec"}
 								record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
