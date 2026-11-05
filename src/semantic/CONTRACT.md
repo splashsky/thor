@@ -3045,10 +3045,10 @@ The diagnostic spans the positional expression, excluding a
 spread marker. A missing sink fails closed and recording errors propagate.
 For an arrow call through a checked procedure-valued field, the receiver is
 checked once and reused as the first argument. This applies when the fixed,
-non-variadic signature has exactly the supplied arguments and the receiver
-already matches its first parameter. Positional and named explicit arguments
+non-variadic signature has supplied or proven defaulted arguments and the
+receiver already matches its first parameter. Positional and named explicit arguments
 receive their expected types; when all explicit arguments are named, the first
-parameter must have a non-blank name. Spread, omitted, invalid binding, and
+parameter must have a non-blank name. Spread, unproven defaults, invalid binding, and
 mismatched receiver arguments fail closed. The selector borrows the checked
 operand only for this call and does not retain it.
 For an integer `#any_int` parameter, a nonconstant checked integer or enum

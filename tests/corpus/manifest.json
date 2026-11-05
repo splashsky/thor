@@ -276,6 +276,22 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_arrow_default_argument",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_default_argument",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3expr_arrow_default_argument_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3expr_arrow_default_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3expr_arrow_named_blank_receiver",
       "category": "expression_rejection",
       "path": "cases/m3expr_arrow_named_blank_receiver",

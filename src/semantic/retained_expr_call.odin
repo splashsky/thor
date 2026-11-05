@@ -413,8 +413,8 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		current, argument_error = syntax.next_sibling(input.tree, current)
 		if argument_error != .None {return {}, .Invalid_Value}
 	}
-	if arrow && (info.retained_proc_variadic || seen_named || count != parameter_count) {
-		if info.retained_proc_variadic || count != parameter_count {return retained_expr_uncovered(input, report)}
+	if arrow {
+		if info.retained_proc_variadic || count > parameter_count {return retained_expr_uncovered(input, report)}
 		if seen_named && !seen_positional {
 			for parameter in artifact.symbols {
 				if parameter.scope != info.params {continue}
