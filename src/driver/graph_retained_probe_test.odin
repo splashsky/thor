@@ -1270,7 +1270,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
 	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" ||
-	   path == "/runtime-inline/base/runtime" || path == "/runtime-context-default/base/runtime" {
+	   path == "/runtime-inline/base/runtime" || path == "/runtime-context-default/base/runtime" ||
+	   path == "/runtime-disabled/base/runtime" {
 		name := "runtime.odin"
 		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
 		copy(pool, name)
@@ -1336,7 +1337,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-context-default" && path != "/retained-context-default-wrapped" &&
 	   path != "/retained-context-default-contextless" && path != "/retained-default-parameter" &&
 	   path != "/retained-default-expression" && path != "/retained-context-default-nested" &&
-	   path != "/retained-context-result-default" {
+	   path != "/retained-context-result-default" && path != "/retained-disabled-false" &&
+	   path != "/retained-disabled-wrapped" && path != "/retained-disabled-true" &&
+	   path != "/retained-disabled-result" && path != "/retained-disabled-runtime" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1366,6 +1369,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package runtime\n@(builtin, require_results) Builtin_Test :: #force_inline proc \"contextless\" () -> int {return 1}\n"
 	case "/runtime-context-default/base/runtime/runtime.odin":
 		text = "package runtime\nContext :: struct {allocator: int}\n"
+	case "/runtime-disabled/base/runtime/runtime.odin":
+		text = "package runtime\nFlag :: false\n@(builtin, disabled=Flag) Work :: proc() {}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1521,6 +1526,16 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(f: proc \"contextless\" (x := context.allocator)) {}\n"
 	case "/retained-context-result-default/a.odin":
 		text = "package p\nwork :: proc() -> (x := context) {return}\n"
+	case "/retained-disabled-false/a.odin":
+		text = "package p\n@(disabled=false) work :: proc() {}\n"
+	case "/retained-disabled-wrapped/a.odin":
+		text = "package p\nFlag :: false\n@(private, disabled=(Flag)) work :: (proc() {})\n"
+	case "/retained-disabled-true/a.odin":
+		text = "package p\n@(disabled=true) work :: proc() {}\n"
+	case "/retained-disabled-result/a.odin":
+		text = "package p\n@(disabled=false) work :: proc() -> int {return 1}\n"
+	case "/retained-disabled-runtime/a.odin":
+		text = "package p\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1553,7 +1568,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-when-type-missing/b.odin", "/retained-context-default/b.odin",
 	     "/retained-context-default-wrapped/b.odin", "/retained-context-default-contextless/b.odin",
 	     "/retained-default-parameter/b.odin", "/retained-default-expression/b.odin",
-	     "/retained-context-default-nested/b.odin", "/retained-context-result-default/b.odin":
+	     "/retained-context-default-nested/b.odin", "/retained-context-result-default/b.odin",
+	     "/retained-disabled-false/b.odin", "/retained-disabled-wrapped/b.odin", "/retained-disabled-true/b.odin",
+	     "/retained-disabled-result/b.odin", "/retained-disabled-runtime/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2313,6 +2330,28 @@ graph_retained_program_checks_context_defaults :: proc(t: ^testing.T) {
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-context-default", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_disabled_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {root, path: string, expected: semantic.Retained_Program_Stage}{
+		{"/libs", "/retained-disabled-false", .Completeness}, {"/libs", "/retained-disabled-wrapped", .Completeness},
+		{"/libs", "/retained-disabled-true", .Resolution}, {"/libs", "/retained-disabled-result", .Resolution},
+		{"/runtime-disabled", "/retained-disabled-runtime", .Completeness},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, example.root, example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)

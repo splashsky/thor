@@ -70995,6 +70995,40 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Default parameter must be a constant"
+    },
+    {
+      "id": "m3runtime_disabled_false",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_disabled_false",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_disabled_false_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_disabled_false_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_disabled_result",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_disabled_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
+    },
+    {
+      "id": "m3runtime_disabled_result_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_disabled_result_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     }
   ]
 }

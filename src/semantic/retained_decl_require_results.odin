@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -43,7 +43,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			return false, retained_uncovered_node(input, report)
 		}
 	}
-	found, found_private, found_builtin := false, false, false
+	found, found_private, found_builtin, found_disabled := false, false, false, false
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -102,6 +102,16 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			case "builtin":
 				if found_builtin || !builtin || value != 0 {return false, retained_uncovered_node(input, report)}
 				found_builtin = true
+			case "disabled":
+				if disabled_false == nil || found_disabled {return false, retained_uncovered_node(input, report)}
+				exact, present, value_error := retained_foreign_import_attribute_value(input, name, single, report)
+				if value_error != .None {return false, value_error}
+				if !present {return false, retained_uncovered_node(input, report)}
+				data := (^Retained_Checker_Data)(input.checker)
+				checked := data.values[int(exact) - 1].value
+				if checked.kind != .Bool || checked.boolean {return false, retained_uncovered_node(input, report)}
+				found_disabled = true
+				disabled_false^ = true
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -112,8 +122,17 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 		group, group_error = syntax.next_sibling(input.tree, group)
 		if group_error != .None {return false, .Invalid_Value}
 	}
-	if !found && !found_private && !found_builtin {return false, retained_uncovered_node(input, report)}
+	if !found && !found_private && !found_builtin && !found_disabled {return false, retained_uncovered_node(input, report)}
 	return found, .None
+}
+
+@(private="package", require_results)
+retained_false_disabled_signature :: proc(input: Retained_Check_Input, signature: Type_ID, present: bool, report: ^Uncovered_Report) -> Error {
+	if !present {return .None}
+	count, count_error := proc_result_count((^Retained_Checker_Data)(input.checker).artifact, signature)
+	if count_error != .None {return count_error}
+	if count != 0 {return retained_uncovered_node(input, report)}
+	return .None
 }
 
 @(private="package", require_results)

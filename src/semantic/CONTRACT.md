@@ -3473,7 +3473,10 @@ or cancellation occurs within the call.
 
 The package-private `retained_prepare_procedure_signature` prepares a signature
 for one direct collected package procedure, including represented `private`,
-unvalued `require_results`, and runtime `builtin` attributes. `input.node` is its
+unvalued `require_results`, runtime `builtin`, and proven-false `disabled`
+attributes. A `disabled` attribute requires a checked constant boolean and a
+zero-result signature; true, invalid and unproven forms remain uncovered.
+`input.node` is its
 real procedure-expression node, `retention_owner` is its registered procedure
 symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
