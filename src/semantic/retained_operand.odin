@@ -331,7 +331,16 @@ retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained
 		if operand.mode == .Context {return false, .Invalid_Kind}
 		return true, .None
 	}
-	if target_info.kind == .Array && allow_array_programming {
+	if (target_info.kind == .Array || target_info.kind == .SIMD) && allow_array_programming {
+		element, element_error := retained_underlying_type(artifact, target_info.elem_a)
+		if element_error != .None {return false, element_error}
+		element_info, element_info_error := type_info(artifact, element)
+		if element_info_error != .None {return false, element_info_error}
+		if element_info.kind == .Any || element_info.kind == .Basic && element_info.basic.typed == .Any {
+			equal, equal_error := types_equal(artifact, operand.type, target_info.elem_a)
+			if equal_error != .None || equal {return equal, equal_error}
+			return false, .Invalid_Kind
+		}
 		return retained_is_assignable_to(input, operand, target_info.elem_a, allow_array_programming)
 	}
 	if target_info.kind == .Matrix {
@@ -446,6 +455,19 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 			if base_error != .None {return {}, base_error}
 			info, info_error := type_info(data.artifact, base)
 			if info_error != .None {return {}, info_error}
+			if allow_array_programming && (info.kind == .Array || info.kind == .SIMD) {
+				artifact, artifact_error := artifact_data(data.artifact)
+				if artifact_error != .None {return {}, artifact_error}
+				path: [65]Type_ID
+				if !retained_type_proven(artifact, destination, &path, 0) {return retained_expr_uncovered(input, report)}
+			}
+			for allow_array_programming && (info.kind == .Array || info.kind == .SIMD) {
+				target_type = info.elem_a
+				base, base_error = retained_underlying_type(data.artifact, target_type)
+				if base_error != .None {return {}, base_error}
+				info, info_error = type_info(data.artifact, base)
+				if info_error != .None {return {}, info_error}
+			}
 			if info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any {target_type = 0}
 		}
 		if target_type == 0 {

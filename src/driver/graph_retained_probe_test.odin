@@ -1600,6 +1600,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-assertion-union" && path != "/retained-assertion-union-wrapped" &&
 	   path != "/retained-empty-slice" && path != "/retained-empty-slice-wrapped" &&
 	   path != "/retained-any-slice-constant" && path != "/retained-any-slice-constant-wrapped" &&
+	   path != "/retained-simd-broadcast" && path != "/retained-simd-broadcast-wrapped" &&
+	   path != "/retained-simd-broadcast-invalid" && path != "/retained-simd-broadcast-invalid-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2440,6 +2442,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {a :: []any{}; _ = a}\n"
 	case "/retained-any-slice-constant-wrapped/a.odin":
 		text = "package p\nf :: proc \"contextless\" () {a :: ([]any{}); _ = (a)}\n"
+	case "/retained-simd-broadcast/a.odin":
+		text = "package p\nf :: proc \"contextless\" (v: u8) {a: #simd[16]u8 = u8(255); b: #simd[16]u8 = v; c: #simd[16]u8 = 255; d: [4]u8 = v; _, _, _, _ = a, b, c, d}\n"
+	case "/retained-simd-broadcast-wrapped/a.odin":
+		text = "package p\nf :: proc \"contextless\" (v: (u8)) {a: (#simd[16]u8) = (u8((255))); b: (#simd[16]u8) = (v); c: (#simd[16]u8) = (255); d: ([4]u8) = (v); _, _, _, _ = (a), (b), (c), (d)}\n"
+	case "/retained-simd-broadcast-invalid/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {v: #simd[16]u8 = u16(1); _ = v}\n"
+	case "/retained-simd-broadcast-invalid-wrapped/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {v: (#simd[16]u8) = (u16((1))); _ = (v)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2955,7 +2965,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-assertion-multi-wrapped/b.odin", "/retained-assertion-union/b.odin",
 	     "/retained-assertion-union-wrapped/b.odin", "/retained-empty-slice/b.odin",
 	     "/retained-empty-slice-wrapped/b.odin", "/retained-any-slice-constant/b.odin",
-	     "/retained-any-slice-constant-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-any-slice-constant-wrapped/b.odin", "/retained-simd-broadcast/b.odin",
+	     "/retained-simd-broadcast-wrapped/b.odin", "/retained-simd-broadcast-invalid/b.odin",
+	     "/retained-simd-broadcast-invalid-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -4338,6 +4350,8 @@ graph_retained_program_checks_runtime_composites :: proc(t: ^testing.T) {
 		{"/retained-runtime-composite-invalid", .Bodies}, {"/retained-runtime-composite-invalid-wrapped", .Bodies},
 		{"/retained-empty-slice", .Completeness}, {"/retained-empty-slice-wrapped", .Completeness},
 		{"/retained-any-slice-constant", .Bodies}, {"/retained-any-slice-constant-wrapped", .Bodies},
+		{"/retained-simd-broadcast", .Completeness}, {"/retained-simd-broadcast-wrapped", .Completeness},
+		{"/retained-simd-broadcast-invalid", .Bodies}, {"/retained-simd-broadcast-invalid-wrapped", .Bodies},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

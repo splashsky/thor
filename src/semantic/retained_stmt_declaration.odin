@@ -302,7 +302,7 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 		assigned.type = destination
 	} else {
 		assignment_error: Error
-		assigned, assignment_error = retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
+		assigned, assignment_error = retained_check_assignment(nested, operand, destination, "variable declaration", true, report)
 		if assignment_error != .None {return assignment_error}
 	}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}

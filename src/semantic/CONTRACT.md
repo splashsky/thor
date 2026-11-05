@@ -6377,6 +6377,10 @@ With an initializer it resolves any explicit type, evaluates the initializer
 in the existing scope, and uses the assignment checker before adding the
 artifact-owned variable. A blank name records the no-new-declarations finding
 and its suggestion, still checks the type and any initializer, and adds no binding.
+Scalar initializers may broadcast into proven fixed-array or SIMD element types;
+untyped values first convert to the innermost element. Broadcasting that boxes
+a value in `any` remains uncovered. The source operand and its effects remain
+required, and this checking evidence does not authorize lowering.
 Redeclarations, using imports in the same scope, constants, multiple names or
 values and unsupported conversions report uncovered.
 A direct procedure-body declaration that shadows a named result reports the

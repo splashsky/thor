@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3calls_simd_broadcast", "category": "checker_statements", "path": "cases/m3calls_simd_broadcast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3calls_simd_broadcast_wrapped", "category": "checker_statements", "path": "cases/m3calls_simd_broadcast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3calls_simd_broadcast_invalid", "category": "expression_rejection", "path": "cases/m3calls_simd_broadcast_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
+    {"id": "m3calls_simd_broadcast_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3calls_simd_broadcast_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3calls_any_slice_constant", "category": "expression_rejection", "path": "cases/m3calls_any_slice_constant", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "not a compile-time known constant"},
     {"id": "m3calls_any_slice_constant_wrapped", "category": "expression_rejection", "path": "cases/m3calls_any_slice_constant_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "not a compile-time known constant"},
     {"id": "m3calls_empty_slice", "category": "checker_composites", "path": "cases/m3calls_empty_slice", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
