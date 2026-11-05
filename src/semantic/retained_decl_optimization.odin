@@ -15,6 +15,41 @@ Retained_Procedure_Optimization :: struct {
 	mode: Retained_Procedure_Optimization_Mode,
 }
 
+@(private="package")
+Retained_Cold_Policy :: enum {
+	Unknown,
+	Enabled,
+	Disabled,
+}
+
+@(private="package")
+Retained_Procedure_Cold :: struct {
+	symbol: Symbol_ID,
+	policy: Retained_Cold_Policy,
+}
+
+@(private="package", require_results)
+retained_record_cold :: proc(checker: Retained_Checker, symbol: Symbol_ID, policy: Retained_Cold_Policy) -> Error {
+	if checker == nil || symbol == 0 || policy == .Unknown {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	kind, kind_error := symbol_kind(data.artifact, symbol)
+	if kind_error != .None {return kind_error}
+	if kind != .Procedure && kind != .Constant {return .Invalid_Kind}
+	for previous in data.procedure_cold {
+		if previous.symbol != symbol {continue}
+		return .None if previous.policy == policy else .Invalid_Value
+	}
+	if data.procedure_cold == nil {
+		entries, allocation_error := make([dynamic]Retained_Procedure_Cold, 0, 4, data.allocator)
+		if allocation_error != nil {delete(entries); return .Allocation_Failed}
+		data.procedure_cold = entries
+	}
+	if len(data.procedure_cold) == max(int) {return .Too_Large}
+	if reserve(&data.procedure_cold, len(data.procedure_cold) + 1) != nil {return .Allocation_Failed}
+	append(&data.procedure_cold, {symbol, policy})
+	return .None
+}
+
 @(private="package", require_results)
 retained_optimization_attribute :: proc(input: Retained_Check_Input, name: syntax.Node_ID, single: bool, mode: ^Retained_Procedure_Optimization_Mode, report: ^Uncovered_Report) -> Error {
 	if mode == nil || mode^ != .Default {return retained_uncovered_node(input, report)}

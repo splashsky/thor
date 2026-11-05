@@ -19,12 +19,45 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		if !entry.checked {return retained_expr_uncovered(input, report)}
 		return {mode = .Value, type = entry.signature, provenance = {input.node, node.span}}, .None
 	}
+	data := (^Retained_Checker_Data)(input.checker)
+	cold := Retained_Cold_Policy.Unknown
+	require_results := false
+	entry, found, entry_error := retained_generic_declaration(data, input.retention_owner)
+	if entry_error != .None {return {}, entry_error}
+	if found && entry.declaring_scope == input.scope && entry.state == .Resolving {
+		declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
+		if declaration_error != .None || declaration.parent == 0 {return {}, .Invalid_Value}
+		outer, outer_error := syntax.node(input.tree, declaration.parent)
+		if outer_error != .None {return {}, .Invalid_Value}
+		if outer.kind == .Attributed_Declaration {
+			type_node := syntax.Node_ID(0)
+			value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
+			if value_error != .None {return {}, value_error}
+			procedure, _, procedure_error := retained_procedure_value(input, value, report)
+			if procedure_error != .None {return {}, procedure_error}
+			if type_node != 0 || procedure != input.node {return retained_expr_uncovered(input, report)}
+			attribute_error: Error
+			require_results, attribute_error = retained_procedure_attributes(
+				input, entry.collected.declaration, true, report, cold = &cold,
+			)
+			if attribute_error != .None {return {}, attribute_error}
+		}
+	}
 	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
 	if signature_error != .None {return {}, signature_error}
-	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+	if require_results {
+		if requirement_error := retained_apply_require_results(input, signature, report); requirement_error != .None {
+			return {}, requirement_error
+		}
+	}
+	if cold != .Unknown {
+		if cold_error := retained_record_cold(input.checker, input.retention_owner, cold); cold_error != .None {
+			return {}, cold_error
+		}
+	}
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Nested)
 	if scope_error != .None {return {}, scope_error}
 	if binding_error := retained_body_bind_signature(input, signature, scope); binding_error != .None {
@@ -112,6 +145,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	link: Retained_Procedure_Link
 	instrumentation := Retained_Instrumentation_Policy.Default
 	optimization := Retained_Procedure_Optimization_Mode.Default
+	cold := Retained_Cold_Policy.Unknown
 	features: Retained_Procedure_Features
 	no_sanitize := u8(0)
 	if declaration.parent != 1 {
@@ -122,7 +156,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization, &features, &no_sanitize)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization, &features, &no_sanitize, &cold)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -184,6 +218,11 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		if policy_error := retained_record_procedure_inline_policy(input.checker, input.retention_owner, inline_policy); policy_error != .None {
 			return 0, 0, policy_error
 		}
+		if cold != .Unknown {
+			if cold_error := retained_record_cold(input.checker, input.retention_owner, cold); cold_error != .None {
+				return 0, 0, cold_error
+			}
+		}
 		return signature, body, .None
 	}
 	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
@@ -208,6 +247,11 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if optimization != .Default {
 		if optimization_error := retained_record_optimization(input.checker, input.retention_owner, optimization); optimization_error != .None {
 			return 0, 0, optimization_error
+		}
+		if cold != .Unknown {
+			if cold_error := retained_record_cold(input.checker, input.retention_owner, cold); cold_error != .None {
+				return 0, 0, cold_error
+			}
 		}
 	}
 	if lifecycle != .Invalid {

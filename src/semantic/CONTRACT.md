@@ -5908,6 +5908,12 @@ constants. After their own bodies check, their registered symbols become
 procedure values; they are compile-time declarations, not executable
 statements. Recursive or mutually dependent bodies that cannot be checked
 through this evidence remain uncovered.
+Attributed local procedure declarations are collected through their wrapper
+and checked before use. `cold` accepts an omitted value or a proven constant
+boolean; its policy is owned by the checker, copied to trial checkers and
+rolled back with trial state. Unsupported or unproved attributes remain
+uncovered. Attribute expression checking accepts both retained file and local
+attribute value representations.
 
 Precollected local constants are checked even when not referenced. Once their
 constant values are proven they do not count as executable statements for

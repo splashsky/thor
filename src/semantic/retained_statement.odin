@@ -13,6 +13,7 @@ retained_statement_handler :: proc "contextless" (kind: syntax.Kind) -> Retained
 	case .Expression_Statement: return retained_stmt_expression
 	case .Assignment_Statement: return retained_stmt_assignment
 	case .Local_Declaration: return retained_stmt_declaration
+	case .Attributed_Declaration: return retained_stmt_attributed
 	case .Return_Statement: return retained_stmt_return
 	case .Branch_Statement: return retained_stmt_branch
 	case .Defer_Statement: return retained_stmt_defer

@@ -26,11 +26,16 @@ retained_foreign_import_attribute_value :: proc(input: Retained_Check_Input, nam
 	if token_error != .None || token.kind != .Assign || token.span != operator_node.span {return 0, false, .Invalid_Value}
 	next, next_error := syntax.next_sibling(input.tree, region)
 	region_node, region_node_error := syntax.node(input.tree, region)
-	expression, expression_error := syntax.first_child(input.tree, region)
-	if next_error != .None || next != 0 || region_node_error != .None || region_node.kind != .Value_Region ||
-	   expression_error != .None || expression == 0 {return 0, false, .Invalid_Value}
-	next, next_error = syntax.next_sibling(input.tree, expression)
-	if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
+	if next_error != .None || next != 0 || region_node_error != .None {return 0, false, .Invalid_Value}
+	expression := region
+	if region_node.kind == .Value_Region {
+		expression, next_error = syntax.first_child(input.tree, region)
+		if next_error != .None || expression == 0 {return 0, false, .Invalid_Value}
+		next, next_error = syntax.next_sibling(input.tree, expression)
+		if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
+	} else if !retained_is_expression(region_node.kind) {
+		return 0, false, .Invalid_Value
+	}
 	nested := input
 	nested.node, nested.expected_type = expression, 0
 	before := 0

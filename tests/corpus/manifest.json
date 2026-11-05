@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_cold", "category": "checker_expressions", "path": "cases/m3runtime_cold", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_cold_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_cold_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_cold_invalid", "category": "expression_rejection", "path": "cases/m3runtime_cold_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Expected a boolean value for 'cold' or no value whatsoever"},
+    {"id": "m3runtime_cold_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3runtime_cold_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Expected a boolean value for 'cold' or no value whatsoever"},
     {"id": "m3runtime_multipointer_index", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_multipointer_index_wrapped", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_multipointer_index_negative", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index_negative", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

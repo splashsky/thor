@@ -4,6 +4,22 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
+retained_body_attributed_declaration :: proc(tree: syntax.Tree, statement: syntax.Node_ID) -> (syntax.Node_ID, Error) {
+	node, node_error := syntax.node(tree, statement)
+	if node_error != .None {return 0, .Invalid_Value}
+	if node.kind != .Attributed_Declaration {return statement, .None}
+	list, list_error := syntax.first_child(tree, statement)
+	if list_error != .None || list == 0 {return 0, .Invalid_Value}
+	list_node, list_node_error := syntax.node(tree, list)
+	declaration, declaration_error := syntax.next_sibling(tree, list)
+	if list_node_error != .None || list_node.kind != .Attribute_List ||
+	   declaration_error != .None || declaration == 0 {return 0, .Invalid_Value}
+	after, after_error := syntax.next_sibling(tree, declaration)
+	if after_error != .None || after != 0 {return 0, .Invalid_Value}
+	return declaration, .None
+}
+
+@(private="package", require_results)
 retained_body_local_binding :: proc(tree: syntax.Tree, declaration: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node_ID, bool, bool, Error) {
 	names, names_error := syntax.first_child(tree, declaration)
 	if names_error != .None || names == 0 {return 0, 0, false, false, .Invalid_Value}
@@ -121,8 +137,14 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 	for child != 0 {
 		node, node_error := syntax.node(input.tree, child)
 		if node_error != .None {return .Invalid_Value}
+		declaration, declaration_error := retained_body_attributed_declaration(input.tree, child)
+		if declaration_error != .None {return declaration_error}
+		if declaration != child {
+			node, node_error = syntax.node(input.tree, declaration)
+			if node_error != .None {return .Invalid_Value}
+		}
 		if node.kind == .Local_Declaration {
-			names, values, constant, known, local_error := retained_body_local_binding(input.tree, child)
+			names, values, constant, known, local_error := retained_body_local_binding(input.tree, declaration)
 			if local_error != .None {return local_error}
 			if known && constant {
 				name, name_error := syntax.first_child(input.tree, names)
@@ -144,7 +166,7 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 					symbol, symbol_error := artifact_symbol(data.artifact, text, scope, .Constant, 0, false, name_node.span)
 					if symbol_error != .None {return symbol_error}
 					if register_error := retained_register_lexical_declaration(
-						input.checker, file_scope, {symbol, view.file, child, index}, body.signature,
+						input.checker, file_scope, {symbol, view.file, declaration, index}, body.signature,
 					); register_error != .None {return register_error}
 					index += 1
 					name, name_error = syntax.next_sibling(input.tree, name)
@@ -217,10 +239,12 @@ retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: 
 @(private="package", require_results)
 retained_body_constant_statement :: proc(input: Retained_Check_Input, statement: syntax.Node_ID) -> (bool, Error) {
 	if input.lexical_body == nil {return false, .None}
-	node, node_error := syntax.node(input.tree, statement)
+	declaration, declaration_error := retained_body_attributed_declaration(input.tree, statement)
+	if declaration_error != .None {return false, declaration_error}
+	node, node_error := syntax.node(input.tree, declaration)
 	if node_error != .None {return false, .Invalid_Value}
 	if node.kind != .Local_Declaration {return false, .None}
-	names, _, constant, known, binding_error := retained_body_local_binding(input.tree, statement)
+	names, _, constant, known, binding_error := retained_body_local_binding(input.tree, declaration)
 	if binding_error != .None {return false, binding_error}
 	if !known || !constant {return false, .None}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
@@ -232,15 +256,23 @@ retained_body_constant_statement :: proc(input: Retained_Check_Input, statement:
 		}
 	}
 	if scope == 0 {return false, .None}
-	matched, match_error := retained_body_constants_registered(input, scope, statement, names)
+	matched, match_error := retained_body_constants_registered(input, scope, declaration, names)
 	if match_error != .None || !matched {return false, match_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	for entry in data.declarations {
-		if entry.declaring_scope != scope || entry.collected.declaration != statement {continue}
+		if entry.declaring_scope != scope || entry.collected.declaration != declaration {continue}
 		if entry.state != .Resolved {return false, .None}
 		if entry.operand.mode == .Constant {continue}
 		proven, proof_error := retained_body_procedure_proven(input, entry, entry.operand)
 		if proof_error != .None || !proven {return false, proof_error}
 	}
 	return true, .None
+}
+
+@(private="package")
+retained_stmt_attributed :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	constant, error := retained_body_constant_statement(input, input.node)
+	if error != .None {return error}
+	if !constant {return retained_uncovered_node(input, report)}
+	return .None
 }
