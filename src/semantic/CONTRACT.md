@@ -3306,7 +3306,10 @@ contextual type hints and is responsible for dependencies from their written
 declaration or type expression.
 Positional slice composites with the same supported element types use the same element
 checks and produce a runtime slice operand when any element is nonconstant;
-empty and wholly constant slices remain uncovered.
+empty and wholly constant slices whose element type can be constant retain
+ordered exact element handles. A slice of `any` is runtime-valued even when
+empty. Union and raw-union element constantness remains uncovered; this
+classification does not establish lowering or slice storage lifetime.
 Proven enum- or range-based bit-set composites similarly check positional values
 against their element type, including implicit enum selectors. Constant elements
 must be in range: enum sets use the enum minimum, or zero with an explicit

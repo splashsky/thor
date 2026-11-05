@@ -197,7 +197,13 @@ retained_runtime_slice_composite_from_parsed_source :: proc(t: ^testing.T) {
 			testing.expect_value(t, equal_error, semantic.Error.None)
 			testing.expect(t, equal)
 			testing.expect_value(t, result.provenance, syntax.Node_Ref{input.node, node.span})
-		case "[]int{1,2}", "[]int{}", "[]int{x,true}":
+		case "[]int{1,2}", "[]int{}":
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Constant)
+			equal, equal_error := semantic.types_equal(artifact, result.type, slice)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+		case "[]int{x,true}":
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		case "[2][2]int{{x,1},{2,(x)}}", "{{(x),1},{2,x}}", "[2][2]int{{x,1},{2,3}}":
 			if !testing.expect_value(t, error, semantic.Error.None) {return}

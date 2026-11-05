@@ -1598,6 +1598,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-inline-call-conflict" && path != "/retained-inline-call-conflict-wrapped" &&
 	   path != "/retained-assertion-multi" && path != "/retained-assertion-multi-wrapped" &&
 	   path != "/retained-assertion-union" && path != "/retained-assertion-union-wrapped" &&
+	   path != "/retained-empty-slice" && path != "/retained-empty-slice-wrapped" &&
+	   path != "/retained-any-slice-constant" && path != "/retained-any-slice-constant-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2430,6 +2432,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nU :: union {int, string}\nf :: proc \"contextless\" (v: U) #no_type_assert {x := v.(int); y, ok := v.(int); if ok {_ = x + y}}\nh :: proc \"contextless\" (v: ^U) #no_type_assert {x := v.(int); _ = x}\n"
 	case "/retained-assertion-union-wrapped/a.odin":
 		text = "package p\nU :: (union {(int), (string)})\nf :: proc \"contextless\" (v: (U)) #no_type_assert {x := ((v).((int))); y, ok := ((v).((int))); if (ok) {_ = (x) + (y)}}\nh :: proc \"contextless\" (v: ^(U)) #no_type_assert {x := ((v).((int))); _ = (x)}\n"
+	case "/retained-empty-slice/a.odin":
+		text = "package p\nS :: struct {name: string, data: []byte}\nf :: proc \"contextless\" () -> ([]rawptr, int) {return {}, 0}\ng :: proc \"contextless\" () -> S {return {\"\", {}}}\nh :: proc \"contextless\" () {a := []int{1, 2}; b := []any{}; _, _ = a, b}\n"
+	case "/retained-empty-slice-wrapped/a.odin":
+		text = "package p\nS :: (struct {name: (string), data: ([]byte)})\nf :: proc \"contextless\" () -> (([]rawptr), (int)) {return ({}), (0)}\ng :: proc \"contextless\" () -> (S) {return ({(\"\"), ({})})}\nh :: proc \"contextless\" () {a := ([]int{(1), (2)}); b := ([]any{}); _, _ = (a), (b)}\n"
+	case "/retained-any-slice-constant/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {a :: []any{}; _ = a}\n"
+	case "/retained-any-slice-constant-wrapped/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {a :: ([]any{}); _ = (a)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2943,7 +2953,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-inline-call/b.odin", "/retained-inline-call-wrapped/b.odin", "/retained-inline-call-conflict/b.odin",
 	     "/retained-inline-call-conflict-wrapped/b.odin", "/retained-assertion-multi/b.odin",
 	     "/retained-assertion-multi-wrapped/b.odin", "/retained-assertion-union/b.odin",
-	     "/retained-assertion-union-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-assertion-union-wrapped/b.odin", "/retained-empty-slice/b.odin",
+	     "/retained-empty-slice-wrapped/b.odin", "/retained-any-slice-constant/b.odin",
+	     "/retained-any-slice-constant-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -3229,7 +3241,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-bodies/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
-		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x := []int{}; _ = x }\n"
+		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x :: []any{}; _ = x }\n"
 	case "/retained-body-census/b.odin":
 		text = "package p\n"
 	case "/retained-body-file-policy/a.odin":
@@ -4324,6 +4336,8 @@ graph_retained_program_checks_runtime_composites :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-runtime-composite", .Completeness}, {"/retained-runtime-composite-wrapped", .Completeness},
 		{"/retained-runtime-composite-invalid", .Bodies}, {"/retained-runtime-composite-invalid-wrapped", .Bodies},
+		{"/retained-empty-slice", .Completeness}, {"/retained-empty-slice-wrapped", .Completeness},
+		{"/retained-any-slice-constant", .Bodies}, {"/retained-any-slice-constant-wrapped", .Bodies},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

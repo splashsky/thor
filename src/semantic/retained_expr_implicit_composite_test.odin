@@ -302,7 +302,7 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
-		if !example.complete || example.constant && example.kind == 3 {
+		if !example.complete {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 		} else {
 			testing.expect_value(t, error, Error.None)
@@ -313,7 +313,7 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 				exact := (^Retained_Checker_Data)(checker).values[int(result.exact) - 1].value
 				testing.expect_value(t, exact.components[0].text, "1")
 			}
-			if example.constant && result.exact != 0 && example.kind == 2 {
+			if example.constant && result.exact != 0 && (example.kind == 2 || example.kind == 3) {
 				exact := (^Retained_Checker_Data)(checker).values[int(result.exact) - 1]
 				testing.expect_value(t, exact.value.kind, Exact_Kind.Compound)
 				testing.expect_value(t, len(exact.compound_elements), 2)

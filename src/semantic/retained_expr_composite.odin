@@ -265,7 +265,7 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			}
 		}
 		if value.mode != .Constant {has_runtime = true}
-		if (is_array || is_vector) && value.mode == .Constant {
+		if (is_array || is_vector || info.kind == .Slice) && value.mode == .Constant {
 			if value.exact == 0 || u64(value.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 			if reserve(&elements, len(elements) + 1) != nil {return {}, .Allocation_Failed}
 			append(&elements, value.exact)
@@ -286,7 +286,19 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	if !has_runtime {
-		if is_array || is_vector {
+		if is_array || is_vector || info.kind == .Slice {
+			if info.kind == .Slice {
+				element_type, element_type_error := retained_underlying_type(data.artifact, info.elem_a)
+				if element_type_error != .None {return {}, element_type_error}
+				element_info, element_info_error := type_info(data.artifact, element_type)
+				if element_info_error != .None {return {}, element_info_error}
+				if element_info.kind == .Union || element_info.kind == .Struct && element_info.retained_struct_raw_union {
+					return retained_expr_uncovered(input, report)
+				}
+				if retained_legacy_basic(element_info) == .Any {
+					return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+				}
+			}
 			exact, exact_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound}, elements[:])
 			if exact_error != .None {return {}, exact_error}
 			return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
