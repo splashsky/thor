@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../syntax"
+import "../target"
 import "core:mem"
 
 @(private="package")
@@ -118,6 +119,58 @@ retained_cstring_pointer_castable :: proc(artifact: Artifact, string_info, point
 	if info_error != .None {return false, info_error}
 	kind := retained_legacy_basic(info)
 	return kind == .U8 if string_kind == .CString else kind == .U16, .None
+}
+
+@(private="package")
+retained_float_cast_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, from, to: target.Basic_Kind) -> Error {
+	identities: [3]Retained_Runtime_Entity
+	count := 0
+	if from != to && from == .F16 {
+		identities[0], identities[1], count = .Gnu_H2f_Ieee, .Extendhfsf2, 2
+	} else if from != to && to == .F16 {
+		identities[0], identities[1], identities[2], count = .Truncsfhf2, .Truncdfhf2, .Gnu_F2h_Ieee, 3
+	}
+	if count == 0 {return .None}
+	node, error := retained_check_node(input, report)
+	if error != .None {return error}
+	data := (^Retained_Checker_Data)(input.checker)
+	helpers: [3]Symbol_ID
+	for identity, index in identities[:count] {
+		helper, helper_error := retained_runtime_entity(input, identity)
+		if helper_error == .Unresolved || helper_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+		if helper_error != .None {return helper_error}
+		info, info_error := symbol_info(data.artifact, helper)
+		if info_error != .None {return info_error}
+		if info.kind == .Constant || info.kind == .Procedure && info.type == 0 {
+			runtime := input
+			runtime.scope, runtime.lexical_body = input.runtime_scope, nil
+			names := RETAINED_RUNTIME_NAMES
+			selected, lookup_error := retained_lookup_checked(runtime, names[identity], report)
+			if lookup_error != .None {return lookup_error}
+			if selected != helper {return retained_uncovered_node(input, report)}
+			_, resolve_error := retained_resolve_entity(runtime, helper, report)
+			if resolve_error == .Unresolved {return retained_uncovered_node(input, report)}
+			if resolve_error != .None {return resolve_error}
+			info, info_error = symbol_info(data.artifact, helper)
+			if info_error != .None {return info_error}
+		}
+		if info.kind != .Procedure || info.type == 0 {return retained_uncovered_node(input, report)}
+		helper_type, type_error := type_info(data.artifact, info.type)
+		if type_error != .None {return type_error}
+		if helper_type.kind != .Proc {return retained_uncovered_node(input, report)}
+		helpers[index] = helper
+	}
+	for helper in helpers[:count] {
+		if root_error := artifact_record_retention_root(data.artifact, {symbol = helper, reason = .Required, span = node.span}); root_error != .None {
+			return root_error
+		}
+		if input.retention_owner != 0 {
+			if dependency_error := artifact_record_retention_dependency(data.artifact, {
+				owner = input.retention_owner, symbol = helper, reason = .Runtime_Support, span = node.span,
+			}); dependency_error != .None {return dependency_error}
+		}
+	}
+	return .None
 }
 
 @(private="package")
@@ -283,6 +336,24 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		   ((from_class == .String && to_class != .String && to_class != .Pointer) ||
 		    (to_class == .String && from_class != .String && from_class != .Pointer)) {
 			return retained_cast_scalar_mismatch(input, report, operand, destination)
+		}
+		if from_error == .None && to_error == .None && from_class == .Float && to_class == .Float {
+			from, from_basic_error := retained_underlying_basic(data.artifact, operand.type)
+			to, to_basic_error := retained_underlying_basic(data.artifact, destination)
+			if from_basic_error != .None {return {}, from_basic_error}
+			if to_basic_error != .None {return {}, to_basic_error}
+			supported_from := from.typed == .F16 || from.typed == .F32 || from.typed == .F64
+			supported_to := to.typed == .F16 || to.typed == .F32 || to.typed == .F64
+			equal, equal_error := types_equal(data.artifact, operand.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if supported_from && supported_to && !equal {
+				helper_error := retained_float_cast_helpers(input, report, from.typed, to.typed)
+				if helper_error != .None {return {}, helper_error}
+				result := operand
+				result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+				result.writable_indirect = false
+				return result, .None
+			}
 		}
 		if from_error == .None && to_error == .None &&
 		   (from_class == .Integer || from_class == .Bool) &&

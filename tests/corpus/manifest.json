@@ -23926,6 +23926,22 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3numeric_float_cast",
+      "category": "expressions",
+      "path": "cases/m3numeric_float_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_float_cast_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_float_cast_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",

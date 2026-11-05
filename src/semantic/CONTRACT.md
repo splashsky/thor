@@ -3673,6 +3673,13 @@ values. Nonconstant typed boolean and integer operands, including distinct
 wrappers, can be cast to another such type and produce a non-addressable value.
 An untyped nonconstant boolean, such as a runtime comparison, can likewise be
 cast to a typed boolean or integer.
+Nonconstant native `f16`, `f32`, and `f64` values, including distinct wrappers,
+cast among these float types as non-addressable values. Conversions from `f16`
+retain the `gnu_h2f_ieee` and `extendhfsf2` runtime procedures; conversions to
+`f16` retain `truncsfhf2`, `truncdfhf2`, and `gnu_f2h_ieee`. These helpers are
+required roots and, when an owner is supplied, runtime-support dependencies,
+in reference order. Missing or unproved helpers leave the conversion uncovered.
+Other floating formats and constant nonidentity conversions remain uncovered.
 Proven nonconstant single-, multi-, and raw-pointer values can also be cast
 among those pointer types or to and from `uintptr`, including distinct
 wrappers. Proven integer-backed pointer constants can be cast among those
