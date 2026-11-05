@@ -7,6 +7,28 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_generic_simd_signature and its wrapped form.
+@(test)
+retained_generic_simd_obligations_require_valid_lanes :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	element, _ := retained_typed_basic(artifact, .U32)
+	vector, vector_error := retained_simd_type(artifact, element, 4)
+	if !testing.expect_value(t, vector_error, Error.None) {return}
+	data := (^Artifact_Data)(artifact)
+	input := Retained_Check_Input{checker = checker, description = target.windows_amd64()}
+	path: [65]Type_ID
+	cycle, known := retained_generic_self_cycle(input, data, vector, 0, &path, 0)
+	testing.expect(t, !cycle && known)
+	data.types[int(vector) - 1].count = 3
+	cycle, known = retained_generic_self_cycle(input, data, vector, 0, &path, 0)
+	testing.expect(t, !cycle && !known)
+}
+
 @(private="package")
 retained_simd_test_number :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Number, bool, Error) {
 	if token.kind != .Integer || len(output) == 0 {return {}, false, .Invalid_Value}

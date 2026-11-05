@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_generic_simd_signature", "category": "checker_polymorphism", "path": "cases/m3runtime_generic_simd_signature", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_generic_simd_signature_wrapped", "category": "checker_polymorphism", "path": "cases/m3runtime_generic_simd_signature_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_target_feature_generic", "category": "checker_attributes", "path": "cases/m3runtime_target_feature_generic", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_target_feature_generic_wrapped", "category": "checker_attributes", "path": "cases/m3runtime_target_feature_generic_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_target_feature_generic_call", "category": "checker_attributes", "path": "cases/m3runtime_target_feature_generic_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

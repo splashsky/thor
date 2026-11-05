@@ -18,9 +18,14 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
 		if found && is_reserved_named(data, current) {return false, false}
 		return found, known
-	case .Alias, .Array, .Enumerated_Array:
+	case .Alias, .Array, .Enumerated_Array, .SIMD:
 		// The reference accepts an array count only when it fits one 28-bit exact-integer limb.
 		if info.kind != .Alias && info.count >= 1 << 28 {return false, false}
+		if info.kind == .SIMD {
+			if info.count == 0 || info.count > 64 || info.count & (info.count - 1) != 0 {return false, false}
+			valid, valid_error := retained_simd_element_valid((^Retained_Checker_Data)(input.checker).artifact, info.elem_a)
+			if valid_error != .None || !valid {return false, false}
+		}
 		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
 		if !known {return false, false}
 		if !found {

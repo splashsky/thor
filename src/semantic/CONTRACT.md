@@ -6541,7 +6541,8 @@ file and scope supply its header and fields; the call's scope supplies the
 positional type arguments. A type argument is covered only when its retained
 type and all referenced types are proven complete and its represented type
 obligations can be validated, including bounds of nested arrays. This includes
-represented slices and procedure types. Integer parameters require typed,
+represented slices, SIMD vectors with valid element types and lane counts,
+and procedure types. Integer parameters require typed,
 converted constants. Unproven type arguments and argument mismatches remain uncovered. The operation
 checks and constructs the fields for each new
 instance, returns the artifact-owned nominal type on success, and reuses an
