@@ -36,6 +36,13 @@ retained_body_using_policy :: proc(input: Retained_Check_Input, no_instrumentati
 				if child_error != .None {return false, false, .Invalid_Value}
 				continue
 			}
+			if tag == "private" || tag == "private package" || tag == "private file" ||
+			   len(tag) > len("build") && tag[:len("build")] == "build" &&
+			   tag[len("build")] == ' ' {
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return false, false, .Invalid_Value}
+				continue
+			}
 			if len(tag) <= len("feature") || tag[:len("feature")] != "feature" ||
 			   (tag[len("feature")] != ' ' && tag[len("feature")] != '\t') {
 				return false, false, .None

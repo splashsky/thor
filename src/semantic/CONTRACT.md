@@ -5826,9 +5826,12 @@ parameters as values and named results as variables, and dispatches the body
 block through `check_retained_statement`. Callers supply the complete
 package/file declarations and imports for the selected build before checking a
 body; an unresolved name in the resulting lexical chain is diagnosed.
-Vet/style options and file tags are not assumed absent. Context availability is
-not inferred. Diverging bodies must terminate; a return reports at the return
-keyword and fallthrough reports the reference missing-diverging-call finding at
+Vet/style options and file tags are not assumed absent. Selected files with
+`#+build` or the supported `#+private`, `#+private package` and `#+private file`
+tags do not alter body checking; file selection and collection must already
+have established their effects. Other unrepresented file policies remain
+uncovered. Context availability is not inferred. Diverging bodies must
+terminate; a return reports at the return keyword and fallthrough reports the reference missing-diverging-call finding at
 the closing brace, including the procedure name when known.
 
 The statement termination analysis recognizes final returns, nested blocks,
@@ -6213,9 +6216,9 @@ checking policy into conditional selection as well as the selected statements.
 Preselection also fails closed when a deferred statement might introduce
 bindings into the enclosing scope; a deferred block has its own scope.
 
-With no file tags or vet/style options, body `using` on literal-only expression
-lists records the reference's disabled-feature diagnostic and note without
-evaluating those literals. With `#+feature using-stmt` as the sole file feature
+With no file feature or vet/style options, body `using` on literal-only
+expression lists records the reference's disabled-feature diagnostic and note
+without evaluating those literals. With `#+feature using-stmt` as the sole file feature
 and no vet/style options, a `using` statement may introduce the direct fields
 of a proven struct or pointer-to-struct lexical variable or parameter in
 statement order. Field bindings preserve the carrier's mutability, including
@@ -6234,8 +6237,8 @@ the checker reports the parameter-list or statement-`using` diagnostic after
 the right side is checked and assignment compatibility is proven; mismatched
 right sides and compound or multi-assignments fail closed. Conditional preselection requiring name lookup fails closed in a body with these
 parameter fields. Collisions, promoted struct fields, invalid parameter types,
-other operand kinds, standalone procedure-type prefixes and other file tags fail
-closed. A single direct field collision per `using` parameter records the
+other operand kinds, standalone procedure-type prefixes and unrepresented file
+policies fail closed. A single direct field collision per `using` parameter records the
 reference parameter-collision diagnostic and note, then leaves the existing
 parameter or previously promoted field visible for recovery. Multiple colliding
 fields per parameter fail closed.
