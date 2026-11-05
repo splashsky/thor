@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3stmt_local_multi_blank_storage", "category": "expression_rejection", "path": "cases/m3stmt_local_multi_blank_storage", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "The 'static' attribute is not allowed"},
+    {"id": "m3stmt_local_multi_blank_storage_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_multi_blank_storage_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "The 'static' attribute is not allowed"},
     {"id": "m3stmt_defer_static_dynamic", "category": "expression_rejection", "path": "cases/m3stmt_defer_static_dynamic", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'static' variables cannot be declared within a defer"},
     {"id": "m3stmt_defer_static_dynamic_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_defer_static_dynamic_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'static' variables cannot be declared within a defer"},
     {"id": "m3stmt_local_static_thread_dynamic", "category": "expression_rejection", "path": "cases/m3stmt_local_static_thread_dynamic", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "The 'static' attribute is not needed"},

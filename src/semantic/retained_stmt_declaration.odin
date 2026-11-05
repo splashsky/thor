@@ -37,9 +37,16 @@ retained_stmt_inferred_type_supported :: proc(artifact: Artifact, type: Type_ID)
 }
 
 @(private="package", require_results)
-retained_stmt_storage_name_check :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, name: string, storage: Retained_Local_Storage) -> Error {
+retained_stmt_storage_name_check :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, name: string, storage: Retained_Local_Storage, allow_blank := false) -> Error {
 	if name == "_" && (storage.is_static || storage.readonly || storage.thread_local != .None) {
-		return retained_uncovered_node(input, report)
+		if !allow_blank {return retained_uncovered_node(input, report)}
+		message := "Only global or @(static) variables can have @(rodata) applied"
+		if storage.is_static {
+			message = "The 'static' attribute is not allowed to be applied to '_'"
+		} else if !storage.readonly && storage.thread_local != .None {
+			message = "The 'thread_local' attribute is not allowed to be applied to '_'"
+		}
+		return retained_stmt_attribute_error(input, report, {span.file, span.start, span.start}, message)
 	}
 	if storage.in_defer && storage.is_static {
 		return retained_stmt_attribute_error(input, report, {span.file, span.start, span.start}, "'static' variables cannot be declared within a defer statement")
@@ -336,7 +343,7 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		   node.span.end > u64(len(view.text)) {return .Invalid_Value}
 		spelling := view.text[int(node.span.start):int(node.span.end)]
 		if spelling == "" {return .Invalid_Value}
-		if storage_error := retained_stmt_storage_name_check(input, report, node.span, spelling, storage); storage_error != .None {
+		if storage_error := retained_stmt_storage_name_check(input, report, node.span, spelling, storage, true); storage_error != .None {
 			return storage_error
 		}
 		if spelling != "_" {
@@ -447,8 +454,10 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 				}
 				binding.type = destination
 			}
-			if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operand, true); storage_error != .None {
-				return storage_error
+			if binding.name != "_" {
+				if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operand, true); storage_error != .None {
+					return storage_error
+				}
 			}
 		}
 	} else {
@@ -489,8 +498,10 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 			if support_error != .None {return support_error}
 			if !supported {return retained_uncovered_node(nested, report)}
 			binding.type = type
-			if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operands[index]); storage_error != .None {
-				return storage_error
+			if binding.name != "_" {
+				if storage_error := retained_stmt_storage_initializer_check(nested, report, binding.span, storage, operands[index]); storage_error != .None {
+					return storage_error
+				}
 			}
 		}
 	}
