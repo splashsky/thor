@@ -40,7 +40,7 @@ retained_prepare_procedure_handle :: proc(input: Retained_Check_Input, report: ^
 	type_node := syntax.Node_ID(0)
 	expression, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, value_error}
-	expression, _, value_error = retained_builtin_unparen(input.tree, expression)
+	expression, _, value_error = retained_procedure_value(input, expression, report)
 	if value_error != .None {return 0, value_error}
 	if type_node != 0 || expression != input.node {return 0, retained_uncovered_node(input, report)}
 	declaration := input

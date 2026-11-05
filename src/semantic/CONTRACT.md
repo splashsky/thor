@@ -3461,13 +3461,18 @@ are borrowed for the call, allocation and sink failures propagate, and no I/O
 or cancellation occurs within the call.
 
 The package-private `retained_prepare_procedure_signature` prepares a signature
-for one direct collected package procedure, including represented `private`
-and unvalued `require_results` attributes. `input.node` is its
+for one direct collected package procedure, including represented `private`,
+unvalued `require_results`, and runtime `builtin` attributes. `input.node` is its
 real procedure-expression node, `retention_owner` is its registered procedure
 symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
 registered declaration's sole value is that expression, allowing transparent
-parentheses around it. It accepts a direct
+parentheses and represented `#force_inline` or `#force_no_inline` wrappers
+around it. The checker records the declaration's inline policy with its
+registered symbol; calls with unrepresented inline-policy interactions remain
+uncovered and no lowering is authorized by this fact. Forked trial checkers
+copy the policy and rollback removes policies created after the checkpoint.
+It accepts a direct
 block or a region containing one block, and a fixed, non-polymorphic
 signature with no defaults or explicit calling convention. A `-> !` result
 marker is prepared as a diverging signature; its body obligations remain

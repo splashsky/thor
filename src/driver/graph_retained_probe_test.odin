@@ -1269,7 +1269,8 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
-	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" {
+	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" ||
+	   path == "/runtime-inline/base/runtime" {
 		name := "runtime.odin"
 		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
 		copy(pool, name)
@@ -1321,7 +1322,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-private-proc-cross-file" && path != "/retained-diverging" &&
 	   path != "/retained-diverging-wrapped" && path != "/retained-diverging-required" &&
 	   path != "/retained-private-var" && path != "/retained-private-var-wrapped" &&
-	   path != "/retained-private-var-unknown" && path != "/retained-private-var-cross-file" {
+	   path != "/retained-private-var-unknown" && path != "/retained-private-var-cross-file" &&
+	   path != "/retained-inline" && path != "/retained-inline-wrapped" &&
+	   path != "/retained-inline-conflict" && path != "/retained-inline-runtime" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1347,6 +1350,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package runtime\n@(builtin, unknown) Maybe_Test :: union($T: typeid) {T}\n"
 	case "/runtime-location/base/runtime/runtime.odin":
 		text = "package runtime\nSource_Code_Location :: struct {line: int}\n"
+	case "/runtime-inline/base/runtime/runtime.odin":
+		text = "package runtime\n@(builtin, require_results) Builtin_Test :: #force_inline proc \"contextless\" () -> int {return 1}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1448,6 +1453,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(private=\"file\") value: int\n"
 	case "/retained-private-var-cross-file/b.odin":
 		text = "package p\nother := value\n"
+	case "/retained-inline/a.odin":
+		text = "package p\nwork :: #force_inline proc() {}\n"
+	case "/retained-inline-wrapped/a.odin":
+		text = "package p\nwork :: (#force_no_inline (proc() {}))\n"
+	case "/retained-inline-conflict/a.odin":
+		text = "package p\nwork :: #force_no_inline proc() {}\nuse :: proc() {#force_inline work()}\n"
+	case "/retained-inline-runtime/a.odin":
+		text = "package p\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1467,7 +1480,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-builtin-alias-unknown-call/b.odin", "/retained-private-proc/b.odin",
 	     "/retained-private-proc-wrapped/b.odin", "/retained-private-proc-required/b.odin",
 	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin",
-	     "/retained-private-var/b.odin", "/retained-private-var-wrapped/b.odin", "/retained-private-var-unknown/b.odin":
+	     "/retained-private-var/b.odin", "/retained-private-var-wrapped/b.odin", "/retained-private-var-unknown/b.odin",
+	     "/retained-inline/b.odin", "/retained-inline-wrapped/b.odin", "/retained-inline-conflict/b.odin",
+	     "/retained-inline-runtime/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2123,6 +2138,27 @@ graph_retained_program_checks_private_variables :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Resolution
 		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {root, path: string, expected: semantic.Retained_Program_Stage}{
+		{"/libs", "/retained-inline", .Completeness}, {"/libs", "/retained-inline-wrapped", .Completeness},
+		{"/libs", "/retained-inline-conflict", .Bodies}, {"/runtime-inline", "/retained-inline-runtime", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, example.root, example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

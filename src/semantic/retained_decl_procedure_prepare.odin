@@ -24,10 +24,10 @@ retained_prepare_scope_independent_procedure :: proc(input: Retained_Check_Input
 	type_node := syntax.Node_ID(0)
 	value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, 0, value_error}
-	unwrapped, value_node, value_node_error := retained_builtin_unparen(input.tree, value)
-	if value_node_error != .None {return 0, 0, .Invalid_Value}
+	unwrapped, _, value_node_error := retained_procedure_value(input, value, report)
+	if value_node_error != .None {return 0, 0, value_node_error}
 	value = unwrapped
-	if type_node != 0 || value_node.kind != .Procedure_Expression {
+	if type_node != 0 {
 		return 0, 0, retained_uncovered_node(input, report)
 	}
 	signature, signature_error := syntax.first_child(input.tree, value)

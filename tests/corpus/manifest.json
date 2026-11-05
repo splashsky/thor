@@ -70825,6 +70825,40 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_inline_procedure",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_inline_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_inline_procedure_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_inline_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_inline_conflict",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_inline_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "cannot be applied to a procedure that has been marked as '#force_no_inline'"
+    },
+    {
+      "id": "m3runtime_inline_conflict_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_inline_conflict_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "cannot be applied to a procedure that has been marked as '#force_no_inline'"
     }
   ]
 }

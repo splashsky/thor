@@ -139,7 +139,8 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	type_node := syntax.Node_ID(0)
 	value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return 0, 0, value_error}
-	value, _, value_error = retained_builtin_unparen(input.tree, value)
+	inline_policy: Retained_Procedure_Inline_Policy
+	value, inline_policy, value_error = retained_procedure_value(input, value, report)
 	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
@@ -156,6 +157,9 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 			if requirement_error := retained_apply_require_results(input, signature, report); requirement_error != .None {
 				return 0, 0, requirement_error
 			}
+		}
+		if policy_error := retained_record_procedure_inline_policy(input.checker, input.retention_owner, inline_policy); policy_error != .None {
+			return 0, 0, policy_error
 		}
 		return signature, body, .None
 	}
@@ -174,6 +178,9 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
 			return 0, 0, diagnostic_error
 		}
+	}
+	if policy_error := retained_record_procedure_inline_policy(input.checker, input.retention_owner, inline_policy); policy_error != .None {
+		return 0, 0, policy_error
 	}
 	return signature, body, .None
 }

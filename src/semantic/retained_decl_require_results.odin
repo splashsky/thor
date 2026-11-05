@@ -23,7 +23,9 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	if declaration_error != .None || after_declaration != 0 {return false, .Invalid_Value}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return false, .Invalid_Value}
-	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
+	builtin := false
+	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader, &builtin)
+	if visibility_error == .Uncovered_Construct {return false, retained_uncovered_node(input, report)}
 	if visibility_error != .None {return false, visibility_error}
 	if !supported {return false, retained_uncovered_node(input, report)}
 	if private {
@@ -31,7 +33,17 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			return false, check_error
 		}
 	}
-	found, found_private := false, false
+	if builtin {
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		if input.runtime_scope == 0 || input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) ||
+		   artifact.scopes[int(input.scope) - 1].kind != .File ||
+		   artifact.scopes[int(input.scope) - 1].parent != input.runtime_scope {
+			return false, retained_uncovered_node(input, report)
+		}
+	}
+	found, found_private, found_builtin := false, false, false
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -87,6 +99,9 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			case "private":
 				if found_private || !private {return false, retained_uncovered_node(input, report)}
 				found_private = true
+			case "builtin":
+				if found_builtin || !builtin || value != 0 {return false, retained_uncovered_node(input, report)}
+				found_builtin = true
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -97,7 +112,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 		group, group_error = syntax.next_sibling(input.tree, group)
 		if group_error != .None {return false, .Invalid_Value}
 	}
-	if !found && !found_private {return false, retained_uncovered_node(input, report)}
+	if !found && !found_private && !found_builtin {return false, retained_uncovered_node(input, report)}
 	return found, .None
 }
 

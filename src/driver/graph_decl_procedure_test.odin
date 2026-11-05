@@ -61,11 +61,14 @@ retained_package_procedure_registration :: proc(t: ^testing.T) {
 	worker, worker_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
 	testing.expect_value(t, worker_error, semantic.Error.None)
 	testing.expect_value(t, worker.mode, semantic.Addressing_Mode.Value)
-	for declaration in ([3]semantic.Collected_Declaration{declarations[1], declarations[3], active[0]}) {
+	for declaration in ([2]semantic.Collected_Declaration{declarations[1], active[0]}) {
 		_, error := semantic.retained_resolve_declaration(input, declaration.symbol, &report)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	}
-	testing.expect_value(t, report.node_total, u64(3))
+	main, main_error := semantic.retained_resolve_declaration(input, declarations[3].symbol, &report)
+	testing.expect_value(t, main_error, semantic.Error.None)
+	testing.expect_value(t, main.mode, semantic.Addressing_Mode.Value)
+	testing.expect_value(t, report.node_total, u64(2))
 	value, value_error := semantic.retained_resolve_declaration(input, declarations[2].symbol, &report)
 	testing.expect_value(t, value_error, semantic.Error.None)
 	testing.expect_value(t, value.mode, semantic.Addressing_Mode.Constant)
