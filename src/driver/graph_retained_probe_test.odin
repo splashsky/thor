@@ -1318,6 +1318,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-import-alias-conditional" && path != "/retained-import-alias-conditional-wrapped" &&
 	   path != "/retained-integer-conversion" && path != "/retained-integer-conversion-wrapped" &&
 	   path != "/retained-integer-conversion-overflow" && path != "/retained-integer-conversion-overflow-wrapped" &&
+	   path != "/retained-selected-procedure" && path != "/retained-selected-procedure-wrapped" &&
+	   path != "/retained-selected-procedure-body" && path != "/retained-selected-procedure-body-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1527,6 +1529,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nX: int : 256\nValue :: u8(X)\n"
 	case "/retained-integer-conversion-overflow-wrapped/a.odin":
 		text = "package p\nX: (int) : (256)\nValue :: (u8)((X))\n"
+	case "/retained-selected-procedure/a.odin":
+		text = "package p\nwhen false { Bad :: Missing } else { work :: proc() {} }\n"
+	case "/retained-selected-procedure-wrapped/a.odin":
+		text = "package p\nwhen (true) { when (true) { work :: (proc() {}) } }\n"
+	case "/retained-selected-procedure-body/a.odin":
+		text = "package p\nwhen true { work :: proc() {_ = missing} }\n"
+	case "/retained-selected-procedure-body-wrapped/a.odin":
+		text = "package p\nwhen (true) { work :: (proc() {_ = (missing)}) }\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -1946,6 +1956,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-import-alias-conditional/b.odin", "/retained-import-alias-conditional-wrapped/b.odin",
 	     "/retained-integer-conversion/b.odin", "/retained-integer-conversion-wrapped/b.odin",
 	     "/retained-integer-conversion-overflow/b.odin", "/retained-integer-conversion-overflow-wrapped/b.odin",
+	     "/retained-selected-procedure/b.odin", "/retained-selected-procedure-wrapped/b.odin",
+	     "/retained-selected-procedure-body/b.odin", "/retained-selected-procedure-body-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2603,6 +2615,27 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_selected_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-selected-procedure", .Completeness}, {"/retained-selected-procedure-wrapped", .Completeness},
+		{"/retained-selected-procedure-body", .Bodies}, {"/retained-selected-procedure-body-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

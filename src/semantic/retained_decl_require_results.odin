@@ -10,6 +10,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
 	if parent_error != .None {return false, .Invalid_Value}
+	if selected && parent.kind == .Block_Statement {return false, .None}
 	if parent.kind != .Attributed_Declaration || parent.parent != 1 && !selected {
 		return false, retained_uncovered_node(input, report)
 	}

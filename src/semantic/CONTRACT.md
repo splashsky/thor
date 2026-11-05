@@ -3562,6 +3562,8 @@ must not use this result as evidence of a complete declaration.
 
 Procedure `private` attributes accept the represented unvalued or literal
 `file`/`package` forms only when collection's symbol privacy and scope agree.
+An unattributed procedure collected from a selected file-level conditional
+has no declaration attributes; its signature and body remain separately checked.
 An unvalued `require_results` attribute on a checked procedure signature with
 results is retained by the checker against that exact artifact-scoped type
 handle, without changing structural type identity. A call through that
