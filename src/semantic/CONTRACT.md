@@ -6929,7 +6929,8 @@ or successfully resolved procedure declarations when all memberships, fixed
 signatures, independent type obligations, checked defaults, and pairwise parameter
 distinctions are proven. Selection and diagnostic rendering use the same
 resolved-member evidence; failed or attribute-diagnosed declarations do not
-provide it. Unsupported or duplicate members and incomplete signature
+provide it. Declaration validation accepts proven optional-result signatures;
+this does not authorize an optional-result group call. Unsupported or duplicate members and incomplete signature
 obligations remain uncovered; failed construction does not publish a partial group.
 Group declarations may also contain proven polymorphic templates with
 specialized type parameters, including grouped parameter names. Pairwise

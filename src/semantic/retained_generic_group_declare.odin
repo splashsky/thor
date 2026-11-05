@@ -38,7 +38,7 @@ retained_generic_group_signature :: proc(input: Retained_Check_Input, signature:
 	if base_error != .None {return {}, base_error}
 	info := data.types[int(base) - 1]
 	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic ||
-	   info.retained_proc_optional || info.retained_proc_diverging {return {}, .Uncovered_Construct}
+	   info.retained_proc_diverging {return {}, .Uncovered_Construct}
 	for feature in data.proc_target_features {
 		if feature.procedure == base {return {}, .Uncovered_Construct}
 	}

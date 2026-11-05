@@ -75583,6 +75583,10 @@
     {"id": "m3fmt_any_int_default", "category": "checker_expressions", "path": "cases/m3fmt_any_int_default", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_any_int_default_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_any_int_default_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_any_int_default_invalid", "category": "expression_rejection", "path": "cases/m3fmt_any_int_default_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"},
-    {"id": "m3fmt_any_int_default_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_any_int_default_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"}
+    {"id": "m3fmt_any_int_default_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_any_int_default_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"},
+    {"id": "m3fmt_optional_group", "category": "checker_expressions", "path": "cases/m3fmt_optional_group", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_optional_group_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_optional_group_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_optional_group_duplicate", "category": "expression_rejection", "path": "cases/m3fmt_optional_group_duplicate", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "has the same parameters but different results"},
+    {"id": "m3fmt_optional_group_duplicate_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_optional_group_duplicate_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "has the same parameters but different results"}
   ]
 }
