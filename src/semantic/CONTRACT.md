@@ -1816,9 +1816,11 @@ instead, and also recovers an unproven signature when following parameters
 have checked defaults.
 An explicit variadic default is diagnosed at the element type before the
 default itself is checked. Checked recovery signatures remain unproven.
-An untyped parameter declaration with a checked default infers its type from
-that operand using the ordinary untyped defaults, and records the same checked
-operand as its default without evaluating it twice. Inference from nil or
+An untyped parameter or result declaration with a checked default infers its
+type from that operand using the ordinary untyped defaults, and records the
+same checked operand as its default without evaluating it twice. Explicitly
+typed results use the same checked-default rules, except caller location is
+not a result default. Inference from nil or
 uninitialised values remains uncovered. Generic-call deduction with an inferred
 parameter remains uncovered.
 Blank named results are diagnosed before resolving their type; recovered
@@ -1956,13 +1958,16 @@ parameters; incompatible types and combinations with other prefixes remain
 uncovered. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
-constant, untyped `nil` assignable to a type supported by both retained
-and artifact nilability checks, or a checked runtime operand assignable to
+constant, a checked exact compound constant, untyped `nil` assignable to a
+type supported by both retained and artifact nilability checks, or a checked runtime operand assignable to
 the parameter type. It records the typed constant, nil marker, or a zero-valued
 runtime marker and original spelling in the artifact, and a separate checker-owned
 proof tied to the exact symbol, type and default kind.
-The proof contains only artifact-scoped handles and lasts as long as the checker;
-neither the borrowed tree nor snapshot is retained. Other default values,
+A compound default records its checker-scoped exact handle and a zero artifact
+constant marker; its elements stay in checker-owned storage. Other proofs contain
+artifact-scoped handles. Proofs last as long as the checker, copy independently
+into trials and roll back with their values; neither the borrowed tree nor snapshot
+is retained. Other default values,
 polymorphic parameters and other procedure flags remain uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
@@ -5811,9 +5816,10 @@ nil default for an existing nilable variable parameter, retaining its spelling
 in the artifact. It rejects invalid symbols or non-nilable types and preserves
 the recorded prefix on allocation failure. `parameter_default_value` borrows
 the artifact for the call and returns a constant ID, a typed-nil flag, and a
-presence flag; both a failed-default tombstone and a checker-proven runtime
-default have zero ID and false nil flag, distinct from a typed nil default.
-Only the originating retained checker can distinguish and prove a runtime default.
+presence flag; failed-default tombstones, checker-proven runtime defaults and
+checker-proven compound defaults have zero ID and false nil flag, distinct from
+a typed nil default. Only the originating retained checker can distinguish and
+prove the latter defaults.
 Both values remain artifact-scoped
 and no internal storage is exposed. Reassignment cannot invalidate either a
 recorded nil default or a no-alias parameter policy.

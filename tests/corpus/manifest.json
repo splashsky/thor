@@ -75569,6 +75569,10 @@
     {"id": "m3fmt_named_cast", "category": "checker_expressions", "path": "cases/m3fmt_named_cast", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_named_cast_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_named_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_named_cast_invalid", "category": "expression_rejection", "path": "cases/m3fmt_named_cast_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "cannot be represented as the type"},
-    {"id": "m3fmt_named_cast_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_named_cast_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "cannot be represented as the type"}
+    {"id": "m3fmt_named_cast_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_named_cast_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "cannot be represented as the type"},
+    {"id": "m3fmt_compound_default", "category": "checker_expressions", "path": "cases/m3fmt_compound_default", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_compound_default_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_compound_default_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_compound_default_invalid", "category": "expression_rejection", "path": "cases/m3fmt_compound_default_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Default parameter must be a constant"},
+    {"id": "m3fmt_compound_default_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_compound_default_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Default parameter must be a constant"}
   ]
 }

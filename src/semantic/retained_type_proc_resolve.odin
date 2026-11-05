@@ -506,7 +506,6 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 			token, token_error := syntax.token(input.tree, candidate.tokens.start)
 			if token_error != .None || token.span != candidate.span {return {}, .Invalid_Value}
 			if token.kind == .Assign {
-				if result {return {}, retained_uncovered_node(uncovered, report)}
 				default_node, default_error := syntax.next_sibling(input.tree, type_node)
 				if default_error != .None || default_node == 0 {return {}, .Invalid_Value}
 				after, after_error := syntax.next_sibling(input.tree, default_node)
@@ -521,7 +520,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	if next != 0 {
 		operator, operator_error := syntax.node(input.tree, next)
 		if operator_error != .None {return {}, .Invalid_Value}
-		if result || operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 {
+		if operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 {
 			return {}, retained_uncovered_node(uncovered, report)
 		}
 		token, token_error := syntax.token(input.tree, operator.tokens.start)

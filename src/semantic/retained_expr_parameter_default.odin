@@ -8,6 +8,7 @@ Retained_Parameter_Default :: struct {
 	symbol: Symbol_ID,
 	type: Type_ID,
 	value: Constant_ID,
+	compound: Exact_ID,
 	is_nil: bool,
 	runtime: bool,
 	caller_expression: bool,
@@ -270,7 +271,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 	}
 	value.type = goal
 	exact := data.values[int(value.exact) - 1].value
-	if exact.kind != .Integer && exact.kind != .Bool && exact.kind != .String {
+	if exact.kind != .Integer && exact.kind != .Bool && exact.kind != .String && exact.kind != .Compound {
 		return {}, false, retained_uncovered_node(input, report)
 	}
 	return value, false, .None
@@ -336,6 +337,7 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	}
 	if reserve(&data.parameter_defaults, len(data.parameter_defaults) + 1) != nil {return .Allocation_Failed}
 	constant: Constant_ID
+	compound: Exact_ID
 	if is_nil {
 		default_error = artifact_param_default(data.artifact, symbol, 0, written)
 		if default_error == .None {artifact.defaults[len(artifact.defaults) - 1].is_nil = true}
@@ -347,6 +349,7 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 		case .Integer: constant, default_error = artifact_constant_integer(data.artifact, value.type, exact.components[0].text)
 		case .Bool: constant, default_error = artifact_constant_boolean(data.artifact, value.type, "true" if exact.boolean else "false")
 		case .String: constant, default_error = artifact_constant_string(data.artifact, value.type, exact.string_value)
+		case .Compound: compound = value.exact
 		case: return retained_uncovered_node(input, report)
 		}
 		if default_error != .None {return default_error}
@@ -354,7 +357,7 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	}
 	if default_error != .None {return default_error}
 	append(&data.parameter_defaults, Retained_Parameter_Default{
-		symbol = symbol, type = value.type, value = constant, is_nil = is_nil, runtime = runtime,
+		symbol = symbol, type = value.type, value = constant, compound = compound, is_nil = is_nil, runtime = runtime,
 		caller_expression = caller_expression, caller_target = caller_target, caller_whole_call = caller_whole_call,
 	})
 	return .None
@@ -380,6 +383,10 @@ retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	parameter := artifact.symbols[int(symbol) - 1]
 	if parameter.kind != .Variable || parameter.type != proof.type {return true, false, .None}
 	if proof.runtime {return true, !proof.caller_expression && !is_nil && value == 0, .None}
+	if proof.compound != 0 {
+		return true, !is_nil && value == 0 && u64(proof.compound) <= u64(len(data.values)) &&
+		             data.values[int(proof.compound) - 1].value.kind == .Compound, .None
+	}
 	if is_nil {
 		nilable, nil_error := retained_nilable(data.artifact, proof.type)
 		if nil_error == .Invalid_Kind {return true, false, .None}
