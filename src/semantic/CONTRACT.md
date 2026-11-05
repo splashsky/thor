@@ -6143,6 +6143,8 @@ polymorphic SOA shapes, using the reference's declaration-time count identity.
 Validated parameter prefixes and defaults do not change overload parameter
 identity. Unproven SOA field layouts still fail closed.
 Represented map patterns compare key and value identity independently.
+Type and value parameter declarations participate in the same pattern proof;
+specialized `typeid` parameters compare their checked specialization.
 Publishing a group with represented non-scalar parameter types does not
 authorize overload trials or calls for types outside their existing domains.
 

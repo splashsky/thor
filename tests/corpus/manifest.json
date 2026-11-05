@@ -1,6 +1,56 @@
 {
   "cases": [
     {
+      "id": "m3runtime_specialized_typeid_group",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_group_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_group_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_group_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_group_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_group_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_group_mixed",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_group_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_group_mixed_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_group_mixed_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3runtime_concrete_any_int",
       "category": "checker_procedures",
       "path": "cases/m3runtime_concrete_any_int",

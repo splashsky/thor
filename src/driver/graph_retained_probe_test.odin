@@ -1384,6 +1384,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-specialized-typeid-parenthesized" && path != "/retained-specialized-typeid-parenthesized-wrapped" &&
 	   path != "/retained-concrete-any-int" && path != "/retained-concrete-any-int-wrapped" &&
 	   path != "/retained-concrete-any-int-invalid" && path != "/retained-concrete-any-int-invalid-wrapped" &&
+	   path != "/retained-specialized-typeid-group" && path != "/retained-specialized-typeid-group-wrapped" &&
+	   path != "/retained-specialized-typeid-group-duplicate" && path != "/retained-specialized-typeid-group-duplicate-wrapped" &&
+	   path != "/retained-specialized-typeid-group-mixed" && path != "/retained-specialized-typeid-group-mixed-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1771,6 +1774,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(#any_int n: bool) {}\n"
 	case "/retained-concrete-any-int-invalid-wrapped/a.odin":
 		text = "package p\nwork :: (proc(#any_int n: (bool)) {})\n"
+	case "/retained-specialized-typeid-group/a.odin":
+		text = "package p\na :: proc($T: typeid/[]$E) {}\nb :: proc($U: typeid/[dynamic]$F) {}\ng :: proc{a, b}\n"
+	case "/retained-specialized-typeid-group-wrapped/a.odin":
+		text = "package p\na :: (proc($T: typeid/([]($E))) {})\nb :: (proc($U: typeid/([dynamic]($F))) {})\ng :: (proc{a, b})\n"
+	case "/retained-specialized-typeid-group-duplicate/a.odin":
+		text = "package p\na :: proc($T: typeid/[]$E) {}\nb :: proc($U: typeid/[]$F) {}\ng :: proc{a, b}\n"
+	case "/retained-specialized-typeid-group-duplicate-wrapped/a.odin":
+		text = "package p\na :: (proc($T: typeid/([]($E))) {})\nb :: (proc($U: typeid/([]($F))) {})\ng :: (proc{a, b})\n"
+	case "/retained-specialized-typeid-group-mixed/a.odin":
+		text = "package p\na :: proc($T: typeid) {}\nb :: proc($U: typeid/[]$F) {}\ng :: proc{a, b}\n"
+	case "/retained-specialized-typeid-group-mixed-wrapped/a.odin":
+		text = "package p\na :: (proc($T: (typeid)) {})\nb :: (proc($U: typeid/([]($F))) {})\ng :: (proc{a, b})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1890,6 +1905,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-specialized-typeid-parenthesized/b.odin", "/retained-specialized-typeid-parenthesized-wrapped/b.odin",
 	     "/retained-concrete-any-int/b.odin", "/retained-concrete-any-int-wrapped/b.odin",
 	     "/retained-concrete-any-int-invalid/b.odin", "/retained-concrete-any-int-invalid-wrapped/b.odin",
+	     "/retained-specialized-typeid-group/b.odin", "/retained-specialized-typeid-group-wrapped/b.odin",
+	     "/retained-specialized-typeid-group-duplicate/b.odin", "/retained-specialized-typeid-group-duplicate-wrapped/b.odin",
+	     "/retained-specialized-typeid-group-mixed/b.odin", "/retained-specialized-typeid-group-mixed-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2974,6 +2992,29 @@ graph_retained_program_checks_concrete_any_int :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_specialized_typeid_groups :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-specialized-typeid-group", .Completeness}, {"/retained-specialized-typeid-group-wrapped", .Completeness},
+		{"/retained-specialized-typeid-group-mixed", .Completeness}, {"/retained-specialized-typeid-group-mixed-wrapped", .Completeness},
+		{"/retained-specialized-typeid-group-duplicate", .Resolution}, {"/retained-specialized-typeid-group-duplicate-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.expected == .Resolution {testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)}
 	}
 }
 

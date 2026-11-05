@@ -157,27 +157,34 @@ retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: s
 
 @(private="package", require_results)
 retained_generic_typeid_specialization :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
-	base, base_error := syntax.first_child(input.tree, id)
-	operator, operator_error := syntax.next_sibling(input.tree, base)
-	specialization, specialization_error := syntax.next_sibling(input.tree, operator)
+	specialization, parts_error := retained_generic_typeid_parts(input.tree, id)
+	if parts_error != .None {return false, parts_error}
+	return retained_generic_declaration_type(input, specialization, header, 0)
+}
+
+@(private="package", require_results)
+retained_generic_typeid_parts :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (syntax.Node_ID, Error) {
+	base, base_error := syntax.first_child(tree, id)
+	operator, operator_error := syntax.next_sibling(tree, base)
+	specialization, specialization_error := syntax.next_sibling(tree, operator)
 	if base_error != .None || operator_error != .None || specialization_error != .None ||
-	   base == 0 || operator == 0 || specialization == 0 {return false, .Invalid_Value}
-	base_node, base_node_error := syntax.node(input.tree, base)
-	operator_node, operator_node_error := syntax.node(input.tree, operator)
-	after, after_error := syntax.next_sibling(input.tree, specialization)
+	   base == 0 || operator == 0 || specialization == 0 {return 0, .Invalid_Value}
+	base_node, base_node_error := syntax.node(tree, base)
+	operator_node, operator_node_error := syntax.node(tree, operator)
+	after, after_error := syntax.next_sibling(tree, specialization)
 	if base_node_error != .None || base_node.kind != .Identifier_Expression ||
 	   base_node.tokens.end != base_node.tokens.start + 1 ||
 	   operator_node_error != .None || operator_node.kind != .Operator ||
 	   operator_node.tokens.end != operator_node.tokens.start + 1 || after_error != .None || after != 0 {
-		return false, .Invalid_Value
+		return 0, .Invalid_Value
 	}
-	base_token, base_token_error := syntax.token(input.tree, base_node.tokens.start)
-	operator_token, operator_token_error := syntax.token(input.tree, operator_node.tokens.start)
+	base_token, base_token_error := syntax.token(tree, base_node.tokens.start)
+	operator_token, operator_token_error := syntax.token(tree, operator_node.tokens.start)
 	if base_token_error != .None || base_token.kind != .Kw_Typeid || base_token.span != base_node.span ||
 	   operator_token_error != .None || operator_token.kind != .Divide || operator_token.span != operator_node.span {
-		return false, .Invalid_Value
+		return 0, .Invalid_Value
 	}
-	return retained_generic_declaration_type(input, specialization, header, 0)
+	return specialization, .None
 }
 
 @(private="package", require_results)

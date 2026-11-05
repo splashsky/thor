@@ -248,7 +248,17 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 				if default_error != .None {return default_error}
 				type_pattern, pattern_error = retained_group_pattern_append(pattern, {.Concrete, 0, value.type, 0, 0})
 			} else {
-				type_pattern, pattern_error = retained_group_pattern_type(definition, info.type_node, pattern, 0)
+				type_node, type_node_error := syntax.node(definition.tree, info.type_node)
+				if type_node_error != .None {return .Invalid_Value}
+				if type_node.kind == .Typeid_Specialization {
+					specialization, specialization_error := retained_generic_typeid_parts(definition.tree, info.type_node)
+					if specialization_error != .None {return specialization_error}
+					child, child_error := retained_group_pattern_type(definition, specialization, pattern, 0)
+					if child_error != .None {return child_error}
+					type_pattern, pattern_error = retained_group_pattern_append(pattern, {.Generic, child, 0, 0, 0})
+				} else {
+					type_pattern, pattern_error = retained_group_pattern_type(definition, info.type_node, pattern, 0)
+				}
 			}
 			if pattern_error != .None {return pattern_error}
 			name, name_error := syntax.first_child(definition.tree, names)
@@ -256,7 +266,13 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 			for name != 0 {
 				name_node, name_node_error := syntax.node(definition.tree, name)
 				if name_node_error != .None {return .Invalid_Value}
-				if name_node.kind != .Name {return .Uncovered_Construct}
+				if name_node.kind == .Polymorphic_Name {
+					spelling, _, poly_error := retained_polymorphic_name(definition, name)
+					if poly_error != .None {return poly_error}
+					if len(pattern.bindings) == max(int) {return .Too_Large}
+					if reserve(&pattern.bindings, len(pattern.bindings) + 1) != nil {return .Allocation_Failed}
+					append(&pattern.bindings, Retained_Group_Pattern_Binding{spelling, type_pattern})
+				} else if name_node.kind != .Name {return .Uncovered_Construct}
 				if len(pattern.parameters) == max(int) {return .Too_Large}
 				if reserve(&pattern.parameters, len(pattern.parameters) + 1) != nil {return .Allocation_Failed}
 				append(&pattern.parameters, type_pattern)
