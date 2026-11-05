@@ -48,13 +48,30 @@ retained_body_using_policy :: proc(input: Retained_Check_Input, no_instrumentati
 				if child_error != .None {return false, false, .Invalid_Value}
 				continue
 			}
-			if len(tag) <= len("feature") || tag[:len("feature")] != "feature" ||
-			   (tag[len("feature")] != ' ' && tag[len("feature")] != '\t') {
+			if tag == "feature" {
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return false, false, .Invalid_Value}
+				continue
+			}
+			if len(tag) <= len("feature ") || tag[:len("feature ")] != "feature " {
 				return false, false, .None
 			}
-			tag = retained_tag_trim(tag[len("feature"):])
-			if tag != "using-stmt" || enabled {return false, false, .None}
-			enabled = true
+			tag = retained_tag_trim(tag[len("feature "):])
+			positive, negative := false, false
+			for tag != "" {
+				end := 0
+				for end < len(tag) && tag[end] != ' ' && tag[end] != '\t' &&
+				    tag[end] != '\r' && tag[end] != '\n' && tag[end] != '\v' && tag[end] != '\f' {
+					end += 1
+				}
+				switch tag[:end] {
+				case "using-stmt": positive = true
+				case "!using-stmt": negative = true
+				case: return false, false, .None
+				}
+				tag = retained_tag_trim(tag[end:])
+			}
+			enabled = enabled || positive && !negative
 		}
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return false, false, .Invalid_Value}
