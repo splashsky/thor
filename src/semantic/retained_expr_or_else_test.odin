@@ -3,6 +3,7 @@ package semantic
 import "../syntax"
 import "../source"
 import "../target"
+import "../diagnostic"
 import "core:testing"
 
 // Reference: m3expr_or_else_pair and or_else_pair_implicit_enum_clean.
@@ -180,6 +181,22 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 			testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, {1, 0, u64(len(text))}})
 		} else {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
+		}
+		if !example.status_boolean && example.status_nilable == 0 &&
+		   !example.fallback_boolean && !example.fallback_constant && !example.fallback_call &&
+		   !example.fallback_enum && example.assignment == 0 {
+			messages: [2]diagnostic.Message
+			text: [1024]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+			input.diagnostics = &sink
+			value, error = check_retained_expression(input, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.type, result_type)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 3})
+				testing.expect_value(t, messages[0].message,
+					"'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got int")
+			}
 		}
 		retained_builtin_test_destroy(&f)
 	}

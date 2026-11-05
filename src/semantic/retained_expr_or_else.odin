@@ -1,5 +1,8 @@
 package semantic
 
+import "core:mem"
+
+import "../diagnostic"
 import "../syntax"
 
 @(private="package")
@@ -33,7 +36,28 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if split_error != .None {return {}, split_error}
 	valid_status, status_error := retained_optional_failure_valid(data.artifact, status_type)
 	if status_error != .None {return {}, status_error}
-	if !valid_status {return retained_expr_uncovered(input, report)}
+	if !valid_status {
+		_, nil_error := retained_nilable(data.artifact, status_type)
+		if nil_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if nil_error != .None {return {}, nil_error}
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		scratch := mem.dynamic_arena_allocator(&arena)
+		spelling, spelling_ok := render_member_type(data.artifact, status_type, input.description, scratch)
+		if !spelling_ok {return retained_expr_uncovered(input, report)}
+		messages: [1]diagnostic.Message
+		labels: [1]diagnostic.Label
+		text: [8192]u8
+		count, report_error := check_or_optional("or_else", value.provenance.span, spelling, messages[:], labels[:], text[:])
+		if report_error != .None {return {}, report_error}
+		if count != 1 {return {}, .Invalid_Value}
+		messages[0].help = ""
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
+			return {}, diagnostic_error
+		}
+	}
 	right_input := input
 	right_input.node, right_input.expected_type = right, result_type
 	right_input.conditional_call_tree, right_input.conditional_call_root = input.tree, right

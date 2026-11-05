@@ -3404,8 +3404,12 @@ Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
 `or_else` supports checked optional operands with a success value and boolean
 or nilable failure status, including multiple-result values or map indices, using the success
-type as the fallback hint and producing a value of that type. Supported
-fallbacks pass the retained assignment proof, including nilability, exact
+type as the fallback hint and producing a value of that type.
+Non-boolean, proven non-nilable failure statuses report the reference
+optional-value diagnostic at the left operand, then check the fallback.
+Unresolved nilability remains uncovered. Diagnostic storage follows the
+retained checker's sink contract. Supported fallbacks pass the retained
+assignment proof, including nilability, exact
 constant representability, pointer-to-`rawptr`, and scalar array broadcasts.
 An independently proven diverging no-value fallback needs no assignment;
 its conditional evaluation does not prove that the entire expression diverges.
