@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3runtime_no_alias",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_no_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_no_alias_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_no_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_no_alias_invalid",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_no_alias_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "m3runtime_no_alias_invalid_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_no_alias_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
       "id": "m3runtime_generic_named_result",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_named_result",

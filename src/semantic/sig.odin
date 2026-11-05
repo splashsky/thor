@@ -362,7 +362,10 @@ is_no_alias_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (b
 	if !base_ok { return false, .Invalid_Type }
 	info, info_error := type_info(artifact, base)
 	if info_error != .None { return false, info_error }
-	return info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer || info.kind == .CString || info.kind == .Proc, .None
+	basic := retained_legacy_basic(info)
+	return info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer ||
+	       info.kind == .CString || info.kind == .Proc ||
+	       basic == .Rawptr || basic == .CString || basic == .CString16, .None
 }
 
 // Infers the default type of a non-nil parameter value.

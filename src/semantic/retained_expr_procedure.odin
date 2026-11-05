@@ -56,11 +56,6 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 	for part != 0 {
 		info, info_error := retained_proc_part_type(input, part, results, report)
 		if info_error != .None {return info_error}
-		if info.no_alias {
-			uncovered := input
-			uncovered.node = part
-			return retained_uncovered_node(uncovered, report)
-		}
 		if info.c_vararg {return retained_uncovered_node(input, report)}
 		if info.any_int {
 			if info.type_node == 0 {return retained_uncovered_node(input, report)}

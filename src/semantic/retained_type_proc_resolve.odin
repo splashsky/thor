@@ -624,7 +624,6 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
 	if part_error != .None {return part_error}
-	if part_info.no_alias {return retained_uncovered_node(input, report)}
 	if part_info.variadic && part_info.default_node != 0 {
 		uncovered := input
 		uncovered.node = part
@@ -655,6 +654,15 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			}
 		}
 	}
+	if part_info.no_alias {
+		valid, valid_error := is_no_alias_parameter_type(checker.artifact, value_type)
+		if valid_error != .None {return valid_error}
+		if !valid {
+			uncovered := input
+			uncovered.node = part
+			return retained_uncovered_node(uncovered, report)
+		}
+	}
 	valid_any_int := any_int
 	if any_int {
 		valid, valid_error := is_any_int_parameter_type(checker.artifact, value_type)
@@ -668,7 +676,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
-		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int)
+		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int, part_info.no_alias)
 	}
 	first, first_error := syntax.first_child(input.tree, part)
 	if first_error != .None || first == 0 {return .Invalid_Value}
@@ -699,7 +707,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, first_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
-		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int)
+		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int, part_info.no_alias)
 	}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
@@ -740,7 +748,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		uncovered := input
 		uncovered.node = name
 		if name_node.kind == .Polymorphic_Name && !result {
-			if part_info.default_node != 0 || part_info.using_param || any_int {return retained_uncovered_node(uncovered, report)}
+			if part_info.default_node != 0 || part_info.using_param || part_info.no_alias || any_int {return retained_uncovered_node(uncovered, report)}
 			spelling, span, poly_error := retained_polymorphic_name(input, name)
 			if poly_error == .Uncovered_Construct {return retained_uncovered_node(uncovered, report)}
 			if poly_error != .None {return poly_error}
@@ -783,7 +791,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			diagnostic_error := retained_any_int_diagnostic(input, name, value_type, name_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
-		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int)
+		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int, part_info.no_alias)
 		if add_error == .Invalid_Value {return retained_uncovered_node(uncovered, report)}
 		if add_error != .None {return add_error}
 		if part_info.default_node != 0 {

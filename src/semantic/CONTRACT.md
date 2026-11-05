@@ -5140,9 +5140,9 @@ Deferred generic headers accept represented dynamic-array patterns, proven
 pointer-like `#no_alias` parameters, independently checked integer
 `#any_int` parameters, and checked defaults that do not reference earlier
 header bindings. Represented bounds and type-assertion checking tags are
-validated before deferral. Calls and ordinary signatures carrying `#no_alias`
-remain uncovered until their parameter metadata and body obligations are
-checked.
+validated before deferral. Ordinary signatures retain `#no_alias` on proven
+pointer-like parameters and their bodies use the checked signature. Calls
+carrying that policy and invalid parameter types remain uncovered.
 Fixed-array lengths and fixed-capacity dynamic-array capacities in deferred
 headers may be independently checked integer constants, unconstrained
 polymorphic type names, or authenticated polymorphic value parameters.

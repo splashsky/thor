@@ -21,3 +21,23 @@ no_alias_parameter_metadata_is_owned_and_sealed :: proc(t: ^testing.T) {
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 	testing.expect_value(t, artifact_mark_parameter_no_alias(artifact, parameter), Error.Published)
 }
+
+@(test)
+no_alias_retained_signature_preserves_policy :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	raw, _ := retained_typed_basic(artifact, .Rawptr)
+	cstring, _ := retained_typed_basic(artifact, .CString16)
+	for example in ([?]struct {name: string, type: Type_ID}{
+		{"raw", raw}, {"cstring", cstring},
+	}) {
+		error := retained_proc_add(artifact, params, results, false, example.name, example.type, {}, no_alias = true)
+		if !testing.expect_value(t, error, Error.None) {return}
+		symbol := Symbol_ID(len((^Artifact_Data)(artifact).symbols))
+		info, info_error := symbol_info(artifact, symbol)
+		testing.expect_value(t, info_error, Error.None)
+		testing.expect(t, info.no_alias)
+	}
+}

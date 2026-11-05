@@ -11,7 +11,7 @@ Retained_Proc_Optional :: enum {
 }
 
 @(private="package", require_results)
-retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span, any_int := false) -> Error {
+retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span, any_int := false, no_alias := false) -> Error {
 	data, error := artifact_writable(artifact)
 	if error != .None {return error}
 	if params == 0 || results == 0 || params == results ||
@@ -23,6 +23,12 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 	if any_int {
 		if result {return .Invalid_Value}
 		valid, valid_error := is_any_int_parameter_type(artifact, value_type)
+		if valid_error != .None {return valid_error}
+		if !valid {return .Invalid_Type}
+	}
+	if no_alias {
+		if result {return .Invalid_Value}
+		valid, valid_error := is_no_alias_parameter_type(artifact, value_type)
 		if valid_error != .None {return valid_error}
 		if !valid {return .Invalid_Type}
 	}
@@ -49,7 +55,10 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 	defer if name_copy != nil {delete(name_copy, data.allocator)}
 	symbol, symbol_error := artifact_symbol(artifact, string(name_copy), scope, .Variable, value_type, false, span)
 	if symbol_error != .None {return symbol_error}
-	if any_int {return artifact_mark_parameter_any_int(artifact, symbol)}
+	if any_int {
+		if mark_error := artifact_mark_parameter_any_int(artifact, symbol); mark_error != .None {return mark_error}
+	}
+	if no_alias {return artifact_mark_parameter_no_alias(artifact, symbol)}
 	return .None
 }
 
