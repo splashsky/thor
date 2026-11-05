@@ -5153,6 +5153,8 @@ accept polymorphic element types after their component obligations are proven;
 dynamic SOA patterns also require a proven runtime allocator type. Concrete
 element types are checked through ordinary SOA resolution. A header binding
 shadows any enclosing declaration with the same name during these proofs.
+Named result types are checked before their names enter the signature scope.
+Blank or duplicate result names and unproven result types remain uncovered.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it

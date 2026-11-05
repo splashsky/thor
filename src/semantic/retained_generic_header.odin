@@ -603,12 +603,48 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			for part != 0 {
 				part_node, part_node_error := syntax.node(definition.tree, part)
 				if part_node_error != .None {return false, .Invalid_Value}
-				if part_node.kind == .Parameter_Declaration {return false, .None}
+				result_type := part
+				names := syntax.Node_ID(0)
+				if part_node.kind == .Parameter_Declaration {
+					info, info_error := retained_proc_part_type(definition, part, true, &report)
+					if info_error == .Uncovered_Construct {return false, .None}
+					if info_error != .None {return false, info_error}
+					if info.type_node == 0 || info.default_node != 0 || info.variadic ||
+					   info.c_vararg || info.invalid_c_vararg || info.any_int || info.no_alias || info.using_param {
+						return false, .None
+					}
+					result_type = info.type_node
+					names, part_error = syntax.first_child(definition.tree, part)
+					if part_error != .None || names == 0 {return false, .Invalid_Value}
+					names_node, names_error := syntax.node(definition.tree, names)
+					if names_error != .None {return false, .Invalid_Value}
+					if names_node.kind != .Name_List {return false, .None}
+				}
 				before := len(header.names)
-				known, known_error := retained_generic_declaration_type(definition, part, &header, 0)
+				known, known_error := retained_generic_declaration_type(definition, result_type, &header, 0)
 				if known_error != .None {return false, known_error}
 				if !known || len(header.names) != before || header.duplicate_count != 0 {return false, .None}
-				results += 1
+				if names == 0 {
+					results += 1
+				} else {
+					view, view_error := source.view(definition.snapshot)
+					if view_error != .None {return false, .Invalid_Value}
+					name, name_error := syntax.first_child(definition.tree, names)
+					if name_error != .None || name == 0 {return false, .Invalid_Value}
+					for name != 0 {
+						name_node, name_node_error := syntax.node(definition.tree, name)
+						if name_node_error != .None || name_node.kind != .Name ||
+						   source.validate_span(definition.snapshot, name_node.span) != .None {return false, .Invalid_Value}
+						if view.text[int(name_node.span.start):int(name_node.span.end)] == "_" {return false, .None}
+						if add_error := retained_generic_header_name(definition, name, false, &header); add_error != .None {
+							return false, add_error
+						}
+						if header.duplicate_count != 0 {return false, .None}
+						results += 1
+						name, name_error = syntax.next_sibling(definition.tree, name)
+						if name_error != .None {return false, .Invalid_Value}
+					}
+				}
 				part, part_error = syntax.next_sibling(definition.tree, part)
 				if part_error != .None {return false, .Invalid_Value}
 			}

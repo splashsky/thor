@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_named_result",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_named_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_named_result_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_named_result_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_named_result_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_named_result_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope"
+    },
+    {
+      "id": "m3runtime_generic_named_result_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_named_result_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope"
+    },
+    {
+      "id": "m3runtime_generic_named_result_blank",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_named_result_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Result value cannot be a blank identifer"
+    },
+    {
+      "id": "m3runtime_generic_named_result_blank_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_named_result_blank_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Result value cannot be a blank identifer"
+    },
+    {
       "id": "m3runtime_generic_aggregate_group",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_aggregate_group",
