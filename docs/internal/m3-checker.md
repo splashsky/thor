@@ -118,7 +118,12 @@ given where a case exists.
 - All 270 catalogued intrinsic procedure names report `Cannot assign built-in procedure`; the nine intrinsic type names check as type aliases.
 - An unaliased import from directory `bad-name` is rejected; the aliased form is accepted (`m3decl_invalid_import_name`).
 - `foreign import "system:abc.lib"` is accepted on windows_amd64 and rejected on js_wasm32 (invalid library name, undeclared `abc`); `.o` is accepted on both (`m3decl_foreign_implicit_paths`, `m3decl_foreign_implicit_wasm`).
-- Missing relative and `system:` libraries do not fail `check`; constant path lists are accepted; invalid attributes, nonconstant paths and duplicate library names are rejected.
+- Missing relative and `system:` libraries do not fail `check`; constant path
+  lists and `.o` files are accepted (`m3linkage_foreign_paths` and `_wrapped`);
+  invalid attributes, nonconstant paths and duplicate library names are
+  rejected. Foreign-import attributes, path-value and forbidden-extension
+  findings can coexist with body findings; their published order follows
+  source positions (`m3linkage_foreign_order` and `_wrapped`).
 - A resolved foreign-import path with a case-insensitive C, C++ or header
   extension is rejected after procedure bodies (`m3linkage_foreign_source` and
   `_wrapped`); an ordinary system library path is accepted
@@ -296,7 +301,7 @@ do not add evidence logs, counts or per-commit narration.
   and their attributes, and procedure signature preparation.
 - Known gaps: identity metadata (`ODIN_VERSION_HASH`, vendor, build-project
   name, microarchitecture, compile timestamp) is not supplied by the
-  development probe; graph-wide link-name validation is not implemented.
+  development probe; graph-wide link-name validation is incomplete.
 - Queue: `@(builtin)` runtime entities; kernel32 foreign import names;
   forward `when`; the allocation failure
   (826 MiB peak) seen in the census on `shared_name_later_const_runtime`.
