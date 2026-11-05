@@ -55,8 +55,26 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return {}, .Invalid_Value}
 	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 ||
-	   entry.typed || declaration.kind != .Value_Declaration || declaration.parent != 1 {
+	   entry.typed || declaration.kind != .Value_Declaration {
 		return {}, retained_uncovered_node(input, report)
+	}
+	if declaration.parent != 1 {
+		parent, parent_error := syntax.node(input.tree, declaration.parent)
+		if parent_error != .None {return {}, .Invalid_Value}
+		if parent.kind == .Attributed_Declaration {
+			if parent.parent != 1 && !entry.conditional_selected {return {}, retained_uncovered_node(input, report)}
+			view, view_error := source.view(input.snapshot)
+			if view_error != .None {return {}, .Invalid_Value}
+			file_private := false
+			declared, only_private, private_error := private_declaration(input.tree, declaration.parent, view.text, input.text_reader, &file_private)
+			if private_error != .None {return {}, private_error}
+			if !only_private || declared != entry.collected.declaration {return {}, retained_uncovered_node(input, report)}
+			if visibility_error := retained_validate_collected_visibility(input, file_private, report); visibility_error != .None {
+				return {}, visibility_error
+			}
+		} else if !entry.conditional_selected || parent.kind != .Block_Statement {
+			return {}, retained_uncovered_node(input, report)
+		}
 	}
 	names := 0
 	part, part_error := syntax.first_child(input.tree, entry.collected.declaration)

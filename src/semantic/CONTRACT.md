@@ -1370,11 +1370,14 @@ Its reserved identity is private until all fields succeed, and is reused for
 retries after uncovered or resource failures. Named member operands retain
 that nominal identity, including through forward expression references.
 Incomplete enum fields, local or attributed enums and parenthesized enum type
-expressions remain uncovered. An unattributed, direct, single-name package/file
+expressions remain uncovered. A single-name package/file
 declaration whose checked initializer produces a type operand becomes a
 transparent type alias even when that operand has no symbol, except `any` and
 `typeid`, whose aliasing remains
-uncovered. A registered forward alias may recursively resolve another
+uncovered. Unattributed declarations and selected file-level conditional
+declarations are accepted; a represented `private` attribute is accepted
+only when its collected visibility and scope agree. Other attributes and
+unproven selection or visibility remain uncovered. A registered forward alias may recursively resolve another
 registered identifier declaration; cycle and stable-binding requirements are
 the same as for constants. The checked alias retains the underlying type
 identity and is marked as an alias for type-name rendering. A type-syntax
