@@ -46,6 +46,7 @@ Addressing_Mode :: enum {
 	SOA_Variable,
 	Swizzle_Value,
 	Swizzle_Variable,
+	Generic_Procedure,
 }
 
 Builtin_ID :: distinct u32

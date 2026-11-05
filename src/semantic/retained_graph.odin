@@ -629,6 +629,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				valid_mode := operand.mode == .Variable if kind == .Variable else
 				              operand.mode == .Procedure_Group && operand.symbol == declaration.symbol if kind == .Procedure_Group else
 				              operand.mode == .Type || kind == .Constant && (operand.mode == .Constant || operand.mode == .Generic_Record ||
+				              operand.mode == .Generic_Procedure && operand.symbol != 0 ||
 				              operand.mode == .Procedure_Group && operand.symbol != 0 ||
 				              operand.mode == .Value && operand.symbol != 0 || operand.mode == .Builtin && operand.builtin != 0 ||
 				              operand.mode == .Import_Name && operand.symbol != 0)

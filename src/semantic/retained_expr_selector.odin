@@ -7,6 +7,11 @@ import "core:mem"
 
 @(private="package")
 retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_expr_selector_internal(input, report)
+}
+
+@(private="package")
+retained_expr_selector_internal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, allow_generic_procedure := false) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	base_id, base_error := syntax.first_child(input.tree, input.node)
@@ -95,6 +100,16 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	}
 	kind, kind_error = symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
+	if allow_generic_procedure && kind == .Procedure {
+		proven, proof_error := retained_prove_generic_procedure(input, symbol)
+		if proof_error != .None {return {}, proof_error}
+		if proven {
+			if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
+				return {}, dependency_error
+			}
+			return {mode = .Generic_Procedure, symbol = symbol, provenance = {input.node, node.span}}, .None
+		}
+	}
 	if kind == .Type_Name {
 		type, type_error := symbol_type(data.artifact, symbol)
 		if type_error != .None {return {}, type_error}
@@ -107,13 +122,17 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode == .Generic_Procedure && !allow_generic_procedure {
+		return retained_expr_uncovered(input, report)
+	}
 	if resolved.mode == .Import_Name {return retained_expr_uncovered(input, report)}
 	if resolved.mode != .Invalid {
 		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
 			return {}, dependency_error
 		}
 	}
-	if kind != .Constant || resolved.mode != .Value || resolved.symbol == 0 {resolved.symbol = symbol}
+	if kind != .Constant || resolved.mode != .Value && resolved.mode != .Generic_Procedure ||
+	   resolved.symbol == 0 {resolved.symbol = symbol}
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None
 }

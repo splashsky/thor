@@ -1398,6 +1398,14 @@ dependency edges, and therefore retains the original call policies and
 defaults; it does not schedule another body. A changed target kind or type
 invalidates a cached alias. Attributed aliases, typed aliases and unproven
 procedure values remain uncovered.
+An unattributed, untyped package/file constant may also alias a procedure
+whose generic header has been proven, including another such alias and
+transparent parentheses around a direct or exported package reference.
+`Addressing_Mode.Generic_Procedure` carries the original procedure symbol and
+zero type, exact value and builtin ID; it does not represent a concrete
+procedure value, instantiate a signature or schedule a body. Ordinary
+expression uses of that operand remain uncovered. Cached aliases reject a
+changed target kind or type.
 An unattributed, untyped package/file constant may alias a resolved import,
 including another such alias and transparent parentheses. Its
 `Addressing_Mode.Import_Name` operand retains the original import symbol; it

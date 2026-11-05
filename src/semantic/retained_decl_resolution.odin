@@ -321,6 +321,15 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 				return {}, .Invalid_Value
 			}
 		}
+		if artifact.symbols[int(symbol) - 1].kind == .Constant && entry.operand.mode == .Generic_Procedure {
+			target := entry.operand.symbol
+			if target == 0 || u64(target) > u64(len(artifact.symbols)) || entry.operand.type != 0 ||
+			   entry.operand.exact != 0 || entry.operand.builtin != 0 ||
+			   artifact.symbols[int(symbol) - 1].type != 0 ||
+			   artifact.symbols[int(target) - 1].kind != .Procedure || artifact.symbols[int(target) - 1].type != 0 {
+				return {}, .Invalid_Value
+			}
+		}
 		return entry.operand, .None
 	case .Constructed:
 		if constructing_type {
@@ -470,7 +479,16 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if group_shape.kind == .Identifier_Expression {
 		identifier_input := declaration_input
 		identifier_input.node = group_node
-		operand, expression_error = retained_expr_identifier_internal(identifier_input, report, true)
+		operand, expression_error = retained_expr_identifier_internal(identifier_input, report, true, type_node == 0)
+		if expression_error == .None {
+			value, value_error := syntax.node(declaration_input.tree, value_node)
+			if value_error != .None {return {}, .Invalid_Value}
+			operand.provenance = {value_node, value.span}
+		}
+	} else if group_shape.kind == .Selector_Expression {
+		selector_input := declaration_input
+		selector_input.node = group_node
+		operand, expression_error = retained_expr_selector_internal(selector_input, report, type_node == 0)
 		if expression_error == .None {
 			value, value_error := syntax.node(declaration_input.tree, value_node)
 			if value_error != .None {return {}, .Invalid_Value}
@@ -508,7 +526,8 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	}
 	if type_node == 0 && (operand.mode == .Procedure_Group ||
 	   entry.declaring_scope == entry.file_scope &&
-	   (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name)) {
+	   (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name ||
+	    operand.mode == .Generic_Procedure)) {
 		return retained_resolve_alias_declaration(declaration_input, index, operand, report)
 	}
 	if operand.mode != .Constant {

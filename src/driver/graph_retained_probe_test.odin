@@ -1410,6 +1410,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
 	   path != "/retained-imaginary" && path != "/retained-replay" && path != "/retained-replay-wrapped" &&
+	   path != "/retained-generic-alias" && path != "/retained-generic-alias-wrapped" &&
+	   path != "/retained-generic-alias-use" &&
 	   path != "/retained-uninitialized" && path != "/retained-uninitialized-wrapped" &&
 	   path != "/retained-empty-variable" && path != "/retained-empty-variable-wrapped" &&
 	   path != "/retained-when-variable" && path != "/retained-when-variable-wrapped" &&
@@ -2984,6 +2986,16 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nA :: (B)\nB :: (int)\nmain :: proc() {}\n"
 	case "/retained-replay/b.odin", "/retained-replay-wrapped/b.odin":
 		text = "package p\n"
+	case "/retained-generic-alias/a.odin":
+		text = "package p\nQueue :: struct($T: typeid) {data: [dynamic]T}\nf :: proc(q: ^$Q/Queue($T), x: T) {}\na :: f\nb :: a\n"
+	case "/retained-generic-alias-wrapped/a.odin":
+		text = "package p\nQueue :: (struct($T: typeid) {data: ([dynamic](T))})\nf :: proc(q: (^(($Q/Queue($T)))), x: (T)) {}\na :: ((f))\nb :: ((a))\n"
+	case "/retained-generic-alias/b.odin", "/retained-generic-alias-wrapped/b.odin":
+		text = "package p\n"
+	case "/retained-generic-alias-use/a.odin":
+		text = "package p\nf :: proc(x: $T) -> T {return x}\na :: f\nmain :: proc() {a(1)}\n"
+	case "/retained-generic-alias-use/b.odin":
+		text = "package p\n"
 	case "/retained-uninitialized/a.odin":
 		text = "package p\nvalue, other: int\nitems: []^int\n"
 	case "/retained-uninitialized-wrapped/a.odin":
@@ -3321,6 +3333,40 @@ graph_retained_program_replays_resolved_type_declarations :: proc(t: ^testing.T)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	}
+}
+
+// Reference: m3fmt_generic_alias and its wrapped form.
+@(test)
+graph_retained_program_resolves_generic_procedure_aliases :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-generic-alias", "/retained-generic-alias-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	}
+}
+
+@(test)
+graph_retained_generic_procedure_alias_use_fails_closed :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-generic-alias-use", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
 }
 
 @(test)

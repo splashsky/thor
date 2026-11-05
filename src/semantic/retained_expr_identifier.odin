@@ -51,7 +51,7 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 }
 
 @(private="package")
-retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, allow_import: bool) -> (Retained_Operand, Error) {
+retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, allow_import: bool, allow_generic_procedure := false) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	view, view_error := source.view(input.snapshot)
@@ -108,6 +108,16 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 	}
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return {}, kind_error}
+	if allow_generic_procedure && kind == .Procedure {
+		proven, proof_error := retained_prove_generic_procedure(input, symbol)
+		if proof_error != .None {return {}, proof_error}
+		if proven {
+			if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+				return {}, dependency_error
+			}
+			return {mode = .Generic_Procedure, symbol = symbol, provenance = {input.node, node.span}}, .None
+		}
+	}
 	if kind == .Label {
 		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 		prefix, suffix := "'", "' is a label and cannot be used as an expression"
@@ -157,6 +167,9 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode == .Generic_Procedure && !allow_generic_procedure {
+		return retained_expr_uncovered(input, report)
+	}
 	if resolved.mode == .Import_Name && !allow_import {
 		return retained_import_value_error(input, report, node, name)
 	}
@@ -165,7 +178,8 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 			return {}, dependency_error
 		}
 	}
-	if kind != .Constant || (resolved.mode != .Value && resolved.mode != .Import_Name) || resolved.symbol == 0 {
+	if kind != .Constant || (resolved.mode != .Value && resolved.mode != .Import_Name &&
+	   resolved.mode != .Generic_Procedure) || resolved.symbol == 0 {
 		resolved.symbol = symbol
 	}
 	resolved.provenance = {input.node, node.span}

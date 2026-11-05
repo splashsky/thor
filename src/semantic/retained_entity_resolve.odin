@@ -136,6 +136,13 @@ retained_resolve_alias_declaration :: proc(input: Retained_Check_Input, index: i
 		if type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); type_error != .None {
 			return {}, type_error
 		}
+	case .Generic_Procedure:
+		if operand.symbol == 0 || u64(operand.symbol) > u64(len(artifact.symbols)) || operand.type != 0 ||
+		   operand.exact != 0 || operand.builtin != 0 ||
+		   artifact.symbols[int(operand.symbol) - 1].kind != .Procedure ||
+		   artifact.symbols[int(operand.symbol) - 1].type != 0 {
+			return {}, retained_uncovered_node(input, report)
+		}
 	case .Builtin:
 		if operand.builtin == 0 || operand.type != 0 || operand.exact != 0 {
 			return {}, retained_uncovered_node(input, report)
