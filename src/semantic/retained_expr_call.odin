@@ -168,13 +168,45 @@ retained_spread_call_argument :: proc(input: Retained_Check_Input, id: syntax.No
 
 @(private="package")
 retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	return retained_expr_call_with_inline_policy(input, report, .Default)
+}
+
+@(private="package")
+retained_expr_call_with_inline_policy :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, policy: Retained_Procedure_Inline_Policy) -> (Retained_Operand, Error) {
 	instance: Retained_Generic_Call
 	defer if instance.binding_storage != nil {delete(instance.binding_storage, input.scratch)}
 	defer if instance.values != nil {delete(instance.values, input.scratch)}
 	start := 0
 	if input.diagnostics != nil {start = input.diagnostics.message_count}
-	result, error := retained_expr_call_inner(input, report, &instance)
-	if error != .None || instance.owner == 0 || !retained_call_diagnostics_clean(input, start) {
+	selected: Retained_Operand
+	result, error := retained_expr_call_inner(input, report, &instance, policy, &selected)
+	if error != .None {return result, error}
+	if policy != .Default && instance.owner != 0 {return retained_expr_uncovered(input, report)}
+	if policy != .Default && selected.type != 0 && result.mode != .Invalid {
+		if !retained_call_diagnostics_clean(input, start) {return retained_expr_uncovered(input, report)}
+		if policy == .Force_Inline && selected.symbol != 0 {
+			data := (^Retained_Checker_Data)(input.checker)
+			kind, kind_error := symbol_kind(data.artifact, selected.symbol)
+			if kind_error != .None {return {}, kind_error}
+			if kind == .Procedure {
+				declaration, found, declaration_error := retained_generic_declaration(data, selected.symbol)
+				if declaration_error != .None {return {}, declaration_error}
+				if !found || declaration.state != .Resolved {return retained_expr_uncovered(input, report)}
+				for entry in data.inline_policies {
+					if entry.symbol != selected.symbol || entry.policy != .Force_No_Inline {continue}
+					if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+					node, node_error := syntax.node(input.tree, input.node)
+					if node_error != .None {return {}, .Invalid_Value}
+					if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+						code = "SEM010", severity = .Error, primary = node.span,
+						message = "'#force_inline' cannot be applied to a procedure that has been marked as '#force_no_inline'",
+					}); diagnostic_error != .None {return {}, diagnostic_error}
+					break
+				}
+			}
+		}
+	}
+	if instance.owner == 0 || !retained_call_diagnostics_clean(input, start) {
 		return result, error
 	}
 	valid, finish_error := retained_generic_call_finish(input, &instance, report)
@@ -205,7 +237,7 @@ retained_optional_call_result :: proc(input: Retained_Check_Input, report: ^Unco
 }
 
 @(private="package")
-retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, instance: ^Retained_Generic_Call) -> (Retained_Operand, Error) {
+retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, policy := Retained_Procedure_Inline_Policy.Default, selected: ^Retained_Operand = nil) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
 	diagnostic_start := 0
@@ -227,9 +259,13 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if callee_node.kind == .Asm_Template || callee_node.kind == .Parenthesized_Expression {
 		empty_asm, asm_error := retained_empty_asm_call(input, callee_id, args_id)
 		if asm_error != .None {return {}, asm_error}
-		if empty_asm {return {mode = .No_Value, provenance = {input.node, node.span}, call_falls_through = true}, .None}
+		if empty_asm {
+			if policy != .Default {return retained_expr_uncovered(input, report)}
+			return {mode = .No_Value, provenance = {input.node, node.span}, call_falls_through = true}, .None
+		}
 	}
 	if callee_node.kind == .Basic_Directive {
+		if policy != .Default {return retained_expr_uncovered(input, report)}
 		hash_id, hash_error := syntax.first_child(input.tree, callee_id)
 		if hash_error != .None || hash_id == 0 {return {}, .Invalid_Value}
 		name_id, name_error := syntax.next_sibling(input.tree, hash_id)
@@ -295,11 +331,13 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}
 	}
 	if callee.mode == .Generic_Record {
+		if policy != .Default {return retained_expr_uncovered(input, report)}
 		record, recognized, record_error := retained_generic_record_call(input, report, callee, callee_id, args_id)
 		if record_error != .None || recognized {return record, record_error}
 		return retained_expr_uncovered(input, report)
 	}
 	if callee.mode == .Type {
+		if policy != .Default {return retained_expr_uncovered(input, report)}
 		if callee.type == 0 {return retained_expr_uncovered(input, report)}
 		argument, argument_error := syntax.first_child(input.tree, args_id)
 		if argument_error != .None {return {}, .Invalid_Value}
@@ -323,6 +361,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	group_selected := callee.mode == .Procedure_Group
 	if group_selected {
+		if policy != .Default {return retained_expr_uncovered(input, report)}
 		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report)
 		if select_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if select_error != .None {return {}, select_error}
@@ -344,6 +383,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	if callee.mode == .Builtin {
 		if callee.builtin == 0 {return {}, .Invalid_Value}
+		if policy != .Default {return retained_inline_builtin_call(input, report, callee, args_id)}
 		if callee_error := retained_check_builtin_callee(input, report, callee, args_id); callee_error != .None {
 			return {}, callee_error
 		}
@@ -369,6 +409,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}
+	if selected != nil {selected^ = callee}
 	if callee.symbol != 0 {
 		if retained_instrumentation_enabled(input.checker, callee.symbol) {return retained_expr_uncovered(input, report)}
 		for deferred in (^Retained_Checker_Data)(input.checker).deferred_procedures {

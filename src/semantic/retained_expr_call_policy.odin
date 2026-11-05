@@ -17,7 +17,7 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 	after, after_error := syntax.next_sibling(input.tree, call)
 	hash_node, hash_node_error := syntax.node(input.tree, hash)
 	name_node, name_node_error := syntax.node(input.tree, name)
-	call_node, call_node_error := syntax.node(input.tree, call)
+	_, call_node_error := syntax.node(input.tree, call)
 	view, view_error := source.view(input.snapshot)
 	if after_error != .None || after != 0 || hash_node_error != .None || name_node_error != .None ||
 	   call_node_error != .None || view_error != .None || hash_node.kind != .Operator || name_node.kind != .Name ||
@@ -31,7 +31,7 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	policy := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if policy != "force_inline" && policy != "force_no_inline" {return retained_expr_uncovered(input, report)}
-	_, procedure_node, procedure_error := retained_builtin_unparen(input.tree, call)
+	target, procedure_node, procedure_error := retained_builtin_unparen(input.tree, call)
 	if procedure_error != .None {return {}, procedure_error}
 	if procedure_node.kind == .Procedure_Expression {
 		procedure, inline_policy, value_error := retained_procedure_value(input, input.node, report)
@@ -55,11 +55,23 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 		result.provenance = {input.node, node.span}
 		return result, .None
 	}
-	if call_node.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
-	callee, callee_error := syntax.first_child(input.tree, call)
+	if procedure_node.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
+	call_input := input
+	call_input.node = target
+	inline_policy := Retained_Procedure_Inline_Policy.Force_Inline
+	if policy == "force_no_inline" {inline_policy = .Force_No_Inline}
+	result, result_error := retained_expr_call_with_inline_policy(call_input, report, inline_policy)
+	if result_error != .None {return {}, result_error}
+	result.provenance = {input.node, node.span}
+	return result, .None
+}
+
+@(private="package")
+retained_inline_builtin_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, arguments: syntax.Node_ID) -> (Retained_Operand, Error) {
+	call_node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None || call_node.kind != .Call_Expression {return {}, .Invalid_Value}
+	callee, callee_error := syntax.first_child(input.tree, input.node)
 	if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
-	arguments, arguments_error := syntax.next_sibling(input.tree, callee)
-	if arguments_error != .None || arguments == 0 {return {}, .Invalid_Value}
 	next, next_error := syntax.next_sibling(input.tree, arguments)
 	callee_node, callee_node_error := syntax.node(input.tree, callee)
 	arguments_node, arguments_node_error := syntax.node(input.tree, arguments)
@@ -80,17 +92,10 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 		argument, first_error = syntax.next_sibling(input.tree, argument)
 		if first_error != .None {return {}, .Invalid_Value}
 	}
-	callee_input := input
-	callee_input.node, callee_input.expected_type = callee, 0
-	operand, callee_check_error := check_retained_expression(callee_input, report)
-	if callee_check_error != .None {return {}, callee_check_error}
-	if operand.mode != .Builtin || operand.builtin == 0 {return retained_expr_uncovered(input, report)}
-	call_input := input
-	call_input.node = call
 	previous_messages := 0
 	if input.diagnostics != nil {previous_messages = input.diagnostics.message_count}
-	if callee_error := retained_check_builtin_callee(call_input, report, operand, arguments); callee_error != .None {
-		return {}, callee_error
+	if builtin_callee_error := retained_check_builtin_callee(input, report, operand, arguments); builtin_callee_error != .None {
+		return {}, builtin_callee_error
 	}
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if input.diagnostics.message_count == previous_messages {
@@ -100,7 +105,7 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 		}); diagnostic_error != .None {return {}, diagnostic_error}
 	}
 	builtin_start := input.diagnostics^
-	result, result_error := retained_check_builtin_after_callee(call_input, operand.builtin, report)
+	result, result_error := retained_check_builtin_after_callee(input, operand.builtin, report)
 	if result_error != .None {return {}, result_error}
 	result.optional_exit_statement = false
 	for message in input.diagnostics.messages[builtin_start.message_count:input.diagnostics.message_count] {
@@ -109,6 +114,5 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 			return retained_expr_uncovered(input, report)
 		}
 	}
-	result.provenance = {input.node, node.span}
 	return result, .None
 }

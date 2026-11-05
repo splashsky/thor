@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3calls_inline_call", "category": "checker_calls", "path": "cases/m3calls_inline_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3calls_inline_call_wrapped", "category": "checker_calls", "path": "cases/m3calls_inline_call_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3calls_inline_conflict", "category": "expression_rejection", "path": "cases/m3calls_inline_conflict", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'#force_inline' cannot be applied"},
+    {"id": "m3calls_inline_conflict_wrapped", "category": "expression_rejection", "path": "cases/m3calls_inline_conflict_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'#force_inline' cannot be applied"},
     {"id": "m3calls_inline_local", "category": "checker_statements", "path": "cases/m3calls_inline_local", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3calls_inline_local_wrapped", "category": "checker_statements", "path": "cases/m3calls_inline_local_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_static_slice_string_cast", "category": "expression_rejection", "path": "cases/m3runtime_static_slice_string_cast", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},

@@ -2397,12 +2397,21 @@ literal handler. For a registered local constant procedure the declaration's
 inline policy is recorded against its symbol; a variable initializer does not
 attach the policy to its enclosing procedure. Parentheses are transparent.
 The wrapper preserves the literal's operand except for its source provenance.
+For a checked ordinary procedure call, the same wrappers retain the call's
+operand, dependencies, effects and flow facts, with wrapper provenance.
+After successful argument checking, `#force_inline` on a resolved procedure
+entity marked `#force_no_inline` records the reference conflict at the call.
+Procedure variables do not inherit their initializer's declaration policy.
+The entity's declaration must be resolved; missing diagnostics storage,
+generic instances and procedure-group selection remain uncovered.
+Call-policy wrappers are transparent when determining whether a required
+result is consumed.
 An expression-level `#force_inline` or `#force_no_inline` directly wrapping
 an identifier-resolved builtin call records the reference's inlining error
 before checking the builtin arguments, unless a builtin-alias finding at the
 same position takes precedence.
-Mixed named and positional arguments, other call forms, procedure-call inlining
-and tailing policies remain uncovered. A builtin diagnostic at the same
+Mixed named and positional builtin arguments, unrepresented call forms, and
+tailing policies remain uncovered. A builtin diagnostic at the same
 position as the policy error discards findings from builtin argument checking
 and fails closed rather than returning a duplicate finding. A missing sink
 fails closed; recording and builtin errors propagate. The handler borrows

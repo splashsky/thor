@@ -1594,6 +1594,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-inline" && path != "/retained-inline-wrapped" &&
 	   path != "/retained-inline-conflict" && path != "/retained-inline-runtime" &&
 	   path != "/retained-inline-local" && path != "/retained-inline-local-wrapped" &&
+	   path != "/retained-inline-call" && path != "/retained-inline-call-wrapped" &&
+	   path != "/retained-inline-call-conflict" && path != "/retained-inline-call-conflict-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2410,6 +2412,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {g :: #force_inline proc \"contextless\" () {}; h := #force_no_inline proc \"contextless\" () {}; _, _ = g, h}\n"
 	case "/retained-inline-local-wrapped/a.odin":
 		text = "package p\nf :: proc \"contextless\" () {g :: (#force_inline (proc \"contextless\" () {})); h := (#force_no_inline (proc \"contextless\" () {})); _, _ = (g), (h)}\n"
+	case "/retained-inline-call/a.odin":
+		text = "package p\nf :: proc \"contextless\" (x: int) -> int {return x}\ng :: proc \"contextless\" (x: int) -> int {return #force_inline f(x)}\nh :: proc \"contextless\" (x: int) -> int {return #force_no_inline f(x)}\nj :: #force_no_inline proc \"contextless\" (x: int) -> int {return x}\nk :: proc \"contextless\" (x: int) -> int {p := j; return #force_inline p(x)}\n"
+	case "/retained-inline-call-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (x: (int)) -> (int) {return (x)})\ng :: proc \"contextless\" (x: int) -> int {return (#force_inline (f)((x)))}\nh :: proc \"contextless\" (x: int) -> int {return (#force_no_inline (f)((x)))}\nj :: (#force_no_inline proc \"contextless\" (x: int) -> int {return x})\nk :: proc \"contextless\" (x: int) -> int {p := (j); return (#force_inline (p)((x)))}\n"
+	case "/retained-inline-call-conflict/a.odin":
+		text = "package p\nf :: #force_no_inline proc \"contextless\" (x: int) -> int {return x}\ng :: proc \"contextless\" (x: int) -> int {return #force_inline f(x)}\n"
+	case "/retained-inline-call-conflict-wrapped/a.odin":
+		text = "package p\nf :: (#force_no_inline (proc \"contextless\" (x: int) -> int {return x}))\ng :: proc \"contextless\" (x: int) -> int {return (#force_inline (f)((x)))}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2919,7 +2929,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin",
 	     "/retained-private-var/b.odin", "/retained-private-var-wrapped/b.odin", "/retained-private-var-unknown/b.odin",
 	     "/retained-inline/b.odin", "/retained-inline-wrapped/b.odin", "/retained-inline-conflict/b.odin",
-	     "/retained-inline-runtime/b.odin", "/retained-inline-local/b.odin", "/retained-inline-local-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-inline-runtime/b.odin", "/retained-inline-local/b.odin", "/retained-inline-local-wrapped/b.odin",
+	     "/retained-inline-call/b.odin", "/retained-inline-call-wrapped/b.odin", "/retained-inline-call-conflict/b.odin",
+	     "/retained-inline-call-conflict-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -5138,6 +5150,7 @@ graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
 		{"/libs", "/retained-inline", .Completeness}, {"/libs", "/retained-inline-wrapped", .Completeness},
 		{"/libs", "/retained-inline-conflict", .Bodies}, {"/runtime-inline", "/retained-inline-runtime", .Completeness},
 		{"/libs", "/retained-inline-local", .Completeness}, {"/libs", "/retained-inline-local-wrapped", .Completeness},
+		{"/libs", "/retained-inline-call", .Completeness}, {"/libs", "/retained-inline-call-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -5151,6 +5164,30 @@ graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_reports_inline_call_conflict :: proc(t: ^testing.T) {
+	for example in ([?]struct {path, prefix, call: string}{
+		{"/retained-inline-call-conflict", "package p\nf :: #force_no_inline proc \"contextless\" (x: int) -> int {return x}\ng :: proc \"contextless\" (x: int) -> int {return #force_inline ", "f(x)"},
+		{"/retained-inline-call-conflict-wrapped", "package p\nf :: (#force_no_inline (proc \"contextless\" (x: int) -> int {return x}))\ng :: proc \"contextless\" (x: int) -> int {return (#force_inline ", "(f)((x))"},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Expression)
+		testing.expect_value(t, result.first.start, u64(len(example.prefix)))
+		testing.expect_value(t, result.first.end, u64(len(example.prefix) + len(example.call)))
 	}
 }
 

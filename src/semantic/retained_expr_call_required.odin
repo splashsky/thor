@@ -11,6 +11,18 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 		if node.parent == 0 {return false, .None}
 		parent, parent_error := syntax.node(input.tree, node.parent)
 		if parent_error != .None {return false, .Invalid_Value}
+		if parent.kind == .Call_Policy_Expression {
+			hash, hash_error := syntax.first_child(input.tree, node.parent)
+			if hash_error != .None || hash == 0 {return false, .Invalid_Value}
+			name, name_error := syntax.next_sibling(input.tree, hash)
+			if name_error != .None || name == 0 {return false, .Invalid_Value}
+			child, child_error := syntax.next_sibling(input.tree, name)
+			if child_error != .None || child != current {return false, .Invalid_Value}
+			after, after_error := syntax.next_sibling(input.tree, child)
+			if after_error != .None || after != 0 {return false, .Invalid_Value}
+			current = node.parent
+			continue
+		}
 		if parent.kind == .Parenthesized_Expression {
 			only, only_error := syntax.first_child(input.tree, node.parent)
 			if only_error != .None || only != current {return false, .Invalid_Value}
