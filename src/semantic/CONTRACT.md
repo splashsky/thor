@@ -2683,7 +2683,9 @@ relation and fail closed.
 a runtime value of its cstring16 hint, when present, or a multipointer to u16.
 Its `utf16_cstring_source` is a checker-scoped exact handle to the original
 string bytes, retained only on the direct operand and transparent parentheses;
-zero means no such evidence. Unrepresented arguments and diagnostics fail closed.
+zero means no such evidence. Represented nonconstant or nonstring values with
+renderable simple expressions report the reference's constant-string diagnostic;
+unrepresented arguments and diagnostics fail closed.
 `retained_utf16_cstring_source(checker, operand, output) -> (count, Error)`
 copies those bytes, including embedded NULs, into caller-owned storage and
 returns the byte count; it does not append a terminator. The checker and operand

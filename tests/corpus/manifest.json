@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_utf16_cstring_variable",
+      "category": "call_checking",
+      "path": "cases/m3builtin_utf16_cstring_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'constant_utf16_cstring' expected a constant string value"
+    },
+    {
+      "id": "m3builtin_utf16_cstring_variable_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_utf16_cstring_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'constant_utf16_cstring' expected a constant string value"
+    },
+    {
+      "id": "m3builtin_utf16_cstring_integer",
+      "category": "call_checking",
+      "path": "cases/m3builtin_utf16_cstring_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'constant_utf16_cstring' expected a constant string value"
+    },
+    {
+      "id": "m3builtin_utf16_cstring_integer_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_utf16_cstring_integer_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'constant_utf16_cstring' expected a constant string value"
+    },
+    {
       "id": "m3builtin_atomic_explicit_bit_set",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_explicit_bit_set",
