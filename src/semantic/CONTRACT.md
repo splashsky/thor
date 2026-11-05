@@ -5151,8 +5151,7 @@ carrying that policy and invalid parameter types remain uncovered.
 parameters may be validated for template deferral; ordinary signatures and
 calls retain no such proof.
 Generic headers may defer a single non-C variadic parameter with a proven
-element type and independently checked trailing defaults. Variadic group
-membership remains uncovered until overload identity is proven.
+element type and independently checked trailing defaults.
 Fixed-array lengths and fixed-capacity dynamic-array capacities in deferred
 headers may be independently checked integer constants, unconstrained
 polymorphic type names, or authenticated polymorphic value parameters.
@@ -6151,6 +6150,8 @@ identity. Unproven SOA field layouts still fail closed.
 Represented map patterns compare key and value identity independently.
 Type and value parameter declarations participate in the same pattern proof;
 specialized `typeid` parameters compare their checked specialization.
+Variadic template parameters compare as slices; indistinguishable signatures
+and mixed variadic-template/concrete comparisons remain uncovered.
 Publishing a group with represented non-scalar parameter types does not
 authorize overload trials or calls for types outside their existing domains.
 

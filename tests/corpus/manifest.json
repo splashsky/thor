@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_variadic_group_distinct",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_variadic_group_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_variadic_group_distinct_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_variadic_group_distinct_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3runtime_generic_variadic",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_variadic",

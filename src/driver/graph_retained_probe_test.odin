@@ -1394,6 +1394,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-variadic" && path != "/retained-generic-variadic-wrapped" &&
 	   path != "/retained-generic-variadic-invalid" && path != "/retained-generic-variadic-invalid-wrapped" &&
 	   path != "/retained-generic-variadic-group" && path != "/retained-generic-variadic-group-wrapped" &&
+	   path != "/retained-generic-variadic-group-distinct" && path != "/retained-generic-variadic-group-distinct-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1821,6 +1822,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\na :: proc(x: $T, args: ..T) {}\nb :: proc(x: $U, args: []U) {}\ng :: proc{a, b}\n"
 	case "/retained-generic-variadic-group-wrapped/a.odin":
 		text = "package p\na :: (proc(x: ($T), args: ..(T)) {})\nb :: (proc(x: ($U), args: ([](U))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-variadic-group-distinct/a.odin":
+		text = "package p\na :: proc(x: $T, #no_broadcast args: ..T, loc := #caller_location) {}\nb :: proc(x: $U, args: []int, loc := #caller_location) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-variadic-group-distinct-wrapped/a.odin":
+		text = "package p\na :: (proc(x: ($T), #no_broadcast args: ..(T), loc := (#caller_location)) {})\nb :: (proc(x: ($U), args: ([](int)), loc := (#caller_location)) {})\ng :: (proc{a, b})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1950,6 +1955,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-variadic/b.odin", "/retained-generic-variadic-wrapped/b.odin",
 	     "/retained-generic-variadic-invalid/b.odin", "/retained-generic-variadic-invalid-wrapped/b.odin",
 	     "/retained-generic-variadic-group/b.odin", "/retained-generic-variadic-group-wrapped/b.odin",
+	     "/retained-generic-variadic-group-distinct/b.odin", "/retained-generic-variadic-group-distinct-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -3092,6 +3098,7 @@ graph_retained_program_defers_variadic_templates :: proc(t: ^testing.T) {
 		{"/retained-generic-variadic", .Completeness}, {"/retained-generic-variadic-wrapped", .Completeness},
 		{"/retained-generic-variadic-invalid", .Resolution}, {"/retained-generic-variadic-invalid-wrapped", .Resolution},
 		{"/retained-generic-variadic-group", .Resolution}, {"/retained-generic-variadic-group-wrapped", .Resolution},
+		{"/retained-generic-variadic-group-distinct", .Completeness}, {"/retained-generic-variadic-group-distinct-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -3105,6 +3112,9 @@ graph_retained_program_defers_variadic_templates :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-generic-variadic-group" || example.path == "/retained-generic-variadic-group-wrapped" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)
+		}
 	}
 }
 
