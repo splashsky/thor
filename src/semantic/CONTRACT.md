@@ -3524,8 +3524,12 @@ dispatch reports an uncovered construct instead of fabricating a finding.
 
 Binary dispatch checks supported scalar operands, promotes untyped numeric
 identities, validates operator categories, and folds constants with the exact
-engine. Comparison and logical results have untyped boolean identity. Integer
-zero-divisor behavior uses the supplied checking option. Supported operator
+engine. Comparison and logical results have untyped boolean identity.
+Equality and inequality against untyped `nil` also accept a nonconstant
+value or variable of a proven nilable type, in either operand order, and
+produce a nonconstant untyped boolean. Two nil operands, non-nilable types,
+ordered comparisons and unrepresented operand modes remain uncovered.
+Integer zero-divisor behavior uses the supplied checking option. Supported operator
 and zero-divisor errors are copied to the diagnostic sink; rules that cannot
 be determined or represented return an uncovered construct. Operand storage
 is borrowed during checking; successful exact results remain checker-owned.

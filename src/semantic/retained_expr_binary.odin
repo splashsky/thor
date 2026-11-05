@@ -241,6 +241,29 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group || right.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
+	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
+	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
+	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}
+	if right_basic_error != .None && right_basic_error != .Invalid_Kind {return {}, right_basic_error}
+	left_untyped := left_basic_error == .None && left_basic.untyped != .Invalid
+	right_untyped := right_basic_error == .None && right_basic.untyped != .Invalid
+	left_nil := left_untyped && left_basic.untyped == .Nil && left.mode == .Value && left.exact == 0
+	right_nil := right_untyped && right_basic.untyped == .Nil && right.mode == .Value && right.exact == 0
+	if is_comparison && (comparison == .Equal || comparison == .Not_Equal) && left_nil != right_nil {
+		other := right if left_nil else left
+		if other.mode != .Value && other.mode != .Variable {return retained_expr_uncovered(input, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, other.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		nilable, nil_error := retained_nilable(data.artifact, other.type)
+		if nil_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if nil_error != .None {return {}, nil_error}
+		if !nilable {return retained_expr_uncovered(input, report)}
+		result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+		if type_error != .None {return {}, type_error}
+		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	}
 	if is_comparison {
 		left_enum, left_enum_error := retained_complete_enum_operand(data.artifact, left)
 		right_enum, right_enum_error := retained_complete_enum_operand(data.artifact, right)
@@ -267,12 +290,6 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			return result, .None
 		}
 	}
-	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
-	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
-	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}
-	if right_basic_error != .None && right_basic_error != .Invalid_Kind {return {}, right_basic_error}
-	left_untyped := left_basic_error == .None && left_basic.untyped != .Invalid
-	right_untyped := right_basic_error == .None && right_basic.untyped != .Invalid
 	left_class, left_class_error := retained_value_class(data.artifact, left.type)
 	right_class, right_class_error := retained_value_class(data.artifact, right.type)
 	if left_class_error == .Invalid_Kind || right_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
