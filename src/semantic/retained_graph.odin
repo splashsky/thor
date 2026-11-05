@@ -79,13 +79,6 @@ Retained_Program_Body :: struct {
 	expression: syntax.Node_ID,
 }
 
-@(private="package")
-Retained_Program_When :: struct {
-	file_index: int,
-	node: syntax.Node_ID,
-	complete: bool,
-}
-
 @(private="package", require_results)
 retained_program_context :: proc(input: Retained_Program_Input, checker: Retained_Checker, scope, runtime_scope: Scope_ID, index: int, contexts: []Retained_Declaration_File, sink: ^Retained_Diagnostic_Sink) -> Retained_Check_Input {
 	file := input.files[index]
@@ -502,139 +495,28 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			package_count += 1
 		}
 	}
-	whens, whens_error := make([dynamic]Retained_Program_When, 0, 0, input.scratch)
-	if whens_error != nil {return {}, .Allocation_Failed}
-	defer delete(whens)
-	for pkg in package_order[:package_count] {
-		for file, index in input.files {
-			if file.package_index != pkg {continue}
-			item, item_error := syntax.first_child(file.tree, 1)
-			if item_error != .None {return {}, .Invalid_Value}
-			for item != 0 {
-				node, node_error := syntax.node(file.tree, item)
-				if node_error != .None {return {}, .Invalid_Value}
-				if node.kind == .When_Statement {
-					if append(&whens, Retained_Program_When{file_index = index, node = item}) != 1 {
-						return {}, .Allocation_Failed
-					}
-				}
-				item, item_error = syntax.next_sibling(file.tree, item)
-				if item_error != .None {return {}, .Invalid_Value}
-			}
-		}
+	when_graph := Retained_Program_When_Graph{
+		input = input, checker = checker, files = files, packages = packages, contexts = contexts,
+		sink = &sink, foreign_pending = &foreign_pending, name_index = &name_index,
+		capacity = capacity, text_capacity = text_capacity,
 	}
-	group_start := 0
-	for group_start < len(whens) {
-		pkg := input.files[whens[group_start].file_index].package_index
-		group_end := group_start + 1
-		for group_end < len(whens) && input.files[whens[group_end].file_index].package_index == pkg {
-			group_end += 1
-		}
-		remaining := group_end - group_start
-		for remaining > 0 {
-			progress := false
-			deferred: Retained_Program_Result
-			have_deferred := false
-			for &entry in whens[group_start:group_end] {
-				if entry.complete {continue}
-				index := entry.file_index
-				file := input.files[index]
-				check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
-				check.node = entry.node
-				trial_builtins: [1]Builtin_Uncovered
-				trial := Uncovered_Report{builtins = trial_builtins[:]}
-				saved_sink := sink
-				selected, trial_error := retained_when_branch(check, &trial)
-				if trial_error == .Uncovered_Construct {
-					if sink.message_count != saved_sink.message_count || sink.error_count != saved_sink.error_count ||
-					   sink.budget_stopped != saved_sink.budget_stopped {
-						return retained_program_uncovered(.When, &trial)
-					}
-					sink = saved_sink
-					if !have_deferred {
-						result, error := retained_program_uncovered(.When, &trial)
-						if error != .Uncovered_Construct {return {}, error}
-						deferred, have_deferred = result, true
-					}
-					continue
-				}
-				if trial_error == .Diagnostic_Limit {
-					return retained_program_recorded(.When, .When_Statement, &sink, contexts)
-				}
-				if trial_error != .None {return {}, trial_error}
-				owner := &files[index]
-				start := owner.count
-				added, pending, when_error := retained_collect_when_pending_foreign_selected(
-					check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &foreign_pending, &report, selected, true,
-				)
-				owner.count += added
-				owner.statement_count += pending
-				if when_error == .Uncovered_Construct {return retained_program_uncovered(.When, &report)}
-				if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-				if when_error != .None {return {}, when_error}
-				site, registration_error := retained_program_register_declarations(checker, file, owner.scope, owner.declarations[start:owner.count], pkg == input.runtime_package, true)
-				if registration_error == .Uncovered_Construct {
-					return {stage = .Collection, first = site.span, first_kind = .Attributed_Declaration}, registration_error
-				}
-				if registration_error != .None {return {}, registration_error}
-				if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-				count, name_error = retained_name_index_validate(&name_index, artifact, nil, nil, nil)
-				if name_error == .Exhausted {
-					return retained_program_name_findings(artifact, &sink, contexts, capacity, text_capacity, input.scratch)
-				}
-				if name_error != .None {return {}, name_error}
-				if count != 0 {return {}, .Invalid_Value}
-				entry.complete = true
-				remaining -= 1
-				progress = true
-			}
-			if !progress {
-				if !have_deferred {return {}, .Invalid_Value}
-				return deferred, .Uncovered_Construct
-			}
-		}
-		group_start = group_end
+	defer {
+		delete(when_graph.sources)
+		delete(when_graph.names)
 	}
-	foreign_when_index := 0
-	for foreign_when_index < foreign_pending.when_count {
-		entry := foreign_pending.whens[foreign_when_index]
-		foreign_when_index += 1
-		if entry.complete {continue}
-		index := -1
-		for file, file_index in input.files {
-			if files[file_index].scope == entry.scope {
-				if index != -1 {return {}, .Invalid_Scope}
-				view, view_error := source.view(file.snapshot)
-				if view_error != .None || view.file != entry.conditional.span.file {return {}, .Invalid_Value}
-				index = file_index
-			}
-		}
-		if index < 0 {return {}, .Invalid_Scope}
-		owner := &files[index]
-		check := retained_program_context(input, checker, owner.scope, packages[input.runtime_package], index, contexts, &sink)
-		check.node = entry.conditional.id
-		start := owner.count
-		added, statements, when_error := retained_collect_when_pending_foreign(
-			check, owner.declarations[owner.count:], owner.statements[owner.statement_count:], &foreign_pending, &report,
-		)
-		owner.count += added
-		owner.statement_count += statements
+	if scan_error := retained_program_when_scan(&when_graph, package_order[:package_count]); scan_error != .None {
+		return {}, scan_error
+	}
+	for entry, index in when_graph.sources {
+		check := retained_program_context(input, checker, files[entry.file_index].scope, packages[input.runtime_package], entry.file_index, contexts, &sink)
+		check.node = entry.node
+		check.conditional_sources = rawptr(&when_graph)
+		when_error := retained_program_when_resolve(&when_graph, index, check, &report)
+		if when_graph.stopped {return when_graph.result, when_error}
 		if when_error == .Uncovered_Construct {return retained_program_uncovered(.When, &report)}
 		if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
 		if when_error != .None {return {}, when_error}
-		file := input.files[index]
-		site, registration_error := retained_program_register_declarations(checker, file, owner.scope, owner.declarations[start:owner.count], file.package_index == input.runtime_package, true)
-		if registration_error == .Uncovered_Construct {
-			return {stage = .Collection, first = site.span, first_kind = .Attributed_Declaration}, registration_error
-		}
-		if registration_error != .None {return {}, registration_error}
 		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
-		count, name_error = retained_name_index_validate(&name_index, artifact, nil, nil, nil)
-		if name_error == .Exhausted {
-			return retained_program_name_findings(artifact, &sink, contexts, capacity, text_capacity, input.scratch)
-		}
-		if name_error != .None {return {}, name_error}
-		if count != 0 {return {}, .Invalid_Value}
 	}
 	for block in foreign_pending.blocks[:foreign_pending.block_count] {
 		index := -1

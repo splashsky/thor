@@ -7876,6 +7876,90 @@
       "flags": []
     },
     {
+      "id": "m3compose_when_cross_forward",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cross_forward",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_cross_forward_wrapped",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cross_forward_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_inactive_provider",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_inactive_provider",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_inactive_provider_wrapped",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_inactive_provider_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_cross_file",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cross_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_cross_file_wrapped",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cross_file_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_when_cycle",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Contradictory global 'when' conditions"
+    },
+    {
+      "id": "m3compose_when_cycle_wrapped",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_cycle_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Contradictory global 'when' conditions"
+    },
+    {
+      "id": "m3compose_when_undeclared",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "m3compose_when_undeclared_wrapped",
+      "category": "checker_ordering",
+      "path": "cases/m3compose_when_undeclared_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
       "id": "m3decl_when_nested_selected",
       "category": "checker_declarations",
       "path": "cases/m3decl_when_nested_selected",

@@ -343,6 +343,10 @@ do not add evidence logs, counts or per-commit narration.
   overrides before the intrinsics profile); profile the fmt/demo 120 s timeout
   and `graph_load`; full census; bedrock; `Name` and `Checking_Options` stops.
 - Notes:
+  - 2026-11-04: Namespace `when` sources now resolve matching declaration
+    placeholders on demand, including nested and cross-file dependencies.
+    Cyclic-choice trials, foreign-block source ordering, and complete
+    conditional diagnostics remain separate obligations.
   - 2026-11-04: With Windows/amd64, reference
     `dev-2026-10-nightly:84bc3fc` (SHA-256
     `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`)

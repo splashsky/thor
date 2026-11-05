@@ -83,6 +83,7 @@ Retained_Check_Input :: struct {
 	foreign_import_paths: []Retained_Foreign_Import_Path,
 	conditional_lookup_guard: bool,
 	conditional_epoch: u64,
+	conditional_sources: rawptr,
 	control_flow: Retained_Control_Flow,
 	lexical_body: Retained_Lexical_Body,
 	file_reader: Retained_File_Reader,
@@ -119,6 +120,9 @@ Uncovered_Report :: struct {
 retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, report: ^Uncovered_Report) -> (Symbol_ID, Error) {
 	if input.checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
+	if input.conditional_lookup_guard && input.conditional_sources != nil {
+		if error := retained_program_when_force(input, name, report); error != .None {return 0, error}
+	}
 	symbol, error := lookup_name(data.artifact, input.scope, name)
 	if error != .None && error != .Unresolved {return 0, error}
 	lexical := false

@@ -1339,7 +1339,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-default-expression" && path != "/retained-context-default-nested" &&
 	   path != "/retained-context-result-default" && path != "/retained-disabled-false" &&
 	   path != "/retained-disabled-wrapped" && path != "/retained-disabled-true" &&
-	   path != "/retained-disabled-result" && path != "/retained-disabled-runtime" {
+	   path != "/retained-disabled-result" && path != "/retained-disabled-runtime" &&
+	   path != "/retained-when-cross" &&
+	   path != "/retained-when-inactive" && path != "/retained-when-file" &&
+	   path != "/retained-when-cycle" && path != "/retained-when-missing" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1572,6 +1575,20 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-disabled-false/b.odin", "/retained-disabled-wrapped/b.odin", "/retained-disabled-true/b.odin",
 	     "/retained-disabled-result/b.odin", "/retained-disabled-runtime/b.odin":
 		text = "package p\n"
+	case "/retained-when-cross/a.odin":
+		text = "package p\nwhen true { when enabled { selected :: true } }\nwhen true { enabled :: true }\nproof :: selected\n"
+	case "/retained-when-inactive/a.odin":
+		text = "package p\ngate :: enabled\nwhen true { when gate { selected :: true } }\nwhen false { enabled :: false } else { enabled :: true }\nproof :: selected\n"
+	case "/retained-when-file/a.odin":
+		text = "package p\ngate :: enabled\nwhen true { when gate { selected :: true } }\nproof :: selected\n"
+	case "/retained-when-file/b.odin":
+		text = "package p\nwhen false { enabled :: false } else { when true { enabled :: true } }\n"
+	case "/retained-when-cycle/a.odin":
+		text = "package p\nwhen enabled { selected :: true }\nwhen selected { enabled :: true }\n"
+	case "/retained-when-missing/a.odin":
+		text = "package p\nwhen missing { selected :: true }\n"
+	case "/retained-when-cross/b.odin", "/retained-when-inactive/b.odin", "/retained-when-cycle/b.odin", "/retained-when-missing/b.odin":
+		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
 	case "/retained-asm/b.odin":
@@ -1757,6 +1774,33 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	if len(output) < len(text) {return 0, .Too_Large}
 	copy(output, text)
 	return len(text), .None
+}
+
+@(test)
+graph_retained_program_resolves_conditional_sources_by_dependency :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-when-cross", .Completeness},
+		{"/retained-when-inactive", .Completeness},
+		{"/retained-when-file", .Completeness},
+		{"/retained-when-cycle", .When},
+		{"/retained-when-missing", .When},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
+			graph_free(&graph)
+			return
+		}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, example.stage)
+		graph_free(&graph)
+	}
 }
 
 @(test)

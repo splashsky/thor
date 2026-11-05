@@ -198,6 +198,12 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 										if private_error != .None {return false, private_error}
 										hidden = private_value
 									}
+									if !hidden && input.conditional_sources != nil {
+										known, active, active_error := retained_program_when_active(input, file, id)
+										if active_error != .None {return false, active_error}
+										if !known {return false, .None}
+										hidden = !active
+									}
 									if !hidden {
 										if is_universe || is_import || file.file != declaration.collected.file ||
 										   id != declaration.collected.declaration ||
@@ -224,7 +230,12 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 									entry, entry_error := syntax.node(file.tree, member)
 									if entry_error != .None || entry.kind != .Name ||
 									   entry.span.end < entry.span.start || entry.span.end > u64(len(view.text)) {return false, .Invalid_Value}
-									if view.text[int(entry.span.start):int(entry.span.end)] == name {return false, .None}
+									if view.text[int(entry.span.start):int(entry.span.end)] == name {
+										if input.conditional_sources == nil {return false, .None}
+										known, active, active_error := retained_program_when_active(input, file, id)
+										if active_error != .None {return false, active_error}
+										if !known || active {return false, .None}
+									}
 									member, member_error = syntax.next_sibling(file.tree, member)
 									if member_error != .None {return false, .Invalid_Value}
 								}
@@ -236,9 +247,20 @@ retained_when_lookup_proven :: proc(input: Retained_Check_Input, name: string, s
 					if node.kind == .Foreign_Import_Declaration {
 						_, _, foreign_name, _, matched, foreign_error := retained_foreign_import(file.tree, id, view.text, input.foreign_import_paths)
 						if foreign_error != .None {return false, foreign_error}
-						if !matched || foreign_name == name {return false, .None}
+						if !matched || foreign_name == name {
+							if input.conditional_sources == nil {return false, .None}
+							known, active, active_error := retained_program_when_active(input, file, id)
+							if active_error != .None {return false, active_error}
+							if !known || active {return false, .None}
+						}
 					}
 					if node.kind == .Import_Declaration && file.scope == input.scope {
+						if input.conditional_sources != nil {
+							known, active, active_error := retained_program_when_active(input, file, id)
+							if active_error != .None {return false, active_error}
+							if !known {return false, .None}
+							if !active {continue}
+						}
 						if node.parent != 1 {
 							parent, parent_error := syntax.node(file.tree, node.parent)
 							if parent_error != .None {return false, .Invalid_Value}
@@ -372,7 +394,7 @@ retained_collect_when_pending_foreign :: proc(input: Retained_Check_Input, decla
 }
 
 @(private="package", require_results)
-retained_collect_when_pending_foreign_selected :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, pending: ^Retained_Pending_Foreign, report: ^Uncovered_Report, root_selected: syntax.Node_ID, root_preselected: bool) -> (int, int, Error) {
+retained_collect_when_pending_foreign_selected :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, pending: ^Retained_Pending_Foreign, report: ^Uncovered_Report, root_selected: syntax.Node_ID, root_preselected: bool, shallow := false) -> (int, int, Error) {
 	if !retained_pending_foreign_valid(pending) {return 0, 0, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return 0, 0, .Invalid_Value}
@@ -383,13 +405,13 @@ retained_collect_when_pending_foreign_selected :: proc(input: Retained_Check_Inp
 		if index >= 0 || entry.complete {return 0, 0, .Invalid_Value}
 		index = i
 	}
-	count, statements_count, error := retained_collect_when_impl(input, declarations, statements, true, report, pending, root_selected, root_preselected)
+	count, statements_count, error := retained_collect_when_impl(input, declarations, statements, true, report, pending, root_selected, root_preselected, shallow)
 	if error == .None && index >= 0 {pending.whens[index].complete = true}
 	return count, statements_count, error
 }
 
 @(private="package", require_results)
-retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report, pending_foreign: ^Retained_Pending_Foreign = nil, root_selected: syntax.Node_ID = 0, root_preselected := false) -> (int, int, Error) {
+retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []Collected_Declaration, statements: []syntax.Node_ID, defer_statements: bool, report: ^Uncovered_Report, pending_foreign: ^Retained_Pending_Foreign = nil, root_selected: syntax.Node_ID = 0, root_preselected := false, shallow := false) -> (int, int, Error) {
 	_, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, error}
 	foreign_context, foreign_error := retained_foreign_when_context(input)
@@ -408,8 +430,13 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 					found = true
 				}
 			}
+			if !found && shallow {
+				for block in pending_foreign.blocks[:pending_foreign.block_count] {
+					if block.scope == input.scope && block.block == foreign_context.block {found = true; break}
+				}
+			}
 			if !found {return 0, 0, retained_uncovered_node(input, report)}
-		} else if node.parent != 1 {
+		} else if node.parent != 1 && !shallow {
 			return 0, 0, retained_uncovered_node(input, report)
 		}
 	}
@@ -442,7 +469,7 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 		selected_node, selected_error := syntax.node(input.tree, selected)
 		if selected_error != .None {return count, statement_count, .Invalid_Value}
 		if selected_node.kind == .When_Statement {
-			if append(&pending, selected) != 1 {return count, statement_count, .Allocation_Failed}
+			if !shallow && append(&pending, selected) != 1 {return count, statement_count, .Allocation_Failed}
 			continue
 		}
 		if selected_node.kind != .Block_Statement {return count, statement_count, retained_uncovered_node(when_input, report)}
@@ -503,6 +530,7 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 			uncovered_input.node = collected.first.id
 			return count, statement_count, retained_uncovered_node(uncovered_input, report)
 		}
+		if shallow {continue}
 		first := len(pending)
 		child, child_error := syntax.first_child(input.tree, selected)
 		if child_error != .None {return count, statement_count, .Invalid_Value}

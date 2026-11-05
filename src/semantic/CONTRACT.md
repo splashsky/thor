@@ -725,7 +725,10 @@ Declaration cycles involving attributes are also uncovered for that reason.
 `retained_collect_when` checks one file-scope or foreign-block namespace `when` node by checking its
 condition as a constant boolean without a contextual type. Its condition
 evaluation enables `Retained_Check_Input.conditional_lookup_guard`; callers
-otherwise leave this implementation field false and `conditional_epoch` zero.
+otherwise leave this implementation field false, `conditional_epoch` zero,
+and `conditional_sources` nil. The whole-program entry uses the last field
+internally to borrow its conditional-source graph during checking; it is not
+an external handle and must not escape that call.
 The guard applies at actual
 identifier, selector-base and type-name lookups, not to the written shape of
 an expression; directive keys that are data are not lookups. Each guarded lookup
@@ -765,8 +768,11 @@ provenance match collection. The selected graph, sources, scopes, imports and
 bindings remain immutable throughout each check. Incomplete or duplicate
 contexts, missing path/import evidence, unhandled namespace syntax, and
 potentially shadowing declarations fail closed. The guard overapproximates
-potential conditional declarations, including inactive branches; a false
-result is not a language diagnostic.
+potential conditional declarations, including inactive branches in standalone
+checks; a false result is not a language diagnostic. In the whole-program
+entry a source whose selected branch is known inactive is excluded from that
+guard. The entry first forces relevant scanned conditional sources, including
+their enclosing sources, before each guarded unqualified lookup.
 Only the selected block is collected. For a foreign-block condition, selected
 members retain the enclosing block's visibility and the file's default
 visibility; member attributes, foreign libraries, types and bodies remain
@@ -5073,13 +5079,19 @@ Otherwise the call checks collected names, selects file-level and
 recorded foreign conditional declarations and pending active statements,
 registers their resulting names, rechecks names, and checks every retained
 foreign block before resolving other declarations.
-For top-level file conditionals it retries a condition that cannot yet be
-proved after other conditions in the same package have selected their branches;
-runtime precedes other packages. Only successfully selected declarations are
-registered. If no condition advances, or a nested selection remains
-uncovered after collection has begun, the call stops uncovered. This does not
-implement the reference's cyclic global-when search or authorize diagnostics
-for an absent conditional name.
+Before selecting namespace conditionals, the call scans all selected files
+for their conditional sources, enclosing-source relationships, and potential
+declaration names. The source graph follows runtime and package order. A guarded
+unqualified lookup forces matching visible sources and their enclosing sources
+before looking up the name. A selected branch contributes its immediate
+declarations and statements; nested sources are resolved independently and
+inactive sources contribute nothing. File-private value names are forced only
+from their own file. Cyclic source resolution and unproven names remain
+uncovered; this does not implement the reference's cyclic global-when trial
+search or authorize diagnostics for an absent conditional name. The graph
+borrows source text only during the call, allocates from scratch, performs no
+I/O, and is destroyed before return. It retains no tree, snapshot, or text
+pointer after the call.
 The constructor establishes conditional-source completeness after collection
 and import binding; standalone conditional collection requires the caller to
 supply the complete selected graph and collected bindings. The call retains
