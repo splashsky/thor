@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
 import "core:testing"
 
 // Reference: m3generics_proc_where_repeated_budget and its wrapped form.
@@ -23,11 +24,20 @@ retained_generic_repeated_false_where_consumes_budget :: proc(t: ^testing.T) {
 	if !wrapped_ok {return}
 	defer retained_generic_syntax_test_close(&wrapped)
 	for fixture, index in ([?]Retained_Generic_Syntax_Test{plain, wrapped}) {
-		for limit in ([?]int{1, 2}) {
+		for variant in 0..<4 {
+			limit := 1 + variant / 2
+			grow := variant % 2 == 1
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+			defer mem.dynamic_arena_destroy(&arena)
 			messages: [1]diagnostic.Message
 			notes: [16]string
 			storage: [512]u8
 			sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:], error_limit = limit}
+			if grow {
+				sink.notes, sink.text = notes[:3], storage[:32]
+				sink.growth_allocator = mem.dynamic_arena_allocator(&arena)
+			}
 			input := retained_generic_syntax_test_input(fixture)
 			input.node, input.diagnostics = 2, &sink
 			report: Uncovered_Report

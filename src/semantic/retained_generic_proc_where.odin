@@ -136,17 +136,20 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 		   sink.text_count < 0 || sink.text_count > len(sink.text) {return .Invalid_Value}
 		severity, budget_error := retained_diagnostic_prepare(sink, .Error)
 		if budget_error != .None {return budget_error}
-		if len(previous.notes) > max(int) - count - 1 ||
-		   len(previous.notes) + count + 1 > len(sink.notes) - sink.note_count {return .Exhausted}
+		if len(previous.notes) > max(int) - count - 1 {return .Exhausted}
 		condition_note := make([]u8, length + 1, scratch)
 		if condition_note == nil {return .Allocation_Failed}
 		condition_note[0] = '\t'
 		copy(condition_note[1:], spelling[:length])
-		remaining := len(sink.text) - sink.text_count
-		if !retained_diagnostic_fits(&remaining, string(condition_note)) {return .Exhausted}
+		text_size := len(condition_note)
 		for note in notes[:count] {
-			if !retained_diagnostic_fits(&remaining, note) {return .Exhausted}
+			if len(note) > max(int) - text_size {return .Exhausted}
+			text_size += len(note)
 		}
+		if reserve_error := retained_diagnostic_reserve(sink, 0, 0, len(previous.notes) + count + 1, text_size); reserve_error != .None {
+			return reserve_error
+		}
+		previous = &sink.messages[previous_index]
 		start := sink.note_count
 		for note in previous.notes {
 			sink.notes[sink.note_count] = note
