@@ -232,6 +232,10 @@ for wasm targets. Unknown references, shorter profiles, other optimization
 modes, and unrepresented module-selection flags leave the value unresolved.
 The selected target and reference attestation, not the compiler host, determine
 this fact; the temporary flag buffer is borrowed only during checking.
+With the same reference-digest evidence, the probe supplies the selected
+target's f16 capability: false for wasm and Darwin amd64, true otherwise.
+An already supplied capability is preserved; without reference evidence it
+remains unresolved. The capability buffer is borrowed only during checking.
 Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target

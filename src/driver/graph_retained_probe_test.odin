@@ -566,8 +566,7 @@ graph_retained_forwards_panic_policy :: proc(t: ^testing.T) {
 
 @(private="package", require_results)
 graph_retained_census_metadata :: proc(description: target.Description, flags: ^[10]semantic.Retained_Universe_Flag_Value, policy := semantic.Retained_Universe_Metadata{}) -> semantic.Retained_Universe_Metadata {
-	f16_supported := description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
-		!(description.operating_system == "darwin" && description.architecture == "amd64")
+	f16_supported := graph_retained_f16_supported(description)
 	flags^ = {
 		{.Debug, false}, {.Disable_Assert, false}, {.No_Bounds_Check, false}, {.No_Type_Assert, false},
 		{.No_CRT, false}, {.Use_Separate_Modules, description.architecture != "wasm32" && description.architecture != "wasm64p32"}, {.Test, false},
@@ -1354,6 +1353,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-instrumentation-call" && path != "/retained-instrumentation-call-wrapped" &&
 	   path != "/retained-separate-modules" && path != "/retained-separate-modules-wrapped" &&
 	   path != "/retained-separate-modules-wasm" && path != "/retained-separate-modules-wasm-wrapped" &&
+	   path != "/retained-f16" && path != "/retained-f16-wrapped" &&
+	   path != "/retained-f16-wasm" && path != "/retained-f16-wasm-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1707,6 +1708,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwhen !ODIN_USE_SEPARATE_MODULES {ok :: true} else {bad :: Missing}\n"
 	case "/retained-separate-modules-wasm-wrapped/a.odin":
 		text = "package p\nwhen !(ODIN_USE_SEPARATE_MODULES) {ok :: (true)} else {bad :: Missing}\n"
+	case "/retained-f16/a.odin":
+		text = "package p\nwhen __ODIN_LLVM_F16_SUPPORTED {ok :: true} else {bad :: Missing}\n"
+	case "/retained-f16-wrapped/a.odin":
+		text = "package p\nwhen (__ODIN_LLVM_F16_SUPPORTED) {ok :: (true)} else {bad :: Missing}\n"
+	case "/retained-f16-wasm/a.odin":
+		text = "package p\nwhen !__ODIN_LLVM_F16_SUPPORTED {ok :: true} else {bad :: Missing}\n"
+	case "/retained-f16-wasm-wrapped/a.odin":
+		text = "package p\nwhen !(__ODIN_LLVM_F16_SUPPORTED) {ok :: (true)} else {bad :: Missing}\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2162,6 +2171,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-instrumentation-call/b.odin", "/retained-instrumentation-call-wrapped/b.odin",
 	     "/retained-separate-modules/b.odin", "/retained-separate-modules-wrapped/b.odin",
 	     "/retained-separate-modules-wasm/b.odin", "/retained-separate-modules-wasm-wrapped/b.odin",
+	     "/retained-f16/b.odin", "/retained-f16-wrapped/b.odin",
+	     "/retained-f16-wasm/b.odin", "/retained-f16-wasm-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2819,6 +2830,68 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(private="package", require_results)
+graph_retained_f16_supported :: proc(description: target.Description) -> bool {
+	return description.architecture != "wasm32" && description.architecture != "wasm64p32" &&
+	       !(description.operating_system == "darwin" && description.architecture == "amd64")
+}
+
+@(private="package", require_results)
+graph_retained_f16_policy :: proc(description: target.Description, metadata: semantic.Retained_Universe_Metadata, flags: []semantic.Retained_Universe_Flag_Value, reference_proven: bool) -> semantic.Retained_Universe_Metadata {
+	if !reference_proven || !target.valid_description(description) || len(flags) <= len(metadata.flags) {return metadata}
+	for flag in metadata.flags {
+		if flag.flag == .LLVM_F16_Supported {return metadata}
+	}
+	copy(flags, metadata.flags)
+	flags[len(metadata.flags)] = {.LLVM_F16_Supported, graph_retained_f16_supported(description)}
+	result := metadata
+	result.flags = flags[:len(metadata.flags) + 1]
+	return result
+}
+
+@(test)
+graph_retained_f16_policy_requires_reference_evidence :: proc(t: ^testing.T) {
+	flags: [2]semantic.Retained_Universe_Flag_Value
+	unknown := graph_retained_f16_policy(target.windows_amd64(), {}, flags[:], false)
+	testing.expect_value(t, len(unknown.flags), 0)
+	windows := graph_retained_f16_policy(target.windows_amd64(), {}, flags[:], true)
+	if testing.expect_value(t, len(windows.flags), 1) {
+		testing.expect(t, windows.flags[0].flag == .LLVM_F16_Supported && windows.flags[0].value)
+	}
+	wasm := graph_retained_f16_policy(target.js_wasm32(), {}, flags[:], true)
+	if testing.expect_value(t, len(wasm.flags), 1) {
+		testing.expect(t, wasm.flags[0].flag == .LLVM_F16_Supported && !wasm.flags[0].value)
+	}
+	explicit := [?]semantic.Retained_Universe_Flag_Value{{.LLVM_F16_Supported, false}}
+	preserved := graph_retained_f16_policy(target.windows_amd64(), {flags = explicit[:]}, flags[:], true)
+	testing.expect(t, len(preserved.flags) == 1 && !preserved.flags[0].value)
+}
+
+@(test)
+graph_retained_program_checks_f16_capability :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, wasm: bool}{
+		{"/retained-f16", false}, {"/retained-f16-wrapped", false},
+		{"/retained-f16-wasm", true}, {"/retained-f16-wasm-wrapped", true},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		config := Build_Config{"js", "wasm32"} if example.wasm else Build_Config{"windows", "amd64"}
+		description := target.js_wasm32() if example.wasm else default_check_description()
+		if !graph.tool_failure {graph_load(&graph, ".odin", config, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		flags: [9]semantic.Retained_Universe_Flag_Value
+		metadata := graph_retained_f16_policy(description, {}, flags[:], true)
+		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 
@@ -4500,6 +4573,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		panic_policy := semantic.Retained_Panic_Policy.Unknown
 		policy_flags: [7]semantic.Retained_Universe_Flag_Value
 		module_flags: [8]semantic.Retained_Universe_Flag_Value
+		f16_flags: [9]semantic.Retained_Universe_Flag_Value
 		if option_error == .None {
 			options, selected_location, selected_metadata, options_ok := graph_retained_options(string(option_storage[:option_size]), &policy_flags)
 			if !testing.expect(t, options_ok) {return}
@@ -4509,6 +4583,7 @@ when #config(THOR_M3_COVERAGE, false) {
 			metadata = selected_metadata
 		}
 		metadata = graph_retained_module_policy(description, metadata, module_flags[:], target_features_proven)
+		metadata = graph_retained_f16_policy(description, metadata, f16_flags[:], target_features_proven)
 		if style_error == .None {
 			switch string(style_storage[:style_size]) {
 			case "default": metadata.error_pos_style = .Default
