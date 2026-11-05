@@ -201,9 +201,13 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 	if alignment != 0 && count == 0 {return 0, .Invalid_Value}
 	natural_alignment: u64
 	if alignment != 0 {
-		_, natural, extent_error := union_payload(data, Type_Info{members = members}, description, 1)
-		if extent_error != .None {return 0, extent_error}
-		natural_alignment = natural
+		natural_alignment = 1
+		for symbol in data.symbols {
+			if symbol.scope != members || symbol.kind != .Variable {continue}
+			_, field_alignment, extent_error := retained_type_extent(artifact, symbol.type, description)
+			if extent_error != .None {return 0, extent_error}
+			natural_alignment = max(natural_alignment, field_alignment)
+		}
 	}
 	id, append_error := append_type(data, Type_Info{
 		kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy, retained_union_invalid_nil = allow_invalid_nil,

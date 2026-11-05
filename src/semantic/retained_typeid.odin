@@ -298,6 +298,17 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 		if info.retained_struct_all_or_none {
 			if error := retained_typeid_append(buffer, "#all_or_none"); error != .None {return error}
 		}
+		minimum, maximum := retained_field_alignment(data, canonical)
+		if minimum != 0 {
+			if error := retained_typeid_append(buffer, "#min_field_align("); error != .None {return error}
+			if error := retained_typeid_number(buffer, minimum); error != .None {return error}
+			if error := retained_typeid_append(buffer, ")"); error != .None {return error}
+		}
+		if maximum != 0 {
+			if error := retained_typeid_append(buffer, "#max_field_align("); error != .None {return error}
+			if error := retained_typeid_number(buffer, maximum); error != .None {return error}
+			if error := retained_typeid_append(buffer, ")"); error != .None {return error}
+		}
 		if info.retained_struct_align != 0 {
 			if error := retained_typeid_append(buffer, "#align("); error != .None {return error}
 			if error := retained_typeid_number(buffer, info.retained_struct_align); error != .None {return error}

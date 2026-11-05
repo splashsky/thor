@@ -496,7 +496,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	type, default_error := retained_default_type(data.artifact, operand.type)
 	if default_error != .None {return {}, default_error}
-	size, alignment, extent_error := type_extent(data.artifact, type, input.description)
+	size, alignment, extent_error := retained_type_extent(data.artifact, type, input.description)
 	if extent_error == .Invalid_Kind || extent_error == .Unresolved {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}

@@ -190,7 +190,7 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 				if !ok || u64(position) >= container.count {return {}, .Invalid_Kind}
 				array_index = position
 				if !frame.indirect {
-					size, _, size_error := type_extent(artifact, container.elem_a, description)
+					size, _, size_error := retained_type_extent(artifact, container.elem_a, description)
 					if size_error != .None {return {}, size_error}
 					if position != 0 && size > max(u64) / u64(position) {return {}, .Overflow}
 					field_offset_value = size * u64(position)
@@ -201,10 +201,10 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 				if bit_error != .None {return {}, bit_error}
 			} else if !frame.indirect {
 				offset_error: Error
-				field_offset_value, offset_error = field_offset(artifact, frame.type, symbol_id, description)
+				field_offset_value, offset_error = retained_field_offset(artifact, frame.type, symbol_id, description)
 				if offset_error != .None {return {}, offset_error}
 			}
-			offset, offset_error := add_checked(frame.offset, field_offset_value)
+			offset, offset_error := retained_layout_add(frame.offset, field_offset_value)
 			if offset_error != .None {return {}, offset_error}
 			path, allocation_error := make([]Retained_Field_Step, len(frames), scratch)
 			if allocation_error != nil {return {}, .Allocation_Failed}
@@ -230,10 +230,10 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 		next_offset := frame.offset
 		next_indirect := frame.indirect || pointer
 		if !next_indirect {
-			carrier_offset, carrier_error := field_offset(artifact, frame.type, symbol_id, description)
+			carrier_offset, carrier_error := retained_field_offset(artifact, frame.type, symbol_id, description)
 			if carrier_error != .None {return {}, carrier_error}
 			offset_error: Error
-			next_offset, offset_error = add_checked(next_offset, carrier_offset)
+			next_offset, offset_error = retained_layout_add(next_offset, carrier_offset)
 			if offset_error != .None {return {}, offset_error}
 		} else {
 			next_offset = 0

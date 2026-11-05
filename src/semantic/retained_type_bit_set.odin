@@ -331,7 +331,7 @@ retained_bit_set_backing :: proc(artifact: Artifact, id: Type_ID, description: t
 			return 0, .Invalid_Type
 		}
 	}
-	size, _, extent_error := type_extent(artifact, id, description)
+	size, _, extent_error := retained_type_extent(artifact, id, description)
 	if extent_error != .None {return 0, extent_error}
 	if size > max(u64) / 8 {return 0, .Overflow}
 	return size * 8, .None

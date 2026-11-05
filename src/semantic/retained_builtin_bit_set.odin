@@ -39,7 +39,7 @@ retained_builtin_bit_set_type :: proc(input: Retained_Check_Input, id: Builtin_I
 	backing := info.elem_b
 	if backing == 0 {
 		if !target.valid_description(input.description) {return {}, .Invalid_Value}
-		size, _, size_error := type_extent(data.artifact, base, input.description)
+		size, _, size_error := retained_type_extent(data.artifact, base, input.description)
 		if size_error != .None {return {}, size_error}
 		kind: target.Basic_Kind
 		switch size {

@@ -203,7 +203,7 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 retained_constructed_type_ready :: proc(data: ^Artifact_Data, type: Type_ID, description: target.Description) -> bool {
 	path: [65]Type_ID
 	if !retained_type_proven(data, type, &path, 0) {return false}
-	_, _, error := type_extent(Artifact(data), type, description)
+	_, _, error := retained_type_extent(Artifact(data), type, description)
 	return error == .None
 }
 

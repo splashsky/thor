@@ -51,7 +51,7 @@ retained_builtin_simd_binary :: proc(input: Retained_Check_Input, id: Builtin_ID
 		return Retained_Operand{mode = .Value, type = x.type, provenance = {input.node, node.span}}, .None
 	}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
-	size, _, size_error := type_extent(data.artifact, vector.elem_a, input.description)
+	size, _, size_error := retained_type_extent(data.artifact, vector.elem_a, input.description)
 	if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if size_error != .None {return {}, size_error}
 	kind: target.Basic_Kind

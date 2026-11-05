@@ -28,7 +28,7 @@ retained_builtin_byte_swap :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, operand.type, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
 		if !target.valid_description(input.description) {return {}, .Invalid_Value}
-		size, _, size_error := type_extent(data.artifact, operand.type, input.description)
+		size, _, size_error := retained_type_extent(data.artifact, operand.type, input.description)
 		if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 		if size_error != .None {return {}, size_error}
 		if size < 2 {return {}, retained_uncovered_builtin(input, id, report)}
@@ -43,7 +43,7 @@ retained_builtin_byte_swap :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 			return {}, retained_uncovered_builtin(input, id, report)
 		}
 		if !target.valid_description(input.description) {return {}, .Invalid_Value}
-		size, _, extent_error := type_extent(data.artifact, operand.type, input.description)
+		size, _, extent_error := retained_type_extent(data.artifact, operand.type, input.description)
 		if extent_error == .Invalid_Kind || extent_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 		if extent_error != .None {return {}, extent_error}
 		if size < 2 {return {}, retained_uncovered_builtin(input, id, report)}
@@ -64,7 +64,7 @@ retained_builtin_byte_swap :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	}
 	if convert_error != .None {return {}, convert_error}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
-	size, _, extent_error := type_extent(data.artifact, type, input.description)
+	size, _, extent_error := retained_type_extent(data.artifact, type, input.description)
 	if extent_error == .Invalid_Kind || extent_error == .Unresolved {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}

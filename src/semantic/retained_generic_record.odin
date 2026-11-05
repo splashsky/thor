@@ -143,7 +143,7 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 		}
 		tag_input := declaration_input
 		tag_input.scope = scope
-		_, _, _, _, _, tag_error := retained_struct_tags(tag_input, tags, report)
+		_, tag_error := retained_struct_tags(tag_input, tags, report)
 		if tag_error != .None {delete(bindings); return {}, true, tag_error}
 	}
 	return {declaration_input, symbol, root_node.kind, fields, constraint, tags, bindings}, true, .None
@@ -345,15 +345,14 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			return {}, true, bind_error
 		}
 	}
-	packed, raw_union, all_or_none, simple := false, false, false, false
-	alignment: u64
+	struct_tags: Retained_Struct_Tags
 	if record.tags != 0 {
 		tag_input := record.input
 		tag_input.scope = bindings
 		before := 0
 		if input.diagnostics != nil {before = input.diagnostics.message_count}
 		tag_error: Error
-		packed, raw_union, all_or_none, simple, alignment, tag_error = retained_struct_tags(tag_input, record.tags, report)
+		struct_tags, tag_error = retained_struct_tags(tag_input, record.tags, report)
 		if tag_error != .None {return {}, true, tag_error}
 		if input.diagnostics != nil && input.diagnostics.message_count != before {
 			call_node, node_error := syntax.node(input.tree, input.node)
@@ -409,7 +408,7 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	base: Type_ID
 	base_error: Error
 	if record.kind == .Struct_Type {
-		base, base_error = retained_struct_finish(field_input, record.input.node, members, packed, raw_union, all_or_none, simple, alignment, report)
+		base, base_error = retained_struct_finish(field_input, record.input.node, members, struct_tags, report)
 	} else {
 		base, base_error = retained_union_type(data.artifact, members, .Tagged, 0, input.description)
 		if base_error == .Invalid_Value || base_error == .Invalid_Kind || base_error == .Invalid_Type ||
@@ -418,7 +417,7 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		}
 	}
 	if base_error != .None {return {}, true, base_error}
-	_, _, extent_error := type_extent(data.artifact, base, input.description)
+	_, _, extent_error := retained_type_extent(data.artifact, base, input.description)
 	if extent_error != .None {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, true, artifact_error}

@@ -11,15 +11,18 @@ import "core:mem"
 RETAINED_CUSTOM_ALIGN_LIMIT :: u64(1 << 27)
 
 @(private="package", require_results)
-retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}, all_or_none := false, simple := false) -> (Type_ID, Error) {
-	if packed && alignment != 0 || raw_union && all_or_none || alignment > RETAINED_CUSTOM_ALIGN_LIMIT ||
-	   alignment != 0 && alignment & (alignment - 1) != 0 {
+retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}, all_or_none := false, simple := false, minimum: u64 = 0, maximum: u64 = 0) -> (Type_ID, Error) {
+	if packed && (alignment != 0 || minimum != 0 || maximum != 0) || raw_union && all_or_none ||
+	   alignment > RETAINED_CUSTOM_ALIGN_LIMIT || minimum > RETAINED_CUSTOM_ALIGN_LIMIT || maximum > RETAINED_CUSTOM_ALIGN_LIMIT ||
+	   alignment != 0 && alignment & (alignment - 1) != 0 ||
+	   minimum != 0 && minimum & (minimum - 1) != 0 || maximum != 0 && maximum & (maximum - 1) != 0 ||
+	   minimum != 0 && maximum != 0 && minimum > maximum {
 		return 0, .Invalid_Value
 	}
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return 0, data_error}
 	if members == 0 || u64(members) > u64(len(data.scopes)) {return 0, .Invalid_Scope}
-	if alignment != 0 && data.retained_layout_bound && data.retained_layout != description.layout {
+	if (alignment != 0 || minimum != 0 || maximum != 0) && data.retained_layout_bound && data.retained_layout != description.layout {
 		return 0, .Invalid_Kind
 	}
 	if simple {
@@ -35,8 +38,10 @@ retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := fa
 	data.types[int(id) - 1].retained_struct_raw_union = raw_union
 	data.types[int(id) - 1].retained_struct_all_or_none = all_or_none
 	data.types[int(id) - 1].retained_struct_simple = simple
-	if alignment != 0 {
-		_, natural_alignment, extent_error := type_extent(artifact, id, description)
+	alignment_error := retained_field_alignment_set(artifact, id, minimum, maximum)
+	if alignment_error != .None {return 0, alignment_error}
+	if alignment != 0 || minimum != 0 || maximum != 0 {
+		_, natural_alignment, extent_error := retained_type_extent(artifact, id, description)
 		if extent_error != .None {return 0, extent_error}
 		data.retained_layout, data.retained_layout_bound = description.layout, true
 		data.types[int(id) - 1].retained_struct_align = alignment
@@ -46,7 +51,7 @@ retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := fa
 }
 
 @(private="package", require_results)
-retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID, members: Scope_ID, packed, raw_union, all_or_none, simple: bool, alignment: u64, report: ^Uncovered_Report) -> (Type_ID, Error) {
+retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID, members: Scope_ID, tags: Retained_Struct_Tags, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
@@ -58,7 +63,7 @@ retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID
 		return 0, retained_uncovered_node(uncovered, report)
 	}
 	if names_error != .None {return 0, names_error}
-	id, error := retained_struct_type(data.artifact, members, packed, raw_union, alignment, input.description, all_or_none, simple)
+	id, error := retained_struct_type(data.artifact, members, tags.packed, tags.raw_union, tags.alignment, input.description, tags.all_or_none, tags.simple, tags.minimum, tags.maximum)
 	if error == .Invalid_Kind || error == .Invalid_Type || error == .Invalid_Value ||
 	   error == .Dangling_Reference || error == .Overflow {
 		uncovered := input
@@ -124,10 +129,11 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 		}
 	}
 	if a.retained_struct_align != b.retained_struct_align {
-		a_alignment := a.retained_struct_align
-		b_alignment := b.retained_struct_align
-		if a_alignment == 0 {a_alignment = b.retained_struct_natural_align}
-		if b_alignment == 0 {b_alignment = a.retained_struct_natural_align}
+		if !data.retained_layout_bound {return false}
+		description := target.Description{layout = data.retained_layout}
+		_, a_alignment, a_error := retained_layout_extent(data, a_id, description, 0)
+		_, b_alignment, b_error := retained_layout_extent(data, b_id, description, 0)
+		if a_error != .None || b_error != .None {return false}
 		if a_alignment != b_alignment {return false}
 	}
 	_, a_policy := find_policy(data, a_id)
@@ -176,72 +182,143 @@ retained_struct_raw_extent :: proc "contextless" (data: ^Artifact_Data, info: Ty
 	return rounded, alignment, .None
 }
 
+@(private="package")
+Retained_Struct_Tags :: struct {
+	packed, raw_union, all_or_none, simple: bool,
+	alignment, minimum, maximum: u64,
+}
+
 @(private="package", require_results)
-retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union, all_or_none, simple: bool, alignment: u64, error: Error) {
+retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Struct_Tags, Error) {
+	result: Retained_Struct_Tags
 	tag, tag_error := syntax.first_child(input.tree, tags)
-	if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
-	align_tag := syntax.Node_ID(0)
+	if tag_error != .None {return {}, .Invalid_Value}
+	align_tag, min_tag, max_tag := syntax.Node_ID(0), syntax.Node_ID(0), syntax.Node_ID(0)
 	for tag != 0 {
 		spelling, has_argument, name_error := retained_aggregate_tag_name(input, tag)
-		if name_error != .None {return false, false, false, false, 0, name_error}
+		if name_error != .None {return {}, name_error}
 		uncovered := input
 		uncovered.node = tag
 		switch spelling {
 		case "packed":
-			if packed || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			packed = true
+			if result.packed || has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			result.packed = true
 		case "raw_union":
-			if raw_union || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			raw_union = true
+			if result.raw_union || has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			result.raw_union = true
 		case "all_or_none":
-			if all_or_none || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			all_or_none = true
+			if result.all_or_none || has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			result.all_or_none = true
 		case "simple":
-			if simple || has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			simple = true
+			if result.simple || has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			result.simple = true
 		case "align":
-			if align_tag != 0 || !has_argument {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
+			if align_tag != 0 || !has_argument {return {}, retained_uncovered_node(uncovered, report)}
 			align_tag = tag
+		case "min_field_align", "field_align":
+			if min_tag != 0 || !has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			min_tag = tag
+		case "max_field_align":
+			if max_tag != 0 || !has_argument {return {}, retained_uncovered_node(uncovered, report)}
+			max_tag = tag
 		case:
-			return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
+			return {}, retained_uncovered_node(uncovered, report)
 		}
 		tag, tag_error = syntax.next_sibling(input.tree, tag)
-		if tag_error != .None {return false, false, false, false, 0, .Invalid_Value}
+		if tag_error != .None {return {}, .Invalid_Value}
 	}
-	if raw_union && all_or_none {
+	if result.raw_union && result.all_or_none {
 		uncovered := input
 		uncovered.node = tags
-		return false, false, false, false, 0, retained_uncovered_node(uncovered, report)
+		return {}, retained_uncovered_node(uncovered, report)
 	}
-	if align_tag != 0 {
-		if packed {
+	for item in ([?]struct {node: syntax.Node_ID, name: string}{
+		{min_tag, "min_field_align"}, {max_tag, "max_field_align"}, {align_tag, "align"},
+	}) {
+		if item.node == 0 {continue}
+		if result.packed {
 			uncovered := input
-			uncovered.node = align_tag
-			if input.diagnostics == nil {return false, false, false, false, 0, retained_uncovered_node(uncovered, report)}
-			hash, hash_error := syntax.first_child(input.tree, align_tag)
+			uncovered.node = item.node
+			if input.diagnostics == nil {return {}, retained_uncovered_node(uncovered, report)}
+			hash, hash_error := syntax.first_child(input.tree, item.node)
 			name, name_error := syntax.next_sibling(input.tree, hash)
 			argument, argument_error := syntax.next_sibling(input.tree, name)
 			if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {
-				return false, false, false, false, 0, .Invalid_Value
+				return {}, .Invalid_Value
 			}
 			part, part_error := syntax.node(input.tree, argument)
-			if part_error != .None {return false, false, false, false, 0, .Invalid_Value}
+			if part_error != .None {return {}, .Invalid_Value}
+			message: [96]u8
+			at := copy(message[:], "'#")
+			at += copy(message[at:], item.name)
+			at += copy(message[at:], "' cannot be applied with '#packed'")
 			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 				code = "SEM068", severity = .Error, primary = part.span,
-				message = "'#align' cannot be applied with '#packed'",
+				message = string(message[:at]),
 			})
-			if record_error != .None {return false, false, false, false, 0, record_error}
+			if record_error != .None {return {}, record_error}
 		} else {
-			value, align_error := retained_aggregate_alignment(input, align_tag, report)
-			if align_error != .None {return false, false, false, false, 0, align_error}
-			alignment = value
+			value, align_error := retained_aggregate_alignment(input, item.node, report, item.name)
+			if align_error != .None {return {}, align_error}
+			switch item.name {
+			case "min_field_align": result.minimum = value
+			case "max_field_align": result.maximum = value
+			case "align": result.alignment = value
+			}
 		}
 	}
-	return packed, raw_union, all_or_none, simple, alignment, .None
+	if result.alignment != 0 && result.minimum != 0 && result.alignment < result.minimum {
+		if error := retained_field_alignment_conflict(input, align_tag, "align", result.alignment, "less", "min_field_align", result.minimum, report); error != .None {return {}, error}
+	}
+	if result.alignment != 0 && result.maximum != 0 && result.alignment > result.maximum {
+		if error := retained_field_alignment_conflict(input, align_tag, "align", result.alignment, "greater", "max_field_align", result.maximum, report); error != .None {return {}, error}
+	}
+	if result.minimum != 0 && result.maximum != 0 && result.minimum > result.maximum {
+		if error := retained_field_alignment_conflict(input, align_tag, "min_field_align", result.minimum, "greater", "max_field_align", result.maximum, report); error != .None {return {}, error}
+		result.minimum, result.maximum = result.maximum, result.minimum
+	}
+	return result, .None
 }
 
 @(private="package", require_results)
-retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.Node_ID, report: ^Uncovered_Report) -> (u64, Error) {
+retained_field_alignment_conflict :: proc(input: Retained_Check_Input, align_tag: syntax.Node_ID, left: string, a: u64, relation, right: string, b: u64, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {
+		uncovered := input
+		uncovered.node = align_tag if align_tag != 0 else input.node
+		return retained_uncovered_node(uncovered, report)
+	}
+	span: source.Span
+	if align_tag != 0 {
+		hash, hash_error := syntax.first_child(input.tree, align_tag)
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		argument, argument_error := syntax.next_sibling(input.tree, name)
+		if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {return .Invalid_Value}
+		part, part_error := syntax.node(input.tree, argument)
+		if part_error != .None {return .Invalid_Value}
+		span = part.span
+	}
+	a_buffer, b_buffer: [32]u8
+	a_text := render_u64(a, a_buffer[:])
+	b_text := render_u64(b, b_buffer[:])
+	message: [192]u8
+	at := copy(message[:], "#")
+	at += copy(message[at:], left)
+	at += copy(message[at:], "(")
+	at += copy(message[at:], a_text)
+	at += copy(message[at:], ") is defined to be ")
+	at += copy(message[at:], relation)
+	at += copy(message[at:], " than #")
+	at += copy(message[at:], right)
+	at += copy(message[at:], "(")
+	at += copy(message[at:], b_text)
+	at += copy(message[at:], ")")
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM_FIELD_ALIGN_CONFLICT", severity = .Error, primary = span, message = string(message[:at]),
+	})
+}
+
+@(private="package", require_results)
+retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.Node_ID, report: ^Uncovered_Report, directive := "align") -> (u64, Error) {
 	hash, hash_error := syntax.first_child(input.tree, tag)
 	name, name_error := syntax.next_sibling(input.tree, hash)
 	argument, argument_error := syntax.next_sibling(input.tree, name)
@@ -262,8 +339,12 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 			if operand.type == 0 || input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
 			part, part_error := syntax.node(input.tree, argument)
 			if part_error != .None {return 0, .Invalid_Value}
+			message: [96]u8
+			at := copy(message[:], "#")
+			at += copy(message[at:], directive)
+			at += copy(message[at:], " must be a constant")
 			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM074", severity = .Error, primary = part.span, message = "#align must be a constant",
+				code = "SEM074", severity = .Error, primary = part.span, message = string(message[:at]),
 			})
 			if record_error != .None {return 0, record_error}
 			return 0, .None
@@ -291,8 +372,12 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 			if input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
 			part, part_error := syntax.node(input.tree, argument)
 			if part_error != .None {return 0, .Invalid_Value}
+			message: [96]u8
+			at := copy(message[:], "#")
+			at += copy(message[at:], directive)
+			at += copy(message[at:], " must be an integer")
 			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM074", severity = .Error, primary = part.span, message = "#align must be an integer",
+				code = "SEM074", severity = .Error, primary = part.span, message = string(message[:at]),
 			})
 			if record_error != .None {return 0, record_error}
 			return 0, .None
@@ -311,13 +396,15 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 		if input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
 		part, part_error := syntax.node(input.tree, argument)
 		if part_error != .None {return 0, .Invalid_Value}
-		prefix := "#align too large, " if too_large else "#align must be a power of 2, got "
+		suffix := " too large, " if too_large else " must be a power of 2, got "
 		code := "SEM075" if too_large else "SEM073"
-		if len(text) > max(int) - len(prefix) {return 0, .Too_Large}
-		message := make([]u8, len(prefix) + len(text), input.scratch)
+		if len(text) > max(int) - len(directive) - len(suffix) - 1 {return 0, .Too_Large}
+		message := make([]u8, 1 + len(directive) + len(suffix) + len(text), input.scratch)
 		if message == nil {return 0, .Allocation_Failed}
 		defer delete(message, input.scratch)
-		at := copy(message, prefix)
+		at := copy(message, "#")
+		at += copy(message[at:], directive)
+		at += copy(message[at:], suffix)
 		at += copy(message[at:], text)
 		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 			code = code, severity = .Error, primary = part.span, message = string(message[:at]),

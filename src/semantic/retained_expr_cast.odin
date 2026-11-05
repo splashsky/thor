@@ -326,10 +326,10 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
 			if tuple_error != .None {return {}, tuple_error}
 			if tuple {return retained_expr_uncovered(input, report)}
-			from_size, _, from_error := type_extent(data.artifact, operand.type, input.description)
+			from_size, _, from_error := retained_type_extent(data.artifact, operand.type, input.description)
 			if from_error == .Invalid_Kind || from_error == .Unresolved {return retained_expr_uncovered(input, report)}
 			if from_error != .None {return {}, from_error}
-			to_size, _, to_error := type_extent(data.artifact, destination, input.description)
+			to_size, _, to_error := retained_type_extent(data.artifact, destination, input.description)
 			if to_error == .Invalid_Kind || to_error == .Unresolved {return retained_expr_uncovered(input, report)}
 			if to_error != .None {return {}, to_error}
 			if from_size != to_size || .Cast in input.options.vet {return retained_expr_uncovered(input, report)}

@@ -9,6 +9,8 @@ Retained_Field_Tag :: struct {
 	text_off: u32,
 	text_len: u32,
 	subtype: bool,
+	owner: Type_ID,
+	min_align, max_align: u64,
 }
 
 @(private="package", require_results)
@@ -30,7 +32,7 @@ retained_field_tag_set :: proc(artifact: Artifact, symbol: Symbol_ID, text: stri
 	   reserve(&data.field_tags, len(data.field_tags) + 1) != nil {return .Allocation_Failed}
 	offset := u32(len(data.pool))
 	append(&data.pool, text)
-	append(&data.field_tags, Retained_Field_Tag{symbol, offset, u32(len(text)), subtype})
+	append(&data.field_tags, Retained_Field_Tag{symbol = symbol, text_off = offset, text_len = u32(len(text)), subtype = subtype})
 	return .None
 }
 

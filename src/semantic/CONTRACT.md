@@ -1661,9 +1661,18 @@ performs no I/O, is deterministic, and permits cancellation between calls.
 Union variant validation and retained operand consumers use the same rule.
 
 The retained type resolver constructs anonymous structs with ordered named
-fields and optional `#packed`, `#raw_union`, `#align`, `#all_or_none`, and
+fields and optional `#packed`, `#raw_union`, `#align`, `#min_field_align`,
+`#max_field_align`, `#field_align`, `#all_or_none`, and
 `#simple` tags; packing and raw unions can be combined, but packing and
-explicit alignment cannot, nor can raw unions and `#all_or_none`. A
+explicit or field alignment cannot, nor can raw unions and `#all_or_none`.
+`#field_align` is the deprecated spelling of `#min_field_align`; parsing owns
+its warning. Field alignments are integer constants, in bytes, subject to the
+same positive-power-of-two and 2^27 limits as explicit aggregate alignment.
+Each field's effective alignment is clamped by the minimum and maximum, and
+the aggregate's natural alignment is clamped likewise; explicit `#align`
+overrides the aggregate alignment. Invalid alignment combinations retain the
+reference diagnostics, including a source-less min-greater-than-max finding
+when no explicit `#align` exists. A
 `#simple` struct is completed only when all fields are known to be nearly
 simply comparable; unknown and ineligible fields remain uncovered. Its
 metadata must be honored by comparison consumers, and `#all_or_none` by
@@ -1677,7 +1686,7 @@ alignment compare equal when their effective alignment is equal for the
 selected target. Named wrappers retain nominal identity. Custom alignment
 overrides the aggregate alignment without changing field placement.
 
-The first retained struct or union with explicit alignment binds its artifact's type
+The first retained struct or union with explicit or field alignment binds its artifact's type
 identity to the supplied target layout, copied by value; subsequent explicit
 aggregate alignments, retained struct resolutions, and target-explicit extent and
 field-offset queries must use that same layout, or return `Invalid_Kind`. The constructor needs the fields'
@@ -1698,6 +1707,16 @@ a multi-name field applies to each field; absent and empty tags are identical.
 Struct identity compares the decoded tag bytes.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
+
+`retained_type_extent(artifact, type, description)` returns retained type size
+and alignment in bytes, including nested aggregate field-alignment rules.
+`retained_field_offset(artifact, struct_type, symbol, description)` returns a
+direct retained-struct field offset in bytes. Both borrow the artifact for the
+call, allocate and retain nothing, reject invalid handles, unsupported legacy
+aggregate representations, cycles, overflow, and incompatible target layouts,
+and are deterministic with cancellation between calls. Use these operations
+for retained types; the legacy `type_extent` and `field_offset` do not interpret
+retained field-alignment metadata. Raw-union field offsets are zero.
 
 `retained_lookup_field(artifact, type, name, description, scratch)` resolves
 one struct field or a field promoted through `using`. The type may be a struct

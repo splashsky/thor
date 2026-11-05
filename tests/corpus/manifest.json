@@ -143,6 +143,134 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_field_align_deprecated",
+      "category": "checker_types",
+      "path": "cases/m3fmt_field_align_deprecated",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#field_align has been deprecated in favour of #min_field_align",
+      "diagnostic_position": {"offset": 28, "line": 2, "column": 16},
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "m3fmt_field_align_deprecated_wrapped",
+      "category": "checker_types",
+      "path": "cases/m3fmt_field_align_deprecated_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#field_align has been deprecated in favour of #min_field_align",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17},
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "m3fmt_field_align_layout",
+      "category": "checker_types",
+      "path": "cases/m3fmt_field_align_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_field_align_layout_wrapped",
+      "category": "checker_types",
+      "path": "cases/m3fmt_field_align_layout_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_field_align_power",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_power",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#max_field_align must be a power of 2"
+    },
+    {
+      "id": "m3fmt_field_align_power_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_power_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#max_field_align must be a power of 2"
+    },
+    {
+      "id": "m3fmt_field_align_large",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#min_field_align too large"
+    },
+    {
+      "id": "m3fmt_field_align_large_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_large_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#min_field_align too large"
+    },
+    {
+      "id": "m3fmt_field_align_nonconstant",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#max_field_align must be a constant"
+    },
+    {
+      "id": "m3fmt_field_align_nonconstant_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_nonconstant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#max_field_align must be a constant"
+    },
+    {
+      "id": "m3fmt_field_align_inverted",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_inverted",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#min_field_align(8) is defined to be greater than #max_field_align(2)"
+    },
+    {
+      "id": "m3fmt_field_align_inverted_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_inverted_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#min_field_align(8) is defined to be greater than #max_field_align(2)"
+    },
+    {
+      "id": "m3fmt_field_align_packed",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_packed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#max_field_align' cannot be applied with '#packed'"
+    },
+    {
+      "id": "m3fmt_field_align_packed_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_field_align_packed_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#max_field_align' cannot be applied with '#packed'"
+    },
+    {
       "id": "m3fmt_subtype_field",
       "category": "checker_types",
       "path": "cases/m3fmt_subtype_field",

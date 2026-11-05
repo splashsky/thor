@@ -32,11 +32,8 @@ Retained_Type_Frame :: struct {
 	optional: Retained_Proc_Optional,
 	allocator_error_type: Type_ID,
 	nil_policy: Nil_Policy,
-	packed: bool,
-	raw_union: bool,
-	all_or_none: bool,
-	simple: bool,
 	alignment: u64,
+	struct_tags: Retained_Struct_Tags,
 	count: u64,
 	columns: u64,
 	row_major: bool,
@@ -519,7 +516,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				result, error = retained_struct_finish(input, frame.node, frame.members, frame.packed, frame.raw_union, frame.all_or_none, frame.simple, frame.alignment, report)
+				result, error = retained_struct_finish(input, frame.node, frame.members, frame.struct_tags, report)
 				if error == .None && frame.invalid_aggregate {
 					(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true
 				}
@@ -1291,16 +1288,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			fields_node, fields_node_error := syntax.node(input.tree, fields)
 			if fields_node_error != .None {return 0, .Invalid_Value}
-			packed, raw_union, all_or_none, simple := false, false, false, false
-			alignment: u64
+			struct_tags: Retained_Struct_Tags
 			invalid_aggregate := false
 			if fields_node.kind == .Aggregate_Tag_List {
 				before := 0
 				if input.diagnostics != nil {before = input.diagnostics.message_count}
-				tags_packed, tags_raw_union, tags_all_or_none, tags_simple, tags_alignment, tag_error := retained_struct_tags(input, fields, report)
+				parsed_tags, tag_error := retained_struct_tags(input, fields, report)
 				if tag_error != .None {return 0, tag_error}
 				if input.diagnostics != nil {invalid_aggregate = input.diagnostics.message_count != before}
-				packed, raw_union, all_or_none, simple, alignment = tags_packed, tags_raw_union, tags_all_or_none, tags_simple, tags_alignment
+				struct_tags = parsed_tags
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
 				if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
 				fields_node, fields_node_error = syntax.node(input.tree, fields)
@@ -1317,7 +1313,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			members, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 			if scope_error != .None {return 0, scope_error}
 			if field == 0 {
-				result, scope_error = retained_struct_finish(input, current, members, packed, raw_union, all_or_none, simple, alignment, report)
+				result, scope_error = retained_struct_finish(input, current, members, struct_tags, report)
 				if scope_error != .None {return 0, scope_error}
 				if invalid_aggregate {(^Artifact_Data)(data.artifact).types[int(result) - 1].retained_aggregate_invalid = true}
 				continue
@@ -1326,7 +1322,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Struct_Type, node = current, value = field, members = members, packed = packed, raw_union = raw_union, all_or_none = all_or_none, simple = simple, alignment = alignment, invalid_aggregate = invalid_aggregate})
+			append(&frames, Retained_Type_Frame{kind = .Struct_Type, node = current, value = field, members = members, struct_tags = struct_tags, invalid_aggregate = invalid_aggregate})
 			current = type_node
 		case:
 			uncovered := input
@@ -1358,7 +1354,7 @@ retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID, description: t
 			comparable, comparable_error := retained_type_comparable(artifact, canonical)
 			if comparable_error == .Uncovered_Construct {return false, .None}
 			if comparable_error != .None || !comparable {return false, comparable_error}
-			size, _, extent_error := type_extent(artifact, canonical, description)
+			size, _, extent_error := retained_type_extent(artifact, canonical, description)
 			if extent_error == .Invalid_Kind || extent_error == .Invalid_Type ||
 			   extent_error == .Overflow || extent_error == .Dangling_Reference {
 				return false, .None

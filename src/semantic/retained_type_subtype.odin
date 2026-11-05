@@ -48,7 +48,7 @@ retained_find_pointer_subtype :: proc(artifact: Artifact, source, destination: T
 	if destination_base_error != .None {return {}, false, destination_base_error}
 	from, to := data.types[int(source_base) - 1], data.types[int(destination_base) - 1]
 	if from.kind != .Pointer || to.kind != .Pointer {return {}, false, .Uncovered_Construct}
-	_, _, pointer_extent_error := type_extent(artifact, source, description)
+	_, _, pointer_extent_error := retained_type_extent(artifact, source, description)
 	if pointer_extent_error != .None {return {}, false, pointer_extent_error}
 	root, root_error := retained_underlying_type(artifact, from.elem_a)
 	if root_error != .None {return {}, false, root_error}
@@ -99,9 +99,9 @@ retained_find_pointer_subtype :: proc(artifact: Artifact, source, destination: T
 			if field.kind != .Struct {continue}
 			if field.retained_soa || scope != 0 && field.members != scope {return {}, false, .Uncovered_Construct}
 		}
-		at, offset_error := field_offset(artifact, frame.type, symbol_id, description)
+		at, offset_error := retained_field_offset(artifact, frame.type, symbol_id, description)
 		if offset_error != .None {return {}, false, offset_error}
-		offset, addition_error := add_checked(frame.offset, at)
+		offset, addition_error := retained_layout_add(frame.offset, at)
 		if addition_error != .None {return {}, false, addition_error}
 		result.path[depth - 1] = symbol_id
 		if load_pointer {

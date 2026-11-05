@@ -93,9 +93,9 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 	if info.kind == .Array {element = info.elem_a}
 	backing_kind, backing_error := retained_bit_field_scalar(artifact, element, false, false)
 	if backing_error != .None {return 0, backing_error}
-	backing_size, _, extent_error := type_extent(artifact, backing, description)
+	backing_size, _, extent_error := retained_type_extent(artifact, backing, description)
 	if extent_error != .None {return 0, extent_error}
-	element_size, _, element_error := type_extent(artifact, element, description)
+	element_size, _, element_error := retained_type_extent(artifact, element, description)
 	if element_error != .None {return 0, element_error}
 	if backing_size > max(u64) / 8 {return 0, .Overflow}
 	backing_endian := retained_bit_field_endian(backing_kind, element_size)
@@ -113,7 +113,7 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 		}
 		kind, kind_error := retained_bit_field_scalar(artifact, field.type, true, true)
 		if kind_error != .None {return 0, kind_error}
-		size, _, size_error := type_extent(artifact, field.type, description)
+		size, _, size_error := retained_type_extent(artifact, field.type, description)
 		if size_error != .None {return 0, size_error}
 		if size == 0 || size > 8 || field.bits == 0 || field.bits > 64 || field.bits > size * 8 {
 			return 0, .Invalid_Value

@@ -46,6 +46,7 @@ Retained_Program_Position :: struct {
 
 @(private="package", require_results)
 retained_program_position :: proc(message: diagnostic.Message, files: []Retained_Declaration_File) -> (Retained_Program_Position, Error) {
+	if message.primary == (source.Span{}) {return {}, .None}
 	for file in files {
 		if file.file != message.primary.file {continue}
 		view, view_error := source.view(file.snapshot)

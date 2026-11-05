@@ -110,7 +110,7 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 	if scale.exact == 0 || u64(scale.exact) > u64(len(data.values)) || !target.valid_description(input.description) {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
-	size, _, size_error := type_extent(data.artifact, x.type, input.description)
+	size, _, size_error := retained_type_extent(data.artifact, x.type, input.description)
 	if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if size_error != .None {return {}, size_error}
 	if size == 0 || size > 16 {return {}, retained_uncovered_builtin(input, id, report)}

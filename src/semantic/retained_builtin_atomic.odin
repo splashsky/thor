@@ -153,7 +153,7 @@ retained_builtin_atomic_pointee :: proc(input: Retained_Check_Input, id: Builtin
 			if !retained_type_proven(artifact, info.elem_a, &path, 0) || !target.valid_description(input.description) {
 				return {}, retained_uncovered_builtin(input, id, report)
 			}
-			size, _, size_error := type_extent(data.artifact, info.elem_a, input.description)
+			size, _, size_error := retained_type_extent(data.artifact, info.elem_a, input.description)
 			if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 			if size_error != .None {return {}, size_error}
 			valid = size == 1 || size == 2 || size == 4 || size == 8 || size == 16

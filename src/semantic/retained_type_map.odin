@@ -17,7 +17,7 @@ retained_map_invalid_key :: proc(input: Retained_Check_Input, key, value: Type_I
 	if comparable_error == .Uncovered_Construct {return 0, retained_uncovered_node(input, report)}
 	if comparable_error != .None {return 0, comparable_error}
 	if comparable {return 0, retained_uncovered_node(input, report)}
-	size, _, extent_error := type_extent(checker.artifact, key, input.description)
+	size, _, extent_error := retained_type_extent(checker.artifact, key, input.description)
 	if extent_error == .Invalid_Kind || extent_error == .Invalid_Type ||
 	   extent_error == .Overflow || extent_error == .Dangling_Reference {
 		return 0, retained_uncovered_node(input, report)

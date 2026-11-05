@@ -77,7 +77,7 @@ retained_builtin_bit_count :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	value := data.values[int(converted.exact) - 1].value
 	if value.kind != .Integer || value.components[0].kind != .Integer {return {}, retained_uncovered_builtin(input, id, report)}
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
-	size, _, extent_error := type_extent(data.artifact, type, input.description)
+	size, _, extent_error := retained_type_extent(data.artifact, type, input.description)
 	if extent_error == .Invalid_Kind || extent_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if extent_error != .None {return {}, extent_error}
 	if size != 1 && size != 2 && size != 4 && size != 8 && size != 16 {return {}, retained_uncovered_builtin(input, id, report)}

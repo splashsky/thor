@@ -89,7 +89,7 @@ retained_type_info_representation :: proc(artifact: Artifact, type: Type_ID, des
 		}
 	}
 	if variant == .Invalid {return {}, .Uncovered_Construct}
-	size, alignment, extent_error := type_extent(artifact, canonical, description)
+	size, alignment, extent_error := retained_type_extent(artifact, canonical, description)
 	if extent_error != .None {return {}, extent_error}
 	return {variant, size, alignment}, .None
 }

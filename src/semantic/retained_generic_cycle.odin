@@ -29,7 +29,7 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
 		if !known {return false, false}
 		if !found {
-			_, _, extent_error := type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
+			_, _, extent_error := retained_type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
 			if extent_error != .None {return false, false}
 		}
 		return found, true
@@ -66,7 +66,7 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 			cycle = cycle || found
 		}
 		if !cycle {
-			_, _, extent_error := type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
+			_, _, extent_error := retained_type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
 			if extent_error != .None {return false, false}
 		}
 		return cycle, true
