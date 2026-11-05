@@ -16,6 +16,26 @@ retained_stmt_blank_declaration :: proc(input: Retained_Check_Input, report: ^Un
 	})
 }
 
+@(private="package", require_results)
+retained_stmt_inferred_type_supported :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return false, data_error}
+	path: [65]Type_ID
+	if !retained_type_proven(data, type, &path, 0) {return false, .None}
+	base, base_error := retained_underlying_type(artifact, type)
+	if base_error != .None {return false, base_error}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return false, info_error}
+	if info.kind == .Tuple {return false, .None}
+	if info.kind == .Union {
+		for member in data.symbols {
+			if member.scope == info.members {return true, .None}
+		}
+		return false, .None
+	}
+	return true, .None
+}
+
 @(private="package")
 retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	constant, constant_error := retained_body_constant_statement(input, input.node)
@@ -194,31 +214,21 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	type := destination if destination != 0 else assigned.type
 	if type == 0 {return .Invalid_Type}
 	basic, basic_error := retained_underlying_basic(data.artifact, type)
-	if basic_error == .Invalid_Kind && composite_destination {
+	if destination == 0 {
+		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
+		if basic_error == .Invalid_Kind &&
+		   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Constant {
+			return retained_uncovered_node(nested, report)
+		}
+		supported, support_error := retained_stmt_inferred_type_supported(data.artifact, type)
+		if support_error != .None {return support_error}
+		if !supported {return retained_uncovered_node(nested, report)}
+	} else if basic_error == .Invalid_Kind && composite_destination {
 		if assigned.mode != .Value || assigned.type != destination {
 			return retained_uncovered_node(nested, report)
 		}
 	} else if basic_error == .Invalid_Kind {
-		if destination != 0 ||
-		   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Constant {
-			return retained_uncovered_node(nested, report)
-		}
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, type, &path, 0) {
-			return retained_uncovered_node(nested, report)
-		}
-		base, base_error := retained_underlying_type(data.artifact, type)
-		if base_error != .None {return base_error}
-		info, info_error := type_info(data.artifact, base)
-		if info_error != .None {return info_error}
-		if info.kind == .Tuple {return retained_uncovered_node(nested, report)}
-		if info.kind == .Union {
-			has_variant := false
-			for member in artifact.symbols {
-				if member.scope == info.members {has_variant = true; break}
-			}
-			if !has_variant {return retained_uncovered_node(nested, report)}
-		}
+		return retained_uncovered_node(nested, report)
 	} else {
 		if basic_error != .None {return basic_error}
 		if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
@@ -327,10 +337,9 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		for &binding, index in bindings {
 			element, element_error := tuple_element(data.artifact, operand.type, index)
 			if element_error != .None {return element_error}
-			basic, basic_error := retained_underlying_basic(data.artifact, element)
-			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-			if basic_error != .None {return basic_error}
-			if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, element)
+			if support_error != .None {return support_error}
+			if !supported {return retained_uncovered_node(nested, report)}
 			binding.type = element
 		}
 	} else {
@@ -360,10 +369,15 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 			if assigned.mode == .Invalid || input.diagnostics.message_count != before {
 				return retained_uncovered_node(nested, report)
 			}
-			basic, basic_error := retained_underlying_basic(data.artifact, assigned.type)
-			if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-			if basic_error != .None {return basic_error}
-			if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+			_, basic_error := retained_underlying_basic(data.artifact, assigned.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
+			if basic_error == .Invalid_Kind &&
+			   assigned.mode != .Value && assigned.mode != .Variable && assigned.mode != .Constant {
+				return retained_uncovered_node(nested, report)
+			}
+			supported, support_error := retained_stmt_inferred_type_supported(data.artifact, assigned.type)
+			if support_error != .None {return support_error}
+			if !supported {return retained_uncovered_node(nested, report)}
 			binding.type = assigned.type
 		}
 	}

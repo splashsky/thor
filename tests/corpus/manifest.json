@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_multi_inferred", "category": "checker_variables", "path": "cases/m3runtime_multi_inferred", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_multi_inferred_wrapped", "category": "checker_variables", "path": "cases/m3runtime_multi_inferred_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_multi_empty_union", "category": "checker_variable_rejection", "path": "cases/m3runtime_multi_empty_union", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "An empty union"},
+    {"id": "m3runtime_multi_empty_union_wrapped", "category": "checker_variable_rejection", "path": "cases/m3runtime_multi_empty_union_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "An empty union"},
     {"id": "m3runtime_cstring_pointer_cast", "category": "checker_casts", "path": "cases/m3runtime_cstring_pointer_cast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_cstring_pointer_cast_wrapped", "category": "checker_casts", "path": "cases/m3runtime_cstring_pointer_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_cstring_pointer_mismatch", "category": "checker_cast_rejection", "path": "cases/m3runtime_cstring_pointer_mismatch", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot cast"},

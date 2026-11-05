@@ -1429,6 +1429,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-cstring-cast" && path != "/retained-cstring-cast-wrapped" &&
 	   path != "/retained-cstring-cast-invalid" && path != "/retained-cstring-cast-invalid-wrapped" &&
 	   path != "/retained-cstring-cast-constant" && path != "/retained-cstring-cast-constant-wrapped" &&
+	   path != "/retained-multi-inferred" && path != "/retained-multi-inferred-wrapped" &&
+	   path != "/retained-multi-empty-union" && path != "/retained-multi-empty-union-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2094,6 +2096,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {_=(^u8)(cstring(\"hello\"))}\n"
 	case "/retained-cstring-cast-constant-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" () {_=((^(u8)))((cstring)((\"hello\")))})\n"
+	case "/retained-multi-inferred/a.odin":
+		text = "package p\nE :: enum {A,B}\npair :: proc \"contextless\" () -> ([]int,E) {return nil,E.A}\nf :: proc \"contextless\" (p:[]int, e:E) {a,b:=pair(); _=a; _=b; c,d:=p,e; _=c; _=d}\n"
+	case "/retained-multi-inferred-wrapped/a.odin":
+		text = "package p\nE :: (enum {A,B})\npair :: (proc \"contextless\" () -> (([](int)),(E)) {return (nil),(E.A)})\nf :: (proc \"contextless\" (p:([](int)), e:(E)) {a,b:=(pair)(); _=(a); _=(b); c,d:=(p),(e); _=(c); _=(d)})\n"
+	case "/retained-multi-empty-union/a.odin":
+		text = "package p\nU :: union {}\npair :: proc \"contextless\" () -> (U,int) {u:U; return u,1}\nf :: proc \"contextless\" () {_,n:=pair(); _=n}\n"
+	case "/retained-multi-empty-union-wrapped/a.odin":
+		text = "package p\nU :: (union {})\npair :: (proc \"contextless\" () -> ((U),(int)) {u:(U); return (u),(1)})\nf :: (proc \"contextless\" () {_,n:=(pair)(); _=(n)})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2648,6 +2658,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-cstring-cast/b.odin", "/retained-cstring-cast-wrapped/b.odin",
 	     "/retained-cstring-cast-invalid/b.odin", "/retained-cstring-cast-invalid-wrapped/b.odin",
 	     "/retained-cstring-cast-constant/b.odin", "/retained-cstring-cast-constant-wrapped/b.odin",
+	     "/retained-multi-inferred/b.odin", "/retained-multi-inferred-wrapped/b.odin",
+	     "/retained-multi-empty-union/b.odin", "/retained-multi-empty-union-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3470,6 +3482,27 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_infers_multi_value_types :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-multi-inferred", .Completeness}, {"/retained-multi-inferred-wrapped", .Completeness},
+		{"/retained-multi-empty-union", .Bodies}, {"/retained-multi-empty-union-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

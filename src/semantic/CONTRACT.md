@@ -6100,12 +6100,13 @@ and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and
 assignment checking determine whether the value is covered. An inferred local
 declaration with multiple names accepts one checked tuple-valued initializer
-when its arity matches, all element types are typed basics, at least one name
-is nonblank, and duplicate, `using`, named-result and local-usage collisions
-are excluded. The initializer is checked once before names are installed.
+when its arity matches, all element types are proven and neither tuple nor
+empty-union types, at least one name is nonblank, and duplicate, `using`,
+named-result and local-usage collisions are excluded. The initializer is
+checked once before names are installed, including validation of blank elements.
 An equal-length list of two or more scalar initializers is checked in source
 order before assigning each value and installing any name, provided each value
-defaults to a typed basic and all the same collision exclusions hold.
+defaults to a proven admissible type and all the same collision exclusions hold.
 Other tuple declarations, multiple-value expansions and unproven collisions remain uncovered.
 An inferred local
 declaration accepts checked value, variable, or constant operands of proven
