@@ -393,7 +393,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 					}
 					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
 					if next_part_error != .None {return {}, true, .Invalid_Value}
-					if !named && parameter_count == 0 && argument_count == 1 && next_part == 0 {
+					if parameter_count == 0 && argument_count == 1 && next_part == 0 {
 						handled, diagnostic_error = retained_generic_value_bool_mismatch(input, actual_argument, destination, owner, node.span, report)
 						if diagnostic_error != .None {return {}, true, diagnostic_error}
 						if handled {

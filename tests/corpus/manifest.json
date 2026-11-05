@@ -67787,6 +67787,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_named_bool",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_named_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'",
+      "diagnostic_position": {"offset": 55, "line": 3, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_value_named_bool_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_named_bool_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(true)' to 'int' from 'untyped bool'",
+      "diagnostic_position": {"offset": 57, "line": 3, "column": 23},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_value_call_wrong_bool",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_call_wrong_bool",

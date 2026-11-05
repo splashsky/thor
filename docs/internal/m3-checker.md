@@ -175,6 +175,9 @@ given where a case exists.
   argument; parentheses are retained in its displayed spelling but interior
   whitespace is removed (`m3generics_value_call_nonconstant_wrong_type` and
   `_wrapped`). A value-bound length mismatch is reported at the array argument.
+- A named Boolean argument to an integer value parameter reports the same
+  conversion error as its positional counterpart (`m3generics_value_named_bool`
+  and `_wrapped`).
 - `$T/[]$E` keeps the distinct type for `T`; a distinct slice does not match a plain slice pattern (`m3generics_syntax_specialized_slice`).
 - False `where` reports type and exact constant spelling; a wrapped caller's location is its opening parenthesis (`m3generics_value_where_false`).
 - Repeated false procedure `where` conditions merge in output, but each
