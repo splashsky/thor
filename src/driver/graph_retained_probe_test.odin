@@ -1306,7 +1306,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-location-inferred-nil" && path != "/retained-constant-set" &&
 	   path != "/retained-constant-set-wrapped" && path != "/retained-constant-set-range" &&
 	   path != "/retained-constant-set-bounds" && path != "/retained-constant-set-or" &&
-	   path != "/retained-subtarget" && path != "/retained-subtarget-wrapped" {
+	   path != "/retained-subtarget" && path != "/retained-subtarget-wrapped" &&
+	   path != "/retained-opt-minimal" && path != "/retained-opt-none" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1369,13 +1370,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nSubtarget :: type_of(ODIN_PLATFORM_SUBTARGET)\n"
 	case "/retained-subtarget-wrapped/a.odin":
 		text = "package p\nSubtarget :: (type_of((ODIN_PLATFORM_SUBTARGET)))\n"
+	case "/retained-opt-minimal/a.odin":
+		text = "package p\nwhen ODIN_OPTIMIZATION_MODE == .Minimal { Selected :: true } else { Selected :: Missing }\n"
+	case "/retained-opt-none/a.odin":
+		text = "package p\nwhen (ODIN_OPTIMIZATION_MODE == .None) { Selected :: (true) } else { Selected :: Missing }\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
 	     "/retained-location-inferred-nil/b.odin", "/retained-constant-set/b.odin",
 	     "/retained-constant-set-wrapped/b.odin", "/retained-constant-set-range/b.odin",
 	     "/retained-constant-set-bounds/b.odin", "/retained-constant-set-or/b.odin",
-	     "/retained-subtarget/b.odin", "/retained-subtarget-wrapped/b.odin":
+	     "/retained-subtarget/b.odin", "/retained-subtarget-wrapped/b.odin",
+	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1848,6 +1854,33 @@ graph_retained_program_receives_default_subtarget :: proc(t: ^testing.T) {
 }
 
 @(test)
+graph_retained_program_receives_optimization_mode :: proc(t: ^testing.T) {
+	vet_end :: 4 + int(semantic.Vet_Flag.When_Shadowing) + 1
+	for debug in ([?]bool{false, true}) {
+		bits: [vet_end + 18]u8
+		for &value in bits {value = '0'}
+		if debug {bits[vet_end + 8] = '1'}
+		flags: [7]semantic.Retained_Universe_Flag_Value
+		_, _, metadata, ok := graph_retained_options(string(bits[:]), &flags)
+		if !testing.expect(t, ok) {return}
+		testing.expect_value(t, metadata.optimization, semantic.Retained_Optimization_Mode.None if debug else .Minimal)
+		path := "/retained-opt-none" if debug else "/retained-opt-minimal"
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, metadata = metadata)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	}
+}
+
+@(test)
 graph_retained_program_uses_complete_package_inventory :: proc(t: ^testing.T) {
 	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 	graph := graph_create(fs, context.allocator)
@@ -2251,6 +2284,7 @@ graph_retained_options :: proc(encoded: string, flags: ^[7]semantic.Retained_Uni
 		metadata.bedrock_known = true
 		metadata.build_mode = .Executable
 		metadata.subtarget = .Default
+		metadata.optimization = .None if policy[0] == '1' else .Minimal
 		metadata.sanitizer_known = true
 		metadata.nil_allocator_known, metadata.panic_allocator_known = true, true
 		metadata.nil_allocator, metadata.panic_allocator = policy[5] == '1', policy[6] == '1'

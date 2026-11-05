@@ -221,7 +221,8 @@ these flags are absent. The full options profile also attests that unsupported
 flags, including bedrock, no-CRT, sanitizer and build modes, were rejected
 before the probe and the command is not test mode; it supplies known-false
 bedrock, no-CRT and test defaults, an empty sanitizer set, executable build
-mode, and the default platform subtarget. Shorter profiles make no such
+mode, the default platform subtarget, and the default optimization mode
+(`None` for debug, otherwise `Minimal`). Shorter profiles make no such
 attestation. It rejects conflicting
 allocator flags.
 Duplicate or unsupported checking flags are recorded as

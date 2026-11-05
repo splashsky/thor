@@ -70571,6 +70571,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1", "-target:windows_amd64"]
+    },
+    {
+      "id": "m3runtime_default_optimization",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_default_optimization",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_default_optimization_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_default_optimization_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-debug"]
     }
   ]
 }
