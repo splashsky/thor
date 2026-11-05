@@ -16,6 +16,17 @@ retained_numeric_rank :: proc "contextless" (kind: Retained_Untyped_Kind) -> int
 	return 0
 }
 
+@(private="package", require_results)
+retained_binary_runtime_value :: proc(input: Retained_Check_Input, node: syntax.Node, left_id, right_id: syntax.Node_ID, left, right: Retained_Operand, type: Type_ID) -> (Retained_Operand, Error) {
+	left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
+	if left_error != .None {return {}, left_error}
+	right_runtime, right_error := retained_operand_nonconstant(input, right, right_id)
+	if right_error != .None {return {}, right_error}
+	result := Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}
+	if left_runtime || right_runtime {result.nonconstant_origin = input.node}
+	return result, .None
+}
+
 @(private="package")
 retained_binary_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, span: source.Span, message: string) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
@@ -197,7 +208,10 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if matches != 1 {return retained_expr_uncovered(input, report)}
 			result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
 			if type_error != .None {return {}, type_error}
-			return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+			if left_implicit {
+				return retained_binary_runtime_value(input, node, left_id, right_id, implicit, other, result_type)
+			}
+			return retained_binary_runtime_value(input, node, left_id, right_id, other, implicit, result_type)
 		}
 		if left_implicit {left, right = implicit, other} else {left, right = other, implicit}
 	} else {
@@ -262,7 +276,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if !nilable {return retained_expr_uncovered(input, report)}
 		result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
 		if type_error != .None {return {}, type_error}
-		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+		return retained_binary_runtime_value(input, node, left_id, right_id, left, right, result_type)
 	}
 	if is_comparison {
 		left_enum, left_enum_error := retained_complete_enum_operand(data.artifact, left)
@@ -278,12 +292,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if type_error != .None {return {}, type_error}
 			result := Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}
 			if left.mode != .Constant || right.mode != .Constant {
-				left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
-				if left_error != .None {return {}, left_error}
-				right_runtime, right_error := retained_operand_nonconstant(input, right, right_id)
-				if right_error != .None {return {}, right_error}
-				if left_runtime || right_runtime {result.nonconstant_origin = input.node}
-				return result, .None
+				return retained_binary_runtime_value(input, node, left_id, right_id, left, right, result_type)
 			}
 			if left.exact == 0 || u64(left.exact) > u64(len(data.values)) ||
 			   right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
@@ -297,6 +306,41 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			return result, .None
 		}
 	}
+	if is_comparison && (left.mode == .Value || left.mode == .Variable || left.mode == .Context) &&
+	   (right.mode == .Value || right.mode == .Variable || right.mode == .Context) && !left_untyped && !right_untyped {
+		left_base, left_error := retained_underlying_type(data.artifact, left.type)
+		right_base, right_error := retained_underlying_type(data.artifact, right.type)
+		if left_error != .None {return {}, left_error}
+		if right_error != .None {return {}, right_error}
+		left_info, left_info_error := type_info(data.artifact, left_base)
+		right_info, right_info_error := type_info(data.artifact, right_base)
+		if left_info_error != .None {return {}, left_info_error}
+		if right_info_error != .None {return {}, right_info_error}
+		left_pointer := left_info.kind == .Pointer || left_info.kind == .Multi_Pointer || retained_legacy_basic(left_info) == .Rawptr
+		right_pointer := right_info.kind == .Pointer || right_info.kind == .Multi_Pointer || retained_legacy_basic(right_info) == .Rawptr
+		if left_pointer && right_pointer {
+			equal, equal_error := types_equal(data.artifact, left.type, right.type)
+			if equal_error != .None {return {}, equal_error}
+			compatible := equal
+			if equal {
+				artifact, artifact_error := artifact_data(data.artifact)
+				if artifact_error != .None {return {}, artifact_error}
+				path: [65]Type_ID
+				if !retained_type_proven(artifact, left.type, &path, 0) {return retained_expr_uncovered(input, report)}
+			} else {
+				forward, forward_error := retained_type_assignment_relation(data.artifact, left.type, right.type)
+				if forward_error != .None && forward_error != .Uncovered_Construct {return {}, forward_error}
+				reverse, reverse_error := retained_type_assignment_relation(data.artifact, right.type, left.type)
+				if reverse_error != .None && reverse_error != .Uncovered_Construct {return {}, reverse_error}
+				compatible = forward.kind == .Cross_Pointer || forward.kind == .Pointer_To_Raw ||
+				             reverse.kind == .Cross_Pointer || reverse.kind == .Pointer_To_Raw
+			}
+			if !compatible {return retained_expr_uncovered(input, report)}
+			result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+			if type_error != .None {return {}, type_error}
+			return retained_binary_runtime_value(input, node, left_id, right_id, left, right, result_type)
+		}
+	}
 	if is_comparison && (comparison == .Equal || comparison == .Not_Equal) &&
 	   (left.mode == .Value || left.mode == .Variable) &&
 	   (right.mode == .Value || right.mode == .Variable) && !left_untyped && !right_untyped {
@@ -307,8 +351,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if base_error != .None {return {}, base_error}
 			info, info_error := type_info(data.artifact, base)
 			if info_error != .None {return {}, info_error}
-			helper_free := info.kind == .Pointer || info.kind == .Multi_Pointer ||
-			               info.kind == .SOA_Pointer || info.kind == .Proc ||
+			helper_free := info.kind == .SOA_Pointer || info.kind == .Proc ||
 			               info.kind == .Bit_Set || info.kind == .Bit_Field ||
 			               retained_legacy_basic(info) == .Typeid
 			if helper_free {
@@ -318,7 +361,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 				if !comparable {return retained_expr_uncovered(input, report)}
 				result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
 				if type_error != .None {return {}, type_error}
-				return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+				return retained_binary_runtime_value(input, node, left_id, right_id, left, right, result_type)
 			}
 		}
 	}
@@ -453,12 +496,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if error != .None {return {}, error}
 	}
 	if left.mode != .Constant || right.mode != .Constant {
-		left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
-		if left_error != .None {return {}, left_error}
-		right_runtime, right_error := retained_operand_nonconstant(input, right, right_id)
-		if right_error != .None {return {}, right_error}
-		if left_runtime || right_runtime {result.nonconstant_origin = input.node}
-		return result, .None
+		return retained_binary_runtime_value(input, node, left_id, right_id, left, right, result.type)
 	}
 	if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 	left_value := data.values[int(left.exact) - 1].value

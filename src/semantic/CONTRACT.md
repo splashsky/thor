@@ -3617,6 +3617,13 @@ engine. Comparison and logical results have untyped boolean identity.
 Nonconstant equality and inequality also accept identical proven typeid,
 pointer, procedure, bit-set, and bit-field types, without inventing comparison
 helpers for aggregate values.
+Nonconstant equality and ordering comparisons between proven ordinary,
+multi- or raw-pointer operands are covered when their types are identical or
+the shared assignment relation proves a pointer-to-raw or cross-pointer
+conversion in either direction, including context-derived fields. Other
+pointer relations remain uncovered.
+All covered runtime binary results use the same operand provenance proof for
+nonconstant initializer diagnostics, including these pointer comparisons.
 Equality and inequality against untyped `nil` also accept a nonconstant
 value or variable of a proven nilable type, in either operand order, and
 produce a nonconstant untyped boolean. Two nil operands, non-nilable types,
