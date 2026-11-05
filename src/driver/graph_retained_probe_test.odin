@@ -1415,6 +1415,11 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-diverging-body" && path != "/retained-diverging-body-wrapped" &&
 	   path != "/retained-diverging-fallthrough" && path != "/retained-diverging-fallthrough-wrapped" &&
 	   path != "/retained-diverging-return" && path != "/retained-diverging-return-wrapped" &&
+	   path != "/retained-discard-call" && path != "/retained-discard-call-wrapped" &&
+	   path != "/retained-discard-call-required" && path != "/retained-discard-call-required-wrapped" &&
+	   path != "/retained-discard-call-transformed" && path != "/retained-discard-call-transformed-wrapped" &&
+	   path != "/retained-discard-call-when" && path != "/retained-discard-call-when-wrapped" &&
+	   path != "/retained-discard-call-auto" && path != "/retained-discard-call-auto-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2024,6 +2029,26 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () -> ! {return}\n"
 	case "/retained-diverging-return-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" () -> ! {return})\n"
+	case "/retained-discard-call/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {f(); (f())}\n"
+	case "/retained-discard-call-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {(f)(); ((f)())})\n"
+	case "/retained-discard-call-required/a.odin":
+		text = "package p\n@(require_results) f :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {f()}\n"
+	case "/retained-discard-call-required-wrapped/a.odin":
+		text = "package p\n@(require_results) f :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {((f)())})\n"
+	case "/retained-discard-call-transformed/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {(+f())}\n"
+	case "/retained-discard-call-transformed-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {(+((f)()))})\n"
+	case "/retained-discard-call-when/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {(f() when true else f())}\n"
+	case "/retained-discard-call-when-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {(((f)()) when (true) else ((f)()))})\n"
+	case "/retained-discard-call-auto/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {(auto_cast f())}\n"
+	case "/retained-discard-call-auto-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {((auto_cast ((f)())))})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2564,6 +2589,11 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-diverging-body/b.odin", "/retained-diverging-body-wrapped/b.odin",
 	     "/retained-diverging-fallthrough/b.odin", "/retained-diverging-fallthrough-wrapped/b.odin",
 	     "/retained-diverging-return/b.odin", "/retained-diverging-return-wrapped/b.odin",
+	     "/retained-discard-call/b.odin", "/retained-discard-call-wrapped/b.odin",
+	     "/retained-discard-call-required/b.odin", "/retained-discard-call-required-wrapped/b.odin",
+	     "/retained-discard-call-transformed/b.odin", "/retained-discard-call-transformed-wrapped/b.odin",
+	     "/retained-discard-call-when/b.odin", "/retained-discard-call-when-wrapped/b.odin",
+	     "/retained-discard-call-auto/b.odin", "/retained-discard-call-auto-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3386,6 +3416,30 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_discarded_calls :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-discard-call", .Completeness}, {"/retained-discard-call-wrapped", .Completeness},
+		{"/retained-discard-call-required", .Bodies}, {"/retained-discard-call-required-wrapped", .Bodies},
+		{"/retained-discard-call-transformed", .Bodies}, {"/retained-discard-call-transformed-wrapped", .Bodies},
+		{"/retained-discard-call-when", .Bodies}, {"/retained-discard-call-when-wrapped", .Bodies},
+		{"/retained-discard-call-auto", .Bodies}, {"/retained-discard-call-auto-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

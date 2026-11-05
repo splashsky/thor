@@ -32,6 +32,13 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if operand.optional_exit_statement && (operand.mode == .No_Value || operand.mode == .Value) {
 		return retained_flow_statement(input, false)
 	}
+	if operand.mode == .Value && operand.call_falls_through {
+		if operand.diverges {return .Invalid_Value}
+		if input.diagnostics == nil || input.diagnostics.message_count != previous_messages {
+			return retained_uncovered_node(input, report)
+		}
+		return retained_flow_statement(input, false)
+	}
 	if operand.mode == .No_Value && (operand.diverges || operand.call_falls_through) {
 		if operand.diverges && operand.call_falls_through {return .Invalid_Value}
 		if (operand.diverges && input.control_flow == nil) || input.diagnostics == nil ||

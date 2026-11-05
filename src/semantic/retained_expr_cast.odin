@@ -220,7 +220,7 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	value_input.expected_type = destination
 	operand, check_error := check_retained_expression(value_input, report)
 	if check_error != .None {return {}, check_error}
-	operand.optional_exit_statement = false
+	operand.optional_exit_statement, operand.call_falls_through = false, false
 	if operand.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if token.kind == .Kw_Transmute {
 		if (operand.mode == .Value || operand.mode == .Variable) && operand.type != 0 {

@@ -962,8 +962,10 @@ provenance, and must not fabricate or alter the operand. False does not prove
 that a call returns. This flag is control-flow evidence only: it does not
 record evaluation, runtime effects, a checked body, lowering or liveness.
 `call_falls_through` is true only on an unchanged, successfully checked
-ordinary no-value procedure call whose signature is not divergent, or its
-transparent parenthesized form, and only if checking added no errors. It means
+ordinary procedure call whose signature is not divergent, whether or not it
+returns a value, or its transparent parenthesized form, and only if checking
+added no errors. Transformations such as unary operators, casts, partial
+expressions and conditional expressions clear this evidence. It means
 the reference treats that call as fallthrough for return-path analysis, not
 that the callee actually returns. Consumers must verify the error, diagnostic
 state, mode and provenance; false proves nothing. It is mutually exclusive
@@ -5770,6 +5772,9 @@ diagnostic at that statement if executable statements follow; compile-time
 constant declarations are not executable statements. A `defer` statement
 does not inherit its child's termination. Calls without either checked flow
 classification and exits whose termination is not proven fail closed. A proven
+nondiverging ordinary call may be used as a statement even when it returns
+values; calls with unproven result-consumption requirements remain uncovered.
+Transformed call results do not inherit that statement permission. A proven
 fallthrough reports the appropriate reference missing-return or missing-diverging-call
 finding at the closing brace, requiring a diagnostic sink. This is
 diagnostic evidence only and does not publish checked-body or lowering evidence.

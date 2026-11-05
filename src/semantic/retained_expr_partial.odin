@@ -27,6 +27,7 @@ retained_expr_partial :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if info.kind != .Array && info.kind != .Slice && info.kind != .Struct {
 		return retained_expr_uncovered(input, report)
 	}
+	operand.call_falls_through = false
 	operand.provenance = {input.node, node.span}
 	return operand, .None
 }
