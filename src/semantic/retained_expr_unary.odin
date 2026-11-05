@@ -148,6 +148,8 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		nested.node = child
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return {}, check_error}
+		nonconstant, proof_error := retained_operand_nonconstant(input, operand, child)
+		if proof_error != .None {return {}, proof_error}
 		operand.optional_exit_statement, operand.call_falls_through = false, false
 		if operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
 		if operand.mode != .Invalid && input.expected_type != 0 {
@@ -155,6 +157,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			if check_error != .None {return {}, check_error}
 		}
 		operand.provenance = {input.node, node.span}
+		operand.nonconstant_origin = input.node if nonconstant && operand.mode == .Value else 0
 		return operand, .None
 	}
 	if operator.kind == .And {
@@ -182,7 +185,8 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		pointer, pointer_error := artifact_pointer(checker.artifact, operand.type)
 		if pointer_error != .None {return {}, pointer_error}
 		mode := Addressing_Mode.Optional_Ok_Pointer if operand.mode == .Map_Index else Addressing_Mode.Value
-		return {mode = mode, type = pointer, provenance = {input.node, node.span}}, .None
+		origin := input.node if operand.mode == .Variable else syntax.Node_ID(0)
+		return {mode = mode, type = pointer, provenance = {input.node, node.span}, nonconstant_origin = origin}, .None
 	}
 	op: Exact_Unary
 	#partial switch operator.kind {
@@ -200,6 +204,8 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	nested.node = child
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return {}, check_error}
+	nonconstant, proof_error := retained_operand_nonconstant(input, operand, child)
+	if proof_error != .None {return {}, proof_error}
 	operand.optional_exit_statement, operand.call_falls_through = false, false
 	if operand.mode == .Invalid {
 		return retained_expr_uncovered(input, report)
@@ -242,6 +248,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	if operand.mode != .Constant {
 		operand.mode = .Value
 		operand.exact = 0
+		operand.nonconstant_origin = input.node if nonconstant else 0
 		return operand, .None
 	}
 	if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Value}

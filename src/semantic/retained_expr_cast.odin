@@ -274,6 +274,8 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	value_input.expected_type = destination
 	operand, check_error := check_retained_expression(value_input, report)
 	if check_error != .None {return {}, check_error}
+	nonconstant, proof_error := retained_operand_nonconstant(input, operand, value_id)
+	if proof_error != .None {return {}, proof_error}
 	operand.optional_exit_statement, operand.call_falls_through = false, false
 	if operand.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if token.kind == .Kw_Transmute {
@@ -304,6 +306,7 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 			if !supported_policy {return retained_expr_uncovered(input, report)}
 			operand.mode, operand.type, operand.exact, operand.symbol, operand.builtin = .Value, destination, 0, 0, 0
 			operand.provenance = {input.node, node.span}
+			operand.nonconstant_origin = input.node if nonconstant else 0
 			return operand, .None
 		}
 		if operand.mode != .Constant || operand.type == 0 {return retained_expr_uncovered(input, report)}
@@ -324,5 +327,6 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	result, cast_error := retained_cast_value(input, report, operand, destination, true)
 	if cast_error != .None {return {}, cast_error}
 	result.provenance = {input.node, node.span}
+	result.nonconstant_origin = input.node if nonconstant && result.mode == .Value else 0
 	return result, .None
 }
