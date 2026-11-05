@@ -223,6 +223,35 @@ retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	operand.optional_exit_statement = false
 	if operand.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if token.kind == .Kw_Transmute {
+		if (operand.mode == .Value || operand.mode == .Variable) && operand.type != 0 {
+			data := (^Retained_Checker_Data)(input.checker)
+			basic, basic_error := retained_basic_info(data.artifact, operand.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+			if basic_error == .None && basic.untyped != .Invalid {return retained_expr_uncovered(input, report)}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, operand.type, &path, 0) ||
+			   !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_expr_uncovered(input, report)
+			}
+			tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
+			if tuple_error != .None {return {}, tuple_error}
+			if tuple {return retained_expr_uncovered(input, report)}
+			from_size, _, from_error := type_extent(data.artifact, operand.type, input.description)
+			if from_error == .Invalid_Kind || from_error == .Unresolved {return retained_expr_uncovered(input, report)}
+			if from_error != .None {return {}, from_error}
+			to_size, _, to_error := type_extent(data.artifact, destination, input.description)
+			if to_error == .Invalid_Kind || to_error == .Unresolved {return retained_expr_uncovered(input, report)}
+			if to_error != .None {return {}, to_error}
+			if from_size != to_size || .Cast in input.options.vet {return retained_expr_uncovered(input, report)}
+			_, supported_policy, policy_error := retained_body_using_policy(input)
+			if policy_error != .None {return {}, policy_error}
+			if !supported_policy {return retained_expr_uncovered(input, report)}
+			operand.mode, operand.type, operand.exact, operand.symbol, operand.builtin = .Value, destination, 0, 0, 0
+			operand.provenance = {input.node, node.span}
+			return operand, .None
+		}
 		if operand.mode != .Constant || operand.type == 0 {return retained_expr_uncovered(input, report)}
 		data := (^Retained_Checker_Data)(input.checker)
 		basic, basic_error := retained_basic_info(data.artifact, operand.type)

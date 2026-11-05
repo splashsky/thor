@@ -3511,7 +3511,11 @@ the call, allocates converted values in checker-owned storage, and reports
 unsupported or unrepresentable conversions as uncovered rather than emitting
 an incomplete finding. Transmuting an untyped constant records its diagnostic;
 transmuting a typed basic constant to the identical type preserves its exact
-value. Other casts and transmutes remain uncovered.
+value. A nonconstant typed value of proven non-tuple type transmutes to a
+proven destination with the same target-explicit byte extent, yielding a
+non-addressable value. Size mismatches and unproven cast-vet policy stay
+uncovered; file tags with proven non-vet behavior do not block checking.
+Other casts and transmutes remain uncovered.
 
 For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.

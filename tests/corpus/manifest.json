@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3runtime_transmute_tagged", "category": "checker_casts", "path": "cases/m3runtime_transmute_tagged", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_transmute_tagged_wrapped", "category": "checker_casts", "path": "cases/m3runtime_transmute_tagged_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_transmute", "category": "checker_casts", "path": "cases/m3runtime_transmute", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_transmute_wrapped", "category": "checker_casts", "path": "cases/m3runtime_transmute_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_transmute_size", "category": "checker_cast_rejection", "path": "cases/m3runtime_transmute_size", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "8 vs 4 bytes"},
+    {"id": "m3runtime_transmute_size_wrapped", "category": "checker_cast_rejection", "path": "cases/m3runtime_transmute_size_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "8 vs 4 bytes"},
     {"id": "m3runtime_integer_cast", "category": "checker_casts", "path": "cases/m3runtime_integer_cast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_integer_cast_wrapped", "category": "checker_casts", "path": "cases/m3runtime_integer_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_inferred", "category": "checker_variables", "path": "cases/m3runtime_local_inferred", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
