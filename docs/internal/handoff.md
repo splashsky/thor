@@ -42,10 +42,11 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
   with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
   library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
 - Nearly every retained case first stops while checking `base:runtime`, so
-  component fixes rarely move coverage until that chain is walked. Before
-  integration w, the empty program's next runtime stop was
-  `core_builtin_soa.odin:4` (an import alias). Walking the chain is done by
-  one agent with a cross-owner exception, one commit per stop.
+  component fixes rarely move coverage until that chain is walked. All
+  `base:runtime` declarations now resolve; the empty program's next stop is in
+  a procedure body (`core.odin:751`, `return nil`), which is also the dominant
+  census first stop. Walking the chain is done by one agent with a cross-owner
+  exception, one commit per stop.
 
 ## Next steps
 
