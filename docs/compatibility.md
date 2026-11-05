@@ -101,6 +101,16 @@ Each run has a unique artifact directory with JSON process records and a report.
 Each completed case writes its own result immediately; the summary report is
 written at the start and when the run finishes or fails. Inspect the case records
 for progress during a run or after an interruption.
+Before creating a run directory, the runner retains only the most recently
+modified run directory. Once the final report is saved, it removes the others,
+including when execution raised an error. If writing the report fails, previous
+evidence is retained. An interrupted or forcibly killed run may leave both the
+previous and current directories until the next invocation. Unowned files are
+ignored, and redirected run directories are refused. Copy evidence outside
+`artifacts/corpus` before the next run if it must be archived; this is a
+run-count policy, not a byte limit. An operating-system lock rejects overlapping
+corpus invocations and is released on process exit. `--jobs` still permits
+concurrent cases within one invocation. Cleanup failures are reported as errors.
 Records include raw byte streams, statuses, duration, cwd, complete argv, input
 digest, invoked and resolved compiler paths, real binary SHA-256, measured version, platform, machine, and
 environment digest. The full inherited environment is not stored because it can

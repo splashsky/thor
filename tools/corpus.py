@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import partial
 import hashlib
@@ -14,6 +15,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
 import sys
 import uuid
 
@@ -265,7 +267,53 @@ def read_case_list(path: Path) -> tuple[list[str], bytes]:
     return names, data
 
 
+@contextmanager
+def artifact_lock():
+    path = ROOT / "artifacts/corpus.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as lock:
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            acquire = lambda: msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            release = lambda: msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            acquire = lambda: fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            release = lambda: fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        try:
+            acquire()
+        except OSError as error:
+            raise ToolError(f"Cannot lock corpus artifacts; another corpus run may be active: {error}") from error
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            release()
+
+
+def prune_artifacts(directory: Path, keep: Path | None = None) -> None:
+    runs = []
+    for path in directory.iterdir():
+        if not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", path.name):
+            continue
+        if path.is_symlink() or getattr(path.lstat(), "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1):
+            raise ToolError(f"Refusing to prune redirected corpus artifact directory: {path}")
+        if path.is_dir():
+            runs.append(path)
+    if keep is None and runs:
+        keep = max(runs, key=lambda path: path.stat().st_mtime_ns)
+    for path in runs:
+        if path != keep:
+            shutil.rmtree(path)
+
+
 def run(args: argparse.Namespace) -> int:
+    with artifact_lock():
+        return run_locked(args)
+
+
+def run_locked(args: argparse.Namespace) -> int:
     config = load_config()
     manifest_path = ROOT / "tests/corpus/manifest.json"
     cases = load_cases(manifest_path, config["source_suffix"])
@@ -305,6 +353,8 @@ def run(args: argparse.Namespace) -> int:
     env.update(config["environment"])
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     directory = ROOT / "artifacts/corpus" / run_id
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    prune_artifacts(directory.parent)
     directory.mkdir(parents=True)
     report = {
         "mode": args.mode, "purpose": "harness validation" if args.mode == "self-test" else args.mode,
@@ -348,7 +398,10 @@ def run(args: argparse.Namespace) -> int:
         raise
     finally:
         write_json(report_path, report)
-        print(f"Report: {report_path}", flush=True)
+        try:
+            print(f"Report: {report_path}", flush=True)
+        finally:
+            prune_artifacts(directory.parent, keep=directory)
     print(f"{sum(c['passed'] for c in report['cases'])}/{len(cases)} cases passed ({report['purpose']}).")
     return 0 if report["passed"] else 1
 

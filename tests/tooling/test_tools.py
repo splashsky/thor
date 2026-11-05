@@ -12,8 +12,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -286,6 +288,101 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(args, ["build", "path with spaces", "-out:out", "-define:VALUE=$(value)"])
         with self.assertRaises(ToolError):
             command(["{unknown}"], source=ROOT, output=ROOT, flags=[])
+
+
+class ArtifactRetentionTests(unittest.TestCase):
+    def test_startup_prunes_history_but_keeps_latest_evidence_and_unowned_files(self):
+        with workspace() as temp:
+            root = Path(temp)
+            runs = [root / f"20260101T00000{index}Z-1234abcd" for index in range(3)]
+            for index, run in enumerate(runs):
+                run.mkdir()
+                (run / "raw.json").write_bytes(b"evidence")
+                os.utime(run, (index + 1, index + 1))
+            archive = root / "manual-archive"
+            archive.mkdir()
+            (root / "notes.txt").write_text("keep", encoding="utf-8")
+            corpus.prune_artifacts(root)
+            self.assertEqual(set(root.iterdir()), {runs[-1], archive, root / "notes.txt"})
+            self.assertEqual((runs[-1] / "raw.json").read_bytes(), b"evidence")
+
+    def test_finished_run_replaces_previous_evidence_and_cleanup_errors_propagate(self):
+        with workspace() as temp:
+            root = Path(temp)
+            previous = root / "20260101T000000Z-1234abcd"
+            current = root / "20260101T000001Z-5678abcd"
+            previous.mkdir()
+            current.mkdir()
+            (current / "result.json").write_bytes(b"raw streams")
+            with patch("corpus.shutil.rmtree", side_effect=PermissionError("locked")), \
+                 self.assertRaisesRegex(PermissionError, "locked"):
+                corpus.prune_artifacts(root, keep=current)
+            self.assertTrue(previous.is_dir())
+            corpus.prune_artifacts(root, keep=current)
+            self.assertEqual(list(root.iterdir()), [current])
+            self.assertEqual((current / "result.json").read_bytes(), b"raw streams")
+
+    def test_pruning_refuses_redirected_run_directories(self):
+        with workspace() as temp:
+            root = Path(temp)
+            (root / "20260101T000000Z-1234abcd").mkdir()
+            with patch.object(Path, "is_symlink", return_value=True), \
+                 self.assertRaisesRegex(ToolError, "redirected corpus"):
+                corpus.prune_artifacts(root)
+
+    def test_pruning_refuses_junction_without_path_is_junction(self):
+        with workspace() as temp:
+            root = Path(temp)
+            (root / "20260101T000000Z-1234abcd").mkdir()
+            junction = SimpleNamespace(st_mode=stat.S_IFDIR, st_reparse_tag=0xA0000003)
+            with patch.object(Path, "lstat", return_value=junction), \
+                 patch.object(Path, "is_junction", create=True, return_value=False), \
+                 patch.object(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003, create=True), \
+                 self.assertRaisesRegex(ToolError, "redirected corpus"):
+                corpus.prune_artifacts(root)
+
+    def test_empty_lock_file_can_be_locked_by_another_holder(self):
+        with workspace() as temp, patch.object(corpus, "ROOT", Path(temp)):
+            path = Path(temp) / "artifacts/corpus.lock"
+            path.parent.mkdir()
+            with path.open("w+b") as lock:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    with self.assertRaisesRegex(ToolError, "another corpus run may be active"):
+                        with corpus.artifact_lock():
+                            self.fail("overlapping lock was acquired")
+                finally:
+                    if os.name == "nt":
+                        msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+                    else:
+                        fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+    def test_lock_excludes_other_processes_and_releases_after_failure(self):
+        script = (
+            "import sys; from pathlib import Path; "
+            f"sys.path.insert(0, {str(ROOT / 'tools')!r}); import corpus; "
+            "corpus.ROOT = Path(sys.argv[1]); "
+            "exec('with corpus.artifact_lock():\\n print(\"acquired\")')"
+        )
+        with workspace() as temp, patch.object(corpus, "ROOT", Path(temp)):
+            with self.assertRaisesRegex(ToolError, "interrupted"):
+                with corpus.artifact_lock():
+                    result = capture([sys.executable, "-c", script, temp], cwd=ROOT,
+                                     env=os.environ.copy(), timeout=10)
+                    self.assertIsNone(result["error"])
+                    self.assertNotEqual(result["exit_code"], 0)
+                    self.assertIn(b"another corpus run may be active", stream(result, "stderr"))
+                    raise ToolError("interrupted")
+            result = capture([sys.executable, "-c", script, temp], cwd=ROOT,
+                             env=os.environ.copy(), timeout=10)
+            self.assertIsNone(result["error"])
+            self.assertEqual(result["exit_code"], 0, stream(result, "stderr"))
+            self.assertEqual((Path(temp) / "artifacts/corpus.lock").stat().st_size, 0)
 
 
 class ComparisonTests(unittest.TestCase):
@@ -580,6 +677,9 @@ class ComparisonTests(unittest.TestCase):
             selection = root / "cases.txt"
             data = b"third\r\nfirst\r\nthird\r\n"
             selection.write_bytes(data)
+            previous = root / "artifacts/corpus/20260101T000000Z-1234abcd"
+            previous.mkdir(parents=True)
+            (previous / "report.json").write_text("{}", encoding="utf-8")
             args = argparse.Namespace(mode="compare", candidate=str(candidate), reference=None,
                                       case=["second"], case_list=selection, single_file=True)
             seen = []
@@ -594,6 +694,7 @@ class ComparisonTests(unittest.TestCase):
                  patch("corpus.evaluate_case", side_effect=evaluate), patch("sys.stdout", new_callable=io.StringIO):
                 self.assertEqual(corpus.run(args), 1)
             report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            self.assertFalse(previous.exists())
             report = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(seen, [("first", True), ("second", True), ("third", True)])
             self.assertEqual(report["selected_cases"], ["first", "second", "third"])
@@ -735,6 +836,9 @@ class ComparisonTests(unittest.TestCase):
             manifest.write_text("{}", encoding="utf-8")
             (root / "config").mkdir()
             (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            previous = root / "artifacts/corpus/20260101T000000Z-1234abcd"
+            previous.mkdir(parents=True)
+            (previous / "report.json").write_text("{}", encoding="utf-8")
             cases = [{"id": "first"}, {"id": "second"}]
             completed = {"id": "first", "passed": True, "failures": []}
             args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None)
@@ -745,10 +849,71 @@ class ComparisonTests(unittest.TestCase):
                  patch("sys.stdout", new_callable=io.StringIO), self.assertRaisesRegex(ToolError, "case failed"):
                 corpus.run(args)
             report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            self.assertFalse(previous.exists())
             report = json.loads(report_path.read_text())
             self.assertEqual(report["cases"], [completed])
             self.assertEqual(report["error"], "case failed")
             self.assertFalse(report["passed"])
+
+    def test_saved_report_prunes_previous_run_even_if_print_fails(self):
+        with workspace() as temp:
+            root = Path(temp)
+            manifest = root / "tests/corpus/manifest.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("{}", encoding="utf-8")
+            (root / "config").mkdir()
+            (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            previous = root / "artifacts/corpus/20260101T000000Z-1234abcd"
+            previous.mkdir(parents=True)
+            (previous / "report.json").write_text("{}", encoding="utf-8")
+            args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None)
+
+            def print_output(text, **kwargs):
+                if text.startswith("Report:"):
+                    raise BrokenPipeError("closed output")
+
+            with patch.object(corpus, "ROOT", root), patch("corpus.load_cases", return_value=[{"id": "case"}]), \
+                 patch("corpus.reference_executable", return_value=root / "reference"), \
+                 patch("corpus.fingerprint", return_value={}), \
+                 patch("corpus.evaluate_case", return_value={"id": "case", "passed": True, "failures": []}), \
+                 patch("corpus.print", side_effect=print_output, create=True), \
+                 self.assertRaisesRegex(BrokenPipeError, "closed output"):
+                corpus.run(args)
+            self.assertFalse(previous.exists())
+            report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            self.assertTrue(json.loads(report_path.read_text(encoding="utf-8"))["passed"])
+
+    def test_failed_report_write_preserves_previous_run(self):
+        for failing_write in (1, 2):
+            with self.subTest(failing_write=failing_write), workspace() as temp:
+                root = Path(temp)
+                manifest = root / "tests/corpus/manifest.json"
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text("{}", encoding="utf-8")
+                (root / "config").mkdir()
+                (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+                previous = root / "artifacts/corpus/20260101T000000Z-1234abcd"
+                previous.mkdir(parents=True)
+                (previous / "report.json").write_text("old evidence", encoding="utf-8")
+                args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None)
+                write_json = corpus.write_json
+                writes = []
+
+                def write(path, data):
+                    writes.append(path)
+                    if len(writes) == failing_write:
+                        raise OSError("report write failed")
+                    write_json(path, data)
+
+                with patch.object(corpus, "ROOT", root), patch("corpus.load_cases", return_value=[{"id": "case"}]), \
+                     patch("corpus.reference_executable", return_value=root / "reference"), \
+                     patch("corpus.fingerprint", return_value={}), \
+                     patch("corpus.evaluate_case", return_value={"id": "case", "passed": True, "failures": []}), \
+                     patch("corpus.write_json", side_effect=write), patch("sys.stdout", new_callable=io.StringIO), \
+                     self.assertRaisesRegex(OSError, "report write failed"):
+                    corpus.run(args)
+                self.assertEqual((previous / "report.json").read_text(encoding="utf-8"), "old evidence")
+                self.assertEqual(len(list((root / "artifacts/corpus").iterdir())), 2)
 
     def test_parallel_runner_rejects_invalid_jobs(self):
         args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None, jobs=0)
