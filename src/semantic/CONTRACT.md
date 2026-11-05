@@ -890,7 +890,8 @@ not a constructor, layout, identity comparison, or a claim that the older
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 Its `writable_indirect` bit is expression-checker evidence that a variable
 operand designates storage reached through a checked ordinary pointer
-dereference or a non-bit-field projection from such storage. It is false by
+dereference, a non-bit-field projection from such storage, or a multi-pointer
+index whose writable origin is proven. It is false by
 default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 When a direct `#simd` array has a proven but unsupported element type, type
@@ -3483,6 +3484,10 @@ slice and dynamic-array elements are variables, while string elements are
 values. Known constant indices must be nonnegative and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
+Proven multi-pointer indexing also yields an element variable. Its writable
+indirect evidence requires either a symbol-free pointer value or a matching
+registered lexical operand; a named origin without that proof remains readable
+but does not authorize an assignment.
 Runtime map indexing accepts a value or variable map, including a pointer to a
 map, when the map type and key validity are proven. The key is checked with
 the declared key type as its hint and must have the identical type after

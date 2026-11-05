@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_multipointer_index", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_multipointer_index_wrapped", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_multipointer_index_negative", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index_negative", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_multipointer_index_negative_wrapped", "category": "checker_indexing", "path": "cases/m3runtime_multipointer_index_negative_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_multipointer_slice", "category": "checker_slices", "path": "cases/m3runtime_multipointer_slice", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_multipointer_slice_wrapped", "category": "checker_slices", "path": "cases/m3runtime_multipointer_slice_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_multipointer_negative", "category": "checker_slices", "path": "cases/m3runtime_multipointer_negative", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

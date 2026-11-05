@@ -64,12 +64,29 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	basic_result := target.Basic_Kind.Invalid
 	mode := Addressing_Mode.Variable
 	fixed := false
+	writable_indirect := false
 	#partial switch info.kind {
 	case .Array:
 		result_type, fixed = info.elem_a, true
 		if base.mode == .Value && !indirect {mode = .Value}
 	case .Slice, .Dynamic_Array:
 		result_type = info.elem_a
+	case .Multi_Pointer:
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		result_type = info.elem_a
+		if base.symbol == 0 {
+			writable_indirect = true
+		} else {
+			registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)
+			if registered_error != .None && registered_error != .Unresolved {return {}, registered_error}
+			if registered_error == .None && registered.type == base.type &&
+			   (registered.mode == .Value || registered.mode == .Variable) {
+				writable_indirect = true
+			}
+		}
 	case .Basic:
 		#partial switch info.basic.typed {
 		case .String: basic_result = .U8
@@ -90,5 +107,8 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		result_type, type_error = retained_typed_basic(data.artifact, basic_result)
 		if type_error != .None {return {}, type_error}
 	}
-	return {mode = mode, type = result_type, provenance = {input.node, node.span}}, .None
+	return {
+		mode = mode, type = result_type, provenance = {input.node, node.span},
+		writable_indirect = writable_indirect,
+	}, .None
 }
