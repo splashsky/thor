@@ -51,6 +51,14 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
 		condition, condition_error := syntax.next_sibling(input.tree, operator)
 		if condition_error != .None || condition == 0 {return false, .Invalid_Value}
+		for condition != 0 {
+			condition_node, node_error := syntax.node(input.tree, condition)
+			if node_error != .None {return false, .Invalid_Value}
+			if condition_node.kind == .Condition {break}
+			condition, condition_error = syntax.next_sibling(input.tree, condition)
+			if condition_error != .None {return false, .Invalid_Value}
+		}
+		if condition == 0 {return false, .Invalid_Value}
 		body, body_error := syntax.next_sibling(input.tree, condition)
 		if body_error != .None || body == 0 {return false, .Invalid_Value}
 		otherwise, otherwise_error := syntax.next_sibling(input.tree, body)

@@ -16,6 +16,25 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 	if condition_error != .None || condition == 0 {return .Invalid_Value}
 	condition_node, condition_node_error := syntax.node(input.tree, condition)
 	if condition_node_error != .None {return .Invalid_Value}
+	initializer := syntax.Node_ID(0)
+	if condition_node.kind != .Condition && condition_node.kind != .Operator {
+		initializer = condition
+		condition, condition_error = syntax.next_sibling(input.tree, condition)
+		if condition_error != .None || condition == 0 {return .Invalid_Value}
+		condition_node, condition_node_error = syntax.node(input.tree, condition)
+		if condition_node_error != .None {return .Invalid_Value}
+	}
+	if condition_node.kind == .Operator {
+		if u64(condition_node.tokens.end) != u64(condition_node.tokens.start) + 1 {return .Invalid_Value}
+		separator, separator_error := syntax.token(input.tree, condition_node.tokens.start)
+		if separator_error != .None || separator.kind != .Semicolon {return .Invalid_Value}
+		condition, condition_error = syntax.next_sibling(input.tree, condition)
+		if condition_error != .None || condition == 0 {return .Invalid_Value}
+		condition_node, condition_node_error = syntax.node(input.tree, condition)
+		if condition_node_error != .None {return .Invalid_Value}
+	} else if initializer != 0 {
+		return .Invalid_Value
+	}
 	if condition_node.kind != .Condition {return retained_uncovered_node(input, report)}
 	expression, expression_error := syntax.first_child(input.tree, condition)
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
@@ -50,8 +69,12 @@ retained_stmt_if :: proc(input: Retained_Check_Input, report: ^Uncovered_Report)
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 	if scope_error != .None {return scope_error}
-	if proof_error := retained_body_note_lexical_scope(input, scope, input.node); proof_error != .None {return proof_error}
+	if proof_error := retained_body_prepare_lexical_scope(input, scope, input.node, report); proof_error != .None {return proof_error}
 	nested := input
+	if initializer != 0 {
+		nested.scope, nested.node, nested.expected_type = scope, initializer, 0
+		if init_error := check_retained_statement(nested, report); init_error != .None {return init_error}
+	}
 	nested.scope, nested.node, nested.expected_type = scope, expression, 0
 	operand, error := check_retained_expression(nested, report)
 	if error != .None {return error}

@@ -5964,8 +5964,9 @@ the corresponding unreachable-statements error at the branch. An invalid
 branch reports its own target error instead.
 The body entry separately derives the termination evidence described above.
 
-An if without an initializer opens a scope, checks its condition, then checks
+An if opens a scope, checks its initializer when present, then its condition, and checks
 both its block or `do` body and any block, `do`, or nested-if alternative in order.
+Initializer bindings remain within that scope, including both branches.
 A covered non-boolean value condition records an error at the expression; an
 invalid condition's existing finding is preserved while its branches are
 checked. Conditions, branches and type categories that need further checking
