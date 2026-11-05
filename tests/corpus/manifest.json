@@ -70777,6 +70777,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_private_procedure",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_private_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_private_procedure_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_private_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

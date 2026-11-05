@@ -1316,7 +1316,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-proc-bounds-tag" && path != "/retained-proc-global-no-bounds" &&
 	   path != "/retained-proc-nested-bounds" && path != "/retained-builtin-alias" &&
 	   path != "/retained-builtin-alias-wrapped" && path != "/retained-builtin-alias-attribute" &&
-	   path != "/retained-builtin-alias-unknown-call" {
+	   path != "/retained-builtin-alias-unknown-call" && path != "/retained-private-proc" &&
+	   path != "/retained-private-proc-wrapped" && path != "/retained-private-proc-required" &&
+	   path != "/retained-private-proc-cross-file" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1417,6 +1419,16 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(private) Length :: len\n"
 	case "/retained-builtin-alias-unknown-call/a.odin":
 		text = "package p\nimport \"base:intrinsics\"\nTrap :: intrinsics.debug_trap\nuse :: proc() {Trap()}\n"
+	case "/retained-private-proc/a.odin":
+		text = "package p\n@private hidden :: proc() {}\nAlias :: hidden\n"
+	case "/retained-private-proc-wrapped/a.odin":
+		text = "package p\n@(private=\"file\") hidden :: (proc() {})\nAlias :: (hidden)\n"
+	case "/retained-private-proc-required/a.odin":
+		text = "package p\n@(private, require_results) value :: proc() -> int {return 1}\n"
+	case "/retained-private-proc-cross-file/a.odin":
+		text = "package p\n@(private=\"file\") hidden :: proc() {}\n"
+	case "/retained-private-proc-cross-file/b.odin":
+		text = "package p\nAlias :: hidden\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1433,7 +1445,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-proc-bounds-tag/b.odin", "/retained-proc-global-no-bounds/b.odin",
 	     "/retained-proc-nested-bounds/b.odin", "/retained-builtin-alias/b.odin",
 	     "/retained-builtin-alias-wrapped/b.odin", "/retained-builtin-alias-attribute/b.odin",
-	     "/retained-builtin-alias-unknown-call/b.odin":
+	     "/retained-builtin-alias-unknown-call/b.odin", "/retained-private-proc/b.odin",
+	     "/retained-private-proc-wrapped/b.odin", "/retained-private-proc-required/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2022,6 +2035,27 @@ graph_retained_program_resolves_builtin_aliases :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		testing.expect_value(t, result.first_is_builtin, example.builtin)
+	}
+}
+
+@(test)
+graph_retained_program_checks_private_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-private-proc", .Completeness}, {"/retained-private-proc-wrapped", .Completeness},
+		{"/retained-private-proc-required", .Bodies}, {"/retained-private-proc-cross-file", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

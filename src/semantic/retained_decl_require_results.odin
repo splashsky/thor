@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_require_results_attribute :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -23,7 +23,22 @@ retained_require_results_attribute :: proc(input: Retained_Check_Input, declarat
 	if declaration_error != .None || after_declaration != 0 {return false, .Invalid_Value}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return false, .Invalid_Value}
-	found := false
+	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
+	if visibility_error != .None {return false, visibility_error}
+	if !supported {return false, retained_uncovered_node(input, report)}
+	if private {
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) ||
+		   input.retention_owner == 0 || u64(input.retention_owner) > u64(len(artifact.symbols)) {
+			return false, .Invalid_Value
+		}
+		symbol := artifact.symbols[int(input.retention_owner) - 1]
+		expected_scope := input.scope if file_private else artifact.scopes[int(input.scope) - 1].parent
+		if !symbol.private || symbol.scope != expected_scope {return false, retained_uncovered_node(input, report)}
+	}
+	found, found_private := false, false
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -51,14 +66,15 @@ retained_require_results_attribute :: proc(input: Retained_Check_Input, declarat
 		}
 		for item != 0 {
 			name := item
+			value := syntax.Node_ID(0)
 			if !single {
 				item_node, item_error := syntax.node(input.tree, item)
 				if item_error != .None || item_node.kind != .Attribute_Entry {return false, .Invalid_Value}
 				name, item_error = syntax.first_child(input.tree, item)
 				if item_error != .None || name == 0 {return false, .Invalid_Value}
-				value, value_error := syntax.next_sibling(input.tree, name)
+				value_error: syntax.Error
+				value, value_error = syntax.next_sibling(input.tree, name)
 				if value_error != .None {return false, .Invalid_Value}
-				if value != 0 {return false, retained_uncovered_node(input, report)}
 			}
 			name_node, name_error := syntax.node(input.tree, name)
 			if name_error != .None || name_node.kind != .Name || name_node.span.file != view.file ||
@@ -70,10 +86,17 @@ retained_require_results_attribute :: proc(input: Retained_Check_Input, declarat
 			if name_token_error != .None || name_token.kind != .Identifier || name_token.span != name_node.span {
 				return false, .Invalid_Value
 			}
-			if found || view.text[int(name_node.span.start):int(name_node.span.end)] != "require_results" {
+			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			switch spelling {
+			case "require_results":
+				if found || value != 0 {return false, retained_uncovered_node(input, report)}
+				found = true
+			case "private":
+				if found_private || !private {return false, retained_uncovered_node(input, report)}
+				found_private = true
+			case:
 				return false, retained_uncovered_node(input, report)
 			}
-			found = true
 			if single {break}
 			item, contents_error = syntax.next_sibling(input.tree, item)
 			if contents_error != .None {return false, .Invalid_Value}
@@ -81,8 +104,8 @@ retained_require_results_attribute :: proc(input: Retained_Check_Input, declarat
 		group, group_error = syntax.next_sibling(input.tree, group)
 		if group_error != .None {return false, .Invalid_Value}
 	}
-	if !found {return false, retained_uncovered_node(input, report)}
-	return true, .None
+	if !found && !found_private {return false, retained_uncovered_node(input, report)}
+	return found, .None
 }
 
 @(private="package", require_results)

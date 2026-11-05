@@ -113,7 +113,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_require_results_attribute(input, entry.collected.declaration, entry.conditional_selected, report)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
