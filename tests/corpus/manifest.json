@@ -67699,6 +67699,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_proc_where_nonboolean",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_proc_where_nonboolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'where' clauses expect a constant boolean evaluation",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_proc_where_nonboolean_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_proc_where_nonboolean_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'where' clauses expect a constant boolean evaluation",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_proc_where_multiple_instances",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_proc_where_multiple_instances",

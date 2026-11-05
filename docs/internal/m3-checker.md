@@ -177,6 +177,8 @@ given where a case exists.
   `_wrapped`). A value-bound length mismatch is reported at the array argument.
 - `$T/[]$E` keeps the distinct type for `T`; a distinct slice does not match a plain slice pattern (`m3generics_syntax_specialized_slice`).
 - False `where` reports type and exact constant spelling; a wrapped caller's location is its opening parenthesis (`m3generics_value_where_false`).
+- A nonboolean procedure `where` condition reports at the condition and at the
+  full caller expression (`m3generics_proc_where_nonboolean` and `_wrapped`).
 - Record `where` runs after binding and before fields, with the record keyword as caller location; multiple failures merge into one finding and duplicate instances are suppressed (`m3generics_record_where_false`, `m3generics_record_where_order`).
 - Value-layout self-cycles report at the record keyword; checking several cycles together can change later messages (`m3generics_cycle_bare`, `m3generics_cycle_order`).
 - Record arity mismatch is reported before parameter binding; more findings can follow (`m3generics_record_arity_few`).

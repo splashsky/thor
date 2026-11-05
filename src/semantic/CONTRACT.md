@@ -5794,7 +5794,11 @@ false-condition definitions. Repeated failures at the same procedure condition
 append each condition, definition list, and caller location to the existing
 finding in call order, without consuming another error budget slot. If the
 diagnostic sink lacks space for the combined notes, the existing finding is
-unchanged and the call returns `.Exhausted`. Positional or named calls may omit a
+unchanged and the call returns `.Exhausted`. A proven nonconstant value or
+nonboolean constant in a procedure `where` clause produces separate budgeted
+findings at the condition and the full caller expression, in that order.
+Unproven operands remain uncovered; without a diagnostic sink the finding is
+uncovered. Positional or named calls may omit a
 single-name default parameter whose type introduces no new polymorphic name;
 signature preparation checks that default after earlier arguments establish
 the necessary bindings. Other omitted generic defaults remain uncovered.

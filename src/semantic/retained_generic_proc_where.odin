@@ -6,6 +6,20 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
+retained_generic_proc_where_invalid :: proc(input: Retained_Check_Input, condition: syntax.Node_ID, caller: source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, condition)
+	if node_error != .None || source.validate_span(caller, caller_span) != .None {return .Invalid_Value}
+	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM024", severity = .Error, primary = node.span,
+		message = "'where' clauses expect a constant boolean evaluation",
+	}); error != .None {return error}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM024", severity = .Error, primary = caller_span, message = "at caller location",
+	})
+}
+
+@(private="package", require_results)
 retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition: syntax.Node_ID, bindings: []Retained_Polymorphic_Syntax_Binding, caller: source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, condition)
@@ -227,13 +241,20 @@ retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: sy
 		nested.node, nested.scope, nested.expected_type, nested.diagnostics = condition, scope, 0, nil
 		operand, error := check_retained_expression(nested, report)
 		if error != .None {return false, error}
-		if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 ||
-		   u64(operand.exact) > u64(len(data.values)) {return false, retained_uncovered_node(nested, report)}
+		if operand.type == 0 {return false, retained_uncovered_node(nested, report)}
 		class, class_error := retained_value_class(data.artifact, operand.type)
 		if class_error == .Invalid_Kind {return false, retained_uncovered_node(nested, report)}
 		if class_error != .None {return false, class_error}
+		if operand.mode == .Value || operand.mode == .Variable {
+			return false, retained_generic_proc_where_invalid(where_input, condition, caller, caller_span, report)
+		}
+		if operand.mode != .Constant || operand.exact == 0 ||
+		   u64(operand.exact) > u64(len(data.values)) {return false, retained_uncovered_node(nested, report)}
 		value := data.values[int(operand.exact) - 1].value
-		if class != .Bool || value.kind != .Bool {return false, retained_uncovered_node(nested, report)}
+		if class != .Bool {
+			return false, retained_generic_proc_where_invalid(where_input, condition, caller, caller_span, report)
+		}
+		if value.kind != .Bool {return false, retained_uncovered_node(nested, report)}
 		if !value.boolean {
 			return false, retained_generic_proc_where_false(where_input, condition, bindings, caller, caller_span, report)
 		}
