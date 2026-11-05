@@ -99,6 +99,7 @@ under host memory pressure; each required rerun case passed in isolation).
 | `c1e64ece` | 3551/6558 | `20261105T105204Z-3b93ae8c` |
 | `5593e239c` | 3551/6734 | `20261105T150853Z-9517f53e` |
 | `32e5df5a5` | 3553/6850 | `20261105T175247Z-a8429a67` |
+| `c0e72c350` | 3553/6992 | `20261105T221946Z-82c5f2bd` |
 
 Integration w's reference passed 6734/6734, with zero comparison regressions.
 The cross-owner branch was dropped after its imported-group alias driver test
@@ -110,6 +111,13 @@ Integration x's reference passed 6850/6850, with zero comparison regressions.
 The previously failing imported-group alias test passed; no reference failures
 or regressions required isolated reruns. Configured environment overrides match
 r4, although the full environment digest differs; x used worktree-local scratch.
+
+Integration y's reference passed 6992/6992, with zero comparison regressions
+and no reference failures requiring isolated reruns. The 318 candidate exit-2
+usage responses match r5 exactly. Configured environment overrides match r5,
+although the full environment digest differs; y used worktree-local scratch.
+Runtime and fmt-decls were dropped after driver test failures; their branches
+and failure details are noted in `handoff.md`.
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays

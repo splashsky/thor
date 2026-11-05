@@ -34,27 +34,41 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
 ## State at handoff
 
 - Milestones M1 and M2 are closed; M3 (retained-tree checker) is in progress.
-  Main carries integrations g through x; the last row of the integration table
-  in `progress.md` is the current baseline. The `m3/cross` branch is integrated;
-  there are no open component worktrees.
+  Main carries integrations g through y; the last row of the integration table
+  in `progress.md` is the current baseline. The `m3/runtime` and
+  `m3/fmt-decls` branches were dropped in y after driver tests failed and remain
+  available for their owners.
 - Production `thor check` still uses the old checker, so production compare
   counts move little until the single switch. Retained progress is measured
   with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
   library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
-- Nearly every retained case first stops while checking `base:runtime`, so
-  component fixes rarely move coverage until that chain is walked. All
-  `base:runtime` declarations now resolve; the empty program's next stop is in
-  a procedure body (`default_temp_allocator_arena.odin:141`, an empty struct
-  literal), the dominant census first stop with 4,082 cases. Walking the chain
-  is done by one agent with a cross-owner exception, one commit per stop.
+- All `base:runtime` declarations resolve; empty main first stops in a body
+  at `default_temp_allocator_arena.odin:141`, an empty struct literal. Its
+  profile-`11` body census has 81 stops: 75 at
+  `retained_expr_uncovered:61`, three at
+  `retained_resolve_constructed_type_declaration:114`, and one each at
+  `retained_dispatch_builtin:199`, `retained_resolve_declaration_internal:514`
+  and `retained_compound_uncovered:8`. Run the single-graph census using
+  `tools/retained_coverage.py --body-census` as described in `m3-checker.md`
+  section 5. This reports individual first stops, not complete body checking.
+- With the fmt branch dropped, `core:fmt` and `examples/demo` both stop in
+  Resolution at `core/sys/windows/types.odin:4356:2` (`Field_Declaration`);
+  the later `ole32.odin:31` `&IID{...}` stop is not established on this tip.
 
 ## Next steps
 
-1. Continue the `base:runtime` stop chain, then `core:fmt` and
-   `examples/demo`. Re-run the full census after each batch.
+1. Return the dropped branches to their owners: runtime failed
+   `driver.graph_retained_body_census_isolates_findings` (two records versus
+   three expected); fmt-decls failed
+   `driver.retained_procedure_body_checks_using_parameters` (`None` versus
+   `Uncovered_Construct` expected). Continue the `base:runtime` stop chain,
+   then `core:fmt` and `examples/demo`; rerun the census after each batch.
 2. Continue cross-owner queue items: cyclic `when` choice trials,
    foreign-block `when` ordering and conditional rejection diagnostics
-   (compose with decl's collector).
+   (compose with decl's collector); `copy` group trials for slice arguments;
+   constant struct-composite field initializers; optional-ok multi-declarations;
+   dynamic/global-context feature effects; full vet; instrumentation hook
+   retention; foreign import path lists and mixed link-name collisions.
 3. Drive retained coverage to the switch criteria: every corpus case plus
    `base:runtime`, `core:fmt` and `examples/demo`, library bodies checked
    strictly, no tool failures or timeouts.
