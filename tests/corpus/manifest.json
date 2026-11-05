@@ -68829,6 +68829,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_optional_exit_nonvalue",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_optional_exit_nonvalue",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "call does not return a value and cannot be used as a value"
+    },
+    {
+      "id": "m3expr_optional_exit_nonvalue_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_optional_exit_nonvalue_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "call does not return a value and cannot be used as a value"
+    },
+    {
       "id": "m3stmt_or_return_forms",
       "category": "expression_acceptance",
       "path": "cases/m3stmt_or_return_forms",
