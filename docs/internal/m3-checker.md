@@ -186,6 +186,8 @@ given where a case exists.
   (`m3generics_value_integer_bool` and `_wrapped`).
 - Untyped floating-point arguments use the same zero suggestion and show their
   exact rational value (`m3generics_value_float_bool` and `_wrapped`).
+- Untyped strings supplied to integer value parameters report their source
+  spelling and exact value (`m3generics_value_string_integer` and `_wrapped`).
 - A type supplied to a procedure value parameter is rejected as nonconstant
   (`m3generics_value_type_argument` and `_wrapped`).
 - Boolean value parameters bind and reuse instances by their exact value

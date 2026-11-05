@@ -137,7 +137,7 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 }
 
 @(private="package", require_results)
-retained_generic_value_bool_mismatch :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+retained_generic_value_mismatch :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
 	if input.diagnostics == nil {return false, .None}
 	trial := input
 	trial.diagnostics, trial.retention_owner, trial.expected_type = nil, 0, 0
@@ -151,8 +151,9 @@ retained_generic_value_bool_mismatch :: proc(input: Retained_Check_Input, id: sy
 	if basic_error != .None {return false, basic_error}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
-	if (basic.untyped == .Integer || basic.untyped == .Float) && class == .Bool {
-		return retained_generic_numeric_bool_conversion(input, id, value, destination, owner, callee_span, report)
+	if (basic.untyped == .Integer || basic.untyped == .Float) && class == .Bool ||
+	   basic.untyped == .String && (class == .Integer || class == .Bool) {
+		return retained_generic_value_conversion_error(input, id, value, destination, owner, callee_span, report)
 	}
 	if basic.untyped != .Bool || class != .Integer {return false, .None}
 	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}

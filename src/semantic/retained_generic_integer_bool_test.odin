@@ -47,11 +47,11 @@ retained_generic_integer_value_rejects_boolean_parameter :: proc(t: ^testing.T) 
 			input := retained_generic_syntax_test_input(fixture)
 			input.number_reader = {user_data = &selected_text, decode = retained_conditional_test_number}
 			report: Uncovered_Report
-			handled, error := retained_generic_value_bool_mismatch(input, 2, boolean, 0, {}, &report)
+			handled, error := retained_generic_value_mismatch(input, 2, boolean, 0, {}, &report)
 			testing.expect_value(t, error, Error.None)
 			testing.expect(t, !handled)
 			input.diagnostics = &sink
-			handled, error = retained_generic_value_bool_mismatch(input, 2, boolean, 0, {}, &report)
+			handled, error = retained_generic_value_mismatch(input, 2, boolean, 0, {}, &report)
 			testing.expect_value(t, error, Error.None)
 			testing.expect(t, handled)
 			if testing.expect_value(t, sink.message_count, 1) {

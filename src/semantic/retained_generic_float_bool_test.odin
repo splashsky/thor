@@ -44,7 +44,7 @@ retained_generic_float_value_rejects_boolean_parameter :: proc(t: ^testing.T) {
 		input.number_reader = {user_data = &number, decode = retained_literal_test_operand_number}
 		input.diagnostics = &sink
 		report: Uncovered_Report
-		handled, error := retained_generic_value_bool_mismatch(input, 2, boolean, 0, {}, &report)
+		handled, error := retained_generic_value_mismatch(input, 2, boolean, 0, {}, &report)
 		testing.expect_value(t, error, Error.None)
 		testing.expect(t, handled)
 		if testing.expect_value(t, sink.message_count, 1) {

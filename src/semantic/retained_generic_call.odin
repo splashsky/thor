@@ -400,7 +400,7 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 						return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 					}
 					if single {
-						handled, diagnostic_error = retained_generic_value_bool_mismatch(input, actual_argument, destination, owner, node.span, report)
+						handled, diagnostic_error = retained_generic_value_mismatch(input, actual_argument, destination, owner, node.span, report)
 						if diagnostic_error != .None {return {}, true, diagnostic_error}
 						if handled {
 							call_node, call_node_error := syntax.node(input.tree, input.node)
