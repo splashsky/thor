@@ -57,6 +57,10 @@ retained_runtime_entities_use_only_explicit_package :: proc(t: ^testing.T) {
 	for example in ([?]struct {name: string, identity: Retained_Runtime_Entity}{
 		{"cstring_len", .CString_Len},
 		{"cstring16_len", .CString16_Len},
+		{"modti3", .Modti3},
+		{"divti3", .Divti3},
+		{"umodti3", .Umodti3},
+		{"udivti3", .Udivti3},
 	}) {
 		_, _ = artifact_symbol(artifact, example.name, other, .Procedure, 0, false, {})
 		_, missing_runtime := retained_runtime_entity(input, example.identity)
