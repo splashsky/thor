@@ -3,7 +3,54 @@ package semantic
 import "core:testing"
 
 import "../literal"
+import big "core:math/big"
 import "core:mem"
+
+@(test)
+exact_integer_output_scratch_is_bounded :: proc(t: ^testing.T) {
+	digits: [400]u8
+	for &digit in digits {digit = '9'}
+	number, number_error := parse_int(string(digits[:]), context.allocator)
+	if !testing.expect_value(t, number_error, Error.None) {return}
+	defer big.int_destroy(&number)
+	baseline: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&baseline, context.allocator)
+	defer mem.tracking_allocator_destroy(&baseline)
+	{
+		scratch := mem.tracking_allocator(&baseline)
+		context.allocator = scratch
+		work, step: big.Int
+		defer big.int_destroy(&work)
+		defer big.int_destroy(&step)
+		testing.expect_value(t, big.int_copy(&work, &number, false, scratch), big.Error.None)
+		testing.expect_value(t, big.int_copy(&step, &work, false, scratch), big.Error.None)
+		_, division_error := big.int_divmod_digit(&work, &step, big.DIGIT(1000000000), scratch)
+		testing.expect_value(t, division_error, big.Error.None)
+	}
+	tracker: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&tracker, context.allocator)
+	defer mem.tracking_allocator_destroy(&tracker)
+	output: [401]u8
+	_, short_error := emit_int(&number, output[:1], mem.tracking_allocator(&tracker))
+	testing.expect_value(t, short_error, Error.Too_Small)
+	testing.expectf(t, tracker.peak_memory_allocated <= baseline.peak_memory_allocated,
+		"short output allocated %d scratch bytes; one division needs %d",
+		tracker.peak_memory_allocated, baseline.peak_memory_allocated)
+	testing.expect_value(t, tracker.current_memory_allocated, i64(0))
+	text, error := emit_int(&number, output[:400], context.allocator)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, text, string(digits[:]))
+	for expected in ([?]string{"0", "999999999", "1000000000", "-1000000001", "-1000000000000000000"}) {
+		value, value_error := parse_int(expected, context.allocator)
+		if !testing.expect_value(t, value_error, Error.None) {continue}
+		_, too_small := emit_int(&value, output[:len(expected) - 1], context.allocator)
+		testing.expect_value(t, too_small, Error.Too_Small)
+		actual, actual_error := emit_int(&value, output[:len(expected)], context.allocator)
+		testing.expect_value(t, actual_error, Error.None)
+		testing.expect_value(t, actual, expected)
+		big.int_destroy(&value)
+	}
+}
 
 // Reference: m3exact_arithmetic.
 @(test)

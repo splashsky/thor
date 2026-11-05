@@ -3705,7 +3705,11 @@ allocators for one call and never escape;
 every scratch-taking entry point pins `context.allocator` to scratch
 first, because `big` frees through the ambient allocator and any other
 allocator would corrupt or leak across mismatched alloc/free pairs;
-truncation, overflow, and rounding policy comes from reference probes,
+integer decimal output uses at most the caller's output-buffer length for
+digit staging, rather than a growing digit-group allocation. Insufficient
+output returns `Too_Small` for retry with a larger buffer; its contents may
+have been modified, so exact-operation operands must not overlap it.
+Truncation, overflow, and rounding policy comes from reference probes,
 never the host. Conversions constrain integers to target widths with
 overflow errors, report rationals as truncation, and round floats to
 nearest even with subnormals. Creation composes literal digit values

@@ -242,6 +242,22 @@
       "diagnostic_contains": "Expected 2 return values, got 1 (D)"
     },
     {
+      "id": "m3_exact_big_integer_output",
+      "category": "constant_arithmetic",
+      "path": "cases/m3_exact_big_integer_output",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_exact_big_integer_output_wrapped",
+      "category": "constant_arithmetic",
+      "path": "cases/m3_exact_big_integer_output_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_named_same_spelling",
       "category": "type_rejection",
       "path": "cases/m3_named_same_spelling",

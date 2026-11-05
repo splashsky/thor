@@ -1624,7 +1624,10 @@ parse_rational :: proc(text: string, scratch: mem.Allocator) -> (big.Int, big.In
 emit_int :: proc(value: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string, Error) {
 	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
+	if len(out) == 0 {return "", .Too_Small}
 	negative, _ := big.int_is_negative(value, scratch)
+	sign := 1 if negative else 0
+	if len(out) <= sign {return "", .Too_Small}
 	work: big.Int
 	defer big.int_destroy(&work)
 	if negative {
@@ -1641,14 +1644,10 @@ emit_int :: proc(value: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string,
 		out[0] = '0'
 		return string(out[:1]), .None
 	}
-	groups := make([dynamic]u64, 0, 8, scratch)
-	defer delete(groups)
 	step: big.Int
 	defer big.int_destroy(&step)
+	at := len(out)
 	for {
-		if zero, _ := big.int_is_zero(&work, scratch); zero {
-			break
-		}
 		if error := map_big_error(big.int_copy(&step, &work, false, scratch)); error != .None {
 			return "", error
 		}
@@ -1656,26 +1655,21 @@ emit_int :: proc(value: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string,
 		if remainder_error != nil {
 			return "", map_big_error(remainder_error)
 		}
-		append(&groups, u64(remainder))
+		last, _ := big.int_is_zero(&work, scratch)
+		width := 9
+		if last {width = decimal_digits(u64(remainder))}
+		if width > at - sign {return "", .Too_Small}
+		at -= width
+		_ = write_digits(out[at:], u64(remainder), width)
+		if last {break}
 	}
-	sign := 0
 	if negative {
-		sign = 1
+		at -= 1
+		out[at] = '-'
 	}
-	need := decimal_digits(groups[len(groups) - 1]) + 9 * (len(groups) - 1) + sign
-	if need > len(out) {
-		return "", .Too_Small
-	}
-	at := 0
-	if negative {
-		out[0] = '-'
-		at = 1
-	}
-	at += write_digits(out[at:], groups[len(groups) - 1], 0)
-	for i := len(groups) - 2; i >= 0; i -= 1 {
-		at += write_digits(out[at:], groups[i], 9)
-	}
-	return string(out[:at]), .None
+	length := len(out) - at
+	for i in 0..<length {out[i] = out[at + i]}
+	return string(out[:length]), .None
 }
 
 @(private="package", require_results)
