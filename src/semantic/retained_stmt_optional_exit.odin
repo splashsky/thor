@@ -67,7 +67,30 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	if !boolean_failure {
 		valid, valid_error := retained_optional_failure_valid(data.artifact, failure)
 		if valid_error != .None {return {}, valid_error}
-		if !valid {return retained_expr_uncovered(input, report)}
+		if !valid {
+			_, nil_error := retained_nilable(data.artifact, failure)
+			if nil_error == .Invalid_Kind || node.kind != .Or_Return_Expression {
+				return retained_expr_uncovered(input, report)
+			}
+			if nil_error != .None {return {}, nil_error}
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+			defer mem.dynamic_arena_destroy(&arena)
+			scratch := mem.dynamic_arena_allocator(&arena)
+			spelling, spelling_ok := render_member_type(data.artifact, failure, input.description, scratch)
+			if !spelling_ok {return retained_expr_uncovered(input, report)}
+			messages: [1]diagnostic.Message
+			labels: [1]diagnostic.Label
+			text: [8192]u8
+			diagnostic_count, report_error := check_or_optional("or_return", value.provenance.span, spelling, messages[:], labels[:], text[:])
+			if report_error != .None {return {}, report_error}
+			if diagnostic_count != 1 {return {}, .Invalid_Value}
+			messages[0].help = ""
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+		}
 	}
 	result := Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}
 	if success != 0 {result.mode, result.type = .Value, success}

@@ -5770,13 +5770,16 @@ A boolean- or nilable-status `or_return` statement accepts a final procedure
 result when the assignment predicate proves the conversion, including `any`.
 Boolean statuses also allow conversion among boolean types. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
+For a status proven neither boolean nor nilable, `or_return` first reports the
+optional-value diagnostic at its child, then checks the result and defer rules.
 Boxing into `any` remains uncovered when retention or no-RTTI policy applies.
 When the final result is proven incompatible, it reports the reference
 assignment diagnostic and result-type note. An unnamed multiple-result
 signature reports the named-results diagnostic first, followed by any assignment
 diagnostic and its note. Each finding consumes a separate error-budget slot.
-The operand may be scalar or a checked two-value tuple; statement position
-discards its successful value. Other status types and result conversions remain uncovered.
+The operand may be scalar or a checked tuple; statement position
+discards its successful value. Statuses whose nilability is not proven and
+other unproven result conversions remain uncovered.
 In a defer, these status forms report the defer error at the expression after
 the missing-result error for void procedures, the unnamed-results error and any
 assignment diagnostic. Each finding consumes a separate error-budget slot.
@@ -5799,8 +5802,8 @@ operand previously returned by expression checking of its direct child in the
 same tree and checker. The caller must pass that checked operand unchanged and
 must preserve its diagnostics and contextual type hint; matching node provenance
 is validated, but the operation cannot authenticate the checking transaction.
-It splits the operand using `retained_optional_split` and checks the boolean or
-nilable status, enclosing procedure results, lexical branch target, and defer restrictions
+It splits the operand using `retained_optional_split` and checks the status,
+enclosing procedure results, lexical branch target, and defer restrictions
 described above. A boolean failure is also accepted when assignment to the final
 result type is independently proven, including an `any` result; other unproven
 conversions fail closed. A scalar produces `No_Value`; a two-value tuple or represented

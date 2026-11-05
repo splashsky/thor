@@ -68829,6 +68829,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3stmt_or_return_invalid_status",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_invalid_status",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
+      "id": "m3stmt_or_return_invalid_status_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_invalid_status_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
       "id": "m3stmt_or_return_defer_unnamed_budget",
       "category": "expression_rejection",
       "path": "cases/m3stmt_or_return_defer_unnamed_budget",

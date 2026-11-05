@@ -28,6 +28,7 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		{.Bool, .Any, false, false, false, true, false, .None, "'or_return' cannot be used within a defer statement"},
 		{.Bool, .Bool, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 		{.Bool, .Int, false, false, false, false, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
+		{.Int, .Int, false, false, false, false, false, .None, "'or_return' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got int"},
 		{.Bool, .Int, true, false, false, false, false, .None, "Cannot assign end value of type 'untyped bool' to 'int' in 'or_return'"},
 		{.Bool, .Int, false, true, true, false, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
 		{.Bool, .Int, false, true, false, false, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
@@ -130,8 +131,10 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		}
 		if example.message != "" && testing.expect_value(t, sink.message_count, expected_count) {
 			testing.expect_value(t, messages[0].message, example.message)
-			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})
-			if example.result == .Int {
+			span := source.Span{1, 0, 11}
+			if example.status == .Int {span.end = 1}
+			testing.expect_value(t, messages[0].primary, span)
+			if example.result == .Int && example.status != .Int {
 				mismatch := 0
 				if example.multiple && !example.named {
 					mismatch = 1
