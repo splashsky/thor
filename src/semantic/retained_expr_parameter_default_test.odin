@@ -384,6 +384,35 @@ retained_nil_default_requires_checked_nilable_destination :: proc(t: ^testing.T)
 	testing.expect(t, present && !proven)
 }
 
+// Reference: m3fmt_nil_default and its wrapped form.
+@(test)
+retained_nil_default_accepts_nilable_basic_and_dynamic_types :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
+	defer retained_builtin_test_destroy(&f)
+	universe, _ := artifact_scope(f.artifact, 0, .Universe)
+	f.scope, _ = artifact_scope(f.artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
+	raw, _ := retained_typed_basic(f.artifact, .Rawptr)
+	cstring, _ := retained_typed_basic(f.artifact, .CString)
+	any_type, _ := retained_typed_basic(f.artifact, .Any)
+	integer, _ := retained_typed_basic(f.artifact, .Int)
+	dynamic_array, _ := retained_dynamic_array(f.artifact, integer)
+	params, _ := artifact_scope(f.artifact, f.scope, .Block)
+	for item in ([?]struct {name: string, type: Type_ID}{
+		{"raw", raw}, {"cstring", cstring}, {"any", any_type}, {"dynamic", dynamic_array},
+	}) {
+		symbol, _ := artifact_symbol(f.artifact, item.name, params, .Variable, item.type, false, {})
+		if !testing.expect_value(t, retained_call_test_nil_default(&f, symbol, item.type), Error.None) {continue}
+		value, is_nil, found, error := parameter_default_value(f.artifact, symbol)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, found && is_nil && value == 0)
+		present, proven, proof_error := retained_proven_parameter_default(retained_builtin_test_input(&f), symbol)
+		testing.expect_value(t, proof_error, Error.None)
+		testing.expect(t, present && proven)
+	}
+}
+
 // Reference: m3expr_default_runtime_assign.
 @(test)
 retained_runtime_default_accepts_checked_assignment :: proc(t: ^testing.T) {

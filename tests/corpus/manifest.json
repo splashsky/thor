@@ -143,6 +143,40 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_nil_default",
+      "category": "checker_types",
+      "path": "cases/m3fmt_nil_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_nil_default_wrapped",
+      "category": "checker_types",
+      "path": "cases/m3fmt_nil_default_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_nil_default_non_nilable",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_nil_default_non_nilable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "m3fmt_nil_default_non_nilable_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_nil_default_non_nilable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
       "id": "m3fmt_field_align_deprecated",
       "category": "checker_types",
       "path": "cases/m3fmt_field_align_deprecated",

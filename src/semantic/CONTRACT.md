@@ -3189,6 +3189,11 @@ expressions and parameter-derived defaults remain uncovered. Procedure
 signature checking derives context availability from the written calling
 convention, including nested signatures. A bare context is not accepted as a
 result default. These checks retain the default proof, not a call-site value.
+An explicit nil default is validated with the retained nilability predicate,
+including retained basic raw pointers, C strings and `any`, and dynamic arrays.
+Its typed-nil marker and written spelling are artifact-owned, and the proof is
+checker-owned; calls must recheck the parameter type against that proof.
+Non-nilable or unresolved destinations remain uncovered.
 
 Selectors on a checked SIMD value or pointer record the reference's single- or
 multi-element extraction error at the base and return an invalid operand.

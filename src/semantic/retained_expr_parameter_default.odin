@@ -211,7 +211,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 			nilable, nil_error := retained_nilable(data.artifact, goal)
 			if nil_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
 			if nil_error != .None {return {}, false, nil_error}
-			if !nilable || !goal_is_nilable(data.artifact, goal) {
+			if !nilable {
 				return {}, false, retained_uncovered_node(input, report)
 			}
 			value.type = goal
@@ -290,6 +290,11 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	runtime := !is_nil && value.mode != .Constant
 	entry := artifact.symbols[int(symbol) - 1]
 	if entry.kind != .Variable || entry.type != value.type {return .Invalid_Value}
+	if is_nil {
+		nilable, nil_error := retained_nilable(data.artifact, entry.type)
+		if nil_error != .None {return nil_error}
+		if !nilable {return .Invalid_Type}
+	}
 	_, _, found, default_error := parameter_default_value(data.artifact, symbol)
 	if default_error != .None {return default_error}
 	if found {return .Invalid_Value}
@@ -332,7 +337,8 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if reserve(&data.parameter_defaults, len(data.parameter_defaults) + 1) != nil {return .Allocation_Failed}
 	constant: Constant_ID
 	if is_nil {
-		default_error = artifact_param_default_nil(data.artifact, symbol, written)
+		default_error = artifact_param_default(data.artifact, symbol, 0, written)
+		if default_error == .None {artifact.defaults[len(artifact.defaults) - 1].is_nil = true}
 	} else if runtime {
 		default_error = artifact_param_default(data.artifact, symbol, 0, written)
 	} else {
@@ -374,7 +380,12 @@ retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	parameter := artifact.symbols[int(symbol) - 1]
 	if parameter.kind != .Variable || parameter.type != proof.type {return true, false, .None}
 	if proof.runtime {return true, !proof.caller_expression && !is_nil && value == 0, .None}
-	if is_nil {return true, value == 0 && goal_is_nilable(data.artifact, proof.type), .None}
+	if is_nil {
+		nilable, nil_error := retained_nilable(data.artifact, proof.type)
+		if nil_error == .Invalid_Kind {return true, false, .None}
+		if nil_error != .None {return true, false, nil_error}
+		return true, value == 0 && nilable, .None
+	}
 	if value == 0 || u64(value) > u64(len(artifact.constants)) || artifact.constants[int(value) - 1].type != proof.type {
 		return true, false, .None
 	}
