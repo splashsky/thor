@@ -86,7 +86,7 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 		result.symbol, result.builtin = 0, 0
 		return result, .None
 	}
-	target, target_error := retained_basic_info(data.artifact, destination)
+	target, target_error := retained_underlying_basic(data.artifact, destination)
 	if target_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if target_error != .None {return {}, target_error}
 	if source.untyped == .Invalid || target.typed == .Invalid {return retained_expr_uncovered(input, report)}
