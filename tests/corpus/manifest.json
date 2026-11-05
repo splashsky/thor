@@ -70961,6 +70961,40 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_context_default",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_context_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_context_default_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_context_default_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_nonconstant_default",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_nonconstant_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Default parameter must be a constant"
+    },
+    {
+      "id": "m3runtime_nonconstant_default_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_nonconstant_default_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Default parameter must be a constant"
     }
   ]
 }

@@ -139,6 +139,7 @@ retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_
 	declaration_input.snapshot = file.snapshot
 	declaration_input.scope = entry.declaring_scope
 	declaration_input.enclosing_procedure = entry.enclosing_procedure
+	declaration_input.signature_scope = 0
 	declaration_input.context_availability = .Unknown
 	declaration_input.foreign_syntax = false
 	declaration_input.foreign_proc_declaration = 0

@@ -12,8 +12,43 @@ Retained_Parameter_Default :: struct {
 	runtime: bool,
 }
 
+@(private="package", require_results)
+retained_runtime_default_entity :: proc(input: Retained_Check_Input, value: Retained_Operand, report: ^Uncovered_Report) -> (bool, Error) {
+	if value.mode == .Context {return true, .None}
+	if value.symbol == 0 {return false, .None}
+	current := input.node
+	for _ in 0..<64 {
+		inner, node, shape_error := retained_builtin_unparen(input.tree, current)
+		if shape_error != .None {return false, shape_error}
+		if node.kind == .Selector_Expression {
+			child, child_error := syntax.first_child(input.tree, inner)
+			if child_error != .None || child == 0 {return false, .Invalid_Value}
+			current = child
+			continue
+		}
+		if node.kind != .Identifier_Expression {return false, .None}
+		view, view_error := source.view(input.snapshot)
+		if view_error != .None || node.span.file != view.file || node.span.end < node.span.start ||
+		   node.span.end > u64(len(view.text)) {return false, .Invalid_Value}
+		lookup := input
+		lookup.node = inner
+		symbol, lookup_error := retained_lookup_checked(lookup, view.text[int(node.span.start):int(node.span.end)], report)
+		if lookup_error == .Unresolved {return false, .None}
+		if lookup_error != .None {return false, lookup_error}
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
+		scope := artifact.symbols[int(symbol) - 1].scope
+		if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+		kind := artifact.scopes[int(scope) - 1].kind
+		return kind == .Universe || kind == .Package || kind == .File, .None
+	}
+	return false, .None
+}
+
 @(private="package")
-retained_checked_parameter_default :: proc(input: Retained_Check_Input, destination: Type_ID, report: ^Uncovered_Report) -> (Retained_Operand, bool, Error) {
+retained_checked_parameter_default :: proc(input: Retained_Check_Input, destination: Type_ID, report: ^Uncovered_Report, allow_caller_location := true) -> (Retained_Operand, bool, Error) {
 	node, node_error := retained_check_node(input, report)
 	if node_error != .None {return {}, false, node_error}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -39,7 +74,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		}
 		token, token_error := syntax.token(input.tree, hash_node.tokens.start)
 		if token_error != .None || token.kind != .Hash || token.span != hash_node.span {return {}, false, .Invalid_Value}
-		if view.text[int(name_node.span.start):int(name_node.span.end)] == "caller_location" {
+		if allow_caller_location && view.text[int(name_node.span.start):int(name_node.span.end)] == "caller_location" {
 			location, location_error := retained_runtime_type(input, .Source_Code_Location)
 			if location_error == .Unresolved || location_error == .Invalid_Kind {
 				return {}, false, retained_uncovered_node(input, report)
@@ -86,6 +121,14 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		}
 	}
 	if value.mode != .Constant && value.type != 0 {
+		if !allow_caller_location && value.mode == .Context && expression.kind == .Identifier_Expression {
+			return {}, false, retained_uncovered_node(input, report)
+		}
+		if location_symbol == 0 {
+			allowed, allowed_error := retained_runtime_default_entity(input, value, report)
+			if allowed_error != .None {return {}, false, allowed_error}
+			if !allowed {return {}, false, retained_uncovered_node(input, report)}
+		}
 		if location_symbol != 0 {
 			equal, equal_error := types_equal(data.artifact, value.type, goal)
 			if equal_error != .None {return {}, false, equal_error}

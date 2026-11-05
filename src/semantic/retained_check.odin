@@ -68,6 +68,7 @@ Retained_Check_Input :: struct {
 	declaration_files: []Retained_Declaration_File,
 	retention_owner: Symbol_ID,
 	enclosing_procedure: Type_ID,
+	signature_scope: Scope_ID,
 	runtime_scope: Scope_ID,
 	context_availability: Retained_Context_Availability,
 	foreign_syntax: bool,

@@ -19,6 +19,8 @@ Retained_Type_Frame :: struct {
 	invalid_procedure: bool,
 	in_results: bool,
 	enclosing_scope: Scope_ID,
+	enclosing_context: Retained_Context_Availability,
+	enclosing_signature_scope: Scope_ID,
 	convention: string,
 	part_variadic: bool,
 	part_c_vararg: bool,
@@ -463,7 +465,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					frame.part_any_int = part.any_int
 					frame.inferred_default = {}
 					if part.type_node == 0 {
-						inferred, infer_error := retained_proc_inferred_default(input, part, report)
+						inferred, infer_error := retained_proc_inferred_default(input, part, report, frame.in_results)
 						if infer_error != .None {return 0, infer_error}
 						frame.inferred_default = inferred
 						result = inferred.type
@@ -497,6 +499,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					return 0, retained_uncovered_node(uncovered, report)
 				}
 				input.scope = frame.enclosing_scope
+				input.context_availability = frame.enclosing_context
+				input.signature_scope = frame.enclosing_signature_scope
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -1183,10 +1187,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, invalid_procedure = invalid_names, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, invalid_procedure = invalid_names, in_results = in_results, enclosing_scope = input.scope, enclosing_context = input.context_availability, enclosing_signature_scope = input.signature_scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1, diverging = diverging, optional = optional, allocator_error_type = allocator_error_type})
 			input.scope = results if in_results else params
+			input.context_availability = .Available if convention == "" else .Unavailable
+			input.signature_scope = params
 			if signature_part.type_node == 0 {
-				inferred, infer_error := retained_proc_inferred_default(input, signature_part, report)
+				inferred, infer_error := retained_proc_inferred_default(input, signature_part, report, in_results)
 				if infer_error != .None {return 0, infer_error}
 				frames[len(frames) - 1].inferred_default = inferred
 				result = inferred.type

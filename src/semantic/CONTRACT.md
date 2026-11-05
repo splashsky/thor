@@ -3042,6 +3042,12 @@ inventing a call-site location. Its runtime default proof and source spelling
 do not establish lowering or construct the eventual value. Missing runtime
 type evidence, other caller-location contexts, `#location`, and other
 context-dependent directives remain uncovered.
+Runtime-valued parameter defaults require a checked context operand or a
+resolved entity rooted outside the parameter scope; arbitrary runtime
+expressions and parameter-derived defaults remain uncovered. Procedure
+signature checking derives context availability from the written calling
+convention, including nested signatures. A bare context is not accepted as a
+result default. These checks retain the default proof, not a call-site value.
 
 Selectors on a checked SIMD value or pointer record the reference's single- or
 multi-element extraction error at the base and return an invalid operand.
@@ -5660,6 +5666,11 @@ either availability or absence. The caller may supply `Available` or
 feature settings. Context-sensitive expression and call checks must report
 uncovered for `Unknown` and also enforce any independent calling-convention
 rules; a signature alone does not establish context availability.
+`signature_scope` is zero at external entry points. Type checking temporarily
+sets it to its owned parameter block while checking a procedure signature,
+restores it for nested signatures, and clears it when entering a body or another
+declaration. It permits context checking only within that block or a descendant;
+it does not extend the block's lifetime or authorize use outside the call.
 
 Statement dispatch checks each statement through its corresponding general
 handler. Each checked block creates an artifact-owned block scope with the

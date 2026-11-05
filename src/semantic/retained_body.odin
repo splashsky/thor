@@ -72,6 +72,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	nested := input
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
 	nested.enclosing_procedure = signature
+	nested.signature_scope = 0
 	nested.context_availability = .Unknown
 	nested.checking_policy = policy
 	lexical := Retained_Lexical_Body_Data{

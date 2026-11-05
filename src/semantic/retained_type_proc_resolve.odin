@@ -23,13 +23,13 @@ Retained_Proc_Checking_Tags :: struct {
 }
 
 @(private="package", require_results)
-retained_proc_inferred_default :: proc(input: Retained_Check_Input, part: Retained_Proc_Part, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_proc_inferred_default :: proc(input: Retained_Check_Input, part: Retained_Proc_Part, report: ^Uncovered_Report, result := false) -> (Retained_Operand, Error) {
 	if part.type_node != 0 || part.default_node == 0 {return {}, .Invalid_Value}
 	nested := input
 	nested.node, nested.expected_type = part.default_node, 0
 	before := 0
 	if input.diagnostics != nil {before = input.diagnostics.message_count}
-	value, is_nil, error := retained_checked_parameter_default(nested, 0, report)
+	value, is_nil, error := retained_checked_parameter_default(nested, 0, report, !result)
 	if error != .None {return {}, error}
 	if is_nil || value.type == 0 || input.diagnostics != nil && input.diagnostics.message_count != before {
 		return {}, retained_uncovered_node(nested, report)
@@ -643,7 +643,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			default_input.node, default_input.expected_type = part_info.default_node, value_type
 			before := 0
 			if input.diagnostics != nil {before = input.diagnostics.message_count}
-			default_value, default_is_nil, part_error = retained_checked_parameter_default(default_input, value_type, report)
+			default_value, default_is_nil, part_error = retained_checked_parameter_default(default_input, value_type, report, !result)
 			if part_error != .None {return part_error}
 			if input.diagnostics != nil && input.diagnostics.message_count != before {
 				return retained_uncovered_node(default_input, report)
