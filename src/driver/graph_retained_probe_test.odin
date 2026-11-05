@@ -1593,6 +1593,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-private-var-unknown" && path != "/retained-private-var-cross-file" &&
 	   path != "/retained-inline" && path != "/retained-inline-wrapped" &&
 	   path != "/retained-inline-conflict" && path != "/retained-inline-runtime" &&
+	   path != "/retained-inline-local" && path != "/retained-inline-local-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2405,6 +2406,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: #force_no_inline proc() {}\nuse :: proc() {#force_inline work()}\n"
 	case "/retained-inline-runtime/a.odin":
 		text = "package p\n"
+	case "/retained-inline-local/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {g :: #force_inline proc \"contextless\" () {}; h := #force_no_inline proc \"contextless\" () {}; _, _ = g, h}\n"
+	case "/retained-inline-local-wrapped/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {g :: (#force_inline (proc \"contextless\" () {})); h := (#force_no_inline (proc \"contextless\" () {})); _, _ = (g), (h)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2914,7 +2919,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin",
 	     "/retained-private-var/b.odin", "/retained-private-var-wrapped/b.odin", "/retained-private-var-unknown/b.odin",
 	     "/retained-inline/b.odin", "/retained-inline-wrapped/b.odin", "/retained-inline-conflict/b.odin",
-	     "/retained-inline-runtime/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-inline-runtime/b.odin", "/retained-inline-local/b.odin", "/retained-inline-local-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -5132,6 +5137,7 @@ graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
 	for example in ([?]struct {root, path: string, expected: semantic.Retained_Program_Stage}{
 		{"/libs", "/retained-inline", .Completeness}, {"/libs", "/retained-inline-wrapped", .Completeness},
 		{"/libs", "/retained-inline-conflict", .Bodies}, {"/runtime-inline", "/retained-inline-runtime", .Completeness},
+		{"/libs", "/retained-inline-local", .Completeness}, {"/libs", "/retained-inline-local-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

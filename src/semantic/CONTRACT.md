@@ -2391,11 +2391,17 @@ to have succeeded for this call and resolved operand, including recording any
 legacy-alias finding. This call-specific proof permits dispatch after that
 finding without repeating or suppressing it. Other callers must use the
 conservative `check_retained_builtin` entry.
+An expression-level `#force_inline` or `#force_no_inline` wrapping a
+represented procedure literal delegates its signature and body checking to the
+literal handler. For a registered local constant procedure the declaration's
+inline policy is recorded against its symbol; a variable initializer does not
+attach the policy to its enclosing procedure. Parentheses are transparent.
+The wrapper preserves the literal's operand except for its source provenance.
 An expression-level `#force_inline` or `#force_no_inline` directly wrapping
 an identifier-resolved builtin call records the reference's inlining error
 before checking the builtin arguments, unless a builtin-alias finding at the
 same position takes precedence.
-Mixed named and positional arguments, other call forms, procedure inlining
+Mixed named and positional arguments, other call forms, procedure-call inlining
 and tailing policies remain uncovered. A builtin diagnostic at the same
 position as the policy error discards findings from builtin argument checking
 and fails closed rather than returning a duplicate finding. A missing sink

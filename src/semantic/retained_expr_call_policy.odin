@@ -31,6 +31,30 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	policy := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if policy != "force_inline" && policy != "force_no_inline" {return retained_expr_uncovered(input, report)}
+	_, procedure_node, procedure_error := retained_builtin_unparen(input.tree, call)
+	if procedure_error != .None {return {}, procedure_error}
+	if procedure_node.kind == .Procedure_Expression {
+		procedure, inline_policy, value_error := retained_procedure_value(input, input.node, report)
+		if value_error != .None {return {}, value_error}
+		data := (^Retained_Checker_Data)(input.checker)
+		for entry in data.declarations {
+			if entry.collected.symbol != input.retention_owner || entry.state != .Resolving ||
+			   entry.declaring_scope != input.scope || entry.value_node == 0 {continue}
+			value, _, declaration_error := retained_procedure_value(input, entry.value_node, report)
+			if declaration_error != .None {return {}, declaration_error}
+			if value == procedure {
+				if record_error := retained_record_procedure_inline_policy(input.checker, input.retention_owner, inline_policy); record_error != .None {
+					return {}, record_error
+				}
+			}
+		}
+		nested := input
+		nested.node = procedure
+		result, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return {}, check_error}
+		result.provenance = {input.node, node.span}
+		return result, .None
+	}
 	if call_node.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
 	callee, callee_error := syntax.first_child(input.tree, call)
 	if callee_error != .None || callee == 0 {return {}, .Invalid_Value}

@@ -97,7 +97,10 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 		for entry in data.declarations {
 			if entry.collected.symbol != input.retention_owner || entry.declaring_scope != input.scope ||
 			   entry.typed || entry.value_node == 0 {continue}
-			value, _, value_error := retained_builtin_unparen(input.tree, entry.value_node)
+			is_procedure, shape_error := retained_expression_is_procedure(input.tree, entry.value_node)
+			if shape_error != .None {return shape_error}
+			if !is_procedure {continue}
+			value, _, value_error := retained_procedure_value(input, entry.value_node, report)
 			if value_error != .None {return value_error}
 			if value == input.node {lexical.name_owner = entry.collected.symbol}
 		}

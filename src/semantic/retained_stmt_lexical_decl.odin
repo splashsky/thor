@@ -260,7 +260,10 @@ retained_body_procedure_proven :: proc(input: Retained_Check_Input, entry: Retai
 	if input.lexical_body == nil || entry.value_node == 0 || operand.mode != .Value || operand.type == 0 {
 		return false, .None
 	}
-	expression, _, error := retained_builtin_unparen(input.tree, entry.value_node)
+	is_procedure, shape_error := retained_expression_is_procedure(input.tree, entry.value_node)
+	if shape_error != .None || !is_procedure {return false, shape_error}
+	report: Uncovered_Report
+	expression, _, error := retained_procedure_value(input, entry.value_node, &report)
 	if error != .None {return false, error}
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	for procedure in body.procedures {
