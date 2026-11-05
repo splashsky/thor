@@ -715,7 +715,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				bodies[body_count] = {index, declaration.symbol, operand.provenance.id}
 				body_count += 1
-			} else if kind == .Constant || kind == .Variable {
+			} else if kind == .Constant || kind == .Type_Name || kind == .Variable {
 				operand, resolve_error := retained_resolve_entity(check, declaration.symbol, &report)
 				if resolve_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if resolve_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
@@ -723,7 +723,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
 				}
 				if resolve_error != .None {return {}, resolve_error}
-				valid_mode := operand.mode == .Constant || operand.mode == .Type if kind == .Constant else operand.mode == .Variable
+				valid_mode := operand.mode == .Variable if kind == .Variable else operand.mode == .Type ||
+				              kind == .Constant && operand.mode == .Constant
 				if sink.message_count != 0 || !valid_mode {
 					if sink.message_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
