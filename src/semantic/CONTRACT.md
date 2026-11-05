@@ -756,7 +756,9 @@ visibility; member attributes, foreign libraries, types and bodies remain
 separate checking obligations. Nested conditions use the same selection rule.
 Within each selected block it collects and registers immediate
 constants and syntactic procedure declarations before evaluating nested `when`
-nodes, in source order; `else when` is checked only when reached. It returns
+nodes, in source order. Those declarations are marked selected before nested
+conditions use them; inactive branches do not register declarations.
+`else when` is checked only when reached. It returns
 the collected-declaration count and fills the supplied slice in that order.
 The caller must process top-level `when` nodes in reference order and invoke
 each only once. This restricted entry does not solve interacting global `when`

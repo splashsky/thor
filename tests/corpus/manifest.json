@@ -6744,6 +6744,22 @@
       "flags": []
     },
     {
+      "id": "m3decl_when_nested_selected",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_nested_selected",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3decl_when_nested_selected_wrapped",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_when_nested_selected_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_runtime_builtin_visibility",
       "category": "checker_declarations",
       "path": "cases/m3decl_runtime_builtin_visibility",

@@ -490,6 +490,12 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 				if register_error := retained_register_declaration(input.checker, input.scope, declaration); register_error != .None {
 					return count, statement_count, register_error
 				}
+				for &entry in data.declarations {
+					if entry.collected.symbol == declaration.symbol {
+						entry.conditional_selected = true
+						break
+					}
+				}
 			}
 		}
 		if collected.uncovered != 0 {
