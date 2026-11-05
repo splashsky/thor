@@ -639,7 +639,8 @@ operand registration does not itself enforce those policies. A retained call
 with a deferred fact fails closed rather than omitting that policy. A
 `require_results` call is checked only where its result is directly consumed
 by an assignment, local initializer, return, call argument, unary/binary
-operator, conditional expression, `or_else`, index, slice or cast; other contexts
+operator, conditional expression, `or_else`, `or_return`, `or_break`,
+`or_continue`, index, slice or cast; other contexts
 remain uncovered. Conditional calls accept a directly resolved foreign procedure
 only when its live registered facts prove it has no deferred target; indirect
 or stale callees remain uncovered. Inputs are borrowed, no storage is allocated

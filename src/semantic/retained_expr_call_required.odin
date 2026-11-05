@@ -27,6 +27,11 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			current = node.parent
 			continue
 		}
+		if parent.kind == .Or_Return_Expression || parent.kind == .Or_Branch_Expression {
+			operand, operand_error := syntax.first_child(input.tree, node.parent)
+			if operand_error != .None || operand == 0 {return false, .Invalid_Value}
+			return operand == current, .None
+		}
 		if parent.kind == .Cast_Expression {
 			operator, operator_error := syntax.first_child(input.tree, node.parent)
 			if operator_error != .None || operator == 0 {return false, .Invalid_Value}

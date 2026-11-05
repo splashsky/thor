@@ -1391,6 +1391,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-context-init" && path != "/retained-context-init-wrapped" &&
 	   path != "/retained-context-infer" && path != "/retained-context-infer-wrapped" &&
 	   path != "/retained-if-init" && path != "/retained-if-init-wrapped" &&
+	   path != "/retained-required-exit" && path != "/retained-required-exit-wrapped" &&
 	   path != "/retained-context-before" && path != "/retained-context-before-wrapped" &&
 	   path != "/retained-context-nested" && path != "/retained-context-nested-wrapped" &&
 	   path != "/retained-foreign-pending-body" && path != "/retained-foreign-pending-body-wrapped" &&
@@ -1955,6 +1956,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\npair :: proc \"contextless\" () -> (int, bool) {return 1, true}\nf :: proc \"contextless\" () -> int {if x, ok := pair(); ok {return x} else {return 0}}\ng :: proc \"contextless\" () {x := 0; if x = 1; x == 1 {} else {}}\n"
 	case "/retained-if-init-wrapped/a.odin":
 		text = "package p\npair :: (proc \"contextless\" () -> (int, bool) {return (1), (true)})\nf :: (proc \"contextless\" () -> int {if x, ok := (pair)(); (ok) {return (x)} else {return (0)}})\ng :: (proc \"contextless\" () {x := (0); if x = (1); (x) == (1) {} else {}})\n"
+	case "/retained-required-exit/a.odin":
+		text = "package p\n@(require_results) pair :: proc \"contextless\" () -> (int, bool) {return 1, true}\nf :: proc \"contextless\" () -> bool {value := pair() or_return; _ = value; return true}\ng :: proc \"contextless\" () {for {value := pair() or_break; _ = value; break}; for {value := pair() or_continue; _ = value; break}}\n"
+	case "/retained-required-exit-wrapped/a.odin":
+		text = "package p\n@(require_results) pair :: (proc \"contextless\" () -> (int, bool) {return (1), (true)})\nf :: (proc \"contextless\" () -> bool {value := ((pair)()) or_return; _ = (value); return (true)})\ng :: (proc \"contextless\" () {for {value := ((pair)()) or_break; _ = (value); break}; for {value := ((pair)()) or_continue; _ = (value); break}})\n"
 	case "/retained-context-init-wrapped/a.odin":
 		text = "package p\ng :: (proc() {_ = (context)})\nf :: (proc \"contextless\" () {(context) = (context); {_ = (context)}; (g)()})\n"
 	case "/retained-context-before/a.odin":
@@ -2675,6 +2680,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-context-init/b.odin", "/retained-context-init-wrapped/b.odin",
 	     "/retained-context-infer/b.odin", "/retained-context-infer-wrapped/b.odin",
 	     "/retained-if-init/b.odin", "/retained-if-init-wrapped/b.odin",
+	     "/retained-required-exit/b.odin", "/retained-required-exit-wrapped/b.odin",
 	     "/retained-context-before/b.odin", "/retained-context-before-wrapped/b.odin",
 	     "/retained-context-nested/b.odin", "/retained-context-nested-wrapped/b.odin",
 	     "/retained-foreign-pending-body/b.odin", "/retained-foreign-pending-body-wrapped/b.odin",
@@ -3548,6 +3554,24 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_consumes_required_optional_results :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-required-exit", "/retained-required-exit-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 

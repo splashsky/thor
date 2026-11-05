@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_required_exit", "category": "checker_expressions", "path": "cases/m3runtime_required_exit", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_required_exit_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_required_exit_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_if_init", "category": "checker_statements", "path": "cases/m3runtime_if_init", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_if_init_wrapped", "category": "checker_statements", "path": "cases/m3runtime_if_init_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_if_scope", "category": "expression_rejection", "path": "cases/m3runtime_if_scope", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name"},
