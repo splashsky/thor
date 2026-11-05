@@ -6,7 +6,7 @@ import "../syntax"
 @(private="package")
 Retained_Foreign_Group_Check :: struct {
 	declaration: syntax.Node_ID,
-	require_results, local_require_results, valid, uncovered: bool,
+	require_results, local_require_results, is_static, valid, uncovered: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 	deferred_kind: Retained_Foreign_Deferred_Kind,
 	deferred_procedure: Symbol_ID,
@@ -225,7 +225,7 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			group.declaration = member_input.node
 			group.require_results, group.valid, member_error = retained_foreign_member_attributes(
 				member_input, member, attributes, &group.local_require_results,
-				&group.deferred_kind, &group.deferred_procedure, report,
+				&group.is_static, &group.deferred_kind, &group.deferred_procedure, report,
 			)
 			if member_error == .Uncovered_Construct {group.uncovered, uncovered = true, true; continue}
 			if member_error != .None {return false, member_error}
@@ -241,6 +241,16 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 		group := groups[group_index]
 		if group.uncovered {uncovered = true; continue}
 		member_valid := group.valid && library_valid && block_valid
+		if group.is_static {
+			name, name_error := syntax.node(input.tree, member.name)
+			if name_error != .None || name.kind != .Name {return false, .Invalid_Value}
+			if input.diagnostics == nil {return false, retained_uncovered_node(member_input, report)}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM070", severity = .Error, primary = name.span,
+				message = "@(static) is not supported for global variables, nor required",
+			}); diagnostic_error != .None {return false, diagnostic_error}
+			valid, member_valid = false, false
+		}
 		member_type := Type_ID(0)
 		if member.kind == .Procedure {
 			body_valid, member_body_error := retained_check_foreign_procedure_body(member_input, record.declaration.symbol, report)

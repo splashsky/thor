@@ -591,7 +591,7 @@ calling convention, visibility, link affixes and result-use requirements are
 applied to the corresponding members; grouped declarations share attribute
 checks but retain per-name link names and restrictions. Member `private`,
 `tag`, `link_name`, `link_prefix`, `link_suffix`, procedure `require_results`,
-and variable `thread_local` are checked. Foreign variable attributes outside
+and variable `static` and `thread_local` are checked. Foreign variable attributes outside
 the selected reference's variable-attribute set are diagnosed as unknown,
 unless named by `custom_attributes`; repeated unknown names are diagnosed as
 duplicates. Known attributes not otherwise checked remain uncovered. Deferred

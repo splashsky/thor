@@ -19977,6 +19977,24 @@
       "diagnostic_contains": "Unknown attribute element name 'unhandled'"
     },
     {
+      "id": "m3decl_foreign_static_variable",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_static_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "@(static) is not supported for global variables, nor required"
+    },
+    {
+      "id": "m3decl_foreign_static_variable_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_static_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "@(static) is not supported for global variables, nor required"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",

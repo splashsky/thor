@@ -14,20 +14,37 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		valid: bool,
 		messages: [2]string,
 		count: int,
+		grouped: bool,
 	}{
 		{
 			"package p\nforeign { @(mystery, mystery) a: int }\n", false, .None, false,
-			{"Unknown attribute element name 'mystery'", "Previous declaration of 'mystery'"}, 2,
+			{"Unknown attribute element name 'mystery'", "Previous declaration of 'mystery'"}, 2, false,
 		},
 		{
 			"package p\nforeign { @(mystery, mystery) a: int }\n", true, .None, false,
-			{"Previous declaration of 'mystery'", ""}, 1,
+			{"Previous declaration of 'mystery'", ""}, 1, false,
 		},
-		{"package p\nforeign { @(mystery = (missing)) a: int }\n", true, .None, true, {}, 0},
-		{"package p\nforeign { @(linkage = \"internal\") a: int }\n", false, .Uncovered_Construct, false, {}, 0},
+		{"package p\nforeign { @(mystery = (missing)) a: int }\n", true, .None, true, {}, 0, false},
+		{"package p\nforeign { @(linkage = \"internal\") a: int }\n", false, .Uncovered_Construct, false, {}, 0, false},
+		{
+			"package p\nforeign { @static a: int }\n", false, .None, false,
+			{"@(static) is not supported for global variables, nor required", ""}, 1, false,
+		},
+		{
+			"package p\nforeign { @(static = 1) a: int }\n", false, .None, false,
+			{"'static' does not have any parameters", "@(static) is not supported for global variables, nor required"}, 2, false,
+		},
+		{
+			"package p\nforeign { @(static, static) a: int }\n", false, .None, false,
+			{"Previous declaration of 'static'", "@(static) is not supported for global variables, nor required"}, 2, false,
+		},
+		{
+			"package p\nforeign { @static a, b: int }\n", false, .None, false,
+			{"@(static) is not supported for global variables, nor required", "@(static) is not supported for global variables, nor required"}, 2, true,
+		},
 		{
 			"package p\nforeign { @(require_results) a: int }\n", false, .None, false,
-			{"Unknown attribute element name 'require_results'", ""}, 1,
+			{"Unknown attribute element name 'require_results'", ""}, 1, false,
 		},
 	}
 	for example in cases {
@@ -49,16 +66,19 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None) {return}
 		pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
 		file, _ := semantic.artifact_scope(artifact, pkg, .File)
-		declarations: [1]semantic.Collected_Declaration
+		declarations: [2]semantic.Collected_Declaration
 		blocks: [1]semantic.Retained_Pending_Foreign_Block
-		members: [1]semantic.Retained_Pending_Foreign_Member
+		members: [2]semantic.Retained_Pending_Foreign_Member
 		pending := semantic.Retained_Pending_Foreign{blocks = blocks[:], members = members[:]}
 		reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
 		collected, collect_error := semantic.collect_retained_pending_file_foreign_declarations(
 			artifact, pkg, file, bundle.snapshot, tree, declarations[:], &pending, reader,
 		)
-		if !testing.expect(t, collect_error == .None && collected.count == 1 && collected.uncovered == 0) {return}
-		if !testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declarations[0]), semantic.Error.None) {return}
+		expected_members := 2 if example.grouped else 1
+		if !testing.expect(t, collect_error == .None && collected.count == expected_members && collected.uncovered == 0) {return}
+		for declaration in declarations[:collected.count] {
+			if !testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declaration), semantic.Error.None) {return}
+		}
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		messages: [3]diagnostic.Message
 		notes: [3]string
@@ -81,6 +101,12 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		testing.expect_value(t, valid, example.valid)
 		if testing.expect_value(t, sink.message_count, example.count) {
 			for index in 0..<example.count {testing.expect_value(t, messages[index].message, example.messages[index])}
+			if example.grouped {
+				for message, index in messages[:example.count] {
+					span := message.primary
+					testing.expect(t, example.text[int(span.start):int(span.end)] == ("a" if index == 0 else "b"))
+				}
+			}
 		}
 	}
 }

@@ -47,9 +47,10 @@ retained_foreign_deferred_attribute :: proc(input: Retained_Check_Input, name: s
 }
 
 @(private="package", require_results)
-retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, local_require_results: ^bool, deferred_kind: ^Retained_Foreign_Deferred_Kind, deferred_procedure: ^Symbol_ID, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
-	if local_require_results == nil || deferred_kind == nil || deferred_procedure == nil {return false, false, .Invalid_Value}
+retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, local_require_results, is_static: ^bool, deferred_kind: ^Retained_Foreign_Deferred_Kind, deferred_procedure: ^Symbol_ID, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
+	if local_require_results == nil || is_static == nil || deferred_kind == nil || deferred_procedure == nil {return false, false, .Invalid_Value}
 	local_require_results^ = false
+	is_static^ = false
 	deferred_kind^, deferred_procedure^ = .None, 0
 	require_results, valid = block.require_results && member.kind == .Procedure, true
 	declaration, declaration_error := syntax.node(input.tree, input.node)
@@ -64,7 +65,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
 	if visibility_error != .None {return false, false, visibility_error}
 	if !supported {return false, false, retained_uncovered_node(input, report)}
-	seen_require, seen_tag := false, false
+	seen_require, seen_tag, seen_static := false, false, false
 	unknown_names: [dynamic]string
 	unknown_names.allocator = input.scratch
 	defer delete(unknown_names)
@@ -137,6 +138,30 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 			}
 			switch spelling {
 			case "link_name", "link_prefix", "link_suffix":
+			case "static":
+				if member.kind != .Variable {return false, false, retained_uncovered_node(input, report)}
+				if seen_static {
+					if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+					if error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false); error != .None {
+						return false, false, error
+					}
+					valid = false
+				} else {
+					seen_static = true
+					is_static^ = true
+					if !single {
+						value, value_error := syntax.next_sibling(input.tree, name)
+						if value_error != .None {return false, false, .Invalid_Value}
+						if value != 0 {
+							if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+							if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+								code = "SEM070", severity = .Error, primary = entry_node.span,
+								message = "'static' does not have any parameters",
+							}); error != .None {return false, false, error}
+							valid = false
+						}
+					}
+				}
 			case "private":
 				if private && block.private && (block.file_private || !file_private) {
 					if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
