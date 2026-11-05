@@ -738,9 +738,9 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			if artifact_error != .None {return false, artifact_error}
 			type_info := artifact.types[int(base) - 1]
 			parameter_typeid = retained_legacy_basic(type_info) == .Typeid
-			_, class_error := retained_value_class(data.artifact, type)
-			if class_error != .None && class_error != .Invalid_Kind {return false, class_error}
-			constant_type = parameter_typeid || class_error == .None || type_info.kind == .Bit_Set || type_info.kind == .Proc
+			constant_error: Error
+			constant_type, constant_error = retained_generic_constant_type(data.artifact, type)
+			if constant_error != .None {return false, constant_error}
 		}
 		if info.any_int {
 			if type_error != .None {return false, .None}

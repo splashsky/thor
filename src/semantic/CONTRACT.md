@@ -5517,7 +5517,9 @@ different reference interpretation and remains uncovered.
 Deferred generic headers accept represented dynamic-array patterns, proven
 pointer-like `#no_alias` parameters, independently checked integer
 `#any_int` parameters, and checked defaults that do not reference earlier
-header bindings. SIMD array patterns accept symbolic counts and element types;
+header bindings. Constant parameter types include proven enum and fixed-array,
+enumerated-array, SIMD and matrix types whose elements admit constants; slices
+and other nonconstant types remain uncovered. SIMD array patterns accept symbolic counts and element types;
 concrete counts must be supported powers of two and concrete element types
 must satisfy the vector element rules. SIMD overload-pattern equivalence remains
 uncovered rather than being treated as an SOA pattern. Nested procedure types

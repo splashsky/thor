@@ -74252,6 +74252,58 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_constant_types",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_constant_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_constant_types_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_constant_types_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_constant_invalid",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_constant_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A parameter must be a valid constant type"
+    },
+    {
+      "id": "m3fmt_generic_constant_invalid_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_constant_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A parameter must be a valid constant type"
+    },
+    {
+      "id": "m3fmt_generic_constant_default",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_constant_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Constant parameters cannot have a default value"
+    },
+    {
+      "id": "m3fmt_generic_constant_default_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_constant_default_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Constant parameters cannot have a default value"
+    },
+    {
       "id": "m3fmt_generic_typeid_proc",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_typeid_proc",
