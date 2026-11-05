@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_fixed_point_wide_scale_zero",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide_scale_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Scale parameter in 'fixed_point_mul' must be positive, got 0"
+    },
+    {
+      "id": "m3builtin_fixed_point_wide_scale_zero_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide_scale_zero_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Scale parameter in 'fixed_point_mul' must be positive, got 0"
+    },
+    {
+      "id": "m3builtin_fixed_point_wide_scale_large",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide_scale_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Scale parameter in 'fixed_point_div' is larger than the base integer bit width, got 65, expected a maximum of 64"
+    },
+    {
+      "id": "m3builtin_fixed_point_wide_scale_large_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide_scale_large_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Scale parameter in 'fixed_point_div' is larger than the base integer bit width, got 65, expected a maximum of 64"
+    },
+    {
       "id": "m3builtin_utf16_cstring_variable",
       "category": "call_checking",
       "path": "cases/m3builtin_utf16_cstring_variable",

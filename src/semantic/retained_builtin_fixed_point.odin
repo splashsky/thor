@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 import "../target"
 
@@ -68,22 +69,49 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 	size, _, size_error := type_extent(data.artifact, x.type, input.description)
 	if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if size_error != .None {return {}, size_error}
-	if size == 0 || size >= 8 {return {}, retained_uncovered_builtin(input, id, report)}
+	if size == 0 || size > 16 {return {}, retained_uncovered_builtin(input, id, report)}
 	value := data.values[int(scale.exact) - 1].value
 	destination, destination_error := retained_exact_destination(input.description, .Int)
 	if destination_error != .None {return {}, destination_error}
-	digits: [32]u8
-	_, convert_error := exact_convert(value, destination, digits[:], input.scratch)
+	converted_digits: [32]u8
+	converted, convert_error := exact_convert(value, destination, converted_digits[:], input.scratch)
 	if convert_error == .Invalid_Kind || convert_error == .Invalid_Value || convert_error == .Overflow || convert_error == .Truncates {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if convert_error != .None {return {}, convert_error}
 	zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+	digits: [32]u8
 	maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = render_u64(size * 8, digits[:])}, {}, {}, {}}}
 	positive, positive_error := exact_compare(.Greater, value, zero, input.scratch)
 	if positive_error != .None {return {}, positive_error}
 	in_range, range_error := exact_compare(.Less_Equal, value, maximum, input.scratch)
 	if range_error != .None {return {}, range_error}
-	if !positive || !in_range {return {}, retained_uncovered_builtin(input, id, report)}
+	if !positive || !in_range {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		name := ""
+		#partial switch Builtin_Kind(id) {
+		case .Intrinsic_Fixed_Point_Mul: name = "fixed_point_mul"
+		case .Intrinsic_Fixed_Point_Div: name = "fixed_point_div"
+		case .Intrinsic_Fixed_Point_Mul_Sat: name = "fixed_point_mul_sat"
+		case .Intrinsic_Fixed_Point_Div_Sat: name = "fixed_point_div_sat"
+		case: return {}, .Invalid_Value
+		}
+		argument, argument_error := syntax.node(input.tree, third)
+		if argument_error != .None {return {}, .Invalid_Value}
+		text: [256]u8
+		at := copy(text[:], "Scale parameter in '")
+		at += copy(text[at:], name)
+		at += copy(text[at:], "' must be positive, got " if !positive else
+		                       "' is larger than the base integer bit width, got ")
+		at += copy(text[at:], converted.components[0].text)
+		if positive {
+			at += copy(text[at:], ", expected a maximum of ")
+			at += copy(text[at:], render_u64(size * 8, digits[:]))
+		}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument.span, message = string(text[:at])}
+		if finding_error := retained_record_diagnostic(input.diagnostics, finding); finding_error != .None {return {}, finding_error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if size >= 8 {return {}, retained_uncovered_builtin(input, id, report)}
 	return Retained_Operand{mode = .Value, type = x.type, provenance = {input.node, node.span}}, .None
 }
