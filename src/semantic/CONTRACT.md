@@ -3617,7 +3617,10 @@ values. Nonconstant typed boolean and integer operands, including distinct
 wrappers, can be cast to another such type and produce a non-addressable value.
 Proven nonconstant single-, multi-, and raw-pointer values can also be cast
 among those pointer types or to and from `uintptr`, including distinct
-wrappers. Other integer-pointer conversions remain uncovered.
+wrappers. Proven integer-backed pointer constants can be cast among those
+pointer types or to and from `uintptr`, preserving their exact value after
+checking it fits the injected target's pointer width. Other integer-pointer
+conversions remain uncovered.
 Nonconstant `cstring` and `cstring16` values also cast to and from raw pointers
 or single/multi-pointers to `u8` and `u16`, respectively; distinct pointer
 elements and constant string operands remain uncovered.

@@ -169,6 +169,54 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 				}
 			}
 		}
+		from_base, from_base_error := retained_underlying_type(data.artifact, operand.type)
+		to_base, to_base_error := retained_underlying_type(data.artifact, destination)
+		if from_base_error == .Invalid_Kind || from_base_error == .Unresolved ||
+		   to_base_error == .Invalid_Kind || to_base_error == .Unresolved {
+			return retained_expr_uncovered(input, report)
+		}
+		if from_base_error != .None {return {}, from_base_error}
+		if to_base_error != .None {return {}, to_base_error}
+		from_info, from_info_error := type_info(data.artifact, from_base)
+		to_info, to_info_error := type_info(data.artifact, to_base)
+		if from_info_error != .None {return {}, from_info_error}
+		if to_info_error != .None {return {}, to_info_error}
+		from_pointer := from_info.kind == .Pointer || from_info.kind == .Multi_Pointer ||
+		                retained_legacy_basic(from_info) == .Rawptr
+		to_pointer := to_info.kind == .Pointer || to_info.kind == .Multi_Pointer ||
+		              retained_legacy_basic(to_info) == .Rawptr
+		from_uintptr := retained_legacy_basic(from_info) == .Uintptr
+		to_uintptr := retained_legacy_basic(to_info) == .Uintptr
+		if data.values[int(operand.exact) - 1].value.kind == .Integer &&
+		   (from_uintptr && to_pointer || from_pointer && (to_pointer || to_uintptr)) {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, operand.type, &path, 0) ||
+			   !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_expr_uncovered(input, report)
+			}
+			exact_type, exact_type_error := retained_exact_destination(input.description, .Uintptr)
+			if exact_type_error != .None {return {}, exact_type_error}
+			buffer: [32]u8
+			_, exact_error := exact_convert(data.values[int(operand.exact) - 1].value, exact_type, buffer[:], input.scratch)
+			if exact_error == .Invalid_Kind || exact_error == .Invalid_Value ||
+			   exact_error == .Overflow || exact_error == .Truncates {
+				return retained_expr_uncovered(input, report)
+			}
+			if exact_error != .None {return {}, exact_error}
+			equal, equal_error := types_equal(data.artifact, operand.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if equal && explicit {
+				if .Cast in input.options.vet {return retained_expr_uncovered(input, report)}
+				_, supported_policy, policy_error := retained_body_using_policy(input)
+				if policy_error != .None {return {}, policy_error}
+				if !supported_policy {return retained_expr_uncovered(input, report)}
+			}
+			result := operand
+			result.type, result.symbol, result.builtin = destination, 0, 0
+			return result, .None
+		}
 	}
 	if operand.type != 0 && (operand.mode == .Value || operand.mode == .Variable) {
 		from_base, from_base_error := retained_underlying_type(data.artifact, operand.type)

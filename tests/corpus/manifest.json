@@ -143,6 +143,56 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_pointer_constant",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_pointer_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_pointer_constant_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_pointer_constant_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_pointer_constant_wasm",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_pointer_constant_wasm",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors", "-target:js_wasm32"]
+    },
+    {
+      "id": "m3fmt_pointer_constant_wasm_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_pointer_constant_wasm_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors", "-target:js_wasm32"]
+    },
+    {
+      "id": "m3fmt_pointer_constant_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_pointer_constant_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot cast"
+    },
+    {
+      "id": "m3fmt_pointer_constant_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_pointer_constant_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot cast"
+    },
+    {
       "id": "m3fmt_recursive_alias",
       "category": "checker_types",
       "path": "cases/m3fmt_recursive_alias",
