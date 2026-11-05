@@ -212,4 +212,16 @@ retained_uncovered_report_preserves_first_event :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_uncovered_node(input, &report), Error.Uncovered_Construct)
 	testing.expect_value(t, report.first_kind, syntax.Kind.Region)
 	testing.expect_value(t, report.first, source.Span{1, 0, 2})
+	testing.expect_value(t, report.first_origin, Retained_Uncovered_Origin{})
+	builtins: [1]Builtin_Uncovered
+	captured := Uncovered_Report{builtins = builtins[:], capture_origin = true}
+	first_site := #location()
+	builtin_error := retained_uncovered_builtin(input, Builtin_ID(1), &captured)
+	testing.expect_value(t, builtin_error, Error.Uncovered_Construct)
+	testing.expect_value(t, captured.first_origin.procedure, first_site.procedure)
+	testing.expect_value(t, captured.first_origin.file, first_site.file_path)
+	testing.expect_value(t, captured.first_origin.line, first_site.line + 1)
+	first_origin := captured.first_origin
+	testing.expect_value(t, retained_uncovered_node(input, &captured), Error.Uncovered_Construct)
+	testing.expect_value(t, captured.first_origin, first_origin)
 }

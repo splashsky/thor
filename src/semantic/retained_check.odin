@@ -104,6 +104,11 @@ Builtin_Uncovered :: struct {
 	first: source.Span,
 }
 
+Retained_Uncovered_Origin :: struct {
+	file, procedure: string,
+	line: i32,
+}
+
 Uncovered_Report :: struct {
 	node_counts: [int(syntax.Kind.Invalid) + 1]u64,
 	node_first: [int(syntax.Kind.Invalid) + 1]source.Span,
@@ -115,6 +120,8 @@ Uncovered_Report :: struct {
 	first: source.Span,
 	first_builtin: Builtin_ID,
 	first_is_builtin: bool,
+	capture_origin: bool,
+	first_origin: Retained_Uncovered_Origin,
 }
 
 @(private="package", require_results)
@@ -206,7 +213,7 @@ retained_check_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 }
 
 @(private="package", require_results)
-retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, origin := #caller_location) -> Error {
 	node, error := retained_check_node(input, report)
 	if error != .None {return error}
 	index := int(node.kind)
@@ -215,6 +222,7 @@ retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if report.node_total == 0 && report.builtin_total == 0 {
 		report.first_kind = node.kind
 		report.first = node.span
+		if report.capture_origin {report.first_origin = {origin.file_path, origin.procedure, origin.line}}
 	}
 	if report.node_counts[index] == 0 {report.node_first[index] = node.span}
 	report.node_counts[index] += 1
@@ -223,7 +231,7 @@ retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_
 }
 
 @(private="package", require_results)
-retained_uncovered_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> Error {
+retained_uncovered_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, origin := #caller_location) -> Error {
 	node, error := retained_check_node(input, report)
 	if error != .None {return error}
 	if id == 0 || report.builtin_count < 0 || report.builtin_count > len(report.builtins) {return .Invalid_Value}
@@ -241,6 +249,7 @@ retained_uncovered_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		report.first = node.span
 		report.first_builtin = id
 		report.first_is_builtin = true
+		if report.capture_origin {report.first_origin = {origin.file_path, origin.procedure, origin.line}}
 	}
 	report.builtins[report.builtin_count] = {id, 1, node.span}
 	report.builtin_count += 1

@@ -17,21 +17,34 @@ from common import ToolError
 
 class RetainedCoverageTests(unittest.TestCase):
     def test_body_census_decodes_and_groups_records(self):
-        record = struct.Struct("<BBHQQIIBQQIIIB")
-        data = b"THBC1" + struct.pack("<I", 2)
-        data += record.pack(0, 7, 0, 5, 6, 1, 0, 0, 2, 3, 0, 6, 3, 1) + b"a.odinfoo"
-        data += record.pack(1, 7, 0, 9, 10, 1, 0, 0, 4, 5, 1, 6, 3, 1) + b"a.odinbar"
+        record = struct.Struct("<BBHQQIIBQQIIIBIII")
+        data = b"THBC2" + struct.pack("<I", 2)
+        data += record.pack(0, 7, 0, 5, 6, 1, 0, 0, 2, 3, 0, 6, 3, 1, 9, 7, 42) + b"a.odinfootest.odincheck_a"
+        data += record.pack(1, 7, 0, 9, 10, 1, 0, 0, 4, 5, 1, 6, 3, 1, 0, 0, 0) + b"a.odinbar"
         entries = retained_coverage.decode_body_census(data, ["Identifier_Expression"])
         self.assertEqual(entries[0]["procedure"], "foo")
         self.assertEqual(entries[0]["owner"], "stmt_or_expr")
+        self.assertEqual(entries[0]["origin_procedure"], "check_a")
+        self.assertEqual(entries[0]["origin_line"], 42)
         self.assertEqual(entries[1]["status"], "diagnostic")
         grouped = retained_coverage.format_body_census(entries)
         self.assertIn("Identifier_Expression: 1", grouped)
-        self.assertIn("a.odin: 2", grouped)
         self.assertIn("a.odin:2:3", grouped)
+        self.assertIn("check_a:42", grouped)
         for invalid in (data[:-1], data + b"x", b"wrong" + data[5:]):
             with self.assertRaises(ToolError):
                 retained_coverage.decode_body_census(invalid, ["Identifier_Expression"])
+
+    def test_body_census_limits_group_examples(self):
+        records = [{"status": "uncovered", "construct": "Call_Expression", "owner": "stmt_or_expr",
+                    "origin_file": "checker.odin", "origin_procedure": "check_call", "origin_line": 17,
+                    "source": "a.odin", "line": index, "column": 1, "procedure": f"p{index}",
+                    "diagnostic_count": 0} for index in range(1, 7)]
+        grouped = retained_coverage.format_body_census(records)
+        self.assertIn("check_call:17 (checker.odin): 6", grouped)
+        self.assertIn("Call_Expression: 6", grouped)
+        self.assertIn("a.odin:5:1", grouped)
+        self.assertNotIn("a.odin:6:1", grouped)
 
     def test_intrinsics_attestation_is_explicit(self):
         case = {"id": "test-intrinsics-profile", "path": "cases/example", "mode": "check", "flags": []}

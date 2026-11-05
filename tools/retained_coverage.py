@@ -21,7 +21,7 @@ from corpus import expectations, fingerprint, load_cases, normalized, read_case_
 
 
 HEADER = struct.Struct("<BBHQQIIB")
-BODY_RECORD = struct.Struct("<BBHQQIIBQQIIIB")
+BODY_RECORD = struct.Struct("<BBHQQIIBQQIIIBIII")
 NEUTRAL_FLAGS = {"-json-errors", "-thread-count:1"}
 CHECK_FLAGS = ("-no-entry-point", "-strict-style", "-vet", "-warnings-as-errors")
 VET_FLAGS = (
@@ -398,7 +398,7 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
 
 
 def decode_body_census(data: bytes, kinds: list[str]) -> list[dict]:
-    if len(data) < 9 or data[:5] != b"THBC1":
+    if len(data) < 9 or data[:5] != b"THBC2":
         raise ToolError("The body census returned an invalid header.")
     count, = struct.unpack_from("<I", data, 5)
     offset = 9
@@ -406,27 +406,36 @@ def decode_body_census(data: bytes, kinds: list[str]) -> list[dict]:
     for _ in range(count):
         if len(data) - offset < BODY_RECORD.size:
             raise ToolError("The body census returned a truncated record.")
-        status, stage, kind, start, end, file_id, builtin, is_builtin, line, column, diagnostics, path_size, name_size, owner = BODY_RECORD.unpack_from(data, offset)
+        (status, stage, kind, start, end, file_id, builtin, is_builtin, line, column, diagnostics,
+         path_size, name_size, owner, origin_file_size, origin_procedure_size, origin_line) = BODY_RECORD.unpack_from(data, offset)
         offset += BODY_RECORD.size
         if (status not in (0, 1) or stage != 7 or kind >= len(kinds) or end < start
                 or not file_id or is_builtin not in (0, 1) or bool(builtin) != bool(is_builtin)
                 or (status == 1 and (not diagnostics or is_builtin)) or not line or not column
                 or owner != (2 if is_builtin else 1)
-                or not path_size or not name_size or path_size + name_size > len(data) - offset):
+                or (status == 0 and not (origin_file_size and origin_procedure_size and origin_line))
+                or (status == 1 and (origin_file_size or origin_procedure_size or origin_line))
+                or not path_size or not name_size
+                or path_size + name_size + origin_file_size + origin_procedure_size > len(data) - offset):
             raise ToolError("The body census returned an invalid record.")
         try:
             path = data[offset:offset + path_size].decode("utf-8")
             name = data[offset + path_size:offset + path_size + name_size].decode("utf-8")
+            origin_start = offset + path_size + name_size
+            origin_file = data[origin_start:origin_start + origin_file_size].decode("utf-8")
+            origin_procedure = data[origin_start + origin_file_size:origin_start + origin_file_size + origin_procedure_size].decode("utf-8")
         except UnicodeDecodeError as error:
             raise ToolError("The body census returned invalid UTF-8.") from error
-        offset += path_size + name_size
+        offset += path_size + name_size + origin_file_size + origin_procedure_size
         if os.name == "nt":
             path = path.replace("/", "\\")
+            origin_file = origin_file.replace("/", "\\")
         construct = f"Builtin#{builtin}" if is_builtin else kinds[kind]
         records.append({"status": "diagnostic" if status else "uncovered", "stage": stage,
                         "construct": construct, "owner": "builtins" if owner == 2 else "stmt_or_expr",
                         "source": path, "line": line, "column": column, "start": start, "end": end,
-                        "file": file_id, "procedure": name, "diagnostic_count": diagnostics})
+                        "file": file_id, "procedure": name, "diagnostic_count": diagnostics,
+                        "origin_file": origin_file, "origin_procedure": origin_procedure, "origin_line": origin_line})
     if offset != len(data):
         raise ToolError("The body census returned trailing data.")
     return records
@@ -435,23 +444,21 @@ def decode_body_census(data: bytes, kinds: list[str]) -> list[dict]:
 def format_body_census(records: list[dict]) -> str:
     stops = [record for record in records if record["status"] == "uncovered"]
     lines = [f"Body stops: {len(stops)}; bodies with diagnostics: {len(records) - len(stops)}",
-             "", "By construct:"]
+             "", "By origin:"]
+    origins = Counter((record["origin_file"], record["origin_procedure"], record["origin_line"]) for record in stops)
+    for (file, procedure, line), count in sorted(origins.items(), key=lambda item: (-item[1], item[0])):
+        lines.append(f"  {procedure}:{line} ({Path(file).name}): {count}")
+        examples = [record for record in stops if (record["origin_file"], record["origin_procedure"], record["origin_line"]) == (file, procedure, line)]
+        for record in examples[:5]:
+            lines.append(f"    {record['source']}:{record['line']}:{record['column']}  "
+                         f"{record['procedure']}  {record['construct']}  owner={record['owner']}")
+    lines.extend(["", "By construct:"])
     constructs = Counter(record["construct"] for record in stops)
     for kind, count in sorted(constructs.items(), key=lambda item: (-item[1], item[0])):
         lines.append(f"  {kind}: {count}")
-        for record in stops:
-            if record["construct"] == kind:
-                lines.append(f"    {record['source']}:{record['line']}:{record['column']}  "
-                             f"{record['procedure']}  owner={record['owner']}  diagnostics={record['diagnostic_count']}")
-    lines.extend(["", "By file:"])
-    files = Counter(record["source"] for record in records)
-    for path, count in sorted(files.items(), key=lambda item: (-item[1], item[0])):
-        lines.append(f"  {path}: {count}")
-        for record in records:
-            if record["source"] == path:
-                kind = record["construct"] if record["status"] == "uncovered" else "Diagnostic"
-                lines.append(f"    {record['line']}:{record['column']}  {record['procedure']}  "
-                             f"{kind}  owner={record['owner']}  diagnostics={record['diagnostic_count']}")
+        for record in [entry for entry in stops if entry["construct"] == kind][:5]:
+            lines.append(f"    {record['source']}:{record['line']}:{record['column']}  "
+                         f"{record['procedure']}  {record['origin_procedure']}:{record['origin_line']}")
     return "\n".join(lines)
 
 

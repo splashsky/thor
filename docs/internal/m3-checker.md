@@ -504,9 +504,10 @@ python tools\retained_coverage.py --probe build\body-census-probe.exe --library-
 Build the graph probe with `odin test src\driver -keep-executable
 -out:build\body-census-probe.exe -o:speed -define:THOR_M3_COVERAGE=true
 -define:ODIN_TEST_NAMES=driver.graph_retained_development`, supplying the
-required probe environment for its initial run. The tool prints individual
-stops grouped by kind and by file, with diagnostic-bearing bodies separately
-identified; `--census-timeout` sets the positive timeout in seconds (default
+required probe environment for its initial run. The tool groups stops by the
+first Thor reporting procedure and line, then by construct kind, with counts
+and up to five source examples per group. It separately counts bodies with
+diagnostics; `--census-timeout` sets the positive timeout in seconds (default
 300). It fails rather than reporting an empty body worklist if an earlier
 stage stops. The census is an observation of each body's first stop, not
 proof that the remaining body checks or the program succeed.

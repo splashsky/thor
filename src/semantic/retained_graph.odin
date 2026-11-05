@@ -71,6 +71,7 @@ Retained_Body_Census_Record :: struct {
 	procedure: source.Span,
 	diagnostic: bool,
 	diagnostic_count: int,
+	origin: Retained_Uncovered_Origin,
 }
 
 Retained_Body_Census :: struct {
@@ -681,7 +682,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		check := retained_program_context(input, checker, files[body.file_index].scope, packages[input.runtime_package], body.file_index, contexts, &sink)
 		check.node, check.retention_owner = body.expression, body.symbol
 		saved_sink := sink
-		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:]}}
+		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:], capture_origin = true}}
 		body_error := retained_check_procedure_body(check, &report)
 		if input.body_census != nil {
 			diagnostic_count := sink.message_count - saved_sink.message_count
@@ -701,7 +702,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if result_error != .Uncovered_Construct {return {}, result_error}
 				procedure, span_error := symbol_span(artifact, body.symbol)
 				if span_error != .None {return {}, span_error}
-				input.body_census.records[input.body_census.count] = {result, procedure, is_diagnostic, diagnostic_count}
+				origin := report.first_origin if !is_diagnostic else Retained_Uncovered_Origin{}
+				input.body_census.records[input.body_census.count] = {result, procedure, is_diagnostic, diagnostic_count, origin}
 				input.body_census.count += 1
 				if input.body_census.count == 1 {census_first = result}
 			}

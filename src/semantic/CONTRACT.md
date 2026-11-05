@@ -4021,6 +4021,13 @@ builtin dispatch it records the ID, count and first span in caller-provided
 and `first_builtin` distinguish and identify a builtin event. A new ID without
 capacity returns `Exhausted` without recording it; count overflow returns
 `Too_Large`. An uncovered event returns `Uncovered_Construct` after recording.
+When the caller opts in with `capture_origin`, `first_origin` also records the
+Thor file, procedure and one-based source line of the call that first records
+an uncovered event. These strings are immutable compiler-generated constants
+valid for the executable's lifetime, not pointers into checker or input
+storage. Without the option they remain empty. This is a development
+observation of the reporting callsite, not a proof that no lower helper
+returned an unrecorded error. It changes no checking or error behavior.
 All handles, callbacks, buffers and report storage are borrowed for a call;
 no tree or source pointer is retained. The report's spans and IDs remain
 values after the call, but interpreting IDs requires their owners. A caller
@@ -5320,7 +5327,8 @@ records that body's first uncovered event or completed diagnostic outcome, and
 restores the complete by-value diagnostic sink after every body. A record
 contains the normal stage, kind, builtin identity and source span, the
 enclosing procedure's name span, whether the body stopped with diagnostics
-rather than an uncovered event, and the number of buffered diagnostics. An
+rather than an uncovered event, the number of buffered diagnostics, and the
+first uncovered reporting origin. Diagnostic-only records have no origin. An
 uncovered body may also have buffered partial diagnostics, which are counted
 but never published. Completed bodies without diagnostics have no record.
 Insufficient record capacity returns `Exhausted` with the recorded prefix;

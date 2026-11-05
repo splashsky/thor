@@ -169,16 +169,20 @@ tool-failure status; an invalid selected target-feature list produces a
 distinct uncovered-configuration status. It never converts any of these into a successful
 compilation or invokes a compiler.
 With `THOR_M3_BODY_CENSUS` and `THOR_M3_OUTPUT`, the development probe also
-requests the semantic body census and writes a `THBC1` binary record list at
+requests the semantic body census and writes a `THBC2` binary record list at
 the specified path. It allocates at most one record per retained graph node;
 allocation, malformed spans, I/O errors, and insufficient capacity fail the
 probe. Records contain the outcome, stage, construct or builtin identity,
 byte span, source path and one-based display line and column, procedure name,
-buffered diagnostic count, and the same instrumentation owner hint
+buffered diagnostic count, reporting-origin file, procedure and one-based line,
+and the same instrumentation owner hint
 (`stmt_or_expr` or `builtins`). The hint is not an ownership decision.
-Paths and names are length-prefixed UTF-8. A little-endian count follows the
+Paths and names are length-prefixed UTF-8. Diagnostic-only records have no
+reporting origin. A little-endian count follows the
 five-byte magic; each fixed record uses the layout
-`<BBHQQIIBQQIIIB` followed by the path and procedure name bytes. The two
+`<BBHQQIIBQQIIIBIII` followed by the source path, procedure name, origin
+file and origin procedure bytes. The last three integers are origin-file
+length, origin-procedure length and line. The two
 outcomes are uncovered (0) and diagnostics (1); owner codes are 1 and 2 in
 the order above. A body with partial diagnostics before an uncovered event
 retains the uncovered outcome and its diagnostic count. The caller owns the

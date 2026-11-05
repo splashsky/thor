@@ -445,15 +445,25 @@ graph_retained_write_body_census :: proc(path: string, graph: ^Package_Graph, ce
 		   record.diagnostic_count < 0 || u64(record.diagnostic_count) > u64(max(u32)) {return false}
 		name_size := int(record.procedure.end - record.procedure.start)
 		if u64(len(view.name)) > u64(max(u32)) || u64(name_size) > u64(max(u32)) ||
-		   len(view.name) > max(int) - size - 58 || name_size > max(int) - size - 58 - len(view.name) {
+		   u64(len(record.origin.file)) > u64(max(u32)) || u64(len(record.origin.procedure)) > u64(max(u32)) ||
+		   record.origin.line < 0 {return false}
+		if record.diagnostic {
+			if record.origin.file != "" || record.origin.procedure != "" || record.origin.line != 0 {return false}
+		} else if record.origin.file == "" || record.origin.procedure == "" || record.origin.line == 0 {
 			return false
 		}
-		size += 58 + len(view.name) + name_size
+		extra := 70
+		for length in ([?]int{len(view.name), name_size, len(record.origin.file), len(record.origin.procedure)}) {
+			if length > max(int) - extra {return false}
+			extra += length
+		}
+		if extra > max(int) - size {return false}
+		size += extra
 	}
 	bytes := make([]u8, size, context.allocator)
 	if len(bytes) != size {return false}
 	defer delete(bytes)
-	copy(bytes, "THBC1")
+	copy(bytes, "THBC2")
 	offset := 5
 	graph_retained_census_uint(bytes, &offset, u64(census.count), 4)
 	for record in census.records[:census.count] {
@@ -479,10 +489,17 @@ graph_retained_write_body_census :: proc(path: string, graph: ^Package_Graph, ce
 		graph_retained_census_uint(bytes, &offset, u64(len(view.name)), 4)
 		graph_retained_census_uint(bytes, &offset, u64(len(name)), 4)
 		graph_retained_census_uint(bytes, &offset, 2 if record.result.first_is_builtin else 1, 1)
+		graph_retained_census_uint(bytes, &offset, u64(len(record.origin.file)), 4)
+		graph_retained_census_uint(bytes, &offset, u64(len(record.origin.procedure)), 4)
+		graph_retained_census_uint(bytes, &offset, u64(record.origin.line), 4)
 		copy(bytes[offset:], transmute([]u8)view.name)
 		offset += len(view.name)
 		copy(bytes[offset:], transmute([]u8)name)
 		offset += len(name)
+		copy(bytes[offset:], transmute([]u8)record.origin.file)
+		offset += len(record.origin.file)
+		copy(bytes[offset:], transmute([]u8)record.origin.procedure)
+		offset += len(record.origin.procedure)
 	}
 	return offset == len(bytes) && os.write_entire_file(path, bytes) == nil
 }
@@ -1350,7 +1367,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-policy-init" && path != "/retained-policy-fini" && path != "/retained-policy-init-unknown" &&
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
-	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" && path != "/retained-shadow" &&
+	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" &&
+	   path != "/retained-body-file-policy" && path != "/retained-body-nested-policy" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
 	   path != "/retained-imaginary" && path != "/retained-replay" && path != "/retained-replay-wrapped" &&
@@ -3081,6 +3099,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nsecond :: proc() { x := struct {}{}; _ = x }\n"
 	case "/retained-body-census/b.odin":
 		text = "package p\n"
+	case "/retained-body-file-policy/a.odin":
+		text = "#+vet !cast\npackage p\nouter :: proc() { unknown() }\n"
+	case "/retained-body-nested-policy/a.odin":
+		text = "package p\nouter :: proc() { @(no_instrumentation) inner :: proc() {}; inner() }\n"
+	case "/retained-body-file-policy/b.odin", "/retained-body-nested-policy/b.odin":
+		text = "package p\n"
 	case "/retained-shadow/a.odin":
 		text = "package p\ntyped :: proc(x: int) {}\n"
 	case "/retained-shadow/b.odin":
@@ -3129,6 +3153,9 @@ graph_retained_body_census_isolates_findings :: proc(t: ^testing.T) {
 	testing.expect(t, records[0].diagnostic_count > 0 && records[1].diagnostic_count > 0 && records[2].diagnostic_count == 0)
 	testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Call_Expression)
 	testing.expect_value(t, records[2].result.first_kind, syntax.Kind.Composite_Expression)
+	testing.expect(t, records[0].origin.procedure != "" && records[0].origin.file != "" && records[0].origin.line > 0)
+	testing.expect(t, records[1].origin.procedure == "" && records[1].origin.line == 0)
+	testing.expect(t, records[2].origin.procedure != "" && records[2].origin.file != "" && records[2].origin.line > 0)
 	for record, index in records {
 		snapshot := graph.files[int(record.procedure.file) - 1].unit.snapshot
 		view, view_error := source.view(snapshot)
@@ -3141,6 +3168,37 @@ graph_retained_body_census_isolates_findings :: proc(t: ^testing.T) {
 	_, small_error := graph_retained_program(&graph, default_check_description(), context.allocator, census = &small)
 	testing.expect_value(t, small_error, semantic.Error.Exhausted)
 	testing.expect_value(t, small.count, 1)
+}
+
+@(test)
+graph_retained_body_census_reports_procedure_gates :: proc(t: ^testing.T) {
+	for example in ([?]struct {path, origin: string}{
+		{"/retained-body-file-policy", "retained_check_procedure_body"},
+		{"/retained-body-nested-policy", "retained_instrumentation_attribute"},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
+			graph_free(&graph)
+			return
+		}
+		records: [2]semantic.Retained_Body_Census_Record
+		census := semantic.Retained_Body_Census{records = records[:]}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, census = &census)
+		if testing.expect(t, error == .Uncovered_Construct && result.stage == .Bodies && census.count == 1) {
+			testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Procedure_Expression)
+			testing.expect_value(t, records[0].origin.procedure, example.origin)
+			if example.path == "/retained-body-nested-policy" {
+				testing.expect(t, records[0].result.first.start > records[0].procedure.start)
+			}
+		}
+		graph_free(&graph)
+	}
 }
 
 @(test)
