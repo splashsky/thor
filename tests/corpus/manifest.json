@@ -242,6 +242,24 @@
       "diagnostic_contains": "Expected 2 return values, got 1 (D)"
     },
     {
+      "id": "m3_named_same_spelling",
+      "category": "type_rejection",
+      "path": "cases/m3_named_same_spelling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Value (package other)"
+    },
+    {
+      "id": "m3_named_same_spelling_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3_named_same_spelling_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Value (package other)"
+    },
+    {
       "id": "m3expr_bit_set_constant_out_of_bounds",
       "category": "expression_rejection",
       "path": "cases/m3expr_bit_set_constant_out_of_bounds",

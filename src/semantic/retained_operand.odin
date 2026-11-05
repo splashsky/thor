@@ -464,7 +464,16 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	from_name, from_ok := render_deref_type(data.artifact, result.type, input.description, scratch)
 	to_name, to_ok := render_deref_type(data.artifact, destination, input.description, scratch)
 	if !from_ok || !to_ok {return retained_expr_uncovered(input, report)}
-	if from_name == "" || to_name == "" || from_name == to_name {return retained_expr_uncovered(input, report)}
+	if from_name == "" || to_name == "" {return retained_expr_uncovered(input, report)}
+	from_package, to_package := "", ""
+	if from_name == to_name {
+		from_found, to_found: bool
+		from_package, from_found, input_error = retained_type_diagnostic_package(input, result.type)
+		if input_error != .None {return {}, input_error}
+		to_package, to_found, input_error = retained_type_diagnostic_package(input, destination)
+		if input_error != .None {return {}, input_error}
+		if !from_found || !to_found {return retained_expr_uncovered(input, report)}
+	}
 	from_class, from_class_error := retained_value_class(data.artifact, result.type)
 	to_class, to_class_error := retained_value_class(data.artifact, destination)
 	if from_class_error == .Invalid_Kind || to_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
@@ -488,7 +497,7 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	if spelling_error != .None {return {}, spelling_error}
 	article := retained_assignment_article(context_name)
 	remaining := max(int) - 256
-	for part in ([?]string{spelling, context_name, from_name, to_name}) {
+	for part in ([?]string{spelling, context_name, from_name, to_name, from_package, to_package}) {
 		if len(part) > remaining {return {}, .Too_Large}
 		remaining -= len(part)
 	}
@@ -499,8 +508,18 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	at += copy(message[at:], spelling)
 	at += copy(message[at:], "' of type '")
 	at += copy(message[at:], from_name)
+	if from_package != "" {
+		at += copy(message[at:], " (package ")
+		at += copy(message[at:], from_package)
+		at += copy(message[at:], ")")
+	}
 	at += copy(message[at:], "' to '")
 	at += copy(message[at:], to_name)
+	if to_package != "" {
+		at += copy(message[at:], " (package ")
+		at += copy(message[at:], to_package)
+		at += copy(message[at:], ")")
+	}
 	at += copy(message[at:], "' in ")
 	at += copy(message[at:], article)
 	at += copy(message[at:], context_name)

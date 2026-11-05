@@ -3550,7 +3550,10 @@ context strings, trees, and report storage are borrowed only during the call;
 no external I/O occurs and cancellation is possible between calls.
 Typed basic assignment failures retain nominal names, rather than replacing
 them with their underlying basic type. If the underlying types are identical,
-the finding includes the reference's direct-cast suggestion.
+the finding includes the reference's direct-cast suggestion. When two named
+types have the same spelling, declaration file and package-scope provenance
+supplies the package names in the finding. Missing provenance leaves the
+assignment uncovered; borrowed declaration snapshots and trees are not retained.
 
 `retained_unary_allowed`, `retained_binary_allowed`, and
 `retained_comparison_allowed` classify one basic type, including distinct
