@@ -3493,6 +3493,9 @@ Runtime slicing of these types returns a value; arrays must be addressable or
 accessed through a pointer. Successful known bounds must be nonnegative,
 ordered, and within a fixed array where applicable. Other runtime slice forms
 fail closed.
+A proven multi-pointer, or pointer to one, retains its multi-pointer type when
+the upper bound is omitted; with an upper bound it produces a slice of the
+element type. Unrepresented bounds remain uncovered.
 The package-private `retained_runtime_bound` checks and converts one explicit
 bound without a contextual hint; it returns its nonnegative constant value and
 `known=true`, or `known=false` for an integer runtime value. It borrows inputs

@@ -1433,6 +1433,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-multi-empty-union" && path != "/retained-multi-empty-union-wrapped" &&
 	   path != "/retained-caller-capture" && path != "/retained-caller-capture-wrapped" &&
 	   path != "/retained-caller-index" && path != "/retained-caller-index-wrapped" &&
+	   path != "/retained-multipointer-slice" && path != "/retained-multipointer-slice-wrapped" &&
+	   path != "/retained-multipointer-negative" && path != "/retained-multipointer-negative-wrapped" &&
+	   path != "/retained-multipointer-reversed" && path != "/retained-multipointer-reversed-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2114,6 +2117,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" (x:int, message:=#caller_expression(x)) {_=message}\ng :: proc \"contextless\" (p:[]int) {f(p[0])}\n"
 	case "/retained-caller-index-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" (x:(int), message:=(#caller_expression(x))) {_=(message)})\ng :: (proc \"contextless\" (p:([](int))) {(f)(((p)[(0)]))})\n"
+	case "/retained-multipointer-slice/a.odin":
+		text = "package p\nP :: distinct [^]int\nf :: proc \"contextless\" (p:P, lo:int)->P {return p[lo:]}\ng :: proc \"contextless\" (p:P, lo,hi:int)->[]int {return p[lo:hi]}\nh :: proc \"contextless\" (p:^P)->P {return p[:]}\n"
+	case "/retained-multipointer-slice-wrapped/a.odin":
+		text = "package p\nP :: (distinct ([^](int)))\nf :: (proc \"contextless\" (p:(P), lo:(int))->(P) {return ((p)[(lo):])})\ng :: (proc \"contextless\" (p:(P), lo,hi:(int))->([](int)) {return ((p)[(lo):(hi)])})\nh :: (proc \"contextless\" (p:(^(P)))->(P) {return ((p)[:])})\n"
+	case "/retained-multipointer-negative/a.odin":
+		text = "package p\nf :: proc \"contextless\" (p:[^]int) {_=p[:-1]}\n"
+	case "/retained-multipointer-negative-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (p:([^](int))) {_=((p)[:(-1)])})\n"
+	case "/retained-multipointer-reversed/a.odin":
+		text = "package p\nf :: proc \"contextless\" (p:[^]int) {_=p[2:1]}\n"
+	case "/retained-multipointer-reversed-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (p:([^](int))) {_=((p)[(2):(1)])})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2672,6 +2687,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-multi-empty-union/b.odin", "/retained-multi-empty-union-wrapped/b.odin",
 	     "/retained-caller-capture/b.odin", "/retained-caller-capture-wrapped/b.odin",
 	     "/retained-caller-index/b.odin", "/retained-caller-index-wrapped/b.odin",
+	     "/retained-multipointer-slice/b.odin", "/retained-multipointer-slice-wrapped/b.odin",
+	     "/retained-multipointer-negative/b.odin", "/retained-multipointer-negative-wrapped/b.odin",
+	     "/retained-multipointer-reversed/b.odin", "/retained-multipointer-reversed-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3494,6 +3512,28 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_multipointer_slices :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-multipointer-slice", .Completeness}, {"/retained-multipointer-slice-wrapped", .Completeness},
+		{"/retained-multipointer-negative", .Bodies}, {"/retained-multipointer-negative-wrapped", .Bodies},
+		{"/retained-multipointer-reversed", .Bodies}, {"/retained-multipointer-reversed-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

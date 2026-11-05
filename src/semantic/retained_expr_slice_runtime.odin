@@ -30,6 +30,12 @@ retained_runtime_slice :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		slice_elem = info.elem_a
 		fixed = true
 	case .Slice:
+	case .Multi_Pointer:
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		if upper != 0 {slice_elem = info.elem_a}
 	case .Dynamic_Array:
 		if info.elem_a == 0 {return {}, .Invalid_Type}
 		slice_elem = info.elem_a
