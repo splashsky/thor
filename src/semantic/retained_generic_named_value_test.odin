@@ -5,10 +5,15 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3generics_value_named_bool.
+// Reference: m3generics_value_named_bool and m3generics_value_cross_scalar.
 @(test)
 retained_generic_named_boolean_value_is_diagnosed :: proc(t: ^testing.T) {
-	text := "f::proc($N:int){}\nf(N=true)"
+	for float_target in ([?]bool{false, true}) {retained_generic_named_boolean_test(t, float_target)}
+}
+
+@(private="package")
+retained_generic_named_boolean_test :: proc(t: ^testing.T, float_target: bool) {
+	text := "f::proc($N:f32){}\nf(N=true)" if float_target else "f::proc($N:int){}\nf(N=true)"
 	tokens := [?]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
 		{kind = .Colon, span = {1, 2, 3}}, {kind = .Kw_Proc, span = {1, 3, 7}},
@@ -54,6 +59,7 @@ retained_generic_named_boolean_value_is_diagnosed :: proc(t: ^testing.T) {
 	testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 22, 26})
-		testing.expect_value(t, messages[0].message, "Cannot convert untyped value 'true' to 'int' from 'untyped bool'")
+		expected := "Cannot convert 'true' to 'f32' from 'untyped bool', got true" if float_target else "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
+		testing.expect_value(t, messages[0].message, expected)
 	}
 }

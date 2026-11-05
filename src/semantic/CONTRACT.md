@@ -6214,8 +6214,12 @@ single-parameter positional or named call with an untyped Boolean constant
 passed to an integer parameter, or an untyped integer or floating-point constant
 passed to a Boolean parameter, reports the ordinary reference conversion error at
 the argument. Untyped strings passed to integer or Boolean parameters report
-the same class of conversion error with their exact string value. Numeric zero
-converted to Boolean includes the reference's `false` suggestion.
+the same class of conversion error with their exact string value. Untyped
+strings and booleans passed to floating-point parameters, and untyped booleans,
+integers or floating-point values passed to string parameters, report the same
+conversion error with their exact value. Numeric zero converted to Boolean
+includes the reference's `false` suggestion; numeric zero converted to a string
+type instead suggests an empty string.
 Other nonconstant or mismatched values remain uncovered. `where` evaluation binds
 integer and Boolean value arguments as constants and renders their type and exact value in
 false-condition definitions. Repeated failures at the same procedure condition

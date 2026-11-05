@@ -1229,6 +1229,24 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3generics_value_cross_scalar",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_cross_scalar",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert 'true' to 'f32' from 'untyped bool', got true"
+    },
+    {
+      "id": "m3generics_value_cross_scalar_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_cross_scalar_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert '(true)' to 'f32' from 'untyped bool', got true"
+    },
+    {
       "id": "m3generics_group_graph",
       "category": "polymorphic_procedure_groups",
       "path": "cases/m3generics_group_graph",

@@ -15,6 +15,7 @@ retained_generic_value_conversion_error :: proc(input: Retained_Check_Input, arg
 	source_name := "untyped integer"
 	if basic.untyped == .Float {source_name = "untyped float"}
 	if basic.untyped == .String {source_name = "untyped string"}
+	if basic.untyped == .Bool {source_name = "untyped bool"}
 	node, node_error := syntax.node(input.tree, argument)
 	if node_error != .None || source.validate_span(input.snapshot, node.span) != .None ||
 	   node.span.end - node.span.start > u64((max(int) - 64) / 3) {return false, .Invalid_Value}
@@ -34,11 +35,16 @@ retained_generic_value_conversion_error :: proc(input: Retained_Check_Input, arg
 	if format_error == .Too_Small {return false, .None}
 	if format_error != .None {return false, format_error}
 	suggestion := ""
-	if basic.untyped != .String {
+	if basic.untyped == .Integer || basic.untyped == .Float {
 		zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
 		is_zero, zero_error := exact_compare(.Equal, checker.values[int(value.exact) - 1].value, zero, scratch)
 		if zero_error != .None {return false, zero_error}
-		if is_zero {suggestion = " - Did you want 'false'?"}
+		if is_zero {
+			class, class_error := retained_value_class(checker.artifact, destination)
+			if class_error != .None {return false, class_error}
+			if class == .Bool {suggestion = " - Did you want 'false'?"}
+			if class == .String {suggestion = " - Did you want '\"\"'?"}
+		}
 	}
 	parts := [?]string{"Cannot convert '", string(spelling[:length]), "' to '", type_name, "' from '", source_name, "', got ", formatted, suggestion}
 	size := 0

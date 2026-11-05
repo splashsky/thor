@@ -187,6 +187,10 @@ given where a case exists.
   exact rational value (`m3generics_value_float_bool` and `_wrapped`).
 - Untyped strings supplied to integer value parameters report their source
   spelling and exact value (`m3generics_value_string_integer` and `_wrapped`).
+- Untyped booleans and strings supplied to floating value parameters, and
+  untyped booleans or numbers supplied to string value parameters, report
+  exact conversion errors; numeric zero suggests an empty string
+  (`m3generics_value_cross_scalar` and `_wrapped`).
 - A type supplied to a procedure value parameter is rejected as nonconstant
   (`m3generics_value_type_argument` and `_wrapped`).
 - Boolean value parameters bind and reuse instances by their exact value

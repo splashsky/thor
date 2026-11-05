@@ -151,8 +151,9 @@ retained_generic_value_mismatch :: proc(input: Retained_Check_Input, id: syntax.
 	if basic_error != .None {return false, basic_error}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
-	if (basic.untyped == .Integer || basic.untyped == .Float) && class == .Bool ||
-	   basic.untyped == .String && (class == .Integer || class == .Bool) {
+	if (basic.untyped == .Integer || basic.untyped == .Float) && (class == .Bool || class == .String) ||
+	   basic.untyped == .String && (class == .Integer || class == .Bool || class == .Float) ||
+	   basic.untyped == .Bool && (class == .Float || class == .String) {
 		return retained_generic_value_conversion_error(input, id, value, destination, owner, callee_span, report)
 	}
 	if basic.untyped != .Bool || class != .Integer {return false, .None}
