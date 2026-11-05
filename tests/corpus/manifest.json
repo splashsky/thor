@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_pointer_assignment", "category": "checker_assignments", "path": "cases/m3runtime_pointer_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_pointer_assignment_wrapped", "category": "checker_assignments", "path": "cases/m3runtime_pointer_assignment_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_pointer_parameter_assign", "category": "checker_assignment_rejection", "path": "cases/m3runtime_pointer_parameter_assign", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "which is a procedure parameter"},
+    {"id": "m3runtime_pointer_parameter_assign_wrapped", "category": "checker_assignment_rejection", "path": "cases/m3runtime_pointer_parameter_assign_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "which is a procedure parameter"},
     {"id": "m3runtime_local_uninitialized", "category": "checker_variables", "path": "cases/m3runtime_local_uninitialized", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_uninitialized_wrapped", "category": "checker_variables", "path": "cases/m3runtime_local_uninitialized_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_blank_uninitialized", "category": "checker_variable_rejection", "path": "cases/m3runtime_local_blank_uninitialized", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "No new declarations on the left hand side"},

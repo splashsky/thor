@@ -888,6 +888,10 @@ not a constructor, layout, identity comparison, or a claim that the older
 `Type_Kind` represents every category. `Retained_Operand` carries an
 `Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
+Its `writable_indirect` bit is expression-checker evidence that a variable
+operand designates storage reached through a checked ordinary pointer
+dereference; it is false by default and is not an ownership or lowering handle.
+Callers must not fabricate this evidence.
 When a direct `#simd` array has a proven but unsupported element type, type
 resolution records the reference diagnostic at the element and recovers as the
 ordinary array. With a supported element and a zero or non-power-of-two count,
@@ -3480,7 +3484,8 @@ for the call, uses checker and scratch storage for conversion, propagates child
 errors and recorded findings, and reports unsupported bounds as uncovered.
 
 Dereference checks its operand without an expected type. A regular pointer to a
-non-union target produces a variable operand of its element type; invalid
+non-union target produces a variable operand of its element type with writable
+indirect evidence; invalid
 operands propagate. Dereferencing a type or an ordinary basic value records the
 reference-shaped error at the operand when its spelling is available, otherwise
 the operation remains uncovered. Union targets and other pointer forms remain
@@ -6064,10 +6069,11 @@ call returning a tuple can supply a matching list of two or more blank or
 registered mutable-local targets when its elements are typed, non-tuple, and
 exactly match nonblank destination types. Matching lists of multiple scalar
 expressions are checked in
-expression order before their corresponding assignments. Plain identifier
-targets can receive scalar expressions when they resolve to registered mutable
-lexical operands, vet/style options are absent, file tags are supported, and they are not
-inside a defer; each destination type is its right-hand expression's hint.
+expression order before their corresponding assignments. Plain identifier targets can receive scalar expressions when they resolve to
+registered mutable lexical operands; checked writable-indirect operands are
+also valid targets. Vet/style options must be absent, file tags supported,
+and targets outside a defer; each destination type is its right-hand
+expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable integer
 locals with a same-type registered mutable local as right operand; shifts,
 constants, conversions, and other operators remain uncovered. Division,

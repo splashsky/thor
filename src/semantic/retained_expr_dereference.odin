@@ -73,7 +73,7 @@ retained_expr_dereference :: proc(input: Retained_Check_Input, report: ^Uncovere
 		element_info, element_info_error := type_info(data.artifact, element)
 		if element_info_error != .None {return {}, element_info_error}
 		if element_info.kind == .Union {return retained_expr_uncovered(input, report)}
-		return {mode = .Variable, type = info.elem_a, provenance = {input.node, node.span}}, .None
+		return {mode = .Variable, type = info.elem_a, provenance = {input.node, node.span}, writable_indirect = true}, .None
 	}
 	basic, basic_error := retained_basic_info(data.artifact, operand.type)
 	if basic_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}

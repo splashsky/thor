@@ -219,4 +219,5 @@ Retained_Operand :: struct {
 	diverges: bool,
 	call_falls_through: bool,
 	optional_exit_statement: bool,
+	writable_indirect: bool,
 }

@@ -19,11 +19,11 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	for target != 0 {
 		_, target_node, target_node_error := retained_builtin_unparen(input.tree, target)
 		if target_node_error != .None {return target_node_error}
-		if target_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
 		if target_node.span.end < target_node.span.start || target_node.span.end > u64(len(view.text)) {
 			return .Invalid_Value
 		}
-		if view.text[int(target_node.span.start):int(target_node.span.end)] != "_" {
+		if target_node.kind != .Identifier_Expression ||
+		   view.text[int(target_node.span.start):int(target_node.span.end)] != "_" {
 			variable_target = target
 		}
 		target_count += 1
@@ -205,6 +205,9 @@ retained_stmt_local_assignment_destination :: proc(input: Retained_Check_Input, 
 	operand, target_error := check_retained_expression(nested, report)
 	if target_error != .None {return 0, 0, target_error}
 	if operand.mode == .Context && operand.type != 0 {return operand.type, 0, .None}
+	if operand.mode == .Variable && operand.type != 0 && operand.writable_indirect {
+		return operand.type, 0, .None
+	}
 	if operand.mode == .Value && operand.symbol != 0 && input.lexical_body != nil {
 		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 		for field in body.using_fields {
@@ -291,11 +294,11 @@ retained_stmt_assignment_destinations :: proc(input: Retained_Check_Input, repor
 	if view_error != .None {return .Invalid_Value}
 	target := first
 	for i in 0..<len(destinations) {
-		node, node_error := syntax.node(input.tree, target)
+		_, node, node_error := retained_builtin_unparen(input.tree, target)
 		if node_error != .None || node.span.end < node.span.start || node.span.end > u64(len(view.text)) {
 			return .Invalid_Value
 		}
-		if view.text[int(node.span.start):int(node.span.end)] != "_" {
+		if node.kind != .Identifier_Expression || view.text[int(node.span.start):int(node.span.end)] != "_" {
 			destination, immutable_using, target_error := retained_stmt_local_assignment_destination(input, report, target)
 			if target_error != .None {return target_error}
 			if immutable_using != 0 {return retained_uncovered_node(input, report)}
