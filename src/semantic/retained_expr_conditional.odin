@@ -81,12 +81,15 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		branch.node = chosen
 		operand, branch_error := check_retained_expression(branch, report)
 		if branch_error != .None {return {}, branch_error}
+		nonconstant, proof_error := retained_operand_nonconstant(input, operand, chosen)
+		if proof_error != .None {return {}, proof_error}
 		operand.optional_exit_statement, operand.call_falls_through = false, false
 		if operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
 		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
 		if tuple_error != .None {return {}, tuple_error}
 		if is_tuple {return retained_expr_uncovered(input, report)}
 		operand.provenance = {input.node, node.span}
+		operand.nonconstant_origin = input.node if nonconstant && operand.mode == .Value else 0
 		return operand, .None
 	}
 	if cond.mode != .Invalid && !boolean {
@@ -177,7 +180,10 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 			equal, equal_error := types_equal(data.artifact, left.type, input.expected_type)
 			if equal_error != .None {return {}, equal_error}
 			if !is_enum || !equal {return retained_expr_uncovered(input, report)}
-			return Retained_Operand{mode = .Value, type = input.expected_type, provenance = {input.node, node.span}}, .None
+			return Retained_Operand{
+				mode = .Value, type = input.expected_type, provenance = {input.node, node.span},
+				nonconstant_origin = input.node,
+			}, .None
 		}
 		if hint_error != .None {return {}, hint_error}
 		if hint.untyped != .Invalid {return retained_expr_uncovered(input, report)}
@@ -204,5 +210,7 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 			result_type = input.expected_type
 		}
 	}
-	return Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	return Retained_Operand{
+		mode = .Value, type = result_type, provenance = {input.node, node.span}, nonconstant_origin = input.node,
+	}, .None
 }

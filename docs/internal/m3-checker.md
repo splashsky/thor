@@ -135,6 +135,10 @@ given where a case exists.
   `_wrapped`).
 - Invalid thread-local model diagnostics truncate the displayed model at NUL
   (`m3stmt_local_thread_model_nul` and `_wrapped`).
+- Ternary `if` and `?:` expressions are nonconstant even with constant
+  operands; a ternary `when` takes the selected branch's constantness
+  (`m3stmt_local_static_conditional`, `m3stmt_local_static_when_constant`
+  and their wrapped variants).
 - A repeated `default` is diagnosed at each later case, citing the first.
 - Deferred-declaration and return-in-defer findings use point spans.
 - A blank-name local reports no new declarations with a suggestion and still checks the initializer.

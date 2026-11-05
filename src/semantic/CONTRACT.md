@@ -903,8 +903,9 @@ default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 `nonconstant_origin` is a tree-scoped node ID proving that the reference
 classifies an unchanged expression as nonconstant. It is recorded for checked
-lexical variable references, addresses of checked variables, and checked unary,
-cast, or binary operations with a proven nonconstant operand; transparent
+lexical variable references, addresses of checked variables, checked unary,
+cast, binary or selected `when` expressions with a proven nonconstant operand,
+and checked ternary `if` expressions; transparent
 parentheses preserve it. Zero means unknown,
 not constant. Consumers authenticate the current provenance and its unwrapped
 node against this origin. The package-private `retained_operand_nonconstant`
@@ -6242,7 +6243,8 @@ model's diagnostic displays its bytes only through the first NUL. A checked
 static or thread-local local has static storage; a valid `rodata` local is
 read-only and requires the explicit `static` attribute. The checker diagnoses
 proven nonconstant static initializers, including unchanged checked ordinary
-procedure calls and unary, cast or binary expressions with a proven nonconstant operand,
+procedure calls, ternary `if` expressions, and unary, cast, binary or selected
+`when` expressions with a proven nonconstant operand,
 and invalid attribute uses while leaving unproved constantness
 uncovered. A directly deferred attributed declaration
 reports the declaration-in-defer diagnostic without evaluating its attributes;

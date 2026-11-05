@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3stmt_local_static_conditional", "category": "expression_rejection", "path": "cases/m3stmt_local_static_conditional", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
+    {"id": "m3stmt_local_static_conditional_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_static_conditional_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
+    {"id": "m3stmt_local_static_when_constant", "category": "checker_statements", "path": "cases/m3stmt_local_static_when_constant", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_local_static_when_constant_wrapped", "category": "checker_statements", "path": "cases/m3stmt_local_static_when_constant_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_local_static_address", "category": "expression_rejection", "path": "cases/m3stmt_local_static_address", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
     {"id": "m3stmt_local_static_address_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_static_address_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
     {"id": "m3stmt_local_static_unary_cast", "category": "expression_rejection", "path": "cases/m3stmt_local_static_unary_cast", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
