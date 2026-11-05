@@ -9,6 +9,7 @@ Retained_Generic_Checkpoint :: struct {
 	pointer_subtypes, proc_target_features, retained_procedures, generic_instances, generic_arguments, pool: int,
 	values, imports, universe, intrinsics, declarations, lexical_operands, procedure_bodies: int,
 	nested_procedures, generic_parameters, used_definitions, resolved_entities, parameter_defaults, type_cycles, require_results_types, inline_policies, deferred_procedures, procedure_links, procedure_instrumentation, procedure_optimizations, thread_local_variables: int,
+	caller_expressions: int,
 }
 
 @(private="package", require_results)
@@ -27,6 +28,7 @@ retained_generic_checkpoint :: proc(checker: Retained_Checker) -> Retained_Gener
 		len(data.values), len(data.imports), len(data.universe), len(data.intrinsics), len(data.declarations),
 		len(data.lexical_operands), len(data.procedure_bodies), len(data.nested_procedures), len(data.generic_parameters),
 		len(data.used_definitions), len(data.resolved_entities), len(data.parameter_defaults), len(data.type_cycles), len(data.require_results_types), len(data.inline_policies), len(data.deferred_procedures), len(data.procedure_links), len(data.procedure_instrumentation), len(data.procedure_optimizations), len(data.thread_local_variables),
+		len(data.caller_expressions),
 	}
 }
 
@@ -60,6 +62,7 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	resize(&data.used_definitions, saved.used_definitions)
 	resize(&data.resolved_entities, saved.resolved_entities)
 	resize(&data.parameter_defaults, saved.parameter_defaults)
+	resize(&data.caller_expressions, saved.caller_expressions)
 	resize(&data.type_cycles, saved.type_cycles)
 	resize(&data.require_results_types, saved.require_results_types)
 	resize(&data.inline_policies, saved.inline_policies)

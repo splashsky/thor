@@ -66,6 +66,25 @@ retained_expression_text_write :: proc(state: ^Retained_Expression_Text, id: syn
 		if append_error := retained_expression_text_append(state, "("); append_error != .None {return append_error}
 		if child_write := retained_expression_text_write(state, child, depth + 1); child_write != .None {return child_write}
 		return retained_expression_text_append(state, ")")
+	case .Binary_Expression:
+		left, left_error := syntax.first_child(state.tree, id)
+		if left_error != .None || left == 0 {return .Invalid_Value}
+		operator, operator_error := syntax.next_sibling(state.tree, left)
+		if operator_error != .None || operator == 0 {return .Invalid_Value}
+		right, right_error := syntax.next_sibling(state.tree, operator)
+		if right_error != .None || right == 0 {return .Invalid_Value}
+		next, next_error := syntax.next_sibling(state.tree, right)
+		token, token_error := retained_expression_text_operator(state, operator)
+		if next_error != .None || next != 0 || token_error != .None ||
+		   token.span.file != state.view.file || token.span.end < token.span.start ||
+		   token.span.end > u64(len(state.view.text)) {return .Invalid_Value}
+		if left_write := retained_expression_text_write(state, left, depth + 1); left_write != .None {return left_write}
+		if space_error := retained_expression_text_append(state, " "); space_error != .None {return space_error}
+		if operator_write := retained_expression_text_append(state, state.view.text[int(token.span.start):int(token.span.end)]); operator_write != .None {
+			return operator_write
+		}
+		if space_error := retained_expression_text_append(state, " "); space_error != .None {return space_error}
+		return retained_expression_text_write(state, right, depth + 1)
 	case .Selector_Expression:
 		base, base_error := syntax.first_child(state.tree, id)
 		if base_error != .None || base == 0 {return .Invalid_Value}

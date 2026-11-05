@@ -154,7 +154,12 @@ retained_partial_call :: proc(
 			has_default, proven, default_error := retained_proven_parameter_default(input, parameter.symbol)
 			if default_error != .None {return {}, default_error}
 			if has_default {
-				if !proven {return retained_expr_uncovered(input, report)}
+				if !proven {
+					if receiver != nil {return retained_expr_uncovered(input, report)}
+					captured, capture_error := retained_capture_caller_expression(input, parameter.symbol, params, argument)
+					if capture_error != .None {return {}, capture_error}
+					if !captured {return retained_expr_uncovered(input, report)}
+				}
 				continue
 			}
 			if missing == 0 {missing = parameter.symbol}

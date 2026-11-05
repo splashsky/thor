@@ -11,6 +11,15 @@ Retained_Parameter_Default :: struct {
 	is_nil: bool,
 	runtime: bool,
 	caller_expression: bool,
+	caller_target: Symbol_ID,
+	caller_whole_call: bool,
+}
+
+@(private="package")
+Retained_Caller_Expression_Value :: struct {
+	call: syntax.Node_Ref,
+	parameter: Symbol_ID,
+	value: Exact_ID,
 }
 
 @(private="package", require_results)
@@ -290,9 +299,30 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if view_error != .None || node.span.file != view.file || node.span.end < node.span.start ||
 	   node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	written := view.text[int(node.span.start):int(node.span.end)]
-	caller_expression, _, _, caller_error := retained_caller_expression_default_syntax(input, input.node)
+	caller_expression, caller_valid, argument, caller_error := retained_caller_expression_default_syntax(input, input.node)
 	if caller_error != .None {return caller_error}
 	if caller_expression && !runtime {return .Invalid_Value}
+	caller_target := Symbol_ID(0)
+	caller_whole_call := false
+	if caller_expression && caller_valid {
+		if argument != 0 {
+			name, name_error := retained_generic_syntax_identifier(input, argument)
+			if name_error != .None {return name_error}
+			lookup := input
+			lookup.node = argument
+			caller_target, caller_error = retained_lookup_checked(lookup, name, report)
+			if caller_error == .Unresolved {return retained_uncovered_node(lookup, report)}
+			if caller_error != .None {return caller_error}
+			if caller_target == 0 || u64(caller_target) > u64(len(artifact.symbols)) ||
+			   artifact.symbols[int(caller_target) - 1].scope != entry.scope ||
+			   artifact.symbols[int(caller_target) - 1].kind != .Variable ||
+			   caller_target >= symbol {return retained_uncovered_node(lookup, report)}
+		} else {
+			_, expression, expression_error := retained_builtin_unparen(input.tree, input.node)
+			if expression_error != .None {return expression_error}
+			caller_whole_call = expression.kind == .Basic_Directive
+		}
+	}
 	if len(data.parameter_defaults) == max(int) {return .Too_Large}
 	if data.parameter_defaults == nil {
 		items, allocation_error := make([dynamic]Retained_Parameter_Default, 0, 4, data.allocator)
@@ -317,7 +347,10 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 		default_error = artifact_param_default(data.artifact, symbol, constant, written)
 	}
 	if default_error != .None {return default_error}
-	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant, is_nil, runtime, caller_expression})
+	append(&data.parameter_defaults, Retained_Parameter_Default{
+		symbol = symbol, type = value.type, value = constant, is_nil = is_nil, runtime = runtime,
+		caller_expression = caller_expression, caller_target = caller_target, caller_whole_call = caller_whole_call,
+	})
 	return .None
 }
 
@@ -346,4 +379,107 @@ retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 		return true, false, .None
 	}
 	return true, true, .None
+}
+
+@(private="package", require_results)
+retained_caller_expression_default_proof :: proc(input: Retained_Check_Input, parameter: Symbol_ID) -> (Retained_Parameter_Default, bool, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, false, artifact_error}
+	if parameter == 0 || u64(parameter) > u64(len(artifact.symbols)) {return {}, false, .Invalid_Symbol}
+	symbol := artifact.symbols[int(parameter) - 1]
+	proof := Retained_Parameter_Default{}
+	found := false
+	for candidate in data.parameter_defaults {
+		if candidate.symbol != parameter {continue}
+		if found {return {}, false, .Invalid_Value}
+		proof, found = candidate, true
+	}
+	if !found || !proof.caller_expression || !proof.runtime || proof.is_nil ||
+	   proof.value != 0 || proof.type != symbol.type || symbol.kind != .Variable ||
+	   proof.caller_whole_call == (proof.caller_target != 0) {return {}, false, .None}
+	value, is_nil, has_default, default_error := parameter_default_value(data.artifact, parameter)
+	if default_error != .None {return {}, false, default_error}
+	if !has_default || is_nil || value != 0 {return {}, false, .None}
+	return proof, true, .None
+}
+
+@(private="package")
+retained_capture_caller_expression :: proc(input: Retained_Check_Input, parameter: Symbol_ID, params: Scope_ID, argument: syntax.Node_ID) -> (bool, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	proof, valid, proof_error := retained_caller_expression_default_proof(input, parameter)
+	if proof_error != .None || !valid {return false, proof_error}
+	if artifact.symbols[int(parameter) - 1].scope != params {return false, .Invalid_Symbol}
+	call, call_error := syntax.node(input.tree, input.node)
+	if call_error != .None || call.kind != .Call_Expression {return false, .Invalid_Value}
+	selected := input.node
+	if !proof.caller_whole_call {
+		if proof.caller_target == 0 || u64(proof.caller_target) > u64(len(artifact.symbols)) {
+			return false, .None
+		}
+		target := artifact.symbols[int(proof.caller_target) - 1]
+		if target.scope != params || target.kind != .Variable {return false, .None}
+		target_name := member_name(artifact, target)
+		target_index, index := -1, 0
+		for member, member_index in artifact.symbols {
+			if member.scope != params {continue}
+			if Symbol_ID(member_index + 1) == proof.caller_target {target_index = index}
+			index += 1
+		}
+		if target_index < 0 || target_name == "" || target_name == "_" {return false, .None}
+		selected = 0
+		positional := 0
+		for current := argument; current != 0; {
+			node, node_error := syntax.node(input.tree, current)
+			if node_error != .None {return false, .Invalid_Value}
+			if node.kind == .Named_Argument {
+				name, named_value, name_error := retained_named_call_argument(input, current)
+				if name_error == .Uncovered_Construct {return false, .None}
+				if name_error != .None {return false, name_error}
+				if name == target_name {selected = named_value}
+			} else {
+				if node.kind == .Spread_Argument {return false, .None}
+				if positional == target_index {selected = current}
+				positional += 1
+			}
+			next, next_error := syntax.next_sibling(input.tree, current)
+			if next_error != .None {return false, .Invalid_Value}
+			current = next
+		}
+	}
+	text := ""
+	buffer: []u8
+	defer if buffer != nil {delete(buffer, input.scratch)}
+	if selected != 0 {
+		capacity := 64
+		for {
+			buffer = make([]u8, capacity, input.scratch)
+			if buffer == nil {return false, .Allocation_Failed}
+			rendered, render_error := retained_expression_diagnostic_text(input, selected, buffer)
+			if render_error == .Too_Small {
+				delete(buffer, input.scratch)
+				buffer = nil
+				if capacity > max(int) / 2 {return false, .Too_Large}
+				capacity *= 2
+				continue
+			}
+			if render_error == .Invalid_Kind {return false, .None}
+			if render_error != .None {return false, render_error}
+			text = rendered
+			break
+		}
+	}
+	if len(data.caller_expressions) == max(int) {return false, .Too_Large}
+	if data.caller_expressions == nil {
+		entries, allocation_error := make([dynamic]Retained_Caller_Expression_Value, 0, 0, data.allocator)
+		if allocation_error != nil {return false, .Allocation_Failed}
+		data.caller_expressions = entries
+	}
+	if reserve(&data.caller_expressions, len(data.caller_expressions) + 1) != nil {return false, .Allocation_Failed}
+	exact, exact_error := retained_store_exact(data, 0, exact_string(text))
+	if exact_error != .None {return false, exact_error}
+	append(&data.caller_expressions, Retained_Caller_Expression_Value{{input.node, call.span}, parameter, exact})
+	return true, .None
 }

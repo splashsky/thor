@@ -22,7 +22,12 @@ retained_call_signature_supported :: proc(input: Retained_Check_Input, params, r
 		id := Symbol_ID(index + 1)
 		found, proven, default_error := retained_proven_parameter_default(input, id)
 		if default_error != .None {return false, default_error}
-		if found && (!allow_defaults || !proven) {return false, .None}
+		if found && !allow_defaults {return false, .None}
+		if found && !proven {
+			_, supported, proof_error := retained_caller_expression_default_proof(input, id)
+			if proof_error != .None {return false, proof_error}
+			if !supported {return false, .None}
+		}
 	}
 	return true, .None
 }

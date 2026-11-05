@@ -1431,6 +1431,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-cstring-cast-constant" && path != "/retained-cstring-cast-constant-wrapped" &&
 	   path != "/retained-multi-inferred" && path != "/retained-multi-inferred-wrapped" &&
 	   path != "/retained-multi-empty-union" && path != "/retained-multi-empty-union-wrapped" &&
+	   path != "/retained-caller-capture" && path != "/retained-caller-capture-wrapped" &&
+	   path != "/retained-caller-index" && path != "/retained-caller-index-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2104,6 +2106,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nU :: union {}\npair :: proc \"contextless\" () -> (U,int) {u:U; return u,1}\nf :: proc \"contextless\" () {_,n:=pair(); _=n}\n"
 	case "/retained-multi-empty-union-wrapped/a.odin":
 		text = "package p\nU :: (union {})\npair :: (proc \"contextless\" () -> ((U),(int)) {u:(U); return (u),(1)})\nf :: (proc \"contextless\" () {_,n:=(pair)(); _=(n)})\n"
+	case "/retained-caller-capture/a.odin":
+		text = "package p\nf :: proc \"contextless\" (value:bool, message:=#caller_expression(value), extra:int=1) {_=message}\nh :: proc \"contextless\" (x:int=1, message:=#caller_expression(x)) {_=message}\nw :: proc \"contextless\" (x:int, message:=#caller_expression) {_=message}\nv :: proc \"contextless\" (x:int, args:..int, message:=#caller_expression(x)) {_=message}\ng :: proc \"contextless\" (p:^int) {f(p!=nil, extra=2); f(value=(p!=nil)); h(); w(1+2); v(1,2,3)}\n"
+	case "/retained-caller-capture-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (value:(bool), message:=(#caller_expression(value)), extra:(int)=(1)) {_=(message)})\nh :: (proc \"contextless\" (x:(int)=(1), message:=(#caller_expression(x))) {_=(message)})\nw :: (proc \"contextless\" (x:(int), message:=(#caller_expression)) {_=(message)})\nv :: (proc \"contextless\" (x:(int), args:..(int), message:=(#caller_expression(x))) {_=(message)})\ng :: (proc \"contextless\" (p:(^(int))) {(f)(((p)!=(nil)), extra=(2)); (f)(value=((p)!=(nil))); (h)(); (w)((1)+(2)); (v)((1),(2),(3))})\n"
+	case "/retained-caller-index/a.odin":
+		text = "package p\nf :: proc \"contextless\" (x:int, message:=#caller_expression(x)) {_=message}\ng :: proc \"contextless\" (p:[]int) {f(p[0])}\n"
+	case "/retained-caller-index-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (x:(int), message:=(#caller_expression(x))) {_=(message)})\ng :: (proc \"contextless\" (p:([](int))) {(f)(((p)[(0)]))})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2660,6 +2670,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-cstring-cast-constant/b.odin", "/retained-cstring-cast-constant-wrapped/b.odin",
 	     "/retained-multi-inferred/b.odin", "/retained-multi-inferred-wrapped/b.odin",
 	     "/retained-multi-empty-union/b.odin", "/retained-multi-empty-union-wrapped/b.odin",
+	     "/retained-caller-capture/b.odin", "/retained-caller-capture-wrapped/b.odin",
+	     "/retained-caller-index/b.odin", "/retained-caller-index-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3482,6 +3494,27 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_caller_expression_capture :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-caller-capture", .Completeness}, {"/retained-caller-capture-wrapped", .Completeness},
+		{"/retained-caller-index", .Bodies}, {"/retained-caller-index-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

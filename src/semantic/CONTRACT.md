@@ -3118,7 +3118,19 @@ Parentheses around the directive are transparent, but parentheses around its
 identifier argument are not accepted by the reference. Invalid or unproven
 targets remain uncovered. The stored default remains unproven for calls until
 the call-site expression text can be retained; declaration checking does not
-invent that text.
+invent that text. Omitted defaults on checked ordinary and non-C variadic
+calls can capture the referenced positional or named argument, or the whole
+call for the bare directive. Missing referenced arguments produce the
+reference's empty string. The renderer preserves parentheses and uses the
+reference spacing for represented expressions; unrenderable expressions,
+spread arguments, arrow receivers and the zero-argument directive call remain
+uncovered. The checker copies each captured string into its exact-value storage
+and records the call's file-scoped node reference, parameter symbol, and exact
+ID. These records and values belong to the checker, survive only until its
+destruction, copy independently into generic trials, and roll back together.
+They retain no syntax or source pointers and do not authorize lowering.
+Capture borrows inputs and scratch for the call, propagates allocation errors,
+is deterministic for identical inputs, and permits cancellation between calls.
 Runtime-valued parameter defaults require a checked context operand or a
 resolved entity rooted outside the parameter scope; arbitrary runtime
 expressions and parameter-derived defaults remain uncovered. Procedure
