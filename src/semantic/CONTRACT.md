@@ -3568,6 +3568,8 @@ exact engine into the requested basic type. Representable typed integer constant
 also convert between integer types through the exact engine. A call whose
 callee is a type and has one argument uses the same covered conversion rules;
 unsupported arities, argument forms and unrepresentable values remain uncovered.
+An authenticated nonconstant operand supplies nonconstant-origin evidence
+for the resulting runtime value in both cast and type-call forms.
 Identity casts on typed basic boolean,
 integer, and float operands preserve constants and yield non-addressable runtime
 values. Nonconstant typed boolean and integer operands, including distinct
@@ -3578,6 +3580,11 @@ wrappers. Other integer-pointer conversions remain uncovered.
 Nonconstant `cstring` and `cstring16` values also cast to and from raw pointers
 or single/multi-pointers to `u8` and `u16`, respectively; distinct pointer
 elements and constant string operands remain uncovered.
+Nonconstant slices with identical `u8` elements cast to `string`, `string16`
+or `cstring16`, and slices with identical `u16` elements cast to `string16`.
+Distinct slice and destination wrappers are preserved, but distinct element
+types and constant slice operands remain uncovered. The resulting value is
+non-addressable; no runtime helper is implied by these conversions.
 Explicit identity casts fail closed when cast vetting is requested or the
 file has a tag that could alter vetting. `auto_cast` preserves its checked operand
 without a hint; with a hint it supports the same constant and identity conversions,

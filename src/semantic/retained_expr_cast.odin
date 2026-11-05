@@ -107,6 +107,38 @@ retained_cstring_pointer_castable :: proc(artifact: Artifact, string_info, point
 @(private="package")
 retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, explicit: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
+	if operand.type != 0 && (operand.mode == .Value || operand.mode == .Variable || operand.mode == .Context) {
+		from_base, from_error := retained_underlying_type(data.artifact, operand.type)
+		to_base, to_error := retained_underlying_type(data.artifact, destination)
+		if from_error != .None {return {}, from_error}
+		if to_error != .None {return {}, to_error}
+		from, from_info_error := type_info(data.artifact, from_base)
+		to, to_info_error := type_info(data.artifact, to_base)
+		if from_info_error != .None {return {}, from_info_error}
+		if to_info_error != .None {return {}, to_info_error}
+		if from.kind == .Slice && from.elem_a != 0 {
+			element, element_error := type_identity(data.artifact, from.elem_a)
+			if element_error != .None {return {}, element_error}
+			element_info, element_info_error := type_info(data.artifact, element)
+			if element_info_error != .None {return {}, element_info_error}
+			element_kind := retained_legacy_basic(element_info)
+			target_kind := retained_legacy_basic(to)
+			if element_kind == .U8 && (target_kind == .String || target_kind == .String16 || target_kind == .CString16) ||
+			   element_kind == .U16 && target_kind == .String16 {
+				artifact, artifact_error := artifact_data(data.artifact)
+				if artifact_error != .None {return {}, artifact_error}
+				path: [65]Type_ID
+				if !retained_type_proven(artifact, operand.type, &path, 0) ||
+				   !retained_type_proven(artifact, destination, &path, 0) {
+					return retained_expr_uncovered(input, report)
+				}
+				result := operand
+				result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+				result.writable_indirect = false
+				return result, .None
+			}
+		}
+	}
 	if operand.mode == .Constant && operand.type != 0 && operand.exact != 0 &&
 	   u64(operand.exact) <= u64(len(data.values)) {
 		from, from_error := retained_underlying_basic(data.artifact, operand.type)

@@ -292,9 +292,12 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		value, value_error := check_retained_expression(argument_input, report)
 		if value_error != .None {return {}, value_error}
 		if value.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+		nonconstant, proof_error := retained_operand_nonconstant(input, value, argument)
+		if proof_error != .None {return {}, proof_error}
 		converted, convert_error := retained_cast_value(input, report, value, callee.type, false)
 		if convert_error != .None {return {}, convert_error}
 		converted.provenance = {input.node, node.span}
+		converted.nonconstant_origin = input.node if nonconstant && converted.mode == .Value else 0
 		converted.diverges, converted.call_falls_through, converted.optional_exit_statement = false, false, false
 		return converted, .None
 	}
