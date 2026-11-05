@@ -67677,6 +67677,50 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_return_nested_slice",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_return_nested_slice_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_slice_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 40, "line": 2, "column": 28},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_return_nested_multi_pointer",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_multi_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 37, "line": 2, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_return_nested_multi_pointer_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_multi_pointer_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_return_nested_pointer",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_return_nested_pointer",

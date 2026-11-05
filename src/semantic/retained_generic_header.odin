@@ -50,6 +50,43 @@ retained_generic_header_name :: proc(input: Retained_Check_Input, id: syntax.Nod
 }
 
 @(private="package", require_results)
+retained_generic_prefix_type_element :: proc(tree: syntax.Tree, id: syntax.Node_ID, kind: syntax.Kind) -> (syntax.Node_ID, Error) {
+	prefix, prefix_error := syntax.first_child(tree, id)
+	if prefix_error != .None || prefix == 0 {return 0, .Invalid_Value}
+	node, node_error := syntax.node(tree, prefix)
+	if node_error != .None {return 0, .Invalid_Value}
+	if kind == .Pointer_Type {
+		if node.kind != .Operator || u64(node.tokens.end) != u64(node.tokens.start) + 1 {return 0, .Invalid_Value}
+		token, token_error := syntax.token(tree, node.tokens.start)
+		if token_error != .None || token.span != node.span || token.kind != .Pointer {return 0, .Invalid_Value}
+	} else {
+		if node.kind != .Type_Parameters {return 0, .Invalid_Value}
+		marker, marker_error := syntax.first_child(tree, prefix)
+		if marker_error != .None {return 0, .Invalid_Value}
+		if kind == .Slice_Type {
+			if marker != 0 {return 0, .Invalid_Value}
+		} else {
+			if marker == 0 {return 0, .Invalid_Value}
+			marker_node, marker_node_error := syntax.node(tree, marker)
+			after_marker, after_marker_error := syntax.next_sibling(tree, marker)
+			if marker_node_error != .None || after_marker_error != .None || after_marker != 0 ||
+			   marker_node.kind != .Operator || u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
+				return 0, .Invalid_Value
+			}
+			token, token_error := syntax.token(tree, marker_node.tokens.start)
+			if token_error != .None || token.span != marker_node.span || token.kind != .Pointer {
+				return 0, .Invalid_Value
+			}
+		}
+	}
+	element, element_error := syntax.next_sibling(tree, prefix)
+	if element_error != .None || element == 0 {return 0, .Invalid_Value}
+	after, after_error := syntax.next_sibling(tree, element)
+	if after_error != .None || after != 0 {return 0, .Invalid_Value}
+	return element, .None
+}
+
+@(private="package", require_results)
 retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .None}
 	node, error := syntax.node(input.tree, id)
@@ -77,42 +114,8 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 		if after_error != .None || after != 0 {return false, .Invalid_Value}
 		return retained_generic_header_type(input, child, header, depth + 1)
 	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type:
-		operator, operator_error := syntax.first_child(input.tree, id)
-		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
-		prefix, prefix_error := syntax.node(input.tree, operator)
-		if prefix_error != .None {return false, .Invalid_Value}
-		if node.kind == .Pointer_Type {
-			if prefix.kind != .Operator || u64(prefix.tokens.end) != u64(prefix.tokens.start) + 1 {
-				return false, .Invalid_Value
-			}
-			token, token_error := syntax.token(input.tree, prefix.tokens.start)
-			if token_error != .None || token.span != prefix.span || token.kind != .Pointer {
-				return false, .Invalid_Value
-			}
-		} else {
-			if prefix.kind != .Type_Parameters {return false, .Invalid_Value}
-			marker, marker_error := syntax.first_child(input.tree, operator)
-			if marker_error != .None {return false, .Invalid_Value}
-			if node.kind == .Slice_Type {
-				if marker != 0 {return false, .Invalid_Value}
-			} else {
-				if marker == 0 {return false, .Invalid_Value}
-				marker_node, marker_node_error := syntax.node(input.tree, marker)
-				after_marker, after_marker_error := syntax.next_sibling(input.tree, marker)
-				if marker_node_error != .None || after_marker_error != .None || after_marker != 0 ||
-				   marker_node.kind != .Operator || u64(marker_node.tokens.end) != u64(marker_node.tokens.start) + 1 {
-					return false, .Invalid_Value
-				}
-				marker_token, marker_token_error := syntax.token(input.tree, marker_node.tokens.start)
-				if marker_token_error != .None || marker_token.span != marker_node.span || marker_token.kind != .Pointer {
-					return false, .Invalid_Value
-				}
-			}
-		}
-		element, element_error := syntax.next_sibling(input.tree, operator)
-		if element_error != .None || element == 0 {return false, .Invalid_Value}
-		after, after_error := syntax.next_sibling(input.tree, element)
-		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		element, element_error := retained_generic_prefix_type_element(input.tree, id, node.kind)
+		if element_error != .None {return false, element_error}
 		return retained_generic_header_type(input, element, header, depth + 1)
 	case .Identifier_Expression:
 		view, view_error := source.view(input.snapshot)
