@@ -2654,10 +2654,12 @@ member type from a proven non-polymorphic retained signature for an in-range
 constant integer index. Invalid inputs and unrepresented diagnostics fail closed.
 `type_polymorphic_record_parameter_count` counts the checked, ordered arguments
 of a completed retained generic record instance, including through aliases.
-Unspecialized templates, unrelated types and unrepresented diagnostics fail closed.
+Represented non-record types report the reference error and recover with zero.
+Unspecialized templates, ordinary records and unrepresented diagnostics fail closed.
 `type_polymorphic_record_parameter_value` selects a checked type or copied
 exact constant argument from such an instance at an in-range constant integer
-index. A negative or out-of-range index representable as target `int` reports
+index. A represented non-record type reports the reference error and returns an
+invalid operand without checking the index. A negative or out-of-range index representable as target `int` reports
 the reference diagnostic at the index expression and returns an invalid operand;
 represented nonconstant or noninteger value indices report the reference's
 constant-integer diagnostic. Other invalid indices and unrepresented diagnostics

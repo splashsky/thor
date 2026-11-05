@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_count_nonrecord",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_count_nonrecord",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a record type for 'type_polymorphic_record_parameter_count'"
+    },
+    {
+      "id": "m3builtin_generic_record_count_nonrecord_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_count_nonrecord_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a record type for 'type_polymorphic_record_parameter_count'"
+    },
+    {
+      "id": "m3builtin_generic_record_value_nonrecord",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_value_nonrecord",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
+    },
+    {
+      "id": "m3builtin_generic_record_value_nonrecord_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_value_nonrecord_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
+    },
+    {
       "id": "m3builtin_generic_record_index_variable",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_index_variable",

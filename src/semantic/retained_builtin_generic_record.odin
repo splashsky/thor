@@ -5,37 +5,57 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_generic_record_instance :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, first: syntax.Node_ID) -> (Retained_Generic_Instance, Error) {
+retained_builtin_generic_record_instance :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, first: syntax.Node_ID) -> (Retained_Generic_Instance, bool, Error) {
 	type, error := retained_builtin_type_argument(input, id, report, first)
-	if error != .None {return {}, error}
+	if error != .None {return {}, false, error}
 	data := (^Retained_Checker_Data)(input.checker)
 	identity, identity_error := type_identity(data.artifact, type)
-	if identity_error != .None {return {}, identity_error}
+	if identity_error != .None {return {}, false, identity_error}
 	artifact, artifact_error := artifact_data(data.artifact)
-	if artifact_error != .None {return {}, artifact_error}
+	if artifact_error != .None {return {}, false, artifact_error}
 	for record in artifact.generic_instances {
 		if record.kind != .Record || record.type != identity {continue}
 		if record.state != .Complete || u64(record.first) + u64(record.count) > u64(len(artifact.generic_arguments)) {
-			return {}, retained_uncovered_builtin(input, id, report)
+			return {}, false, retained_uncovered_builtin(input, id, report)
 		}
 		path: [65]Type_ID
-		if !retained_type_proven(artifact, type, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
-		return record, .None
+		if !retained_type_proven(artifact, type, &path, 0) {return {}, false, retained_uncovered_builtin(input, id, report)}
+		return record, true, .None
 	}
-	return {}, retained_uncovered_builtin(input, id, report)
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, type, &path, 0) {return {}, false, retained_uncovered_builtin(input, id, report)}
+	base, base_error := retained_underlying_type(data.artifact, type)
+	if base_error != .None {return {}, false, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return {}, false, info_error}
+	if info.kind == .Struct || info.kind == .Union || input.diagnostics == nil {
+		return {}, false, retained_uncovered_builtin(input, id, report)
+	}
+	argument, argument_error := syntax.node(input.tree, first)
+	if argument_error != .None {return {}, false, .Invalid_Value}
+	message := "Expected a record type for 'type_polymorphic_record_parameter_count'"
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value) {
+		message = "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
+	}
+	if finding_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM013", severity = .Error, primary = argument.span, message = message,
+	}); finding_error != .None {return {}, false, finding_error}
+	return {}, false, .None
 }
 
 @(private="package")
 retained_builtin_generic_record_count :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
-	record, error := retained_builtin_generic_record_instance(input, id, report, first)
+	record, valid, error := retained_builtin_generic_record_instance(input, id, report, first)
 	if error != .None {return {}, error}
+	if !valid {return retained_builtin_integer(input, node, 0)}
 	return retained_builtin_integer(input, node, u64(record.count))
 }
 
 @(private="package")
 retained_builtin_generic_record_value :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
-	record, error := retained_builtin_generic_record_instance(input, id, report, first)
+	record, valid, error := retained_builtin_generic_record_instance(input, id, report, first)
 	if error != .None {return {}, error}
+	if !valid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	second, second_error := syntax.next_sibling(input.tree, first)
 	if second_error != .None || second == 0 {return {}, .Invalid_Value}
 	nested := input
