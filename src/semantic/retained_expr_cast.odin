@@ -90,6 +90,20 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 	return result, .None
 }
 
+@(private="package", require_results)
+retained_cstring_pointer_castable :: proc(artifact: Artifact, string_info, pointer_info: Type_Info) -> (bool, Error) {
+	string_kind := retained_legacy_basic(string_info)
+	if string_kind != .CString && string_kind != .CString16 {return false, .None}
+	if retained_legacy_basic(pointer_info) == .Rawptr {return true, .None}
+	if pointer_info.kind != .Pointer && pointer_info.kind != .Multi_Pointer {return false, .None}
+	element, element_error := type_identity(artifact, pointer_info.elem_a)
+	if element_error != .None {return false, element_error}
+	info, info_error := type_info(artifact, element)
+	if info_error != .None {return false, info_error}
+	kind := retained_legacy_basic(info)
+	return kind == .U8 if string_kind == .CString else kind == .U16, .None
+}
+
 @(private="package")
 retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, explicit: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
@@ -139,7 +153,12 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		              retained_legacy_basic(to_info) == .Rawptr
 		from_uintptr := retained_legacy_basic(from_info) == .Uintptr
 		to_uintptr := retained_legacy_basic(to_info) == .Uintptr
-		if from_pointer && (to_pointer || to_uintptr) || from_uintptr && to_pointer {
+		string_to_pointer, string_error := retained_cstring_pointer_castable(data.artifact, from_info, to_info)
+		if string_error != .None {return {}, string_error}
+		pointer_to_string, pointer_error := retained_cstring_pointer_castable(data.artifact, to_info, from_info)
+		if pointer_error != .None {return {}, pointer_error}
+		if from_pointer && (to_pointer || to_uintptr) || from_uintptr && to_pointer ||
+		   string_to_pointer || pointer_to_string {
 			artifact, artifact_error := artifact_data(data.artifact)
 			if artifact_error != .None {return {}, artifact_error}
 			path: [65]Type_ID
