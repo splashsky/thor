@@ -3465,7 +3465,11 @@ uncovered.
 
 Explicit `cast` resolves its type first and passes it as a hint to the operand.
 Representable untyped basic numeric and boolean constants convert through the
-exact engine into the requested basic type. Identity casts on typed basic boolean,
+exact engine into the requested basic type. Representable typed integer constants
+also convert between integer types through the exact engine. A call whose
+callee is a type and has one argument uses the same covered conversion rules;
+unsupported arities, argument forms and unrepresentable values remain uncovered.
+Identity casts on typed basic boolean,
 integer, and float operands preserve constants and yield non-addressable runtime
 values. Explicit identity casts fail closed when cast vetting is requested or the
 file has a tag that could alter vetting. `auto_cast` preserves its checked operand

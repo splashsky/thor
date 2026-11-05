@@ -279,6 +279,25 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if record_error != .None || recognized {return record, record_error}
 		return retained_expr_uncovered(input, report)
 	}
+	if callee.mode == .Type {
+		if callee.type == 0 {return retained_expr_uncovered(input, report)}
+		argument, argument_error := syntax.first_child(input.tree, args_id)
+		if argument_error != .None {return {}, .Invalid_Value}
+		if argument == 0 {return retained_expr_uncovered(input, report)}
+		after_argument, after_error := syntax.next_sibling(input.tree, argument)
+		if after_error != .None {return {}, .Invalid_Value}
+		if after_argument != 0 {return retained_expr_uncovered(input, report)}
+		argument_input := input
+		argument_input.node, argument_input.expected_type = argument, callee.type
+		value, value_error := check_retained_expression(argument_input, report)
+		if value_error != .None {return {}, value_error}
+		if value.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+		converted, convert_error := retained_cast_value(input, report, value, callee.type, false)
+		if convert_error != .None {return {}, convert_error}
+		converted.provenance = {input.node, node.span}
+		converted.diverges, converted.call_falls_through, converted.optional_exit_statement = false, false, false
+		return converted, .None
+	}
 	group_selected := callee.mode == .Procedure_Group
 	if group_selected {
 		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report)

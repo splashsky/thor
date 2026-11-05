@@ -93,6 +93,37 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 @(private="package")
 retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, explicit: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
+	if operand.mode == .Constant && operand.type != 0 && operand.exact != 0 &&
+	   u64(operand.exact) <= u64(len(data.values)) {
+		from, from_error := retained_underlying_basic(data.artifact, operand.type)
+		to, to_error := retained_underlying_basic(data.artifact, destination)
+		if from_error != .None && from_error != .Invalid_Kind {return {}, from_error}
+		if to_error != .None && to_error != .Invalid_Kind {return {}, to_error}
+		if from_error == .None && to_error == .None && from.typed != .Invalid && to.typed != .Invalid {
+			from_class, from_class_error := retained_value_class(data.artifact, operand.type)
+			to_class, to_class_error := retained_value_class(data.artifact, destination)
+			if from_class_error != .None && from_class_error != .Invalid_Kind {return {}, from_class_error}
+			if to_class_error != .None && to_class_error != .Invalid_Kind {return {}, to_class_error}
+			if from_class_error == .None && to_class_error == .None &&
+			   from_class == .Integer && to_class == .Integer {
+				equal, equal_error := types_equal(data.artifact, operand.type, destination)
+				if equal_error != .None {return {}, equal_error}
+				if !equal {
+					exact_type, exact_type_error := retained_exact_destination(input.description, to.typed)
+					if exact_type_error != .None {return {}, exact_type_error}
+					exact, convert_error := retained_convert_exact(input, data.values[int(operand.exact) - 1].value, exact_type, true)
+					if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
+					   convert_error == .Overflow || convert_error == .Truncates {
+						return retained_expr_uncovered(input, report)
+					}
+					if convert_error != .None {return {}, convert_error}
+					result := operand
+					result.type, result.exact, result.symbol, result.builtin = destination, exact, 0, 0
+					return result, .None
+				}
+			}
+		}
+	}
 	if operand.type != 0 && (operand.mode == .Value || operand.mode == .Variable) {
 		from_class, from_error := retained_value_class(data.artifact, operand.type)
 		to_class, to_error := retained_value_class(data.artifact, destination)
