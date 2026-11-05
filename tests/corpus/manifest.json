@@ -70555,6 +70555,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_default_subtarget",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_default_subtarget",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_default_subtarget_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_default_subtarget_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-target:windows_amd64"]
     }
   ]
 }

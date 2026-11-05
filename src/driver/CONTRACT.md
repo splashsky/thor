@@ -220,8 +220,9 @@ policies as `Retained_Universe_Metadata`, including known false values when
 these flags are absent. The full options profile also attests that unsupported
 flags, including bedrock, no-CRT, sanitizer and build modes, were rejected
 before the probe and the command is not test mode; it supplies known-false
-bedrock, no-CRT and test defaults, an empty sanitizer set, and executable build
-mode. Shorter profiles make no such attestation. It rejects conflicting
+bedrock, no-CRT and test defaults, an empty sanitizer set, executable build
+mode, and the default platform subtarget. Shorter profiles make no such
+attestation. It rejects conflicting
 allocator flags.
 Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
