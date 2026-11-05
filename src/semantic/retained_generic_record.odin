@@ -172,6 +172,21 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			if !obligations_known {return {}, true, retained_uncovered_node(argument_input, report)}
 			args[i] = {mode = .Type, type = argument_type}
 		} else {
+			if operand.mode == .Type {
+				artifact, artifact_error := artifact_data(data.artifact)
+				if artifact_error != .None {return {}, true, artifact_error}
+				path: [65]Type_ID
+				if !retained_type_proven(artifact, operand.type, &path, 0) {
+					return {}, true, retained_uncovered_node(argument_input, report)
+				}
+				_, obligations_known := retained_generic_self_cycle(argument_input, artifact, operand.type, 0, &path, 0, false)
+				if !obligations_known {return {}, true, retained_uncovered_node(argument_input, report)}
+				args[i] = operand
+				invalid_arguments = true
+				argument, argument_error = syntax.next_sibling(input.tree, argument)
+				if argument_error != .None {return {}, true, .Invalid_Value}
+				continue
+			}
 			if (operand.mode == .Value || operand.mode == .Variable) && operand.type != 0 {
 				assignable, assignment_error := retained_is_assignable_to(argument_input, operand, parameter.type, false)
 				if assignment_error == .Invalid_Kind {return {}, true, retained_uncovered_node(argument_input, report)}
@@ -214,6 +229,17 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	}
 	if argument != 0 {return {}, true, retained_uncovered_node(input, report)}
 	if invalid_arguments {
+		argument, argument_error = syntax.first_child(input.tree, args_id)
+		if argument_error != .None {return {}, true, .Invalid_Value}
+		for parameter, i in record.parameters {
+			if parameter.type != 0 && args[i].mode == .Type {
+				if finding_error := retained_generic_record_value_type_argument_error(input, argument, args[i].type, report); finding_error != .None {
+					return {}, true, finding_error
+				}
+			}
+			argument, argument_error = syntax.next_sibling(input.tree, argument)
+			if argument_error != .None {return {}, true, .Invalid_Value}
+		}
 		call_node, node_error := syntax.node(input.tree, input.node)
 		if node_error != .None {return {}, true, .Invalid_Value}
 		return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None

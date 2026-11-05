@@ -5946,6 +5946,13 @@ the argument must check as a constant assignable to its declared type and is
 converted before instance identity is chosen. Other constant parameter domains
 remain uncovered. A floating argument whose implicit conversion changes its
 exact value remains uncovered rather than conflating distinct instances.
+When a proven complete type is supplied for a value parameter and the other
+arguments are proven, the checker records both the type-assignment and
+nonconstant-value errors at that argument, in that order. Each consumes an error
+budget slot, including when both occupy the same reference position. A stopped
+budget returns `Diagnostic_Limit`; without a sink this mismatch is uncovered.
+Types whose diagnostic spelling or independent type obligations cannot be
+proven remain uncovered.
 If positional arity differs, `SEM062` reports the reference
 count diagnostic only when every supplied argument checks without a finding;
 other argument errors and unsupported named forms remain uncovered. For matching

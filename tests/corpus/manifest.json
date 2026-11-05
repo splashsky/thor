@@ -5354,6 +5354,50 @@
       "diagnostic_contains": "Array count too large, 268435456"
     },
     {
+      "id": "m3generics_record_value_type_argument_budget",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_value_type_argument_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Cannot assign 'int', a type, to a polymorphic type argument",
+      "diagnostic_position": {"offset": 45, "line": 3, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_record_value_type_argument_budget_wrapped",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_value_type_argument_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "Cannot assign 'int', a type, to a polymorphic type argument",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_record_value_type_arguments_budget",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_value_type_arguments_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:3"],
+      "diagnostic_contains": "Cannot assign 'bool', a type, to a polymorphic type argument",
+      "diagnostic_position": {"offset": 53, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_record_value_type_arguments_budget_wrapped",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_value_type_arguments_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:3"],
+      "diagnostic_contains": "Cannot assign 'bool', a type, to a polymorphic type argument",
+      "diagnostic_position": {"offset": 57, "line": 3, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_record_arity_empty",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_record_arity_empty",
