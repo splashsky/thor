@@ -5173,6 +5173,9 @@ pointer-like polymorphic key, valid key and value type obligations, and
 resolved runtime map-support types. Their runtime type dependencies are
 recorded on the declaration. Concrete-key hasher dependencies, bedrock maps,
 and unproven key forms remain uncovered.
+For a generic bit-set element, the reference does not check or bind the
+written backing type during header checking. Concrete element and backing
+obligations remain with ordinary bit-set resolution.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it

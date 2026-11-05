@@ -291,6 +291,47 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		known, known_error := retained_generic_declaration_count(input, count, header)
 		if known_error != .None || !known {return known, known_error}
 		return retained_generic_declaration_type(input, element, header, depth + 1)
+	case .Bit_Set_Type:
+		operator, operator_error := syntax.first_child(input.tree, id)
+		parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+		if operator_error != .None || parameters_error != .None || operator == 0 || parameters == 0 {
+			return false, .Invalid_Value
+		}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+		after, after_error := syntax.next_sibling(input.tree, parameters)
+		if operator_node_error != .None || operator_node.kind != .Operator ||
+		   operator_node.tokens.end != operator_node.tokens.start + 1 ||
+		   parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+		   after_error != .None || after != 0 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		if token_error != .None || token.kind != .Kw_Bit_Set || token.span != operator_node.span {
+			return false, .Invalid_Value
+		}
+		element, element_error := syntax.first_child(input.tree, parameters)
+		if element_error != .None || element == 0 {return false, .Invalid_Value}
+		separator, separator_error := syntax.next_sibling(input.tree, element)
+		if separator_error != .None {return false, .Invalid_Value}
+		if separator != 0 {
+			separator_node, separator_node_error := syntax.node(input.tree, separator)
+			backing, backing_error := syntax.next_sibling(input.tree, separator)
+			if separator_node_error != .None || separator_node.kind != .Operator ||
+			   separator_node.tokens.end != separator_node.tokens.start + 1 ||
+			   backing_error != .None || backing == 0 {return false, .Invalid_Value}
+			separator_token, separator_token_error := syntax.token(input.tree, separator_node.tokens.start)
+			after_backing, after_backing_error := syntax.next_sibling(input.tree, backing)
+			if separator_token_error != .None || separator_token.kind != .Semicolon ||
+			   separator_token.span != separator_node.span || after_backing_error != .None || after_backing != 0 {
+				return false, .Invalid_Value
+			}
+		}
+		known, known_error := retained_generic_declaration_type(input, element, header, depth + 1)
+		if known_error != .None || !known {return known, known_error}
+		generic, generic_error := retained_generic_is_generic_type(input, element, header)
+		if generic_error != .None || generic {return generic, generic_error}
+		independent, independent_error := retained_generic_default_independent(input, id, header)
+		if independent_error != .None || !independent {return independent, independent_error}
+		return retained_generic_header_concrete_type(input, id)
 	case .Map_Type:
 		if input.options.bedrock {return false, .None}
 		key, value, parts_error := retained_generic_map_parts(input.tree, id)
@@ -299,17 +340,11 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		if known_error != .None || !known {return known, known_error}
 		polymorphic, polymorphic_error := retained_generic_type_polymorphic(input, key, header)
 		if polymorphic_error != .None || !polymorphic {return polymorphic, polymorphic_error}
-		key_inner, key_node, key_error := retained_builtin_unparen(input.tree, key)
+		_, key_node, key_error := retained_builtin_unparen(input.tree, key)
 		if key_error != .None {return false, key_error}
-		valid_key := key_node.kind == .Polymorphic_Type || key_node.kind == .Pointer_Type ||
-		             key_node.kind == .Multi_Pointer_Type
-		if key_node.kind == .Identifier_Expression {
-			name, name_error := retained_generic_syntax_identifier(input, key_inner)
-			if name_error != .None {return false, name_error}
-			for previous in header.names {
-				if previous.name == name {valid_key = previous.polymorphic_type; break}
-			}
-		}
+		valid_key, valid_error := retained_generic_is_generic_type(input, key, header)
+		if valid_error != .None {return false, valid_error}
+		valid_key = valid_key || key_node.kind == .Pointer_Type || key_node.kind == .Multi_Pointer_Type
 		if !valid_key {return false, .None}
 		known, known_error = retained_generic_declaration_type(input, value, header, depth + 1)
 		if known_error != .None || !known {return known, known_error}
@@ -337,6 +372,20 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		return true, .None
 	}
 	return retained_generic_header_type(input, id, header, depth)
+}
+
+@(private="package", require_results)
+retained_generic_is_generic_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+	inner, node, node_error := retained_builtin_unparen(input.tree, id)
+	if node_error != .None {return false, node_error}
+	if node.kind == .Polymorphic_Type {return true, .None}
+	if node.kind != .Identifier_Expression {return false, .None}
+	name, name_error := retained_generic_syntax_identifier(input, inner)
+	if name_error != .None {return false, name_error}
+	for previous in header.names {
+		if previous.name == name {return previous.polymorphic_type, .None}
+	}
+	return false, .None
 }
 
 @(private="package", require_results)

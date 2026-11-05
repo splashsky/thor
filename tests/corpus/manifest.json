@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_bit_set",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_bit_set",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_bit_set_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_bit_set_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_bit_set_ignored",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_bit_set_ignored",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_bit_set_ignored_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_bit_set_ignored_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_bit_set_unbound",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_bit_set_unbound",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: U"
+    },
+    {
+      "id": "m3runtime_generic_bit_set_unbound_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_bit_set_unbound_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: U"
+    },
+    {
+      "id": "m3runtime_generic_bit_set_invalid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_bit_set_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an enum type for a bit_set"
+    },
+    {
+      "id": "m3runtime_generic_bit_set_invalid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_bit_set_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected an enum type for a bit_set"
+    },
+    {
       "id": "m3runtime_generic_variadic_group_distinct",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_variadic_group_distinct",

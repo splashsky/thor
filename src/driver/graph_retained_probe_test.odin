@@ -1395,6 +1395,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-variadic-invalid" && path != "/retained-generic-variadic-invalid-wrapped" &&
 	   path != "/retained-generic-variadic-group" && path != "/retained-generic-variadic-group-wrapped" &&
 	   path != "/retained-generic-variadic-group-distinct" && path != "/retained-generic-variadic-group-distinct-wrapped" &&
+	   path != "/retained-generic-bit-set" && path != "/retained-generic-bit-set-wrapped" &&
+	   path != "/retained-generic-bit-set-ignored" && path != "/retained-generic-bit-set-ignored-wrapped" &&
+	   path != "/retained-generic-bit-set-unbound" && path != "/retained-generic-bit-set-unbound-wrapped" &&
+	   path != "/retained-generic-bit-set-invalid" && path != "/retained-generic-bit-set-invalid-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1826,6 +1830,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\na :: proc(x: $T, #no_broadcast args: ..T, loc := #caller_location) {}\nb :: proc(x: $U, args: []int, loc := #caller_location) {}\ng :: proc{a, b}\n"
 	case "/retained-generic-variadic-group-distinct-wrapped/a.odin":
 		text = "package p\na :: (proc(x: ($T), #no_broadcast args: ..(T), loc := (#caller_location)) {})\nb :: (proc(x: ($U), args: ([](int)), loc := (#caller_location)) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-bit-set/a.odin":
+		text = "package p\nwork :: proc(s: $S/bit_set[$E; $U]) {}\n"
+	case "/retained-generic-bit-set-wrapped/a.odin":
+		text = "package p\nwork :: (proc(s: ($S/(bit_set[($E); ($U)]))) {})\n"
+	case "/retained-generic-bit-set-ignored/a.odin":
+		text = "package p\nwork :: proc(s: $S/bit_set[$E; Missing]) {}\n"
+	case "/retained-generic-bit-set-ignored-wrapped/a.odin":
+		text = "package p\nwork :: (proc(s: ($S/(bit_set[($E); (Missing)]))) {})\n"
+	case "/retained-generic-bit-set-unbound/a.odin":
+		text = "package p\nwork :: proc(s: $S/bit_set[$E; $U], y: U) {}\n"
+	case "/retained-generic-bit-set-unbound-wrapped/a.odin":
+		text = "package p\nwork :: (proc(s: ($S/(bit_set[($E); ($U)])), y: (U)) {})\n"
+	case "/retained-generic-bit-set-invalid/a.odin":
+		text = "package p\nwork :: proc(s: bit_set[int; $U], x: $T) {}\n"
+	case "/retained-generic-bit-set-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(s: (bit_set[(int); ($U)]), x: ($T)) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1956,6 +1976,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-variadic-invalid/b.odin", "/retained-generic-variadic-invalid-wrapped/b.odin",
 	     "/retained-generic-variadic-group/b.odin", "/retained-generic-variadic-group-wrapped/b.odin",
 	     "/retained-generic-variadic-group-distinct/b.odin", "/retained-generic-variadic-group-distinct-wrapped/b.odin",
+	     "/retained-generic-bit-set/b.odin", "/retained-generic-bit-set-wrapped/b.odin",
+	     "/retained-generic-bit-set-ignored/b.odin", "/retained-generic-bit-set-ignored-wrapped/b.odin",
+	     "/retained-generic-bit-set-unbound/b.odin", "/retained-generic-bit-set-unbound-wrapped/b.odin",
+	     "/retained-generic-bit-set-invalid/b.odin", "/retained-generic-bit-set-invalid-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -3115,6 +3139,29 @@ graph_retained_program_defers_variadic_templates :: proc(t: ^testing.T) {
 		if example.path == "/retained-generic-variadic-group" || example.path == "/retained-generic-variadic-group-wrapped" {
 			testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)
 		}
+	}
+}
+
+@(test)
+graph_retained_program_defers_generic_bit_sets :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-bit-set", .Completeness}, {"/retained-generic-bit-set-wrapped", .Completeness},
+		{"/retained-generic-bit-set-ignored", .Completeness}, {"/retained-generic-bit-set-ignored-wrapped", .Completeness},
+		{"/retained-generic-bit-set-unbound", .Resolution}, {"/retained-generic-bit-set-unbound-wrapped", .Resolution},
+		{"/retained-generic-bit-set-invalid", .Resolution}, {"/retained-generic-bit-set-invalid-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 
