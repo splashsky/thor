@@ -283,29 +283,6 @@ retained_convert_to_typed :: proc(input: Retained_Check_Input, operand: Retained
 }
 
 @(private="package", require_results)
-retained_nilable :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
-	underlying, error := retained_underlying_type(artifact, type)
-	if error != .None {return false, error}
-	info, info_error := type_info(artifact, underlying)
-	if info_error != .None {return false, info_error}
-	#partial switch info.kind {
-	case .Basic:
-		#partial switch info.basic.typed {
-		case .Rawptr, .Any, .CString, .CString16, .Typeid: return true, .None
-		case: return false, .None
-		}
-	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Map, .Proc, .Enum, .Bit_Set, .Raw_Pointer, .Any, .CString, .Typeid:
-		return true, .None
-	case .Boolean, .Integer, .Float, .String, .Array, .Enumerated_Array, .Fixed_Dynamic_Array, .Matrix:
-		return false, .None
-	case .Struct:
-		if info.retained_soa {return info.retained_soa_slice || info.retained_soa_dynamic, .None}
-		return false, .Invalid_Kind
-	}
-	return false, .Invalid_Kind
-}
-
-@(private="package", require_results)
 retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained_Operand, destination: Type_ID, allow_array_programming: bool) -> (bool, Error) {
 	if input.checker == nil {return false, .Invalid_Value}
 	if input.scratch.procedure == nil {return false, .Invalid_Allocator}

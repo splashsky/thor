@@ -1594,6 +1594,18 @@ recorded prefix. These calls borrow their inputs, are deterministic, and
 permit cancellation between calls. Publication rejects retained basic types
 before an older consumer can interpret them.
 
+The package-private `retained_nilable` follows aliases and completed named or
+distinct types. It reports true for raw pointers, `any`, `cstring`, `cstring16`,
+`typeid`, pointers, multi-pointers, SOA pointers, slices, dynamic arrays, maps,
+procedures, enums, bit sets, tagged and shared-nil unions, and slice or dynamic
+SOA records. It reports false for no-nil unions, ordinary structs, fixed SOA
+records, fixed and enumerated arrays, fixed-capacity dynamic arrays, matrices,
+SIMD vectors, bit fields, tuples, and other represented basic value types.
+Unresolved, invalid or polymorphic types return an error rather than a proof.
+The query borrows the artifact for the call, allocates and retains nothing,
+performs no I/O, is deterministic, and permits cancellation between calls.
+Union variant validation and retained operand consumers use the same rule.
+
 The retained type resolver constructs anonymous structs with ordered named
 fields and optional `#packed`, `#raw_union`, `#align`, `#all_or_none`, and
 `#simple` tags; packing and raw unions can be combined, but packing and
@@ -3331,7 +3343,7 @@ multiple result values, not a scalar; consumers must account for its arity.
 Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
 `or_else` supports checked optional operands with a success value and boolean
-or nil-comparable failure status, including multiple-result values or map indices, using the success
+or nilable failure status, including multiple-result values or map indices, using the success
 type as the fallback hint and producing a value of that type. Supported
 fallbacks pass the retained assignment proof, including nilability, exact
 constant representability, pointer-to-`rawptr`, and scalar array broadcasts.

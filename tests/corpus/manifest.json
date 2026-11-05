@@ -70127,6 +70127,74 @@
       "diagnostic_contains": "call does not return a value and cannot be used as a value"
     },
     {
+      "id": "m3core_optional_nilable",
+      "category": "expression_acceptance",
+      "path": "cases/m3core_optional_nilable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3core_optional_nilable_wrapped",
+      "category": "expression_acceptance",
+      "path": "cases/m3core_optional_nilable_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3core_optional_non_nilable",
+      "category": "expression_rejection",
+      "path": "cases/m3core_optional_non_nilable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
+      "id": "m3core_optional_non_nilable_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3core_optional_non_nilable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
+      "id": "m3core_nilability_vocabulary",
+      "category": "expression_acceptance",
+      "path": "cases/m3core_nilability_vocabulary",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3core_nilability_vocabulary_wrapped",
+      "category": "expression_acceptance",
+      "path": "cases/m3core_nilability_vocabulary_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3core_shared_nil_non_nilable",
+      "category": "type_rejection",
+      "path": "cases/m3core_shared_nil_non_nilable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Each variant of a union with #shared_nil must have a 'nil' value"
+    },
+    {
+      "id": "m3core_shared_nil_non_nilable_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3core_shared_nil_non_nilable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Each variant of a union with #shared_nil must have a 'nil' value"
+    },
+    {
       "id": "m3stmt_or_return_forms",
       "category": "expression_acceptance",
       "path": "cases/m3stmt_or_return_forms",

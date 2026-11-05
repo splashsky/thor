@@ -368,7 +368,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					}
 				}
 				if frame.nil_policy == .Shared_Nil && !duplicate {
-					has_nil, nil_error := retained_union_has_nil((^Artifact_Data)(data.artifact), result)
+					has_nil, nil_error := retained_nilable_data((^Artifact_Data)(data.artifact), result)
 					if nil_error == .Invalid_Kind || nil_error == .Invalid_Type {
 						uncovered := input
 						uncovered.node = frame.value

@@ -187,7 +187,12 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 		}
 		count += 1
 		if nil_policy == .Shared_Nil {
-			has_nil, nil_error := retained_union_has_nil(data, symbol.type)
+			basic, basic_error := retained_underlying_basic(artifact, symbol.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return 0, basic_error}
+			if basic_error == .None && (basic.untyped != .Invalid || basic.typed == .Invalid) {
+				return 0, .Invalid_Kind
+			}
+			has_nil, nil_error := retained_nilable_data(data, symbol.type)
 			if nil_error != .None {return 0, nil_error}
 			if !has_nil && !allow_invalid_nil {return 0, .Invalid_Value}
 		}
@@ -258,45 +263,6 @@ retained_union_shared_nil_diagnostic :: proc(input: Retained_Check_Input, varian
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM071", severity = .Error, primary = span, message = string(message[:at]),
 	})
-}
-
-@(private="package", require_results)
-retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID) -> (bool, Error) {
-	current := id
-	for _ in 0..=len(data.types) {
-		canonical, valid := canonical_id(data, current)
-		if !valid {return false, .Invalid_Type}
-		info := data.types[int(canonical) - 1]
-		#partial switch info.kind {
-		case .Distinct:
-			if info.elem_a == 0 {return false, .Invalid_Type}
-			current = info.elem_a
-		case .Basic:
-			if info.basic.untyped != .Invalid || info.basic.typed == .Invalid {return false, .Invalid_Kind}
-			return info.basic.typed == .Rawptr || info.basic.typed == .Any ||
-			       info.basic.typed == .CString || info.basic.typed == .CString16 ||
-			       info.basic.typed == .Typeid, .None
-		case .Raw_Pointer, .Any, .CString, .Typeid, .Enum, .Bit_Set,
-		     .Slice, .Proc, .Pointer, .Multi_Pointer, .SOA_Pointer, .Dynamic_Array, .Map:
-			return true, .None
-		case .Union:
-			policy := Nil_Policy.Tagged
-			if info.retained_union {
-				policy = info.retained_union_nil
-			} else if legacy, found := find_policy(data, canonical); found {
-				policy = legacy.nil_policy
-			}
-			return policy != .No_Nil, .None
-		case .Struct:
-			if !info.retained_struct {return false, .Invalid_Kind}
-			return info.retained_soa && (info.retained_soa_slice || info.retained_soa_dynamic), .None
-		case .Boolean, .Integer, .Float, .String, .Array, .Enumerated_Array, .Fixed_Dynamic_Array, .Matrix:
-			return false, .None
-		case:
-			return false, .Invalid_Kind
-		}
-	}
-	return false, .Invalid_Type
 }
 
 @(private="package", require_results)
