@@ -1528,7 +1528,9 @@ borrowed diagnostic sink. A present name is not proof of a valid procedure or
 signature; those checks belong to declaration resolution. It allocates and
 retains nothing, rejects invalid handles or a missing sink when a finding is
 required, and returns `Exhausted` without a partial finding when the message
-slice is full. Calls are deterministic and cancellation is between calls.
+slice is full, even if a growth allocator is present. The graph entry
+preflights one message before calling it. Calls are deterministic and
+cancellation is between calls.
 
 Package-private retained basic constructors add typed `target.Basic_Kind` or
 untyped-kind identities to a writable artifact, returning artifact-scoped
@@ -2110,7 +2112,8 @@ fabricate an owner for an unrelated expression. Nested declaration resolution
 replaces it with the resolved declaration's symbol. `expected_type` is an artifact-scoped contextual type hint; zero
 means no hint. `diagnostics` optionally points to a caller-owned
 `Retained_Diagnostic_Sink`, whose message, label, note and text slices and
-counts the caller initializes and keeps live through use of the findings. A
+counts the caller initializes and keeps live through use of the findings;
+its optional growth allocator follows the sink contract below. A
 nil sink cannot record diagnostics; checking that needs a source diagnostic
 must fail closed rather than report success. The caller supplies the target
 selected for this compilation and validates it before layout-dependent use.
@@ -3612,6 +3615,12 @@ failures as `Error`; an uncovered event is a tool failure, not a language error.
 `Retained_Diagnostic_Sink` is caller-owned storage for an ordered sequence of
 structured findings. Its message, label, note, and byte buffers are writable,
 nonoverlapping, and remain live and immutable while findings are consumed.
+With a nil `growth_allocator`, these buffers have fixed capacity. Otherwise
+recording and preflight may allocate larger buffers from that allocator and
+copy the recorded prefixes. The caller owns every resulting allocation and
+keeps every previous buffer generation live until all sink snapshots and
+findings are discarded; this preserves by-value sink rollback and references
+inside copied messages. The allocator and its state live through that period.
 The caller initializes all counters to zero and provides exclusive access during
 checking. The package-private `retained_record_diagnostic` validates one finding
 whose input storage must not overlap those buffers and copies its strings,
@@ -3626,11 +3635,23 @@ warnings and information do not consume the limit. The budget is stored by
 value, so copying and restoring the complete sink also rolls it back.
 Reaching the limit does not by itself authorize a source rejection: the caller
 must establish the reference's phase and event ordering. Invalid sink state or an
-invalid finding returns `Invalid_Value`. Insufficient capacity returns
-`Exhausted` without changing the sink or its buffers. The call allocates
-nothing, performs no I/O, is deterministic, and permits cancellation between
+invalid finding returns `Invalid_Value`. Insufficient fixed capacity returns `Exhausted` without changing the sink or
+its buffers. Growth allocation failure returns `Allocation_Failed` without
+changing the sink or its buffers; any allocations already made during that
+attempt remain owned by the caller. The call performs no I/O, is deterministic
+for equal inputs and allocator behavior, and permits cancellation between
 calls. This is diagnostic collection, not source-error recovery or proof of
 successful checking; ordering and publication belong to the driver.
+
+The package-private `retained_diagnostic_reserve` preflights additional counts
+of messages, labels and notes and additional text bytes. Counts are
+nonnegative; invalid sink state returns `Invalid_Value`, count overflow or
+insufficient fixed capacity returns `Exhausted`, and an unrepresentable
+allocation returns `Too_Large`. It grows buffers when a
+growth allocator is supplied, committing all new buffers together; an
+allocation failure leaves the sink unchanged. It does not change diagnostic
+counts, error budgets or stop state. It has the sink's allocator, ownership,
+lifetime, determinism and cancellation requirements.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
@@ -4796,7 +4817,12 @@ not constitute a complete package. A direct
 import without a resolved target is uncovered. Invalid indices, duplicate import
 records, mismatched source spans and invalid trees are errors. The call owns and destroys its
 semantic artifact, checker, scopes, and temporary declaration buffers; it
-retains no input and performs no I/O. Cancellation is between calls. It
+retains no input and performs no I/O. Its diagnostic buffers grow on demand
+through the supplied scratch allocator; all generations remain live through
+the call and are released before return. Name-collision validation grows
+temporary buffers on demand up to the original graph-derived record and byte
+capacities, preserving exhaustion when those capacities are insufficient.
+Cancellation is between calls. It
 propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
 

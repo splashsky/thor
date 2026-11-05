@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "core:mem"
 
 Retained_Diagnostic_Sink :: struct {
 	messages: []diagnostic.Message,
@@ -15,4 +16,5 @@ Retained_Diagnostic_Sink :: struct {
 	error_count: int,
 	budget_stopped: bool,
 	warnings_as_errors: bool,
+	growth_allocator: mem.Allocator,
 }

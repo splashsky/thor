@@ -3,7 +3,6 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
-import "../diagnostic"
 import "core:mem"
 
 Retained_Program_File :: struct {
@@ -446,23 +445,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	}
 	if capacity > (max(int) - text_capacity) / 256 {return {}, .Too_Large}
 	text_capacity += capacity * 256
-	messages := make([]diagnostic.Message, capacity, input.scratch)
-	labels := make([]diagnostic.Label, capacity, input.scratch)
-	notes := make([]string, capacity, input.scratch)
-	text := make([]u8, text_capacity, input.scratch)
 	contexts := make([]Retained_Declaration_File, len(input.files), input.scratch)
 	bodies := make([]Retained_Program_Body, capacity, input.scratch)
 	defer {
-		if messages != nil {delete(messages, input.scratch)}
-		if labels != nil {delete(labels, input.scratch)}
-		if notes != nil {delete(notes, input.scratch)}
-		if text != nil {delete(text, input.scratch)}
 		if contexts != nil {delete(contexts, input.scratch)}
 		if bodies != nil {delete(bodies, input.scratch)}
 	}
-	if len(messages) != capacity || len(labels) != capacity || len(notes) != capacity ||
-	   len(text) != text_capacity ||
-	   len(contexts) != len(input.files) || len(bodies) != capacity {return {}, .Allocation_Failed}
+	if len(contexts) != len(input.files) || len(bodies) != capacity {return {}, .Allocation_Failed}
 	for file, index in input.files {
 		view, view_error := source.view(file.snapshot)
 		if view_error != .None {return {}, .Invalid_Value}
@@ -475,9 +464,15 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		}
 	}
 	limit := input.error_limit if input.error_limit > 0 else 36
+	storage := Retained_Diagnostic_Storage{
+		backing = input.scratch,
+		blocks = make([dynamic][]u8, 0, 0, input.scratch),
+	}
+	defer retained_diagnostic_storage_destroy(&storage)
 	sink := Retained_Diagnostic_Sink{
-		messages = messages, labels = labels, notes = notes, text = text, error_limit = limit,
+		error_limit = limit,
 		warnings_as_errors = input.options.warnings_as_errors,
+		growth_allocator = {retained_diagnostic_storage_allocator, &storage},
 	}
 	name_index: Retained_Name_Index
 	defer retained_name_index_destroy(&name_index)
@@ -789,6 +784,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if file.package_index != input.initial_package {continue}
 		first, token_error := syntax.token(file.tree, 0)
 		if token_error != .None {return {}, .Invalid_Value}
+		if reserve_error := retained_diagnostic_reserve(&sink, 1, 0, 0, 0); reserve_error != .None {return {}, reserve_error}
 		entry_error := retained_check_missing_entry(checker, packages[input.initial_package], first.span, input.options, &sink)
 		if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Entry, .File, &sink, contexts)}
 		if entry_error != .None {return {}, entry_error}

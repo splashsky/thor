@@ -135,9 +135,11 @@ retained_program_sort_findings :: proc(sink: ^Retained_Diagnostic_Sink, files: [
 		if same {
 			previous := &sink.messages[write - 1]
 			if len(current.notes) != 0 {
-				if len(previous.notes) > len(sink.notes) - sink.note_count ||
-				   len(current.notes) > len(sink.notes) - sink.note_count - len(previous.notes) {
-					return .Exhausted
+				if len(previous.notes) > max(int) - len(current.notes) {return .Exhausted}
+				required := len(previous.notes) + len(current.notes)
+				if required > len(sink.notes) - sink.note_count {
+					if sink.growth_allocator.procedure == nil {return .Exhausted}
+					if error := retained_diagnostic_reserve(sink, 0, 0, required, 0); error != .None {return error}
 				}
 				start := sink.note_count
 				for note in previous.notes {

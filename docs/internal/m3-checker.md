@@ -380,6 +380,17 @@ do not add evidence logs, counts or per-commit narration.
     There were no `Checking_Options` stops. Name diagnostics still require
     the later graph obligations and their reference emission order to be
     established before they can be published.
+  - 2026-11-04: After replaying resolved type names, the profile-`11`,
+    two-job census had 664 matches and 5,331 uncovered of 5,995 cases, with
+    no tool failures. Empty main advances from `Type_Info_Integer` to the
+    uninitialized `type_table` at `base/runtime/core.odin:284` (decl).
+    A procedure-group replay sample stops at its first member identifier
+    before producing a group operand (generics / expr).
+  - 2026-11-04: On the same post-replay `-o:speed` probe and reference
+    profile, median peak commit across three runs fell from 667.57 to
+    444.45 MiB for `shared_name_later_const_runtime` and from 138.84 to
+    118.30 MiB for empty main. A 29-case name/diagnostic subset retained
+    byte-identical probe records, with no tool failures.
 
 ## 5. How to measure
 

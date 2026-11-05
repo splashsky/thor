@@ -215,13 +215,31 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	   sink.label_count < 0 || sink.label_count > len(sink.labels) ||
 	   sink.note_count < 0 || sink.note_count > len(sink.notes) ||
 	   sink.text_count < 0 || sink.text_count > len(sink.text) {return {}, .Invalid_Value}
-	if len(findings) > len(sink.messages) - sink.message_count {return {}, .Exhausted}
-	remaining := len(sink.text) - sink.text_count
-	for finding in findings {
-		message := diagnostic.Message{code = "SEM063", severity = .Error, primary = finding.span, message = finding.message}
-		if !diagnostic.validate(message) {return {}, .Invalid_Value}
-		if !retained_diagnostic_fits(&remaining, message.code) ||
-		   !retained_diagnostic_fits(&remaining, message.message) {return {}, .Exhausted}
+	if sink.growth_allocator.procedure == nil {
+		if len(findings) > len(sink.messages) - sink.message_count {return {}, .Exhausted}
+		remaining := len(sink.text) - sink.text_count
+		for finding in findings {
+			message := diagnostic.Message{code = "SEM063", severity = .Error, primary = finding.span, message = finding.message}
+			if !diagnostic.validate(message) {return {}, .Invalid_Value}
+			if len(message.code) > remaining {return {}, .Exhausted}
+			remaining -= len(message.code)
+			if len(message.message) > remaining {return {}, .Exhausted}
+			remaining -= len(message.message)
+		}
+	} else {
+		if len(findings) > max(int) - sink.message_count {return {}, .Exhausted}
+		text_size := 0
+		for finding in findings {
+			message := diagnostic.Message{code = "SEM063", severity = .Error, primary = finding.span, message = finding.message}
+			if !diagnostic.validate(message) {return {}, .Invalid_Value}
+			for value in ([?]string{message.code, message.message}) {
+				if len(value) > max(int) - text_size {return {}, .Exhausted}
+				text_size += len(value)
+			}
+		}
+		if reserve_error := retained_diagnostic_reserve(sink, len(findings), 0, 0, text_size); reserve_error != .None {
+			return {}, reserve_error
+		}
 	}
 	operand := Retained_Operand{mode = .Invalid}
 	checker := (^Retained_Checker_Data)(input.checker)

@@ -102,23 +102,49 @@ retained_program_name_findings :: proc(
 	artifact: Artifact, sink: ^Retained_Diagnostic_Sink, files: []Retained_Declaration_File,
 	capacity, text_capacity: int, allocator: mem.Allocator,
 ) -> (Retained_Program_Result, Error) {
-	messages := make([]diagnostic.Message, capacity, allocator)
-	labels := make([]diagnostic.Label, capacity, allocator)
-	text := make([]u8, text_capacity, allocator)
-	defer {
-		if messages != nil {delete(messages, allocator)}
-		if labels != nil {delete(labels, allocator)}
+	if capacity < 0 || text_capacity < 0 {return {}, .Invalid_Value}
+	message_size, label_size, text_size := min(capacity, 8), min(capacity, 16), min(text_capacity, 256)
+	for {
+		messages := make([]diagnostic.Message, message_size, allocator)
+		labels := make([]diagnostic.Label, label_size, allocator)
+		text := make([]u8, text_size, allocator)
+		if len(messages) != message_size || len(labels) != label_size || len(text) != text_size {
+			if text != nil {delete(text, allocator)}
+			if labels != nil {delete(labels, allocator)}
+			if messages != nil {delete(messages, allocator)}
+			return {}, .Allocation_Failed
+		}
+		count, error := validate_names(artifact, messages, labels, text)
+		if error != .Exhausted {
+			if error == .None {
+				if count == 0 {
+					error = .Invalid_Value
+				} else {
+					error = retained_program_release_held(sink, messages[:count])
+				}
+			}
+			if text != nil {delete(text, allocator)}
+			if labels != nil {delete(labels, allocator)}
+			if messages != nil {delete(messages, allocator)}
+			if error != .None && error != .Diagnostic_Limit {return {}, error}
+			return retained_program_recorded(.Names, .Name, sink, files)
+		}
 		if text != nil {delete(text, allocator)}
+		if labels != nil {delete(labels, allocator)}
+		if messages != nil {delete(messages, allocator)}
+		if count == message_size {
+			if message_size == capacity {return {}, .Exhausted}
+			message_size += min(capacity - message_size, max(1, message_size))
+		} else if count >= label_size / 2 && label_size < capacity {
+			label_size += min(capacity - label_size, max(1, label_size))
+		} else if text_size < text_capacity {
+			text_size += min(text_capacity - text_size, max(1, text_size))
+		} else if label_size < capacity {
+			label_size += min(capacity - label_size, max(1, label_size))
+		} else {
+			return {}, .Exhausted
+		}
 	}
-	if len(messages) != capacity || len(labels) != capacity || len(text) != text_capacity {
-		return {}, .Allocation_Failed
-	}
-	count, error := validate_names(artifact, messages, labels, text)
-	if error != .None {return {}, error}
-	if count == 0 {return {}, .Invalid_Value}
-	held_error := retained_program_release_held(sink, messages[:count])
-	if held_error != .None && held_error != .Diagnostic_Limit {return {}, held_error}
-	return retained_program_recorded(.Names, .Name, sink, files)
 }
 
 @(private="package", require_results)
