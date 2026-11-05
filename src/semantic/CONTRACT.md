@@ -6093,7 +6093,11 @@ checking cannot establish termination.
 The body walker enters parameters and polymorphic bindings before the body,
 and introduces ordinary local variables only after checking their initializers.
 Direct local constants and constants in selected body `when` branches are
-collected before sequential variables. Selected `when` statements introduce
+collected before sequential variables. An un-attributed, single-name local
+constructed type declaration directly in a lexical block resolves and binds
+its artifact-owned type in that scope; named types retain their nominal
+identity. A canonical typeid name is not inferred for a local declaration,
+so consumers requiring one must fail closed. Selected `when` statements introduce
 ordinary locals when checked. Their conditions are checked again against the
 live sequential scope; a nonconstant condition reports the reference finding,
 and a changed branch selection remains uncovered. A nested procedure cannot capture outer ordinary local

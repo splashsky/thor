@@ -1538,6 +1538,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-runtime-composite" && path != "/retained-runtime-composite-wrapped" &&
 	   path != "/retained-runtime-composite-invalid" && path != "/retained-runtime-composite-invalid-wrapped" &&
 	   path != "/retained-local-uninitialized" && path != "/retained-local-uninitialized-wrapped" &&
+	   path != "/retained-local-type" && path != "/retained-local-type-wrapped" &&
 	   path != "/retained-pointer-assignment" && path != "/retained-pointer-assignment-wrapped" &&
 	   path != "/retained-pointer-parameter-assign" && path != "/retained-pointer-parameter-assign-wrapped" &&
 	   path != "/retained-field-assignment" && path != "/retained-field-assignment-wrapped" &&
@@ -2168,6 +2169,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nS :: struct {x:int}\nU :: union {}\nf :: proc \"contextless\" () {a:int; _=a; p:^int; _=p; s:S; _=s; u:U; _=u}\n"
 	case "/retained-local-uninitialized-wrapped/a.odin":
 		text = "package p\nS :: (struct {x:(int)})\nU :: (union {})\nf :: (proc \"contextless\" () {a:(int); _=(a); p:(^(int)); _=(p); s:(S); _=(s); u:(U); _=(u)})\n"
+	case "/retained-local-type/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {S :: struct {x:int}; V :: #simd[4]u32; s:S; v:V; s.x=1; _=s; _=v}\n"
+	case "/retained-local-type-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () {S :: (struct {x:(int)}); V :: (#simd[(4)](u32)); s:(S); v:(V); (s.x)=(1); _=(s); _=(v)})\n"
 	case "/retained-pointer-assignment/a.odin":
 		text = "package p\nS :: struct {x:int}\nf :: proc \"contextless\" (a, b:^S) {a^=b^}\ng :: proc \"contextless\" (p, q:^int) {p^, q^ = q^, p^}\n"
 	case "/retained-pointer-assignment-wrapped/a.odin":
@@ -2847,6 +2852,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-runtime-composite/b.odin", "/retained-runtime-composite-wrapped/b.odin",
 	     "/retained-runtime-composite-invalid/b.odin", "/retained-runtime-composite-invalid-wrapped/b.odin",
 	     "/retained-local-uninitialized/b.odin", "/retained-local-uninitialized-wrapped/b.odin",
+	     "/retained-local-type/b.odin", "/retained-local-type-wrapped/b.odin",
 	     "/retained-pointer-assignment/b.odin", "/retained-pointer-assignment-wrapped/b.odin",
 	     "/retained-pointer-parameter-assign/b.odin", "/retained-pointer-parameter-assign-wrapped/b.odin",
 	     "/retained-field-assignment/b.odin", "/retained-field-assignment-wrapped/b.odin",
@@ -4233,6 +4239,24 @@ graph_retained_program_checks_pointer_assignments :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_local_constructed_types :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-local-type", "/retained-local-type-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 

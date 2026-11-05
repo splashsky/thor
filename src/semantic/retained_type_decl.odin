@@ -85,6 +85,16 @@ retained_type_constructor :: proc "contextless" (kind: syntax.Kind) -> bool {
 retained_validate_type_declaration_context :: proc(input: Retained_Check_Input, entry: Retained_Declaration, report: ^Uncovered_Report) -> Error {
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return .Invalid_Value}
+	if entry.declaring_scope != entry.file_scope {
+		if declaration.kind != .Local_Declaration || declaration.parent == 0 ||
+		   input.lexical_body == nil || entry.enclosing_procedure == 0 {
+			return retained_uncovered_node(input, report)
+		}
+		parent, parent_error := syntax.node(input.tree, declaration.parent)
+		if parent_error != .None {return .Invalid_Value}
+		if parent.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+		return .None
+	}
 	if declaration.kind != .Value_Declaration {return retained_uncovered_node(input, report)}
 	if declaration.parent == 1 {return .None}
 	parent, parent_error := syntax.node(input.tree, declaration.parent)
@@ -110,7 +120,7 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	if artifact_error != .None {return {}, artifact_error}
 	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
 	entry := data.declarations[index]
-	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
+	if entry.collected.value_index != 0 {
 		return {}, retained_uncovered_node(input, report)
 	}
 	if context_error := retained_validate_type_declaration_context(input, entry, report); context_error != .None {
@@ -123,6 +133,17 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 		node, node_error := syntax.node(input.tree, part)
 		if node_error != .None {return {}, .Invalid_Value}
 		if node.kind == .Name {names += 1}
+		if node.kind == .Name_List {
+			name, name_error := syntax.first_child(input.tree, part)
+			if name_error != .None {return {}, .Invalid_Value}
+			for name != 0 {
+				name_node, name_node_error := syntax.node(input.tree, name)
+				if name_node_error != .None || name_node.kind != .Name {return {}, .Invalid_Value}
+				names += 1
+				name, name_error = syntax.next_sibling(input.tree, name)
+				if name_error != .None {return {}, .Invalid_Value}
+			}
+		}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return {}, .Invalid_Value}
 	}
