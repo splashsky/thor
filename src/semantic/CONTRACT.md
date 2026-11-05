@@ -6080,9 +6080,10 @@ order before assigning each value and installing any name, provided each value
 defaults to a typed basic and all the same collision exclusions hold.
 Other tuple declarations, multiple-value expansions and unproven collisions remain uncovered.
 An inferred local
-procedure variable also requires a directly or parenthesized literal whose
-matching owner, expression and signature have a checked body association;
-explicit procedure types and other inferred non-basic values remain uncovered.
+declaration accepts checked value, variable, or constant operands of proven
+non-basic types, except tuple and empty-union types. The expression checker
+still requires procedure literals to have a checked body association.
+Explicit non-basic declarations remain covered only as described below.
 An explicitly typed non-basic local additionally accepts a contextual compound
 literal when the resolved destination is complete, the expression checker
 returns a clean value of that exact type, and all ordinary declaration collision
