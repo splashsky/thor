@@ -6212,10 +6212,12 @@ remain uncovered except for the explicit-type cases below.
 An explicitly typed multi-name local also binds a proven declared type when
 uninitialized, and checks matching scalar lists or tuple elements against that
 type. Static and thread-local multi-name locals retain the same per-binding
-storage and constant-initializer rules; unproved arities, conversions and
-all-blank declarations remain uncovered. In a mixed binding, a blank name
-reports the first applicable static, rodata, or thread-local finding and is
-not installed or subject to static initializer checks.
+storage and constant-initializer rules; unproved arities and conversions remain
+uncovered. An all-blank binding reports no new declarations before checking
+its values, unless attribute findings leave that diagnostic order unproved.
+Blank names after the first in an all-blank declaration, and blank names in a
+mixed binding, report the first applicable static, rodata, or thread-local
+finding. Blank names are never installed or subject to static initializer checks.
 An inferred local
 declaration accepts checked value, variable, context, or constant operands of proven
 non-basic types, except tuple and empty-union types. The expression checker

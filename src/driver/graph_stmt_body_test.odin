@@ -394,7 +394,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, b := pair(); _ = b; _ = x}\n", "", 0, .None},
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, b, c := pair(); _, _, _ = a, b, c; _ = x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {a, a := pair(); _ = a; _ = x}\n", "", 0, .Uncovered_Construct},
-		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, _ := pair(); _ = x}\n", "", 0, .Uncovered_Construct},
+		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) {_, _ := pair(); _ = x}\n", "No new declarations on the left hand side", 1, .None},
 		{"package p\nf :: proc(x: $T, pair: proc \"contextless\" () -> (T, T)) -> (a: T) {a, b := pair(); _ = b; return x}\n", "", 0, .Uncovered_Construct},
 		{"package p\nmain :: proc() {if 1 == 1 do _ = 1; else do _ = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {if (1 == 1) do _ = 1; else do _ = 2}\n", "", 0, .None},
@@ -574,6 +574,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nf :: proc(v: int) {defer {@(static) x := v; _ = x}}\n", "'static' variables cannot be declared within a defer statement", 1, .None},
 		{"package p\nf :: proc(v: int) {@(static, thread_local) x := v; _ = x}\n", "The 'static' attribute is not needed if 'thread_local' is applied", 1, .None},
 		{"package p\nmain :: proc() {@(static, rodata) _ := 1}\n", "No new declarations on the left hand side", 1, .None},
+		{"package p\nmain :: proc() {@(static) _, _ := 1, 2}\n", "No new declarations on the left hand side", 2, .None},
 		{"package p\nmain :: proc() {if 1 {_ = 1} else {_ = 2}}\n", "Non-boolean condition in 'if' statement", 1, .None},
 		{"package p\nmain :: proc() {missing()}\n", "Undeclared name: missing", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc(value: int) {}\n", "", 0, .None},
@@ -670,6 +671,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
 			if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; x = 2}\n" {
 				testing.expect_value(t, messages[0].primary, source.Span{1, 52, 53})
+			} else if example.text == "package p\nmain :: proc() {@(static) _, _ := 1, 2}\n" {
+				testing.expect_value(t, messages[1].message, "The 'static' attribute is not allowed to be applied to '_'")
 			} else if example.text == "package p\nmain :: proc() {@(static, rodata) a, b := 1, 2; a, b = 3, 4}\n" {
 				testing.expect_value(t, messages[1].message, "Assignment to variable 'b' marked as @(rodata) is not allowed")
 			} else if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; (x) = 2}\n" {

@@ -343,9 +343,6 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		   node.span.end > u64(len(view.text)) {return .Invalid_Value}
 		spelling := view.text[int(node.span.start):int(node.span.end)]
 		if spelling == "" {return .Invalid_Value}
-		if storage_error := retained_stmt_storage_name_check(input, report, node.span, spelling, storage, true); storage_error != .None {
-			return storage_error
-		}
 		if spelling != "_" {
 			nonblank = true
 			if scope_member(artifact, input.scope, spelling, false) != 0 {
@@ -370,7 +367,16 @@ retained_stmt_multi_declaration :: proc(input: Retained_Check_Input, report: ^Un
 		name, name_error = syntax.next_sibling(input.tree, name)
 		if name_error != .None {return .Invalid_Value}
 	}
-	if !nonblank {return retained_uncovered_node(input, report)}
+	if !nonblank {
+		if storage.attribute_findings {return retained_uncovered_node(input, report)}
+		if blank_error := retained_stmt_blank_declaration(input, report); blank_error != .None {return blank_error}
+	}
+	for binding, index in bindings {
+		if !nonblank && index == 0 {continue}
+		if storage_error := retained_stmt_storage_name_check(input, report, binding.span, binding.name, storage, true); storage_error != .None {
+			return storage_error
+		}
+	}
 	for edge in artifact.usings {
 		if edge.scope == input.scope {return retained_uncovered_node(input, report)}
 	}
