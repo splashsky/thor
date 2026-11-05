@@ -367,6 +367,7 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			if (from.typed != .Invalid || from.untyped == .Bool) && to.typed != .Invalid && !equal {
 				result := operand
 				result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+				result.writable_indirect = false
 				return result, .None
 			}
 		}

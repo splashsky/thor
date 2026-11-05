@@ -24056,6 +24056,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3numeric_boolean_cast",
+      "category": "expressions",
+      "path": "cases/m3numeric_boolean_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_boolean_cast_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_boolean_cast_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",
