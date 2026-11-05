@@ -178,6 +178,9 @@ given where a case exists.
 - A named Boolean argument to an integer value parameter reports the same
   conversion error as its positional counterpart (`m3generics_value_named_bool`
   and `_wrapped`).
+- An untyped integer passed to a Boolean value parameter reports its exact
+  conversion error, including the `false` suggestion for zero
+  (`m3generics_value_integer_bool` and `_wrapped`).
 - A type supplied to a procedure value parameter is rejected as nonconstant
   (`m3generics_value_type_argument` and `_wrapped`).
 - Boolean value parameters bind and reuse instances by their exact value

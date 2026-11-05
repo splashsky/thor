@@ -149,10 +149,12 @@ retained_generic_value_bool_mismatch :: proc(input: Retained_Check_Input, id: sy
 	basic, basic_error := retained_basic_info(checker.artifact, value.type)
 	if basic_error == .Invalid_Kind {return false, .None}
 	if basic_error != .None {return false, basic_error}
-	if basic.untyped != .Bool {return false, .None}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
-	if class != .Integer {return false, .None}
+	if basic.untyped == .Integer && class == .Bool {
+		return retained_generic_integer_bool_conversion(input, id, value, destination, owner, callee_span, report)
+	}
+	if basic.untyped != .Bool || class != .Integer {return false, .None}
 	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
 	return retained_generic_bool_conversion(input, id, value, destination)
 }

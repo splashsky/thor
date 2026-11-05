@@ -3,6 +3,54 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../syntax"
+import "core:mem"
+
+@(private="package", require_results)
+retained_generic_integer_bool_conversion :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, value: Retained_Operand, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	if input.diagnostics == nil {return false, .Uncovered_Construct}
+	if value.mode != .Constant || value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return false, .Invalid_Value}
+	node, node_error := syntax.node(input.tree, argument)
+	if node_error != .None || source.validate_span(input.snapshot, node.span) != .None ||
+	   node.span.end - node.span.start > u64((max(int) - 64) / 3) {return false, .Invalid_Value}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	spelling := make([]u8, int(node.span.end - node.span.start) * 3 + 64, scratch)
+	if spelling == nil {return false, .Allocation_Failed}
+	length, spelling_error := retained_generic_where_spelling(input, argument, spelling)
+	if spelling_error == .Uncovered_Construct || spelling_error == .Too_Small {return false, .None}
+	if spelling_error != .None {return false, spelling_error}
+	type_name, type_ok := render_deref_type(checker.artifact, destination, input.description, scratch)
+	if !type_ok {return false, .None}
+	formatted_buffer: [256]u8
+	formatted, format_error := retained_exact_format(input.checker, value.exact, 32, formatted_buffer[:], scratch)
+	if format_error == .Too_Small {return false, .None}
+	if format_error != .None {return false, format_error}
+	zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+	is_zero, zero_error := exact_compare(.Equal, checker.values[int(value.exact) - 1].value, zero, scratch)
+	if zero_error != .None {return false, zero_error}
+	suggestion := " - Did you want 'false'?" if is_zero else ""
+	parts := [?]string{"Cannot convert '", string(spelling[:length]), "' to '", type_name, "' from 'untyped integer', got ", formatted, suggestion}
+	size := 0
+	for part in parts {
+		if len(part) > max(int) - size {return false, .Too_Large}
+		size += len(part)
+	}
+	message := make([]u8, size, scratch)
+	if message == nil {return false, .Allocation_Failed}
+	at := 0
+	for part in parts {at += copy(message[at:], part)}
+	recheck := input
+	recheck.node, recheck.expected_type, recheck.diagnostics = argument, 0, nil
+	if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
+	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM015", severity = .Error, primary = node.span, message = string(message),
+	})
+	return error == .None, error
+}
 
 @(private="package", require_results)
 retained_generic_bool_conversion :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, value: Retained_Operand, destination: Type_ID) -> (bool, Error) {
