@@ -718,9 +718,42 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		}
 	}
 	if input.body_census != nil && input.body_census.count != 0 {return census_first, .Uncovered_Construct}
-	if foreign_pending.import_count != 0 {
-		first := foreign_pending.imports[0]
-		return {stage = .Completeness, first = first.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct
+	for imp in foreign_pending.imports[:foreign_pending.import_count] {
+		index := -1
+		for _, file_index in input.files {
+			if files[file_index].scope == imp.scope {
+				if index != -1 {return {}, .Invalid_Scope}
+				index = file_index
+			}
+		}
+		if index < 0 {return {}, .Invalid_Scope}
+		check := retained_program_context(input, checker, imp.scope, packages[input.runtime_package], index, contexts, &sink)
+		check.node = imp.declaration.declaration
+		attributes, valid, attribute_error := retained_check_foreign_import_attributes(check, &report)
+		if attribute_error == .Uncovered_Construct {return retained_program_uncovered(.Completeness, &report)}
+		if attribute_error == .Diagnostic_Limit {return retained_program_recorded(.Completeness, .Foreign_Import_Declaration, &sink, contexts)}
+		if attribute_error != .None {return {}, attribute_error}
+		if !valid {return retained_program_recorded(.Completeness, .Foreign_Import_Declaration, &sink, contexts)}
+		values_valid, value_error := retained_check_foreign_import_values(check, &report)
+		if value_error == .Uncovered_Construct {return retained_program_uncovered(.Completeness, &report)}
+		if value_error == .Diagnostic_Limit {return retained_program_recorded(.Completeness, .Foreign_Import_Declaration, &sink, contexts)}
+		if value_error != .None {return {}, value_error}
+		if !values_valid {return retained_program_recorded(.Completeness, .Foreign_Import_Declaration, &sink, contexts)}
+		path := ""
+		for fact in input.foreign_import_paths {
+			if fact.file == imp.declaration.file && fact.declaration == imp.declaration.declaration {
+				if path != "" || fact.path == "" {return {}, .Invalid_Value}
+				path = fact.path
+			}
+		}
+		if path == "" || retained_foreign_import_source_extension(path) {
+			return {stage = .Completeness, first = imp.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct
+		}
+		if attributes.required {
+			if root_error := artifact_record_retention_root(artifact, {symbol = imp.declaration.symbol, reason = .Required, span = imp.item.span}); root_error != .None {
+				return {}, root_error
+			}
+		}
 	}
 	for link in (^Retained_Checker_Data)(checker).procedure_links {
 		if link.name == 0 {continue}

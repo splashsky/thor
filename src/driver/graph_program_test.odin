@@ -6,6 +6,49 @@ import "../syntax"
 import "core:testing"
 
 @(test)
+retained_program_checks_foreign_import_after_bodies :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, path: string, first: syntax.Kind}{
+		{"package p\nforeign import lib \"system:Kernel32.lib\"\nf :: proc() {}\n", "Kernel32.lib", .File},
+		{"package p\n@(tag=(\"ok\")) foreign import lib \"system:Kernel32.lib\"\nf :: (proc() {})\n", "Kernel32.lib", .File},
+		{"package p\nforeign import lib \"system:source.c\"\nf :: proc() {}\n", "source.c", .Foreign_Import_Declaration},
+		{"package p\nforeign import lib \"system:source.CPP\"\nf :: proc() {}\n", "source.CPP", .Foreign_Import_Declaration},
+		{"package p\nforeign import lib {\"system:Kernel32.lib\"}\nf :: proc() {}\n", "", .Foreign_Import_Declaration},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		declaration := syntax.Node_ID(0)
+		for node, i in nodes {
+			if node.kind == .Foreign_Import_Declaration {declaration = syntax.Node_ID(i + 1)}
+		}
+		if !testing.expect(t, declaration != 0) {return}
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		paths: [1]semantic.Retained_Foreign_Import_Path
+		path_count := 0
+		if example.path != "" {
+			paths[0] = {file = 1, declaration = declaration, path = example.path}
+			path_count = 1
+		}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, scratch = context.allocator, foreign_import_paths = paths[:path_count],
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness && result.first_kind == example.first,
+		                "%q: got %v at %v", example.text, result.stage, result.first_kind)
+	}
+}
+
+@(test)
 retained_program_defers_diagnostics_until_foreign_paths_are_proven :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"package p\nx :: 1\nx :: 2\nforeign import lib \"system:a\"\n",

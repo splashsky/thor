@@ -119,6 +119,10 @@ given where a case exists.
 - An unaliased import from directory `bad-name` is rejected; the aliased form is accepted (`m3decl_invalid_import_name`).
 - `foreign import "system:abc.lib"` is accepted on windows_amd64 and rejected on js_wasm32 (invalid library name, undeclared `abc`); `.o` is accepted on both (`m3decl_foreign_implicit_paths`, `m3decl_foreign_implicit_wasm`).
 - Missing relative and `system:` libraries do not fail `check`; constant path lists are accepted; invalid attributes, nonconstant paths and duplicate library names are rejected.
+- A resolved foreign-import path with a case-insensitive C, C++ or header
+  extension is rejected after procedure bodies (`m3linkage_foreign_source` and
+  `_wrapped`); an ordinary system library path is accepted
+  (`m3linkage_foreign_literal` and `_wrapped`).
 - Link names are compared after body checking, in source order; similar signatures are accepted, different parameter counts are rejected at the later procedure naming the earlier one.
 - `odin check` does not accept `-sanitize`; `ODIN_SANITIZER_FLAGS` is a named `u32`-backed bit set.
 - `intrinsics.is_package_imported` tests parsed package names (not aliases or directories), including the initial and runtime packages but not the virtual intrinsics package.
@@ -286,6 +290,9 @@ do not add evidence logs, counts or per-commit narration.
   forward `when`; the allocation failure
   (826 MiB peak) seen in the census on `shared_name_later_const_runtime`.
 - Notes:
+  - 2026-11-05: Active literal foreign imports with proven resolved paths
+    pass post-body attribute and value checking; rejected extensions and
+    path lists without per-entry resolution facts remain uncovered.
 
 ### builtins: builtin-call checking
 

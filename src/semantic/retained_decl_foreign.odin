@@ -5,6 +5,31 @@ import "../source"
 import "../syntax"
 import "core:mem"
 
+@(private="package", require_results)
+retained_foreign_import_source_extension :: proc(path: string) -> bool {
+	start := 0
+	for c, i in path {
+		if c == '/' || c == '\\' {start = i + 1}
+	}
+	dot := -1
+	for i := start; i < len(path); i += 1 {
+		if path[i] == '.' {dot = i}
+	}
+	if dot < 0 {return false}
+	extension := path[dot:]
+	for prohibited in ([?]string{".c", ".cpp", ".cxx", ".h", ".hpp", ".hxx"}) {
+		if len(extension) != len(prohibited) {continue}
+		matches := true
+		for i in 0..<len(extension) {
+			c := extension[i]
+			if c >= 'A' && c <= 'Z' {c += 'a' - 'A'}
+			if c != prohibited[i] {matches = false; break}
+		}
+		if matches {return true}
+	}
+	return false
+}
+
 @(require_results)
 retained_check_foreign_import_values :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
 	node, error := retained_check_node(input, report)

@@ -5341,9 +5341,14 @@ completed without diagnostics, including for unselected `when` branches.
 The call then resolves registered non-foreign constants and variables and procedure signatures on demand,
 queues their authenticated procedure-expression nodes,
 checks deferred file-level statements, checks every prepared body including
-library bodies, and checks for a missing initial entry. Before entry checking,
-including when there are no bodies, any active inventoried foreign import remains uncovered until its deferred
-attributes, list values and full paths have been validated. It propagates the
+library bodies, and checks for a missing initial entry. After bodies it checks
+the attributes and values of each active inventoried foreign import. A
+single-literal import with an authoritative resolved-path fact proceeds past
+this obligation when the path does not end in a case-insensitive C, C++ or
+header extension. Required imports record a required retention root. Findings,
+prohibited extensions and path lists without per-entry resolution evidence
+remain uncovered; the call does not treat them as valid imports. Path checking
+does not test library existence. It propagates the
 first pending procedure link-name obligation as uncovered after body checking
 and before entry checking; it does not treat an unvalidated name as unique.
 It propagates the
