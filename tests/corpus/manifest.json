@@ -75595,6 +75595,10 @@
     {"id": "m3fmt_rodata_assign", "category": "expression_rejection", "path": "cases/m3fmt_rodata_assign", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "marked as @(rodata) is not allowed"},
     {"id": "m3fmt_rodata_assign_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_assign_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "marked as @(rodata) is not allowed"},
     {"id": "m3fmt_rodata_badattr", "category": "expression_rejection", "path": "cases/m3fmt_rodata_badattr", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'rodata' does not have any parameters"},
-    {"id": "m3fmt_rodata_badattr_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_badattr_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'rodata' does not have any parameters"}
+    {"id": "m3fmt_rodata_badattr_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_badattr_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'rodata' does not have any parameters"},
+    {"id": "m3fmt_deferred_inline", "category": "checker_expressions", "path": "cases/m3fmt_deferred_inline", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_deferred_inline_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_deferred_inline_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_deferred_inline_bad", "category": "expression_rejection", "path": "cases/m3fmt_deferred_inline_bad", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "parameters do not match the inputs"},
+    {"id": "m3fmt_deferred_inline_bad_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_deferred_inline_bad_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "parameters do not match the inputs"}
   ]
 }

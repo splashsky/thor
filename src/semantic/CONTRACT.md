@@ -3991,8 +3991,9 @@ and discharge all other graph obligations. Unsupported attribute combinations,
 signatures, conventions and disabled lifecycle checking remain uncovered.
 The recorded root alone does not authorize lowering or execution.
 Represented deferred-procedure attributes on non-polymorphic declarations
-resolve a nondeferred procedure target and validate its parameter types against
-the selected input and output types, including pointer variants. A checked
+resolve a nondeferred procedure target, including one with a represented inline
+policy, and validate its parameter types against the selected input and output
+types, including pointer variants. A checked
 attribute records its target dependency and checker-owned procedure facts;
 forks copy those facts and rollback removes facts added after a checkpoint.
 Calls through the original procedure entity remain uncovered until implicit
