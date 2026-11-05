@@ -74252,6 +74252,58 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_nested_binding",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_nested_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_nested_binding_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_nested_binding_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_nested_duplicate",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_nested_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'T'"
+    },
+    {
+      "id": "m3fmt_generic_nested_duplicate_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_nested_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'T'"
+    },
+    {
+      "id": "m3fmt_generic_nested_collision",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_nested_collision",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'U'"
+    },
+    {
+      "id": "m3fmt_generic_nested_collision_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_nested_collision_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'U'"
+    },
+    {
       "id": "m3fmt_generic_proc_parameter",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_proc_parameter",

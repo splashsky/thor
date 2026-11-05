@@ -5523,7 +5523,9 @@ must satisfy the vector element rules. SIMD overload-pattern equivalence remains
 uncovered rather than being treated as an SOA pattern. Nested procedure types
 may use previously bound generic types in checked parameter and result types;
 their local names shadow outer bindings and must be unique. Unsupported nested
-defaults, variadics, tags and newly declared polymorphic names remain uncovered.
+defaults, variadics and tags remain uncovered. Polymorphic names declared by a
+nested signature are also bound in the outer generic scope after the nested
+signature is proven; collisions in either scope remain uncovered.
 Default expressions use a signature scope and the written
 calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
