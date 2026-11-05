@@ -1331,6 +1331,14 @@ attributes, effects and all other declaration obligations. An emitted signature
 diagnostic records an invalid operand rather than a callable type. Repeated
 resolution uses the same artifact-owned signature. Existing assigned types must
 match the prepared signature. Unproven procedure forms fail closed.
+An unattributed package/file constant whose checked initializer resolves to a
+proven concrete procedure value aliases that procedure, including through
+transparent parentheses and selected conditional expressions. The alias keeps
+the original procedure symbol and signature on its operand, records ordinary
+dependency edges, and therefore retains the original call policies and
+defaults; it does not schedule another body. A changed target kind or type
+invalidates a cached alias. Attributed aliases, typed aliases and unproven
+procedure values remain uncovered.
 An untyped, unattributed direct package/file enum declaration resolves to a
 nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for

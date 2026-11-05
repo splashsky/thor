@@ -6,6 +6,86 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_procedure_alias and its wrapped form.
+@(test)
+retained_procedure_alias_keeps_original_identity_and_dependencies :: proc(t: ^testing.T) {
+	text := "g::f;g"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
+		{kind = .Colon, span = {1, 2, 3}}, {kind = .Identifier, span = {1, 3, 4}},
+		{kind = .Semicolon, span = {1, 4, 5}}, {kind = .Identifier, span = {1, 5, 6}},
+		{kind = .EOF, span = {1, 6, 6}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 6}, tokens = {0, 7}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 4}, tokens = {0, 4}},
+		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 3, 4}, tokens = {3, 4}},
+		{kind = .Expression_List, parent = 4, span = {1, 3, 4}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 3, 4}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 5, 6}, tokens = {5, 6}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	params, _ := artifact_scope(artifact, file, .Block)
+	results, _ := artifact_scope(artifact, file, .Block)
+	testing.expect_value(t, retained_proc_add(artifact, params, results, true, "", integer, {}), Error.None)
+	signature, signature_error := retained_proc_type(artifact, params, results, "contextless")
+	if !testing.expect_value(t, signature_error, Error.None) {return}
+	callee, _ := artifact_symbol(artifact, "f", pkg, .Procedure, signature, false, {})
+	alias, _ := artifact_symbol(artifact, "g", pkg, .Constant, 0, false, {1, 0, 1})
+	owner, _ := artifact_symbol(artifact, "owner", pkg, .Constant, 0, false, {})
+	testing.expect_value(t, retained_register_resolved_entity(checker, callee, .Value), Error.None)
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {alias, 1, 2, 0}), Error.None)
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, tree = tree, snapshot = snapshot}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 7, snapshot = snapshot,
+		description = description, scratch = context.allocator, declaration_files = files[:], retention_owner = owner,
+	}
+	report: Uncovered_Report
+	testing.expect_value(t, retained_apply_require_results(input, signature, &report), Error.None)
+	value, error := check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, value.mode, Addressing_Mode.Value)
+	testing.expect_value(t, value.symbol, callee)
+	testing.expect_value(t, value.type, signature)
+	testing.expect(t, retained_procedure_requires_results(checker, value.type))
+	count, count_error := retention_dependency_count(artifact)
+	testing.expect_value(t, count_error, Error.None)
+	if testing.expect_value(t, count, 2) {
+		first, first_error := retention_dependency_at(artifact, 0)
+		second, second_error := retention_dependency_at(artifact, 1)
+		testing.expect_value(t, first_error, Error.None)
+		testing.expect_value(t, second_error, Error.None)
+		testing.expect_value(t, first.owner, alias)
+		testing.expect_value(t, first.symbol, callee)
+		testing.expect_value(t, second.owner, owner)
+		testing.expect_value(t, second.symbol, alias)
+	}
+	other_params, _ := artifact_scope(artifact, file, .Block)
+	other_results, _ := artifact_scope(artifact, file, .Block)
+	other, _ := retained_proc_type(artifact, other_params, other_results, "contextless")
+	testing.expect_value(t, artifact_assign_symbol_type(artifact, callee, other), Error.None)
+	_, stale_error := check_retained_expression(input, &report)
+	testing.expect_value(t, stale_error, Error.Invalid_Value)
+}
+
 // Reference: m3runtime_uninitialized_variable and its wrapped form.
 @(test)
 retained_uninitialized_variable_resolves_at_use_and_replays :: proc(t: ^testing.T) {

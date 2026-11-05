@@ -62,6 +62,47 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 	return alias, .None
 }
 
+@(private="package")
+retained_resolve_procedure_alias_declaration :: proc(input: Retained_Check_Input, index: int, operand: Retained_Operand, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if index < 0 || index >= len(data.declarations) {return {}, .Invalid_Value}
+	entry := data.declarations[index]
+	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
+	if declaration_error != .None {return {}, .Invalid_Value}
+	if entry.declaring_scope != entry.file_scope || entry.typed || declaration.kind != .Value_Declaration {
+		return {}, retained_uncovered_node(input, report)
+	}
+	if declaration.parent != 1 && !entry.conditional_selected {
+		return {}, retained_uncovered_node(input, report)
+	}
+	if declaration.parent != 1 {
+		parent, parent_error := syntax.node(input.tree, declaration.parent)
+		if parent_error != .None {return {}, .Invalid_Value}
+		if parent.kind == .Attributed_Declaration {return {}, retained_uncovered_node(input, report)}
+	}
+	if operand.mode != .Value || operand.symbol == 0 || operand.type == 0 ||
+	   u64(operand.symbol) > u64(len(artifact.symbols)) {return {}, retained_uncovered_node(input, report)}
+	target := artifact.symbols[int(operand.symbol) - 1]
+	if target.kind != .Procedure || target.type != operand.type {return {}, retained_uncovered_node(input, report)}
+	base, base_error := retained_underlying_type(data.artifact, operand.type)
+	if base_error != .None {return {}, base_error}
+	if artifact.types[int(base) - 1].kind != .Proc {return {}, retained_uncovered_node(input, report)}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, operand.type, &path, 0) {return {}, retained_uncovered_node(input, report)}
+	symbol := entry.collected.symbol
+	if artifact.symbols[int(symbol) - 1].kind != .Constant || artifact.symbols[int(symbol) - 1].type != 0 {
+		return {}, .Invalid_Value
+	}
+	if type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type); type_error != .None {
+		return {}, type_error
+	}
+	data.declarations[index].operand = operand
+	data.declarations[index].state = .Resolved
+	return operand, .None
+}
+
 @(require_results)
 retained_prepare_entity_procedure :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_Ref, syntax.Node_Ref, Error) {
 	_, input_error := retained_check_node(input, report)

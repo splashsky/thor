@@ -1309,7 +1309,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-subtarget" && path != "/retained-subtarget-wrapped" &&
 	   path != "/retained-opt-minimal" && path != "/retained-opt-none" &&
 	   path != "/retained-require-results" && path != "/retained-require-results-wrapped" &&
-	   path != "/retained-require-void" && path != "/retained-require-extra" {
+	   path != "/retained-require-void" && path != "/retained-require-extra" &&
+	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
+	   path != "/retained-proc-alias-attribute" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1384,6 +1386,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(require_results) value :: proc() {}\n"
 	case "/retained-require-extra/a.odin":
 		text = "package p\n@(require_results, unknown) value :: proc() -> int {return 1}\n"
+	case "/retained-proc-alias/a.odin":
+		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
+	case "/retained-proc-alias-wrapped/a.odin":
+		text = "package p\n@require_results original :: proc \"contextless\" () -> (int) {return (1)}\nalias :: (original)\n"
+	case "/retained-proc-alias-attribute/a.odin":
+		text = "package p\noriginal :: proc() {}\n@(private) alias :: original\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1393,7 +1401,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-subtarget/b.odin", "/retained-subtarget-wrapped/b.odin",
 	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin",
 	     "/retained-require-results/b.odin", "/retained-require-results-wrapped/b.odin",
-	     "/retained-require-void/b.odin", "/retained-require-extra/b.odin":
+	     "/retained-require-void/b.odin", "/retained-require-extra/b.odin",
+	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
+	     "/retained-proc-alias-attribute/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1913,6 +1923,27 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_resolves_procedure_aliases :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-proc-alias", .Bodies}, {"/retained-proc-alias-wrapped", .Bodies},
+		{"/retained-proc-alias-attribute", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

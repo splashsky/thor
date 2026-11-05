@@ -102,7 +102,7 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			return {}, dependency_error
 		}
 	}
-	resolved.symbol = symbol
+	if kind != .Constant || resolved.mode != .Value || resolved.symbol == 0 {resolved.symbol = symbol}
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None
 }

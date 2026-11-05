@@ -70639,6 +70639,40 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "'require_results' is not needed on a procedure with no results"
+    },
+    {
+      "id": "m3runtime_procedure_alias",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_procedure_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_procedure_alias_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_procedure_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_procedure_alias_unused",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_procedure_alias_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "requires that its results must be handled"
+    },
+    {
+      "id": "m3runtime_procedure_alias_unused_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_procedure_alias_unused_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "requires that its results must be handled"
     }
   ]
 }
