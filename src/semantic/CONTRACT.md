@@ -5500,6 +5500,14 @@ instantiation instead of during declaration traversal. Unknown parameter
 forms, declaration attributes, result obligations, or entry-point signatures
 remain uncovered; deferral does not itself resolve a generic call or prove
 whole-program completeness.
+Generic result types that the reference recognizes as dependent on a bound
+polymorphic type are deferred without checking their expressions until
+instantiation. Its dependency scan follows call arguments and callee, explicit
+compound-literal types, selectors and index bases, unary and pointer operands,
+array/map components and parentheses. It does not inspect binary operands,
+index operands or compound-literal elements. Ordinary value parameters and
+unspecialized typeid parameters are not polymorphic type bindings for this
+scan. Other result types retain the ordinary header proof.
 The specialization of a polymorphic type is checked before its own name is
 bound. It may resolve earlier parameter bindings or an enclosing-scope type;
 an unresolved self-reference does not authorize template deferral.

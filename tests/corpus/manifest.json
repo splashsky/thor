@@ -74252,6 +74252,76 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_dependent_result",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_dependent_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_dependent_result_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_dependent_result_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_dependent_binary",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_binary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3fmt_generic_dependent_binary_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_binary_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3fmt_generic_dependent_value",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3fmt_generic_dependent_value_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_value_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3fmt_generic_dependent_index",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
+      "id": "m3fmt_generic_dependent_index_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_dependent_index_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: unknown"
+    },
+    {
       "id": "m3fmt_generic_simd",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_simd",

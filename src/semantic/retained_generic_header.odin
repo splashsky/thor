@@ -820,11 +820,16 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 					if names_node.kind != .Name_List {names = 0}
 				}
 				before := len(header.names)
-				known, known_error := retained_generic_declaration_type(definition, result_type, &header, 0)
-				if known_error != .None {return false, known_error}
-				if !known || len(header.names) != before || header.duplicate_count != 0 {return false, .None}
-				polymorphic, polymorphic_error := retained_generic_type_polymorphic(definition, result_type, &header)
+				polymorphic, polymorphic_error := retained_generic_result_dependency(definition, result_type, &header)
+				if polymorphic_error == .Uncovered_Construct {return false, .None}
 				if polymorphic_error != .None {return false, polymorphic_error}
+				if !polymorphic {
+					known, known_error := retained_generic_declaration_type(definition, result_type, &header, 0)
+					if known_error != .None {return false, known_error}
+					if !known || len(header.names) != before || header.duplicate_count != 0 {return false, .None}
+					polymorphic, polymorphic_error = retained_generic_type_polymorphic(definition, result_type, &header)
+					if polymorphic_error != .None {return false, polymorphic_error}
+				}
 				if names == 0 {
 					if results == 1 {second_result, second_polymorphic = result_type, polymorphic}
 					results += 1
