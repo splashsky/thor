@@ -1278,7 +1278,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
-	   path != "/retained-imaginary" {
+	   path != "/retained-imaginary" && path != "/retained-uninitialized" &&
+	   path != "/retained-uninitialized-wrapped" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1303,6 +1304,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-imaginary/a.odin":
 		text = "package p\nvalue :: 1e+i\n"
 	case "/retained-imaginary/b.odin":
+		text = "package p\n"
+	case "/retained-uninitialized/a.odin":
+		text = "package p\nvalue: int\n"
+	case "/retained-uninitialized-wrapped/a.odin":
+		text = "package p\nvalue: (int)\n"
+	case "/retained-uninitialized/b.odin", "/retained-uninitialized-wrapped/b.odin":
 		text = "package p\n"
 	case "/retained-panic/a.odin":
 		text = "package p\n#panic(\"message\")\n"
@@ -1451,6 +1458,25 @@ graph_retained_orders_loaded_package_dependencies :: proc(t: ^testing.T) {
 	cycle_order: [3]int
 	if testing.expect_value(t, graph_retained_package_order(&cycle, cycle_order[:], context.allocator), semantic.Error.None) {
 		testing.expect_value(t, cycle_order, [3]int{0, 1, 2})
+	}
+}
+
+@(test)
+graph_retained_program_fails_closed_for_uninitialized_variables :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-uninitialized", "/retained-uninitialized-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
 	}
 }
 

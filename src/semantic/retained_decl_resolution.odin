@@ -213,7 +213,11 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 		child, child_error = syntax.next_sibling(input.tree, child)
 		if child_error != .None {return 0, .Invalid_Value}
 	}
-	if !name_matched || value_region == 0 {return 0, .Invalid_Value}
+	if !name_matched {return 0, .Invalid_Value}
+	if value_region == 0 {
+		if symbol.kind == .Variable {return 0, retained_uncovered_node(input, report)}
+		return 0, .Invalid_Value
+	}
 	region, region_error := syntax.node(input.tree, value_region)
 	if region_error != .None || region.tokens.start == 0 {return 0, .Invalid_Value}
 	marker, marker_error := syntax.token(input.tree, syntax.Token_Index(int(region.tokens.start) - 1))
