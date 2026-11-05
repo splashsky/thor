@@ -6,7 +6,7 @@ import "../syntax"
 @(private="package")
 Retained_Foreign_Group_Check :: struct {
 	declaration: syntax.Node_ID,
-	require_results, local_require_results, is_static, is_export, internal_linkage, valid, uncovered: bool,
+	require_results, local_require_results, is_static, is_export, internal_linkage, has_disabled, disabled, valid, uncovered: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 	deferred_kind: Retained_Foreign_Deferred_Kind,
 	deferred_procedure: Symbol_ID,
@@ -224,9 +224,7 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			group := &groups[group_index]
 			group.declaration = member_input.node
 			group.require_results, group.valid, member_error = retained_foreign_member_attributes(
-				member_input, member, attributes, &group.local_require_results,
-				&group.is_static, &group.is_export, &group.internal_linkage,
-				&group.deferred_kind, &group.deferred_procedure, report,
+				member_input, member, attributes, group, report,
 			)
 			if member_error == .Uncovered_Construct {group.uncovered, uncovered = true, true; continue}
 			if member_error != .None {return false, member_error}
@@ -284,6 +282,26 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			member_type, member_error = retained_prepare_foreign_procedure(member_input, record.declaration.symbol, attributes, report)
 			if member_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_error != .None {return false, member_error}
+			if group.has_disabled {
+				result, result_error := procedure_result_type(data.artifact, member_type)
+				if result_error != .None {return false, result_error}
+				if result != 0 {
+					name, name_error := syntax.node(input.tree, member.name)
+					if name_error != .None || name.kind != .Name {return false, .Invalid_Value}
+					if input.diagnostics == nil {return false, retained_uncovered_node(member_input, report)}
+					if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+						code = "SEM070", severity = .Error, primary = name.span,
+						message = "Procedure with the 'disabled' attribute may not have any return values",
+					}); diagnostic_error != .None {return false, diagnostic_error}
+					valid, member_valid = false, false
+				}
+				if group.disabled {
+					uncovered_error := retained_uncovered_node(member_input, report)
+					if uncovered_error != .Uncovered_Construct {return false, uncovered_error}
+					uncovered = true
+					continue
+				}
+			}
 			if group.local_require_results {
 				result, result_error := procedure_result_type(data.artifact, member_type)
 				if result_error != .None {return false, result_error}

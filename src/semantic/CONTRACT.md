@@ -600,6 +600,8 @@ procedure attributes are checked when their target is already a resolved, nondef
 parameters match the selected source input/result tuple, including pointer
 forms. Invalid `linkage` values and internal foreign-procedure linkage are
 diagnosed; valid linkage settings requiring downstream retention stay uncovered.
+Procedure `disabled` attributes are type-checked and reject result values even
+when false. A true value remains uncovered until disabled-call effects are represented.
 Unsupported attributes, unavailable targets, mismatches and unverified
 statements remain uncovered; no partial check establishes their validity.
 An uncovered member or shared member attribute does not prevent independent

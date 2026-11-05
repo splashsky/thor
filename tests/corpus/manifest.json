@@ -20049,6 +20049,42 @@
       "diagnostic_contains": "A foreign procedure may not have an \"internal\" linkage"
     },
     {
+      "id": "m3decl_foreign_disabled_argument",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_disabled_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Expected a boolean value for 'disabled'"
+    },
+    {
+      "id": "m3decl_foreign_disabled_argument_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_disabled_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Expected a boolean value for 'disabled'"
+    },
+    {
+      "id": "m3decl_foreign_disabled_result",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_disabled_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
+    },
+    {
+      "id": "m3decl_foreign_disabled_result_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_disabled_result_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",

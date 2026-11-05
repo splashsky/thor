@@ -144,13 +144,11 @@ retained_foreign_deferred_attribute :: proc(input: Retained_Check_Input, name: s
 }
 
 @(private="package", require_results)
-retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, local_require_results, is_static, is_export, internal_linkage: ^bool, deferred_kind: ^Retained_Foreign_Deferred_Kind, deferred_procedure: ^Symbol_ID, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
-	if local_require_results == nil || is_static == nil || is_export == nil || internal_linkage == nil || deferred_kind == nil || deferred_procedure == nil {return false, false, .Invalid_Value}
-	local_require_results^ = false
-	is_static^ = false
-	is_export^ = false
-	internal_linkage^ = false
-	deferred_kind^, deferred_procedure^ = .None, 0
+retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, facts: ^Retained_Foreign_Group_Check, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
+	if facts == nil {return false, false, .Invalid_Value}
+	facts.local_require_results, facts.is_static, facts.is_export, facts.internal_linkage = false, false, false, false
+	facts.has_disabled, facts.disabled = false, false
+	facts.deferred_kind, facts.deferred_procedure = .None, 0
 	require_results, valid = block.require_results && member.kind == .Procedure, true
 	declaration, declaration_error := syntax.node(input.tree, input.node)
 	if declaration_error != .None {return false, false, .Invalid_Value}
@@ -164,7 +162,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
 	if visibility_error != .None {return false, false, visibility_error}
 	if !supported {return false, false, retained_uncovered_node(input, report)}
-	seen_require, seen_tag, seen_static, seen_export, seen_linkage := false, false, false, false, false
+	seen_require, seen_tag, seen_static, seen_export, seen_linkage, seen_disabled := false, false, false, false, false, false
 	unknown_names: [dynamic]string
 	unknown_names.allocator = input.scratch
 	defer delete(unknown_names)
@@ -248,7 +246,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 					seen_linkage = true
 					internal, accepted, linkage_error := retained_foreign_linkage_attribute(input, member, name, entry, single, report)
 					if linkage_error != .None {return false, false, linkage_error}
-					internal_linkage^ = internal
+					facts.internal_linkage = internal
 					if !accepted {valid = false}
 				}
 			case "export":
@@ -263,8 +261,33 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 					seen_export = true
 					exported, accepted, export_error := retained_foreign_export_attribute(input, name, entry_node, single, report)
 					if export_error != .None {return false, false, export_error}
-					is_export^ = exported
+					facts.is_export = exported
 					if !accepted {valid = false}
+				}
+			case "disabled":
+				if member.kind != .Procedure {return false, false, retained_uncovered_node(input, report)}
+				if seen_disabled {
+					if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+					if error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false); error != .None {
+						return false, false, error
+					}
+					valid = false
+				} else {
+					seen_disabled = true
+					exact, _, present, value_error := retained_foreign_member_attribute_value(input, name, single, report)
+					if value_error != .None {return false, false, value_error}
+					data := (^Retained_Checker_Data)(input.checker)
+					if present && data.values[int(exact) - 1].value.kind == .Bool {
+						facts.has_disabled = true
+						facts.disabled = data.values[int(exact) - 1].value.boolean
+					} else {
+						if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+						if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+							code = "SEM070", severity = .Error, primary = entry_node.span,
+							message = "Expected a boolean value for 'disabled'",
+						}); error != .None {return false, false, error}
+						valid = false
+					}
 				}
 			case "static":
 				if member.kind != .Variable {return false, false, retained_uncovered_node(input, report)}
@@ -276,7 +299,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 					valid = false
 				} else {
 					seen_static = true
-					is_static^ = true
+					facts.is_static = true
 					if !single {
 						value, value_error := syntax.next_sibling(input.tree, name)
 						if value_error != .None {return false, false, .Invalid_Value}
@@ -321,7 +344,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 					valid = false
 				} else {
 					seen_require = true
-					local_require_results^ = true
+					facts.local_require_results = true
 					require_results = true
 					if !single {
 						value, value_error := syntax.next_sibling(input.tree, name)
@@ -340,20 +363,20 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 				if member.kind != .Variable {return false, false, retained_uncovered_node(input, report)}
 			case "deferred_none", "deferred_in", "deferred_out", "deferred_in_out",
 			     "deferred_in_by_ptr", "deferred_out_by_ptr", "deferred_in_out_by_ptr":
-				if member.kind != .Procedure || deferred_kind^ != .None {
+				if member.kind != .Procedure || facts.deferred_kind != .None {
 					return false, false, retained_uncovered_node(input, report)
 				}
 				target, target_error := retained_foreign_deferred_attribute(input, name, single, report)
 				if target_error != .None {return false, false, target_error}
-				deferred_procedure^ = target
+				facts.deferred_procedure = target
 				switch spelling {
-				case "deferred_none": deferred_kind^ = .No_Arguments
-				case "deferred_in": deferred_kind^ = .Inputs
-				case "deferred_out": deferred_kind^ = .Outputs
-				case "deferred_in_out": deferred_kind^ = .Inputs_And_Outputs
-				case "deferred_in_by_ptr": deferred_kind^ = .Inputs_By_Pointer
-				case "deferred_out_by_ptr": deferred_kind^ = .Outputs_By_Pointer
-				case "deferred_in_out_by_ptr": deferred_kind^ = .Inputs_And_Outputs_By_Pointer
+				case "deferred_none": facts.deferred_kind = .No_Arguments
+				case "deferred_in": facts.deferred_kind = .Inputs
+				case "deferred_out": facts.deferred_kind = .Outputs
+				case "deferred_in_out": facts.deferred_kind = .Inputs_And_Outputs
+				case "deferred_in_by_ptr": facts.deferred_kind = .Inputs_By_Pointer
+				case "deferred_out_by_ptr": facts.deferred_kind = .Outputs_By_Pointer
+				case "deferred_in_out_by_ptr": facts.deferred_kind = .Inputs_And_Outputs_By_Pointer
 				}
 			case:
 				blocked := input

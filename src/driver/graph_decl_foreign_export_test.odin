@@ -61,6 +61,24 @@ retained_foreign_procedure_export_checks_values_and_duplicates :: proc(t: ^testi
 			{"Invalid linkage 'bogus'. Valid kinds:", ""}, 1,
 		},
 		{"package p\nforeign { @(linkage = \"weak\") f :: proc() --- }\n", false, false, false, .Uncovered_Construct, {}, 0},
+		{
+			"package p\nforeign { @disabled f :: proc() --- }\n", false, false, false, .None,
+			{"Expected a boolean value for 'disabled'", ""}, 1,
+		},
+		{
+			"package p\nforeign { @(disabled = (1)) f :: proc() --- }\n", false, false, false, .None,
+			{"Expected a boolean value for 'disabled'", ""}, 1,
+		},
+		{"package p\nforeign { @(disabled = false) f :: proc() --- }\n", false, true, false, .None, {}, 0},
+		{
+			"package p\nforeign { @(disabled = false) f :: proc() -> int --- }\n", false, false, false, .None,
+			{"Procedure with the 'disabled' attribute may not have any return values", ""}, 1,
+		},
+		{"package p\nforeign { @(disabled = true) f :: proc() --- }\n", false, false, false, .Uncovered_Construct, {}, 0},
+		{
+			"package p\nforeign { @(disabled, disabled) f :: proc() --- }\n", false, false, false, .None,
+			{"Expected a boolean value for 'disabled'", "Previous declaration of 'disabled'"}, 2,
+		},
 	}
 	for example in cases {
 		bundle := check_text("foreign_export.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
