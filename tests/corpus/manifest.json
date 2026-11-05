@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_value_template",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_value_template",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
+    },
+    {
+      "id": "m3builtin_generic_record_value_template_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_value_template_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
+    },
+    {
       "id": "m3builtin_fixed_point_scale_integer_like",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point_scale_integer_like",

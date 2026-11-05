@@ -2662,8 +2662,9 @@ recover with zero.
 Unspecialized templates, ordinary records and unrepresented diagnostics fail closed.
 `type_polymorphic_record_parameter_value` selects a checked type or copied
 exact constant argument from such an instance at an in-range constant integer
-index. A represented non-record type or value operand reports the reference
-error and returns an invalid operand without checking the index. A negative or
+index. A represented non-record type, value operand or resolved unspecialized
+template reports the reference error and returns an invalid operand without
+checking the index. A negative or
 out-of-range index representable as target `int` reports
 the reference diagnostic at the index expression and returns an invalid operand;
 represented nonconstant or noninteger value indices report the reference's

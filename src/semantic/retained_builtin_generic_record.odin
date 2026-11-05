@@ -9,6 +9,19 @@ retained_builtin_generic_record_instance :: proc(input: Retained_Check_Input, id
 	operand, error := retained_builtin_expression_or_type(input, report, first)
 	if error != .None {return {}, false, error}
 	data := (^Retained_Checker_Data)(input.checker)
+	if operand.mode == .Generic_Record && id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value) {
+		if operand.generic_record_owner == 0 || input.diagnostics == nil {return {}, false, retained_uncovered_builtin(input, id, report)}
+		kind, kind_error := symbol_kind(data.artifact, operand.generic_record_owner)
+		if kind_error != .None {return {}, false, kind_error}
+		if kind != .Constant {return {}, false, retained_uncovered_builtin(input, id, report)}
+		argument, argument_error := syntax.node(input.tree, first)
+		if argument_error != .None {return {}, false, .Invalid_Value}
+		if finding_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = argument.span,
+			message = "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'",
+		}); finding_error != .None {return {}, false, finding_error}
+		return {}, false, .None
+	}
 	if operand.mode != .Type {
 		#partial switch operand.mode {
 		case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
