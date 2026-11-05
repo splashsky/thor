@@ -1,6 +1,22 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_enum_result",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_enum_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_enum_result_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_enum_result_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3runtime_generic_map_group",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_map_group",

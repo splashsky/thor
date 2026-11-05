@@ -662,7 +662,7 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 					if part_error != .None || names == 0 {return false, .Invalid_Value}
 					names_node, names_error := syntax.node(definition.tree, names)
 					if names_error != .None {return false, .Invalid_Value}
-					if names_node.kind != .Name_List {return false, .None}
+					if names_node.kind != .Name_List {names = 0}
 				}
 				before := len(header.names)
 				known, known_error := retained_generic_declaration_type(definition, result_type, &header, 0)

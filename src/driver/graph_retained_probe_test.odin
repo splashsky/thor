@@ -1367,6 +1367,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-map-group" && path != "/retained-generic-map-group-wrapped" &&
 	   path != "/retained-generic-map-group-duplicate" && path != "/retained-generic-map-group-duplicate-wrapped" &&
 	   path != "/retained-generic-map-group-value" && path != "/retained-generic-map-group-value-wrapped" &&
+	   path != "/retained-generic-enum-result" && path != "/retained-generic-enum-result-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1684,6 +1685,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\na :: proc(x: map[$K]$V) {}\nb :: proc(x: map[$Q]^$T) {}\ng :: proc{a, b}\n"
 	case "/retained-generic-map-group-value-wrapped/a.odin":
 		text = "package p\na :: (proc(x: (map[($K)]($V))) {})\nb :: (proc(x: (map[($Q)](^($T)))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-enum-result/a.odin":
+		text = "package p\nStatus :: enum u8 {Ok}\nwork :: proc(x: $T) -> Status {for {}}\n"
+	case "/retained-generic-enum-result-wrapped/a.odin":
+		text = "package p\nStatus :: (enum (u8) {Ok})\nwork :: (proc(x: ($T)) -> (Status) {for {}})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1786,6 +1791,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-map-group/b.odin", "/retained-generic-map-group-wrapped/b.odin",
 	     "/retained-generic-map-group-duplicate/b.odin", "/retained-generic-map-group-duplicate-wrapped/b.odin",
 	     "/retained-generic-map-group-value/b.odin", "/retained-generic-map-group-value-wrapped/b.odin",
+	     "/retained-generic-enum-result/b.odin", "/retained-generic-enum-result-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2741,6 +2747,24 @@ graph_retained_program_checks_generic_map_groups :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		if example.expected == .Resolution {testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)}
+	}
+}
+
+@(test)
+graph_retained_program_defers_generic_enum_results :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-generic-enum-result", "/retained-generic-enum-result-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 

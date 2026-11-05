@@ -28,6 +28,9 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 			if extent_error != .None {return false, false}
 		}
 		return found, true
+	case .Enum:
+		if !info.retained_enum || !info.enum_complete {return false, false}
+		return retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
 	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
 		_, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
 		return false, known
