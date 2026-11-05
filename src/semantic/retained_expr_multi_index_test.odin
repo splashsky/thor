@@ -53,4 +53,35 @@ retained_multipointer_index_requires_writable_origin_proof :: proc(t: ^testing.T
 		testing.expect_value(t, value.type, integer)
 		testing.expect_value(t, value.writable_indirect, example.writable)
 	}
+	array, _ := artifact_array(artifact, integer, 4)
+	slice, _ := artifact_slice(artifact, integer)
+	array_pointer, _ := artifact_pointer(artifact, array)
+	local_array, _ := artifact_symbol(artifact, "a", scope, .Variable, array, false, {})
+	array_parameter, _ := artifact_symbol(artifact, "v", scope, .Variable, array, false, {})
+	slice_parameter, _ := artifact_symbol(artifact, "s", scope, .Variable, slice, false, {})
+	global_array, _ := artifact_symbol(artifact, "ga", pkg, .Variable, array, false, {})
+	global_slice, _ := artifact_symbol(artifact, "gs", pkg, .Variable, slice, false, {})
+	testing.expect_value(t, retained_register_lexical_operand(checker, local_array, .Variable), Error.None)
+	testing.expect_value(t, retained_register_lexical_operand(checker, array_parameter, .Value), Error.None)
+	testing.expect_value(t, retained_register_lexical_operand(checker, slice_parameter, .Value), Error.None)
+	for example in ([?]struct {
+		base: Retained_Operand,
+		mode: Addressing_Mode,
+		writable: bool,
+	}{
+		{{mode = .Variable, type = array, symbol = local_array}, .Variable, true},
+		{{mode = .Value, type = array, symbol = array_parameter}, .Value, false},
+		{{mode = .Variable, type = array, symbol = global_array}, .Variable, false},
+		{{mode = .Variable, type = array}, .Variable, false},
+		{{mode = .Value, type = array_pointer}, .Variable, true},
+		{{mode = .Value, type = slice, symbol = slice_parameter}, .Variable, true},
+		{{mode = .Value, type = slice, symbol = global_slice}, .Variable, false},
+		{{mode = .Value, type = slice}, .Variable, true},
+	}) {
+		value, error := retained_runtime_index(input, &report, nodes[1], example.base, 5)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, example.mode)
+		testing.expect_value(t, value.type, integer)
+		testing.expect_value(t, value.writable_indirect, example.writable)
+	}
 }

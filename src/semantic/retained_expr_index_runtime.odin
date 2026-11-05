@@ -68,9 +68,30 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	#partial switch info.kind {
 	case .Array:
 		result_type, fixed = info.elem_a, true
-		if base.mode == .Value && !indirect {mode = .Value}
+		if base.mode == .Value && !indirect {
+			mode = .Value
+		} else if base.writable_indirect || indirect && base.symbol == 0 {
+			writable_indirect = true
+		} else if base.symbol != 0 {
+			registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)
+			if registered_error != .None && registered_error != .Unresolved {return {}, registered_error}
+			if registered_error == .None && registered.type == base.type &&
+			   (registered.mode == .Variable || indirect && registered.mode == .Value) {
+				writable_indirect = true
+			}
+		}
 	case .Slice, .Dynamic_Array:
 		result_type = info.elem_a
+		if base.writable_indirect || base.symbol == 0 {
+			writable_indirect = true
+		} else {
+			registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)
+			if registered_error != .None && registered_error != .Unresolved {return {}, registered_error}
+			if registered_error == .None && registered.type == base.type &&
+			   (registered.mode == .Value || registered.mode == .Variable) {
+				writable_indirect = true
+			}
+		}
 	case .Multi_Pointer:
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}

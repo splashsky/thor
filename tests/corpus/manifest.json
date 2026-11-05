@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3stmt_array_index_assignment", "category": "checker_statements", "path": "cases/m3stmt_array_index_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_array_index_assignment_wrapped", "category": "checker_statements", "path": "cases/m3stmt_array_index_assignment_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_array_index_nonaddressable", "category": "expression_rejection", "path": "cases/m3stmt_array_index_nonaddressable", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign to"},
+    {"id": "m3stmt_array_index_nonaddressable_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_array_index_nonaddressable_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign to"},
     {"id": "m3runtime_required_exit", "category": "checker_expressions", "path": "cases/m3runtime_required_exit", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_required_exit_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_required_exit_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_if_init", "category": "checker_statements", "path": "cases/m3runtime_if_init", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

@@ -891,8 +891,8 @@ not a constructor, layout, identity comparison, or a claim that the older
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 Its `writable_indirect` bit is expression-checker evidence that a variable
 operand designates storage reached through a checked ordinary pointer
-dereference, a non-bit-field projection from such storage, or a multi-pointer
-index whose writable origin is proven. It is false by
+dereference, a non-bit-field projection from such storage, or an array,
+slice, dynamic-array or multi-pointer index whose writable origin is proven. It is false by
 default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 When a direct `#simd` array has a proven but unsupported element type, type
@@ -3498,7 +3498,12 @@ strings and pointers to those forms, with constant, value or variable integer
 indices.
 Array elements are variables only when the base is addressable or indirect;
 slice and dynamic-array elements are variables, while string elements are
-values. Known constant indices must be nonnegative and, for fixed arrays,
+values. Array indices carry writable-origin evidence for an already-proven
+base, a symbol-free indirect base, a matching registered lexical variable, or
+a matching registered lexical value when indirect. Slice and dynamic-array
+indices carry it for an already-proven base, a symbol-free value, or a matching
+registered lexical value or variable. Other named origins remain readable
+without authorizing assignment. Known constant indices must be nonnegative and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
 Proven multi-pointer indexing also yields an element variable. Its writable
