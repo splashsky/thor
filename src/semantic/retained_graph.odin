@@ -794,7 +794,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if file.package_index != input.initial_package {continue}
 		first, token_error := syntax.token(file.tree, 0)
 		if token_error != .None {return {}, .Invalid_Value}
-		if reserve_error := retained_diagnostic_reserve(&sink, 1, 0, 0, 0); reserve_error != .None {return {}, reserve_error}
 		entry_error := retained_check_missing_entry(checker, packages[input.initial_package], first.span, input.options, &sink)
 		if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Entry, .File, &sink, contexts)}
 		if entry_error != .None {return {}, entry_error}

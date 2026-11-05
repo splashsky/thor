@@ -19,7 +19,7 @@ retained_check_missing_entry :: proc(checker: Retained_Checker, package_scope: S
 	if diagnostics.message_count < 0 || diagnostics.message_count > len(diagnostics.messages) {return .Invalid_Value}
 	severity, budget_error := retained_diagnostic_prepare(diagnostics, .Error)
 	if budget_error != .None {return budget_error}
-	if diagnostics.message_count == len(diagnostics.messages) {return .Exhausted}
+	if error := retained_diagnostic_reserve(diagnostics, 1, 0, 0, 0); error != .None {return error}
 	point := source.Span{first_token.file, first_token.start, first_token.start}
 	diagnostics.messages[diagnostics.message_count] = diagnostic.Message{
 		code = "SEM038",

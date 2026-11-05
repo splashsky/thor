@@ -1564,12 +1564,12 @@ conditional declarations must not be collected there. It checks direct package
 members rather than file-private or other-package names and honors
 `no_entry_point`. A missing entry appends one error at the token's start to the
 borrowed diagnostic sink. A present name is not proof of a valid procedure or
-signature; those checks belong to declaration resolution. It allocates and
-retains nothing, rejects invalid handles or a missing sink when a finding is
-required, and returns `Exhausted` without a partial finding when the message
-slice is full, even if a growth allocator is present. The graph entry
-preflights one message before calling it. Calls are deterministic and
-cancellation is between calls.
+signature; those checks belong to declaration resolution. It rejects invalid
+handles or a missing sink when a finding is required, and reserves one message
+through the sink's optional growth allocator. With no available capacity or
+allocator it returns `Exhausted`; allocation failures propagate without a
+partial finding. The sink owns any allocated storage. Calls are deterministic
+and cancellation is between calls.
 
 Package-private retained basic constructors add typed `target.Basic_Kind` or
 untyped-kind identities to a writable artifact, returning artifact-scoped
