@@ -104,10 +104,11 @@ retained_resolve_alias_declaration :: proc(input: Retained_Check_Input, index: i
 	entry := data.declarations[index]
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return {}, .Invalid_Value}
-	if entry.declaring_scope != entry.file_scope || entry.typed || declaration.kind != .Value_Declaration {
+	if entry.declaring_scope != entry.file_scope && operand.mode != .Procedure_Group ||
+	   entry.typed || declaration.kind != .Value_Declaration && declaration.kind != .Local_Declaration {
 		return {}, retained_uncovered_node(input, report)
 	}
-	if declaration.parent != 1 && !entry.conditional_selected {
+	if entry.declaring_scope == entry.file_scope && declaration.parent != 1 && !entry.conditional_selected {
 		return {}, retained_uncovered_node(input, report)
 	}
 	if declaration.parent != 1 {
@@ -145,6 +146,32 @@ retained_resolve_alias_declaration :: proc(input: Retained_Check_Input, index: i
 		_, target_error := retained_import_target(input.checker, operand.symbol)
 		if target_error == .Unresolved {return {}, retained_uncovered_node(input, report)}
 		if target_error != .None {return {}, target_error}
+	case .Procedure_Group:
+		if operand.symbol == 0 || u64(operand.symbol) > u64(len(artifact.symbols)) ||
+		   artifact.symbols[int(operand.symbol) - 1].kind != .Procedure_Group || operand.type != 0 {
+			return {}, retained_uncovered_node(input, report)
+		}
+		start := len(artifact.group_members)
+		count := 0
+		for member in artifact.group_members {
+			if member.group == operand.symbol {count += 1}
+		}
+		if count == 0 {return {}, retained_uncovered_node(input, report)}
+		if count > max(int) - start || u64(start) + u64(count) > u64(max(u32)) {return {}, .Too_Large}
+		if reserve(&artifact.group_members, start + count) != nil {return {}, .Allocation_Failed}
+		if kind_error := artifact_assign_symbol_kind(data.artifact, symbol, .Procedure_Group); kind_error != .None {
+			return {}, kind_error
+		}
+		for member_index in 0..<start {
+			member := artifact.group_members[member_index]
+			if member.group != operand.symbol {continue}
+			if member_error := artifact_proc_group_member(data.artifact, symbol, member.member); member_error != .None {
+				resize(&artifact.group_members, start)
+				_ = artifact_assign_symbol_kind(data.artifact, symbol, .Constant)
+				return {}, member_error
+			}
+		}
+		alias.symbol = symbol
 	case:
 		return {}, retained_uncovered_node(input, report)
 	}

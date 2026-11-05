@@ -505,8 +505,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if operand.mode == .Type {
 		return retained_resolve_type_alias_declaration(declaration_input, index, operand, report)
 	}
-	if (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name) &&
-	   entry.declaring_scope == entry.file_scope && type_node == 0 {
+	if type_node == 0 && (operand.mode == .Procedure_Group ||
+	   entry.declaring_scope == entry.file_scope &&
+	   (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name)) {
 		return retained_resolve_alias_declaration(declaration_input, index, operand, report)
 	}
 	if operand.mode != .Constant {

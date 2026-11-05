@@ -5373,6 +5373,10 @@ does not check, skip, or authorize the declaration.
 Resolved constants may also supply authenticated builtin, generic-record,
 procedure-value, or procedure-group operands. A declared procedure group
 replays its registered declaration after its symbol is promoted to group kind.
+An untyped file- or local-scope constant alias of a resolved procedure group becomes
+its own group and retains an ordered copy of that group's members, including
+for qualified imports and chained aliases. Member storage uses the artifact
+allocator; failures preserve the previous member prefix.
 Promoted type names replay their registered declaration as type operands, and
 only variable operands qualify as resolved variables; a generic procedure
 template is not a checked declaration. These subchecks do not prove

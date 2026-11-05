@@ -227,7 +227,7 @@ retained_body_prepare_lexical_scope :: proc(input: Retained_Check_Input, scope: 
 		if type_node == 0 && value.kind == .Procedure_Expression {nested.diagnostics = input.diagnostics}
 		operand, error := retained_resolve_declaration(nested, entry.collected.symbol, report)
 		if error != .None {return error}
-		if operand.mode != .Constant {
+		if operand.mode != .Constant && operand.mode != .Procedure_Group {
 			proven, proof_error := retained_body_procedure_proven(nested, data.declarations[index], operand)
 			if proof_error != .None {return proof_error}
 			if !proven {return retained_uncovered_node(nested, report)}
@@ -262,7 +262,7 @@ retained_body_constant_statement :: proc(input: Retained_Check_Input, statement:
 	for entry in data.declarations {
 		if entry.declaring_scope != scope || entry.collected.declaration != declaration {continue}
 		if entry.state != .Resolved {return false, .None}
-		if entry.operand.mode == .Constant {continue}
+		if entry.operand.mode == .Constant || entry.operand.mode == .Procedure_Group {continue}
 		proven, proof_error := retained_body_procedure_proven(input, entry, entry.operand)
 		if proof_error != .None || !proven {return false, proof_error}
 	}
