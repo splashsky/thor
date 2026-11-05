@@ -6,9 +6,32 @@ import "../target"
 
 @(private="package")
 retained_builtin_generic_record_instance :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, first: syntax.Node_ID) -> (Retained_Generic_Instance, bool, Error) {
-	type, error := retained_builtin_type_argument(input, id, report, first)
+	operand, error := retained_builtin_expression_or_type(input, report, first)
 	if error != .None {return {}, false, error}
 	data := (^Retained_Checker_Data)(input.checker)
+	if operand.mode != .Type {
+		#partial switch operand.mode {
+		case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+		     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+		case: return {}, false, retained_uncovered_builtin(input, id, report)
+		}
+		if operand.type == 0 || input.diagnostics == nil {return {}, false, retained_uncovered_builtin(input, id, report)}
+		info, info_error := type_info(data.artifact, operand.type)
+		if info_error != .None {return {}, false, info_error}
+		if info.kind == .Tuple || info.kind == .Poly {return {}, false, retained_uncovered_builtin(input, id, report)}
+		argument, argument_error := syntax.node(input.tree, first)
+		if argument_error != .None {return {}, false, .Invalid_Value}
+		message := "Expected a record type for 'type_polymorphic_record_parameter_count'"
+		if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value) {
+			message = "Expected a record type for 'type_polymorphic_record_parameter_value'"
+		}
+		if finding_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = argument.span, message = message,
+		}); finding_error != .None {return {}, false, finding_error}
+		return {}, false, .None
+	}
+	type := operand.type
+	if type == 0 {return {}, false, retained_uncovered_builtin(input, id, report)}
 	identity, identity_error := type_identity(data.artifact, type)
 	if identity_error != .None {return {}, false, identity_error}
 	artifact, artifact_error := artifact_data(data.artifact)
