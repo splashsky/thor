@@ -5486,6 +5486,12 @@ the resolved type identity. A child finding is preserved without a duplicate
 statement finding. Other spellings and operand modes report uncovered; a missing
 sink also reports uncovered when a statement finding is required.
 
+An `or_return` expression checks its child with the enclosing expected type.
+If the child returns an invalid operand, its existing findings are preserved,
+the operand retains the outer expression's provenance, and optional-exit
+splitting is not attempted. Child errors and missing diagnostic evidence
+propagate normally.
+
 The package-private `retained_check_optional_exit(input: Retained_Check_Input,
 report: ^Uncovered_Report, value: Retained_Operand) -> (Retained_Operand, Error)`
 checks an `or_return`, `or_break`, or `or_continue` expression using the actual

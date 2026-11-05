@@ -276,6 +276,24 @@
       "diagnostic_contains": "Value (package other)"
     },
     {
+      "id": "m3expr_or_return_invalid_operand",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_return_invalid_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "m3expr_or_return_invalid_operand_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_return_invalid_operand_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
       "id": "m3expr_implicit_anonymous_union_missing",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_anonymous_union_missing",
