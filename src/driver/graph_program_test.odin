@@ -6,10 +6,53 @@ import "../syntax"
 import "core:testing"
 
 @(test)
+retained_program_checks_graph_link_names :: proc(t: ^testing.T) {
+	for example in ([?]struct {text: string, first: syntax.Kind}{
+		{"package p\n@(link_name=\"api\") f :: proc() {}\n", .File},
+		{"package p\nName :: \"api\"\n@(private=\"file\", link_name=(Name)) f :: (proc() {})\n", .File},
+		{"package p\n@(export) publish :: proc() {}\n", .File},
+		{"package p\n@(link_name=\"main\") runtime_entry :: proc() {}\n", .File},
+		{"package p\nwhen false { @(link_name=\"api\") a :: proc() {} }\n@(link_name=\"api\") b :: proc() {}\n", .File},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc() ---; @(link_name=\"api\") b :: proc() --- }\n", .File},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc(x: i32) ---; @(link_name=\"api\") b :: proc(x: u32) --- }\n", .File},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc(x: ^i32) ---; @(link_name=\"api\") b :: proc(x: [^]u8) --- }\n", .File},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc(x: i32) ---; @(link_name=\"api\") b :: proc(x: u16) --- }\n", .Foreign_Value_Declaration},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc() ---; @(link_name=\"api\") b :: proc(x: int) --- }\n", .Foreign_Value_Declaration},
+		{"package p\nforeign { @(link_name=\"main\") a :: proc() --- }\n", .Foreign_Value_Declaration},
+		{"package p\nforeign { @(link_name=\"api\") a :: proc() --- }\n@(link_name=\"api\") b :: proc() {}\n", .Value_Declaration},
+		{"package p\n@(link_name=\"api\") a :: proc \"c\" () {}\nforeign { @(link_name=\"api\") b :: proc() --- }\n", .Value_Declaration},
+	}) {
+		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
+		                     inspect_package = true, file_id = 1, keep_parsed = true)
+		defer check_free(&bundle)
+		if !testing.expect(t, bundle.front_parsed != nil && !bundle.has_errors) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		files := [?]semantic.Retained_Program_File{{
+			package_index = 0, snapshot = bundle.snapshot, tree = tree, declaration_capacity = len(nodes),
+			statement_capacity = len(nodes),
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+		}}
+		result, error := semantic.retained_check_program({
+			package_count = 1, files = files[:], description = default_check_description(),
+			options = {no_entry_point = true}, scratch = context.allocator,
+		})
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness && result.first_kind == example.first,
+		                "%q: got %v at %v", example.text, result.stage, result.first_kind)
+	}
+}
+
+@(test)
 retained_program_checks_foreign_import_after_bodies :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, path: string, first: syntax.Kind}{
 		{"package p\nforeign import lib \"system:Kernel32.lib\"\nf :: proc() {}\n", "Kernel32.lib", .File},
 		{"package p\n@(tag=(\"ok\")) foreign import lib \"system:Kernel32.lib\"\nf :: (proc() {})\n", "Kernel32.lib", .File},
+		{"package p\nforeign import lib \"system:Kernel32.lib\"\n@(link_name=\"api\") f :: proc() {}\n", "Kernel32.lib", .File},
+		{"package p\nforeign import lib \"system:Kernel32.lib\"\n@(link_name=\"api\") f :: proc() {}\n@(link_name=\"api\") g :: proc() {}\n", "Kernel32.lib", .Value_Declaration},
 		{"package p\nforeign import lib \"system:source.c\"\nf :: proc() {}\n", "source.c", .Foreign_Import_Declaration},
 		{"package p\nforeign import lib \"system:source.CPP\"\nf :: proc() {}\n", "source.CPP", .Foreign_Import_Declaration},
 		{"package p\nforeign import lib {\"system:Kernel32.lib\"}\nf :: proc() {}\n", "", .Foreign_Import_Declaration},

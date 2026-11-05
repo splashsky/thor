@@ -123,7 +123,18 @@ given where a case exists.
   extension is rejected after procedure bodies (`m3linkage_foreign_source` and
   `_wrapped`); an ordinary system library path is accepted
   (`m3linkage_foreign_literal` and `_wrapped`).
-- Link names are compared after body checking, in source order; similar signatures are accepted, different parameter counts are rejected at the later procedure naming the earlier one.
+- Link names are compared after body checking, grouped by name and in source
+  order within each name. Similar foreign signatures are accepted, and
+  different parameter counts are rejected at the later procedure naming the
+  earlier one (`m3linkage_foreign_equal`, `m3linkage_foreign_different` and
+  their `_wrapped` forms). A foreign procedure following an Odin procedure
+  with the same link name may coexist with a similar signature; an Odin
+  procedure following a foreign procedure is rejected
+  (`m3linkage_mixed_foreign_later`, `m3linkage_mixed_odin_later` and their
+  `_wrapped` forms). Exported and private procedures participate, excluded
+  conditionals do not, and foreign procedures cannot use the reserved name
+  `main` (`m3linkage_export_private`, `m3linkage_unique`,
+  `m3linkage_foreign_reserved` and their `_wrapped` forms).
 - `odin check` does not accept `-sanitize`; `ODIN_SANITIZER_FLAGS` is a named `u32`-backed bit set.
 - `intrinsics.is_package_imported` tests parsed package names (not aliases or directories), including the initial and runtime packages but not the virtual intrinsics package.
 - In typed multi-declaration cycles, assignment findings can change the visible cycle messages.
@@ -293,6 +304,10 @@ do not add evidence logs, counts or per-commit narration.
   - 2026-11-05: Active literal foreign imports with proven resolved paths
     pass post-body attribute and value checking; rejected extensions and
     path lists without per-entry resolution facts remain uncovered.
+  - 2026-11-05: Unique graph-wide link names and foreign declarations with
+    proven similar signatures pass the link-name gate; mixed names, other
+    duplicate types and the reserved non-runtime procedure name remain
+    uncovered. An Odin procedure in the runtime package may use `main`.
 
 ### builtins: builtin-call checking
 

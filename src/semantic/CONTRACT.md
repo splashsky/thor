@@ -3686,8 +3686,8 @@ declaration's inline policy with no-inline. Link strings use checker-owned
 exact values, and linkage facts are copied by checker forks and removed by
 rollback. Invalid or unproven attributes and conflicting link-name affixes
 remain uncovered. Link-name uniqueness and reserved-name checks are separate
-whole-graph obligations after body checking; their pending facts do not
-authorize successful compilation or lowering.
+whole-graph obligations after body checking; their facts do not authorize
+successful compilation or lowering.
 Unvalued `init` or `fini`, optionally with `private`, on a nonblank
 file-level procedure with a valid contextless signature and no parameters or
 results records the corresponding initialization or finalization retention
@@ -5348,9 +5348,20 @@ this obligation when the path does not end in a case-insensitive C, C++ or
 header extension. Required imports record a required retention root. Findings,
 prohibited extensions and path lists without per-entry resolution evidence
 remain uncovered; the call does not treat them as valid imports. Path checking
-does not test library existence. It propagates the
-first pending procedure link-name obligation as uncovered after body checking
-and before entry checking; it does not treat an unvalidated name as unique.
+does not test library existence. After imports, the call compares explicitly
+named and exported procedures against one another and against registered
+foreign procedures and variables. Unique names pass this obligation, except
+that a foreign or non-runtime procedure link name `main` remains uncovered.
+An Odin procedure in the designated runtime package may use that name.
+Foreign-only repeated names pass when the checker proves their types similar:
+identical types, pointer/multipointer/procedure pairs, and equal-size integer
+or integer/boolean pairs using the supplied target layout. For procedure
+signatures it also checks parameter and result counts, variadic policy and
+index, and each component's similarity; calling convention does not affect
+this test. Other repeated foreign names and every mixed or repeated Odin
+procedure name remain uncovered, without predicting a diagnostic or treating
+unproven similarity as inequality. Inactive conditional declarations do not
+contribute names. These checks do not authorize successful compilation.
 It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.

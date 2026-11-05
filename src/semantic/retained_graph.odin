@@ -755,10 +755,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 	}
-	for link in (^Retained_Checker_Data)(checker).procedure_links {
-		if link.name == 0 {continue}
+	unproven_link, link_error := retained_unproven_program_link(checker, packages[input.runtime_package], input.description)
+	if link_error != .None {return {}, link_error}
+	if unproven_link != 0 {
 		for entry in (^Retained_Checker_Data)(checker).declarations {
-			if entry.collected.symbol != link.symbol {continue}
+			if entry.collected.symbol != unproven_link {continue}
 			for file in input.files {
 				view, view_error := source.view(file.snapshot)
 				if view_error != .None {return {}, .Invalid_Value}

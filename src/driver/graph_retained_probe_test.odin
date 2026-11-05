@@ -4596,13 +4596,13 @@ graph_retained_program_checks_instrumentation_policy :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_procedure_linkage :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, first: syntax.Kind}{
-		{"/retained-procedure-link", .Completeness, .Value_Declaration}, {"/retained-procedure-link-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-link", .Completeness, .File}, {"/retained-procedure-link-wrapped", .Completeness, .File},
 		{"/retained-procedure-require-false", .Completeness, .File}, {"/retained-procedure-require-false-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-reserved", .Completeness, .Value_Declaration}, {"/retained-procedure-link-reserved-wrapped", .Completeness, .Value_Declaration},
 		{"/retained-procedure-link-duplicate", .Completeness, .Value_Declaration}, {"/retained-procedure-link-duplicate-wrapped", .Completeness, .Value_Declaration},
 		{"/retained-procedure-require-invalid", .Resolution, .Procedure_Expression}, {"/retained-procedure-require-invalid-wrapped", .Resolution, .Procedure_Expression},
-		{"/retained-procedure-export", .Completeness, .Value_Declaration}, {"/retained-procedure-export-wrapped", .Completeness, .Value_Declaration},
-		{"/retained-procedure-link-affixes", .Completeness, .Value_Declaration}, {"/retained-procedure-link-affixes-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-export", .Completeness, .File}, {"/retained-procedure-export-wrapped", .Completeness, .File},
+		{"/retained-procedure-link-affixes", .Completeness, .File}, {"/retained-procedure-link-affixes-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-conflict", .Resolution, .Procedure_Expression}, {"/retained-procedure-link-conflict-wrapped", .Resolution, .Procedure_Expression},
 		{"/retained-procedure-require-inline", .Completeness, .File}, {"/retained-procedure-require-inline-wrapped", .Completeness, .File},
 	}) {
