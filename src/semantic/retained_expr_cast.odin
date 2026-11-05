@@ -125,6 +125,41 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		}
 	}
 	if operand.type != 0 && (operand.mode == .Value || operand.mode == .Variable) {
+		from_base, from_base_error := retained_underlying_type(data.artifact, operand.type)
+		if from_base_error != .None {return {}, from_base_error}
+		to_base, to_base_error := retained_underlying_type(data.artifact, destination)
+		if to_base_error != .None {return {}, to_base_error}
+		from_info, from_info_error := type_info(data.artifact, from_base)
+		if from_info_error != .None {return {}, from_info_error}
+		to_info, to_info_error := type_info(data.artifact, to_base)
+		if to_info_error != .None {return {}, to_info_error}
+		from_pointer := from_info.kind == .Pointer || from_info.kind == .Multi_Pointer ||
+		                retained_legacy_basic(from_info) == .Rawptr
+		to_pointer := to_info.kind == .Pointer || to_info.kind == .Multi_Pointer ||
+		              retained_legacy_basic(to_info) == .Rawptr
+		from_uintptr := retained_legacy_basic(from_info) == .Uintptr
+		to_uintptr := retained_legacy_basic(to_info) == .Uintptr
+		if from_pointer && (to_pointer || to_uintptr) || from_uintptr && to_pointer {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, operand.type, &path, 0) ||
+			   !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_expr_uncovered(input, report)
+			}
+			equal, equal_error := types_equal(data.artifact, operand.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if equal && explicit {
+				if .Cast in input.options.vet {return retained_expr_uncovered(input, report)}
+				_, supported_policy, policy_error := retained_body_using_policy(input)
+				if policy_error != .None {return {}, policy_error}
+				if !supported_policy {return retained_expr_uncovered(input, report)}
+			}
+			result := operand
+			result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+			result.writable_indirect = false
+			return result, .None
+		}
 		from_class, from_error := retained_value_class(data.artifact, operand.type)
 		to_class, to_error := retained_value_class(data.artifact, destination)
 		if from_error != .None && from_error != .Invalid_Kind {return {}, from_error}

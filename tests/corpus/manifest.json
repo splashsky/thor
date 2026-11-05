@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_pointer_cast", "category": "checker_casts", "path": "cases/m3runtime_pointer_cast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_pointer_cast_wrapped", "category": "checker_casts", "path": "cases/m3runtime_pointer_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_pointer_cast_invalid", "category": "checker_cast_rejection", "path": "cases/m3runtime_pointer_cast_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "it must be converted to 'uintptr' first"},
+    {"id": "m3runtime_pointer_cast_invalid_wrapped", "category": "checker_cast_rejection", "path": "cases/m3runtime_pointer_cast_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "it must be converted to 'uintptr' first"},
     {"id": "m3runtime_intrinsic_statement", "category": "checker_intrinsics", "path": "cases/m3runtime_intrinsic_statement", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_intrinsic_statement_wrapped", "category": "checker_intrinsics", "path": "cases/m3runtime_intrinsic_statement_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_convention_call", "category": "checker_calls", "path": "cases/m3runtime_convention_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

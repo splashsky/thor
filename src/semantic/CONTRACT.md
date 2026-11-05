@@ -3505,6 +3505,9 @@ Identity casts on typed basic boolean,
 integer, and float operands preserve constants and yield non-addressable runtime
 values. Nonconstant typed boolean and integer operands, including distinct
 wrappers, can be cast to another such type and produce a non-addressable value.
+Proven nonconstant single-, multi-, and raw-pointer values can also be cast
+among those pointer types or to and from `uintptr`, including distinct
+wrappers. Other integer-pointer conversions remain uncovered.
 Explicit identity casts fail closed when cast vetting is requested or the
 file has a tag that could alter vetting. `auto_cast` preserves its checked operand
 without a hint; with a hint it supports the same constant and identity conversions,
