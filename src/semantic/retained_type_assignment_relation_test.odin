@@ -12,6 +12,7 @@ retained_type_assignment_relation_classifies_proven_conversions :: proc(t: ^test
 	integer, _ := retained_typed_basic(artifact, .Int)
 	boolean, _ := retained_typed_basic(artifact, .Bool)
 	raw, _ := retained_typed_basic(artifact, .Rawptr)
+	named_raw, _ := artifact_distinct(artifact, raw)
 	floating, _ := retained_typed_basic(artifact, .F32)
 	complex, _ := retained_typed_basic(artifact, .Complex64)
 	named, _ := artifact_distinct(artifact, integer)
@@ -43,6 +44,8 @@ retained_type_assignment_relation_classifies_proven_conversions :: proc(t: ^test
 		{pointer, multi, .Cross_Pointer, 0, .Not_Assignable},
 		{multi, pointer, .Cross_Pointer, 0, .Not_Assignable},
 		{pointer, raw, .Pointer_To_Raw, 0, .Not_Assignable},
+		{named_raw, raw, .Pointer_To_Raw, 0, .Not_Assignable},
+		{raw, named_raw, .Not_Assignable, 0, .Not_Assignable},
 		{floating, complex, .Numeric, 0, .Not_Assignable},
 		{named, union_type, .Union, alias, .Identity},
 		{boolean, union_type, .Union, boolean, .Identity},

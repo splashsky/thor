@@ -3965,6 +3965,8 @@ classification cannot uniquely select a union variant. A successful result is
 anonymous types but not distinct nominal types. For a union injection, `variant`
 is the selected member's original artifact-owned type handle and
 `variant_conversion` gives the typed relation from source to that variant.
+Pointer-to-raw also covers a distinct raw-pointer source when the destination
+is the canonical raw-pointer type; the reverse conversion is not implied.
 Exact identity has priority; non-identity selection is covered for a
 single-member union and for a procedure when all other variants are proven
 ineligible. Nested union injection and other variant selection, including
@@ -6476,7 +6478,12 @@ and roll back checker and artifact tables on every exit. They may only resolve
 already-resolved type names and evaluate literals or cached identifier operands;
 they must not mutate pre-existing entries. No trial-owned handle escapes.
 Only fixed, non-variadic signatures and cached identifier or literal arguments
-of boolean, integer, or float basic type are decided. Typed exact matches use
+of boolean, integer, float or proven pointer type are decided. Pointer
+identity, cross-pointer and pointer-to-raw matches use distances zero, four
+and five respectively. A bounded generic signature can be excluded when the
+provided arguments are all proven single-valued and exceed its parameter
+count; variadic or unproven arity and argument expansion stay uncovered.
+Typed scalar exact matches use
 reference distance zero; representable untyped constants of the same family
 use distance one for their default type and two for another type; representable
 cross-family numeric constants use distance three. A unique winner is rechecked through ordinary

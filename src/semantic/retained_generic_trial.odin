@@ -162,6 +162,41 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			}
 		}
 		parameter_index += 1
+		parameter_base, parameter_base_error := retained_underlying_type(fork, parameter.type)
+		if parameter_base_error != .None {return false, 0, parameter_base_error}
+		parameter_info, parameter_info_error := type_info(fork, parameter_base)
+		if parameter_info_error != .None {return false, 0, parameter_info_error}
+		pointer_parameter := parameter_info.kind == .Pointer || parameter_info.kind == .Multi_Pointer ||
+		                     retained_legacy_basic(parameter_info) == .Rawptr
+		if pointer_parameter {
+			if parameter.any_int {return false, 0, .Uncovered_Construct}
+			trial.expected_type = parameter.type
+			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
+			if value_error != .None {return false, 0, value_error}
+			if value.mode != .Value && value.mode != .Variable {return false, 0, .Uncovered_Construct}
+			source_base, source_error := retained_underlying_type(fork, value.type)
+			if source_error != .None {return false, 0, source_error}
+			source_info, source_info_error := type_info(fork, source_base)
+			if source_info_error != .None {return false, 0, source_info_error}
+			if source_info.kind != .Pointer && source_info.kind != .Multi_Pointer &&
+			   retained_legacy_basic(source_info) != .Rawptr {return false, 0, .Uncovered_Construct}
+			relation, relation_error := retained_type_assignment_relation(fork, value.type, parameter.type)
+			if relation_error != .None {return false, 0, relation_error}
+			distance: i64
+			#partial switch relation.kind {
+			case .Identity: distance = 0
+			case .Cross_Pointer: distance = 4
+			case .Pointer_To_Raw: distance = 5
+			case .Not_Assignable: return false, 0, .None
+			case: return false, 0, .Uncovered_Construct
+			}
+			if score > max(i64) - 301 {return false, 0, .Too_Large}
+			score += 301 - distance * distance
+			next, next_error := syntax.next_sibling(input.tree, argument)
+			if next_error != .None {return false, 0, .Invalid_Value}
+			argument = next
+			continue
+		}
 		destination, destination_error := retained_basic_info(fork, parameter.type)
 		if destination_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if destination_error != .None {return false, 0, destination_error}

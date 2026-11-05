@@ -46,14 +46,18 @@ retained_call_argument_matches :: proc(input: Retained_Check_Input, value: Retai
 	if underlying_error != .None {return false, underlying_error}
 	source_info, source_info_error := type_info(checker.artifact, source)
 	if source_info_error != .None {return false, source_info_error}
-	if source_info.kind == .Pointer || source_info.kind == .Multi_Pointer {
+	if source_info.kind == .Pointer || source_info.kind == .Multi_Pointer ||
+	   retained_legacy_basic(source_info) == .Rawptr {
 		target, target_error := type_identity(checker.artifact, destination)
 		if target_error != .None {return false, target_error}
 		target_info, target_info_error := type_info(checker.artifact, target)
 		if target_info_error != .None {return false, target_info_error}
 		if target_info.kind == .Raw_Pointer ||
 		   target_info.kind == .Basic && target_info.basic.typed == .Rawptr {
-			return retained_is_assignable_to(input, value, destination, false)
+			relation, relation_error := retained_type_assignment_relation(checker.artifact, value.type, destination)
+			if relation_error == .Uncovered_Construct {return false, .None}
+			if relation_error != .None {return false, relation_error}
+			return relation.kind == .Pointer_To_Raw, .None
 		}
 	}
 	if !any_int {return false, .None}

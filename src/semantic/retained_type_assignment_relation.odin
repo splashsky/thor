@@ -160,7 +160,7 @@ retained_type_assignment_proven :: proc(artifact: Artifact, source, destination:
 		if data.types[int(element) - 1].kind == .Struct {return {}, .Uncovered_Construct}
 		return {}, .None
 	}
-	if from.kind == .Pointer || from.kind == .Multi_Pointer {
+	if from.kind == .Pointer || from.kind == .Multi_Pointer || retained_legacy_basic(from) == .Rawptr {
 		canonical, identity_error := type_identity(artifact, destination)
 		if identity_error != .None {return {}, identity_error}
 		actual := data.types[int(canonical) - 1]
