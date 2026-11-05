@@ -33,63 +33,23 @@ retained_feature_attribute_error :: proc(input: Retained_Check_Input, report: ^U
 
 @(private="package", require_results)
 retained_feature_attribute_value :: proc(input: Retained_Check_Input, name: syntax.Node_ID, single: bool, report: ^Uncovered_Report) -> (Exact_ID, bool, Error) {
-	value := syntax.Node_ID(0)
-	if !single {
-		operator, operator_error := syntax.next_sibling(input.tree, name)
-		if operator_error != .None {return 0, false, .Invalid_Value}
-		if operator != 0 {
-			node, node_error := syntax.node(input.tree, operator)
-			value, operator_error = syntax.next_sibling(input.tree, operator)
-			if node_error != .None || node.kind != .Operator || operator_error != .None || value == 0 {
-				return 0, false, .Invalid_Value
-			}
-			if u64(node.tokens.end) != u64(node.tokens.start) + 1 {return 0, false, .Invalid_Value}
-			token, token_error := syntax.token(input.tree, node.tokens.start)
-			if token_error != .None || token.kind != .Assign || token.span != node.span {return 0, false, .Invalid_Value}
-			next, next_error := syntax.next_sibling(input.tree, value)
-			if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
-		}
-	}
-	if value == 0 {return 0, false, .None}
-	region, region_error := syntax.node(input.tree, value)
-	expression, expression_error := syntax.first_child(input.tree, value)
-	if region_error != .None || region.kind != .Value_Region || expression_error != .None || expression == 0 {
-		return 0, false, .Invalid_Value
-	}
-	next, next_error := syntax.next_sibling(input.tree, expression)
-	if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
-	expression_node, node_error := syntax.node(input.tree, expression)
-	if node_error != .None {return 0, false, .Invalid_Value}
-	if expression_node.kind != .Literal_Expression {return 0, false, retained_uncovered_node(input, report)}
-	if u64(expression_node.tokens.end) != u64(expression_node.tokens.start) + 1 {return 0, false, .Invalid_Value}
-	token, token_error := syntax.token(input.tree, expression_node.tokens.start)
-	if token_error != .None {return 0, false, .Invalid_Value}
-	#partial switch token.kind {
-	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
-		if input.text_reader.decode == nil {return 0, false, retained_uncovered_node(input, report)}
-	case .Integer, .Float, .Imaginary:
-		if input.number_reader.decode == nil {return 0, false, retained_uncovered_node(input, report)}
-	case: return 0, false, retained_uncovered_node(input, report)
-	}
-	before := 0
-	if input.diagnostics != nil {before = input.diagnostics.message_count}
-	nested := input
-	nested.node, nested.expected_type = expression, 0
-	operand, check_error := check_retained_expression(nested, report)
-	if check_error != .None {return 0, false, check_error}
-	if input.diagnostics != nil && input.diagnostics.message_count != before {
+	exact, present, check_error := retained_foreign_import_attribute_value(input, name, single, report)
+	if check_error == .Invalid_Value && (input.text_reader.decode == nil || input.number_reader.decode == nil) {
 		return 0, false, retained_uncovered_node(input, report)
 	}
+	if check_error != .None || !present {return exact, false, check_error}
 	data := (^Retained_Checker_Data)(input.checker)
-	if operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
-		return 0, false, retained_uncovered_node(input, report)
-	}
-	if data.values[int(operand.exact) - 1].value.kind != .String {return 0, false, .None}
-	return operand.exact, true, .None
+	if data.values[int(exact) - 1].value.kind != .String {return 0, false, .None}
+	return exact, true, .None
 }
 
 @(require_results)
 retained_check_procedure_feature_attributes :: proc(input: Retained_Check_Input, mode: Retained_Target_Feature_Mode, report: ^Uncovered_Report) -> (result: Retained_Procedure_Features, valid: bool, error: Error) {
+	return retained_check_procedure_feature_attributes_internal(input, mode, report, false)
+}
+
+@(private="package", require_results)
+retained_check_procedure_feature_attributes_internal :: proc(input: Retained_Check_Input, mode: Retained_Target_Feature_Mode, report: ^Uncovered_Report, combined: bool) -> (result: Retained_Procedure_Features, valid: bool, error: Error) {
 	node, node_error := retained_check_node(input, report)
 	if node_error != .None {return {}, false, node_error}
 	if node.kind != .Attributed_Declaration || input.retention_owner == 0 {return {}, false, .Invalid_Value}
@@ -106,7 +66,8 @@ retained_check_procedure_feature_attributes :: proc(input: Retained_Check_Input,
 		entry, found = candidate, true
 	}
 	if !found || entry.file_scope != input.scope || entry.declaring_scope != input.scope ||
-	   entry.collected.file != node.span.file || entry.collected.value_index != 0 || node.parent != 1 {
+	   entry.collected.file != node.span.file || entry.collected.value_index != 0 ||
+	   node.parent != 1 && !(combined && entry.conditional_selected) {
 		return {}, false, retained_uncovered_node(input, report)
 	}
 	kind, kind_error := symbol_kind(data.artifact, input.retention_owner)
@@ -147,9 +108,9 @@ retained_check_procedure_feature_attributes :: proc(input: Retained_Check_Input,
 	type_node := syntax.Node_ID(0)
 	value_node, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, false, value_error}
-	value, value_node_error := syntax.node(input.tree, value_node)
-	if value_node_error != .None {return {}, false, .Invalid_Value}
-	if type_node != 0 || value.kind != .Procedure_Expression {return {}, false, retained_uncovered_node(input, report)}
+	_, _, value_node_error := retained_procedure_value(input, value_node, report)
+	if value_node_error != .None {return {}, false, value_node_error}
+	if type_node != 0 {return {}, false, retained_uncovered_node(input, report)}
 
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return {}, false, .Invalid_Value}
@@ -213,7 +174,13 @@ retained_check_procedure_feature_attributes :: proc(input: Retained_Check_Input,
 			}
 			spelling := view.text[int(attribute.span.start):int(attribute.span.end)]
 			required := spelling == "require_target_feature"
-			if !required && spelling != "enable_target_feature" {return {}, false, retained_uncovered_node(input, report)}
+			if !required && spelling != "enable_target_feature" {
+				if !combined {return {}, false, retained_uncovered_node(input, report)}
+				if single {break}
+				element, contents_error = syntax.next_sibling(input.tree, element)
+				if contents_error != .None {return {}, false, .Invalid_Value}
+				continue
+			}
 			duplicate := seen_required if required else seen_enabled
 			if required {seen_required = true} else {seen_enabled = true}
 			if duplicate {

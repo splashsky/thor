@@ -375,6 +375,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
+	for features in artifact.proc_target_features {
+		if features.procedure == type {return retained_expr_uncovered(input, report)}
+	}
 	if info.retained_proc_diverging {
 		for symbol in artifact.symbols {
 			if symbol.scope == info.results {return retained_expr_uncovered(input, report)}

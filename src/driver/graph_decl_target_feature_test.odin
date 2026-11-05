@@ -80,7 +80,8 @@ retained_feature_test_case :: proc(t: ^testing.T, example: Retained_Feature_Test
 	if example.invalid_target {input.description = {}}
 	input.description.feature_overrides = example.target_overrides
 	result, valid, error := semantic.retained_check_procedure_feature_attributes(input, example.mode, &report)
-	if !testing.expect_value(t, error, example.error) || !testing.expect_value(t, valid, example.valid) {return}
+	if !testing.expectf(t, error == example.error, "%s: expected %v, got %v (no reader %v, bad target %v, mismatched file %v, overrides %v)", example.attributes, example.error, error, example.no_text_reader, example.invalid_target, example.mismatch_file, example.target_overrides) ||
+	   !testing.expect_value(t, valid, example.valid) {return}
 	if valid {
 		ids := [2]semantic.Exact_ID{result.required, result.enabled}
 		for expected, i in ([2]string{example.required, example.enabled}) {

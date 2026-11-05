@@ -679,10 +679,10 @@ file-root attributed declaration identified by `input.node` and
 `input.retention_owner`. The owner must be its registered single-name,
 direct procedure declaration, with the matching file scope, tree and snapshot
 in `declaration_files`. Only `require_target_feature` and
-`enable_target_feature` are accepted; any other attribute, named value, or
-non-literal expression is uncovered. String, numeric and rune literals are
-evaluated using the injected decoders and exact-value engine; other literal
-forms remain uncovered.
+`enable_target_feature` are accepted by this standalone operation; other
+attributes remain uncovered. Covered constant expressions are evaluated
+using the injected decoders and exact-value engine, including parenthesized
+values and resolved constants.
 The supplied literal decoders must decode tokens from that file; a missing
 decoder for a value needed by this operation is uncovered.
 Missing or non-string values, duplicate names, nonempty conflicting values,
@@ -696,6 +696,15 @@ decoded feature bytes into the declaration's fresh direct procedure type
 before exposing it or destroying the checker. They must separately enforce
 selected-architecture validity, call-site requirements and other procedure
 semantics.
+
+Procedure resolution composes these attributes with separately checked
+procedure attributes, including verified private visibility and selected
+file-level conditionals. It copies nonempty validated features to the fresh
+procedure type. Unmet requirements, wasm enablement, generic declarations
+with nonempty features, and calls through a type carrying features remain
+uncovered until their additional semantics are represented. `target_feature_mode`
+on checker and program inputs is an independent caller proof; it defaults to
+unknown and must not be inferred from host architecture or feature metadata.
 
 `Retained_Target_Feature_Mode.Default` and `.Default_Strict` are caller proofs
 that the validated target uses its default microarchitecture and feature set,

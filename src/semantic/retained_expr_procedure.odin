@@ -115,6 +115,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	link: Retained_Procedure_Link
 	instrumentation := Retained_Instrumentation_Policy.Default
 	optimization := Retained_Procedure_Optimization_Mode.Default
+	features: Retained_Procedure_Features
 	if declaration.parent != 1 {
 		if input.options.disable_init_fini && input.diagnostics != nil && polymorphic_scope == 0 {
 			attribute_error: Error
@@ -123,7 +124,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization, &features)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -156,7 +157,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if polymorphic_scope != 0 {
 		if lifecycle != .Invalid || deferred.kind != .None || link.seen_name || link.seen_prefix ||
 		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export ||
-		   instrumentation != .Default || optimization != .Default {
+		   instrumentation != .Default || optimization != .Default || features.required != 0 || features.enabled != 0 {
 			return 0, 0, retained_uncovered_node(input, report)
 		}
 		artifact, artifact_error := artifact_data(data.artifact)
@@ -183,6 +184,14 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	}
 	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
 	if signature_error != .None {return 0, 0, signature_error}
+	if features.required != 0 || features.enabled != 0 {
+		required, enabled := "", ""
+		if features.required != 0 {required = data.values[int(features.required) - 1].value.string_value}
+		if features.enabled != 0 {enabled = data.values[int(features.enabled) - 1].value.string_value}
+		if feature_error := retained_proc_set_target_features(data.artifact, signature, required, enabled); feature_error != .None {
+			return 0, 0, feature_error
+		}
+	}
 	if optimization == .None && inline_policy == .Force_Inline {
 		if input.diagnostics == nil {return 0, 0, retained_uncovered_node(input, report)}
 		point := source.Span{name_node.span.file, name_node.span.start, name_node.span.start}

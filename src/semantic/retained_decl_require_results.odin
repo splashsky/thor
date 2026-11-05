@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil, features: ^Retained_Procedure_Features = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -44,7 +44,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			return false, retained_uncovered_node(input, report)
 		}
 	}
-	found, found_private, found_builtin, found_disabled := false, false, false, false
+	found, found_private, found_builtin, found_disabled, found_features := false, false, false, false, false
 	found_lifecycle := Retention_Root_Reason.Invalid
 	found_deferred: Retained_Deferred_Procedure
 	group, group_error := syntax.first_child(input.tree, list)
@@ -149,6 +149,9 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 				if optimization_error := retained_optimization_attribute(input, name, single, optimization, report); optimization_error != .None {
 					return false, optimization_error
 				}
+			case "require_target_feature", "enable_target_feature":
+				if features == nil {return false, retained_uncovered_node(input, report)}
+				found_features = true
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -165,12 +168,22 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	}
 	if lifecycle != nil {lifecycle^ = found_lifecycle}
 	if deferred != nil {deferred^ = found_deferred}
+	if found_features {
+		feature_input := input
+		feature_input.node = node.parent
+		checked, valid, feature_error := retained_check_procedure_feature_attributes_internal(feature_input, input.target_feature_mode, report, true)
+		if feature_error != .None {return false, feature_error}
+		if checked.disabled || checked.enabled != 0 && (input.description.architecture == "wasm32" || input.description.architecture == "wasm64") {
+			return false, retained_uncovered_node(input, report)
+		}
+		if valid {features^ = checked}
+	}
 	found_link := link != nil && (link.seen_name || link.seen_prefix || link.seen_suffix ||
 	                              link.seen_linkage || link.seen_require || link.seen_export)
 	if !found && !found_private && !found_builtin && !found_disabled &&
 	   found_lifecycle == .Invalid && found_deferred.kind == .None && !found_link &&
 	   (instrumentation == nil || instrumentation^ == .Default) &&
-	   (optimization == nil || optimization^ == .Default) {
+	   (optimization == nil || optimization^ == .Default) && !found_features {
 		return false, retained_uncovered_node(input, report)
 	}
 	return found, .None

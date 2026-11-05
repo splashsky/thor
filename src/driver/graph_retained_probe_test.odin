@@ -179,7 +179,7 @@ graph_retained_inventory_uses_selected_package_names :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false, target_feature_mode := semantic.Retained_Target_Feature_Mode.Unknown) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -314,6 +314,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		error_limit = limit, scratch = allocator,
 		panic_policy = panic_policy,
 		target_features_proven = target_features_proven,
+		target_feature_mode = target_feature_mode,
 	})
 }
 
@@ -1372,6 +1373,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-constant-compound-sequence" && path != "/retained-constant-compound-sequence-wrapped" &&
 	   path != "/retained-constant-compound-short" && path != "/retained-constant-compound-short-wrapped" &&
 	   path != "/retained-constant-compound-over" && path != "/retained-constant-compound-over-wrapped" &&
+	   path != "/retained-target-feature-private" && path != "/retained-target-feature-private-wrapped" &&
+	   path != "/retained-target-feature-call" && path != "/retained-target-feature-call-wrapped" &&
+	   path != "/retained-target-feature-disabled" && path != "/retained-target-feature-disabled-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1809,6 +1813,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nvector: #simd[4]int : {1,2,3,4,5}\n"
 	case "/retained-constant-compound-over-wrapped/a.odin":
 		text = "package p\nvector: (#simd[4](int)) : ({(1),(2),(3),(4),(5)})\n"
+	case "/retained-target-feature-private/a.odin":
+		text = "package p\n@(private, enable_target_feature=\"avx,avx2\") f :: proc() {}\n"
+	case "/retained-target-feature-private-wrapped/a.odin":
+		text = "package p\nFeatures :: \"avx,avx2\"\n@(private, enable_target_feature=(Features)) f :: (proc() {})\n"
+	case "/retained-target-feature-call/a.odin":
+		text = "package p\n@(enable_target_feature=\"neon\") f :: proc \"contextless\" () {}\ng :: proc \"contextless\" () {f()}\n"
+	case "/retained-target-feature-call-wrapped/a.odin":
+		text = "package p\nFeature :: \"neon\"\n@(enable_target_feature=(Feature)) f :: (proc \"contextless\" () {})\ng :: proc \"contextless\" () {(f)()}\n"
+	case "/retained-target-feature-disabled/a.odin":
+		text = "package p\n@(require_target_feature=\"avx2\") f :: proc() {}\n"
+	case "/retained-target-feature-disabled-wrapped/a.odin":
+		text = "package p\nFeature :: \"avx2\"\n@(require_target_feature=(Feature)) f :: (proc() {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2281,6 +2297,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-constant-compound-sequence/b.odin", "/retained-constant-compound-sequence-wrapped/b.odin",
 	     "/retained-constant-compound-short/b.odin", "/retained-constant-compound-short-wrapped/b.odin",
 	     "/retained-constant-compound-over/b.odin", "/retained-constant-compound-over-wrapped/b.odin",
+	     "/retained-target-feature-private/b.odin", "/retained-target-feature-private-wrapped/b.odin",
+	     "/retained-target-feature-call/b.odin", "/retained-target-feature-call-wrapped/b.odin",
+	     "/retained-target-feature-disabled/b.odin", "/retained-target-feature-disabled-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3075,6 +3094,36 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_target_feature_declarations :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-target-feature-private", .Completeness}, {"/retained-target-feature-private-wrapped", .Completeness},
+		{"/retained-target-feature-call", .Bodies}, {"/retained-target-feature-call-wrapped", .Bodies},
+		{"/retained-target-feature-disabled", .Resolution}, {"/retained-target-feature-disabled-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, target_feature_mode = .Default)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-target-feature-private" {
+			unknown, unknown_error := graph_retained_program(&graph, default_check_description(), context.allocator)
+			testing.expect_value(t, unknown_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, unknown.stage, semantic.Retained_Program_Stage.Resolution)
+			strict, strict_error := graph_retained_program(&graph, default_check_description(), context.allocator, target_feature_mode = .Default_Strict)
+			testing.expect_value(t, strict_error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, strict.stage, semantic.Retained_Program_Stage.Resolution)
+		}
 	}
 }
 
@@ -4795,6 +4844,11 @@ when #config(THOR_M3_COVERAGE, false) {
 		}
 		metadata = graph_retained_module_policy(description, metadata, module_flags[:], target_features_proven)
 		metadata = graph_retained_f16_policy(description, metadata, f16_flags[:], target_features_proven)
+		feature_mode := semantic.Retained_Target_Feature_Mode.Unknown
+		if target_features_proven && description.feature_overrides == "" &&
+		   option_error == .None && metadata.build_mode != .Unknown {
+			feature_mode = .Default
+		}
 		if style_error == .None {
 			switch string(style_storage[:style_size]) {
 			case "default": metadata.error_pos_style = .Default
@@ -4855,13 +4909,13 @@ when #config(THOR_M3_COVERAGE, false) {
 				testing.expect(t, graph_retained_write_errors(output, &graph, json_error == .None && json_storage[0] == '1', metadata.error_pos_style == .Unix))
 				return
 			}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven)
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode)
 			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
-		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven)
+		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode)
 		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {

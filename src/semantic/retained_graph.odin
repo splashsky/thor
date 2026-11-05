@@ -42,6 +42,7 @@ Retained_Program_Input :: struct {
 	scratch: mem.Allocator,
 	panic_policy: Retained_Panic_Policy,
 	target_features_proven: bool,
+	target_feature_mode: Retained_Target_Feature_Mode,
 }
 
 Retained_Program_Stage :: enum {
@@ -94,6 +95,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		package_inventory = input.package_inventory,
 		panic_policy = input.panic_policy,
 		target_features_proven = input.target_features_proven,
+		target_feature_mode = input.target_feature_mode,
 	}
 }
 
