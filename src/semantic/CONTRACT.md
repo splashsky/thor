@@ -3693,10 +3693,10 @@ Unvalued `no_sanitize_address`, `no_sanitize_memory` and `no_sanitize_thread`
 attributes record their respective per-procedure exclusions alongside the
 instrumentation policy, including through trial forks and rollback. Generic
 headers may validate them without instantiating their bodies; generic
-instantiations with exclusions remain uncovered. Bodies and direct calls to
-procedures with exclusions also remain uncovered until the selected sanitizer
-configuration and its effects are represented. Values and duplicate
-exclusions remain uncovered.
+instantiations with exclusions remain uncovered. The exclusions do not alter
+checking of non-generic procedure bodies. Direct calls to procedures with
+exclusions remain uncovered until the selected sanitizer configuration and its
+effects are represented. Values and duplicate exclusions remain uncovered.
 Checked procedure `optimization_mode` values `none` and `favor_size` are
 retained independently of type identity. A `none` attribute combined with
 `#force_inline` records the selected reference's conflict at the procedure

@@ -10,7 +10,6 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	if _, input_error := retained_check_node(checked, report); input_error != .None {return input_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	if retained_instrumentation_enabled(input.checker, input.retention_owner) {return retained_uncovered_node(input, report)}
-	if retained_sanitizer_effect_unproven(input.checker, input.retention_owner) {return retained_uncovered_node(input, report)}
 	signature: Type_ID
 	body: syntax.Node_ID
 	polymorphic_scope := Scope_ID(0)

@@ -4375,7 +4375,7 @@ graph_retained_program_checks_directive_statements :: proc(t: ^testing.T) {
 graph_retained_program_checks_no_sanitize_attributes :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-no-sanitize-generic", .Completeness}, {"/retained-no-sanitize-generic-wrapped", .Completeness},
-		{"/retained-no-sanitize-procedure", .Bodies}, {"/retained-no-sanitize-procedure-wrapped", .Bodies},
+		{"/retained-no-sanitize-procedure", .Completeness}, {"/retained-no-sanitize-procedure-wrapped", .Completeness},
 		{"/retained-no-sanitize-value", .Resolution}, {"/retained-no-sanitize-value-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
