@@ -1268,6 +1268,14 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
+	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
+	   path == "/runtime-builtin-extra/base/runtime" {
+		name := "runtime.odin"
+		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
+		copy(pool, name)
+		entries[0] = {string(pool[:len(name)]), .File}
+		return 1, .None
+	}
 	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
 	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
@@ -1289,7 +1297,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-poly-align-boolean" && path != "/retained-poly-align-boolean-wrapped" &&
 	   path != "/retained-poly-align-power" && path != "/retained-poly-align-power-wrapped" &&
 	   path != "/retained-poly-align-large" && path != "/retained-poly-align-large-wrapped" &&
-	   path != "/retained-poly-deferred-field" && path != "/retained-poly-deferred-field-wrapped" {
+	   path != "/retained-poly-deferred-field" && path != "/retained-poly-deferred-field-wrapped" &&
+	   path != "/retained-runtime-builtin" && path != "/retained-runtime-builtin-wrapped" &&
+	   path != "/retained-runtime-builtin-extra" && path != "/retained-user-builtin-record" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1307,6 +1317,21 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
 	text := ""
 	switch path {
+	case "/runtime-builtin/base/runtime/runtime.odin":
+		text = "package runtime\n@builtin Maybe_Test :: union($T: typeid) {T}\n"
+	case "/runtime-builtin-wrapped/base/runtime/runtime.odin":
+		text = "package runtime\n@(builtin) Maybe_Test :: (union($T: typeid) {(T)})\n"
+	case "/runtime-builtin-extra/base/runtime/runtime.odin":
+		text = "package runtime\n@(builtin, unknown) Maybe_Test :: union($T: typeid) {T}\n"
+	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
+		text = "package p\nvalue: Maybe_Test(int)\n"
+	case "/retained-runtime-builtin-wrapped/a.odin":
+		text = "package p\nvalue: (Maybe_Test((int)))\n"
+	case "/retained-user-builtin-record/a.odin":
+		text = "package p\n@builtin User_Type :: union($T: typeid) {T}\n"
+	case "/retained-runtime-builtin/b.odin", "/retained-runtime-builtin-wrapped/b.odin",
+	     "/retained-runtime-builtin-extra/b.odin", "/retained-user-builtin-record/b.odin":
+		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
 	case "/retained-asm/b.odin":
@@ -1655,6 +1680,30 @@ graph_retained_program_reports_generic_alignment_errors :: proc(t: ^testing.T) {
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
 		testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
 		testing.expect_value(t, result.first.start, u64(example.start))
+	}
+}
+
+@(test)
+graph_retained_program_checks_runtime_builtin_generic_records :: proc(t: ^testing.T) {
+	for example in ([?]struct {root, path: string, covered: bool}{
+		{"/runtime-builtin", "/retained-runtime-builtin", true},
+		{"/runtime-builtin-wrapped", "/retained-runtime-builtin-wrapped", true},
+		{"/runtime-builtin-extra", "/retained-runtime-builtin-extra", false},
+		{"/libs", "/retained-user-builtin-record", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, example.root, example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

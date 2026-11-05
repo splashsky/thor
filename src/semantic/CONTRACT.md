@@ -6190,8 +6190,11 @@ constant-required finding at that argument. Other unproven
 argument mismatches remain uncovered. The call checks each concrete instance. Callee
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
-definition wrappers. Recognized declarations must have no attributes,
-parameter specializations or defaults. Represented struct tags are checked in
+definition wrappers. Recognized declarations must have no parameter
+specializations or defaults. An unvalued, unrepeated `builtin` attribute is
+accepted on a generic record in the explicitly selected runtime package when
+all its attributes are represented by that same check; other attributes remain
+uncovered. Represented struct tags are checked in
 the declaration scope with parameter names shadowing outer bindings, and again
 in the bound instance scope before the `where` clause and fields. An alignment
 depending on an unbound parameter remains uncovered rather than reading a

@@ -1,5 +1,6 @@
 package semantic
 
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -77,8 +78,26 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 	if _, check_error := retained_check_node(declaration_input, report); check_error != .None {
 		return {}, true, check_error
 	}
-	if declaration.parent != 1 || entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
+	if entry.declaring_scope != entry.file_scope || entry.collected.value_index != 0 {
 		return {}, true, retained_uncovered_node(declaration_input, report)
+	}
+	if declaration.parent != 1 {
+		parent, parent_error := syntax.node(file.tree, declaration.parent)
+		if parent_error != .None {return {}, true, .Invalid_Value}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, true, artifact_error}
+		if parent.kind != .Attributed_Declaration || parent.parent != 1 && !entry.conditional_selected ||
+		   input.runtime_scope == 0 || u64(file.scope) > u64(len(artifact.scopes)) ||
+		   artifact.scopes[int(file.scope) - 1].parent != input.runtime_scope {
+			return {}, true, retained_uncovered_node(declaration_input, report)
+		}
+		view, view_error := source.view(file.snapshot)
+		if view_error != .None {return {}, true, .Invalid_Value}
+		only_builtin := false
+		builtin, attribute_error := retained_runtime_builtin_attribute(file.tree, entry.collected.declaration, view.text, file.text_reader, &only_builtin)
+		if attribute_error == .Uncovered_Construct {return {}, true, retained_uncovered_node(declaration_input, report)}
+		if attribute_error != .None {return {}, true, attribute_error}
+		if !builtin || !only_builtin {return {}, true, retained_uncovered_node(declaration_input, report)}
 	}
 	if entry.state != .Resolving && entry.state != .Resolved {return {}, true, retained_uncovered_node(declaration_input, report)}
 	type_node := syntax.Node_ID(0)

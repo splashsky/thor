@@ -70491,6 +70491,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_builtin_generic_record",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_builtin_generic_record",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_builtin_generic_record_wrapped",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_builtin_generic_record_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

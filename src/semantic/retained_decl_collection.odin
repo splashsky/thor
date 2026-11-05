@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
 	list_node, list_error := syntax.node(tree, list)
 	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
@@ -47,6 +47,7 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 			if name_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
 			   name_node.span.end > u64(len(text)) {return false, false, false, .Invalid_Value}
 			attribute_name := text[int(name_node.span.start):int(name_node.span.end)]
+			if only_builtin != nil && attribute_name != "builtin" {only_builtin^ = false}
 			if builtin != nil && attribute_name == "builtin" {
 				if builtin^ || argument != 0 {return false, false, false, .Uncovered_Construct}
 				builtin^ = true
@@ -94,7 +95,8 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 }
 
 @(private="package", require_results)
-retained_runtime_builtin_attribute :: proc(tree: syntax.Tree, declaration: syntax.Node_ID, text: string, reader: Text_Literal_Reader) -> (bool, Error) {
+retained_runtime_builtin_attribute :: proc(tree: syntax.Tree, declaration: syntax.Node_ID, text: string, reader: Text_Literal_Reader, only_builtin: ^bool = nil) -> (bool, Error) {
+	if only_builtin != nil {only_builtin^ = true}
 	node, error := syntax.node(tree, declaration)
 	if error != .None {return false, .Invalid_Value}
 	if node.kind != .Value_Declaration || node.parent == 0 {return false, .None}
@@ -104,7 +106,7 @@ retained_runtime_builtin_attribute :: proc(tree: syntax.Tree, declaration: synta
 	list, list_error := syntax.first_child(tree, node.parent)
 	if list_error != .None || list == 0 {return false, .Invalid_Value}
 	found := false
-	_, _, supported, attribute_error := retained_attributed_visibility(tree, list, text, reader, &found)
+	_, _, supported, attribute_error := retained_attributed_visibility(tree, list, text, reader, &found, only_builtin)
 	if attribute_error != .None {return false, attribute_error}
 	if !supported {return false, .Uncovered_Construct}
 	return found, .None
