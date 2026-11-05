@@ -32,4 +32,11 @@ retained_instrumentation_policy_follows_trial_and_rollback :: proc(t: ^testing.T
 	testing.expect(t, !retained_sanitizer_effect_unproven(checker, owner))
 	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Disabled), Error.None)
 	testing.expect(t, !retained_instrumentation_enabled(checker, owner))
+	nested_scope, _ := artifact_scope(artifact, scope, .Block)
+	nested, _ := artifact_symbol(artifact, "nested", nested_scope, .Constant, 0, false, {})
+	nested_saved := retained_generic_checkpoint(checker)
+	testing.expect_value(t, retained_record_instrumentation(checker, nested, .Enabled), Error.None)
+	testing.expect(t, retained_instrumentation_enabled(checker, nested))
+	retained_generic_rollback(checker, nested_saved)
+	testing.expect(t, !retained_instrumentation_enabled(checker, nested))
 }

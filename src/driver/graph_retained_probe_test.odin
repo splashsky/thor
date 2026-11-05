@@ -3172,16 +3172,13 @@ graph_retained_body_census_isolates_findings :: proc(t: ^testing.T) {
 
 @(test)
 graph_retained_body_census_reports_procedure_gates :: proc(t: ^testing.T) {
-	for example in ([?]struct {path, origin: string}{
-		{"/retained-body-file-policy", "retained_check_procedure_body"},
-		{"/retained-body-nested-policy", "retained_instrumentation_attribute"},
-	}) {
+	for path in ([?]string{"/retained-body-file-policy", "/retained-body-nested-policy"}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
-		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
 			graph_free(&graph)
@@ -3191,10 +3188,13 @@ graph_retained_body_census_reports_procedure_gates :: proc(t: ^testing.T) {
 		census := semantic.Retained_Body_Census{records = records[:]}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, census = &census)
 		if testing.expect(t, error == .Uncovered_Construct && result.stage == .Bodies && census.count == 1) {
-			testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Procedure_Expression)
-			testing.expect_value(t, records[0].origin.procedure, example.origin)
-			if example.path == "/retained-body-nested-policy" {
+			if path == "/retained-body-nested-policy" {
+				testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Call_Expression)
+				testing.expect_value(t, records[0].origin.procedure, "retained_expr_uncovered")
 				testing.expect(t, records[0].result.first.start > records[0].procedure.start)
+			} else {
+				testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Procedure_Expression)
+				testing.expect_value(t, records[0].origin.procedure, "retained_check_procedure_body")
 			}
 		}
 		graph_free(&graph)

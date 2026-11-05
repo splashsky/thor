@@ -47,6 +47,11 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	found, found_private, found_builtin, found_disabled, found_features := false, false, false, false, false
 	found_lifecycle := Retention_Root_Reason.Invalid
 	found_deferred: Retained_Deferred_Procedure
+	nested_instrumentation := Retained_Instrumentation_Policy.Default
+	effective_instrumentation := instrumentation
+	if effective_instrumentation == nil && input.lexical_body != nil && input.enclosing_procedure != 0 {
+		effective_instrumentation = &nested_instrumentation
+	}
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, .Invalid_Value}
 	for group != 0 {
@@ -142,7 +147,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 					return false, link_error
 				}
 			case "no_instrumentation":
-				if instrumentation_error := retained_instrumentation_attribute(input, name, single, instrumentation, report); instrumentation_error != .None {
+				if instrumentation_error := retained_instrumentation_attribute(input, name, single, effective_instrumentation, report); instrumentation_error != .None {
 					return false, instrumentation_error
 				}
 			case "no_sanitize_address", "no_sanitize_memory", "no_sanitize_thread":
@@ -200,10 +205,15 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	                              link.seen_linkage || link.seen_require || link.seen_export)
 	if !found && !found_private && !found_builtin && !found_disabled &&
 	   found_lifecycle == .Invalid && found_deferred.kind == .None && !found_link &&
-	   (instrumentation == nil || instrumentation^ == .Default) &&
+	   (effective_instrumentation == nil || effective_instrumentation^ == .Default) &&
 	   (optimization == nil || optimization^ == .Default) && !found_features &&
 	   (no_sanitize == nil || no_sanitize^ == 0) && (cold == nil || cold^ == .Unknown) {
 		return false, retained_uncovered_node(input, report)
+	}
+	if nested_instrumentation != .Default {
+		if record_error := retained_record_instrumentation(input.checker, input.retention_owner, nested_instrumentation); record_error != .None {
+			return false, record_error
+		}
 	}
 	return found, .None
 }

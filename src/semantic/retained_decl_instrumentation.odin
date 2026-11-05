@@ -38,7 +38,7 @@ retained_record_instrumentation :: proc(checker: Retained_Checker, symbol: Symbo
 	data := (^Retained_Checker_Data)(checker)
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return kind_error}
-	if kind != .Procedure {return .Invalid_Kind}
+	if kind != .Procedure && kind != .Constant {return .Invalid_Kind}
 	for previous in data.procedure_instrumentation {
 		if previous.symbol != symbol {continue}
 		return .None if previous.policy == policy && previous.no_sanitize == no_sanitize else .Invalid_Value
