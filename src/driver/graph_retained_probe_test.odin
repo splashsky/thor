@@ -1373,6 +1373,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-concrete-group-duplicate" && path != "/retained-concrete-group-duplicate-wrapped" &&
 	   path != "/retained-generic-context-default" && path != "/retained-generic-context-default-wrapped" &&
 	   path != "/retained-generic-contextless-default" && path != "/retained-generic-contextless-default-wrapped" &&
+	   path != "/retained-generic-optional-alloc" && path != "/retained-generic-optional-alloc-wrapped" &&
+	   path != "/retained-generic-optional-bool" && path != "/retained-generic-optional-bool-wrapped" &&
+	   path != "/retained-generic-optional-wrong" && path != "/retained-generic-optional-wrong-wrapped" &&
+	   path != "/retained-generic-optional-typeid" && path != "/retained-generic-optional-typeid-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1422,7 +1426,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/runtime-map/base/runtime/runtime.odin":
 		text = "package runtime\nAllocator :: struct {}\nMap_Info :: struct {}\nMap_Cell_Info :: struct {}\nRaw_Map :: struct {}\n"
 	case "/runtime-group/base/runtime/runtime.odin":
-		text = "package runtime\nAllocator :: struct {}\nContext :: struct {allocator: Allocator}\nSource_Code_Location :: struct {line: int}\n"
+		text = "package runtime\nAllocator :: struct {}\nAllocator_Error :: enum u8 {Ok}\nContext :: struct {allocator: Allocator}\nSource_Code_Location :: struct {line: int}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1716,6 +1720,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc \"contextless\" (x: $T, allocator := context.allocator) {}\n"
 	case "/retained-generic-contextless-default-wrapped/a.odin":
 		text = "package p\nwork :: (proc \"contextless\" (x: ($T), allocator := (context.allocator)) {})\n"
+	case "/retained-generic-optional-alloc/a.odin":
+		text = "package p\nimport \"base:runtime\"\nwork :: proc(x: $T) -> (res: T, err: runtime.Allocator_Error) #optional_allocator_error {return}\n"
+	case "/retained-generic-optional-alloc-wrapped/a.odin":
+		text = "package p\nimport \"base:runtime\"\nwork :: (proc(x: ($T)) -> (res: (T), err: (runtime.Allocator_Error)) #optional_allocator_error {return})\n"
+	case "/retained-generic-optional-bool/a.odin":
+		text = "package p\nwork :: proc(x: $T) -> (res: int, ok: T) #optional_ok {return}\n"
+	case "/retained-generic-optional-bool-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: ($T)) -> (res: (int), ok: (T)) #optional_ok {return})\n"
+	case "/retained-generic-optional-wrong/a.odin":
+		text = "package p\nwork :: proc(x: $T) -> (res: T, err: int) #optional_allocator_error {return}\n"
+	case "/retained-generic-optional-wrong-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: ($T)) -> (res: (T), err: (int)) #optional_allocator_error {return})\n"
+	case "/retained-generic-optional-typeid/a.odin":
+		text = "package p\nwork :: proc($T: typeid) -> (res: int, ok: T) #optional_ok {return}\n"
+	case "/retained-generic-optional-typeid-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid) -> (res: (int), ok: (T)) #optional_ok {return})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1824,6 +1844,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-concrete-group-duplicate/b.odin", "/retained-concrete-group-duplicate-wrapped/b.odin",
 	     "/retained-generic-context-default/b.odin", "/retained-generic-context-default-wrapped/b.odin",
 	     "/retained-generic-contextless-default/b.odin", "/retained-generic-contextless-default-wrapped/b.odin",
+	     "/retained-generic-optional-alloc/b.odin", "/retained-generic-optional-alloc-wrapped/b.odin",
+	     "/retained-generic-optional-bool/b.odin", "/retained-generic-optional-bool-wrapped/b.odin",
+	     "/retained-generic-optional-wrong/b.odin", "/retained-generic-optional-wrong-wrapped/b.odin",
+	     "/retained-generic-optional-typeid/b.odin", "/retained-generic-optional-typeid-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2827,6 +2851,29 @@ graph_retained_program_defers_generic_context_defaults :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
 		{"/retained-generic-context-default", .Completeness}, {"/retained-generic-context-default-wrapped", .Completeness},
 		{"/retained-generic-contextless-default", .Resolution}, {"/retained-generic-contextless-default-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-group", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_defers_generic_optional_results :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-optional-alloc", .Completeness}, {"/retained-generic-optional-alloc-wrapped", .Completeness},
+		{"/retained-generic-optional-bool", .Completeness}, {"/retained-generic-optional-bool-wrapped", .Completeness},
+		{"/retained-generic-optional-wrong", .Resolution}, {"/retained-generic-optional-wrong-wrapped", .Resolution},
+		{"/retained-generic-optional-typeid", .Resolution}, {"/retained-generic-optional-typeid-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

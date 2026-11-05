@@ -5157,6 +5157,9 @@ shadows any enclosing declaration with the same name during these proofs.
 Named result types are checked before their names enter the signature scope.
 Blank or duplicate result names and unproven result types remain uncovered.
 Completed enum types are proven through their checked backing types.
+Deferred generic headers validate optional-result tags against two results:
+`#optional_ok` accepts a proven Boolean or polymorphic second result, and
+`#optional_allocator_error` requires the selected runtime allocator-error type.
 Polymorphic map patterns in deferred headers require a proven generic or
 pointer-like polymorphic key, valid key and value type obligations, and
 resolved runtime map-support types. Their runtime type dependencies are

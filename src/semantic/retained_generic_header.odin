@@ -129,21 +129,30 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 		for previous in header.names {
 			if previous.name == name {return previous.type_parameter, .None}
 		}
-		nested := input
-		nested.node, nested.expected_type, nested.diagnostics = id, 0, nil
-		local_report: Uncovered_Report
-		type, type_error := retained_resolve_type(nested, &local_report)
-		if type_error == .Uncovered_Construct || type_error == .Unresolved {return false, .None}
-		if type_error != .None {return false, type_error}
-		data := (^Retained_Checker_Data)(input.checker)
-		artifact, artifact_error := artifact_data(data.artifact)
-		if artifact_error != .None {return false, artifact_error}
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, type, &path, 0) {return false, .None}
-		_, known := retained_generic_self_cycle(nested, artifact, type, 0, &path, 0)
-		return known, .None
+		return retained_generic_header_concrete_type(input, id)
+	case .Selector_Expression:
+		independent, independent_error := retained_generic_default_independent(input, id, header)
+		if independent_error != .None || !independent {return independent, independent_error}
+		return retained_generic_header_concrete_type(input, id)
 	}
 	return false, .None
+}
+
+@(private="package", require_results)
+retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (bool, Error) {
+	nested := input
+	nested.node, nested.expected_type, nested.diagnostics = id, 0, nil
+	local_report: Uncovered_Report
+	type, type_error := retained_resolve_type(nested, &local_report)
+	if type_error == .Uncovered_Construct || type_error == .Unresolved {return false, .None}
+	if type_error != .None {return false, type_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, type, &path, 0) {return false, .None}
+	_, known := retained_generic_self_cycle(nested, artifact, type, 0, &path, 0)
+	return known, .None
 }
 
 @(private="package", require_results)
@@ -636,6 +645,8 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 	next, next_error := syntax.next_sibling(definition.tree, parameters)
 	if next_error != .None {return false, .Invalid_Value}
 	results := 0
+	second_result := syntax.Node_ID(0)
+	second_polymorphic := false
 	if next != 0 {
 		node, node_error := syntax.node(definition.tree, next)
 		if node_error != .None {return false, .Invalid_Value}
@@ -674,7 +685,10 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 				known, known_error := retained_generic_declaration_type(definition, result_type, &header, 0)
 				if known_error != .None {return false, known_error}
 				if !known || len(header.names) != before || header.duplicate_count != 0 {return false, .None}
+				polymorphic, polymorphic_error := retained_generic_type_polymorphic(definition, result_type, &header)
+				if polymorphic_error != .None {return false, polymorphic_error}
 				if names == 0 {
+					if results == 1 {second_result, second_polymorphic = result_type, polymorphic}
 					results += 1
 				} else {
 					view, view_error := source.view(definition.snapshot)
@@ -690,6 +704,7 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 							return false, add_error
 						}
 						if header.duplicate_count != 0 {return false, .None}
+						if results == 1 {second_result, second_polymorphic = result_type, polymorphic}
 						results += 1
 						name, name_error = syntax.next_sibling(definition.tree, name)
 						if name_error != .None {return false, .Invalid_Value}
@@ -714,7 +729,33 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			optional, _, tag_error := retained_proc_optional_tag(definition, next, &report)
 			if tag_error == .Uncovered_Construct {return false, .None}
 			if tag_error != .None {return false, tag_error}
-			if optional != .None {return false, .None}
+			if optional == .Both {return false, .None}
+			if optional != .None {
+				if results != 2 || second_result == 0 {return false, .None}
+				if optional == .Allocator_Error || !second_polymorphic {
+					independent, independent_error := retained_generic_default_independent(definition, second_result, &header)
+					if independent_error != .None || !independent {return independent, independent_error}
+					nested := definition
+					nested.node, nested.expected_type, nested.diagnostics = second_result, 0, nil
+					local_report: Uncovered_Report
+					type, type_error := retained_resolve_type(nested, &local_report)
+					if type_error == .Uncovered_Construct || type_error == .Unresolved {return false, .None}
+					if type_error != .None {return false, type_error}
+					if optional == .Boolean {
+						class, class_error := retained_value_class(data.artifact, type)
+						if class_error == .Invalid_Kind {return false, .None}
+						if class_error != .None {return false, class_error}
+						if class != .Bool {return false, .None}
+					} else {
+						allocator_error, allocator_error_error := retained_runtime_type(definition, .Allocator_Error)
+						if allocator_error_error == .Unresolved || allocator_error_error == .Invalid_Kind {return false, .None}
+						if allocator_error_error != .None {return false, allocator_error_error}
+						equal, equal_error := types_equal(data.artifact, type, allocator_error)
+						if equal_error != .None {return false, equal_error}
+						if !equal {return false, .None}
+					}
+				}
+			}
 			next, next_error = syntax.next_sibling(definition.tree, next)
 			if next_error != .None {return false, .Invalid_Value}
 			if next != 0 {return false, .None}

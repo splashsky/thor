@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_optional_alloc",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_optional_alloc",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_optional_alloc_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_optional_alloc_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_optional_bool",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_optional_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_optional_bool_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_optional_bool_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_optional_wrong",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_optional_wrong",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#optional_allocator_error expects"
+    },
+    {
+      "id": "m3runtime_generic_optional_wrong_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_optional_wrong_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "#optional_allocator_error expects"
+    },
+    {
+      "id": "m3runtime_generic_optional_typeid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_optional_typeid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Second return value of an #optional_ok procedure must be a boolean"
+    },
+    {
+      "id": "m3runtime_generic_optional_typeid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_optional_typeid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Second return value of an #optional_ok procedure must be a boolean"
+    },
+    {
       "id": "m3runtime_generic_context_default",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_context_default",
