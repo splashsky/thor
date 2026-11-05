@@ -182,6 +182,9 @@ given where a case exists.
   (`m3generics_value_type_argument` and `_wrapped`).
 - Boolean value parameters bind and reuse instances by their exact value
   (`m3generics_value_bool_binding` and `_wrapped`).
+- Nonconstant Boolean value arguments use the same constant-required
+  diagnostic as integer value arguments (`m3generics_value_bool_nonconstant`
+  and `_wrapped`).
 - Boolean value bindings are available to procedure `where` conditions and
   retain their type and value in false-condition details
   (`m3generics_value_bool_where` and `_wrapped`).

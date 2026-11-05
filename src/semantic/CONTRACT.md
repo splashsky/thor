@@ -5783,7 +5783,7 @@ deduction. Its
 typed exact value is copied from the isolated trial and participates in the
 instance key. A proven nonnegative bound value can match the count in a later
 array pattern such as `[N]$T`; a different concrete count is an inference miss.
-For a checked identifier, optionally parenthesized, used as an integer value
+For a checked identifier, optionally parenthesized, used as an integer or Boolean value
 parameter, a nonconstant argument diagnoses the reference message at the full
 argument before checking type compatibility; its displayed spelling omits
 whitespace inside parentheses. Without a diagnostic sink it remains uncovered. A

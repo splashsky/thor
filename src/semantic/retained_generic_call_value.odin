@@ -114,7 +114,7 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
-	if class != .Integer {return false, .None}
+	if class != .Integer && class != .Bool {return false, .None}
 	if source.validate_span(input.snapshot, node.span) != .None {return false, .Invalid_Value}
 	if node.span.end - node.span.start > u64(max(int)) {return false, .Too_Large}
 	size := int(node.span.end - node.span.start)

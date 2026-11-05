@@ -250,6 +250,7 @@ retained_generic_nonconstant_value_keeps_argument_spelling :: proc(t: ^testing.T
 		scope, _ := artifact_scope(fixture.artifact, fixture.scope, .Block)
 		float, _ := retained_typed_basic(fixture.artifact, .F32)
 		integer, _ := retained_typed_basic(fixture.artifact, .Int)
+		boolean, _ := retained_typed_basic(fixture.artifact, .Bool)
 		variable, _ := artifact_symbol(fixture.artifact, "x", scope, .Variable, float, false, {})
 		testing.expect_value(t, retained_register_lexical_operand(fixture.checker, variable, .Value), Error.None)
 		messages: [1]diagnostic.Message
@@ -257,14 +258,17 @@ retained_generic_nonconstant_value_keeps_argument_spelling :: proc(t: ^testing.T
 		sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 		input := retained_generic_syntax_test_input(fixture)
 		input.scope, input.diagnostics = scope, &sink
-		report: Uncovered_Report
-		handled, error := retained_generic_nonconstant_value(input, 2, integer, 0, {}, &report)
-		testing.expect_value(t, error, Error.None)
-		testing.expect(t, handled)
-		if testing.expect_value(t, sink.message_count, 1) {
-			expected := "Expected a constant value for this polymorphic name parameter, got x" if index == 0 else "Expected a constant value for this polymorphic name parameter, got (x)"
-			testing.expect_value(t, messages[0].message, expected)
-			testing.expect_value(t, messages[0].primary, source.Span{1, 0, ends[index]})
+		for destination in ([?]Type_ID{integer, boolean}) {
+			sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+			report: Uncovered_Report
+			handled, error := retained_generic_nonconstant_value(input, 2, destination, 0, {}, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect(t, handled)
+			if testing.expect_value(t, sink.message_count, 1) {
+				expected := "Expected a constant value for this polymorphic name parameter, got x" if index == 0 else "Expected a constant value for this polymorphic name parameter, got (x)"
+				testing.expect_value(t, messages[0].message, expected)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 0, ends[index]})
+			}
 		}
 	}
 }
