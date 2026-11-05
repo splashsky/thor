@@ -67875,6 +67875,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_bool_where",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_bool_where",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false:",
+      "diagnostic_position": {"offset": 39, "line": 2, "column": 27},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_value_bool_where_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_bool_where_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false:",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_value_bool_binding",
       "category": "polymorphic_procedure",
       "path": "cases/m3generics_value_bool_binding",

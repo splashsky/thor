@@ -220,7 +220,7 @@ retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: sy
 			path: [65]Type_ID
 			if !retained_type_proven(artifact, binding.value.type, &path, 0) {return false, .Invalid_Type}
 			class, class_error := retained_value_class(data.artifact, binding.value.type)
-			if class_error != .None || class != .Integer {return false, .Invalid_Type}
+			if class_error != .None || (class != .Integer && class != .Bool) {return false, .Invalid_Type}
 		} else {
 			return false, .Invalid_Value
 		}

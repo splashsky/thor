@@ -182,6 +182,9 @@ given where a case exists.
   (`m3generics_value_type_argument` and `_wrapped`).
 - Boolean value parameters bind and reuse instances by their exact value
   (`m3generics_value_bool_binding` and `_wrapped`).
+- Boolean value bindings are available to procedure `where` conditions and
+  retain their type and value in false-condition details
+  (`m3generics_value_bool_where` and `_wrapped`).
 - `$T/[]$E` keeps the distinct type for `T`; a distinct slice does not match a plain slice pattern (`m3generics_syntax_specialized_slice`).
 - False `where` reports type and exact constant spelling; a wrapped caller's location is its opening parenthesis (`m3generics_value_where_false`).
 - Repeated false procedure `where` conditions merge in output, but each

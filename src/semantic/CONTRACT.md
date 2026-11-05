@@ -5792,7 +5792,7 @@ identifier supplied as the value, including parenthesized spellings. A
 single-parameter positional or named call with an untyped Boolean constant reports the
 ordinary reference conversion error at the argument. Other nonconstant or
 mismatched values remain uncovered. `where` evaluation binds
-integer value arguments as constants and renders their type and exact value in
+integer and Boolean value arguments as constants and renders their type and exact value in
 false-condition definitions. Repeated failures at the same procedure condition
 append each condition, definition list, and caller location to the existing
 finding in call order, while consuming an error budget slot for each failure.
