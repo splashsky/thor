@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_fixed_point_scale_variable",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_scale_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the scale in 'fixed_point_mul'"
+    },
+    {
+      "id": "m3builtin_fixed_point_scale_variable_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_scale_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the scale in 'fixed_point_mul'"
+    },
+    {
+      "id": "m3builtin_fixed_point_scale_boolean",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_scale_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the scale in 'fixed_point_div_sat'"
+    },
+    {
+      "id": "m3builtin_fixed_point_scale_boolean_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_scale_boolean_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the scale in 'fixed_point_div_sat'"
+    },
+    {
       "id": "m3builtin_generic_record_count_value",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_count_value",

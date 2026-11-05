@@ -2705,7 +2705,8 @@ typed integers, including distinct integer types, narrower than 64 bits and a po
 larger than the selected target width. The result is a runtime value of that
 integer type. Nonpositive or out-of-range scales representable as target `int`
 report the reference diagnostic, including for wider integers, before runtime
-dependency lookup. Valid wider operations and other unrepresented inputs fail closed.
+dependency lookup. Represented nonconstant or noninteger value scales report the
+constant-integer diagnostic. Valid wider operations and other unrepresented inputs fail closed.
 The retained `type_bit_set_underlying_type` intrinsic returns an explicit
 bit-set backing type unchanged, or the unsigned basic type matching the
 target-layout extent of an inferred backing. Non-type and non-bit-set inputs

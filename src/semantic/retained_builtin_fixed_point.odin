@@ -5,7 +5,20 @@ import "../syntax"
 import "../target"
 
 @(private="package")
+retained_builtin_fixed_point_name :: proc "contextless" (id: Builtin_ID) -> string {
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Fixed_Point_Mul: return "fixed_point_mul"
+	case .Intrinsic_Fixed_Point_Div: return "fixed_point_div"
+	case .Intrinsic_Fixed_Point_Mul_Sat: return "fixed_point_mul_sat"
+	case .Intrinsic_Fixed_Point_Div_Sat: return "fixed_point_div_sat"
+	}
+	return ""
+}
+
+@(private="package")
 retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	name := retained_builtin_fixed_point_name(id)
+	if name == "" {return {}, .Invalid_Value}
 	second, error := syntax.next_sibling(input.tree, first)
 	if error != .None || second == 0 {return {}, .Invalid_Value}
 	third, third_error := syntax.next_sibling(input.tree, second)
@@ -59,13 +72,32 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 	nested.node = third
 	scale, scale_error := check_retained_expression(nested, report)
 	if scale_error != .None {return {}, scale_error}
-	if scale.mode != .Constant || scale.type == 0 || scale.exact == 0 || u64(scale.exact) > u64(len(data.values)) {
+	#partial switch scale.mode {
+	case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+	     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+	case: return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if scale.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	scale_class, scale_class_error := retained_value_class(data.artifact, scale.type)
 	if scale_class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if scale_class_error != .None {return {}, scale_class_error}
-	if scale_class != .Integer || !target.valid_description(input.description) {return {}, retained_uncovered_builtin(input, id, report)}
+	if scale.mode != .Constant || scale_class != .Integer {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		argument, argument_error := syntax.node(input.tree, third)
+		if argument_error != .None {return {}, .Invalid_Value}
+		text: [128]u8
+		at := copy(text[:], "Expected a constant integer for the scale in '")
+		at += copy(text[at:], name)
+		at += copy(text[at:], "'")
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = argument.span, message = string(text[:at])}
+		if finding_error := retained_record_diagnostic(input.diagnostics, finding); finding_error != .None {return {}, finding_error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if scale.exact == 0 || u64(scale.exact) > u64(len(data.values)) || !target.valid_description(input.description) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	size, _, size_error := type_extent(data.artifact, x.type, input.description)
 	if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
 	if size_error != .None {return {}, size_error}
@@ -88,14 +120,6 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 	if range_error != .None {return {}, range_error}
 	if !positive || !in_range {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
-		name := ""
-		#partial switch Builtin_Kind(id) {
-		case .Intrinsic_Fixed_Point_Mul: name = "fixed_point_mul"
-		case .Intrinsic_Fixed_Point_Div: name = "fixed_point_div"
-		case .Intrinsic_Fixed_Point_Mul_Sat: name = "fixed_point_mul_sat"
-		case .Intrinsic_Fixed_Point_Div_Sat: name = "fixed_point_div_sat"
-		case: return {}, .Invalid_Value
-		}
 		argument, argument_error := syntax.node(input.tree, third)
 		if argument_error != .None {return {}, .Invalid_Value}
 		text: [256]u8
