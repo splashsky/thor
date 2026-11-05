@@ -40,6 +40,17 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}
 		return retained_flow_statement(input, operand.diverges)
 	}
+	if operand.mode == .Constant || operand.mode == .Value {
+		call, call_node, call_error := retained_builtin_unparen(input.tree, expression)
+		if call_error != .None {return call_error}
+		if call_node.kind == .Call_Expression {
+			callee, callee_error := syntax.first_child(input.tree, call)
+			if callee_error != .None || callee == 0 {return .Invalid_Value}
+			callee_node, callee_node_error := syntax.node(input.tree, callee)
+			if callee_node_error != .None {return .Invalid_Value}
+			if callee_node.kind == .Basic_Directive {return retained_flow_statement(input, false)}
+		}
+	}
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	buffer := make([]u8, max(1, int(expression_node.span.end - expression_node.span.start)), input.scratch)
 	if buffer == nil {return .Allocation_Failed}

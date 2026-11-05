@@ -5929,6 +5929,10 @@ dispatcher and carry statement-discard evidence on their resulting operands.
 Successfully checked ordinary no-value calls with explicit fallthrough evidence
 fall through; the statement requires a diagnostic sink and no new finding
 during the call.
+Successfully checked direct basic-directive calls may discard their value in
+statement position, including parenthesized calls. Expressions that transform
+the directive result are not treated as directive-call statements. Findings
+produced by the directive are preserved.
 Optional branches with a boolean or nilable
 status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop

@@ -170,7 +170,7 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 		"package p\nwhen (ODIN_OS) == (.Windows) {\n#assert(false)\n} else {\n#assert(true)\n}\n",
 		"package p\nwhen ODIN_OS == .Windows {\n#assert(true)\n} else {\n#assert(false)\n}\n",
 	}
-	for text in texts {
+	for text, index in texts {
 		bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -190,7 +190,8 @@ retained_program_guards_when_package_lookups :: proc(t: ^testing.T) {
 			options = {no_entry_point = true}, scratch = context.allocator,
 		})
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Directives)
+		expected := semantic.Retained_Program_Stage.Completeness if index == 2 else .Directives
+		testing.expect_value(t, result.stage, expected)
 	}
 }
 

@@ -76,7 +76,7 @@ retained_assert_reports_authenticated_procedure :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, info_error, Error.None) {return}
 	procedure_scope, scope_error := artifact_scope(artifact, file, .Procedure)
 	if !testing.expect_value(t, scope_error, Error.None) {return}
-	if !testing.expect_value(t, retained_check_prepared_body(input, info.signature, info.body, procedure_scope, &report), Error.Uncovered_Construct) {return}
+	if !testing.expect_value(t, retained_check_prepared_body(input, info.signature, info.body, procedure_scope, &report), Error.None) {return}
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].primary, source.Span{1, 10, 24})
 		testing.expect_value(t, messages[0].message, "Compile time assertion: false")
