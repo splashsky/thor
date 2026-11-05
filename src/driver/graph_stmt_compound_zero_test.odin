@@ -64,6 +64,7 @@ retained_compound_zero_reports_reference_error :: proc(t: ^testing.T) {
 		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
 		input.diagnostics = &sink
 		input.options.integer_division_by_zero = .Zero
-		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.None)
+		testing.expect_value(t, sink.message_count, 1)
 	}
 }

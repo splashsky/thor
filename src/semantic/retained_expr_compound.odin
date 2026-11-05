@@ -29,17 +29,24 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	case .Divide_Assign:    op = .Div
 	case .Remainder_Assign: op = .Rem
 	case .Modulo_Assign:    op = .Modulo
+	case .And_Assign:       op = .And
+	case .Or_Assign:        op = .Or
+	case .Xor_Assign:       op = .Xor
+	case .And_Not_Assign:   op = .And_Not
 	case: return retained_compound_uncovered(input, report)
 	}
-	if left_node.kind != .Identifier_Expression || left.mode != .Variable || left.type == 0 || left.symbol == 0 {
+	if left.mode != .Variable || left.type == 0 {
 		return retained_compound_uncovered(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	registered, registered_error := retained_lexical_operand(input.checker, input.scope, left.symbol)
-	if registered_error == .Unresolved {return retained_compound_uncovered(input, report)}
-	if registered_error != .None {return {}, {}, registered_error}
-	if registered.mode != .Variable || registered.type != left.type {return retained_compound_uncovered(input, report)}
-	basic, basic_error := retained_basic_info(data.artifact, left.type)
+	if !left.writable_indirect {
+		if left.symbol == 0 {return retained_compound_uncovered(input, report)}
+		registered, registered_error := retained_lexical_operand(input.checker, input.scope, left.symbol)
+		if registered_error == .Unresolved {return retained_compound_uncovered(input, report)}
+		if registered_error != .None {return {}, {}, registered_error}
+		if registered.mode != .Variable || registered.type != left.type {return retained_compound_uncovered(input, report)}
+	}
+	basic, basic_error := retained_underlying_basic(data.artifact, left.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, {}, basic_error}
 	if basic_error == .Invalid_Kind || basic.typed == .Invalid {
 		return retained_compound_uncovered(input, report)
@@ -54,7 +61,7 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if !allowed {return retained_compound_uncovered(input, report)}
 	destination, destination_error := retained_exact_destination(input.description, basic.typed)
 	if destination_error != .None && destination_error != .Invalid_Kind {return {}, {}, destination_error}
-	if destination_error == .Invalid_Kind || destination.size_bytes > 8 {
+	if destination_error == .Invalid_Kind {
 		return retained_compound_uncovered(input, report)
 	}
 	right_input := input
@@ -78,6 +85,13 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if equal_error != .None {return {}, {}, equal_error}
 	if !equal {
 		return retained_compound_uncovered(input, report)
+	}
+	if destination.size_bytes > 8 {
+		if right.mode != .Variable || right.symbol == 0 {return retained_compound_uncovered(input, report)}
+		registered, registered_error := retained_lexical_operand(input.checker, input.scope, right.symbol)
+		if registered_error == .Unresolved {return retained_compound_uncovered(input, report)}
+		if registered_error != .None {return {}, {}, registered_error}
+		if registered.mode != .Variable || registered.type != right.type {return retained_compound_uncovered(input, report)}
 	}
 	if right.mode == .Constant && (right.exact == 0 || u64(right.exact) > u64(len(data.values))) {
 		return {}, {}, .Invalid_Value

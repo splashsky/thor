@@ -3557,7 +3557,7 @@ be determined or represented return an uncovered construct. Operand storage
 is borrowed during checking; successful exact results remain checker-owned.
 
 The package-private `retained_compound_binary` borrows a real assignment-node
-input, a previously checked mutable local identifier and its real node ID, the
+input, a previously checked mutable local or writable-indirect operand and its real node ID, the
 real RHS node ID, and the caller-validated assignment operator token. The caller
 must validate that these nodes and token belong to that single-target assignment.
 It checks the RHS with the LHS type hint and returns the synthetic binary result
@@ -3565,9 +3565,9 @@ and converted RHS separately; the result has no fabricated provenance and the
 RHS retains its real provenance. Constant conversions use checker-owned exact
 values. The result is operand-checking evidence, not a lowering node; a caller
 that lowers the assignment must separately retain the real operator and the
-effective integer zero-divisor policy. Currently only basic integers at most
-eight bytes and `+=`, `-=`, `*=`,
-`/=`, `%=`, and `%%=` are covered; unrepresentable or mismatched RHS values
+effective integer zero-divisor policy. Integer arithmetic and bitwise assignment
+are covered for basic operands up to eight bytes; wider operands retain the
+registered-variable RHS restriction. Unrepresentable or mismatched RHS values
 remain uncovered. Zero-divisor diagnostics use the real RHS span and require
 a sink and known file feature policy. Invalid child results propagate as invalid;
 other unsupported forms record an uncovered event. Scratch, syntax, and operands
@@ -6087,14 +6087,11 @@ also valid targets, including non-bit-field selectors reached through pointers.
 Vet/style options must be absent, file tags supported,
 and targets outside a defer; each destination type is its right-hand
 expression's hint.
-Compound arithmetic and bitwise assignment accepts registered mutable integer
-locals with a same-type registered mutable local as right operand; shifts,
-constants, conversions, and other operators remain uncovered. Division,
-remainder, and modulo with a literal zero can report the checked zero-divisor
-error for a registered mutable basic-integer local when the effective policy
-traps and a diagnostic sink is present. Non-error literal operands remain
-uncovered because their converted values and operator policy lack owned
-lowering evidence. Other targets,
+Compound arithmetic and bitwise assignment accepts registered mutable or
+writable-indirect integer targets with checked, assignable operands; shifts
+and unrepresented conversions remain uncovered. Division, remainder, and
+modulo with a constant zero report the checked zero-divisor error when the
+effective policy traps and a diagnostic sink is present. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,
 and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and

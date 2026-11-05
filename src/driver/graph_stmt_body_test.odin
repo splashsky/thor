@@ -408,7 +408,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {for _ = 0; (1 == 1); _ = 1 {break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for _ = 0; true; _ = 1 {break}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for _ = 0; ; _ = 1 {break}}\n", "", 0, .None},
-		{"package p\nmain :: proc() {for i := 0; i < 1; i += 1 {}}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for i := 0; i < 1; i += 1 {}}\n", "", 0, .None},
 		{"package p\nmain :: proc() {for ; 1; _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
 		{"package p\nmain :: proc() {for ; (1); _ = 1 {break}}\n", "Non-boolean condition in 'for' statement", 1, .None},
 		{"package p\nmain :: proc() {for {break}}\n", "", 0, .None},

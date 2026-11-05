@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3runtime_compound_field_zero_policy", "category": "checker_assignments", "path": "cases/m3runtime_compound_field_zero_policy", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors", "-integer-division-by-zero:zero"]},
+    {"id": "m3runtime_compound_field_zero_policy_wrapped", "category": "checker_assignments", "path": "cases/m3runtime_compound_field_zero_policy_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors", "-integer-division-by-zero:zero"]},
+    {"id": "m3runtime_compound_field", "category": "checker_assignments", "path": "cases/m3runtime_compound_field", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_compound_field_wrapped", "category": "checker_assignments", "path": "cases/m3runtime_compound_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_compound_field_zero", "category": "checker_assignment_rejection", "path": "cases/m3runtime_compound_field_zero", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Division by zero not allowed"},
+    {"id": "m3runtime_compound_field_zero_wrapped", "category": "checker_assignment_rejection", "path": "cases/m3runtime_compound_field_zero_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Division by zero not allowed"},
     {"id": "m3runtime_pointer_cast", "category": "checker_casts", "path": "cases/m3runtime_pointer_cast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_pointer_cast_wrapped", "category": "checker_casts", "path": "cases/m3runtime_pointer_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_pointer_cast_invalid", "category": "checker_cast_rejection", "path": "cases/m3runtime_pointer_cast_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "it must be converted to 'uintptr' first"},
