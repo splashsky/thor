@@ -38,13 +38,18 @@ retained_intrinsics_distinct_reserved_ids :: proc(t: ^testing.T) {
 	defer retained_builtin_test_destroy(&f)
 	intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
 	if !testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics), Error.None) {return}
-	first: Builtin_ID
-	for name in ([2]string{"debug_trap", "objc_ivar_get"}) {
-		symbol, exported, lookup_error := lookup_package_member(f.artifact, intrinsics, name)
+	for example in ([?]struct{name: string, id: Builtin_ID}{
+		{"__entry_point", 0x8000_0000},
+		{"debug_trap", 0x8000_002e},
+		{"objc_ivar_get", 0x8000_0043},
+		{"simd_shuffle", 0x8000_0097},
+		{"x86_xgetbv", 0x8000_010d},
+	}) {
+		symbol, exported, lookup_error := lookup_package_member(f.artifact, intrinsics, example.name)
 		if !testing.expect(t, lookup_error == .None && exported) {return}
 		operand, operand_error := retained_intrinsics_operand(f.checker, symbol)
-		if !testing.expect(t, operand_error == .None && operand.mode == .Builtin && operand.builtin != 0) {return}
-		if first == 0 {first = operand.builtin} else {testing.expect(t, first != operand.builtin)}
+		if !testing.expect(t, operand_error == .None && operand.mode == .Builtin) {return}
+		testing.expect_value(t, operand.builtin, example.id)
 		entries: [1]Builtin_Uncovered
 		report := Uncovered_Report{builtins = entries[:]}
 		_, check_error := check_retained_builtin(retained_builtin_test_input(&f), operand.builtin, &report)

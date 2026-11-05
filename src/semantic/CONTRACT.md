@@ -1113,9 +1113,14 @@ established and remain unmodified.
 reference's intrinsic procedures dispatched by `check_retained_builtin` in an
 empty package scope whose parent is the initialized universe. Their distinct,
 stable IDs are in `Builtin_Kind`.
-It also binds the selected reference's other intrinsic procedure names with
-distinct stable IDs reserved for operations without a retained dispatcher;
-calling one fails closed as an uncovered construct. Known intrinsic type names
+The intrinsic inventory is a `Builtin_Kind`-indexed exhaustive array: every
+kind is explicitly classified, and dispatched names are installed in stable
+order. It also binds the selected reference's other intrinsic procedure names
+with distinct stable IDs reserved for operations without a retained dispatcher.
+Each ID is `0x8000_0000` plus its original catalog index; indices are never
+reused. Adding a dispatcher replaces that name's reserved ID with its
+`Builtin_Kind` ID without changing the others. Calling a reserved operation
+fails closed as an uncovered construct. Known intrinsic type names
 whose layouts have not been established are bound without a type and resolve
 as uncovered, rather than as missing names. The checker owns the bindings and
 the artifact owns the symbols. Invalid scopes,

@@ -10,114 +10,6 @@ Retained_Intrinsic_Binding :: struct {
 }
 
 @(private="package")
-RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
-	{"mem_copy", .Intrinsic_Mem_Copy},
-	{"mem_copy_non_overlapping", .Intrinsic_Mem_Copy_Non_Overlapping},
-	{"mem_zero", .Intrinsic_Mem_Zero},
-	{"trap", .Intrinsic_Trap},
-	{"byte_swap", .Intrinsic_Byte_Swap},
-	{"count_ones", .Intrinsic_Count_Ones},
-	{"count_zeros", .Intrinsic_Count_Zeros},
-	{"count_trailing_zeros", .Intrinsic_Count_Trailing_Zeros},
-	{"count_leading_zeros", .Intrinsic_Count_Leading_Zeros},
-	{"count_trailing_ones", .Intrinsic_Count_Trailing_Ones},
-	{"count_leading_ones", .Intrinsic_Count_Leading_Ones},
-	{"reverse_bits", .Intrinsic_Reverse_Bits},
-	{"unaligned_load", .Intrinsic_Unaligned_Load},
-	{"unaligned_store", .Intrinsic_Unaligned_Store},
-	{"simd_add", .Intrinsic_SIMD_Add},
-	{"simd_lanes_ne", .Intrinsic_SIMD_Lanes_Ne},
-	{"simd_reduce_or", .Intrinsic_SIMD_Reduce_Or},
-	{"simd_reduce_min", .Intrinsic_SIMD_Reduce_Min},
-	{"simd_reduce_max", .Intrinsic_SIMD_Reduce_Max},
-	{"simd_bit_xor", .Intrinsic_SIMD_Bit_Xor},
-	{"simd_shl", .Intrinsic_SIMD_Shl},
-	{"simd_shr", .Intrinsic_SIMD_Shr},
-	{"has_target_feature", .Intrinsic_Has_Target_Feature},
-	{"is_package_imported", .Intrinsic_Is_Package_Imported},
-	{"overflow_add", .Intrinsic_Overflow_Add},
-	{"overflow_sub", .Intrinsic_Overflow_Sub},
-	{"overflow_mul", .Intrinsic_Overflow_Mul},
-	{"type_is_array", .Intrinsic_Type_Is_Array},
-	{"type_is_comparable", .Intrinsic_Type_Is_Comparable},
-	{"type_is_enum", .Intrinsic_Type_Is_Enum},
-	{"type_is_float", .Intrinsic_Type_Is_Float},
-	{"type_is_numeric", .Intrinsic_Type_Is_Numeric},
-	{"type_is_ordered", .Intrinsic_Type_Is_Ordered},
-	{"type_is_ordered_numeric", .Intrinsic_Type_Is_Ordered_Numeric},
-	{"type_struct_field_count", .Intrinsic_Type_Struct_Field_Count},
-	{"type_map_cell_info", .Intrinsic_Type_Map_Cell_Info},
-	{"type_map_info", .Intrinsic_Type_Map_Info},
-	{"type_is_internally_pointer_like", .Intrinsic_Type_Is_Internally_Pointer_Like},
-	{"type_is_unsigned", .Intrinsic_Type_Is_Unsigned},
-	{"type_bit_set_underlying_type", .Intrinsic_Type_Bit_Set_Underlying_Type},
-	{"type_field_type", .Intrinsic_Type_Field_Type},
-	{"type_has_field", .Intrinsic_Type_Has_Field},
-	{"type_is_integer", .Intrinsic_Type_Is_Integer},
-	{"type_is_proc", .Intrinsic_Type_Is_Proc},
-	{"atomic_exchange_explicit", .Intrinsic_Atomic_Exchange_Explicit},
-	{"atomic_compare_exchange_weak_explicit", .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit},
-	{"atomic_load", .Intrinsic_Atomic_Load},
-	{"sqrt", .Intrinsic_Sqrt},
-	{"mem_zero_volatile", .Intrinsic_Mem_Zero_Volatile},
-	{"simd_sub", .Intrinsic_SIMD_Sub},
-	{"simd_mul", .Intrinsic_SIMD_Mul},
-	{"simd_div", .Intrinsic_SIMD_Div},
-	{"simd_min", .Intrinsic_SIMD_Min},
-	{"simd_max", .Intrinsic_SIMD_Max},
-	{"simd_pairwise_add", .Intrinsic_SIMD_Pairwise_Add},
-	{"simd_pairwise_sub", .Intrinsic_SIMD_Pairwise_Sub},
-	{"simd_lanes_eq", .Intrinsic_SIMD_Lanes_Eq},
-	{"simd_lanes_lt", .Intrinsic_SIMD_Lanes_Lt},
-	{"simd_lanes_le", .Intrinsic_SIMD_Lanes_Le},
-	{"simd_lanes_gt", .Intrinsic_SIMD_Lanes_Gt},
-	{"simd_lanes_ge", .Intrinsic_SIMD_Lanes_Ge},
-	{"simd_reduce_and", .Intrinsic_SIMD_Reduce_And},
-	{"simd_reduce_xor", .Intrinsic_SIMD_Reduce_Xor},
-	{"simd_bit_and", .Intrinsic_SIMD_Bit_And},
-	{"simd_bit_or", .Intrinsic_SIMD_Bit_Or},
-	{"simd_bit_and_not", .Intrinsic_SIMD_Bit_And_Not},
-	{"atomic_load_explicit", .Intrinsic_Atomic_Load_Explicit},
-	{"atomic_store_explicit", .Intrinsic_Atomic_Store_Explicit},
-	{"constant_log2", .Intrinsic_Constant_Log2},
-	{"type_is_specialization_of", .Intrinsic_Type_Is_Specialization_Of},
-	{"atomic_compare_exchange_strong_explicit", .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit},
-	{"simd_reduce_add_bisect", .Intrinsic_SIMD_Reduce_Add_Bisect},
-	{"simd_reduce_mul_bisect", .Intrinsic_SIMD_Reduce_Mul_Bisect},
-	{"simd_reduce_add_ordered", .Intrinsic_SIMD_Reduce_Add_Ordered},
-	{"simd_reduce_mul_ordered", .Intrinsic_SIMD_Reduce_Mul_Ordered},
-	{"simd_reduce_add_pairs", .Intrinsic_SIMD_Reduce_Add_Pairs},
-	{"simd_reduce_mul_pairs", .Intrinsic_SIMD_Reduce_Mul_Pairs},
-	{"simd_indices", .Intrinsic_SIMD_Indices},
-	{"simd_select", .Intrinsic_SIMD_Select},
-	{"type_bit_set_elem_type", .Intrinsic_Type_Bit_Set_Elem_Type},
-	{"type_elem_type", .Intrinsic_Type_Elem_Type},
-	{"read_cycle_counter", .Intrinsic_Read_Cycle_Counter},
-	{"atomic_add", .Intrinsic_Atomic_Add},
-	{"atomic_sub", .Intrinsic_Atomic_Sub},
-	{"atomic_and", .Intrinsic_Atomic_And},
-	{"atomic_nand", .Intrinsic_Atomic_Nand},
-	{"atomic_or", .Intrinsic_Atomic_Or},
-	{"atomic_xor", .Intrinsic_Atomic_Xor},
-	{"read_cycle_counter_frequency", .Intrinsic_Read_Cycle_Counter_Frequency},
-	{"type_is_enumerated_array", .Intrinsic_Type_Is_Enumerated_Array},
-	{"type_is_union", .Intrinsic_Type_Is_Union},
-	{"type_proc_parameter_count", .Intrinsic_Type_Proc_Parameter_Count},
-	{"type_proc_return_count", .Intrinsic_Type_Proc_Return_Count},
-	{"type_proc_parameter_type", .Intrinsic_Type_Proc_Parameter_Type},
-	{"type_proc_return_type", .Intrinsic_Type_Proc_Return_Type},
-	{"fixed_point_mul", .Intrinsic_Fixed_Point_Mul},
-	{"fixed_point_div", .Intrinsic_Fixed_Point_Div},
-	{"fixed_point_mul_sat", .Intrinsic_Fixed_Point_Mul_Sat},
-	{"fixed_point_div_sat", .Intrinsic_Fixed_Point_Div_Sat},
-	{"saturating_add", .Intrinsic_Saturating_Add},
-	{"saturating_sub", .Intrinsic_Saturating_Sub},
-	{"type_polymorphic_record_parameter_count", .Intrinsic_Type_Polymorphic_Record_Parameter_Count},
-	{"type_polymorphic_record_parameter_value", .Intrinsic_Type_Polymorphic_Record_Parameter_Value},
-	{"constant_utf16_cstring", .Intrinsic_Constant_UTF16_CString},
-}
-
-@(private="package")
 RETAINED_ATOMIC_ORDER_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Relaxed", ""}, {"Consume", ""}, {"Acquire", ""},
 	{"Release", ""}, {"Acq_Rel", ""}, {"Seq_Cst", ""},
@@ -154,24 +46,28 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		if symbol.scope == scope {return .Invalid_Value}
 	}
 	data.intrinsics_scope = scope
-	for entry in RETAINED_INTRINSICS {
+	intrinsics := RETAINED_INTRINSICS
+	ordered: [len(RETAINED_INTRINSICS)]Builtin_Kind
+	count := 0
+	for entry, kind in intrinsics {
+		if entry.order == 0 {continue}
+		ordered[entry.order - 1] = kind
+		count += 1
+	}
+	for kind in ordered[:count] {
+		entry := intrinsics[kind]
 		if len(data.intrinsics) == max(int) {return .Too_Large}
 		if reserve(&data.intrinsics, len(data.intrinsics) + 1) != nil {return .Allocation_Failed}
 		symbol, symbol_error := artifact_symbol(data.artifact, entry.name, scope, .Builtin, 0, false, {})
 		if symbol_error != .None {return symbol_error}
-		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(entry.kind), 0})
+		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(kind), 0})
 	}
-	for name, index in RETAINED_INTRINSIC_NAMES {
-		handled := false
-		for entry in RETAINED_INTRINSICS {
-			if entry.name == name {handled = true; break}
-		}
-		if handled {continue}
+	for entry in RETAINED_INTRINSICS[.Invalid].reserved {
 		if len(data.intrinsics) == max(int) {return .Too_Large}
 		if reserve(&data.intrinsics, len(data.intrinsics) + 1) != nil {return .Allocation_Failed}
-		symbol, symbol_error := artifact_symbol(data.artifact, name, scope, .Builtin, 0, false, {})
+		symbol, symbol_error := artifact_symbol(data.artifact, entry.name, scope, .Builtin, 0, false, {})
 		if symbol_error != .None {return symbol_error}
-		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(0x8000_0000 + u32(index)), 0})
+		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, Builtin_ID(0x8000_0000 + entry.index), 0})
 	}
 	if metadata.atomic_memory_order_known {
 		fields := RETAINED_ATOMIC_ORDER_FIELDS
