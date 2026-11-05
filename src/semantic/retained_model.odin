@@ -189,6 +189,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Nand_Explicit,
 	Intrinsic_Atomic_Or_Explicit,
 	Intrinsic_Atomic_Xor_Explicit,
+	Intrinsic_Atomic_Thread_Fence,
+	Intrinsic_Atomic_Signal_Fence,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -204,6 +206,8 @@ Retained_Intrinsic_Effect :: enum u8 {
 	Read_Cycle_Counter,
 	Memory_Zero_Volatile,
 	Atomic_Store,
+	Atomic_Thread_Fence,
+	Atomic_Signal_Fence,
 }
 
 Retained_Operand :: struct {

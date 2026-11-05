@@ -18,8 +18,8 @@ Retained_Intrinsic_Entry :: struct {
 RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Invalid = {reserved = []Retained_Reserved_Intrinsic{
 		{"__entry_point", 0}, {"alloca", 1}, {"atomic_compare_exchange_strong", 6},
-		{"atomic_compare_exchange_weak", 8}, {"atomic_exchange", 10}, {"atomic_signal_fence", 18},
-		{"atomic_store", 19}, {"atomic_thread_fence", 23}, {"atomic_type_is_lock_free", 24},
+		{"atomic_compare_exchange_weak", 8}, {"atomic_exchange", 10},
+		{"atomic_store", 19}, {"atomic_type_is_lock_free", 24},
 		{"c_va_arg", 28}, {"c_va_copy", 29}, {"c_va_end", 30},
 		{"c_va_start", 31}, {"concatenate", 32}, {"constant_ceil", 33},
 		{"constant_floor", 34}, {"constant_round", 36}, {"constant_trunc", 37},
@@ -209,4 +209,6 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Atomic_Nand_Explicit = {name = "atomic_nand_explicit", order = 108},
 	.Intrinsic_Atomic_Or_Explicit = {name = "atomic_or_explicit", order = 109},
 	.Intrinsic_Atomic_Xor_Explicit = {name = "atomic_xor_explicit", order = 110},
+	.Intrinsic_Atomic_Thread_Fence = {name = "atomic_thread_fence", order = 111},
+	.Intrinsic_Atomic_Signal_Fence = {name = "atomic_signal_fence", order = 112},
 }

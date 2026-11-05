@@ -101,6 +101,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Store_Explicit) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Thread_Fence) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Signal_Fence) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Constant_Log2) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Constant_UTF16_CString) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Specialization_Of) ||
@@ -330,6 +332,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Store_Explicit) {
 		if count != 3 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 3)}
 		return retained_builtin_atomic_store_explicit(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Thread_Fence) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Signal_Fence) {
+		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_atomic_fence(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Constant_Log2) {
 		if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}

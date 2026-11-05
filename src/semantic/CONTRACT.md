@@ -975,7 +975,8 @@ state, mode and provenance; false proves nothing. It is mutually exclusive
 with `diverges` and does not authorize removal of effects.
 `intrinsic_effect` is a value-only `Retained_Intrinsic_Effect` classification
 of the directly checked operation, retained by transparent parentheses.
-For error-free calls it distinguishes atomic load, atomic store, atomic read-modify-write
+For error-free calls it distinguishes atomic load, atomic store, thread and
+signal fences, atomic read-modify-write
 (including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero, volatile memory zero,
 unaligned load and store, trap, and unreachable. The value carries no storage
 or allocation and has the operand's lifetime. Cycle-counter reads are classified
@@ -2645,6 +2646,13 @@ basic, enum, bit-field, bit-set or pointer-like type and returns a value with th
 original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented
 atomic domains fail closed. The caller must retain the atomic read as an effect.
+The retained `atomic_thread_fence` and `atomic_signal_fence` require one
+constant of the selected nominal `Atomic_Memory_Order` type. Acquire, Release,
+Acq_Rel, and Seq_Cst succeed with no value; Relaxed and Consume report the
+reference illegal-order finding and recover with no value. Other invalid
+orders follow the shared atomic-order diagnostics. Each successful fence has
+its own effect classification and must be retained. Missing identity and
+unrepresented operands fail closed.
 The retained `atomic_exchange_explicit` and
 `atomic_compare_exchange_weak_explicit` dispatchers diagnose represented wrong
 argument counts before examining arguments. An exchange checks its pointer,

@@ -2426,6 +2426,40 @@
       "diagnostic_contains": "Expected a constant integer for 'constant_log2'"
     },
     {
+      "id": "m3cross_atomic_fence",
+      "category": "builtin_acceptance",
+      "path": "cases/m3cross_atomic_fence",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3cross_atomic_fence_wrapped",
+      "category": "builtin_acceptance",
+      "path": "cases/m3cross_atomic_fence_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3cross_atomic_fence_reject",
+      "category": "builtin_rejection",
+      "path": "cases/m3cross_atomic_fence_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal memory ordering for 'atomic_thread_fence', got .Relaxed"
+    },
+    {
+      "id": "m3cross_atomic_fence_reject_wrapped",
+      "category": "builtin_rejection",
+      "path": "cases/m3cross_atomic_fence_reject_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal memory ordering for 'atomic_thread_fence', got .Relaxed"
+    },
+    {
       "id": "m3builtin_atomic_explicit_core_types",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_explicit_core_types",

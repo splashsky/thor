@@ -14,8 +14,32 @@ retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
 	case .Intrinsic_Atomic_Compare_Exchange_Strong_Explicit: return "atomic_compare_exchange_strong_explicit"
 	case .Intrinsic_Atomic_Load_Explicit: return "atomic_load_explicit"
 	case .Intrinsic_Atomic_Store_Explicit: return "atomic_store_explicit"
+	case .Intrinsic_Atomic_Thread_Fence: return "atomic_thread_fence"
+	case .Intrinsic_Atomic_Signal_Fence: return "atomic_signal_fence"
 	}
 	return retained_builtin_atomic_arithmetic_name(id)
+}
+
+@(private="package")
+retained_builtin_atomic_fence :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, order_id: syntax.Node_ID) -> (Retained_Operand, Error) {
+	order, order_error := retained_builtin_atomic_order(input, id, report, order_id, "")
+	if order_error != .None {return {}, order_error}
+	if order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if order == 0 || order == 1 {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		order_node, node_error := syntax.node(input.tree, order_id)
+		if node_error != .None {return {}, .Invalid_Value}
+		buffer: [192]u8
+		at := copy(buffer[:], "Illegal memory ordering for '")
+		at += copy(buffer[at:], retained_builtin_atomic_name(id))
+		at += copy(buffer[at:], "', got .")
+		names := RETAINED_ATOMIC_ORDER_FIELDS
+		at += copy(buffer[at:], names[order].name)
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = order_node.span, message = string(buffer[:at]),
+		}); error != .None {return {}, error}
+	}
+	return {mode = .No_Value, provenance = {input.node, node.span}}, .None
 }
 
 @(private="package")
