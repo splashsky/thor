@@ -7,6 +7,59 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3numeric_uninitialized_local and m3numeric_uninitialized_local_wrapped.
+@(test)
+retained_local_uninitialized_value_requires_explicit_storage :: proc(t: ^testing.T) {
+	text := "x:u128=---"
+	snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}, origin = 1},
+		{kind = .Identifier, span = {1, 2, 6}, origin = 2}, {kind = .Assign, span = {1, 6, 7}, origin = 3},
+		{kind = .Undefined, span = {1, 7, 10}, origin = 4}, {kind = .EOF, span = {1, 10, 10}, origin = 5},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 10}, tokens = {0, 6}},
+		{kind = .Local_Declaration, parent = 1, span = {1, 0, 10}, tokens = {0, 5}},
+		{kind = .Name_List, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 3, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Operator, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 2, 6}, tokens = {2, 3}},
+		{kind = .Operator, parent = 2, span = {1, 6, 7}, tokens = {3, 4}},
+		{kind = .Expression_List, parent = 2, span = {1, 7, 10}, tokens = {4, 5}},
+		{kind = .Literal_Expression, parent = 8, span = {1, 7, 10}, tokens = {4, 5}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	scope, _ := artifact_scope(artifact, pkg, .Procedure)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}, {bedrock_known = true}), Error.None) {return}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	testing.expect_value(t, retained_stmt_declaration_storage(input, &report, {is_static = true}), Error.Uncovered_Construct)
+	if !testing.expect_value(t, retained_stmt_declaration(input, &report), Error.None) {return}
+	symbol, lookup_error := lookup_name(artifact, scope, "x")
+	if !testing.expect_value(t, lookup_error, Error.None) {return}
+	operand, operand_error := retained_lexical_operand(checker, scope, symbol)
+	if !testing.expect_value(t, operand_error, Error.None) {return}
+	testing.expect_value(t, operand.mode, Addressing_Mode.Variable)
+	basic, basic_error := retained_underlying_basic(artifact, operand.type)
+	testing.expect_value(t, basic_error, Error.None)
+	testing.expect_value(t, basic.typed, target.Basic_Kind.U128)
+}
+
 @(test)
 retained_local_variable_checks_initializer_and_binds_name :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, name: string}{

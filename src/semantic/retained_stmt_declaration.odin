@@ -276,8 +276,24 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
-	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
-	if assignment_error != .None {return assignment_error}
+	assigned := operand
+	uninitialized := false
+	if operand.type != 0 {
+		operand_basic, operand_basic_error := retained_basic_info(data.artifact, operand.type)
+		if operand_basic_error != .None && operand_basic_error != .Invalid_Kind {return operand_basic_error}
+		uninitialized = operand_basic_error == .None && operand_basic.untyped == .Uninit
+	}
+	if uninitialized {
+		if operand.mode != .Value || operand.exact != 0 || destination == 0 || name == "_" || effective_storage.is_static ||
+		   effective_storage.thread_local != .None || effective_storage.readonly {
+			return retained_uncovered_node(nested, report)
+		}
+		assigned.type = destination
+	} else {
+		assignment_error: Error
+		assigned, assignment_error = retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
+		if assignment_error != .None {return assignment_error}
+	}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}
 	if storage_error := retained_stmt_storage_initializer_check(nested, report, name_node.span, effective_storage, operand); storage_error != .None {
 		return storage_error

@@ -12,7 +12,12 @@ retained_expr_literal :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	}
 	token, token_error := syntax.token(input.tree, node.tokens.start)
 	if token_error != .None || token.span != node.span {return {}, .Invalid_Value}
-	if token.kind == .Undefined {return retained_expr_uncovered(input, report)}
+	if token.kind == .Undefined {
+		data := (^Retained_Checker_Data)(input.checker)
+		type, type_error := retained_untyped_basic(data.artifact, .Uninit)
+		if type_error != .None {return {}, type_error}
+		return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+	}
 	exact, exact_error := retained_literal_exact(input, report)
 	if exact_error != .None {return {}, exact_error}
 	data := (^Retained_Checker_Data)(input.checker)

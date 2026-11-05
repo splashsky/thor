@@ -87,8 +87,14 @@ retained_literal_operands_preserve_untyped_identity :: proc(t: ^testing.T) {
 		report: Uncovered_Report
 		operand, error := check_retained_expression(input, &report)
 		if example.token == .Undefined {
-			testing.expect_value(t, error, Error.Uncovered_Construct)
-			testing.expect_value(t, report.node_total, u64(1))
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, operand.mode, Addressing_Mode.Value)
+			basic, basic_error := retained_basic_info(artifact, operand.type)
+			testing.expect_value(t, basic_error, Error.None)
+			testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.Uninit)
+			testing.expect_value(t, operand.exact, Exact_ID(0))
+			testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, nodes[1].span})
+			testing.expect_value(t, report.node_total, u64(0))
 			continue
 		}
 		if !testing.expect_value(t, error, Error.None) {return}

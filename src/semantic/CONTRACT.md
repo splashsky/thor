@@ -2959,8 +2959,9 @@ exact values and artifact-owned untyped identities; contextual hints do not
 by themselves convert the literal. A decoded invalid imaginary magnitude
 produces an invalid exact component on its specified axis, preserving the
 reference's non-reflexive comparison behavior. If creating its type fails, a decoded value
-may remain owned by the checker until destruction. Undefined literals report
-an uncovered construct through expression dispatch. Non-imaginary decimal
+may remain owned by the checker until destruction. An uninitialized literal
+produces a value operand of untyped uninitialized type without an exact value;
+its consumers must separately check whether that use is permitted. Non-imaginary decimal
 exponents outside the exact engine's represented bounds also remain
 uncovered; malformed decoder data remains an input error.
 
@@ -6390,7 +6391,11 @@ effective policy traps and a diagnostic sink is present. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,
 and unsupported calls remain uncovered. Blank assignments and initialized local
 declarations use the general expression checker; operand mode, type, and
-assignment checking determine whether the value is covered. An inferred local
+assignment checking determine whether the value is covered. A non-static,
+explicitly typed local with a proven type may use an uninitialized value as its
+initializer. Inferred, blank, static and thread-local declarations with that
+value remain uncovered. Checking does not authorize zero-initializing the
+variable in lowering. An inferred local
 declaration with multiple names accepts one checked tuple-valued initializer
 when its arity matches, all element types are proven and neither tuple nor
 empty-union types, at least one name is nonblank, and duplicate, `using`,

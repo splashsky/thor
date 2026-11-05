@@ -23976,6 +23976,22 @@
       "diagnostic_contains": "cannot be negative"
     },
     {
+      "id": "m3numeric_uninitialized_local",
+      "category": "expressions",
+      "path": "cases/m3numeric_uninitialized_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_uninitialized_local_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_uninitialized_local_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",
