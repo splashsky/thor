@@ -59,33 +59,53 @@ retained_procedure_body_assigns_resolved_globals :: proc(t: ^testing.T) {
 
 @(test)
 retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
-	for example in ([?]struct {source: string, expected: semantic.Error}{
-		{"f :: proc(using s: $T) {_ = x}", .None},
-		{"f :: proc(using s: $T) {a: T = {x}; _ = a}", .None},
-		{"f :: proc(using s: $T) {a: T = {x = x}; _ = a}", .None},
-		{"f :: proc(s: $T) {a: T = {s.x}; _ = a}", .None},
-		{"f :: proc(using s: $T) {a: T = {1}; _ = a; _ = x}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {a: T = s; _ = a; _ = x}", .None},
-		{"f :: proc(using s: ^$T) {x = 1}", .None},
-		{"f :: proc(using s: $T) {{x := 1; _ = x}; _ = x}", .None},
-		{"f :: proc(using s: $T) {{using s; _ = x}; _ = x}", .None},
-		{"f :: proc(using s: $T) {x :: 1; _ = x}", .None},
-		{"f :: proc(using s: $T) {x = 1}", .None},
-		{"f :: proc(using s: $T) {x = \"text\"}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {x = missing_name}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct},
-		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .None},
-		{"f :: proc(using s: $T, x: T) {_ = x}", .None},
-		{"f :: proc(using a: $T, using b: T) {_ = x}", .None},
-		{"f :: proc(using s: $T, x: $T) {_ = x}", .Uncovered_Construct},
-		{"f :: proc(using s: ^$T) {}", .None},
-		{"f :: proc(using s: struct {}) {}", .None},
+	Feature_Policy :: enum {Enabled, Positive_First, Negative_First, Negated_In_Tag, Negated}
+	for example in ([?]struct {source: string, expected: semantic.Error, policy: Feature_Policy}{
+		{"f :: proc(using s: $T) {_ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {x}; _ = a}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {x = x}; _ = a}", .None, .Enabled},
+		{"f :: proc(s: $T) {a: T = {s.x}; _ = a}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {1}; _ = a; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {1}; a.x = 2; _ = a; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {@(static) a: T = {1}; a.x = 2; _ = a; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {@(static) a: T = {x}; _ = a}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {@(static, rodata) a: T = {1}; a = {2}; _ = a; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {1}; x = 1; _ = a}", .None, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {1}; x := 1; _ = a; _ = x}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {a: T = {1}; a.x = 2; _ = a; _ = x}", .None, .Positive_First},
+		{"f :: proc(using s: ($T)) {a: (T) = ({(1)}); (a).x = (2); _ = (a); _ = (x)}", .None, .Negative_First},
+		{"f :: proc(using s: $T) {a: T = {1}; _ = a; _ = x}", .Uncovered_Construct, .Negated_In_Tag},
+		{"f :: proc(using s: ($T)) {a: (T) = ({(1)}); _ = (a); _ = (x)}", .Uncovered_Construct, .Negated},
+		{"f :: proc(using s: $T) {a: T = s; _ = a; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: ^$T) {x = 1}", .None, .Enabled},
+		{"f :: proc(using s: $T) {{x := 1; _ = x}; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {{using s; _ = x}; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {x :: 1; _ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T) {x = 1}", .None, .Enabled},
+		{"f :: proc(using s: $T) {x = \"text\"}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {x = missing_name}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {x := 1; _ = x}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {using s; _ = x}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: $T) {x :: 1 == 1; when x {_ = 1}}", .None, .Enabled},
+		{"f :: proc(using s: $T, x: T) {_ = x}", .None, .Enabled},
+		{"f :: proc(using a: $T, using b: T) {_ = x}", .None, .Enabled},
+		{"f :: proc(using s: $T, x: $T) {_ = x}", .Uncovered_Construct, .Enabled},
+		{"f :: proc(using s: ^$T) {}", .None, .Enabled},
+		{"f :: proc(using s: struct {}) {}", .None, .Enabled},
 	}) {
-		prefix, suffix := "#+feature using-stmt\npackage p\n", "\nrecord_provider :: proc(s: struct {x: int}) {}\nusing_provider :: proc(using s: struct {x: int}) {}\n"
-		storage := make([]u8, len(prefix) + len(example.source) + len(suffix))
+		feature_tags := "#+feature using-stmt\n"
+		#partial switch example.policy {
+		case .Positive_First: feature_tags = "#+feature using-stmt\n#+feature !using-stmt\n"
+		case .Negative_First: feature_tags = "#+feature !using-stmt\n#+feature using-stmt\n"
+		case .Negated_In_Tag: feature_tags = "#+feature using-stmt !using-stmt\n"
+		case .Negated: feature_tags = "#+feature !using-stmt\n"
+		}
+		using_enabled := example.policy != .Negated_In_Tag && example.policy != .Negated
+		prefix, suffix := "package p\n", "\nrecord_provider :: proc(s: struct {x: int}) {}\nusing_provider :: proc(using s: struct {x: int}) {}\n"
+		storage := make([]u8, len(feature_tags) + len(prefix) + len(example.source) + len(suffix))
 		defer delete(storage)
-		offset := copy(storage, prefix)
+		offset := copy(storage, feature_tags)
+		offset += copy(storage[offset:], prefix)
 		offset += copy(storage[offset:], example.source)
 		copy(storage[offset:], suffix)
 		bundle := check_text("input.odin", string(storage), context.allocator, Build_Config{"windows", "amd64"},
@@ -135,9 +155,11 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 		signature, _, _, resolve_error := semantic.retained_prepare_entity_procedure(input, declarations[1].symbol, &report)
 		if !testing.expect_value(t, resolve_error, semantic.Error.None) {return}
 		using_signature, _, _, using_signature_error := semantic.retained_prepare_entity_procedure(input, declarations[2].symbol, &report)
-		if !testing.expect_value(t, using_signature_error, semantic.Error.None) {return}
-		equal, equal_error := semantic.types_equal(artifact, signature, using_signature)
-		if !testing.expect_value(t, equal_error, semantic.Error.None) || !testing.expect(t, equal) {return}
+		if using_enabled {
+			if !testing.expect_value(t, using_signature_error, semantic.Error.None) {return}
+			equal, equal_error := semantic.types_equal(artifact, signature, using_signature)
+			if !testing.expect_value(t, equal_error, semantic.Error.None) || !testing.expect(t, equal) {return}
+		} else if !testing.expect_value(t, using_signature_error, semantic.Error.Uncovered_Construct) {return}
 		info, info_error := semantic.type_info(artifact, signature)
 		if !testing.expect_value(t, info_error, semantic.Error.None) {return}
 		parameter, lookup_error := semantic.lookup_name(artifact, info.params, "s")
@@ -162,11 +184,18 @@ retained_procedure_body_checks_using_parameters :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].notes[0], "x != x")
 				}
 			}
-		} else if example.source == "f :: proc(using s: $T) {x = 1}" {
+		} else if example.source == "f :: proc(using s: $T) {x = 1}" ||
+		          example.source == "f :: proc(using s: $T) {a: T = {1}; x = 1; _ = a}" {
 			if testing.expect_value(t, sink.message_count, 1) {
 				testing.expect_value(t, messages[0].message, "Cannot assign to 'x'")
 				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(1))
 				testing.expect_value(t, len(messages[0].notes), 0)
+			}
+		} else if example.source == "f :: proc(using s: $T) {@(static, rodata) a: T = {1}; a = {2}; _ = a; _ = x}" {
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Assignment to variable 'a' marked as @(rodata) is not allowed")
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				testing.expect_value(t, messages[0].primary.end - messages[0].primary.start, u64(1))
 			}
 		} else if example.source == "f :: proc(using s: $T) {x = missing_name}" {
 			if testing.expect_value(t, sink.message_count, 1) {

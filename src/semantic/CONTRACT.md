@@ -6427,8 +6427,8 @@ bindings into the enclosing scope; a deferred block has its own scope.
 
 With no file feature or vet/style options, body `using` on literal-only
 expression lists records the reference's disabled-feature diagnostic and note
-without evaluating those literals. With `#+feature using-stmt` as the sole file feature
-and no vet/style options, a `using` statement may introduce the direct fields
+without evaluating those literals. With a supported file feature policy that
+enables `using-stmt` and no vet/style options, a `using` statement may introduce the direct fields
 of a proven struct or pointer-to-struct lexical variable or parameter in
 statement order. Field bindings preserve the carrier's mutability, including
 pointer indirection, and retention dependencies point to the represented fields
@@ -6451,6 +6451,9 @@ policies fail closed. A single direct field collision per `using` parameter reco
 reference parameter-collision diagnostic and note, then leaves the existing
 parameter or previously promoted field visible for recovery. Multiple colliding
 fields per parameter fail closed.
+Local variables initialized by constant struct literals remain mutable unless
+their storage policy marks them read-only; resolving them does not hide the
+promoted parameter fields or bypass the file's feature policy.
 
 For statements check the initializer, optional condition, post statement and
 block or `do` body in a new loop scope and in reference diagnostic order, using the general

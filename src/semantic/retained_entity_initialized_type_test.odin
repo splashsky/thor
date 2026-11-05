@@ -79,6 +79,7 @@ retained_initialized_variable_keeps_declared_or_inferred_type :: proc(t: ^testin
 		value, error := retained_resolve_entity(input, x, &report)
 		if !testing.expect_value(t, error, Error.None) {continue}
 		testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+		testing.expect(t, value.writable_indirect)
 		equal, equal_error := types_equal(artifact, value.type, expected)
 		testing.expect_value(t, equal_error, Error.None)
 		testing.expect(t, equal)
