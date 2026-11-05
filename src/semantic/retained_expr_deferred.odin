@@ -107,10 +107,10 @@ retained_deferred_free_call :: proc(input: Retained_Check_Input, callee: Retaine
 	value, value_error := retained_declaration_value_node(nested, entry.collected, &type_node, &proof_report)
 	if value_error == .Uncovered_Construct {return false, .None}
 	if value_error != .None {return false, value_error}
-	unwrapped, value_node, unparen_error := retained_builtin_unparen(file.tree, value)
-	if unparen_error != .None {return false, unparen_error}
-	_ = unwrapped
-	if type_node != 0 || value_node.kind != .Procedure_Expression {return false, .None}
+	if type_node != 0 {return false, .None}
+	_, _, procedure_error := retained_procedure_value(nested, value, &proof_report)
+	if procedure_error == .Uncovered_Construct {return false, .None}
+	if procedure_error != .None {return false, procedure_error}
 	declaration, declaration_error := syntax.node(file.tree, entry.collected.declaration)
 	if declaration_error != .None || declaration.span.file != file.file {return false, .Invalid_Value}
 	name, name_error := syntax.first_child(file.tree, entry.collected.declaration)

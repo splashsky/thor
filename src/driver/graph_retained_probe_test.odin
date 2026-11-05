@@ -1436,6 +1436,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-subtarget" && path != "/retained-subtarget-wrapped" &&
 	   path != "/retained-opt-minimal" && path != "/retained-opt-none" &&
 	   path != "/retained-require-results" && path != "/retained-require-results-wrapped" &&
+	   path != "/retained-inline-conditional" && path != "/retained-inline-conditional-wrapped" &&
 	   path != "/retained-require-void" && path != "/retained-require-extra" &&
 	   path != "/retained-import-alias" && path != "/retained-import-alias-wrapped" &&
 	   path != "/retained-import-alias-value" && path != "/retained-import-alias-value-wrapped" &&
@@ -2190,6 +2191,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: (proc \"contextless\" () -> ! {return})\n"
 	case "/retained-discard-call/a.odin":
 		text = "package p\nf :: proc \"contextless\" () -> int {return 1}\ng :: proc \"contextless\" () {f(); (f())}\n"
+	case "/retained-inline-conditional/a.odin":
+		text = "package p\n@(require_results) value :: #force_inline proc \"contextless\" () -> int {return 7}\nchoose :: proc \"contextless\" (flag: bool) -> int {return 0 if flag else value()}\n"
+	case "/retained-inline-conditional-wrapped/a.odin":
+		text = "package p\n@(require_results) value :: (#force_inline proc \"contextless\" () -> (int) {return (7)})\nchoose :: (proc \"contextless\" (flag:(bool)) -> (int) {return ((0) if (flag) else ((value)()))})\n"
 	case "/retained-discard-call-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" () -> (int) {return (1)})\ng :: (proc \"contextless\" () {(f)(); ((f)())})\n"
 	case "/retained-discard-call-required/a.odin":
@@ -2727,6 +2732,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-subtarget/b.odin", "/retained-subtarget-wrapped/b.odin",
 	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin",
 	     "/retained-require-results/b.odin", "/retained-require-results-wrapped/b.odin",
+	     "/retained-inline-conditional/b.odin", "/retained-inline-conditional-wrapped/b.odin",
 	     "/retained-require-void/b.odin", "/retained-require-extra/b.odin",
 	     "/retained-import-alias/b.odin", "/retained-import-alias-wrapped/b.odin",
 	     "/retained-import-alias-value/b.odin", "/retained-import-alias-value-wrapped/b.odin",
@@ -3668,6 +3674,8 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage, first: syntax.Kind}{
 		{"/retained-require-results", .Completeness, .File},
 		{"/retained-require-results-wrapped", .Completeness, .File},
+		{"/retained-inline-conditional", .Completeness, .File},
+		{"/retained-inline-conditional-wrapped", .Completeness, .File},
 		{"/retained-require-void", .Resolution, .Value_Declaration},
 		{"/retained-require-extra", .Resolution, .Procedure_Expression},
 	}) {

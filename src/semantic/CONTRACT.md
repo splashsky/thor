@@ -647,8 +647,10 @@ by an assignment, local initializer, return, call argument, unary/binary
 operator, conditional expression, `or_else`, `or_return`, `or_break`,
 `or_continue`, index, slice or cast; other contexts
 remain uncovered. Conditional calls accept a directly resolved foreign procedure
-only when its live registered facts prove it has no deferred target; indirect
-or stale callees remain uncovered. Inputs are borrowed, no storage is allocated
+only when its live registered facts prove it has no deferred target, or a
+directly resolved declaration with a checked procedure value and no deferred
+attribute, including an inline-policy wrapper; indirect or stale callees remain
+uncovered. Inputs are borrowed, no storage is allocated
 or retained, no I/O occurs, and cancellation is between calls.
 
 For an unqualified identifier inside a body, the statement owner must establish
