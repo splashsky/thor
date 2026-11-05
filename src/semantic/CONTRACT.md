@@ -5087,6 +5087,14 @@ any active inventoried foreign import remains uncovered until its deferred
 attributes, list values and full paths have been validated. It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
+An authenticated polymorphic procedure declaration whose parameters and
+results are proven by the retained generic-header rules, whose represented
+attributes and calling convention are valid, and whose body is present remains
+unresolved as a template. Its `where` clause and body are checked on
+instantiation instead of during declaration traversal. Unknown parameter
+forms, declaration attributes, result obligations, or entry-point signatures
+remain uncovered; deferral does not itself resolve a generic call or prove
+whole-program completeness.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it

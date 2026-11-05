@@ -70859,6 +70859,58 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "cannot be applied to a procedure that has been marked as '#force_no_inline'"
+    },
+    {
+      "id": "m3runtime_generic_procedure",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_generic_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_generic_procedure_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_generic_procedure_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_generic_bad_type",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_generic_bad_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "m3runtime_generic_bad_type_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_generic_bad_type_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "m3runtime_generic_bad_value",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_generic_bad_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A parameter must be a valid constant type"
+    },
+    {
+      "id": "m3runtime_generic_bad_value_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_generic_bad_value_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "A parameter must be a valid constant type"
     }
   ]
 }

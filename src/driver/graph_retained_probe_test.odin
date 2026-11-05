@@ -1324,7 +1324,11 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-private-var" && path != "/retained-private-var-wrapped" &&
 	   path != "/retained-private-var-unknown" && path != "/retained-private-var-cross-file" &&
 	   path != "/retained-inline" && path != "/retained-inline-wrapped" &&
-	   path != "/retained-inline-conflict" && path != "/retained-inline-runtime" {
+	   path != "/retained-inline-conflict" && path != "/retained-inline-runtime" &&
+	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
+	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
+	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
+	   path != "/retained-generic-deferred-call" && path != "/retained-generic-deferred-bad-value" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1461,6 +1465,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: #force_no_inline proc() {}\nuse :: proc() {#force_inline work()}\n"
 	case "/retained-inline-runtime/a.odin":
 		text = "package p\n"
+	case "/retained-generic-deferred/a.odin":
+		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
+	case "/retained-generic-deferred-wrapped/a.odin":
+		text = "package p\nwork :: (#force_inline proc \"contextless\" (ptr: $P/^$Field, $T: typeid, $name: string) -> ^T where false {return nil})\n"
+	case "/retained-generic-deferred-missing/a.odin":
+		text = "package p\nwork :: proc(x: $T, y: Missing) -> T where false {return x}\n"
+	case "/retained-generic-deferred-duplicate/a.odin":
+		text = "package p\nwork :: proc(x: $T, x: int) -> T where false {return x}\n"
+	case "/retained-generic-deferred-unknown/a.odin":
+		text = "package p\n@unknown work :: proc(x: $T) -> T where false {return x}\n"
+	case "/retained-generic-deferred-entry/a.odin":
+		text = "package p\nmain :: proc(x: $T) {}\n"
+	case "/retained-generic-deferred-call/a.odin":
+		text = "package p\nwork :: proc(x: $T) -> T {return x}\nuse :: proc() {x := work(3); _ = x}\n"
+	case "/retained-generic-deferred-bad-value/a.odin":
+		text = "package p\nwork :: proc($n: ^int, x: $T) {}\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1482,7 +1502,11 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin",
 	     "/retained-private-var/b.odin", "/retained-private-var-wrapped/b.odin", "/retained-private-var-unknown/b.odin",
 	     "/retained-inline/b.odin", "/retained-inline-wrapped/b.odin", "/retained-inline-conflict/b.odin",
-	     "/retained-inline-runtime/b.odin":
+	     "/retained-inline-runtime/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
+	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
+	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
+	     "/retained-generic-deferred-bad-value/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -2154,6 +2178,29 @@ graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, example.root, example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_defers_generic_procedure_bodies :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-deferred", .Completeness}, {"/retained-generic-deferred-wrapped", .Completeness},
+		{"/retained-generic-deferred-missing", .Resolution}, {"/retained-generic-deferred-duplicate", .Resolution},
+		{"/retained-generic-deferred-unknown", .Resolution}, {"/retained-generic-deferred-entry", .Resolution},
+		{"/retained-generic-deferred-call", .Bodies}, {"/retained-generic-deferred-bad-value", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = example.path != "/retained-generic-deferred-entry"
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)

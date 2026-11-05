@@ -142,6 +142,232 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 	return false, .None
 }
 
+@(private="package", require_results)
+retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header, depth: int) -> (bool, Error) {
+	if depth >= 64 {return false, .None}
+	node, error := syntax.node(input.tree, id)
+	if error != .None {return false, .Invalid_Value}
+	#partial switch node.kind {
+	case .Parenthesized_Expression, .Type_Region:
+		child, child_error := syntax.first_child(input.tree, id)
+		if child_error != .None || child == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(input.tree, child)
+		if after_error != .None || after != 0 {return false, .Invalid_Value}
+		return retained_generic_declaration_type(input, child, header, depth + 1)
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type:
+		element, element_error := retained_generic_prefix_type_element(input.tree, id, node.kind)
+		if element_error != .None {return false, element_error}
+		return retained_generic_declaration_type(input, element, header, depth + 1)
+	case .Polymorphic_Type:
+		name, _, name_error := retained_generic_syntax_name(input, id, true)
+		if name_error == .Uncovered_Construct {return false, .None}
+		if name_error != .None {return false, name_error}
+		marker, marker_error := syntax.first_child(input.tree, id)
+		name_node, name_node_error := syntax.next_sibling(input.tree, marker)
+		slash, slash_error := syntax.next_sibling(input.tree, name_node)
+		if marker_error != .None || name_node_error != .None || slash_error != .None {return false, .Invalid_Value}
+		if name == "" {return false, .None}
+		header.polymorphic = true
+		if add_error := retained_generic_header_name(input, name_node, true, header); add_error != .None {return false, add_error}
+		if slash == 0 {return true, .None}
+		operator, operator_error := syntax.node(input.tree, slash)
+		specialization, specialization_error := syntax.next_sibling(input.tree, slash)
+		if operator_error != .None || operator.kind != .Operator || operator.tokens.end != operator.tokens.start + 1 ||
+		   specialization_error != .None || specialization == 0 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator.tokens.start)
+		after, after_error := syntax.next_sibling(input.tree, specialization)
+		if token_error != .None || token.kind != .Divide || token.span != operator.span || after_error != .None || after != 0 {
+			return false, .Invalid_Value
+		}
+		return retained_generic_declaration_type(input, specialization, header, depth + 1)
+	}
+	return retained_generic_header_type(input, id, header, depth)
+}
+
+@(private="package", require_results)
+retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Symbol_ID) -> (bool, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	entry, found, entry_error := retained_generic_declaration(data, owner)
+	if entry_error != .None {return false, entry_error}
+	if !found || entry.variable || entry.collected.value_index != 0 || entry.declaring_scope != entry.file_scope {
+		return false, .None
+	}
+	file_index := -1
+	for file, index in input.declaration_files {
+		if file.file != entry.collected.file {continue}
+		if file_index >= 0 {return false, .Invalid_Value}
+		file_index = index
+	}
+	if file_index < 0 {return false, .None}
+	report: Uncovered_Report
+	definition, context_error := retained_declaration_input(input, entry, input.declaration_files[file_index], &report)
+	if context_error != .None {return false, context_error}
+	declaration, declaration_error := syntax.node(definition.tree, entry.collected.declaration)
+	if declaration_error != .None {return false, .Invalid_Value}
+	if declaration.kind != .Value_Declaration {return false, .None}
+	require_results := false
+	if declaration.parent != 1 {
+		attribute_error: Error
+		require_results, attribute_error = retained_procedure_attributes(definition, entry.collected.declaration, entry.conditional_selected, &report)
+		if attribute_error == .Uncovered_Construct {return false, .None}
+		if attribute_error != .None {return false, attribute_error}
+	}
+	type_node := syntax.Node_ID(0)
+	expression, value_error := retained_declaration_value_node(definition, entry.collected, &type_node, &report)
+	if value_error == .Uncovered_Construct {return false, .None}
+	if value_error != .None {return false, value_error}
+	if type_node != 0 {return false, .None}
+	expression, _, value_error = retained_procedure_value(definition, expression, &report)
+	if value_error == .Uncovered_Construct {return false, .None}
+	if value_error != .None {return false, value_error}
+	signature, signature_error := syntax.first_child(definition.tree, expression)
+	body, body_error := syntax.next_sibling(definition.tree, signature)
+	if signature_error != .None || signature == 0 || body_error != .None || body == 0 {return false, .Invalid_Value}
+	signature_node, signature_node_error := syntax.node(definition.tree, signature)
+	body_node, body_node_error := syntax.node(definition.tree, body)
+	after_body, after_body_error := syntax.next_sibling(definition.tree, body)
+	if signature_node_error != .None || body_node_error != .None || after_body_error != .None {return false, .Invalid_Value}
+	if signature_node.kind != .Procedure_Type || after_body != 0 {return false, .None}
+	if body_node.kind == .Region {
+		body, body_error = syntax.first_child(definition.tree, body)
+		if body_error != .None || body == 0 {return false, .Invalid_Value}
+		after, after_error := syntax.next_sibling(definition.tree, body)
+		body_node, body_node_error = syntax.node(definition.tree, body)
+		if after_error != .None || body_node_error != .None {return false, .Invalid_Value}
+		if after != 0 {return false, .None}
+	}
+	if body_node.kind != .Block_Statement {return false, .None}
+	operator, operator_error := syntax.first_child(definition.tree, signature)
+	parameters, parameters_error := syntax.next_sibling(definition.tree, operator)
+	if operator_error != .None || operator == 0 || parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(definition.tree, operator)
+	if operator_node_error != .None || operator_node.kind != .Operator ||
+	   operator_node.tokens.end != operator_node.tokens.start + 1 {return false, .Invalid_Value}
+	operator_token, operator_token_error := syntax.token(definition.tree, operator_node.tokens.start)
+	if operator_token_error != .None || operator_token.kind != .Kw_Proc || operator_token.span != operator_node.span {
+		return false, .Invalid_Value
+	}
+	parameters_node, parameters_node_error := syntax.node(definition.tree, parameters)
+	if parameters_node_error != .None {return false, .Invalid_Value}
+	if parameters_node.kind == .Calling_Convention {
+		_, convention_error := retained_proc_written_convention(definition, parameters, &report)
+		if convention_error == .Uncovered_Construct || convention_error == .Invalid_Kind {return false, .None}
+		if convention_error != .None {return false, convention_error}
+		parameters, parameters_error = syntax.next_sibling(definition.tree, parameters)
+		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
+		parameters_node, parameters_node_error = syntax.node(definition.tree, parameters)
+		if parameters_node_error != .None {return false, .Invalid_Value}
+	}
+	if parameters_node.kind != .Parameter_List {return false, .None}
+	header := Retained_Generic_Header{}
+	defer delete(header.names)
+	part, part_error := syntax.first_child(definition.tree, parameters)
+	if part_error != .None {return false, .Invalid_Value}
+	for part != 0 {
+		part_node, part_node_error := syntax.node(definition.tree, part)
+		if part_node_error != .None {return false, .Invalid_Value}
+		if part_node.kind != .Parameter_Declaration {return false, .None}
+		info, info_error := retained_proc_part_type(definition, part, false, &report)
+		if info_error == .Uncovered_Construct {return false, .None}
+		if info_error != .None {return false, info_error}
+		if info.type_node == 0 || info.variadic || info.c_vararg || info.invalid_c_vararg ||
+		   info.any_int || info.using_param || info.default_node != 0 {return false, .None}
+		names, names_error := syntax.first_child(definition.tree, part)
+		if names_error != .None || names == 0 {return false, .Invalid_Value}
+		names_node, names_node_error := syntax.node(definition.tree, names)
+		if names_node_error != .None {return false, .Invalid_Value}
+		if names_node.kind != .Name_List {return false, .None}
+		known, known_error := retained_generic_declaration_type(definition, info.type_node, &header, 0)
+		if known_error != .None {return false, known_error}
+		if !known {return false, .None}
+		parameter_typeid := false
+		constant_type := true
+		nested := definition
+		nested.node, nested.diagnostics = info.type_node, nil
+		local_report: Uncovered_Report
+		type, type_error := retained_resolve_type(nested, &local_report)
+		if type_error != .None && type_error != .Uncovered_Construct && type_error != .Unresolved {return false, type_error}
+		if type_error == .None {
+			base, base_error := retained_underlying_type(data.artifact, type)
+			if base_error != .None {return false, base_error}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return false, artifact_error}
+			type_info := artifact.types[int(base) - 1]
+			parameter_typeid = retained_legacy_basic(type_info) == .Typeid
+			_, class_error := retained_value_class(data.artifact, type)
+			if class_error != .None && class_error != .Invalid_Kind {return false, class_error}
+			constant_type = parameter_typeid || class_error == .None || type_info.kind == .Bit_Set || type_info.kind == .Proc
+		}
+		name, name_error := syntax.first_child(definition.tree, names)
+		if name_error != .None || name == 0 {return false, .Invalid_Value}
+		for name != 0 {
+			name_node, name_node_error := syntax.node(definition.tree, name)
+			if name_node_error != .None {return false, .Invalid_Value}
+			actual := name
+			polymorphic := name_node.kind == .Polymorphic_Name
+			if polymorphic {
+				if !constant_type {return false, .None}
+				marker, marker_error := syntax.first_child(definition.tree, name)
+				actual, name_error = syntax.next_sibling(definition.tree, marker)
+				if marker_error != .None || name_error != .None || actual == 0 {return false, .Invalid_Value}
+				if _, _, poly_error := retained_polymorphic_name(definition, name); poly_error != .None {return false, poly_error}
+				header.polymorphic = true
+			} else if name_node.kind != .Name {return false, .None}
+			if add_error := retained_generic_header_name(definition, actual, polymorphic && parameter_typeid, &header); add_error != .None {
+				return false, add_error
+			}
+			name, name_error = syntax.next_sibling(definition.tree, name)
+			if name_error != .None {return false, .Invalid_Value}
+		}
+		part, part_error = syntax.next_sibling(definition.tree, part)
+		if part_error != .None {return false, .Invalid_Value}
+	}
+	if !header.polymorphic || header.duplicate_count != 0 {return false, .None}
+	next, next_error := syntax.next_sibling(definition.tree, parameters)
+	if next_error != .None {return false, .Invalid_Value}
+	results := 0
+	if next != 0 {
+		node, node_error := syntax.node(definition.tree, next)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Operator {
+			if node.tokens.end != node.tokens.start + 1 {return false, .Invalid_Value}
+			token, token_error := syntax.token(definition.tree, node.tokens.start)
+			if token_error != .None || token.kind != .Arrow || token.span != node.span {return false, .Invalid_Value}
+			list, list_error := syntax.next_sibling(definition.tree, next)
+			if list_error != .None || list == 0 {return false, .Invalid_Value}
+			list_node, list_node_error := syntax.node(definition.tree, list)
+			if list_node_error != .None {return false, .Invalid_Value}
+			if list_node.kind != .Result_List {return false, .None}
+			part, part_error = syntax.first_child(definition.tree, list)
+			if part_error != .None {return false, .Invalid_Value}
+			for part != 0 {
+				part_node, part_node_error := syntax.node(definition.tree, part)
+				if part_node_error != .None {return false, .Invalid_Value}
+				if part_node.kind == .Parameter_Declaration {return false, .None}
+				before := len(header.names)
+				known, known_error := retained_generic_declaration_type(definition, part, &header, 0)
+				if known_error != .None {return false, known_error}
+				if !known || len(header.names) != before || header.duplicate_count != 0 {return false, .None}
+				results += 1
+				part, part_error = syntax.next_sibling(definition.tree, part)
+				if part_error != .None {return false, .Invalid_Value}
+			}
+			next, next_error = syntax.next_sibling(definition.tree, list)
+			if next_error != .None {return false, .Invalid_Value}
+		}
+	}
+	if require_results && results == 0 {return false, .None}
+	if next != 0 {
+		node, node_error := syntax.node(definition.tree, next)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind != .Where_Clause {return false, .None}
+		next, next_error = syntax.next_sibling(definition.tree, next)
+		if next_error != .None {return false, .Invalid_Value}
+		if next != 0 {return false, .None}
+	}
+	return true, .None
+}
+
 @(require_results)
 retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol_ID, report: ^Uncovered_Report) -> (bool, Error) {
 	if _, input_error := retained_check_node(input, report); input_error != .None {return false, input_error}

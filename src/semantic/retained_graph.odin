@@ -696,6 +696,15 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if header_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if header_error != .None {return {}, header_error}
 				if header_reported {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
+				deferred, generic_error := retained_prove_generic_procedure(check, declaration.symbol)
+				if generic_error != .None {return {}, generic_error}
+				if deferred {
+					name, generic_name_error := symbol_name(artifact, declaration.symbol)
+					if generic_name_error != .None {return {}, generic_name_error}
+					if name != "main" || input.options.no_entry_point || file.package_index == input.runtime_package {
+						continue
+					}
+				}
 				operand, signature_error := retained_resolve_declaration(check, declaration.symbol, &report)
 				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if signature_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
