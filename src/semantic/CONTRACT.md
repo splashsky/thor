@@ -6231,8 +6231,9 @@ with duplicate detection and checked constant thread-local models. An invalid
 model's diagnostic displays its bytes only through the first NUL. A checked
 static or thread-local local has static storage; a valid `rodata` local is
 read-only and requires the explicit `static` attribute. The checker diagnoses
-proven nonconstant static initializers and invalid attribute uses while leaving
-unproved constantness uncovered. A directly deferred attributed declaration
+proven nonconstant static initializers, including unchanged checked ordinary
+procedure calls, and invalid attribute uses while leaving unproved constantness
+uncovered. A directly deferred attributed declaration
 reports the declaration-in-defer diagnostic without evaluating its attributes;
 static and thread-local declarations inside a deferred block report their own
 defer diagnostics. A single blank local retains the ordinary no-new-declarations

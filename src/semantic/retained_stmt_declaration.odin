@@ -80,6 +80,14 @@ retained_stmt_storage_initializer_check :: proc(input: Retained_Check_Input, rep
 	}
 	if !arity_mismatch && operand.mode == .Constant {return .None}
 	nonconstant := arity_mismatch || operand.mode == .Variable || operand.mode == .Context
+	if !nonconstant && operand.mode == .Value && operand.call_falls_through {
+		node, node_error := syntax.node(input.tree, input.node)
+		if node_error != .None {return .Invalid_Value}
+		if operand.provenance != (syntax.Node_Ref{input.node, node.span}) {
+			return retained_uncovered_node(input, report)
+		}
+		nonconstant = true
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	if !nonconstant && operand.mode == .Value && operand.symbol != 0 {
 		kind, kind_error := symbol_kind(data.artifact, operand.symbol)

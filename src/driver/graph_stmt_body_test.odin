@@ -469,6 +469,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {@(thread_local = \"bad\\x00tail\") x: int; _ = x}\n", "Invalid thread local model 'bad'. Valid models:", 1, .None},
 		{"package p\nmain :: proc() {@(static, thread_local) x: int; _ = x}\n", "The 'static' attribute is not needed if 'thread_local' is applied", 1, .None},
 		{"package p\nf :: proc(v: int) {@(static) x := v; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
+		{"package p\nmain :: proc() {get :: proc \"contextless\" () -> int {return 1}; @(static) x := get(); _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; x[0] = 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
 		{"package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; (x)[0] = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {})}\n", "", 0, .None},

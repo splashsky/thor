@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3stmt_local_static_call", "category": "expression_rejection", "path": "cases/m3stmt_local_static_call", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
+    {"id": "m3stmt_local_static_call_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_static_call_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
     {"id": "m3stmt_local_all_blank_storage", "category": "expression_rejection", "path": "cases/m3stmt_local_all_blank_storage", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "No new declarations on the left hand side"},
     {"id": "m3stmt_local_all_blank_storage_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_all_blank_storage_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "No new declarations on the left hand side"},
     {"id": "m3stmt_global_assignment", "category": "checker_statements", "path": "cases/m3stmt_global_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
