@@ -10,6 +10,7 @@ Retained_Lexical_Body :: distinct rawptr
 Retained_Lexical_Scope :: struct {
 	scope: Scope_ID,
 	node: syntax.Node_ID,
+	context_availability: Retained_Context_Availability,
 }
 
 @(private="package")
@@ -65,7 +66,39 @@ retained_body_note_lexical_scope :: proc(input: Retained_Check_Input, scope: Sco
 		if previous.scope == scope {return .Invalid_Scope}
 	}
 	if len(body.scopes) == max(int) {return .Too_Large}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if scope == 0 || u64(scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+	parent := artifact.scopes[int(scope) - 1].parent
+	availability := input.context_availability
+	for previous in body.scopes {
+		if previous.scope == parent {availability = previous.context_availability; break}
+	}
 	if reserve(&body.scopes, len(body.scopes) + 1) != nil {return .Allocation_Failed}
-	append(&body.scopes, Retained_Lexical_Scope{scope, node})
+	append(&body.scopes, Retained_Lexical_Scope{scope, node, availability})
 	return .None
+}
+
+@(private="package", require_results)
+retained_body_context :: proc(input: Retained_Check_Input) -> Retained_Context_Availability {
+	if input.lexical_body == nil || input.signature_scope != 0 {return input.context_availability}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	for scope in body.scopes {
+		if scope.scope == input.scope {return scope.context_availability}
+	}
+	return .Unknown
+}
+
+@(private="package", require_results)
+retained_body_define_context :: proc(input: Retained_Check_Input) -> bool {
+	if input.lexical_body == nil {return false}
+	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+	for &scope in body.scopes {
+		if scope.scope == input.scope {
+			scope.context_availability = .Available
+			return true
+		}
+	}
+	return false
 }

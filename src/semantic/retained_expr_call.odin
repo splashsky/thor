@@ -387,7 +387,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)
 	if !convention_ok {return {}, .Invalid_Value}
 	if convention == "" {
-		if input.context_availability != .Available {return retained_expr_uncovered(input, report)}
+		if retained_body_context(input) != .Available {return retained_expr_uncovered(input, report)}
 		_, runtime_error := retained_runtime_type(input, .Context)
 		if runtime_error == .Unresolved {return retained_expr_uncovered(input, report)}
 		if runtime_error != .None {return {}, runtime_error}

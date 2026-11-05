@@ -17,8 +17,8 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	target_count := 0
 	variable_target := syntax.Node_ID(0)
 	for target != 0 {
-		target_node, target_node_error := syntax.node(input.tree, target)
-		if target_node_error != .None {return .Invalid_Value}
+		_, target_node, target_node_error := retained_builtin_unparen(input.tree, target)
+		if target_node_error != .None {return target_node_error}
 		if target_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
 		if target_node.span.end < target_node.span.start || target_node.span.end > u64(len(view.text)) {
 			return .Invalid_Value
@@ -38,6 +38,23 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	operator, token_error := syntax.token(input.tree, operator_node.tokens.start)
 	if token_error != .None {return .Invalid_Value}
 	compound := operator.kind != .Assign
+	if !compound {
+		current, current_error := syntax.first_child(input.tree, left)
+		if current_error != .None {return .Invalid_Value}
+		for current != 0 {
+			_, current_node, unparen_error := retained_builtin_unparen(input.tree, current)
+			if unparen_error != .None {return unparen_error}
+			if current_node.tokens.end == current_node.tokens.start + 1 {
+				token, current_token_error := syntax.token(input.tree, current_node.tokens.start)
+				if current_token_error != .None {return .Invalid_Value}
+				if token.kind == .Kw_Context && !retained_body_define_context(input) {
+					return retained_uncovered_node(input, report)
+				}
+			}
+			current, current_error = syntax.next_sibling(input.tree, current)
+			if current_error != .None {return .Invalid_Value}
+		}
+	}
 	compound_op: Exact_Binary
 	if compound {
 		#partial switch operator.kind {
@@ -187,6 +204,7 @@ retained_stmt_local_assignment_destination :: proc(input: Retained_Check_Input, 
 	nested.node, nested.expected_type = target, 0
 	operand, target_error := check_retained_expression(nested, report)
 	if target_error != .None {return 0, 0, target_error}
+	if operand.mode == .Context && operand.type != 0 {return operand.type, 0, .None}
 	if operand.mode == .Value && operand.symbol != 0 && input.lexical_body != nil {
 		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 		for field in body.using_fields {

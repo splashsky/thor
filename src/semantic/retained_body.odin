@@ -75,7 +75,14 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	nested.scope, nested.node, nested.expected_type = procedure_scope, body, 0
 	nested.enclosing_procedure = signature
 	nested.signature_scope = 0
-	nested.context_availability = .Unknown
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return .Invalid_Type}
+	signature_info := artifact.types[int(signature) - 1]
+	if signature_info.kind != .Proc || !signature_info.retained_proc {return .Invalid_Type}
+	convention, convention_ok := conv_canonical(artifact, signature_info.conv_off, signature_info.conv_len)
+	if !convention_ok {return .Invalid_Value}
+	nested.context_availability = .Available if convention == "" else .Unavailable
 	nested.checking_policy = policy
 	lexical := Retained_Lexical_Body_Data{
 		tree = input.tree, snapshot = input.snapshot, body = body,

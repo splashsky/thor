@@ -5868,7 +5868,14 @@ either availability or absence. The caller may supply `Available` or
 `Unavailable` only after establishing the reference's scope flags and relevant
 feature settings. Context-sensitive expression and call checks must report
 uncovered for `Unknown` and also enforce any independent calling-convention
-rules; a signature alone does not establish context availability.
+rules; a signature alone does not establish context availability for an
+arbitrary external input. For an authenticated body with supported file
+policy, checking initializes the procedure scope from its written calling
+convention and copies availability into each child scope when it is opened.
+A direct assignment to `context`, including transparent parentheses, defines
+it in the current lexical scope before checking assignment operands; that
+definition does not escape into parent or sibling scopes. The scope state is
+call-local and does not authorize lowering.
 `signature_scope` is zero at external entry points. Type checking temporarily
 sets it to its owned parameter block while checking a procedure signature,
 restores it for nested signatures, and clears it when entering a body or another
