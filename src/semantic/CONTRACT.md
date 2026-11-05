@@ -4163,8 +4163,9 @@ capacity returns `Exhausted` without recording it; count overflow returns
 `Too_Large`. An uncovered event returns `Uncovered_Construct` after recording.
 When the caller opts in with `capture_origin`, `first_origin` also records the
 Thor file, procedure and one-based source line of the call that first records
-an uncovered event. These strings are immutable compiler-generated constants
-valid for the executable's lifetime, not pointers into checker or input
+an uncovered event; expression wrappers forward their caller's location. These
+strings are immutable compiler-generated constants valid for the executable's
+lifetime, not pointers into checker or input
 storage. Without the option they remain empty. This is a development
 observation of the reporting callsite, not a proof that no lower helper
 returned an unrecorded error. It changes no checking or error behavior.

@@ -3257,7 +3257,7 @@ graph_retained_body_census_reports_procedure_gates :: proc(t: ^testing.T) {
 		if testing.expect(t, error == .Uncovered_Construct && result.stage == .Bodies && census.count == 1) {
 			if path == "/retained-body-nested-policy" {
 				testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Call_Expression)
-				testing.expect_value(t, records[0].origin.procedure, "retained_expr_uncovered")
+				testing.expect_value(t, records[0].origin.procedure, "retained_expr_call_inner")
 				testing.expect(t, records[0].result.first.start > records[0].procedure.start)
 			} else {
 				testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Procedure_Expression)

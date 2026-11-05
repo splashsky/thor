@@ -224,4 +224,11 @@ retained_uncovered_report_preserves_first_event :: proc(t: ^testing.T) {
 	first_origin := captured.first_origin
 	testing.expect_value(t, retained_uncovered_node(input, &captured), Error.Uncovered_Construct)
 	testing.expect_value(t, captured.first_origin, first_origin)
+	expression_report := Uncovered_Report{capture_origin = true}
+	expression_site := #location()
+	_, expression_error := retained_expr_uncovered(input, &expression_report)
+	testing.expect_value(t, expression_error, Error.Uncovered_Construct)
+	testing.expect_value(t, expression_report.first_origin.procedure, expression_site.procedure)
+	testing.expect_value(t, expression_report.first_origin.file, expression_site.file_path)
+	testing.expect_value(t, expression_report.first_origin.line, expression_site.line + 1)
 }

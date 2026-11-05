@@ -57,6 +57,6 @@ check_retained_expression :: proc(input: Retained_Check_Input, report: ^Uncovere
 }
 
 @(private="package", require_results)
-retained_expr_uncovered :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
-	return {}, retained_uncovered_node(input, report)
+retained_expr_uncovered :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, origin := #caller_location) -> (Retained_Operand, Error) {
+	return {}, retained_uncovered_node(input, report, origin)
 }
