@@ -904,8 +904,8 @@ Callers must not fabricate this evidence.
 `nonconstant_origin` is a tree-scoped node ID proving that the reference
 classifies an unchanged expression as nonconstant. It is recorded for checked
 lexical variable references, addresses of checked variables, checked unary,
-cast, binary or selected `when` expressions with a proven nonconstant operand,
-and checked ternary `if` expressions; transparent
+cast, binary or selected `when` expressions and field projections with a proven
+nonconstant operand, and checked ternary `if` expressions; transparent
 parentheses preserve it. Zero means unknown,
 not constant. Consumers authenticate the current provenance and its unwrapped
 node against this origin. The package-private `retained_operand_nonconstant`

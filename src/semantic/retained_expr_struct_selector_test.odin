@@ -133,6 +133,17 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 		testing.expect_value(t, value.mode, example.mode)
 		testing.expect_value(t, value.writable_indirect, example.writable)
 	}
+	base := Retained_Operand{
+		mode = .Value, type = struct_type, symbol = parameter,
+		provenance = {3, nodes[2].span}, nonconstant_origin = 3,
+	}
+	selected, selected_error := retained_struct_selector_value(input, &report, nodes[1], 3, "x", base)
+	testing.expect_value(t, selected_error, Error.None)
+	testing.expect_value(t, selected.nonconstant_origin, syntax.Node_ID(2))
+	base.nonconstant_origin = 0
+	selected, selected_error = retained_struct_selector_value(input, &report, nodes[1], 3, "x", base)
+	testing.expect_value(t, selected_error, Error.None)
+	testing.expect_value(t, selected.nonconstant_origin, syntax.Node_ID(0))
 	input.scope = scope
 	input.node = 14
 	_, error := check_retained_expression(input, &report)

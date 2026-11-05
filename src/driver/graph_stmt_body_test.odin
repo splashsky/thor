@@ -472,6 +472,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {get :: proc \"contextless\" () -> int {return 1}; @(static) x := get(); _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nf :: proc(v: int) {@(static) x := (v + 1) * 2; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nf :: proc(v: bool) {@(thread_local) x := false && v; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
+		{"package p\nf :: proc(s: struct {value: int}) {@(static) x := s.value; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nmain :: proc() {@(static) x := (1 + 2) * 3; _ = x}\n", "", 0, .None},
 		{"package p\nf :: proc(v: int) {@(static) x := -v; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
 		{"package p\nmain :: proc() {v := 1; @(static) p := &v; _, _ = p, v}\n", "A static variable declaration with a default value must be constant", 1, .None},

@@ -345,8 +345,14 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 			if bit.symbol == selected.field {writable_indirect = false; break}
 		}
 	}
+	nonconstant_origin := syntax.Node_ID(0)
+	if mode == .Value {
+		nonconstant, proof_error := retained_operand_nonconstant(input, base, base_id)
+		if proof_error != .None {return {}, proof_error}
+		if nonconstant {nonconstant_origin = input.node}
+	}
 	return {
 		mode = mode, type = field.type, symbol = selected.field, provenance = {input.node, node.span},
-		writable_indirect = writable_indirect,
+		writable_indirect = writable_indirect, nonconstant_origin = nonconstant_origin,
 	}, .None
 }
