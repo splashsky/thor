@@ -55,7 +55,7 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	class, class_error := retained_value_class(data.artifact, left.type)
 	if class_error != .None && class_error != .Invalid_Kind {return {}, {}, class_error}
-	if class_error == .Invalid_Kind || class != .Integer {
+	if class_error == .Invalid_Kind || class != .Integer && class != .Float {
 		return retained_compound_uncovered(input, report)
 	}
 	allowed, allowed_error := retained_binary_allowed(data.artifact, left.type, op)
@@ -144,7 +144,7 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if right.mode == .Constant && (right.exact == 0 || u64(right.exact) > u64(len(data.values))) {
 		return {}, {}, .Invalid_Value
 	}
-	if right.mode == .Constant && (op == .Div || op == .Rem || op == .Modulo) {
+	if class == .Integer && right.mode == .Constant && (op == .Div || op == .Rem || op == .Modulo) {
 		zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
 		is_zero, zero_error := exact_compare(.Equal, data.values[int(right.exact) - 1].value, zero, input.scratch)
 		if zero_error != .None {return {}, {}, zero_error}

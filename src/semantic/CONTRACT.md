@@ -6384,7 +6384,10 @@ Vet/style options must be absent, file tags supported,
 and targets outside a defer; each destination type is its right-hand
 expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable or
-writable-indirect integer targets with checked, assignable operands. Compound
+writable-indirect integer targets with checked, assignable operands; addition,
+subtraction, multiplication and division also accept floating targets with
+matching or representable untyped operands. A floating zero divisor is not an
+integer-division-by-zero finding. Compound
 shifts also accept an untyped integer constant or a typed unsigned shift count;
 constant counts must be between zero and 1024 inclusive and are diagnosed at
 the count otherwise. Untyped counts convert to target `uint` after this check.

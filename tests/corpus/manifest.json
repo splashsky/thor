@@ -24008,6 +24008,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3numeric_compound_float",
+      "category": "expressions",
+      "path": "cases/m3numeric_compound_float",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_compound_float_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_compound_float_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",
