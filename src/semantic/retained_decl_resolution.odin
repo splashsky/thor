@@ -524,9 +524,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if operand.mode == .Type {
 		return retained_resolve_type_alias_declaration(declaration_input, index, operand, report)
 	}
-	if type_node == 0 && (operand.mode == .Procedure_Group ||
+	if type_node == 0 && (operand.mode == .Procedure_Group || operand.mode == .Builtin ||
 	   entry.declaring_scope == entry.file_scope &&
-	   (operand.mode == .Value || operand.mode == .Builtin || operand.mode == .Import_Name ||
+	   (operand.mode == .Value || operand.mode == .Import_Name ||
 	    operand.mode == .Generic_Procedure)) {
 		return retained_resolve_alias_declaration(declaration_input, index, operand, report)
 	}

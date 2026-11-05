@@ -24024,6 +24024,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3numeric_local_intrinsic",
+      "category": "checker_statements",
+      "path": "cases/m3numeric_local_intrinsic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_local_intrinsic_wrapped",
+      "category": "checker_statements",
+      "path": "cases/m3numeric_local_intrinsic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",

@@ -104,7 +104,7 @@ retained_resolve_alias_declaration :: proc(input: Retained_Check_Input, index: i
 	entry := data.declarations[index]
 	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
 	if declaration_error != .None {return {}, .Invalid_Value}
-	if entry.declaring_scope != entry.file_scope && operand.mode != .Procedure_Group ||
+	if entry.declaring_scope != entry.file_scope && operand.mode != .Procedure_Group && operand.mode != .Builtin ||
 	   entry.typed || declaration.kind != .Value_Declaration && declaration.kind != .Local_Declaration {
 		return {}, retained_uncovered_node(input, report)
 	}

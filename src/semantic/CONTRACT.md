@@ -1424,7 +1424,7 @@ selection. Direct selection through an alias resolves in the original import's
 target scope. An imported package member that resolves to an import alias
 remains uncovered rather than being treated as an exported value. Aliases do
 not prove unused-import, attribute, body, or complete graph obligations.
-An unattributed untyped package/file constant whose checked initializer denotes
+An unattributed untyped package/file or lexical constant whose checked initializer denotes
 a builtin similarly preserves its stable builtin ID and uses the alias symbol
 for source-name-sensitive call checks. Reserved builtin IDs remain uncovered
 when called unless their dispatcher is represented; resolving an alias does not

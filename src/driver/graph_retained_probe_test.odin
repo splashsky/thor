@@ -1582,7 +1582,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
 	   path != "/retained-proc-bounds-tag" && path != "/retained-proc-global-no-bounds" &&
 	   path != "/retained-proc-nested-bounds" && path != "/retained-builtin-alias" &&
-	   path != "/retained-builtin-alias-wrapped" && path != "/retained-builtin-alias-attribute" &&
+	   path != "/retained-builtin-alias-wrapped" && path != "/retained-builtin-alias-local" &&
+	   path != "/retained-builtin-alias-local-wrapped" && path != "/retained-builtin-alias-attribute" &&
 	   path != "/retained-builtin-alias-unknown-call" && path != "/retained-private-proc" &&
 	   path != "/retained-private-proc-wrapped" && path != "/retained-private-proc-required" &&
 	   path != "/retained-private-proc-cross-file" && path != "/retained-diverging" &&
@@ -2357,6 +2358,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nimport \"base:intrinsics\"\nTrap :: intrinsics.debug_trap\nLength :: len\nValue :: Length(\"abc\")\nok :: #assert(Value == 3)\n"
 	case "/retained-builtin-alias-wrapped/a.odin":
 		text = "package p\nimport \"base:intrinsics\"\nTrap :: (intrinsics.debug_trap)\nLength :: (len)\nValue :: (Length)((\"abc\"))\nok :: #assert((Value) == (3))\n"
+	case "/retained-builtin-alias-local/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nuse :: proc \"contextless\" (x:u64) -> u64 {zeros :: intrinsics.count_trailing_zeros; alias :: zeros; return alias(x)}\n"
+	case "/retained-builtin-alias-local-wrapped/a.odin":
+		text = "package p\nimport \"base:intrinsics\"\nuse :: (proc \"contextless\" (x:(u64)) -> (u64) {zeros :: (intrinsics.count_trailing_zeros); alias :: (zeros); return (alias)((x))})\n"
 	case "/retained-builtin-alias-attribute/a.odin":
 		text = "package p\n@(private) Length :: len\n"
 	case "/retained-builtin-alias-unknown-call/a.odin":
@@ -2897,6 +2902,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-proc-bounds-tag/b.odin", "/retained-proc-global-no-bounds/b.odin",
 	     "/retained-proc-nested-bounds/b.odin", "/retained-builtin-alias/b.odin",
 	     "/retained-builtin-alias-wrapped/b.odin", "/retained-builtin-alias-attribute/b.odin",
+	     "/retained-builtin-alias-local/b.odin", "/retained-builtin-alias-local-wrapped/b.odin",
 	     "/retained-builtin-alias-unknown-call/b.odin", "/retained-private-proc/b.odin",
 	     "/retained-private-proc-wrapped/b.odin", "/retained-private-proc-required/b.odin",
 	     "/retained-diverging/b.odin", "/retained-diverging-wrapped/b.odin", "/retained-diverging-required/b.odin",
@@ -4987,6 +4993,24 @@ graph_retained_program_applies_procedure_checking_tags :: proc(t: ^testing.T) {
 		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Bodies
 		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		if !example.covered {testing.expect_value(t, result.first_kind, syntax.Kind.Index_Expression)}
+	}
+}
+
+@(test)
+graph_retained_program_resolves_local_builtin_aliases :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-builtin-alias-local", "/retained-builtin-alias-local-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 
