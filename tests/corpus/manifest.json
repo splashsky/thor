@@ -74252,6 +74252,76 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_proc_parameter",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_proc_parameter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_proc_parameter_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_proc_parameter_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_proc_duplicate",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'x'"
+    },
+    {
+      "id": "m3fmt_generic_proc_duplicate_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'x'"
+    },
+    {
+      "id": "m3fmt_generic_proc_shadow",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "used as a type when not a type"
+    },
+    {
+      "id": "m3fmt_generic_proc_shadow_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_shadow_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "used as a type when not a type"
+    },
+    {
+      "id": "m3fmt_generic_proc_missing",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "m3fmt_generic_proc_missing_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_proc_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
       "id": "m3fmt_generic_dependent_result",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_dependent_result",

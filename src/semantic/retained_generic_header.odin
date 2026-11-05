@@ -209,6 +209,8 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		element, element_error := retained_generic_prefix_type_element(input.tree, id, node.kind)
 		if element_error != .None {return false, element_error}
 		return retained_generic_declaration_type(input, element, header, depth + 1)
+	case .Procedure_Type:
+		return retained_generic_nested_procedure(input, id, header, depth + 1)
 	case .Polymorphic_Type:
 		name, _, name_error := retained_generic_syntax_name(input, id, true)
 		if name_error == .Uncovered_Construct {return false, .None}

@@ -5520,7 +5520,11 @@ pointer-like `#no_alias` parameters, independently checked integer
 header bindings. SIMD array patterns accept symbolic counts and element types;
 concrete counts must be supported powers of two and concrete element types
 must satisfy the vector element rules. SIMD overload-pattern equivalence remains
-uncovered rather than being treated as an SOA pattern. Default expressions use a signature scope and the written
+uncovered rather than being treated as an SOA pattern. Nested procedure types
+may use previously bound generic types in checked parameter and result types;
+their local names shadow outer bindings and must be unique. Unsupported nested
+defaults, variadics, tags and newly declared polymorphic names remain uncovered.
+Default expressions use a signature scope and the written
 calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
 pointer-like parameters and their bodies use the checked signature. Calls
