@@ -6,7 +6,7 @@ import "../syntax"
 import "core:testing"
 
 @(test)
-retained_foreign_uncovered_member_does_not_hide_neighbor :: proc(t: ^testing.T) {
+retained_foreign_invalid_member_does_not_hide_neighbor :: proc(t: ^testing.T) {
 	text := "package p\nforeign { @(unhandled) a, b: int; good: int }\n"
 	bundle := check_text("foreign_uncovered.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -88,8 +88,9 @@ retained_foreign_uncovered_member_does_not_hide_neighbor :: proc(t: ^testing.T) 
 	}
 	files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 	messages: [2]diagnostic.Message
+	notes: [2]string
 	storage: [512]u8
-	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = file, node = blocks[0].block.id, snapshot = bundle.snapshot,
 		declaration_files = files[:], text_reader = reader, diagnostics = &sink,
@@ -97,7 +98,16 @@ retained_foreign_uncovered_member_does_not_hide_neighbor :: proc(t: ^testing.T) 
 	}
 	report: semantic.Uncovered_Report
 	valid, error := semantic.retained_check_foreign_block(input, &pending, &report)
-	testing.expect(t, !valid && error == .Uncovered_Construct && report.node_total > 0)
+	testing.expect(t, !valid && error == .None && sink.message_count == 1)
+	if sink.message_count == 1 {
+		testing.expect_value(t, messages[0].message, "Unknown attribute element name 'unhandled'")
+		testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+		span := messages[0].primary
+		testing.expect(t, span.file == 1 && text[int(span.start):int(span.end)] == "unhandled")
+		if testing.expect_value(t, len(messages[0].notes), 1) {
+			testing.expect_value(t, messages[0].notes[0], "\tDid you forget to use the build flag '-ignore-unknown-attributes' or '-custom-attribute:unhandled'?")
+		}
+	}
 	for declaration, index in declarations {
 		_, facts_error := semantic.retained_foreign_entity_attributes(checker, declaration.symbol)
 		testing.expect_value(t, facts_error, semantic.Error.None if index == 2 else .Unresolved)

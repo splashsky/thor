@@ -588,8 +588,11 @@ calling convention, visibility, link affixes and result-use requirements are
 applied to the corresponding members; grouped declarations share attribute
 checks but retain per-name link names and restrictions. Member `private`,
 `tag`, `link_name`, `link_prefix`, `link_suffix`, procedure `require_results`,
-and variable `thread_local` are checked. Deferred procedure attributes are
-checked when their target is already a resolved, nondeferred procedure and its
+and variable `thread_local` are checked. Foreign variable attributes outside
+the selected reference's variable-attribute set are diagnosed as unknown,
+unless named by `custom_attributes`; repeated unknown names are diagnosed as
+duplicates. Known attributes not otherwise checked remain uncovered. Deferred
+procedure attributes are checked when their target is already a resolved, nondeferred procedure and its
 parameters match the selected source input/result tuple, including pointer
 forms. Unsupported attributes, unavailable targets, mismatches and unverified
 statements remain uncovered; no partial check establishes their validity.

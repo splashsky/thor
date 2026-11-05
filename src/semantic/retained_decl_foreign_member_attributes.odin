@@ -4,6 +4,16 @@ import "../diagnostic"
 import "../source"
 import "../syntax"
 
+@(private="package")
+retained_foreign_variable_attribute_known :: proc(name: string) -> bool {
+	switch name {
+	case "private", "tag", "static", "rodata", "thread_local", "require", "export",
+	     "linkage", "link_name", "link_prefix", "link_suffix", "link_section":
+		return true
+	}
+	return false
+}
+
 @(private="package", require_results)
 retained_foreign_deferred_attribute :: proc(input: Retained_Check_Input, name: syntax.Node_ID, single: bool, report: ^Uncovered_Report) -> (Symbol_ID, Error) {
 	if single {return 0, retained_uncovered_node(input, report)}
@@ -55,6 +65,9 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 	if visibility_error != .None {return false, false, visibility_error}
 	if !supported {return false, false, retained_uncovered_node(input, report)}
 	seen_require, seen_tag := false, false
+	unknown_names: [dynamic]string
+	unknown_names.allocator = input.scratch
+	defer delete(unknown_names)
 	group, group_error := syntax.first_child(input.tree, list)
 	if group_error != .None {return false, false, .Invalid_Value}
 	for group != 0 {
@@ -89,6 +102,39 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 				return false, false, .Invalid_Value
 			}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if member.kind == .Variable && !retained_foreign_variable_attribute_known(spelling) {
+				if spelling == "builtin" {
+					if input.runtime_scope == 0 {return false, false, retained_uncovered_node(input, report)}
+					data := (^Retained_Checker_Data)(input.checker)
+					artifact, artifact_error := artifact_data(data.artifact)
+					if artifact_error != .None {return false, false, artifact_error}
+					if u64(input.runtime_scope) > u64(len(artifact.scopes)) ||
+					   artifact.scopes[int(input.runtime_scope) - 1].kind != .Package {
+						return false, false, .Invalid_Scope
+					}
+					if artifact.scopes[int(input.scope) - 1].parent == input.runtime_scope {
+						return false, false, retained_uncovered_node(input, report)
+					}
+				}
+				duplicate := false
+				for previous in unknown_names {if previous == spelling {duplicate = true; break}}
+				if !duplicate && append(&unknown_names, spelling) != 1 {return false, false, .Allocation_Failed}
+				custom := false
+				for attribute in input.options.custom_attributes {
+					if attribute == spelling {custom = true; break}
+				}
+				if duplicate || !custom {
+					if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+					if error := retained_attribute_diagnostic(input, entry_node.span, spelling, duplicate, false); error != .None {
+						return false, false, error
+					}
+					valid = false
+				}
+				if single {break}
+				entry, contents_error = syntax.next_sibling(input.tree, entry)
+				if contents_error != .None {return false, false, .Invalid_Value}
+				continue
+			}
 			switch spelling {
 			case "link_name", "link_prefix", "link_suffix":
 			case "private":

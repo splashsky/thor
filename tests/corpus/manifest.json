@@ -19923,6 +19923,24 @@
       "diagnostic_contains": "Unknown attribute"
     },
     {
+      "id": "m3decl_foreign_variable_unknown_attribute",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_variable_unknown_attribute",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Unknown attribute element name 'unhandled'"
+    },
+    {
+      "id": "m3decl_foreign_variable_unknown_attribute_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_variable_unknown_attribute_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Unknown attribute element name 'unhandled'"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",
