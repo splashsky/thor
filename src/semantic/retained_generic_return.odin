@@ -38,8 +38,9 @@ retained_generic_return_error :: proc(input: Retained_Check_Input, id: syntax.No
 	if after != 0 {return false, .None}
 	text := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if text == "" || text == "_" {return false, .None}
+	previous_span := source.Span{}
 	for previous in header.names {
-		if previous.name == text {return false, .None}
+		if previous.name == text {previous_span = previous.span; break}
 	}
 	if input.diagnostics == nil {return false, .None}
 	prefix, suffix := "Undeclared polymorphic parameter '", "' in return type"
@@ -50,9 +51,36 @@ retained_generic_return_error :: proc(input: Retained_Check_Input, id: syntax.No
 	at := copy(message, prefix)
 	at += copy(message[at:], text)
 	copy(message[at:], suffix)
-	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+	finding := diagnostic.Message{
 		code = "SEM010", severity = .Error, primary = name_node.span, message = string(message),
-	})
+	}
+	note: []u8
+	defer if note != nil {delete(note, input.scratch)}
+	notes: [1]string
+	if previous_span.file != 0 {
+		if source.validate_span(input.snapshot, previous_span) != .None || view.name == "" {return false, .Invalid_Value}
+		position, position_error := source.locate(input.snapshot, previous_span.start)
+		if position_error != .None {return false, .Invalid_Value}
+		line_buffer, column_buffer: [32]u8
+		line := render_u64(position.line, line_buffer[:])
+		column := render_u64(position.column, column_buffer[:])
+		if len(view.name) > max(int) - len(line) - len(column) - 7 {return false, .Too_Large}
+		note = make([]u8, len(view.name) + len(line) + len(column) + 7, input.scratch)
+		if note == nil {return false, .Allocation_Failed}
+		n := copy(note, "\tat ")
+		for byte in transmute([]u8)view.name {
+			note[n] = '/' if byte == '\\' else byte
+			n += 1
+		}
+		n += copy(note[n:], "(")
+		n += copy(note[n:], line)
+		n += copy(note[n:], ":")
+		n += copy(note[n:], column)
+		n += copy(note[n:], ")")
+		notes[0] = string(note[:n])
+		finding.notes = notes[:]
+	}
+	error := retained_record_diagnostic(input.diagnostics, finding)
 	return error == .None, error
 }
 

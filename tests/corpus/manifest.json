@@ -69487,6 +69487,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_return_redeclared_name",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_redeclared_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'T' in return type",
+      "diagnostic_position": {"offset": 34, "line": 2, "column": 22},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_return_parenthesized_wrapped",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_return_parenthesized_wrapped",
@@ -69494,6 +69505,17 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 37, "line": 2, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_return_redeclared_name_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_redeclared_name_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'T' in return type",
       "diagnostic_position": {"offset": 37, "line": 2, "column": 25},
       "diagnostic_severity": "error"
     },

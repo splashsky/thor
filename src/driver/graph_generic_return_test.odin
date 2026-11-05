@@ -8,10 +8,10 @@ import "core:testing"
 // Reference: m3generics_return_undeclared.
 @(test)
 retained_generic_header_rejects_undeclared_return_name :: proc(t: ^testing.T) {
-	for example in ([?]struct {text: string, reported: bool}{
-		{"package main\nf :: proc(x: $T) -> $U {for {}}\nmain :: proc() {}\n", true},
-		{"package main\nf :: proc(x: $T) -> $T {for {}}\nmain :: proc() {}\n", false},
-		{"package main\nf :: proc(x: $T) -> $U {return 1}\nmain :: proc() {}\n", false},
+	for example in ([?]struct {text: string, reported: bool, message, note: string}{
+		{"package main\nf :: proc(x: $T) -> $U {for {}}\nmain :: proc() {}\n", true, "Undeclared polymorphic parameter 'U' in return type", ""},
+		{"package main\nf :: proc(x: $T) -> $T {for {}}\nmain :: proc() {}\n", true, "Undeclared polymorphic parameter 'T' in return type", "\tat input.odin(2:15)"},
+		{"package main\nf :: proc(x: $T) -> $U {return 1}\nmain :: proc() {}\n", false, "", ""},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 		defer check_free(&bundle)
@@ -35,8 +35,9 @@ retained_generic_header_rejects_undeclared_return_name :: proc(t: ^testing.T) {
 		testing.expect_value(t, semantic.retained_register_entity_declaration(checker, file, declarations[0]), semantic.Error.None)
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		messages: [1]diagnostic.Message
+		notes: [1]string
 		storage: [128]u8
-		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = declarations[0].declaration, snapshot = bundle.snapshot,
 			description = default_check_description(), scratch = context.allocator, declaration_files = files[:], diagnostics = &sink,
@@ -47,7 +48,12 @@ retained_generic_header_rejects_undeclared_return_name :: proc(t: ^testing.T) {
 		testing.expect_value(t, reported, example.reported)
 		if example.reported && testing.expect_value(t, sink.message_count, 1) {
 			testing.expect_value(t, messages[0].primary.start, u64(34))
-			testing.expect_value(t, messages[0].message, "Undeclared polymorphic parameter 'U' in return type")
+			testing.expect_value(t, messages[0].message, example.message)
+			if example.note == "" {
+				testing.expect_value(t, len(messages[0].notes), 0)
+			} else if testing.expect_value(t, len(messages[0].notes), 1) {
+				testing.expect_value(t, messages[0].notes[0], example.note)
+			}
 		}
 	}
 }

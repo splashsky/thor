@@ -204,6 +204,9 @@ given where a case exists.
   prefixes reports at the name (`m3generics_return_nested_pointer`,
   `m3generics_return_nested_multi_pointer`, `m3generics_return_nested_slice`
   and their `_wrapped` forms).
+- A `$` result name reports an undeclared-polymorphic error even when it
+  repeats a parameter name, including the previous declaration location
+  (`m3generics_return_redeclared_name` and `_wrapped`).
 - A type passed to a record value parameter produces assignment and
   nonconstant findings at the same position; both consume error-budget slots
   even though the same-position rendering retains the first
