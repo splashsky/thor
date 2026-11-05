@@ -13,7 +13,8 @@ retained_block_local_options_known :: proc(input: Retained_Check_Input) -> (bool
 }
 
 @(private="package", require_results)
-retained_body_using_policy :: proc(input: Retained_Check_Input) -> (enabled, supported: bool, error: Error) {
+retained_body_using_policy :: proc(input: Retained_Check_Input, no_instrumentation: ^bool = nil) -> (enabled, supported: bool, error: Error) {
+	if no_instrumentation != nil {no_instrumentation^ = false}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return false, false, .Invalid_Value}
 	child, child_error := syntax.first_child(input.tree, 1)
@@ -29,6 +30,12 @@ retained_body_using_policy :: proc(input: Retained_Check_Input) -> (enabled, sup
 			tag := view.text[int(node.span.start):int(node.span.end)]
 			if len(tag) < 2 || tag[:2] != "#+" {return false, false, .Invalid_Value}
 			tag = retained_tag_trim(tag[2:])
+			if tag == "no-instrumentation" {
+				if no_instrumentation != nil {no_instrumentation^ = true}
+				child, child_error = syntax.next_sibling(input.tree, child)
+				if child_error != .None {return false, false, .Invalid_Value}
+				continue
+			}
 			if len(tag) <= len("feature") || tag[:len("feature")] != "feature" ||
 			   (tag[len("feature")] != ' ' && tag[len("feature")] != '\t') {
 				return false, false, .None

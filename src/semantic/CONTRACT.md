@@ -3615,7 +3615,9 @@ signature mismatches and polymorphic cases remain uncovered. These facts do
 not authorize lowering or omit checking the target body.
 An unvalued `no_instrumentation` attribute or a checked true Boolean disables
 instrumentation for that procedure; a checked false Boolean explicitly enables
-it. The checker retains this per-procedure policy, copies it in forks, and
+it. A supported `#+no-instrumentation` file tag supplies the disabled default,
+which an explicit procedure attribute may override. The checker retains this
+per-procedure policy, copies it in forks, and
 removes new facts on rollback. A body or direct call with explicitly enabled
 instrumentation remains uncovered until its possible hook effects are represented.
 The absence of this attribute does not establish an effective instrumentation

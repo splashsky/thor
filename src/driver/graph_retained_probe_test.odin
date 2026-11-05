@@ -1386,6 +1386,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-directive-statement" && path != "/retained-directive-statement-wrapped" &&
 	   path != "/retained-directive-transformed" && path != "/retained-directive-transformed-wrapped" &&
 	   path != "/retained-body-convention" && path != "/retained-body-convention-wrapped" &&
+	   path != "/retained-file-no-instrumentation" && path != "/retained-file-no-instrumentation-wrapped" &&
+	   path != "/retained-file-instrumentation-override" && path != "/retained-file-instrumentation-override-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1875,6 +1877,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {#assert(true)}\ng :: proc \"c\" () {#assert(true)}\n"
 	case "/retained-body-convention-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" () {(#assert((true)))})\ng :: (proc \"c\" () {(#assert((true)))})\n"
+	case "/retained-file-no-instrumentation/a.odin":
+		text = "#+no-instrumentation\npackage p\nf :: proc \"contextless\" () {#assert(true)}\n"
+	case "/retained-file-no-instrumentation-wrapped/a.odin":
+		text = "#+no-instrumentation\npackage p\nf :: (proc \"contextless\" () {(#assert((true)))})\n"
+	case "/retained-file-instrumentation-override/a.odin":
+		text = "#+no-instrumentation\npackage p\n@(no_instrumentation=false) f :: proc() {}\n"
+	case "/retained-file-instrumentation-override-wrapped/a.odin":
+		text = "#+no-instrumentation\npackage p\n@(no_instrumentation=(false)) f :: (proc() {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2360,6 +2370,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-directive-statement/b.odin", "/retained-directive-statement-wrapped/b.odin",
 	     "/retained-directive-transformed/b.odin", "/retained-directive-transformed-wrapped/b.odin",
 	     "/retained-body-convention/b.odin", "/retained-body-convention-wrapped/b.odin",
+	     "/retained-file-no-instrumentation/b.odin", "/retained-file-no-instrumentation-wrapped/b.odin",
+	     "/retained-file-instrumentation-override/b.odin", "/retained-file-instrumentation-override-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3154,6 +3166,27 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_file_instrumentation :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-file-no-instrumentation", .Completeness}, {"/retained-file-no-instrumentation-wrapped", .Completeness},
+		{"/retained-file-instrumentation-override", .Bodies}, {"/retained-file-instrumentation-override-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

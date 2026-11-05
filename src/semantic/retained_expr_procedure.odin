@@ -129,6 +129,12 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
+	if instrumentation == .Default {
+		file_disabled := false
+		_, supported, file_policy_error := retained_body_using_policy(input, &file_disabled)
+		if file_policy_error != .None {return 0, 0, file_policy_error}
+		if supported && file_disabled {instrumentation = .Disabled}
+	}
 	name, name_error := syntax.first_child(input.tree, entry.collected.declaration)
 	if name_error != .None || name == 0 {return 0, 0, .Invalid_Value}
 	name_node, name_node_error := syntax.node(input.tree, name)
