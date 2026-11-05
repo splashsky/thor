@@ -6270,8 +6270,12 @@ and range-specific diagnostics remain uncovered.
 
 Value switches check an optional initializer in a new switch scope and check a
 present selector through the expression dispatcher; an omitted selector has
-boolean type. Supported selectors have boolean, integer, floating-point, or
-ordinary string type. `#partial` value switches also accept a complete proven
+boolean type. Supported selectors have boolean, integer, floating-point,
+ordinary string or `typeid` type. A `typeid` switch also accepts proven type
+cases, records their type-info retention dependencies, and detects duplicate
+types after defaulting and alias resolution. Disabled RTTI, unproven case
+types, and unrepresented typeid comparisons remain uncovered.
+`#partial` value switches also accept a complete proven
 enum selector. A non-partial enum switch is covered when every named enum
 member is selected directly by a constant case, no blank values are omitted
 from the retained member list, and duplicate cases are absent. Without a default

@@ -11,6 +11,12 @@ Retained_Switch_Seen_Case :: struct {
 }
 
 @(private="package")
+Retained_Switch_Seen_Type :: struct {
+	type: Type_ID,
+	span: source.Span,
+}
+
+@(private="package")
 retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	partial, partial_error := retained_statement_has_directive(input, "partial")
 	if partial_error == .Uncovered_Construct {return retained_uncovered_node(input, report)}
@@ -53,6 +59,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	tag_type, type_error := retained_typed_basic(data.artifact, .Bool)
 	if type_error != .None {return type_error}
 	enum_type := Type_ID(0)
+	typeid_tag := false
 	if part_node.kind == .Switch_Value {
 		tag, tag_error := syntax.first_child(input.tree, part)
 		if tag_error != .None || tag == 0 {return .Invalid_Value}
@@ -80,15 +87,22 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if enum_error != .None {return enum_error}
 		} else {
 			class, class_error := retained_value_class(data.artifact, tag_type)
-			if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
-			if class_error != .None {return class_error}
-			if class != .Bool && class != .Integer && class != .Float && class != .String {
-				return retained_uncovered_node(nested, report)
-			}
-			if class == .String {
+			if class_error == .Invalid_Kind {
 				basic, basic_error := retained_underlying_basic(data.artifact, tag_type)
+				if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
 				if basic_error != .None {return basic_error}
-				if basic.typed != .String {return retained_uncovered_node(nested, report)}
+				typeid_tag = basic.typed == .Typeid
+				if !typeid_tag {return retained_uncovered_node(nested, report)}
+			} else {
+				if class_error != .None {return class_error}
+				if class != .Bool && class != .Integer && class != .Float && class != .String {
+					return retained_uncovered_node(nested, report)
+				}
+				if class == .String {
+					basic, basic_error := retained_underlying_basic(data.artifact, tag_type)
+					if basic_error != .None {return basic_error}
+					if basic.typed != .String {return retained_uncovered_node(nested, report)}
+				}
 			}
 		}
 		if partial && !is_enum {
@@ -129,6 +143,8 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	body := part
 	values := make([dynamic]Retained_Switch_Seen_Case, 0, 0, input.scratch)
 	defer delete(values)
+	type_values := make([dynamic]Retained_Switch_Seen_Type, 0, 0, input.scratch)
+	defer delete(type_values)
 	enum_cases := make([dynamic]Symbol_ID, 0, 0, input.scratch)
 	defer delete(enum_cases)
 	have_default := false
@@ -158,8 +174,49 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			for value, value_error := first, syntax.Error.None; value != 0; {
 				if value_error != .None {return .Invalid_Value}
 				nested.node, nested.expected_type = value, tag_type
-				operand, operand_error := check_retained_expression(nested, report)
+				operand: Retained_Operand
+				operand_error: Error
+				if typeid_tag {
+					operand, operand_error = retained_builtin_expression_or_type(nested, report, value)
+				} else {
+					operand, operand_error = check_retained_expression(nested, report)
+				}
 				if operand_error != .None {return operand_error}
+				if typeid_tag && operand.mode == .Type {
+					if input.options.no_rtti || operand.type == 0 {return retained_uncovered_node(nested, report)}
+					type, default_error := retained_default_type(data.artifact, operand.type)
+					if default_error != .None {return default_error}
+					path: [65]Type_ID
+					if !retained_type_proven((^Artifact_Data)(data.artifact), type, &path, 0) {
+						return retained_uncovered_node(nested, report)
+					}
+					shown, shown_node, shown_error := retained_builtin_unparen(input.tree, value)
+					if shown_error != .None {return shown_error}
+					duplicate := false
+					for previous in type_values {
+						equal, equal_error := types_equal(data.artifact, type, previous.type)
+						if equal_error != .None {return equal_error}
+						if equal {
+							if duplicate_error := retained_switch_duplicate(input, report, shown, shown_node, previous.span); duplicate_error != .None {
+								return duplicate_error
+							}
+							duplicate = true
+							break
+						}
+					}
+					if !duplicate {
+						if len(type_values) == max(int) {return .Too_Large}
+						if reserve(&type_values, len(type_values) + 1) != nil {return .Allocation_Failed}
+						append(&type_values, Retained_Switch_Seen_Type{type, shown_node.span})
+					}
+					if input.retention_owner != 0 {
+						if dependency_error := artifact_record_retention_dependency(data.artifact, {
+							owner = input.retention_owner, type = type, reason = .Type_Info, span = shown_node.span,
+						}); dependency_error != .None {return dependency_error}
+					}
+					value, value_error = syntax.next_sibling(input.tree, value)
+					continue
+				}
 				if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
 					return retained_uncovered_node(nested, report)
 				}
@@ -180,30 +237,9 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 						}
 						if equal_error != .None {return equal_error}
 						if equal {
-							if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
-							if shown_node.span.end < shown_node.span.start ||
-							   shown_node.span.end - shown_node.span.start > u64(max(int) - 18) {return .Invalid_Value}
-							buffer := make([]u8, max(1, int(shown_node.span.end - shown_node.span.start)), input.scratch)
-							if buffer == nil {return .Allocation_Failed}
-							spelling, spelling_error := retained_simple_expression_text(input, shown, buffer)
-							if spelling_error == .Invalid_Kind {
-								delete(buffer, input.scratch)
-								return retained_uncovered_node(nested, report)
+							if duplicate_error := retained_switch_duplicate(input, report, shown, shown_node, previous.span); duplicate_error != .None {
+								return duplicate_error
 							}
-							if spelling_error != .None {delete(buffer, input.scratch); return spelling_error}
-							message := make([]u8, len(spelling) + len("Duplicate case ''"), input.scratch)
-							if message == nil {delete(buffer, input.scratch); return .Allocation_Failed}
-							at := copy(message, "Duplicate case '")
-							at += copy(message[at:], spelling)
-							at += copy(message[at:], "'")
-							labels := [1]diagnostic.Label{{previous.span, "previous case"}}
-							record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-								code = "SEM021", severity = .Error, primary = shown_node.span,
-								message = string(message[:at]), labels = labels[:],
-							})
-							delete(message, input.scratch)
-							delete(buffer, input.scratch)
-							if record_error != .None {return record_error}
 							duplicate = true
 							break
 						}
@@ -264,6 +300,29 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		clause, clause_error = syntax.next_sibling(input.tree, clause)
 	}
 	return .None
+}
+
+@(private="package")
+retained_switch_duplicate :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, shown: syntax.Node_ID, node: syntax.Node, previous: source.Span) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	if node.span.end < node.span.start || node.span.end - node.span.start > u64(max(int) - 18) {return .Invalid_Value}
+	buffer := make([]u8, max(1, int(node.span.end - node.span.start)), input.scratch)
+	if buffer == nil {return .Allocation_Failed}
+	defer delete(buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, shown, buffer)
+	if spelling_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
+	if spelling_error != .None {return spelling_error}
+	message := make([]u8, len(spelling) + len("Duplicate case ''"), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Duplicate case '")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "'")
+	labels := [1]diagnostic.Label{{previous, "previous case"}}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM021", severity = .Error, primary = node.span,
+		message = string(message[:at]), labels = labels[:],
+	})
 }
 
 @(private="package")

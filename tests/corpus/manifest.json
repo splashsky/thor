@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3stmt_typeid_value_switch", "category": "checker_statements", "path": "cases/m3stmt_typeid_value_switch", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_typeid_value_switch_wrapped", "category": "checker_statements", "path": "cases/m3stmt_typeid_value_switch_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_typeid_duplicate", "category": "expression_rejection", "path": "cases/m3stmt_typeid_duplicate", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Duplicate case"},
+    {"id": "m3stmt_typeid_duplicate_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_typeid_duplicate_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Duplicate case"},
     {"id": "m3stmt_local_field_assignment", "category": "checker_statements", "path": "cases/m3stmt_local_field_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_local_field_assignment_wrapped", "category": "checker_statements", "path": "cases/m3stmt_local_field_assignment_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_array_index_assignment", "category": "checker_statements", "path": "cases/m3stmt_array_index_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
