@@ -700,9 +700,11 @@ semantics.
 Procedure resolution composes these attributes with separately checked
 procedure attributes, including verified private visibility and selected
 file-level conditionals. It copies nonempty validated features to the fresh
-procedure type. Unmet requirements, wasm enablement, generic declarations
-with nonempty features, and calls through a type carrying features remain
-uncovered until their additional semantics are represented. `target_feature_mode`
+procedure type. Generic header proof checks feature attributes without a
+diagnostic sink; generic instantiations with nonempty features remain
+uncovered. Unmet requirements, wasm enablement, and calls through a type
+carrying features remain uncovered until their additional semantics are
+represented. `target_feature_mode`
 on checker and program inputs is an independent caller proof; it defaults to
 unknown and must not be inferred from host architecture or feature metadata.
 

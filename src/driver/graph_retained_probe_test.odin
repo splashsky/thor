@@ -1376,6 +1376,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-target-feature-private" && path != "/retained-target-feature-private-wrapped" &&
 	   path != "/retained-target-feature-call" && path != "/retained-target-feature-call-wrapped" &&
 	   path != "/retained-target-feature-disabled" && path != "/retained-target-feature-disabled-wrapped" &&
+	   path != "/retained-target-feature-generic" && path != "/retained-target-feature-generic-wrapped" &&
+	   path != "/retained-target-feature-generic-call" && path != "/retained-target-feature-generic-call-wrapped" &&
+	   path != "/retained-target-feature-generic-invalid" && path != "/retained-target-feature-generic-invalid-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1825,6 +1828,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(require_target_feature=\"avx2\") f :: proc() {}\n"
 	case "/retained-target-feature-disabled-wrapped/a.odin":
 		text = "package p\nFeature :: \"avx2\"\n@(require_target_feature=(Feature)) f :: (proc() {})\n"
+	case "/retained-target-feature-generic/a.odin":
+		text = "package p\n@(private=\"file\", require_results, enable_target_feature=\"avx2\")\nf :: #force_inline proc \"c\" (a: int, $Offset: int) -> int {return a + Offset}\n"
+	case "/retained-target-feature-generic-wrapped/a.odin":
+		text = "package p\nFeatures :: \"avx2\"\n@(private=\"file\", require_results, enable_target_feature=(Features))\nf :: (#force_inline proc \"c\" (a: (int), $Offset: (int)) -> (int) {return (a + Offset)})\n"
+	case "/retained-target-feature-generic-call/a.odin":
+		text = "package p\n@(enable_target_feature=\"avx2\")\nf :: proc \"contextless\" (a: int, $Offset: int) -> int {return a + Offset}\ng :: proc \"contextless\" () {_ = f(1,2)}\n"
+	case "/retained-target-feature-generic-call-wrapped/a.odin":
+		text = "package p\nFeature :: \"avx2\"\n@(enable_target_feature=(Feature))\nf :: (proc \"contextless\" (a: (int), $Offset: (int)) -> (int) {return (a + Offset)})\ng :: proc \"contextless\" () {_ = (f)((1),(2))}\n"
+	case "/retained-target-feature-generic-invalid/a.odin":
+		text = "package p\n@(enable_target_feature=\"invalid_feature\") f :: proc \"contextless\" ($N:int) {}\n"
+	case "/retained-target-feature-generic-invalid-wrapped/a.odin":
+		text = "package p\nFeature :: \"invalid_feature\"\n@(enable_target_feature=(Feature)) f :: (proc \"contextless\" ($N:(int)) {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2300,6 +2315,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-target-feature-private/b.odin", "/retained-target-feature-private-wrapped/b.odin",
 	     "/retained-target-feature-call/b.odin", "/retained-target-feature-call-wrapped/b.odin",
 	     "/retained-target-feature-disabled/b.odin", "/retained-target-feature-disabled-wrapped/b.odin",
+	     "/retained-target-feature-generic/b.odin", "/retained-target-feature-generic-wrapped/b.odin",
+	     "/retained-target-feature-generic-call/b.odin", "/retained-target-feature-generic-call-wrapped/b.odin",
+	     "/retained-target-feature-generic-invalid/b.odin", "/retained-target-feature-generic-invalid-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3094,6 +3112,28 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_generic_target_features :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-target-feature-generic", .Completeness}, {"/retained-target-feature-generic-wrapped", .Completeness},
+		{"/retained-target-feature-generic-call", .Bodies}, {"/retained-target-feature-generic-call-wrapped", .Bodies},
+		{"/retained-target-feature-generic-invalid", .Resolution}, {"/retained-target-feature-generic-invalid-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, target_feature_mode = .Default)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

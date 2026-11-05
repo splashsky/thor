@@ -558,7 +558,10 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 	require_results := false
 	if declaration.parent != 1 {
 		attribute_error: Error
-		require_results, attribute_error = retained_procedure_attributes(definition, entry.collected.declaration, entry.conditional_selected, &report)
+		attributes := definition
+		attributes.diagnostics = nil
+		features: Retained_Procedure_Features
+		require_results, attribute_error = retained_procedure_attributes(attributes, entry.collected.declaration, entry.conditional_selected, &report, features = &features)
 		if attribute_error == .Uncovered_Construct {return false, .None}
 		if attribute_error != .None {return false, attribute_error}
 	}
