@@ -74968,6 +74968,42 @@
       "diagnostic_contains": "? can only be used in conjunction with compound literals"
     },
     {
+      "id": "m3runtime_expect",
+      "category": "checker_intrinsics",
+      "path": "cases/m3runtime_expect",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3runtime_expect_wrapped",
+      "category": "checker_intrinsics",
+      "path": "cases/m3runtime_expect_wrapped",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "m3runtime_expect_nonconstant",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_expect_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Second argument to 'expect' must be constant as it is the expected value"
+    },
+    {
+      "id": "m3runtime_expect_nonconstant_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_expect_nonconstant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Second argument to 'expect' must be constant as it is the expected value"
+    },
+    {
       "id": "m3runtime_map_cell_info",
       "category": "checker_intrinsics",
       "path": "cases/m3runtime_map_cell_info",

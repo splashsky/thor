@@ -23,7 +23,7 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 		{"c_va_arg", 28}, {"c_va_copy", 29}, {"c_va_end", 30},
 		{"c_va_start", 31}, {"concatenate", 32}, {"constant_ceil", 33},
 		{"constant_floor", 34}, {"constant_round", 36}, {"constant_trunc", 37},
-		{"cpu_relax", 45}, {"debug_trap", 46}, {"expect", 47},
+		{"cpu_relax", 45}, {"debug_trap", 46},
 		{"fused_mul_add", 52}, {"hadamard_product", 53}, {"likely", 56},
 		{"matrix_flatten", 57}, {"non_temporal_load", 62}, {"non_temporal_store", 63},
 		{"objc_block", 64}, {"objc_find_class", 65}, {"objc_find_selector", 66},
@@ -211,4 +211,5 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Atomic_Xor_Explicit = {name = "atomic_xor_explicit", order = 110},
 	.Intrinsic_Atomic_Thread_Fence = {name = "atomic_thread_fence", order = 111},
 	.Intrinsic_Atomic_Signal_Fence = {name = "atomic_signal_fence", order = 112},
+	.Intrinsic_Expect = {name = "expect", order = 113},
 }

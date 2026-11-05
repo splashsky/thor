@@ -192,6 +192,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Xor_Explicit,
 	Intrinsic_Atomic_Thread_Fence,
 	Intrinsic_Atomic_Signal_Fence,
+	Intrinsic_Expect,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

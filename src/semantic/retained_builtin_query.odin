@@ -83,6 +83,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Bit_Set_Elem_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Elem_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Map_Cell_Info) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Expect) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Has_Field) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Field_Type) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Proc_Parameter_Type) ||
@@ -214,6 +215,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Offset_Of_By_String) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_offset_by_string(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Expect) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_expect(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Complex) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}

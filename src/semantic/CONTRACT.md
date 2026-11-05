@@ -2796,6 +2796,11 @@ type constructors through distinct wrappers.
 of pointer-to-`Map_Cell_Info` from the injected runtime scope. Missing runtime
 type evidence, non-type arguments and unproven types remain uncovered. The
 returned operand alone does not materialize the type-specific cell data.
+`expect` checks two represented boolean, integer, enum or bit-set values,
+converting an untyped operand toward its typed counterpart. Equal proven
+types produce the first argument's value, preserving its exact constant when
+present; a nonconstant second argument reports at that argument. Other type
+conversions and diagnostics remain uncovered.
 `simd_reduce_min`, `simd_reduce_max` and the add/mul bisect, ordered and
 pairs reductions return the represented SIMD vector's integer or floating
 element type as a runtime value; other cases fail closed.
