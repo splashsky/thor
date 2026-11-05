@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_atomic_explicit_core_types",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_explicit_core_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_explicit_core_types_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_explicit_core_types_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_fixed_point_wide_scale_zero",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point_wide_scale_zero",

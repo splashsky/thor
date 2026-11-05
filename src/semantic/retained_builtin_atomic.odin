@@ -113,6 +113,15 @@ retained_builtin_atomic_pointee :: proc(input: Retained_Check_Input, id: Builtin
 		#partial switch element_info.kind {
 		case .Pointer, .Multi_Pointer, .Proc, .Raw_Pointer, .CString:
 			valid = true
+		case .Enum, .Bit_Field:
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, info.elem_a, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
+			class, class_error := retained_value_class(data.artifact, element_info.elem_a)
+			if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+			if class_error != .None {return {}, class_error}
+			valid = class == .Integer
 		case .Bit_Set:
 			artifact, artifact_error := artifact_data(data.artifact)
 			if artifact_error != .None {return {}, artifact_error}

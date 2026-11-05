@@ -2543,7 +2543,8 @@ a sink, invalid names fail closed. Unknown configurations, microarchitecture
 overrides, procedure-type arguments and other unrepresented diagnostics fail
 closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic
-basic, bit-set or pointer-like type and returns a value with the original pointee type.
+basic, enum, bit-field, bit-set or pointer-like type and returns a value with the
+original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented
 atomic domains fail closed. The caller must retain the atomic read as an effect.
 The retained `atomic_exchange_explicit` and
