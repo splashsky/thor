@@ -3533,6 +3533,9 @@ dispatch reports an uncovered construct instead of fabricating a finding.
 Binary dispatch checks supported scalar operands, promotes untyped numeric
 identities, validates operator categories, and folds constants with the exact
 engine. Comparison and logical results have untyped boolean identity.
+Nonconstant equality and inequality also accept identical proven typeid,
+pointer, procedure, bit-set, and bit-field types, without inventing comparison
+helpers for aggregate values.
 Equality and inequality against untyped `nil` also accept a nonconstant
 value or variable of a proven nilable type, in either operand order, and
 produce a nonconstant untyped boolean. Two nil operands, non-nilable types,

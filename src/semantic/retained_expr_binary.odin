@@ -290,6 +290,31 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			return result, .None
 		}
 	}
+	if is_comparison && (comparison == .Equal || comparison == .Not_Equal) &&
+	   (left.mode == .Value || left.mode == .Variable) &&
+	   (right.mode == .Value || right.mode == .Variable) && !left_untyped && !right_untyped {
+		equal, equal_error := types_equal(data.artifact, left.type, right.type)
+		if equal_error != .None {return {}, equal_error}
+		if equal {
+			base, base_error := retained_underlying_type(data.artifact, left.type)
+			if base_error != .None {return {}, base_error}
+			info, info_error := type_info(data.artifact, base)
+			if info_error != .None {return {}, info_error}
+			helper_free := info.kind == .Pointer || info.kind == .Multi_Pointer ||
+			               info.kind == .SOA_Pointer || info.kind == .Proc ||
+			               info.kind == .Bit_Set || info.kind == .Bit_Field ||
+			               retained_legacy_basic(info) == .Typeid
+			if helper_free {
+				comparable, comparable_error := retained_type_comparable(data.artifact, left.type)
+				if comparable_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+				if comparable_error != .None {return {}, comparable_error}
+				if !comparable {return retained_expr_uncovered(input, report)}
+				result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+				if type_error != .None {return {}, type_error}
+				return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+			}
+		}
+	}
 	left_class, left_class_error := retained_value_class(data.artifact, left.type)
 	right_class, right_class_error := retained_value_class(data.artifact, right.type)
 	if left_class_error == .Invalid_Kind || right_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
