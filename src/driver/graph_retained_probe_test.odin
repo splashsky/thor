@@ -1382,6 +1382,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-specialized-typeid-self" && path != "/retained-specialized-typeid-self-wrapped" &&
 	   path != "/retained-specialized-typeid-duplicate" && path != "/retained-specialized-typeid-duplicate-wrapped" &&
 	   path != "/retained-specialized-typeid-parenthesized" && path != "/retained-specialized-typeid-parenthesized-wrapped" &&
+	   path != "/retained-concrete-any-int" && path != "/retained-concrete-any-int-wrapped" &&
+	   path != "/retained-concrete-any-int-invalid" && path != "/retained-concrete-any-int-invalid-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1761,6 +1763,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc($T: (typeid/[]$E)) -> T {for {}}\n"
 	case "/retained-specialized-typeid-parenthesized-wrapped/a.odin":
 		text = "package p\nwork :: (proc($T: ((typeid/([]($E))))) -> (T) {for {}})\n"
+	case "/retained-concrete-any-int/a.odin":
+		text = "package p\nwork :: proc(#any_int n: int) {_ = n}\n"
+	case "/retained-concrete-any-int-wrapped/a.odin":
+		text = "package p\nCount :: distinct int\nwork :: (proc(#any_int n: (Count)) {_ = (n)})\n"
+	case "/retained-concrete-any-int-invalid/a.odin":
+		text = "package p\nwork :: proc(#any_int n: bool) {}\n"
+	case "/retained-concrete-any-int-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#any_int n: (bool)) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1878,6 +1888,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-specialized-typeid-self/b.odin", "/retained-specialized-typeid-self-wrapped/b.odin",
 	     "/retained-specialized-typeid-duplicate/b.odin", "/retained-specialized-typeid-duplicate-wrapped/b.odin",
 	     "/retained-specialized-typeid-parenthesized/b.odin", "/retained-specialized-typeid-parenthesized-wrapped/b.odin",
+	     "/retained-concrete-any-int/b.odin", "/retained-concrete-any-int-wrapped/b.odin",
+	     "/retained-concrete-any-int-invalid/b.odin", "/retained-concrete-any-int-invalid-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2928,6 +2940,27 @@ graph_retained_program_defers_specialized_typeid :: proc(t: ^testing.T) {
 		{"/retained-specialized-typeid-self", .Resolution}, {"/retained-specialized-typeid-self-wrapped", .Resolution},
 		{"/retained-specialized-typeid-duplicate", .Resolution}, {"/retained-specialized-typeid-duplicate-wrapped", .Resolution},
 		{"/retained-specialized-typeid-parenthesized", .Resolution}, {"/retained-specialized-typeid-parenthesized-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_concrete_any_int :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-concrete-any-int", .Completeness}, {"/retained-concrete-any-int-wrapped", .Completeness},
+		{"/retained-concrete-any-int-invalid", .Resolution}, {"/retained-concrete-any-int-invalid-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)

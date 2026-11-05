@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3runtime_concrete_any_int",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_any_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_any_int_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_any_int_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_any_int_invalid",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_concrete_any_int_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "m3runtime_concrete_any_int_invalid_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_concrete_any_int_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
       "id": "m3runtime_specialized_typeid",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_specialized_typeid",
