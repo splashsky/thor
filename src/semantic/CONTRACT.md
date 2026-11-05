@@ -5198,10 +5198,12 @@ For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it
 does not check, skip, or authorize the declaration.
-Only constant and type operands qualify as resolved constants, promoted type
-names replay their registered declaration as type operands, and only variable
-operands qualify as resolved variables; a generic template operand is not a
-checked declaration. These subchecks do not prove
+Resolved constants may also supply authenticated builtin, generic-record,
+procedure-value, or procedure-group operands. A declared procedure group
+replays its registered declaration after its symbol is promoted to group kind.
+Promoted type names replay their registered declaration as type operands, and
+only variable operands qualify as resolved variables; a generic procedure
+template is not a checked declaration. These subchecks do not prove
 dependency-SCC scheduling, complete scope lookup, checked control flow,
 initialization, liveness or lowering.
 Semantic emission increments the error budget before append and stops on the

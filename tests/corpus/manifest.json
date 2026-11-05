@@ -1229,6 +1229,22 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3generics_group_graph",
+      "category": "polymorphic_procedure_groups",
+      "path": "cases/m3generics_group_graph",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_group_graph_wrapped",
+      "category": "polymorphic_procedure_groups",
+      "path": "cases/m3generics_group_graph_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_when_after_using",
       "category": "checker_statements",
       "path": "cases/m3stmt_when_after_using",

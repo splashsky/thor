@@ -601,7 +601,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				bodies[body_count] = {index, declaration.symbol, operand.provenance.id}
 				body_count += 1
-			} else if kind == .Constant || kind == .Type_Name || kind == .Variable {
+			} else if kind == .Constant || kind == .Type_Name || kind == .Procedure_Group || kind == .Variable {
 				operand, resolve_error := retained_resolve_entity(check, declaration.symbol, &report)
 				if resolve_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if resolve_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
@@ -609,9 +609,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
 				}
 				if resolve_error != .None {return {}, resolve_error}
-				valid_mode := operand.mode == .Variable if kind == .Variable else operand.mode == .Type ||
-				              kind == .Constant && (operand.mode == .Constant || operand.mode == .Generic_Record ||
-				              operand.mode == .Procedure_Group && operand.symbol == declaration.symbol ||
+				valid_mode := operand.mode == .Variable if kind == .Variable else
+				              operand.mode == .Procedure_Group && operand.symbol == declaration.symbol if kind == .Procedure_Group else
+				              operand.mode == .Type || kind == .Constant && (operand.mode == .Constant || operand.mode == .Generic_Record ||
+				              operand.mode == .Procedure_Group && operand.symbol != 0 ||
 				              operand.mode == .Value && operand.symbol != 0 || operand.mode == .Builtin && operand.builtin != 0)
 				if sink.message_count != 0 || !valid_mode {
 					if sink.message_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}

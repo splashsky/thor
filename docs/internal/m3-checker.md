@@ -332,8 +332,8 @@ do not add evidence logs, counts or per-commit narration.
     state, completion, rendering and syntax matching scan instances by type.
     Generic parameter bindings and local header/deduction lists also scan.
   - 2026-11-05: Imported group replay accepts already resolved procedure
-    declarations. Whole-graph resolution then stops at the group declaration
-    because compose does not yet accept its procedure-group operand.
+    declarations, and whole-graph resolution accepts the resulting group.
+    A constant alias of an imported group still stops in declaration resolution.
     Indexing artifact membership or scopes requires mutation, fork and rollback
     correctness across their owners.
 
