@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3runtime_specialization_alias",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_specialization_alias_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_specialization_group",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialization_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialization_group_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialization_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialization_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_specialization_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialization_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3runtime_specialization_scope",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3runtime_specialization_scope",

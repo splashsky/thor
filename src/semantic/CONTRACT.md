@@ -6098,6 +6098,13 @@ distinctions are proven. Selection and diagnostic rendering use the same
 resolved-member evidence; failed or attribute-diagnosed declarations do not
 provide it. Unsupported or duplicate members and incomplete signature
 obligations remain uncovered; failed construction does not publish a partial group.
+Group declarations may also contain proven polymorphic templates with
+specialized type parameters, including grouped parameter names. Pairwise
+overload validation compares represented specialization and composite
+structure recursively, ignoring polymorphic names and following proven type
+aliases. Equal or unrepresented signatures remain uncovered rather than
+publishing an unverified group; this declaration proof does not authorize
+calls, overload trials, or candidate rendering for those templates.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete

@@ -1,6 +1,16 @@
 package semantic
 
 @(private="package", require_results)
+retained_generic_group_member_template :: proc(input: Retained_Check_Input, member: Symbol_ID) -> (Retained_Generic_Group_Template, bool, bool, Error) {
+	template, simple, error := retained_generic_group_template(input, member)
+	if error == .Uncovered_Construct || error == .Unresolved {error = .None}
+	if error != .None {return {}, false, false, error}
+	if simple {return template, true, true, .None}
+	proven, proof_error := retained_prove_generic_procedure(input, member)
+	return {}, false, proven, proof_error
+}
+
+@(private="package", require_results)
 retained_generic_group_resolved_member :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> (Retained_Operand, Error) {
 	operand, error := retained_resolved_entity(checker, symbol)
 	if error != .Unresolved {return operand, error}
@@ -95,16 +105,22 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 		}
 		operand, operand_error := retained_generic_group_resolved_member(input.checker, member)
 		if operand_error == .Unresolved {
-			template, generic, generic_error := retained_generic_group_template(input, member)
+			template, simple, generic, generic_error := retained_generic_group_member_template(input, member)
 			if generic_error != .None {return {}, generic_error}
 			if !generic {return {}, .Uncovered_Construct}
 			for earlier in members[:index] {
 				_, earlier_error := retained_generic_group_resolved_member(input.checker, earlier)
 				if earlier_error == .None {continue}
 				if earlier_error != .Unresolved {return {}, earlier_error}
-				previous, known, previous_error := retained_generic_group_template(input, earlier)
+				previous, previous_simple, known, previous_error := retained_generic_group_member_template(input, earlier)
 				if previous_error != .None {return {}, previous_error}
 				if !known {return {}, .Uncovered_Construct}
+				if !simple || !previous_simple {
+					different, distinct_error := retained_generic_group_pattern_distinct(input, member, earlier)
+					if distinct_error != .None {return {}, distinct_error}
+					if !different {return {}, .Uncovered_Construct}
+					continue
+				}
 				if previous.count != template.count {continue}
 				different := false
 				for parameter in 0..<template.count {
@@ -126,7 +142,7 @@ retained_generic_group_declare :: proc(input: Retained_Check_Input, members: []S
 		for earlier in members[:index] {
 			previous, previous_error := retained_generic_group_resolved_member(input.checker, earlier)
 			if previous_error == .Unresolved {
-				_, generic, generic_error := retained_generic_group_template(input, earlier)
+				_, _, generic, generic_error := retained_generic_group_member_template(input, earlier)
 				if generic_error != .None {return {}, generic_error}
 				if generic {continue}
 				return {}, .Uncovered_Construct

@@ -127,7 +127,7 @@ retained_generic_group :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 					if kind == .Procedure {
 						_, resolved_error := retained_generic_group_resolved_member(input.checker, symbol)
 						if resolved_error == .Unresolved {
-							_, generic, generic_error := retained_generic_group_template(argument, symbol)
+							_, _, generic, generic_error := retained_generic_group_member_template(argument, symbol)
 							if generic_error != .None {return {}, generic_error}
 							if generic {
 								if reserve(&members, len(members) + 1) != nil {return {}, .Allocation_Failed}
