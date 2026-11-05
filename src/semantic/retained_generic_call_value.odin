@@ -90,7 +90,7 @@ retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.
 }
 
 @(private="package", require_results)
-retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: syntax.Node_ID, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report, allow_type := false) -> (bool, Error) {
 	if input.diagnostics == nil {return false, .None}
 	node, node_error := syntax.node(input.tree, id)
 	if node_error != .None {return false, .Invalid_Value}
@@ -102,8 +102,16 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	value, value_error := retained_generic_trial_operand(trial, id, report)
 	if value_error == .Uncovered_Construct {return false, .None}
 	if value_error != .None {return false, value_error}
-	if value.mode != .Value && value.mode != .Variable {return false, .None}
+	if value.mode != .Value && value.mode != .Variable && !(allow_type && value.mode == .Type) {return false, .None}
 	checker := (^Retained_Checker_Data)(input.checker)
+	if value.mode == .Type {
+		artifact, artifact_error := artifact_data(checker.artifact)
+		if artifact_error != .None {return false, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, value.type, &path, 0) {return false, .None}
+		_, known := retained_generic_self_cycle(input, artifact, value.type, 0, &path, 0, false)
+		if !known {return false, .None}
+	}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
 	if class != .Integer {return false, .None}

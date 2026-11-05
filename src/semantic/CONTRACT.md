@@ -5786,6 +5786,8 @@ For a checked identifier, optionally parenthesized, used as an integer value
 parameter, a nonconstant argument diagnoses the reference message at the full
 argument before checking type compatibility; its displayed spelling omits
 whitespace inside parentheses. Without a diagnostic sink it remains uncovered. A
+single-parameter call reports the same finding for a proven complete type
+identifier supplied as the value, including parenthesized spellings. A
 single-parameter positional or named call with an untyped Boolean constant reports the
 ordinary reference conversion error at the argument. Other nonconstant or
 mismatched values remain uncovered. `where` evaluation binds

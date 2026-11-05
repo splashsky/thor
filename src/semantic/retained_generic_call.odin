@@ -384,16 +384,17 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				if destination_error != .None {return {}, true, destination_error}
 				value, value_error := retained_generic_value_argument(input, actual_argument, destination)
 				if value_error == .Uncovered_Construct && forced_owner == 0 {
-					handled, diagnostic_error := retained_generic_nonconstant_value(input, actual_argument, destination, owner, node.span, report)
+					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
+					if next_part_error != .None {return {}, true, .Invalid_Value}
+					single := parameter_count == 0 && argument_count == 1 && next_part == 0
+					handled, diagnostic_error := retained_generic_nonconstant_value(input, actual_argument, destination, owner, node.span, report, single)
 					if diagnostic_error != .None {return {}, true, diagnostic_error}
 					if handled {
 						call_node, call_node_error := syntax.node(input.tree, input.node)
 						if call_node_error != .None {return {}, true, .Invalid_Value}
 						return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 					}
-					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
-					if next_part_error != .None {return {}, true, .Invalid_Value}
-					if parameter_count == 0 && argument_count == 1 && next_part == 0 {
+					if single {
 						handled, diagnostic_error = retained_generic_value_bool_mismatch(input, actual_argument, destination, owner, node.span, report)
 						if diagnostic_error != .None {return {}, true, diagnostic_error}
 						if handled {

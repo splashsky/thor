@@ -67787,6 +67787,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_type_argument",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_type_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter, got int",
+      "diagnostic_position": {"offset": 53, "line": 3, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_value_type_argument_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_type_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter, got (int)",
+      "diagnostic_position": {"offset": 55, "line": 3, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_value_named_bool",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_named_bool",
