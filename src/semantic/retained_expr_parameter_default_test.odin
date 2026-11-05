@@ -142,6 +142,47 @@ retained_caller_location_default_keeps_runtime_dependency :: proc(t: ^testing.T)
 	}
 }
 
+@(test)
+retained_caller_expression_default_does_not_prove_call_value :: proc(t: ^testing.T) {
+	text := "#caller_expression"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Hash, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 18}},
+		{kind = .EOF, span = {1, 18, 18}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 18}, tokens = {0, 3}},
+		{kind = .Basic_Directive, parent = 1, span = {1, 0, 18}, tokens = {0, 2}},
+		{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 2, span = {1, 1, 18}, tokens = {1, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	type, _ := retained_typed_basic(artifact, .String)
+	parameter, _ := artifact_symbol(artifact, "message", scope, .Variable, type, false, {})
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, signature_scope = scope, node = 2,
+		snapshot = snapshot, description = target.windows_amd64(), scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	value, is_nil, error := retained_checked_parameter_default(input, type, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, retained_record_parameter_default(input, parameter, value, is_nil, &report), Error.None)
+	present, proven, proof_error := retained_proven_parameter_default(input, parameter)
+	testing.expect_value(t, proof_error, Error.None)
+	testing.expect(t, present && !proven)
+}
+
 // Reference: m3expr_default_constant and m3expr_default_runtime.
 @(test)
 retained_parameter_default_records_checked_constants :: proc(t: ^testing.T) {

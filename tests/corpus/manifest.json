@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3runtime_caller_expression",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_caller_expression",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_caller_expression_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_caller_expression_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_caller_expression_empty",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_caller_expression_empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_caller_expression_empty_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_caller_expression_empty_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_caller_expression_future",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_caller_expression_future",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: later"
+    },
+    {
+      "id": "m3runtime_caller_expression_future_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_caller_expression_future_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: later"
+    },
+    {
+      "id": "m3runtime_caller_expression_argument",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_caller_expression_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#caller_expression' expected an identifier"
+    },
+    {
+      "id": "m3runtime_caller_expression_argument_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_caller_expression_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#caller_expression' expected an identifier"
+    },
+    {
       "id": "m3runtime_generic_bit_set",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_bit_set",

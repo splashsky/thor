@@ -3015,11 +3015,10 @@ reference error at the hash token and return an invalid operand. They allocate m
 only for the call; a missing sink fails closed and recording failures propagate.
 Standalone `#caller_expression` outside a parameter declaration records its
 reference error at the hash and returns a string-typed value; parameter-default
-contexts and a missing sink fail closed. Outside a parameter declaration, a
+contexts follow the default rules below and a missing sink fails closed. Outside a parameter declaration, a
 zero-argument `#caller_expression()` returns a string-typed value, and one
 non-identifier argument records the reference error at that argument and
-returns the same value. Identifier arguments, multiple arguments and
-parameter-default calls fail closed.
+returns the same value. Identifier arguments and multiple arguments fail closed.
 `Retained_Check_Input.source_location_policy` explicitly supplies the selected
 reference's source-location mode; its zero `Unknown` value never assumes a
 default. `source_location_files` borrows a mapping from snapshot file IDs to the
@@ -3060,6 +3059,13 @@ inventing a call-site location. Its runtime default proof and source spelling
 do not establish lowering or construct the eventual value. Missing runtime
 type evidence, other caller-location contexts, `#location`, and other
 context-dependent directives remain uncovered.
+`#caller_expression`, its zero-argument call, and a call naming a proven
+earlier variable parameter provide a string-typed declaration default.
+Parentheses around the directive are transparent, but parentheses around its
+identifier argument are not accepted by the reference. Invalid or unproven
+targets remain uncovered. The stored default remains unproven for calls until
+the call-site expression text can be retained; declaration checking does not
+invent that text.
 Runtime-valued parameter defaults require a checked context operand or a
 resolved entity rooted outside the parameter scope; arbitrary runtime
 expressions and parameter-derived defaults remain uncovered. Procedure

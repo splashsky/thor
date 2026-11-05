@@ -10,6 +10,60 @@ Retained_Parameter_Default :: struct {
 	value: Constant_ID,
 	is_nil: bool,
 	runtime: bool,
+	caller_expression: bool,
+}
+
+@(private="package", require_results)
+retained_caller_expression_default_syntax :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (bool, bool, syntax.Node_ID, Error) {
+	inner, expression, shape_error := retained_builtin_unparen(input.tree, id)
+	if shape_error != .None {return false, false, 0, shape_error}
+	directive := inner
+	argument := syntax.Node_ID(0)
+	valid := true
+	if expression.kind == .Call_Expression {
+		callee, callee_error := syntax.first_child(input.tree, inner)
+		arguments, arguments_error := syntax.next_sibling(input.tree, callee)
+		if callee_error != .None || arguments_error != .None || callee == 0 || arguments == 0 {
+			return false, false, 0, .Invalid_Value
+		}
+		after, after_error := syntax.next_sibling(input.tree, arguments)
+		arguments_node, arguments_node_error := syntax.node(input.tree, arguments)
+		if after_error != .None || after != 0 || arguments_node_error != .None || arguments_node.kind != .Argument_List {
+			return false, false, 0, .Invalid_Value
+		}
+		directive = callee
+		argument, arguments_error = syntax.first_child(input.tree, arguments)
+		if arguments_error != .None {return false, false, 0, .Invalid_Value}
+		if argument != 0 {
+			next, next_error := syntax.next_sibling(input.tree, argument)
+			argument_node, argument_node_error := syntax.node(input.tree, argument)
+			if next_error != .None || argument_node_error != .None {return false, false, 0, .Invalid_Value}
+			valid = next == 0 && argument_node.kind == .Identifier_Expression
+		}
+	} else if expression.kind != .Basic_Directive {
+		return false, false, 0, .None
+	}
+	directive_node, directive_error := syntax.node(input.tree, directive)
+	if directive_error != .None {return false, false, 0, .Invalid_Value}
+	if directive_node.kind != .Basic_Directive {return false, false, 0, .None}
+	hash, hash_error := syntax.first_child(input.tree, directive)
+	name, name_error := syntax.next_sibling(input.tree, hash)
+	if hash_error != .None || name_error != .None || hash == 0 || name == 0 {return false, false, 0, .Invalid_Value}
+	hash_node, hash_node_error := syntax.node(input.tree, hash)
+	name_node, name_node_error := syntax.node(input.tree, name)
+	after, after_error := syntax.next_sibling(input.tree, name)
+	view, view_error := source.view(input.snapshot)
+	if hash_node_error != .None || hash_node.kind != .Operator || hash_node.tokens.end != hash_node.tokens.start + 1 ||
+	   name_node_error != .None || name_node.kind != .Name || after_error != .None || after != 0 ||
+	   view_error != .None || source.validate_span(input.snapshot, name_node.span) != .None {
+		return false, false, 0, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, hash_node.tokens.start)
+	if token_error != .None || token.kind != .Hash || token.span != hash_node.span {return false, false, 0, .Invalid_Value}
+	if view.text[int(name_node.span.start):int(name_node.span.end)] != "caller_expression" {
+		return false, false, 0, .None
+	}
+	return true, valid, argument, .None
 }
 
 @(private="package", require_results)
@@ -54,10 +108,45 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 	data := (^Retained_Checker_Data)(input.checker)
 	value: Retained_Operand
 	handled := false
+	caller_expression := false
 	location_symbol := Symbol_ID(0)
 	inner, expression, expression_error := retained_builtin_unparen(input.tree, input.node)
 	if expression_error != .None {return {}, false, expression_error}
-	if expression.kind == .Basic_Directive {
+	matched, valid, argument, caller_error := retained_caller_expression_default_syntax(input, input.node)
+	if caller_error != .None {return {}, false, caller_error}
+	if matched {
+		if !valid || input.signature_scope == 0 {return {}, false, retained_uncovered_node(input, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, false, artifact_error}
+		if u64(input.signature_scope) > u64(len(artifact.scopes)) ||
+		   artifact.scopes[int(input.signature_scope) - 1].kind != .Block {return {}, false, .Invalid_Scope}
+		current := input.scope
+		in_signature := false
+		for current != 0 && u64(current) <= u64(len(artifact.scopes)) {
+			if current == input.signature_scope {in_signature = true; break}
+			current = artifact.scopes[int(current) - 1].parent
+		}
+		if !in_signature {return {}, false, retained_uncovered_node(input, report)}
+		if argument != 0 {
+			name, name_error := retained_generic_syntax_identifier(input, argument)
+			if name_error != .None {return {}, false, name_error}
+			lookup := input
+			lookup.node = argument
+			symbol, lookup_error := retained_lookup_checked(lookup, name, report)
+			if lookup_error == .Unresolved {return {}, false, retained_uncovered_node(lookup, report)}
+			if lookup_error != .None {return {}, false, lookup_error}
+			if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) ||
+			   artifact.symbols[int(symbol) - 1].scope != input.signature_scope ||
+			   artifact.symbols[int(symbol) - 1].kind != .Variable {
+				return {}, false, retained_uncovered_node(lookup, report)
+			}
+		}
+		type, type_error := retained_typed_basic(data.artifact, .String)
+		if type_error != .None {return {}, false, type_error}
+		value = {mode = .Value, type = type, provenance = {input.node, node.span}}
+		handled, caller_expression = true, true
+	}
+	if !handled && expression.kind == .Basic_Directive {
 		hash, hash_error := syntax.first_child(input.tree, inner)
 		if hash_error != .None || hash == 0 {return {}, false, .Invalid_Value}
 		name, name_error := syntax.next_sibling(input.tree, hash)
@@ -124,7 +213,7 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		if !allow_caller_location && value.mode == .Context && expression.kind == .Identifier_Expression {
 			return {}, false, retained_uncovered_node(input, report)
 		}
-		if location_symbol == 0 {
+		if location_symbol == 0 && !caller_expression {
 			allowed, allowed_error := retained_runtime_default_entity(input, value, report)
 			if allowed_error != .None {return {}, false, allowed_error}
 			if !allowed {return {}, false, retained_uncovered_node(input, report)}
@@ -201,6 +290,9 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if view_error != .None || node.span.file != view.file || node.span.end < node.span.start ||
 	   node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	written := view.text[int(node.span.start):int(node.span.end)]
+	caller_expression, _, _, caller_error := retained_caller_expression_default_syntax(input, input.node)
+	if caller_error != .None {return caller_error}
+	if caller_expression && !runtime {return .Invalid_Value}
 	if len(data.parameter_defaults) == max(int) {return .Too_Large}
 	if data.parameter_defaults == nil {
 		items, allocation_error := make([dynamic]Retained_Parameter_Default, 0, 4, data.allocator)
@@ -225,7 +317,7 @@ retained_record_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 		default_error = artifact_param_default(data.artifact, symbol, constant, written)
 	}
 	if default_error != .None {return default_error}
-	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant, is_nil, runtime})
+	append(&data.parameter_defaults, Retained_Parameter_Default{symbol, value.type, constant, is_nil, runtime, caller_expression})
 	return .None
 }
 
@@ -248,7 +340,7 @@ retained_proven_parameter_default :: proc(input: Retained_Check_Input, symbol: S
 	if !found || !matched || is_nil != proof.is_nil || value != proof.value {return true, false, .None}
 	parameter := artifact.symbols[int(symbol) - 1]
 	if parameter.kind != .Variable || parameter.type != proof.type {return true, false, .None}
-	if proof.runtime {return true, !is_nil && value == 0, .None}
+	if proof.runtime {return true, !proof.caller_expression && !is_nil && value == 0, .None}
 	if is_nil {return true, value == 0 && goal_is_nilable(data.artifact, proof.type), .None}
 	if value == 0 || u64(value) > u64(len(artifact.constants)) || artifact.constants[int(value) - 1].type != proof.type {
 		return true, false, .None

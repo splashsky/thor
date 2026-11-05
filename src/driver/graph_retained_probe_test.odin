@@ -1399,6 +1399,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-bit-set-ignored" && path != "/retained-generic-bit-set-ignored-wrapped" &&
 	   path != "/retained-generic-bit-set-unbound" && path != "/retained-generic-bit-set-unbound-wrapped" &&
 	   path != "/retained-generic-bit-set-invalid" && path != "/retained-generic-bit-set-invalid-wrapped" &&
+	   path != "/retained-caller-expression" && path != "/retained-caller-expression-wrapped" &&
+	   path != "/retained-caller-expression-empty" && path != "/retained-caller-expression-empty-wrapped" &&
+	   path != "/retained-caller-expression-future" && path != "/retained-caller-expression-future-wrapped" &&
+	   path != "/retained-caller-expression-argument" && path != "/retained-caller-expression-argument-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1846,6 +1850,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(s: bit_set[int; $U], x: $T) {}\n"
 	case "/retained-generic-bit-set-invalid-wrapped/a.odin":
 		text = "package p\nwork :: (proc(s: (bit_set[(int); ($U)]), x: ($T)) {})\n"
+	case "/retained-caller-expression/a.odin":
+		text = "package p\nwork :: proc(#no_alias p: ^int, cond: bool, msg := #caller_expression(cond)) {_ = p; _ = msg}\n"
+	case "/retained-caller-expression-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_alias p: (^int), cond: (bool), msg := (#caller_expression(cond))) {_ = (p); _ = (msg)})\n"
+	case "/retained-caller-expression-empty/a.odin":
+		text = "package p\nwork :: proc(#no_alias p: ^int, msg := #caller_expression) {_ = p; _ = msg}\n"
+	case "/retained-caller-expression-empty-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_alias p: (^int), msg := (#caller_expression())) {_ = (p); _ = (msg)})\n"
+	case "/retained-caller-expression-future/a.odin":
+		text = "package p\nwork :: proc(msg := #caller_expression(later), later := 1) {}\n"
+	case "/retained-caller-expression-future-wrapped/a.odin":
+		text = "package p\nwork :: (proc(msg := (#caller_expression(later)), later := (1)) {})\n"
+	case "/retained-caller-expression-argument/a.odin":
+		text = "package p\nwork :: proc(cond: bool, msg := #caller_expression((cond))) {}\n"
+	case "/retained-caller-expression-argument-wrapped/a.odin":
+		text = "package p\nwork :: (proc(cond: (bool), msg := (#caller_expression((cond)))) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1980,6 +2000,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-bit-set-ignored/b.odin", "/retained-generic-bit-set-ignored-wrapped/b.odin",
 	     "/retained-generic-bit-set-unbound/b.odin", "/retained-generic-bit-set-unbound-wrapped/b.odin",
 	     "/retained-generic-bit-set-invalid/b.odin", "/retained-generic-bit-set-invalid-wrapped/b.odin",
+	     "/retained-caller-expression/b.odin", "/retained-caller-expression-wrapped/b.odin",
+	     "/retained-caller-expression-empty/b.odin", "/retained-caller-expression-empty-wrapped/b.odin",
+	     "/retained-caller-expression-future/b.odin", "/retained-caller-expression-future-wrapped/b.odin",
+	     "/retained-caller-expression-argument/b.odin", "/retained-caller-expression-argument-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -3149,6 +3173,29 @@ graph_retained_program_defers_generic_bit_sets :: proc(t: ^testing.T) {
 		{"/retained-generic-bit-set-ignored", .Completeness}, {"/retained-generic-bit-set-ignored-wrapped", .Completeness},
 		{"/retained-generic-bit-set-unbound", .Resolution}, {"/retained-generic-bit-set-unbound-wrapped", .Resolution},
 		{"/retained-generic-bit-set-invalid", .Resolution}, {"/retained-generic-bit-set-invalid-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_caller_expression_defaults :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-caller-expression", .Completeness}, {"/retained-caller-expression-wrapped", .Completeness},
+		{"/retained-caller-expression-empty", .Completeness}, {"/retained-caller-expression-empty-wrapped", .Completeness},
+		{"/retained-caller-expression-future", .Resolution}, {"/retained-caller-expression-future-wrapped", .Resolution},
+		{"/retained-caller-expression-argument", .Resolution}, {"/retained-caller-expression-argument-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
