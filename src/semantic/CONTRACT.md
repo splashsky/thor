@@ -5136,6 +5136,13 @@ whole-program completeness.
 The specialization of a polymorphic type is checked before its own name is
 bound. It may resolve earlier parameter bindings or an enclosing-scope type;
 an unresolved self-reference does not authorize template deferral.
+Deferred generic headers accept represented dynamic-array patterns, proven
+pointer-like `#no_alias` parameters, independently checked integer
+`#any_int` parameters, and checked defaults that do not reference earlier
+header bindings. Represented bounds and type-assertion checking tags are
+validated before deferral. Calls and ordinary signatures carrying `#no_alias`
+remain uncovered until their parameter metadata and body obligations are
+checked.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it

@@ -231,6 +231,11 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			uncovered.node = part
 			return {}, true, retained_uncovered_node(uncovered, report)
 		}
+		if info.no_alias {
+			uncovered := definition
+			uncovered.node = part
+			return {}, true, retained_uncovered_node(uncovered, report)
+		}
 		if info.c_vararg || info.using_param {
 			return {}, true, .Uncovered_Construct
 		}

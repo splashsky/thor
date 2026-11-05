@@ -158,7 +158,7 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		info, info_error := retained_proc_part_type(definition, part, false, &report)
 		if info_error == .Uncovered_Construct {return {}, false, .None}
 		if info_error != .None {return {}, false, info_error}
-		if info.c_vararg || info.invalid_c_vararg || info.variadic || info.using_param || info.default_node != 0 {
+		if info.c_vararg || info.invalid_c_vararg || info.variadic || info.no_alias || info.using_param || info.default_node != 0 {
 			return {}, false, .None
 		}
 		name_list, name_list_error := syntax.first_child(definition.tree, part)

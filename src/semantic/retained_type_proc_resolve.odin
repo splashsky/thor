@@ -12,6 +12,7 @@ Retained_Proc_Part :: struct {
 	c_vararg: bool,
 	invalid_c_vararg: bool,
 	any_int: bool,
+	no_alias: bool,
 	using_param: bool,
 	default_node: syntax.Node_ID,
 }
@@ -425,6 +426,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	if first_node_error != .None {return {}, .Invalid_Value}
 	c_vararg := false
 	any_int := false
+	no_alias := false
 	using_param := false
 	if first_node.kind == .Parameter_Prefix_List {
 		prefix, prefix_error := syntax.first_child(input.tree, first)
@@ -472,6 +474,8 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 			c_vararg = true
 		} else if spelling == "any_int" && !result {
 			any_int = true
+		} else if spelling == "no_alias" && !result {
+			no_alias = true
 		} else {
 			return {}, retained_uncovered_node(uncovered, report)
 		}
@@ -503,7 +507,7 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 				if default_error != .None || default_node == 0 {return {}, .Invalid_Value}
 				after, after_error := syntax.next_sibling(input.tree, default_node)
 				if after_error != .None || after != 0 {return {}, .Invalid_Value}
-				return {any_int = any_int, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
+				return {any_int = any_int, no_alias = no_alias, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
 			}
 		}
 	}
@@ -528,9 +532,9 @@ retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_I
 	type_info, type_error := syntax.node(input.tree, type_node)
 	if type_error != .None {return {}, .Invalid_Value}
 	if type_info.kind != .Variadic_Type {
-		return {type_node = type_node, any_int = any_int, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
+		return {type_node = type_node, any_int = any_int, no_alias = no_alias, using_param = using_param, default_node = default_node, invalid_c_vararg = c_vararg}, .None
 	}
-	if result || any_int || using_param {return {}, retained_uncovered_node(uncovered, report)}
+	if result || any_int || no_alias || using_param {return {}, retained_uncovered_node(uncovered, report)}
 	if first_node.kind == .Name_List {
 		name, name_error := syntax.first_child(input.tree, first)
 		if name_error != .None || name == 0 {return {}, .Invalid_Value}
@@ -620,6 +624,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	checker := (^Retained_Checker_Data)(input.checker)
 	part_info, part_error := retained_proc_part_type(input, part, result, report)
 	if part_error != .None {return part_error}
+	if part_info.no_alias {return retained_uncovered_node(input, report)}
 	if part_info.variadic && part_info.default_node != 0 {
 		uncovered := input
 		uncovered.node = part

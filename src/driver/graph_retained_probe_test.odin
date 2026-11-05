@@ -1335,6 +1335,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-specialization-group" && path != "/retained-generic-specialization-group-wrapped" &&
 	   path != "/retained-generic-specialization-duplicate" && path != "/retained-generic-specialization-duplicate-wrapped" &&
 	   path != "/retained-generic-specialization-alias" && path != "/retained-generic-specialization-alias-wrapped" &&
+	   path != "/retained-generic-flagged" && path != "/retained-generic-flagged-wrapped" &&
+	   path != "/retained-generic-flagged-invalid" && path != "/retained-generic-flagged-invalid-wrapped" &&
+	   path != "/retained-generic-flagged-shadow" && path != "/retained-generic-flagged-shadow-wrapped" &&
+	   path != "/retained-generic-flagged-alias" && path != "/retained-generic-flagged-alias-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1524,6 +1528,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nByte :: u8\na :: proc(x: $T/[]$E/u8) {}\nb :: proc(x: $U/[]$F/Byte) {}\ng :: proc{a, b}\n"
 	case "/retained-generic-specialization-alias-wrapped/a.odin":
 		text = "package p\nByte :: (u8)\na :: (proc(x: ($T/([]($E/(u8))))) {})\nb :: (proc(x: ($U/([]($F/(Byte))))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-flagged/a.odin":
+		text = "package p\nwork :: proc(#no_alias a: ^$D/[dynamic]$T, #any_int i: int, loc := #caller_location) #no_bounds_check {}\n"
+	case "/retained-generic-flagged-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_alias a: (^($D/([dynamic]($T)))), #any_int i: (int), loc := (#caller_location)) #no_bounds_check {})\n"
+	case "/retained-generic-flagged-invalid/a.odin":
+		text = "package p\nwork :: proc(#no_alias a: int, v: $T) {}\n"
+	case "/retained-generic-flagged-invalid-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_alias a: (int), v: ($T)) {})\n"
+	case "/retained-generic-flagged-shadow/a.odin":
+		text = "package p\nx :: 1\nwork :: proc(x: $T, y := x) {}\n"
+	case "/retained-generic-flagged-shadow-wrapped/a.odin":
+		text = "package p\nx :: (1)\nwork :: (proc(x: ($T), y := (x)) {})\n"
+	case "/retained-generic-flagged-alias/a.odin":
+		text = "package p\nPtr :: ^int\nwork :: proc(#no_alias p: Ptr, x: $T) {}\n"
+	case "/retained-generic-flagged-alias-wrapped/a.odin":
+		text = "package p\nPtr :: (^int)\nwork :: (proc(#no_alias p: (Ptr), x: ($T)) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1595,6 +1615,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-specialization-group/b.odin", "/retained-generic-specialization-group-wrapped/b.odin",
 	     "/retained-generic-specialization-duplicate/b.odin", "/retained-generic-specialization-duplicate-wrapped/b.odin",
 	     "/retained-generic-specialization-alias/b.odin", "/retained-generic-specialization-alias-wrapped/b.odin",
+	     "/retained-generic-flagged/b.odin", "/retained-generic-flagged-wrapped/b.odin",
+	     "/retained-generic-flagged-invalid/b.odin", "/retained-generic-flagged-shadow/b.odin",
+	     "/retained-generic-flagged-invalid-wrapped/b.odin", "/retained-generic-flagged-shadow-wrapped/b.odin",
+	     "/retained-generic-flagged-alias/b.odin", "/retained-generic-flagged-alias-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2353,6 +2377,29 @@ graph_retained_program_defers_generic_procedure_bodies :: proc(t: ^testing.T) {
 		   example.path == "/retained-generic-specialization-alias" || example.path == "/retained-generic-specialization-alias-wrapped" {
 			testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)
 		}
+	}
+}
+
+@(test)
+graph_retained_program_defers_flagged_generic_headers :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-flagged", .Completeness}, {"/retained-generic-flagged-wrapped", .Completeness},
+		{"/retained-generic-flagged-invalid", .Resolution}, {"/retained-generic-flagged-invalid-wrapped", .Resolution},
+		{"/retained-generic-flagged-shadow", .Resolution}, {"/retained-generic-flagged-shadow-wrapped", .Resolution},
+		{"/retained-generic-flagged-alias", .Completeness}, {"/retained-generic-flagged-alias-wrapped", .Completeness},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

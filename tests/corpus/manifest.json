@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_no_alias_type",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_no_alias_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_no_alias_type_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_no_alias_type_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_flagged",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_flagged",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_flagged_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_flagged_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_no_alias_invalid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_no_alias_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "m3runtime_generic_no_alias_invalid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_no_alias_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "m3runtime_generic_default_shadow",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_default_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "m3runtime_generic_default_shadow_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_default_shadow_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
       "id": "m3runtime_specialization_alias",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3runtime_specialization_alias",

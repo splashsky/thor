@@ -447,6 +447,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if next != 0 {
 					part, type_error := retained_proc_part_type(input, next, frame.in_results, report)
 					if type_error != .None {return 0, type_error}
+					if part.no_alias {
+						uncovered := input
+						uncovered.node = next
+						return 0, retained_uncovered_node(uncovered, report)
+					}
 					if frame.in_results {
 						before_names := 0
 						if input.diagnostics != nil {before_names = input.diagnostics.message_count}
@@ -1177,6 +1182,11 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			signature_part, type_error := retained_proc_part_type(input, first, in_results, report)
 			if type_error != .None {return 0, type_error}
+			if signature_part.no_alias {
+				uncovered := input
+				uncovered.node = first
+				return 0, retained_uncovered_node(uncovered, report)
+			}
 			invalid_names := invalid_optional || invalid_convention
 			if in_results {
 				before := 0

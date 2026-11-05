@@ -8,6 +8,7 @@ Retained_Group_Pattern_Kind :: enum {
 	Pointer,
 	Multi_Pointer,
 	Slice,
+	Dynamic_Array,
 	Concrete,
 }
 
@@ -66,7 +67,7 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		if reserve(&pattern.bindings, len(pattern.bindings) + 1) != nil {return 0, .Allocation_Failed}
 		append(&pattern.bindings, Retained_Group_Pattern_Binding{name, index})
 		return index, .None
-	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type:
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Dynamic_Array_Type:
 		element, element_error := retained_generic_prefix_type_element(input.tree, inner, node.kind)
 		if element_error != .None {return 0, element_error}
 		child, child_error := retained_group_pattern_type(input, element, pattern, depth + 1)
@@ -74,6 +75,7 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		kind := Retained_Group_Pattern_Kind.Pointer
 		if node.kind == .Multi_Pointer_Type {kind = .Multi_Pointer}
 		if node.kind == .Slice_Type {kind = .Slice}
+		if node.kind == .Dynamic_Array_Type {kind = .Dynamic_Array}
 		return retained_group_pattern_append(pattern, {kind, child, 0})
 	case .Identifier_Expression:
 		name, name_error := retained_generic_syntax_identifier(input, inner)
@@ -128,6 +130,7 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 		for part != 0 {
 			info, info_error := retained_proc_part_type(definition, part, false, &report)
 			if info_error != .None {return info_error}
+			if info.type_node == 0 {return .Uncovered_Construct}
 			names, names_error := syntax.first_child(definition.tree, part)
 			if names_error != .None || names == 0 {return .Invalid_Value}
 			names_node, names_node_error := syntax.node(definition.tree, names)
@@ -176,7 +179,8 @@ retained_group_pattern_equal :: proc(artifact: Artifact, first: ^Retained_Group_
 			if info.kind == .Poly {return false, false, .Uncovered_Construct}
 			if other.kind == .Pointer && info.kind == .Pointer ||
 			   other.kind == .Multi_Pointer && info.kind == .Multi_Pointer ||
-			   other.kind == .Slice && info.kind == .Slice {return false, false, .None}
+			   other.kind == .Slice && info.kind == .Slice ||
+			   other.kind == .Dynamic_Array && info.kind == .Dynamic_Array {return false, false, .None}
 		}
 		return false, true, .None
 	}
