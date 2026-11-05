@@ -4,6 +4,7 @@ import "core:mem"
 
 import "../diagnostic"
 import "../syntax"
+import "../target"
 
 @(private="package")
 retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
@@ -112,6 +113,17 @@ retained_builtin_atomic_pointee :: proc(input: Retained_Check_Input, id: Builtin
 		#partial switch element_info.kind {
 		case .Pointer, .Multi_Pointer, .Proc, .Raw_Pointer, .CString:
 			valid = true
+		case .Bit_Set:
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, info.elem_a, &path, 0) || !target.valid_description(input.description) {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+			size, _, size_error := type_extent(data.artifact, info.elem_a, input.description)
+			if size_error == .Invalid_Kind || size_error == .Unresolved {return {}, retained_uncovered_builtin(input, id, report)}
+			if size_error != .None {return {}, size_error}
+			valid = size == 1 || size == 2 || size == 4 || size == 8 || size == 16
 		case .Struct:
 			invalid = true
 		case .Basic:

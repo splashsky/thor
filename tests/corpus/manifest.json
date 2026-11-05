@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_atomic_explicit_bit_set",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_explicit_bit_set",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_atomic_explicit_bit_set_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_atomic_explicit_bit_set_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_generic_record_count_nonrecord",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_count_nonrecord",

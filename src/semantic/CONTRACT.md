@@ -2543,7 +2543,7 @@ a sink, invalid names fail closed. Unknown configurations, microarchitecture
 overrides, procedure-type arguments and other unrepresented diagnostics fail
 closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic
-basic or pointer-like type and returns a value with the original pointee type.
+basic, bit-set or pointer-like type and returns a value with the original pointee type.
 Represented non-pointers and struct pointees are diagnosed; other unrepresented
 atomic domains fail closed. The caller must retain the atomic read as an effect.
 The retained `atomic_exchange_explicit` and
@@ -2551,7 +2551,9 @@ The retained `atomic_exchange_explicit` and
 argument counts before examining arguments. An exchange checks its pointer,
 replacement assignment and a constant value of the exact selected intrinsics
 `Atomic_Memory_Order` type, accepting the verified order range and returning a
-value of the pointee type. `atomic_compare_exchange_weak_explicit` checks both
+value of the pointee type. Represented bit-set pointees are accepted with their
+original type when their target extent is 1, 2, 4, 8 or 16 bytes.
+`atomic_compare_exchange_weak_explicit` checks both
 assignments, both constant nominal orders, comparability and the reference's
 allowed success/failure order pairings; an invalid pair reports at the success
 order expression and preserves its optional-ok pointee result for recovery.
