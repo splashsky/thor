@@ -495,7 +495,10 @@ retained_generic_declaration_count :: proc(
 }
 
 @(private="package", require_results)
-retained_generic_type_polymorphic :: proc(input: Retained_Check_Input, root: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+retained_generic_type_polymorphic :: proc(
+	input: Retained_Check_Input, root: syntax.Node_ID, header: ^Retained_Generic_Header,
+	include_type_parameters := false,
+) -> (bool, Error) {
 	current := root
 	for {
 		node, node_error := syntax.node(input.tree, current)
@@ -505,7 +508,8 @@ retained_generic_type_polymorphic :: proc(input: Retained_Check_Input, root: syn
 			name, name_error := retained_generic_syntax_identifier(input, current)
 			if name_error != .None {return false, name_error}
 			for previous in header.names {
-				if previous.name == name && previous.polymorphic_type {return true, .None}
+				if previous.name == name && (previous.polymorphic_type ||
+				   include_type_parameters && previous.type_parameter) {return true, .None}
 			}
 		}
 		child, child_error := syntax.first_child(input.tree, current)

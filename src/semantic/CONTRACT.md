@@ -5522,7 +5522,9 @@ concrete counts must be supported powers of two and concrete element types
 must satisfy the vector element rules. SIMD overload-pattern equivalence remains
 uncovered rather than being treated as an SOA pattern. Nested procedure types
 may use previously bound generic types in checked parameter and result types;
-their local names shadow outer bindings and must be unique. Unsupported nested
+this includes polymorphic typeid parameters without making ordinary typeid
+values into type bindings. Their local names shadow outer bindings and must be
+unique. Unsupported nested
 defaults, variadics and tags remain uncovered. Polymorphic names declared by a
 nested signature are also bound in the outer generic scope after the nested
 signature is proven; collisions in either scope remain uncovered.

@@ -74252,6 +74252,58 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_typeid_proc",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_typeid_proc",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_typeid_proc_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_typeid_proc_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_typeid_proc_missing",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_typeid_proc_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "m3fmt_generic_typeid_proc_missing_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_typeid_proc_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "m3fmt_generic_typeid_proc_value",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_typeid_proc_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: E"
+    },
+    {
+      "id": "m3fmt_generic_typeid_proc_value_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_typeid_proc_value_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Undeclared name: E"
+    },
+    {
       "id": "m3fmt_generic_nested_binding",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_nested_binding",

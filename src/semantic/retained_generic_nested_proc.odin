@@ -88,7 +88,7 @@ retained_generic_nested_parts :: proc(
 
 @(private="package", require_results)
 retained_generic_nested_procedure :: proc(input: Retained_Check_Input, id: syntax.Node_ID, outer: ^Retained_Generic_Header, depth: int) -> (bool, Error) {
-	polymorphic, polymorphic_error := retained_generic_type_polymorphic(input, id, outer)
+	polymorphic, polymorphic_error := retained_generic_type_polymorphic(input, id, outer, true)
 	if polymorphic_error != .None {return false, polymorphic_error}
 	if !polymorphic {return retained_generic_header_concrete_type(input, id)}
 	operator, operator_error := syntax.first_child(input.tree, id)

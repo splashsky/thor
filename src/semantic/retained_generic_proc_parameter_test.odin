@@ -53,6 +53,11 @@ retained_generic_nested_procedure_uses_outer_type_binding :: proc(t: ^testing.T)
 	testing.expect_value(t, error, Error.None)
 	testing.expect(t, proven)
 	testing.expect_value(t, len(header.names), 1)
+	header.names[0].polymorphic_type = false
+	header.names[0].type_parameter = true
+	proven, error = retained_generic_declaration_type(input, 2, &header, 0)
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, proven)
 }
 
 // Reference: m3fmt_generic_nested_binding and its wrapped form.
