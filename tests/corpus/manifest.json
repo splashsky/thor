@@ -20013,6 +20013,42 @@
       "diagnostic_contains": "A foreign procedure cannot have an 'export' tag"
     },
     {
+      "id": "m3decl_foreign_invalid_linkage",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_invalid_linkage",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Invalid linkage 'bogus'. Valid kinds:"
+    },
+    {
+      "id": "m3decl_foreign_invalid_linkage_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_invalid_linkage_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Invalid linkage 'bogus'. Valid kinds:"
+    },
+    {
+      "id": "m3decl_foreign_internal_linkage",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_internal_linkage",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "A foreign procedure may not have an \"internal\" linkage"
+    },
+    {
+      "id": "m3decl_foreign_internal_linkage_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_internal_linkage_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "A foreign procedure may not have an \"internal\" linkage"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",

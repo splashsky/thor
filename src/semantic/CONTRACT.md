@@ -598,7 +598,9 @@ unless named by `custom_attributes`; repeated unknown names are diagnosed as
 duplicates. Known attributes not otherwise checked remain uncovered. Deferred
 procedure attributes are checked when their target is already a resolved, nondeferred procedure and its
 parameters match the selected source input/result tuple, including pointer
-forms. Unsupported attributes, unavailable targets, mismatches and unverified
+forms. Invalid `linkage` values and internal foreign-procedure linkage are
+diagnosed; valid linkage settings requiring downstream retention stay uncovered.
+Unsupported attributes, unavailable targets, mismatches and unverified
 statements remain uncovered; no partial check establishes their validity.
 An uncovered member or shared member attribute does not prevent independent
 members in the same block from being checked and registered. The block still

@@ -27,6 +27,22 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		{"package p\nforeign { @(mystery = (missing)) a: int }\n", true, .None, true, {}, 0, false},
 		{"package p\nforeign { @(linkage = \"internal\") a: int }\n", false, .Uncovered_Construct, false, {}, 0, false},
 		{
+			"package p\nforeign { @(linkage = \"bogus\") a: int }\n", false, .None, false,
+			{"Invalid linkage 'bogus'. Valid kinds:", ""}, 1, false,
+		},
+		{
+			"package p\nforeign { @(linkage = 1) a: int }\n", false, .None, false,
+			{"Expected either a string 'linkage'", "Unknown attribute element name 'linkage'"}, 2, false,
+		},
+		{
+			"package p\nforeign { @(linkage = 1) a: int }\n", true, .None, false,
+			{"Expected either a string 'linkage'", ""}, 1, false,
+		},
+		{
+			"package p\nforeign { @(linkage = \"bad\\x00tail\") a: int }\n", false, .None, false,
+			{"Invalid linkage 'bad'. Valid kinds:", ""}, 1, false,
+		},
+		{
 			"package p\nforeign { @static a: int }\n", false, .None, false,
 			{"@(static) is not supported for global variables, nor required", ""}, 1, false,
 		},
@@ -81,10 +97,10 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		}
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		messages: [3]diagnostic.Message
-		notes: [3]string
+		notes: [8]string
 		storage: [512]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
-		custom := [?]string{"mystery"}
+		custom := [?]string{"mystery", "linkage"}
 		options := semantic.Check_Options{}
 		if example.custom {
 			options.custom_attributes = custom[:]
@@ -93,6 +109,7 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = blocks[0].block.id, snapshot = bundle.snapshot,
 			declaration_files = files[:], text_reader = reader, diagnostics = &sink, options = options,
+			number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 			description = default_check_description(), scratch = context.allocator,
 		}
 		report: semantic.Uncovered_Report
@@ -100,7 +117,16 @@ retained_foreign_variable_attributes_distinguish_unknown_and_known :: proc(t: ^t
 		testing.expect_value(t, error, example.error)
 		testing.expect_value(t, valid, example.valid)
 		if testing.expect_value(t, sink.message_count, example.count) {
-			for index in 0..<example.count {testing.expect_value(t, messages[index].message, example.messages[index])}
+			for index in 0..<example.count {
+				testing.expect_value(t, messages[index].message, example.messages[index])
+				if messages[index].message == "Invalid linkage 'bogus'. Valid kinds:" ||
+				   messages[index].message == "Invalid linkage 'bad'. Valid kinds:" {
+					expected := [?]string{"\tinternal", "\tstrong", "\tweak", "\tlink_once"}
+					if testing.expect_value(t, len(messages[index].notes), len(expected)) {
+						for note, note_index in messages[index].notes {testing.expect_value(t, note, expected[note_index])}
+					}
+				}
+			}
 			if example.grouped {
 				for message, index in messages[:example.count] {
 					span := message.primary

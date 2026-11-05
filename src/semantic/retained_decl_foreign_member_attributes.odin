@@ -15,44 +15,32 @@ retained_foreign_variable_attribute_known :: proc(name: string) -> bool {
 }
 
 @(private="package", require_results)
-retained_foreign_export_attribute :: proc(input: Retained_Check_Input, name: syntax.Node_ID, entry: syntax.Node, single: bool, report: ^Uncovered_Report) -> (bool, bool, Error) {
-	if single {return true, true, .None}
+retained_foreign_member_attribute_value :: proc(input: Retained_Check_Input, name: syntax.Node_ID, single: bool, report: ^Uncovered_Report) -> (Exact_ID, syntax.Node_Ref, bool, Error) {
+	exact, present, error := retained_foreign_import_attribute_value(input, name, single, report)
+	if error != .None || !present {return exact, {}, present, error}
 	operator, operator_error := syntax.next_sibling(input.tree, name)
-	if operator_error != .None {return false, false, .Invalid_Value}
-	if operator == 0 {return true, true, .None}
-	operator_node, operator_node_error := syntax.node(input.tree, operator)
-	if operator_node_error != .None || operator_node.kind != .Operator ||
-	   operator_node.tokens.end != operator_node.tokens.start + 1 {return false, false, .Invalid_Value}
-	token, token_error := syntax.token(input.tree, operator_node.tokens.start)
-	if token_error != .None || token.kind != .Assign {return false, false, .Invalid_Value}
+	if operator_error != .None || operator == 0 {return 0, {}, false, .Invalid_Value}
 	region, region_error := syntax.next_sibling(input.tree, operator)
-	if region_error != .None || region == 0 {return false, false, .Invalid_Value}
-	region_node, region_node_error := syntax.node(input.tree, region)
+	if region_error != .None || region == 0 {return 0, {}, false, .Invalid_Value}
 	expression, expression_error := syntax.first_child(input.tree, region)
-	next, next_error := syntax.next_sibling(input.tree, region)
-	if region_node_error != .None || region_node.kind != .Value_Region ||
-	   expression_error != .None || expression == 0 || next_error != .None || next != 0 {
-		return false, false, .Invalid_Value
-	}
-	next, next_error = syntax.next_sibling(input.tree, expression)
-	expression_node, expression_node_error := syntax.node(input.tree, expression)
-	if next_error != .None || next != 0 || expression_node_error != .None {return false, false, .Invalid_Value}
-	nested := input
-	nested.node, nested.expected_type = expression, 0
-	before := 0
-	if input.diagnostics != nil {before = input.diagnostics.message_count}
-	operand, check_error := check_retained_expression(nested, report)
-	if check_error != .None {return false, false, check_error}
+	node, node_error := syntax.node(input.tree, expression)
+	if expression_error != .None || expression == 0 || node_error != .None {return 0, {}, false, .Invalid_Value}
+	return exact, {expression, node.span}, true, .None
+}
+
+@(private="package", require_results)
+retained_foreign_export_attribute :: proc(input: Retained_Check_Input, name: syntax.Node_ID, entry: syntax.Node, single: bool, report: ^Uncovered_Report) -> (bool, bool, Error) {
+	exact, expression, present, error := retained_foreign_member_attribute_value(input, name, single, report)
+	if error != .None {return false, false, error}
+	if !present {return true, true, .None}
 	data := (^Retained_Checker_Data)(input.checker)
-	if input.diagnostics != nil && input.diagnostics.message_count != before ||
-	   operand.mode != .Constant || operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {
-		return false, false, retained_uncovered_node(nested, report)
-	}
-	value := data.values[int(operand.exact) - 1].value
+	value := data.values[int(exact) - 1].value
 	if value.kind == .Bool {return value.boolean, true, .None}
+	nested := input
+	nested.node = expression.id
 	if input.diagnostics == nil {return false, false, retained_uncovered_node(nested, report)}
 	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM070", severity = .Error, primary = expression_node.span,
+		code = "SEM070", severity = .Error, primary = expression.span,
 		message = "Expected either a boolean or no parameter for 'export'",
 	}); diagnostic_error != .None {return false, false, diagnostic_error}
 	custom := false
@@ -64,6 +52,62 @@ retained_foreign_export_attribute :: proc(input: Retained_Check_Input, name: syn
 			return false, false, diagnostic_error
 		}
 	}
+	return false, false, .None
+}
+
+@(private="package", require_results)
+retained_foreign_linkage_attribute :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, name, entry: syntax.Node_ID, single: bool, report: ^Uncovered_Report) -> (bool, bool, Error) {
+	blocked := input
+	blocked.node = entry
+	exact, expression, present, error := retained_foreign_member_attribute_value(input, name, single, report)
+	if error != .None {return false, false, error}
+	if !present {return false, false, retained_uncovered_node(blocked, report)}
+	entry_node, entry_node_error := syntax.node(input.tree, entry)
+	if entry_node_error != .None {return false, false, .Invalid_Value}
+	nested := input
+	nested.node = expression.id
+	data := (^Retained_Checker_Data)(input.checker)
+	value := data.values[int(exact) - 1].value
+	if value.kind != .String {
+		if input.diagnostics == nil {return false, false, retained_uncovered_node(nested, report)}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM070", severity = .Error, primary = expression.span,
+			message = "Expected either a string 'linkage'",
+		}); diagnostic_error != .None {return false, false, diagnostic_error}
+		custom := false
+		for attribute in input.options.custom_attributes {
+			if attribute == "linkage" {custom = true; break}
+		}
+		if !custom {
+			if diagnostic_error := retained_attribute_diagnostic(input, entry_node.span, "linkage", false, false); diagnostic_error != .None {
+				return false, false, diagnostic_error
+			}
+		}
+		return false, false, .None
+	}
+	linkage := value.string_value
+	if linkage == "internal" {
+		if member.kind == .Procedure {return true, true, .None}
+		return false, false, retained_uncovered_node(blocked, report)
+	}
+	if linkage == "strong" || linkage == "weak" || linkage == "link_once" {
+		return false, false, retained_uncovered_node(blocked, report)
+	}
+	if input.diagnostics == nil {return false, false, retained_uncovered_node(blocked, report)}
+	display := linkage
+	for c, index in linkage {if c == 0 {display = linkage[:index]; break}}
+	prefix, suffix := "Invalid linkage '", "'. Valid kinds:"
+	if len(display) > max(int) - len(prefix) - len(suffix) {return false, false, .Too_Large}
+	message := make([]u8, len(prefix) + len(display) + len(suffix), input.scratch)
+	if message == nil {return false, false, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], display)
+	at += copy(message[at:], suffix)
+	notes := [?]string{"\tinternal", "\tstrong", "\tweak", "\tlink_once"}
+	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM070", severity = .Error, primary = entry_node.span, message = string(message[:at]), notes = notes[:],
+	}); diagnostic_error != .None {return false, false, diagnostic_error}
 	return false, false, .None
 }
 
@@ -100,11 +144,12 @@ retained_foreign_deferred_attribute :: proc(input: Retained_Check_Input, name: s
 }
 
 @(private="package", require_results)
-retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, local_require_results, is_static, is_export: ^bool, deferred_kind: ^Retained_Foreign_Deferred_Kind, deferred_procedure: ^Symbol_ID, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
-	if local_require_results == nil || is_static == nil || is_export == nil || deferred_kind == nil || deferred_procedure == nil {return false, false, .Invalid_Value}
+retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, block: Retained_Foreign_Block_Attributes, local_require_results, is_static, is_export, internal_linkage: ^bool, deferred_kind: ^Retained_Foreign_Deferred_Kind, deferred_procedure: ^Symbol_ID, report: ^Uncovered_Report) -> (require_results, valid: bool, failure: Error) {
+	if local_require_results == nil || is_static == nil || is_export == nil || internal_linkage == nil || deferred_kind == nil || deferred_procedure == nil {return false, false, .Invalid_Value}
 	local_require_results^ = false
 	is_static^ = false
 	is_export^ = false
+	internal_linkage^ = false
 	deferred_kind^, deferred_procedure^ = .None, 0
 	require_results, valid = block.require_results && member.kind == .Procedure, true
 	declaration, declaration_error := syntax.node(input.tree, input.node)
@@ -119,7 +164,7 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 	private, file_private, supported, visibility_error := retained_attributed_visibility(input.tree, list, view.text, input.text_reader)
 	if visibility_error != .None {return false, false, visibility_error}
 	if !supported {return false, false, retained_uncovered_node(input, report)}
-	seen_require, seen_tag, seen_static, seen_export := false, false, false, false
+	seen_require, seen_tag, seen_static, seen_export, seen_linkage := false, false, false, false, false
 	unknown_names: [dynamic]string
 	unknown_names.allocator = input.scratch
 	defer delete(unknown_names)
@@ -192,6 +237,20 @@ retained_foreign_member_attributes :: proc(input: Retained_Check_Input, member: 
 			}
 			switch spelling {
 			case "link_name", "link_prefix", "link_suffix":
+			case "linkage":
+				if seen_linkage {
+					if input.diagnostics == nil {return false, false, retained_uncovered_node(input, report)}
+					if error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false); error != .None {
+						return false, false, error
+					}
+					valid = false
+				} else {
+					seen_linkage = true
+					internal, accepted, linkage_error := retained_foreign_linkage_attribute(input, member, name, entry, single, report)
+					if linkage_error != .None {return false, false, linkage_error}
+					internal_linkage^ = internal
+					if !accepted {valid = false}
+				}
 			case "export":
 				if member.kind != .Procedure {return false, false, retained_uncovered_node(input, report)}
 				if seen_export {

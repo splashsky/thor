@@ -11,38 +11,56 @@ retained_foreign_procedure_export_checks_values_and_duplicates :: proc(t: ^testi
 	cases := [?]struct {
 		text: string,
 		grouped, valid, custom: bool,
+		error: semantic.Error,
 		messages: [2]string,
 		count: int,
 	}{
 		{
-			"package p\nforeign { @export f :: proc() --- }\n", false, false, false,
+			"package p\nforeign { @export f :: proc() --- }\n", false, false, false, .None,
 			{"A foreign procedure cannot have an 'export' tag", ""}, 1,
 		},
 		{
-			"package p\nforeign { @(export = (true)) f :: (proc() ---) }\n", false, false, false,
+			"package p\nforeign { @(export = (true)) f :: (proc() ---) }\n", false, false, false, .None,
 			{"A foreign procedure cannot have an 'export' tag", ""}, 1,
 		},
-		{"package p\nforeign { @(export = false) f :: proc() --- }\n", false, true, false, {}, 0},
+		{"package p\nforeign { @(export = false) f :: proc() --- }\n", false, true, false, .None, {}, 0},
 		{
-			"package p\nforeign { @(export = 1) f :: proc() --- }\n", false, false, false,
+			"package p\nforeign { @(export = 1) f :: proc() --- }\n", false, false, false, .None,
 			{"Expected either a boolean or no parameter for 'export'", "Unknown attribute element name 'export'"}, 2,
 		},
 		{
-			"package p\nforeign { @(export = 1) f :: proc() --- }\n", false, false, true,
+			"package p\nforeign { @(export = 1) f :: proc() --- }\n", false, false, true, .None,
 			{"Expected either a boolean or no parameter for 'export'", ""}, 1,
 		},
 		{
-			"package p\nforeign { @(export, export) f :: proc() --- }\n", false, false, false,
+			"package p\nforeign { @(export, export) f :: proc() --- }\n", false, false, false, .None,
 			{"Previous declaration of 'export'", "A foreign procedure cannot have an 'export' tag"}, 2,
 		},
 		{
-			"package p\nforeign { @(export = false, export) f :: proc() --- }\n", false, false, false,
+			"package p\nforeign { @(export = false, export) f :: proc() --- }\n", false, false, false, .None,
 			{"Previous declaration of 'export'", ""}, 1,
 		},
 		{
-			"package p\nforeign { @export a, b :: proc() ---, proc() --- }\n", true, false, false,
+			"package p\nforeign { @export a, b :: proc() ---, proc() --- }\n", true, false, false, .None,
 			{"A foreign procedure cannot have an 'export' tag", "A foreign procedure cannot have an 'export' tag"}, 2,
 		},
+		{
+			"package p\nforeign { @(linkage = \"internal\") f :: proc() --- }\n", false, false, false, .None,
+			{"A foreign procedure may not have an \"internal\" linkage", ""}, 1,
+		},
+		{
+			"package p\nforeign { @(linkage = \"internal\", linkage = \"weak\") f :: proc() --- }\n", false, false, false, .None,
+			{"Previous declaration of 'linkage'", "A foreign procedure may not have an \"internal\" linkage"}, 2,
+		},
+		{
+			"package p\nforeign { @(linkage = \"internal\") a, b :: proc() ---, proc() --- }\n", true, false, false, .None,
+			{"A foreign procedure may not have an \"internal\" linkage", "A foreign procedure may not have an \"internal\" linkage"}, 2,
+		},
+		{
+			"package p\nforeign { @(linkage = \"bogus\") f :: proc() --- }\n", false, false, false, .None,
+			{"Invalid linkage 'bogus'. Valid kinds:", ""}, 1,
+		},
+		{"package p\nforeign { @(linkage = \"weak\") f :: proc() --- }\n", false, false, false, .Uncovered_Construct, {}, 0},
 	}
 	for example in cases {
 		bundle := check_text("foreign_export.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
@@ -78,7 +96,7 @@ retained_foreign_procedure_export_checks_values_and_duplicates :: proc(t: ^testi
 		}
 		files := [?]semantic.Retained_Declaration_File{{file = 1, scope = file, snapshot = bundle.snapshot, tree = tree}}
 		messages: [3]diagnostic.Message
-		notes: [3]string
+		notes: [8]string
 		storage: [512]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = storage[:]}
 		custom := [?]string{"export"}
@@ -95,7 +113,7 @@ retained_foreign_procedure_export_checks_values_and_duplicates :: proc(t: ^testi
 		}
 		report: semantic.Uncovered_Report
 		valid, error := semantic.retained_check_foreign_block(input, &pending, &report)
-		testing.expect_value(t, error, semantic.Error.None)
+		testing.expect_value(t, error, example.error)
 		testing.expect_value(t, valid, example.valid)
 		if testing.expect_value(t, sink.message_count, example.count) {
 			for index in 0..<example.count {
@@ -103,6 +121,12 @@ retained_foreign_procedure_export_checks_values_and_duplicates :: proc(t: ^testi
 				if messages[index].message == "A foreign procedure cannot have an 'export' tag" {
 					span := messages[index].primary
 					testing.expect(t, span.file == 1 && example.text[int(span.start):int(span.end)] == "proc()")
+				}
+				if messages[index].message == "A foreign procedure may not have an \"internal\" linkage" {
+					span := messages[index].primary
+					name := "f"
+					if example.grouped {name = "a" if index == 0 else "b"}
+					testing.expect(t, span.file == 1 && example.text[int(span.start):int(span.end)] == name)
 				}
 			}
 		}
