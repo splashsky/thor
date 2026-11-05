@@ -2587,7 +2587,10 @@ configuration described above. It borrows the exact string for the target
 validity and enabled-state queries. With a diagnostic sink, the first invalid
 feature name is reported at the argument and the calculated constant remains
 available for recovery. Without
-a sink, invalid names fail closed. Unknown configurations, microarchitecture
+a sink, invalid names fail closed. Represented nonconstant byte strings and
+non-string scalar values or types report the expected constant-string-or-procedure
+diagnostic and recover with the untyped constant `true`; a missing sink fails
+closed. Unknown configurations, microarchitecture
 overrides, procedure-type arguments and other unrepresented diagnostics fail
 closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic

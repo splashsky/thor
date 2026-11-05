@@ -514,6 +514,24 @@
       "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
     },
     {
+      "id": "m3builtin_target_feature_argument",
+      "category": "call_checking",
+      "path": "cases/m3builtin_target_feature_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string or procedure type for 'has_target_feature'"
+    },
+    {
+      "id": "m3builtin_target_feature_argument_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_target_feature_argument_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant string or procedure type for 'has_target_feature'"
+    },
+    {
       "id": "m3builtin_fixed_point_wide",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point_wide",
