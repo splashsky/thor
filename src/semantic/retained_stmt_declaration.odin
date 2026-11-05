@@ -273,7 +273,18 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	   input.diagnostics != nil && input.diagnostics.message_count != before_expression) {
 		return retained_uncovered_node(nested, report)
 	}
-	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
+	if operand.mode == .Optional_Ok {
+		is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, operand)
+		if tuple_error != .None {return tuple_error}
+		if is_tuple {return retained_uncovered_node(nested, report)}
+		_, _, split_error := retained_optional_split(input.checker, input.tree, operand)
+		if split_error == .Uncovered_Construct {return retained_uncovered_node(nested, report)}
+		if split_error != .None {return split_error}
+		origin, _, origin_error := retained_builtin_unparen(input.tree, expression)
+		if origin_error != .None {return origin_error}
+		operand.mode, operand.nonconstant_origin = .Value, origin
+	}
+	if operand.mode == .Map_Index || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
 	assigned := operand

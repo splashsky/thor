@@ -3580,7 +3580,9 @@ explicit assertions of proven values or pointers to `any` to a proven type
 produce an optional-ok operand of that type. They record its type-info
 dependency and, unless type-assertion checks are disabled, both context-appropriate
 runtime assertion helpers. Unknown context, unavailable helpers and disabled
-RTTI remain uncovered. Union assertions and inferred assertion types remain
+RTTI remain uncovered. Explicit assertions of represented unions or pointers to unions accept a
+proven identical variant and retain type information for both the original
+operand type and the variant. Nonvariant and inferred assertion types remain
 uncovered.
 For a supported fixed procedure call whose provided positional and named values
 bind distinct parameters with matching types, an available diagnostic sink receives the
@@ -6432,6 +6434,9 @@ the asserted type and Boolean status from the optional split. The assertion
 checker retains its type-information and runtime-helper dependencies before
 the bindings are introduced. Tuple-valued optional successes and other
 unrepresented optional forms remain uncovered.
+An ordinary single local initializer may consume the success value of a scalar
+type assertion; its assertion dependencies and possible trap remain required.
+Other optional values and tuple-valued successes remain uncovered.
 An equal-length list of two or more scalar initializers is checked in source
 order before assigning each value and installing any name, provided each value
 defaults to a proven admissible type and all the same collision exclusions hold.

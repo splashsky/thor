@@ -72,7 +72,8 @@ retained_expr_type_assertion :: proc(input: Retained_Check_Input, report: ^Uncov
 			info, info_error = type_info(data.artifact, base)
 			if info_error != .None {return {}, info_error}
 		}
-		if retained_legacy_basic(info) != .Any {return retained_expr_uncovered(input, report)}
+		is_union := info.kind == .Union
+		if !is_union && retained_legacy_basic(info) != .Any {return retained_expr_uncovered(input, report)}
 		type_child, type_child_error := syntax.first_child(input.tree, type_id)
 		if type_child_error != .None || type_child == 0 {return {}, .Invalid_Value}
 		type_input := input
@@ -85,6 +86,21 @@ retained_expr_type_assertion :: proc(input: Retained_Check_Input, report: ^Uncov
 		if !retained_type_proven(artifact, operand.type, &path, 0) ||
 		   !retained_type_proven(artifact, destination, &path, 0) {
 			return retained_expr_uncovered(input, report)
+		}
+		if is_union {
+			if !info.retained_union || info.members == 0 {return retained_expr_uncovered(input, report)}
+			if _, attached := find_policy(artifact, base); attached {return retained_expr_uncovered(input, report)}
+			found := false
+			for variant in artifact.symbols {
+				if variant.scope != info.members {continue}
+				if variant.kind != .Variable || variant.type == 0 || member_name(artifact, variant) != "" {
+					return retained_expr_uncovered(input, report)
+				}
+				equal, equal_error := types_equal(data.artifact, variant.type, destination)
+				if equal_error != .None {return {}, equal_error}
+				found = found || equal
+			}
+			if !found {return retained_expr_uncovered(input, report)}
 		}
 		helpers: [2]Symbol_ID
 		if !input.checking_policy.no_type_assert {
@@ -108,6 +124,12 @@ retained_expr_type_assertion :: proc(input: Retained_Check_Input, report: ^Uncov
 			}
 		}
 		if input.retention_owner != 0 {
+			if is_union {
+				dependency_error := artifact_record_retention_dependency(data.artifact, {
+					owner = input.retention_owner, type = operand.type, reason = .Type_Info, span = node.span,
+				})
+				if dependency_error != .None {return {}, dependency_error}
+			}
 			dependency_error := artifact_record_retention_dependency(data.artifact, {
 				owner = input.retention_owner, type = destination, reason = .Type_Info, span = node.span,
 			})

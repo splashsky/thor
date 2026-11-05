@@ -1597,6 +1597,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-inline-call" && path != "/retained-inline-call-wrapped" &&
 	   path != "/retained-inline-call-conflict" && path != "/retained-inline-call-conflict-wrapped" &&
 	   path != "/retained-assertion-multi" && path != "/retained-assertion-multi-wrapped" &&
+	   path != "/retained-assertion-union" && path != "/retained-assertion-union-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2425,6 +2426,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" (v: any) #no_type_assert {x, ok := v.(int); if ok {_ = x + 1}; _, ok2 := v.(int); _ = ok2}\n"
 	case "/retained-assertion-multi-wrapped/a.odin":
 		text = "package p\nf :: proc \"contextless\" (v: (any)) #no_type_assert {x, ok := ((v).((int))); if (ok) {_ = (x) + (1)}; _, ok2 := ((v).((int))); _ = (ok2)}\n"
+	case "/retained-assertion-union/a.odin":
+		text = "package p\nU :: union {int, string}\nf :: proc \"contextless\" (v: U) #no_type_assert {x := v.(int); y, ok := v.(int); if ok {_ = x + y}}\nh :: proc \"contextless\" (v: ^U) #no_type_assert {x := v.(int); _ = x}\n"
+	case "/retained-assertion-union-wrapped/a.odin":
+		text = "package p\nU :: (union {(int), (string)})\nf :: proc \"contextless\" (v: (U)) #no_type_assert {x := ((v).((int))); y, ok := ((v).((int))); if (ok) {_ = (x) + (y)}}\nh :: proc \"contextless\" (v: ^(U)) #no_type_assert {x := ((v).((int))); _ = (x)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2937,7 +2942,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-inline-runtime/b.odin", "/retained-inline-local/b.odin", "/retained-inline-local-wrapped/b.odin",
 	     "/retained-inline-call/b.odin", "/retained-inline-call-wrapped/b.odin", "/retained-inline-call-conflict/b.odin",
 	     "/retained-inline-call-conflict-wrapped/b.odin", "/retained-assertion-multi/b.odin",
-	     "/retained-assertion-multi-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-assertion-multi-wrapped/b.odin", "/retained-assertion-union/b.odin",
+	     "/retained-assertion-union-wrapped/b.odin", "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -5199,7 +5205,7 @@ graph_retained_program_reports_inline_call_conflict :: proc(t: ^testing.T) {
 
 @(test)
 graph_retained_program_checks_optional_assertion_declarations :: proc(t: ^testing.T) {
-	for path in ([?]string{"/retained-assertion-multi", "/retained-assertion-multi-wrapped"}) {
+	for path in ([?]string{"/retained-assertion-multi", "/retained-assertion-multi-wrapped", "/retained-assertion-union", "/retained-assertion-union-wrapped"}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
 		defer graph_free(&graph)
