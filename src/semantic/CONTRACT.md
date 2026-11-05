@@ -2656,7 +2656,8 @@ with zero; incomplete or legacy signatures fail closed.
 member type from a proven non-polymorphic retained signature for an in-range
 constant integer index. Invalid inputs and unrepresented diagnostics fail closed.
 `type_polymorphic_record_parameter_count` counts the checked, ordered arguments
-of a completed retained generic record instance, including through aliases.
+of a completed retained generic record instance, including through aliases and
+distinct wrappers.
 Represented non-record types and value operands report the reference error and
 recover with zero.
 Unspecialized templates, ordinary records and unrepresented diagnostics fail closed.

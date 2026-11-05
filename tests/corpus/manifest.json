@@ -480,6 +480,22 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_distinct",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_generic_record_distinct_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_distinct_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_generic_record_value_template",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_value_template",

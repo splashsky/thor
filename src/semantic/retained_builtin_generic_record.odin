@@ -49,14 +49,24 @@ retained_builtin_generic_record_instance :: proc(input: Retained_Check_Input, id
 	if identity_error != .None {return {}, false, identity_error}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, false, artifact_error}
-	for record in artifact.generic_instances {
-		if record.kind != .Record || record.type != identity {continue}
-		if record.state != .Complete || u64(record.first) + u64(record.count) > u64(len(artifact.generic_arguments)) {
-			return {}, false, retained_uncovered_builtin(input, id, report)
+	current := identity
+	for _ in 0..=len(artifact.types) {
+		for record in artifact.generic_instances {
+			if record.kind != .Record || record.type != current {continue}
+			if record.state != .Complete || u64(record.first) + u64(record.count) > u64(len(artifact.generic_arguments)) {
+				return {}, false, retained_uncovered_builtin(input, id, report)
+			}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, type, &path, 0) {return {}, false, retained_uncovered_builtin(input, id, report)}
+			return record, true, .None
 		}
-		path: [65]Type_ID
-		if !retained_type_proven(artifact, type, &path, 0) {return {}, false, retained_uncovered_builtin(input, id, report)}
-		return record, true, .None
+		info, info_error := type_info(data.artifact, current)
+		if info_error != .None {return {}, false, info_error}
+		if info.kind != .Distinct {break}
+		if info.elem_a == 0 {return {}, false, retained_uncovered_builtin(input, id, report)}
+		next, next_error := type_identity(data.artifact, info.elem_a)
+		if next_error != .None {return {}, false, next_error}
+		current = next
 	}
 	path: [65]Type_ID
 	if !retained_type_proven(artifact, type, &path, 0) {return {}, false, retained_uncovered_builtin(input, id, report)}
