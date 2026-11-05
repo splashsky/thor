@@ -81,9 +81,21 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	scale_class, scale_class_error := retained_value_class(data.artifact, scale.type)
-	if scale_class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
-	if scale_class_error != .None {return {}, scale_class_error}
-	if scale.mode != .Constant || scale_class != .Integer {
+	integer := scale_class_error == .None && scale_class == .Integer
+	if scale_class_error == .Invalid_Kind {
+		base, base_error := retained_underlying_type(data.artifact, scale.type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		if info.kind != .Enum && info.kind != .Bit_Set {return {}, retained_uncovered_builtin(input, id, report)}
+		type_data, type_data_error := artifact_data(data.artifact)
+		if type_data_error != .None {return {}, type_data_error}
+		path: [65]Type_ID
+		if !retained_type_proven(type_data, scale.type, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
+	} else if scale_class_error != .None {
+		return {}, scale_class_error
+	}
+	if scale.mode != .Constant || !integer {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		argument, argument_error := syntax.node(input.tree, third)
 		if argument_error != .None {return {}, .Invalid_Value}
