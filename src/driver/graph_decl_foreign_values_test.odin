@@ -16,8 +16,8 @@ retained_foreign_import_expression_values :: proc(t: ^testing.T) {
 			"Expected a constant string value, got value of type 'untyped float'",
 		}},
 		{"package p\nforeign import lib {\"system:\" + \"example\"}\n", true, .None, {}},
-		{"package p\nforeign import lib {string16(\"system:example\")}\n", false, .Uncovered_Construct, {}},
-		{"package p\nforeign import lib {cstring(\"system:example\")}\n", false, .Uncovered_Construct, {}},
+		{"package p\nforeign import lib {string16(\"system:example\")}\n", true, .None, {}},
+		{"package p\nforeign import lib {cstring(\"system:example\")}\n", true, .None, {}},
 		{"package p\nforeign import lib {17, missing}\n", false, .Uncovered_Construct, {}},
 		{"package p\nforeign import lib {path}\n", false, .None, {
 			"Expected a constant string value, got 'path'", "", "",

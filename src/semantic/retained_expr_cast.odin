@@ -69,6 +69,22 @@ retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Unc
 	source, source_error := retained_basic_info(data.artifact, operand.type)
 	if source_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if source_error != .None {return {}, source_error}
+	if source.untyped == .String {
+		target, target_error := retained_underlying_basic(data.artifact, destination)
+		if target_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if target_error != .None {return {}, target_error}
+		if target.typed != .String && target.typed != .CString &&
+		   target.typed != .String16 && target.typed != .CString16 {
+			return retained_expr_uncovered(input, report)
+		}
+		result, error := retained_convert_to_typed(input, operand, destination)
+		if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {
+			return retained_expr_uncovered(input, report)
+		}
+		if error != .None {return {}, error}
+		result.symbol, result.builtin = 0, 0
+		return result, .None
+	}
 	target, target_error := retained_basic_info(data.artifact, destination)
 	if target_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if target_error != .None {return {}, target_error}

@@ -3641,7 +3641,10 @@ uncovered.
 
 Explicit `cast` resolves its type first and passes it as a hint to the operand.
 Representable untyped basic numeric and boolean constants convert through the
-exact engine into the requested basic type. Representable typed integer constants
+exact engine into the requested basic type. Untyped string constants convert
+through the same engine to string, C-string and UTF-16 variants, including
+distinct wrappers; exact values retain the engine's UTF-8 or UTF-16 representation.
+Representable typed integer constants
 also convert between integer types through the exact engine. A call whose
 callee is a type and has one argument uses the same covered conversion rules;
 unsupported arities, argument forms and unrepresentable values remain uncovered.
