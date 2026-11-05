@@ -4833,7 +4833,9 @@ independent. Eligible constant and procedure declarations with an unvalued
 `builtin` attribute in the designated runtime package are also bound in the
 universe to the same declaration entity. Runtime file conditionals are selected
 before other packages' file conditionals, and declarations from selected
-runtime branches receive the same binding; inactive branches do not. Package,
+runtime branches receive the same binding; inactive branches do not. Selected
+declarations already promoted to type names retain their selected status when
+their registered identity is revisited. Package,
 file and lexical names still shadow these bindings. A repeated or valued
 `builtin` attribute remains uncovered. These bindings do not prove that the
 universe or the virtual builtin package is complete.

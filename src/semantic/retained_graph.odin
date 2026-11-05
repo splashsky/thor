@@ -214,7 +214,7 @@ retained_program_register_declarations :: proc(checker: Retained_Checker, file: 
 	for declaration in declarations {
 		kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
 		if kind_error != .None {return {}, kind_error}
-		if kind != .Constant && kind != .Procedure && kind != .Variable {continue}
+		if kind != .Constant && kind != .Type_Name && kind != .Procedure && kind != .Variable {continue}
 		if error := retained_register_entity_declaration(checker, scope, declaration); error != .None {return {}, error}
 		if selected {
 			for &entry in data.declarations {

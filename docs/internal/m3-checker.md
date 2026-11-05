@@ -388,9 +388,13 @@ do not add evidence logs, counts or per-commit narration.
     before producing a group operand (generics / expr).
   - 2026-11-04: On the same post-replay `-o:speed` probe and reference
     profile, median peak commit across three runs fell from 667.57 to
-    444.45 MiB for `shared_name_later_const_runtime` and from 138.84 to
-    118.30 MiB for empty main. A 29-case name/diagnostic subset retained
+    444.48 MiB for `shared_name_later_const_runtime` and from 138.84 to
+    118.07 MiB for empty main. A 29-case name/diagnostic subset retained
     byte-identical probe records, with no tool failures.
+  - 2026-11-04: After selected-type registration, the profile-`11` census
+    had 664 matches and 5,333 uncovered of 5,997 cases, with no tool
+    failures. All 5,995 cases shared with the preceding census retained
+    the same verdicts and first stops.
 
 ## 5. How to measure
 

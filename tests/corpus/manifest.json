@@ -432,6 +432,22 @@
       "diagnostic_contains": "Cannot convert enum value to 'bit_set[E]'"
     },
     {
+      "id": "m3compose_selected_type_registration",
+      "category": "checker",
+      "path": "cases/m3compose_selected_type_registration",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3compose_selected_type_registration_wrapped",
+      "category": "checker",
+      "path": "cases/m3compose_selected_type_registration_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3compose_resolved_type_replay",
       "category": "checker",
       "path": "cases/m3compose_resolved_type_replay",
