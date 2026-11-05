@@ -76,8 +76,8 @@ comparisons until the single switch, which happens once retained coverage
 includes every corpus case plus `base:runtime`, `core:fmt` and `examples/demo`,
 with library bodies checked strictly. Each integration is accepted only with
 zero regressions after isolated reruns of reference process crashes
-(exit codes 0x80000003, 0xC000012D, 0xC0000142 and 0xC0000409 under host
-memory pressure; each rerun case passed in isolation).
+(exit codes 0x80000003, 0xC0000005, 0xC000012D, 0xC0000142 and 0xC0000409
+under host memory pressure; each required rerun case passed in isolation).
 
 | Main | Compare | Report |
 | --- | --- | --- |
@@ -98,12 +98,18 @@ memory pressure; each rerun case passed in isolation).
 | `3a7a9a67` | 3551/6388 | `20261105T072626Z-eab4ca47` |
 | `c1e64ece` | 3551/6558 | `20261105T105204Z-3b93ae8c` |
 | `5593e239c` | 3551/6734 | `20261105T150853Z-9517f53e` |
+| `32e5df5a5` | 3553/6850 | `20261105T175247Z-a8429a67` |
 
 Integration w's reference passed 6734/6734, with zero comparison regressions.
 The cross-owner branch was dropped after its imported-group alias driver test
-failed against the runtime replay; see `handoff.md`. The full environment
-digest differs from r3; configured overrides match, and w used worktree-local
-temporary storage.
+expected a body-stage stop in file 2 but reached completeness in file 1, for
+both bare and wrapped forms. The full environment digest differs from r3;
+configured overrides match, and w used worktree-local temporary storage.
+
+Integration x's reference passed 6850/6850, with zero comparison regressions.
+The previously failing imported-group alias test passed; no reference failures
+or regressions required isolated reruns. Configured environment overrides match
+r4, although the full environment digest differs; x used worktree-local scratch.
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays
