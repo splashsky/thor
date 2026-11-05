@@ -204,7 +204,7 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 		{4, true, false}, {4, true, true},
 	}) {
 		keyed := example.kind == 1
-		spelling := "{e=.A,n=x}" if keyed else "{.A,x}"
+		spelling := "{n=x,e=.A}" if keyed else "{.A,x}"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", spelling, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 		defer source.destroy_snapshot(&snapshot)
@@ -225,9 +225,9 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 		}
 		keyed_tokens := [?]syntax.Token{
 			{kind = .Open_Brace, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
-			{kind = .Assign, span = {1, 2, 3}}, {kind = .Dot, span = {1, 3, 4}},
-			{kind = .Identifier, span = {1, 4, 5}}, {kind = .Comma, span = {1, 5, 6}},
-			{kind = .Identifier, span = {1, 6, 7}}, {kind = .Assign, span = {1, 7, 8}},
+			{kind = .Assign, span = {1, 2, 3}}, {kind = .Identifier, span = {1, 3, 4}},
+			{kind = .Comma, span = {1, 4, 5}}, {kind = .Identifier, span = {1, 5, 6}},
+			{kind = .Assign, span = {1, 6, 7}}, {kind = .Dot, span = {1, 7, 8}},
 			{kind = .Identifier, span = {1, 8, 9}}, {kind = .Close_Brace, span = {1, 9, 10}},
 			{kind = .EOF, span = {1, 10, 10}},
 		}
@@ -235,16 +235,16 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 			{kind = .File, span = {1, 0, 10}, tokens = {0, 11}},
 			{kind = .Composite_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 10}},
 			{kind = .Element_List, parent = 2, span = {1, 0, 10}, tokens = {0, 10}},
-			{kind = .Element_Value, parent = 3, span = {1, 1, 5}, tokens = {1, 5}},
+			{kind = .Element_Value, parent = 3, span = {1, 1, 4}, tokens = {1, 4}},
 			{kind = .Identifier_Expression, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
 			{kind = .Operator, parent = 4, span = {1, 2, 3}, tokens = {2, 3}},
-			{kind = .Implicit_Selector_Expression, parent = 4, span = {1, 3, 5}, tokens = {3, 5}},
-			{kind = .Operator, parent = 7, span = {1, 3, 4}, tokens = {3, 4}},
-			{kind = .Name, parent = 7, span = {1, 4, 5}, tokens = {4, 5}},
-			{kind = .Element_Value, parent = 3, span = {1, 6, 9}, tokens = {6, 9}},
-			{kind = .Identifier_Expression, parent = 10, span = {1, 6, 7}, tokens = {6, 7}},
-			{kind = .Operator, parent = 10, span = {1, 7, 8}, tokens = {7, 8}},
-			{kind = .Identifier_Expression, parent = 10, span = {1, 8, 9}, tokens = {8, 9}},
+			{kind = .Identifier_Expression, parent = 4, span = {1, 3, 4}, tokens = {3, 4}},
+			{kind = .Element_Value, parent = 3, span = {1, 5, 9}, tokens = {5, 9}},
+			{kind = .Identifier_Expression, parent = 8, span = {1, 5, 6}, tokens = {5, 6}},
+			{kind = .Operator, parent = 8, span = {1, 6, 7}, tokens = {6, 7}},
+			{kind = .Implicit_Selector_Expression, parent = 8, span = {1, 7, 9}, tokens = {7, 9}},
+			{kind = .Operator, parent = 11, span = {1, 7, 8}, tokens = {7, 8}},
+			{kind = .Name, parent = 11, span = {1, 8, 9}, tokens = {8, 9}},
 		}
 		tree, tree_error := syntax.create_tree(snapshot, keyed_tokens[:] if keyed else positional_tokens[:],
 		                                      keyed_nodes[:] if keyed else positional_nodes[:], context.allocator)
@@ -302,7 +302,7 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 		}
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
-		if !example.complete || example.constant && example.kind != 2 && example.kind != 4 {
+		if !example.complete || example.constant && example.kind == 3 {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 		} else {
 			testing.expect_value(t, error, Error.None)
@@ -317,6 +317,14 @@ retained_composite_hints_complete_enum_elements :: proc(t: ^testing.T) {
 				exact := (^Retained_Checker_Data)(checker).values[int(result.exact) - 1]
 				testing.expect_value(t, exact.value.kind, Exact_Kind.Compound)
 				testing.expect_value(t, len(exact.compound_elements), 2)
+			}
+			if example.constant && result.exact != 0 && example.kind <= 1 {
+				values := (^Retained_Checker_Data)(checker).values
+				exact := values[int(result.exact) - 1]
+				if testing.expect_value(t, len(exact.compound_elements), 2) {
+					testing.expect_value(t, values[int(exact.compound_elements[0]) - 1].value.components[0].text, "0")
+					testing.expect_value(t, values[int(exact.compound_elements[1]) - 1].value.components[0].text, "1")
+				}
 			}
 		}
 	}

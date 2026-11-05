@@ -60,12 +60,25 @@ retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Un
 	}
 	if all_or_none && count != len(fields) {return retained_expr_uncovered(input, report)}
 	has_runtime := false
+	elements := make([]Exact_ID, len(fields), input.scratch)
+	if elements == nil {return {}, .Allocation_Failed}
+	defer delete(elements, input.scratch)
 	for entry in entries[:count] {
 		value, value_error := retained_checked_same_type_value(input, report, entry.value, fields[entry.field])
 		if value_error != .None {return {}, value_error}
-		if value.mode != .Constant {has_runtime = true}
+		if value.mode != .Constant {
+			has_runtime = true
+		} else if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {
+			return {}, .Invalid_Constant
+		}
+		elements[entry.field] = value.exact
 	}
-	if !has_runtime {return retained_expr_uncovered(input, report)}
+	if !has_runtime {
+		if count != len(fields) {return retained_expr_uncovered(input, report)}
+		exact, exact_error := retained_store_exact(checker, 0, Exact_Value{kind = .Compound}, elements)
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
 }
 
@@ -171,14 +184,26 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	if elements != count {return retained_expr_uncovered(input, report)}
 	has_runtime := false
+	values := make([]Exact_ID, count, input.scratch)
+	if values == nil {return {}, .Allocation_Failed}
+	defer delete(values, input.scratch)
 	current := first
-	for field_type in fields {
+	for field_type, value_index in fields {
 		value, value_error := retained_checked_same_type_value(input, report, current, field_type)
 		if value_error != .None {return {}, value_error}
-		if value.mode != .Constant {has_runtime = true}
+		if value.mode != .Constant {
+			has_runtime = true
+		} else if value.exact == 0 || u64(value.exact) > u64(len(data.values)) {
+			return {}, .Invalid_Constant
+		}
+		values[value_index] = value.exact
 		current, first_error = syntax.next_sibling(input.tree, current)
 		if first_error != .None {return {}, .Invalid_Value}
 	}
-	if !has_runtime {return retained_expr_uncovered(input, report)}
+	if !has_runtime {
+		exact, exact_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound}, values)
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None
 }

@@ -53,9 +53,9 @@ retained_struct_keyed_composite_checks_fields_in_source_order :: proc(t: ^testin
 		input.node = syntax.Node_ID(i + 1)
 		report: semantic.Uncovered_Report
 		value, error := semantic.check_retained_expression(input, &report)
-		if found == 0 || found == 2 {
+		if found == 0 || found == 2 || found == 5 {
 			if testing.expect_value(t, error, semantic.Error.None) {
-				testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
+				testing.expect_value(t, value.mode, semantic.Addressing_Mode.Constant if found == 5 else semantic.Addressing_Mode.Value)
 				testing.expect_value(t, value.provenance, syntax.Node_Ref{input.node, node.span})
 			}
 		} else {

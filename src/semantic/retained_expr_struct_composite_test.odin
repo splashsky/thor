@@ -17,7 +17,7 @@ retained_struct_composites_check_all_positional_fields :: proc(t: ^testing.T) {
 		{has_default = true},
 		{private = true},
 		{missing = true},
-		{constant = true},
+		{constant = true, covered = true},
 		{mismatch = true},
 		{policy = true},
 	}) {
@@ -98,8 +98,17 @@ retained_struct_composites_check_all_positional_fields :: proc(t: ^testing.T) {
 			continue
 		}
 		if !testing.expect_value(t, error, Error.None) {return}
-		testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		testing.expect_value(t, result.mode, Addressing_Mode.Constant if example.constant else Addressing_Mode.Value)
 		testing.expect_value(t, result.type, record)
 		testing.expect_value(t, result.provenance, syntax.Node_Ref{2, nodes[1].span})
+		if example.constant && testing.expect(t, result.exact != 0) {
+			stored := data.values[int(result.exact) - 1]
+			if testing.expect_value(t, len(stored.compound_elements), 2) {
+				first_exact := data.values[int(stored.compound_elements[0]) - 1].value
+				second_exact := data.values[int(stored.compound_elements[1]) - 1].value
+				testing.expect_value(t, first_exact.components[0].text, "1")
+				testing.expect_value(t, second_exact.boolean, true)
+			}
+		}
 	}
 }

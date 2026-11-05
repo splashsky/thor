@@ -16,6 +16,7 @@ retained_array_key_index :: proc(input: Retained_Check_Input, value: Retained_Op
 @(private="package")
 retained_keyed_array_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, type: Type_ID, info: Type_Info) -> (Retained_Operand, Error) {
 	if info.count == 0 || info.count > u64(max(int)) {return retained_expr_uncovered(input, report)}
+	checker := (^Retained_Checker_Data)(input.checker)
 	filled := make([]bool, int(info.count), input.scratch)
 	if filled == nil {return {}, .Allocation_Failed}
 	defer delete(filled, input.scratch)
@@ -79,7 +80,7 @@ retained_keyed_array_composite :: proc(input: Retained_Check_Input, report: ^Unc
 		if check_error != .None {return {}, check_error}
 		if value.mode != .Constant {
 			has_runtime = true
-		} else if value.exact == 0 {
+		} else if value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {
 			return {}, .Invalid_Constant
 		}
 		for i := low; i < high; i += 1 {elements[int(i)] = value.exact}
@@ -90,8 +91,7 @@ retained_keyed_array_composite :: proc(input: Retained_Check_Input, report: ^Unc
 		if !present {return retained_expr_uncovered(input, report)}
 	}
 	if has_runtime {return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None}
-	data := (^Retained_Checker_Data)(input.checker)
-	exact, exact_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound}, elements)
+	exact, exact_error := retained_store_exact(checker, 0, Exact_Value{kind = .Compound}, elements)
 	if exact_error != .None {return {}, exact_error}
 	return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
 }

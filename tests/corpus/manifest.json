@@ -74252,6 +74252,72 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_constant_struct",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_values",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct_values",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_values_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct_values_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_partial",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct_partial",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_partial_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_constant_struct_partial_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_constant_struct_bad",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_constant_struct_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "m3fmt_constant_struct_bad_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_constant_struct_bad_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
       "id": "m3fmt_generic_constant_types",
       "category": "checker_expressions",
       "path": "cases/m3fmt_generic_constant_types",
