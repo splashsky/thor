@@ -4,6 +4,7 @@ import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
+import "core:mem"
 
 // The reference accepts custom alignments only while the value fits one 28-bit digit.
 @(private="package")
@@ -146,7 +147,8 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 		}
 		left_using := retained_field_using_target(data, a.members, Symbol_ID(ai + 1)) != 0
 		right_using := retained_field_using_target(data, b.members, Symbol_ID(bi + 1)) != 0
-		if left_using != right_using {return false}
+		if left_using != right_using ||
+		   retained_field_subtype(data, Symbol_ID(ai + 1)) != retained_field_subtype(data, Symbol_ID(bi + 1)) {return false}
 		if retained_field_tag_text(data, Symbol_ID(ai + 1)) != retained_field_tag_text(data, Symbol_ID(bi + 1)) {return false}
 		if shape {
 			if !shape_equal(data, left.type, right.type) {return false}
@@ -356,65 +358,94 @@ retained_struct_alignment :: proc(input: Retained_Check_Input, operand: Retained
 
 @(private="package", require_results)
 retained_struct_field_type :: proc(input: Retained_Check_Input, field: syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
-	_, type_node, _, error := retained_struct_field_parts(input, field, report)
+	_, type_node, _, _, error := retained_struct_field_parts(input, field, report)
 	return type_node, error
 }
 
 @(private="package", require_results)
-retained_struct_field_parts :: proc(input: Retained_Check_Input, field: syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, syntax.Node_ID, bool, Error) {
+retained_struct_field_parts :: proc(input: Retained_Check_Input, field: syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, syntax.Node_ID, bool, bool, Error) {
 	node, error := syntax.node(input.tree, field)
-	if error != .None {return 0, 0, false, .Invalid_Value}
+	if error != .None {return 0, 0, false, false, .Invalid_Value}
 	uncovered := input
 	uncovered.node = field
-	if node.kind != .Field_Declaration {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+	if node.kind != .Field_Declaration {return 0, 0, false, false, retained_uncovered_node(uncovered, report)}
 	names, names_error := syntax.first_child(input.tree, field)
-	if names_error != .None || names == 0 {return 0, 0, false, .Invalid_Value}
+	if names_error != .None || names == 0 {return 0, 0, false, false, .Invalid_Value}
 	names_node, names_node_error := syntax.node(input.tree, names)
-	if names_node_error != .None {return 0, 0, false, .Invalid_Value}
-	using_field := false
+	if names_node_error != .None {return 0, 0, false, false, .Invalid_Value}
+	using_field, subtype := false, false
 	if names_node.kind == .Operator {
 		token, token_error := syntax.token(input.tree, names_node.tokens.start)
 		if token_error != .None || token.kind != .Kw_Using || u64(names_node.tokens.end) != u64(names_node.tokens.start) + 1 {
-			return 0, 0, false, .Invalid_Value
+			return 0, 0, false, false, .Invalid_Value
 		}
 		using_field = true
 		names, names_error = syntax.next_sibling(input.tree, names)
-		if names_error != .None || names == 0 {return 0, 0, false, .Invalid_Value}
+		if names_error != .None || names == 0 {return 0, 0, false, false, .Invalid_Value}
 		names_node, names_node_error = syntax.node(input.tree, names)
-		if names_node_error != .None {return 0, 0, false, .Invalid_Value}
+		if names_node_error != .None {return 0, 0, false, false, .Invalid_Value}
+	}
+	if names_node.kind == .Parameter_Prefix_List {
+		view, view_error := source.view(input.snapshot)
+		if view_error != .None {return 0, 0, false, false, .Invalid_Value}
+		prefix, prefix_error := syntax.first_child(input.tree, names)
+		if prefix_error != .None {return 0, 0, false, false, .Invalid_Value}
+		for prefix != 0 {
+			part, part_error := syntax.node(input.tree, prefix)
+			if part_error != .None || part.kind != .Parameter_Prefix {return 0, 0, false, false, .Invalid_Value}
+			token, token_error := syntax.token(input.tree, part.tokens.start)
+			if token_error != .None {return 0, 0, false, false, .Invalid_Value}
+			if token.kind == .Kw_Using {
+				using_field = true
+			} else {
+				name_token, name_error := syntax.token(input.tree, part.tokens.start + 1)
+				if token.kind != .Hash || name_error != .None || name_token.span.end > u64(len(view.text)) ||
+				   name_token.span.end < name_token.span.start {return 0, 0, false, false, .Invalid_Value}
+				if view.text[int(name_token.span.start):int(name_token.span.end)] != "subtype" {
+					return 0, 0, false, false, retained_uncovered_node(uncovered, report)
+				}
+				subtype = true
+			}
+			prefix, prefix_error = syntax.next_sibling(input.tree, prefix)
+			if prefix_error != .None {return 0, 0, false, false, .Invalid_Value}
+		}
+		names, names_error = syntax.next_sibling(input.tree, names)
+		if names_error != .None || names == 0 {return 0, 0, false, false, .Invalid_Value}
+		names_node, names_node_error = syntax.node(input.tree, names)
+		if names_node_error != .None {return 0, 0, false, false, .Invalid_Value}
 	}
 	if names_node.kind != .Name_List {
-		if !using_field {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+		if !using_field && !subtype {return 0, 0, false, false, retained_uncovered_node(uncovered, report)}
 		extra, extra_error := syntax.next_sibling(input.tree, names)
-		if extra_error != .None {return 0, 0, false, .Invalid_Value}
-		if extra != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
-		return 0, names, true, .None
+		if extra_error != .None {return 0, 0, false, false, .Invalid_Value}
+		if extra != 0 {return 0, 0, false, false, retained_uncovered_node(uncovered, report)}
+		return 0, names, using_field, subtype, .None
 	}
 	first_name, first_name_error := syntax.first_child(input.tree, names)
-	if first_name_error != .None || first_name == 0 {return 0, 0, false, .Invalid_Value}
+	if first_name_error != .None || first_name == 0 {return 0, 0, false, false, .Invalid_Value}
 	if using_field {
 		another, another_error := syntax.next_sibling(input.tree, first_name)
-		if another_error != .None {return 0, 0, false, .Invalid_Value}
-		if another != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+		if another_error != .None {return 0, 0, false, false, .Invalid_Value}
+		if another != 0 {return 0, 0, false, false, retained_uncovered_node(uncovered, report)}
 	}
 	colon, colon_error := syntax.next_sibling(input.tree, names)
-	if colon_error != .None || colon == 0 {return 0, 0, false, .Invalid_Value}
+	if colon_error != .None || colon == 0 {return 0, 0, false, false, .Invalid_Value}
 	colon_node, colon_node_error := syntax.node(input.tree, colon)
 	type_node, type_error := syntax.next_sibling(input.tree, colon)
 	if colon_node_error != .None || colon_node.kind != .Operator || type_error != .None || type_node == 0 {
-		return 0, 0, false, .Invalid_Value
+		return 0, 0, false, false, .Invalid_Value
 	}
 	extra, extra_error := syntax.next_sibling(input.tree, type_node)
-	if extra_error != .None {return 0, 0, false, .Invalid_Value}
+	if extra_error != .None {return 0, 0, false, false, .Invalid_Value}
 	if extra != 0 {
 		tag, tag_error := syntax.node(input.tree, extra)
 		after_tag, after_error := syntax.next_sibling(input.tree, extra)
-		if tag_error != .None || after_error != .None {return 0, 0, false, .Invalid_Value}
+		if tag_error != .None || after_error != .None {return 0, 0, false, false, .Invalid_Value}
 		if tag.kind != .Literal_Expression || after_tag != 0 {
-			return 0, 0, false, retained_uncovered_node(uncovered, report)
+			return 0, 0, false, false, retained_uncovered_node(uncovered, report)
 		}
 	}
-	return names, type_node, using_field, .None
+	return names, type_node, using_field, subtype, .None
 }
 
 @(private="package", require_results)
@@ -424,13 +455,91 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 	if artifact_error != .None {return artifact_error}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
-	names, type_node, using_field, parts_error := retained_struct_field_parts(input, field, report)
+	names, type_node, using_field, subtype, parts_error := retained_struct_field_parts(input, field, report)
 	if parts_error != .None {return parts_error}
+	if subtype {
+		base, _, base_error := retained_field_base(artifact, field_type)
+		if base_error != .None {
+			uncovered := input
+			uncovered.node = field
+			return retained_uncovered_node(uncovered, report)
+		}
+		info := artifact.types[int(base) - 1]
+		if info.retained_soa {
+			uncovered := input
+			uncovered.node = field
+			return retained_uncovered_node(uncovered, report)
+		}
+		allowed := info.kind == .Struct || info.kind == .Bit_Field || info.kind == .Array && info.count <= 4
+		if !allowed {
+			if using_field {
+				uncovered := input
+				uncovered.node = field
+				return retained_uncovered_node(uncovered, report)
+			}
+			name := type_node
+			if names != 0 {
+				first, first_error := syntax.first_child(input.tree, names)
+				if first_error != .None || first == 0 {return .Invalid_Value}
+				name = first
+			}
+			name_node, name_error := syntax.node(input.tree, name)
+			if name_error != .None {return .Invalid_Value}
+			spelling := "_"
+			if names != 0 {
+				if name_node.kind != .Name {
+					uncovered := input
+					uncovered.node = name
+					return retained_uncovered_node(uncovered, report)
+				}
+				if name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+					return .Invalid_Value
+				}
+				spelling = view.text[int(name_node.span.start):int(name_node.span.end)]
+			}
+			if input.diagnostics == nil {
+				uncovered := input
+				uncovered.node = field
+				return retained_uncovered_node(uncovered, report)
+			}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, field_type, &path, 0) {
+				uncovered := input
+				uncovered.node = field
+				return retained_uncovered_node(uncovered, report)
+			}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+			defer mem.dynamic_arena_destroy(&arena)
+			type_name, rendered := render_deref_type(data.artifact, field_type, input.description, mem.dynamic_arena_allocator(&arena))
+			if !rendered {
+				uncovered := input
+				uncovered.node = field
+				return retained_uncovered_node(uncovered, report)
+			}
+			prefix, middle, suffix := "'subtype' cannot be applied to the field '", "' of type '", "'"
+			message := make([]u8, len(prefix) + len(spelling) + len(middle) + len(type_name) + len(suffix), input.scratch)
+			if message == nil {return .Allocation_Failed}
+			defer delete(message, input.scratch)
+			at := copy(message, prefix)
+			at += copy(message[at:], spelling)
+			at += copy(message[at:], middle)
+			at += copy(message[at:], type_name)
+			at += copy(message[at:], suffix)
+			diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM074", severity = .Error, primary = name_node.span, message = string(message[:at]),
+			})
+			if diagnostic_error != .None {return diagnostic_error}
+		}
+	}
 	if names == 0 {
 		field_node, field_error := syntax.node(input.tree, field)
 		if field_error != .None {return .Invalid_Value}
 		symbol, symbol_error := artifact_symbol(data.artifact, "_", members, .Variable, field_type, false, field_node.span)
 		if symbol_error != .None {return symbol_error}
+		tag_error := retained_field_tag_set(data.artifact, symbol, "", subtype)
+		if tag_error != .None {return tag_error}
+		if !using_field {return .None}
 		using_error := retained_struct_add_using(data.artifact, members, symbol, field_node.span)
 		if using_error == .Invalid_Kind || using_error == .Invalid_Type {
 			uncovered := input
@@ -469,7 +578,7 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 		}
 		symbol, symbol_error := artifact_symbol(data.artifact, spelling, members, .Variable, field_type, false, name_node.span)
 		if symbol_error != .None {return symbol_error}
-		store_error := retained_field_tag_set(data.artifact, symbol, string(tag_bytes[:tag_length]))
+		store_error := retained_field_tag_set(data.artifact, symbol, string(tag_bytes[:tag_length]), subtype)
 		if store_error != .None {return store_error}
 		if using_field {
 			using_error := retained_struct_add_using(data.artifact, members, symbol, name_node.span)

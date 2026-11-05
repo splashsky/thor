@@ -3,7 +3,106 @@ package semantic
 import "../target"
 import "../source"
 import "../syntax"
+import "../diagnostic"
 import "core:testing"
+
+@(test)
+retained_subtype_field_does_not_promote_members :: proc(t: ^testing.T) {
+	text := "struct {#subtype base:T}"
+	snapshot, _ := source.create_snapshot(1, "input.odin", text, context.allocator)
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Struct, span = {1, 0, 6}, origin = 0},
+		{kind = .Open_Brace, span = {1, 7, 8}, origin = 1},
+		{kind = .Hash, span = {1, 8, 9}, origin = 2},
+		{kind = .Identifier, span = {1, 9, 16}, origin = 3},
+		{kind = .Identifier, span = {1, 17, 21}, origin = 4},
+		{kind = .Colon, span = {1, 21, 22}, origin = 5},
+		{kind = .Identifier, span = {1, 22, 23}, origin = 6},
+		{kind = .Close_Brace, span = {1, 23, 24}, origin = 7},
+		{kind = .EOF, span = {1, 24, 24}, origin = 8},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 24}, tokens = {0, 9}},
+		{kind = .Struct_Type, parent = 1, span = {1, 0, 24}, tokens = {0, 8}},
+		{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+		{kind = .Field_List, parent = 2, span = {1, 7, 24}, tokens = {1, 8}},
+		{kind = .Field_Declaration, parent = 4, span = {1, 8, 23}, tokens = {2, 7}},
+		{kind = .Parameter_Prefix_List, parent = 5, span = {1, 8, 16}, tokens = {2, 4}},
+		{kind = .Parameter_Prefix, parent = 6, span = {1, 8, 16}, tokens = {2, 4}},
+		{kind = .Operator, parent = 7, span = {1, 8, 9}, tokens = {2, 3}},
+		{kind = .Name, parent = 7, span = {1, 9, 16}, tokens = {3, 4}},
+		{kind = .Name_List, parent = 5, span = {1, 17, 21}, tokens = {4, 5}},
+		{kind = .Name, parent = 10, span = {1, 17, 21}, tokens = {4, 5}},
+		{kind = .Operator, parent = 5, span = {1, 21, 22}, tokens = {5, 6}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 22, 23}, tokens = {6, 7}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	for invalid in ([?]bool{false, true}) {
+		artifact, _ := create_artifact(context.allocator)
+		file, _ := artifact_scope(artifact, 0, .File)
+		inner_scope, _ := artifact_scope(artifact, 0, .Block)
+		integer, _ := retained_typed_basic(artifact, .Int)
+		_, _ = artifact_symbol(artifact, "value", inner_scope, .Variable, integer, false, {})
+		inner, _ := retained_struct_type(artifact, inner_scope)
+		field_type := integer if invalid else inner
+		_, _ = artifact_symbol(artifact, "T", file, .Type_Name, field_type, false, {})
+		checker, _ := create_retained_checker(artifact, context.allocator)
+		messages: [2]diagnostic.Message
+		text_buffer: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text_buffer[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator, diagnostics = &sink,
+		}
+		report: Uncovered_Report
+		resolved, error := retained_resolve_type(input, &report)
+		if testing.expect_value(t, error, Error.None) {
+			if invalid {
+				if testing.expect_value(t, sink.message_count, 1) {
+					testing.expect_value(t, messages[0].primary, source.Span{1, 17, 21})
+					testing.expect_value(t, messages[0].message, "'subtype' cannot be applied to the field 'base' of type 'int'")
+				}
+			} else {
+				testing.expect_value(t, sink.message_count, 0)
+				_, lookup_error := retained_lookup_field(artifact, resolved, "value", input.description, context.allocator)
+				testing.expect_value(t, lookup_error, Error.Unresolved)
+				outer_pointer, _ := artifact_pointer(artifact, resolved)
+				inner_pointer, _ := artifact_pointer(artifact, inner)
+				ordinary_scope, _ := artifact_scope(artifact, 0, .Block)
+				_, _ = artifact_symbol(artifact, "base", ordinary_scope, .Variable, inner, false, {})
+				ordinary, _ := retained_struct_type(artifact, ordinary_scope)
+				equal, equal_error := types_equal(artifact, resolved, ordinary)
+				testing.expect_value(t, equal_error, Error.None)
+				testing.expect(t, !equal)
+				using_scope, _ := artifact_scope(artifact, 0, .Block)
+				using_symbol, _ := artifact_symbol(artifact, "base", using_scope, .Variable, inner, false, {})
+				testing.expect_value(t, retained_struct_add_using(artifact, using_scope, using_symbol, {}), Error.None)
+				using_type, _ := retained_struct_type(artifact, using_scope)
+				equal, equal_error = types_equal(artifact, resolved, using_type)
+				testing.expect_value(t, equal_error, Error.None)
+				testing.expect(t, !equal)
+				path, found, path_error := retained_record_pointer_subtype(artifact, outer_pointer, inner_pointer, input.description)
+				testing.expect_value(t, path_error, Error.None)
+				testing.expect(t, found)
+				info, info_error := retained_pointer_subtype_info(artifact, path, input.description)
+				testing.expect_value(t, info_error, Error.None)
+				testing.expect_value(t, info.offset, u64(0))
+				fork, fork_error := fork_artifact(artifact, context.allocator)
+				if testing.expect_value(t, fork_error, Error.None) {
+					_, fork_found, fork_path_error := retained_record_pointer_subtype(fork, outer_pointer, inner_pointer, input.description)
+					testing.expect_value(t, fork_path_error, Error.None)
+					testing.expect(t, fork_found)
+					destroy_artifact(&fork)
+				}
+			}
+		}
+		destroy_retained_checker(&checker)
+		destroy_artifact(&artifact)
+	}
+}
 
 @(test)
 retained_using_fields_resolve_paths_and_offsets :: proc(t: ^testing.T) {

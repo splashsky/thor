@@ -8,15 +8,16 @@ Retained_Field_Tag :: struct {
 	symbol: Symbol_ID,
 	text_off: u32,
 	text_len: u32,
+	subtype: bool,
 }
 
 @(private="package", require_results)
-retained_field_tag_set :: proc(artifact: Artifact, symbol: Symbol_ID, text: string) -> Error {
+retained_field_tag_set :: proc(artifact: Artifact, symbol: Symbol_ID, text: string, subtype := false) -> Error {
 	data, error := artifact_writable(artifact)
 	if error != .None {return error}
 	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {return .Invalid_Symbol}
 	if data.symbols[int(symbol) - 1].kind != .Variable {return .Invalid_Kind}
-	if len(text) == 0 {return .None}
+	if len(text) == 0 && !subtype {return .None}
 	for tag in data.field_tags {
 		if tag.symbol == symbol {return .Invalid_Value}
 	}
@@ -29,8 +30,16 @@ retained_field_tag_set :: proc(artifact: Artifact, symbol: Symbol_ID, text: stri
 	   reserve(&data.field_tags, len(data.field_tags) + 1) != nil {return .Allocation_Failed}
 	offset := u32(len(data.pool))
 	append(&data.pool, text)
-	append(&data.field_tags, Retained_Field_Tag{symbol, offset, u32(len(text))})
+	append(&data.field_tags, Retained_Field_Tag{symbol, offset, u32(len(text)), subtype})
 	return .None
+}
+
+@(private="package", require_results)
+retained_field_subtype :: proc "contextless" (data: ^Artifact_Data, symbol: Symbol_ID) -> bool {
+	for tag in data.field_tags {
+		if tag.symbol == symbol {return tag.subtype}
+	}
+	return false
 }
 
 @(private="package", require_results)

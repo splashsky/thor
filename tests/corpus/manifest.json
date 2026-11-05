@@ -142,6 +142,58 @@
     {"id": "m3runtime_shift_bounds_wrapped", "category": "expression_rejection", "path": "cases/m3runtime_shift_bounds_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Shift amount"},
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {
+      "id": "m3fmt_subtype_field",
+      "category": "checker_types",
+      "path": "cases/m3fmt_subtype_field",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_subtype_field_wrapped",
+      "category": "checker_types",
+      "path": "cases/m3fmt_subtype_field_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_subtype_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_subtype_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'subtype' cannot be applied to the field"
+    },
+    {
+      "id": "m3fmt_subtype_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_subtype_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'subtype' cannot be applied to the field"
+    },
+    {
+      "id": "m3fmt_subtype_no_promotion",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_subtype_no_promotion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has no field 'value'"
+    },
+    {
+      "id": "m3fmt_subtype_no_promotion_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_subtype_no_promotion_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has no field 'value'"
+    },
     {"id": "m3runtime_required_exit", "category": "checker_expressions", "path": "cases/m3runtime_required_exit", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_required_exit_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_required_exit_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_if_init", "category": "checker_statements", "path": "cases/m3runtime_if_init", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

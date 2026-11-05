@@ -78,7 +78,7 @@ retained_find_pointer_subtype :: proc(artifact: Artifact, source, destination: T
 		symbol := data.symbols[frame.index]
 		frame.index += 1
 		scope := retained_field_using_target(data, info.members, symbol_id)
-		if scope == 0 {continue}
+		if scope == 0 && !retained_field_subtype(data, symbol_id) {continue}
 		if symbol.kind != .Variable {return {}, false, .Uncovered_Construct}
 		field_base, field_error := retained_underlying_type(artifact, symbol.type)
 		if field_error != .None {return {}, false, field_error}
@@ -92,12 +92,12 @@ retained_find_pointer_subtype :: proc(artifact: Artifact, source, destination: T
 			pointee, pointee_error := retained_underlying_type(artifact, field.elem_a)
 			if pointee_error != .None {return {}, false, pointee_error}
 			pointed := data.types[int(pointee) - 1]
-			if pointed.kind != .Struct || pointed.retained_soa || pointed.members != scope {
+			if pointed.kind != .Struct || pointed.retained_soa || scope != 0 && pointed.members != scope {
 				return {}, false, .Uncovered_Construct
 			}
 		} else {
 			if field.kind != .Struct {continue}
-			if field.retained_soa || field.members != scope {return {}, false, .Uncovered_Construct}
+			if field.retained_soa || scope != 0 && field.members != scope {return {}, false, .Uncovered_Construct}
 		}
 		at, offset_error := field_offset(artifact, frame.type, symbol_id, description)
 		if offset_error != .None {return {}, false, offset_error}

@@ -312,8 +312,12 @@ retained_typeid_write :: proc(data: ^Artifact_Data, type: Type_ID, buffer: ^[dyn
 				if error := retained_typeid_append(buffer, ","); error != .None {return error}
 			}
 			first = false
-			if retained_field_using_target(data, info.members, id) != 0 {
-				if error := retained_typeid_append(buffer, "#subtype using "); error != .None {return error}
+			using_field := retained_field_using_target(data, info.members, id) != 0
+			if using_field || retained_field_subtype(data, id) {
+				if error := retained_typeid_append(buffer, "#subtype "); error != .None {return error}
+			}
+			if using_field {
+				if error := retained_typeid_append(buffer, "using "); error != .None {return error}
 			}
 			if error := retained_typeid_append(buffer, member_name(data, symbol)); error != .None {return error}
 			if error := retained_typeid_append(buffer, ":"); error != .None {return error}

@@ -1671,7 +1671,7 @@ compound-initialization consumers. An
 explicit alignment must be a positive power of two no greater than 2^27,
 obtained from an integer constant. Larger alignments are uncovered.
 Separate retained structs compare structurally by
-their field names, types, `using` flags, packing, raw-union and `#all_or_none`
+their field names, types, `using` and `#subtype` flags, packing, raw-union and `#all_or_none`
 flags; `#simple` does not change type identity. Explicit and natural
 alignment compare equal when their effective alignment is equal for the
 selected target. Named wrappers retain nominal identity. Custom alignment
@@ -1686,6 +1686,11 @@ construct as uncovered. Forking the artifact preserves its bound layout.
 Named and unnamed `using` fields promote members of structs, bit fields,
 pointers to either, and fixed arrays of at most four elements. Array promotion supplies
 the corresponding `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` element names.
+Named and unnamed `#subtype` fields accept those same target kinds, including
+one pointer indirection, and contribute subtype paths without promoting names.
+Both flags may be present and remain distinct for structural identity.
+Proven ineligible `#subtype` fields report the reference field diagnostic;
+unproven targets and ineligible combined `using` fields remain uncovered.
 Promotion collisions, incomplete types, other promotion targets, other
 aggregate tags, prefixes, and other unnamed fields remain uncovered. Field
 names, symbols, and decoded string-literal tags are artifact-owned. A tag on
@@ -3989,7 +3994,7 @@ retains nothing, is deterministic, and permits cancellation between calls.
 The result does not itself record a checked expression or authorize lowering.
 
 `retained_record_pointer_subtype(artifact, source, destination, description)`
-proves the reference's first depth-first `using` subtype path for a pointer to
+proves the reference's first depth-first `using` or `#subtype` path for a pointer to
 a retained struct converting to a pointer to an embedded struct. It covers
 by-value struct carriers and a final field whose pointer type is identical to
 the destination. A pointer field before the final step, SOA, unproven types
