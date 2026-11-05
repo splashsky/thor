@@ -675,6 +675,22 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return {stage = .Completeness, first = first.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct
 		}
 	}
+	for link in (^Retained_Checker_Data)(checker).procedure_links {
+		if link.name == 0 {continue}
+		for entry in (^Retained_Checker_Data)(checker).declarations {
+			if entry.collected.symbol != link.symbol {continue}
+			for file in input.files {
+				view, view_error := source.view(file.snapshot)
+				if view_error != .None {return {}, .Invalid_Value}
+				if view.file != entry.collected.file {continue}
+				node, node_error := syntax.node(file.tree, entry.collected.declaration)
+				if node_error != .None {return {}, .Invalid_Value}
+				return {stage = .Completeness, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+			}
+			return {}, .Invalid_Value
+		}
+		return {}, .Invalid_Symbol
+	}
 	for file in input.files {
 		if file.package_index != input.initial_package {continue}
 		first, token_error := syntax.token(file.tree, 0)

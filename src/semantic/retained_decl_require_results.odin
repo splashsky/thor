@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -137,6 +137,10 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 				case "deferred_out_by_ptr": found_deferred.kind = .Outputs_By_Pointer
 				case "deferred_in_out_by_ptr": found_deferred.kind = .Inputs_And_Outputs_By_Pointer
 				}
+			case "require", "export", "link_name", "link_prefix", "link_suffix", "linkage":
+				if link_error := retained_procedure_link_attribute(input, name, single, spelling, link, report); link_error != .None {
+					return false, link_error
+				}
 			case:
 				return false, retained_uncovered_node(input, report)
 			}
@@ -153,8 +157,10 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	}
 	if lifecycle != nil {lifecycle^ = found_lifecycle}
 	if deferred != nil {deferred^ = found_deferred}
+	found_link := link != nil && (link.seen_name || link.seen_prefix || link.seen_suffix ||
+	                              link.seen_linkage || link.seen_require || link.seen_export)
 	if !found && !found_private && !found_builtin && !found_disabled &&
-	   found_lifecycle == .Invalid && found_deferred.kind == .None {
+	   found_lifecycle == .Invalid && found_deferred.kind == .None && !found_link {
 		return false, retained_uncovered_node(input, report)
 	}
 	return found, .None

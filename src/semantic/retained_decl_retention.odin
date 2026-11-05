@@ -12,6 +12,7 @@ Retention_Root_Reason :: enum {
 	Runtime_Support,
 	Reflection,
 	Address_Escape,
+	Required,
 }
 
 Retention_Dependency_Reason :: enum {
@@ -48,7 +49,7 @@ retention_root_valid :: proc(data: ^Artifact_Data, root: Retention_Root) -> Erro
 	if root.symbol != 0 && u64(root.symbol) > u64(len(data.symbols)) {return .Invalid_Symbol}
 	if root.type != 0 && u64(root.type) > u64(len(data.types)) {return .Invalid_Type}
 	#partial switch root.reason {
-	case .Entry, .Export, .Initialization, .Finalization, .Foreign_Interface, .Runtime_Support, .Address_Escape:
+	case .Entry, .Export, .Initialization, .Finalization, .Foreign_Interface, .Runtime_Support, .Address_Escape, .Required:
 		if root.symbol == 0 {return .Invalid_Value}
 	case .Reflection:
 	case:

@@ -112,6 +112,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	disabled_false := false
 	lifecycle := Retention_Root_Reason.Invalid
 	deferred: Retained_Deferred_Procedure
+	link: Retained_Procedure_Link
 	if declaration.parent != 1 {
 		if input.options.disable_init_fini && input.diagnostics != nil && polymorphic_scope == 0 {
 			attribute_error: Error
@@ -120,7 +121,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -151,7 +152,10 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if value_error != .None {return 0, 0, value_error}
 	if value != input.node || type_node != 0 {return 0, 0, retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
-		if lifecycle != .Invalid || deferred.kind != .None {return 0, 0, retained_uncovered_node(input, report)}
+		if lifecycle != .Invalid || deferred.kind != .None || link.seen_name || link.seen_prefix ||
+		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return 0, 0, artifact_error}
 		if u64(polymorphic_scope) > u64(len(artifact.scopes)) {return 0, 0, .Invalid_Scope}
@@ -188,6 +192,12 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		if record_error := retained_record_deferred_procedure(input, signature, deferred); record_error != .None {
 			return 0, 0, record_error
 		}
+	}
+	if link.seen_name || link.seen_prefix || link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export {
+		if link_error := retained_record_procedure_link(input, signature, link, report); link_error != .None {
+			return 0, 0, link_error
+		}
+		if link.required {inline_policy = .Force_No_Inline}
 	}
 	if disabled_error := retained_false_disabled_signature(input, signature, disabled_false, report); disabled_error != .None {
 		return 0, 0, disabled_error

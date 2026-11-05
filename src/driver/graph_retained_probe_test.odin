@@ -1338,6 +1338,15 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-record-pattern-duplicate" && path != "/retained-record-pattern-duplicate-wrapped" &&
 	   path != "/retained-record-pattern-prior" && path != "/retained-record-pattern-prior-wrapped" &&
 	   path != "/retained-record-pattern-named" && path != "/retained-record-pattern-named-wrapped" &&
+	   path != "/retained-procedure-link" && path != "/retained-procedure-link-wrapped" &&
+	   path != "/retained-procedure-require-false" && path != "/retained-procedure-require-false-wrapped" &&
+	   path != "/retained-procedure-link-reserved" && path != "/retained-procedure-link-reserved-wrapped" &&
+	   path != "/retained-procedure-link-duplicate" && path != "/retained-procedure-link-duplicate-wrapped" &&
+	   path != "/retained-procedure-require-invalid" && path != "/retained-procedure-require-invalid-wrapped" &&
+	   path != "/retained-procedure-export" && path != "/retained-procedure-export-wrapped" &&
+	   path != "/retained-procedure-link-affixes" && path != "/retained-procedure-link-affixes-wrapped" &&
+	   path != "/retained-procedure-link-conflict" && path != "/retained-procedure-link-conflict-wrapped" &&
+	   path != "/retained-procedure-require-inline" && path != "/retained-procedure-require-inline-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1627,6 +1636,42 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nPair :: struct(K,V:typeid) {key:K, value:V}\nf :: proc(x:[]Pair(V=$V, K=$K)) {}\n"
 	case "/retained-record-pattern-named-wrapped/a.odin":
 		text = "package p\nPair :: (struct(K,V:typeid) {key:(K), value:(V)})\nf :: (proc(x:([]Pair(V=($V), K=($K)))) {})\n"
+	case "/retained-procedure-link/a.odin":
+		text = "package p\n@(link_name=\"api\", linkage=\"strong\", require) serve :: proc \"c\" () {}\n"
+	case "/retained-procedure-link-wrapped/a.odin":
+		text = "package p\nName :: \"api\"\n@(link_name=(Name), linkage=(\"strong\"), require=(true)) serve :: (proc \"c\" () {})\n"
+	case "/retained-procedure-require-false/a.odin":
+		text = "package p\n@(require=false) serve :: #force_inline proc() {}\n"
+	case "/retained-procedure-require-false-wrapped/a.odin":
+		text = "package p\nFlag :: false\n@(require=(Flag)) serve :: (#force_inline proc() {})\n"
+	case "/retained-procedure-link-reserved/a.odin":
+		text = "package p\n@(link_name=\"main\", linkage=\"strong\", require) serve :: proc() {}\n"
+	case "/retained-procedure-link-reserved-wrapped/a.odin":
+		text = "package p\nName :: \"main\"\n@(link_name=(Name), linkage=(\"strong\"), require=(true)) serve :: (proc() {})\n"
+	case "/retained-procedure-link-duplicate/a.odin":
+		text = "package p\n@(link_name=\"dup\", linkage=\"strong\", require) a :: proc() {}\n@(link_name=\"dup\", linkage=\"strong\", require) b :: proc() {}\n"
+	case "/retained-procedure-link-duplicate-wrapped/a.odin":
+		text = "package p\nName :: \"dup\"\n@(link_name=(Name), linkage=(\"strong\"), require=(true)) a :: (proc() {})\n@(link_name=(Name), linkage=(\"strong\"), require=(true)) b :: (proc() {})\n"
+	case "/retained-procedure-require-invalid/a.odin":
+		text = "package p\n@(require=1) serve :: proc() {}\n"
+	case "/retained-procedure-require-invalid-wrapped/a.odin":
+		text = "package p\n@(require=(1)) serve :: (proc() {})\n"
+	case "/retained-procedure-export/a.odin":
+		text = "package p\n@(export) publish :: proc() {}\n"
+	case "/retained-procedure-export-wrapped/a.odin":
+		text = "package p\n@(export=(true)) publish :: (proc() {})\n"
+	case "/retained-procedure-link-affixes/a.odin":
+		text = "package p\n@(link_prefix=\"pre_\", link_suffix=\"_v\", linkage=\"weak\", require) serve :: proc() {}\n"
+	case "/retained-procedure-link-affixes-wrapped/a.odin":
+		text = "package p\nPrefix :: \"pre_\"\n@(link_prefix=(Prefix), link_suffix=(\"_v\"), linkage=(\"weak\"), require=(true)) serve :: (proc() {})\n"
+	case "/retained-procedure-link-conflict/a.odin":
+		text = "package p\n@(link_name=\"api\", link_prefix=\"pre_\") serve :: proc() {}\n"
+	case "/retained-procedure-link-conflict-wrapped/a.odin":
+		text = "package p\nName :: \"api\"\n@(link_name=(Name), link_prefix=(\"pre_\")) serve :: (proc() {})\n"
+	case "/retained-procedure-require-inline/a.odin":
+		text = "package p\n@(require) keep :: #force_inline proc() {}\n"
+	case "/retained-procedure-require-inline-wrapped/a.odin":
+		text = "package p\nFlag :: true\n@(require=(Flag)) keep :: (#force_inline proc() {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2066,6 +2111,15 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-record-pattern-duplicate/b.odin", "/retained-record-pattern-duplicate-wrapped/b.odin",
 	     "/retained-record-pattern-prior/b.odin", "/retained-record-pattern-prior-wrapped/b.odin",
 	     "/retained-record-pattern-named/b.odin", "/retained-record-pattern-named-wrapped/b.odin",
+	     "/retained-procedure-link/b.odin", "/retained-procedure-link-wrapped/b.odin",
+	     "/retained-procedure-require-false/b.odin", "/retained-procedure-require-false-wrapped/b.odin",
+	     "/retained-procedure-link-reserved/b.odin", "/retained-procedure-link-reserved-wrapped/b.odin",
+	     "/retained-procedure-link-duplicate/b.odin", "/retained-procedure-link-duplicate-wrapped/b.odin",
+	     "/retained-procedure-require-invalid/b.odin", "/retained-procedure-require-invalid-wrapped/b.odin",
+	     "/retained-procedure-export/b.odin", "/retained-procedure-export-wrapped/b.odin",
+	     "/retained-procedure-link-affixes/b.odin", "/retained-procedure-link-affixes-wrapped/b.odin",
+	     "/retained-procedure-link-conflict/b.odin", "/retained-procedure-link-conflict-wrapped/b.odin",
+	     "/retained-procedure-require-inline/b.odin", "/retained-procedure-require-inline-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2723,6 +2777,34 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_procedure_linkage :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, first: syntax.Kind}{
+		{"/retained-procedure-link", .Bodies, .Procedure_Type}, {"/retained-procedure-link-wrapped", .Bodies, .Procedure_Type},
+		{"/retained-procedure-require-false", .Completeness, .File}, {"/retained-procedure-require-false-wrapped", .Completeness, .File},
+		{"/retained-procedure-link-reserved", .Completeness, .Value_Declaration}, {"/retained-procedure-link-reserved-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-link-duplicate", .Completeness, .Value_Declaration}, {"/retained-procedure-link-duplicate-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-require-invalid", .Resolution, .Procedure_Expression}, {"/retained-procedure-require-invalid-wrapped", .Resolution, .Procedure_Expression},
+		{"/retained-procedure-export", .Completeness, .Value_Declaration}, {"/retained-procedure-export-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-link-affixes", .Completeness, .Value_Declaration}, {"/retained-procedure-link-affixes-wrapped", .Completeness, .Value_Declaration},
+		{"/retained-procedure-link-conflict", .Resolution, .Procedure_Expression}, {"/retained-procedure-link-conflict-wrapped", .Resolution, .Procedure_Expression},
+		{"/retained-procedure-require-inline", .Completeness, .File}, {"/retained-procedure-require-inline-wrapped", .Completeness, .File},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage && result.first_kind == example.first, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

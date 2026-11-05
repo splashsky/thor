@@ -1200,7 +1200,7 @@ not mark their own definition as used.
 append explicit liveness evidence to a writable artifact. A root names exactly
 one artifact-scoped symbol or reflection type and an explicit reason: entry,
 export, initialization, finalization, foreign interface, runtime support,
-reflection, or address escape. A dependency names its owning symbol and exactly
+reflection, address escape, or an explicit `require`. A dependency names its owning symbol and exactly
 one target: a symbol for an ordinary reference or runtime-support call, or a
 type for type-information use. Cycles and self-edges are valid. The producer
 must establish the actual root or dependency, including reference-required
@@ -3564,6 +3564,16 @@ Procedure `private` attributes accept the represented unvalued or literal
 `file`/`package` forms only when collection's symbol privacy and scope agree.
 An unattributed procedure collected from a selected file-level conditional
 has no declaration attributes; its signature and body remain separately checked.
+Represented procedure `require`, `export`, `link_name`, `link_prefix`,
+`link_suffix`, and `linkage` attributes retain their checked values with the
+procedure. Explicitly required and exported procedures record distinct
+retention roots; a false value records neither. `require` overrides the
+declaration's inline policy with no-inline. Link strings use checker-owned
+exact values, and linkage facts are copied by checker forks and removed by
+rollback. Invalid or unproven attributes and conflicting link-name affixes
+remain uncovered. Link-name uniqueness and reserved-name checks are separate
+whole-graph obligations after body checking; their pending facts do not
+authorize successful compilation or lowering.
 Unvalued `init` or `fini`, optionally with `private`, on a nonblank
 file-level procedure with a valid contextless signature and no parameters or
 results records the corresponding initialization or finalization retention
@@ -5179,6 +5189,9 @@ checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. Before entry checking,
 any active inventoried foreign import remains uncovered until its deferred
 attributes, list values and full paths have been validated. It propagates the
+first pending procedure link-name obligation as uncovered after body checking
+and before entry checking; it does not treat an unvalidated name as unique.
+It propagates the
 subcheck's first uncovered syntax or builtin event, and treats findings as
 uncovered until their whole-program emission and ordering can be established.
 An authenticated polymorphic procedure declaration whose parameters and
