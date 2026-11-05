@@ -43,13 +43,31 @@ retained_builtin_generic_record_value :: proc(input: Retained_Check_Input, id: B
 	index, index_error := check_retained_expression(nested, report)
 	if index_error != .None {return {}, index_error}
 	data := (^Retained_Checker_Data)(input.checker)
-	if index.mode != .Constant || index.type == 0 || index.exact == 0 || u64(index.exact) > u64(len(data.values)) {
+	#partial switch index.mode {
+	case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+	     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+	case: return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if index.type == 0 {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	class, class_error := retained_value_class(data.artifact, index.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
-	if class != .Integer || !target.valid_description(input.description) {return {}, retained_uncovered_builtin(input, id, report)}
+	if index.mode != .Constant || class != .Integer {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		index_node, node_error := syntax.node(input.tree, second)
+		if node_error != .None {return {}, .Invalid_Value}
+		finding := diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = index_node.span,
+			message = "Expected a constant integer for the index of record parameter value",
+		}
+		if finding_error := retained_record_diagnostic(input.diagnostics, finding); finding_error != .None {return {}, finding_error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if index.exact == 0 || u64(index.exact) > u64(len(data.values)) || !target.valid_description(input.description) {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
 	value := data.values[int(index.exact) - 1].value
 	destination, destination_error := retained_exact_destination(input.description, .Int)
 	if destination_error != .None {return {}, destination_error}

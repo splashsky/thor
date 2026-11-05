@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_index_variable",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
+      "id": "m3builtin_generic_record_index_variable_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
+      "id": "m3builtin_generic_record_index_boolean",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
+      "id": "m3builtin_generic_record_index_boolean_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_boolean_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for the index of record parameter value"
+    },
+    {
       "id": "m3builtin_generic_record_index_negative",
       "category": "type_directives",
       "path": "cases/m3builtin_generic_record_index_negative",

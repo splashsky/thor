@@ -2659,7 +2659,9 @@ Unspecialized templates, unrelated types and unrepresented diagnostics fail clos
 exact constant argument from such an instance at an in-range constant integer
 index. A negative or out-of-range index representable as target `int` reports
 the reference diagnostic at the index expression and returns an invalid operand;
-other invalid indices and unrepresented diagnostics fail closed.
+represented nonconstant or noninteger value indices report the reference's
+constant-integer diagnostic. Other invalid indices and unrepresented diagnostics
+fail closed.
 `atomic_compare_exchange_strong_explicit` shares the weak form's nominal
 memory-order checks, ordering-pair rules and direct read-modify-write effect.
 `atomic_load_explicit` checks the same nominal constant order and rejects
