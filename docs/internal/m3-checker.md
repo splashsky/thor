@@ -188,6 +188,8 @@ given where a case exists.
 - A nonboolean procedure `where` condition reports at the condition and at the
   full caller expression (`m3generics_proc_where_nonboolean` and `_wrapped`).
 - Record `where` runs after binding and before fields, with the record keyword as caller location; multiple failures merge into one finding and duplicate instances are suppressed (`m3generics_record_where_false`, `m3generics_record_where_order`).
+- A nonboolean record `where` condition reports at the condition and at the
+  record keyword (`m3generics_record_where_nonboolean` and `_wrapped`).
 - Value-layout self-cycles report at the record keyword; checking several cycles together can change later messages (`m3generics_cycle_bare`, `m3generics_cycle_order`).
 - Record arity mismatch is reported before parameter binding; more findings can follow (`m3generics_record_arity_few`).
 - An undeclared `$` result name nested under pointer, multipointer or slice

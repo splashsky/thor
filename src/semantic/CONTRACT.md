@@ -5987,7 +5987,9 @@ fields are checked. A checked constant boolean false produces the reference
 the finding carries the declaration-site caller location and no instance is
 completed. A second failure at the same condition in one diagnostic sink remains
 uncovered until combined reference findings are proven. Nonconstant,
-nonboolean, and unsupported conditions remain uncovered. Field types are checked in an instance-local
+or nonboolean values with proven operands produce separate budgeted findings at
+the condition and record keyword. Other conditions remain uncovered. Field
+types are checked in an instance-local
 scope that binds the parameters to their supplied types. The declaration's own
 file and scope supply its header and fields; the call's scope supplies the
 positional type arguments. A type argument is covered only when its retained

@@ -6,7 +6,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_proc_where_invalid :: proc(input: Retained_Check_Input, condition: syntax.Node_ID, caller: source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> Error {
+retained_generic_where_invalid :: proc(input: Retained_Check_Input, condition: syntax.Node_ID, caller: source.Snapshot, caller_span: source.Span, report: ^Uncovered_Report) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, condition)
 	if node_error != .None || source.validate_span(caller, caller_span) != .None {return .Invalid_Value}
@@ -249,13 +249,13 @@ retained_check_polymorphic_where :: proc(input: Retained_Check_Input, clause: sy
 		if class_error == .Invalid_Kind {return false, retained_uncovered_node(nested, report)}
 		if class_error != .None {return false, class_error}
 		if operand.mode == .Value || operand.mode == .Variable {
-			return false, retained_generic_proc_where_invalid(where_input, condition, caller, caller_span, report)
+			return false, retained_generic_where_invalid(where_input, condition, caller, caller_span, report)
 		}
 		if operand.mode != .Constant || operand.exact == 0 ||
 		   u64(operand.exact) > u64(len(data.values)) {return false, retained_uncovered_node(nested, report)}
 		value := data.values[int(operand.exact) - 1].value
 		if class != .Bool {
-			return false, retained_generic_proc_where_invalid(where_input, condition, caller, caller_span, report)
+			return false, retained_generic_where_invalid(where_input, condition, caller, caller_span, report)
 		}
 		if value.kind != .Bool {return false, retained_uncovered_node(nested, report)}
 		if !value.boolean {
