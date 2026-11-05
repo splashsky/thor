@@ -1,6 +1,110 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_soa",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_soa_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_soa_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_soa_previous",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_soa_previous",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_soa_previous_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_soa_previous_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_soa_concrete",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_concrete",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array"
+    },
+    {
+      "id": "m3runtime_generic_soa_concrete_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_concrete_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array"
+    },
+    {
+      "id": "m3runtime_generic_soa_typeid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_typeid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array"
+    },
+    {
+      "id": "m3runtime_generic_soa_typeid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_typeid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type for an #soa array"
+    },
+    {
+      "id": "m3runtime_generic_soa_fixed_capacity",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_fixed_capacity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid tag applied to fixed capacity dynamic array"
+    },
+    {
+      "id": "m3runtime_generic_soa_fixed_capacity_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_soa_fixed_capacity_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid tag applied to fixed capacity dynamic array"
+    },
+    {
+      "id": "m3runtime_generic_type_shadow",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_type_shadow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "m3runtime_generic_type_shadow_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_type_shadow_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
       "id": "m3runtime_generic_capacity",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_capacity",

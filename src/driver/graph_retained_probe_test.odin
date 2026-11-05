@@ -1271,7 +1271,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
 	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" ||
 	   path == "/runtime-inline/base/runtime" || path == "/runtime-context-default/base/runtime" ||
-	   path == "/runtime-disabled/base/runtime" {
+	   path == "/runtime-disabled/base/runtime" || path == "/runtime-soa/base/runtime" {
 		name := "runtime.odin"
 		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
 		copy(pool, name)
@@ -1339,12 +1339,18 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-flagged-invalid" && path != "/retained-generic-flagged-invalid-wrapped" &&
 	   path != "/retained-generic-flagged-shadow" && path != "/retained-generic-flagged-shadow-wrapped" &&
 	   path != "/retained-generic-flagged-alias" && path != "/retained-generic-flagged-alias-wrapped" &&
+	   path != "/retained-generic-flagged-type-shadow" && path != "/retained-generic-flagged-type-shadow-wrapped" &&
 	   path != "/retained-generic-capacity" && path != "/retained-generic-capacity-wrapped" &&
 	   path != "/retained-generic-capacity-value" && path != "/retained-generic-capacity-value-wrapped" &&
 	   path != "/retained-generic-capacity-invalid" && path != "/retained-generic-capacity-invalid-wrapped" &&
 	   path != "/retained-generic-capacity-specialized" && path != "/retained-generic-capacity-specialized-wrapped" &&
 	   path != "/retained-generic-capacity-typeid" && path != "/retained-generic-capacity-typeid-wrapped" &&
 	   path != "/retained-generic-capacity-constrained" && path != "/retained-generic-capacity-constrained-wrapped" &&
+	   path != "/retained-generic-soa" && path != "/retained-generic-soa-wrapped" &&
+	   path != "/retained-generic-soa-previous" && path != "/retained-generic-soa-previous-wrapped" &&
+	   path != "/retained-generic-soa-concrete" && path != "/retained-generic-soa-concrete-wrapped" &&
+	   path != "/retained-generic-soa-typeid" && path != "/retained-generic-soa-typeid-wrapped" &&
+	   path != "/retained-generic-soa-fixed-capacity" && path != "/retained-generic-soa-fixed-capacity-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1389,6 +1395,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package runtime\nContext :: struct {allocator: int}\n"
 	case "/runtime-disabled/base/runtime/runtime.odin":
 		text = "package runtime\nFlag :: false\n@(builtin, disabled=Flag) Work :: proc() {}\n"
+	case "/runtime-soa/base/runtime/runtime.odin":
+		text = "package runtime\nAllocator :: struct {}\nSource_Code_Location :: struct {line: int}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1550,6 +1558,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nPtr :: ^int\nwork :: proc(#no_alias p: Ptr, x: $T) {}\n"
 	case "/retained-generic-flagged-alias-wrapped/a.odin":
 		text = "package p\nPtr :: (^int)\nwork :: (proc(#no_alias p: (Ptr), x: ($T)) {})\n"
+	case "/retained-generic-flagged-type-shadow/a.odin":
+		text = "package p\nT :: ^int\nwork :: proc($T: typeid, #no_alias p: T) {}\n"
+	case "/retained-generic-flagged-type-shadow-wrapped/a.odin":
+		text = "package p\nT :: (^int)\nwork :: (proc($T: typeid, #no_alias p: (T)) {})\n"
 	case "/retained-generic-capacity/a.odin":
 		text = "package p\nwork :: proc(a: ^$D/[dynamic; $N]$T, b: [N]T, loc := #caller_location) #no_bounds_check {}\n"
 	case "/retained-generic-capacity-wrapped/a.odin":
@@ -1574,6 +1586,26 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(a: $T/[]$E, b: [dynamic; T]u8) {}\n"
 	case "/retained-generic-capacity-constrained-wrapped/a.odin":
 		text = "package p\nwork :: (proc(a: ($T/([]($E))), b: ([dynamic; (T)](u8))) {})\n"
+	case "/retained-generic-soa/a.odin":
+		text = "package p\nwork :: proc(#no_alias a: ^$T/#soa[dynamic]$E, #any_int i: int, loc := #caller_location) #no_bounds_check {}\n"
+	case "/retained-generic-soa-wrapped/a.odin":
+		text = "package p\nwork :: (proc(#no_alias a: (^($T/(#soa([dynamic]($E))))), #any_int i: (int), loc := (#caller_location)) #no_bounds_check {})\n"
+	case "/retained-generic-soa-previous/a.odin":
+		text = "package p\nwork :: proc(x: $T, y: #soa[dynamic]T) {}\n"
+	case "/retained-generic-soa-previous-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: ($T), y: (#soa([dynamic](T)))) {})\n"
+	case "/retained-generic-soa-concrete/a.odin":
+		text = "package p\nwork :: proc(x: #soa[dynamic]int, y: $T) {}\n"
+	case "/retained-generic-soa-concrete-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: (#soa([dynamic](int))), y: ($T)) {})\n"
+	case "/retained-generic-soa-typeid/a.odin":
+		text = "package p\nT :: struct {v: int}\nwork :: proc($T: typeid, x: #soa[dynamic]T) {}\n"
+	case "/retained-generic-soa-typeid-wrapped/a.odin":
+		text = "package p\nT :: (struct {v: (int)})\nwork :: (proc($T: typeid, x: (#soa([dynamic](T)))) {})\n"
+	case "/retained-generic-soa-fixed-capacity/a.odin":
+		text = "package p\nwork :: proc(x: #soa[dynamic; 4]$T) {}\n"
+	case "/retained-generic-soa-fixed-capacity-wrapped/a.odin":
+		text = "package p\nwork :: (proc(x: (#soa([dynamic; (4)]($T)))) {})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1649,12 +1681,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-flagged-invalid/b.odin", "/retained-generic-flagged-shadow/b.odin",
 	     "/retained-generic-flagged-invalid-wrapped/b.odin", "/retained-generic-flagged-shadow-wrapped/b.odin",
 	     "/retained-generic-flagged-alias/b.odin", "/retained-generic-flagged-alias-wrapped/b.odin",
+	     "/retained-generic-flagged-type-shadow/b.odin", "/retained-generic-flagged-type-shadow-wrapped/b.odin",
 	     "/retained-generic-capacity/b.odin", "/retained-generic-capacity-wrapped/b.odin",
 	     "/retained-generic-capacity-value/b.odin", "/retained-generic-capacity-value-wrapped/b.odin",
 	     "/retained-generic-capacity-invalid/b.odin", "/retained-generic-capacity-invalid-wrapped/b.odin",
 	     "/retained-generic-capacity-specialized/b.odin", "/retained-generic-capacity-specialized-wrapped/b.odin",
 	     "/retained-generic-capacity-typeid/b.odin", "/retained-generic-capacity-typeid-wrapped/b.odin",
 	     "/retained-generic-capacity-constrained/b.odin", "/retained-generic-capacity-constrained-wrapped/b.odin",
+	     "/retained-generic-soa/b.odin", "/retained-generic-soa-wrapped/b.odin",
+	     "/retained-generic-soa-previous/b.odin", "/retained-generic-soa-previous-wrapped/b.odin",
+	     "/retained-generic-soa-concrete/b.odin", "/retained-generic-soa-concrete-wrapped/b.odin",
+	     "/retained-generic-soa-typeid/b.odin", "/retained-generic-soa-typeid-wrapped/b.odin",
+	     "/retained-generic-soa-fixed-capacity/b.odin", "/retained-generic-soa-fixed-capacity-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2423,6 +2461,7 @@ graph_retained_program_defers_flagged_generic_headers :: proc(t: ^testing.T) {
 		{"/retained-generic-flagged-invalid", .Resolution}, {"/retained-generic-flagged-invalid-wrapped", .Resolution},
 		{"/retained-generic-flagged-shadow", .Resolution}, {"/retained-generic-flagged-shadow-wrapped", .Resolution},
 		{"/retained-generic-flagged-alias", .Completeness}, {"/retained-generic-flagged-alias-wrapped", .Completeness},
+		{"/retained-generic-flagged-type-shadow", .Resolution}, {"/retained-generic-flagged-type-shadow-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -2456,6 +2495,30 @@ graph_retained_program_defers_generic_capacities :: proc(t: ^testing.T) {
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_defers_polymorphic_soa :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-soa", .Completeness}, {"/retained-generic-soa-wrapped", .Completeness},
+		{"/retained-generic-soa-previous", .Completeness}, {"/retained-generic-soa-previous-wrapped", .Completeness},
+		{"/retained-generic-soa-concrete", .Resolution}, {"/retained-generic-soa-concrete-wrapped", .Resolution},
+		{"/retained-generic-soa-typeid", .Resolution}, {"/retained-generic-soa-typeid-wrapped", .Resolution},
+		{"/retained-generic-soa-fixed-capacity", .Resolution}, {"/retained-generic-soa-fixed-capacity-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-soa", example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)

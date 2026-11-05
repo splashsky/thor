@@ -5148,6 +5148,11 @@ headers may be independently checked integer constants, unconstrained
 polymorphic type names, or authenticated polymorphic value parameters.
 Specialized generic lengths, runtime variables, typeid value parameters,
 and unproven count expressions remain uncovered.
+Represented SOA array, slice, and dynamic-array patterns in deferred headers
+accept polymorphic element types after their component obligations are proven;
+dynamic SOA patterns also require a proven runtime allocator type. Concrete
+element types are checked through ordinary SOA resolution. A header binding
+shadows any enclosing declaration with the same name during these proofs.
 For a collection event on a file-level `Region` containing one parsed foreign
 declaration, the first syntax kind and span identify that declaration instead
 of its structural wrapper. This refinement reports the existing event; it
