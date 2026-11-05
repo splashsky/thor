@@ -6,7 +6,7 @@ import "../syntax"
 
 @(private="package")
 Retained_Local_Storage :: struct {
-	is_static, readonly: bool,
+	is_static, readonly, in_defer, attribute_findings: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 }
 
@@ -437,17 +437,22 @@ retained_stmt_attributed :: proc(input: Retained_Check_Input, report: ^Uncovered
 	node, node_error := syntax.node(input.tree, declaration)
 	if node_error != .None {return .Invalid_Value}
 	if node.kind != .Local_Declaration {return retained_uncovered_node(input, report)}
+	in_defer := false
 	for parent := node.parent; parent != 0; {
 		outer, outer_error := syntax.node(input.tree, parent)
 		if outer_error != .None {return .Invalid_Value}
-		if outer.kind == .Defer_Statement {return retained_uncovered_node(input, report)}
+		if outer.kind == .Defer_Statement {in_defer = true}
 		if outer.kind == .Procedure_Expression {break}
 		parent = outer.parent
 	}
 	list, list_error := syntax.first_child(input.tree, input.node)
 	if list_error != .None || list == 0 {return .Invalid_Value}
+	before := 0
+	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	storage, storage_error := retained_stmt_storage_attributes(input, list, report)
 	if storage_error != .None {return storage_error}
+	storage.in_defer = in_defer
+	storage.attribute_findings = input.diagnostics != nil && input.diagnostics.message_count != before
 	nested := input
 	nested.node = declaration
 	return retained_stmt_declaration_storage(nested, report, storage)

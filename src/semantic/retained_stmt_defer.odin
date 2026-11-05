@@ -27,6 +27,12 @@ retained_stmt_defer :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		node, statement_error = syntax.node(input.tree, unwrapped)
 		if statement_error != .None {return .Invalid_Value}
 	}
+	if node.kind == .Attributed_Declaration {
+		declaration, declaration_error := retained_body_attributed_declaration(input.tree, unwrapped)
+		if declaration_error != .None {return declaration_error}
+		node, statement_error = syntax.node(input.tree, declaration)
+		if statement_error != .None {return .Invalid_Value}
+	}
 	if node.kind == .Local_Declaration {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{

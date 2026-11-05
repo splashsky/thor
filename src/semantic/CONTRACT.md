@@ -6227,8 +6227,13 @@ model's diagnostic displays its bytes only through the first NUL. A checked
 static or thread-local local has static storage; a valid `rodata` local is
 read-only and requires the explicit `static` attribute. The checker diagnoses
 proven nonconstant static initializers and invalid attribute uses while leaving
-unproved constantness and deferred declarations uncovered. Static and
-read-only flags are established when the local is
+unproved constantness uncovered. A directly deferred attributed declaration
+reports the declaration-in-defer diagnostic without evaluating its attributes;
+static and thread-local declarations inside a deferred block report their own
+defer diagnostics. A single blank local retains the ordinary no-new-declarations
+finding when attribute checking produced no finding; other blank cases with
+unproved diagnostic order remain uncovered. Overlapping storage findings at a
+single local name retain the reference's first finding. Static and read-only flags are established when the local is
 bound. Assignments to a read-only local or an index whose immediate base is its
 unparenthesized identifier report the reference diagnostic after checking the
 right operand. The reference does not apply that index check when the base

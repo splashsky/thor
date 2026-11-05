@@ -41,19 +41,25 @@ retained_stmt_storage_name_check :: proc(input: Retained_Check_Input, report: ^U
 	if name == "_" && (storage.is_static || storage.readonly || storage.thread_local != .None) {
 		return retained_uncovered_node(input, report)
 	}
+	if storage.in_defer && storage.is_static {
+		return retained_stmt_attribute_error(input, report, {span.file, span.start, span.start}, "'static' variables cannot be declared within a defer statement")
+	}
 	if storage.readonly && !storage.is_static {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 			code = "SEM070", severity = .Error, primary = {span.file, span.start, span.start},
 			message = "Only global or @(static) variables can have @(rodata) applied",
-		}); error != .None {return error}
+		})
+	}
+	if storage.in_defer && storage.thread_local != .None {
+		return retained_stmt_attribute_error(input, report, {span.file, span.start, span.start}, "'thread_local' variables cannot be declared within a defer statement")
 	}
 	if storage.is_static && storage.thread_local != .None {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 			code = "SEM070", severity = .Error, primary = {span.file, span.start, span.start},
 			message = "The 'static' attribute is not needed if 'thread_local' is applied",
-		}); error != .None {return error}
+		})
 	}
 	return .None
 }
@@ -61,6 +67,10 @@ retained_stmt_storage_name_check :: proc(input: Retained_Check_Input, report: ^U
 @(private="package", require_results)
 retained_stmt_storage_initializer_check :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, storage: Retained_Local_Storage, operand: Retained_Operand, arity_mismatch := false) -> Error {
 	if !storage.is_static && storage.thread_local == .None {return .None}
+	if storage.in_defer && (storage.is_static || storage.thread_local != .None) ||
+	   storage.readonly && !storage.is_static || storage.is_static && storage.thread_local != .None {
+		return .None
+	}
 	if !arity_mismatch && operand.mode == .Constant {return .None}
 	nonconstant := arity_mismatch || operand.mode == .Variable || operand.mode == .Context
 	data := (^Retained_Checker_Data)(input.checker)
@@ -124,7 +134,10 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 	name := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if name == "" {return .Invalid_Value}
-	if storage_error := retained_stmt_storage_name_check(input, report, name_node.span, name, storage); storage_error != .None {
+	if name == "_" && storage.attribute_findings {return retained_uncovered_node(input, report)}
+	effective_storage := storage
+	if name == "_" {effective_storage = {}}
+	if storage_error := retained_stmt_storage_name_check(input, report, name_node.span, name, effective_storage); storage_error != .None {
 		return storage_error
 	}
 	result_shadow := false
@@ -194,7 +207,7 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 			if name == "_" || result_shadow {return .None}
 			symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
 			if symbol_error != .None {return symbol_error}
-			if storage_error := retained_stmt_record_local_storage(input, symbol, storage); storage_error != .None {
+			if storage_error := retained_stmt_record_local_storage(input, symbol, effective_storage); storage_error != .None {
 				return storage_error
 			}
 			return retained_register_lexical_operand(input.checker, symbol, .Variable)
@@ -263,7 +276,7 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
 	if assignment_error != .None {return assignment_error}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}
-	if storage_error := retained_stmt_storage_initializer_check(nested, report, name_node.span, storage, operand); storage_error != .None {
+	if storage_error := retained_stmt_storage_initializer_check(nested, report, name_node.span, effective_storage, operand); storage_error != .None {
 		return storage_error
 	}
 	if name == "_" || result_shadow {return .None}
@@ -292,7 +305,7 @@ retained_stmt_declaration_storage :: proc(input: Retained_Check_Input, report: ^
 	}
 	symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
 	if symbol_error != .None {return symbol_error}
-	if storage_error := retained_stmt_record_local_storage(input, symbol, storage); storage_error != .None {
+	if storage_error := retained_stmt_record_local_storage(input, symbol, effective_storage); storage_error != .None {
 		return storage_error
 	}
 	return retained_register_lexical_operand(input.checker, symbol, .Variable)
