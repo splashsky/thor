@@ -3293,8 +3293,8 @@ absent, or when the callee is not an identifier, selector, parenthesized form,
 or a constant `when` whose two branches have such forms. It propagates syntax,
 symbol and diagnostic failures. An invalid callee
 fails closed because argument checking can add reference recovery diagnostics. A
-value or variable with a retained, non-variadic contextless, C or Odin
-procedure type can be called with the exact number of positional and named
+value or variable with a retained, non-variadic procedure type whose calling
+convention is valid for the supplied target can be called with the exact number of positional and named
 arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion,

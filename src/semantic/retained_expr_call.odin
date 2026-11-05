@@ -391,8 +391,12 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		_, runtime_error := retained_runtime_type(input, .Context)
 		if runtime_error == .Unresolved {return retained_expr_uncovered(input, report)}
 		if runtime_error != .None {return {}, runtime_error}
-	} else if convention != "contextless" && convention != "cdecl" {
-		return retained_expr_uncovered(input, report)
+	} else {
+		selected, convention_error := retained_proc_convention(convention, input.description)
+		if convention_error == .Invalid_Kind || convention_error == .Invalid_Value || selected != convention {
+			return retained_expr_uncovered(input, report)
+		}
+		if convention_error != .None {return {}, convention_error}
 	}
 	parameter_count := 0
 	for symbol in artifact.symbols {

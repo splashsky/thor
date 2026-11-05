@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_convention_call", "category": "checker_calls", "path": "cases/m3runtime_convention_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_convention_call_wrapped", "category": "checker_calls", "path": "cases/m3runtime_convention_call_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_discard_call", "category": "checker_calls", "path": "cases/m3runtime_discard_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_discard_call_wrapped", "category": "checker_calls", "path": "cases/m3runtime_discard_call_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_discard_call_required", "category": "checker_call_rejection", "path": "cases/m3runtime_discard_call_required", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "requires that its results must be handled"},
