@@ -1589,7 +1589,7 @@ entity, dispatches registered constants and enums to `retained_resolve_declarati
 and resolves a registered package/file variable on demand. The supported
 variable is a declaration either directly in a file or collected from a selected
 file-scope `when` by `retained_check_program`. Its attributes must be absent or
-consist of represented `private` and `thread_local` forms. Collected privacy
+consist of represented `private`, `thread_local` and parameterless `rodata` forms. Collected privacy
 and scope are verified. The thread-local attribute accepts no value or a
 recognized literal model and requires no initializer; its declared model is
 recorded with the symbol in checker-owned storage, copied into trial checkers
@@ -1603,9 +1603,11 @@ type must be proven. An explicit type is checked using the existing assignment
 checker and remains the variable's type even when the initializer has another
 assignable type. Untyped values must be defaulted or converted by that checker.
 Multiple initialized names, other attributes, and unsupported conversions
-fail closed. Success sets the symbol's type and returns a variable operand
-with writable-origin evidence; its accepted attribute set excludes `rodata`.
-The exact initializer value is not a variable constant. An already assigned
+fail closed. A `rodata` initializer must be a checked constant; nonconstant or
+unproven initializers remain uncovered. A checked read-only global records static
+and read-only storage and returns a variable operand without writable-origin
+evidence; other variables retain writable-origin evidence. The exact initializer
+value is not a variable constant. An already assigned
 type or a changed symbol kind or resolved type fails closed. Package cycles
 use the declaration resolver's state, ordering, rollback and sink requirements,
 but variable entries do not receive constant-only invalid-declaration

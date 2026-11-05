@@ -304,6 +304,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
 	thread_local := Retained_Foreign_Thread_Local.None
+	readonly := false
 	if declaration.parent != 1 {
 		parent, parent_error := syntax.node(declaration_input.tree, declaration.parent)
 		if parent_error != .None {return {}, .Invalid_Value}
@@ -315,11 +316,11 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 			if view_error != .None {return {}, .Invalid_Value}
 			only_variable := true
 			private, file_private, supported, visibility_error := retained_attributed_visibility(
-				declaration_input.tree, list, view.text, declaration_input.text_reader, nil, nil, &only_variable, &thread_local,
+				declaration_input.tree, list, view.text, declaration_input.text_reader, nil, nil, &only_variable, &thread_local, &readonly,
 			)
 			if visibility_error == .Uncovered_Construct {return {}, retained_uncovered_node(declaration_input, report)}
 			if visibility_error != .None {return {}, visibility_error}
-			if !supported || !only_variable || !private && thread_local == .None {return {}, retained_uncovered_node(declaration_input, report)}
+			if !supported || !only_variable || !private && thread_local == .None && !readonly {return {}, retained_uncovered_node(declaration_input, report)}
 			if private {
 				if visibility_error = retained_validate_collected_visibility(declaration_input, file_private, report); visibility_error != .None {
 					return {}, visibility_error
@@ -393,7 +394,11 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 			if assign_error := artifact_assign_symbol_type(data.artifact, symbol, destination); assign_error != .None {
 				return {}, assign_error
 			}
-			operand := Retained_Operand{mode = .Variable, type = destination, symbol = symbol, writable_indirect = true}
+			if readonly {
+				artifact.symbols[int(symbol) - 1].static_storage = true
+				artifact.symbols[int(symbol) - 1].readonly_storage = true
+			}
+			operand := Retained_Operand{mode = .Variable, type = destination, symbol = symbol, writable_indirect = !readonly}
 			data.declarations[index].operand = operand
 			data.declarations[index].state = .Resolved
 			return operand, .None
@@ -408,6 +413,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	value, check_error := check_retained_expression(declaration_input, report)
 	if check_error != .None {return {}, check_error}
 	if data.declarations[index].state == .Failed {return data.declarations[index].operand, .None}
+	if readonly && value.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
 	if value.mode != .Constant && value.mode != .Value && value.mode != .Variable {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
@@ -428,7 +434,11 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	if type_error := artifact_assign_symbol_type(data.artifact, symbol, variable_type); type_error != .None {
 		return {}, type_error
 	}
-	operand := Retained_Operand{mode = .Variable, type = variable_type, symbol = symbol, writable_indirect = true}
+	if readonly {
+		artifact.symbols[int(symbol) - 1].static_storage = true
+		artifact.symbols[int(symbol) - 1].readonly_storage = true
+	}
+	operand := Retained_Operand{mode = .Variable, type = variable_type, symbol = symbol, writable_indirect = !readonly}
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Resolved
 	return operand, .None

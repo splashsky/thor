@@ -75587,6 +75587,14 @@
     {"id": "m3fmt_optional_group", "category": "checker_expressions", "path": "cases/m3fmt_optional_group", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_optional_group_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_optional_group_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_optional_group_duplicate", "category": "expression_rejection", "path": "cases/m3fmt_optional_group_duplicate", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "has the same parameters but different results"},
-    {"id": "m3fmt_optional_group_duplicate_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_optional_group_duplicate_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "has the same parameters but different results"}
+    {"id": "m3fmt_optional_group_duplicate_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_optional_group_duplicate_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "has the same parameters but different results"},
+    {"id": "m3fmt_rodata", "category": "checker_expressions", "path": "cases/m3fmt_rodata", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_rodata_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_rodata_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_rodata_dynamic", "category": "expression_rejection", "path": "cases/m3fmt_rodata_dynamic", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "must have constant initialization"},
+    {"id": "m3fmt_rodata_dynamic_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_dynamic_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "must have constant initialization"},
+    {"id": "m3fmt_rodata_assign", "category": "expression_rejection", "path": "cases/m3fmt_rodata_assign", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "marked as @(rodata) is not allowed"},
+    {"id": "m3fmt_rodata_assign_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_assign_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "marked as @(rodata) is not allowed"},
+    {"id": "m3fmt_rodata_badattr", "category": "expression_rejection", "path": "cases/m3fmt_rodata_badattr", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'rodata' does not have any parameters"},
+    {"id": "m3fmt_rodata_badattr_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_rodata_badattr_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'rodata' does not have any parameters"}
   ]
 }

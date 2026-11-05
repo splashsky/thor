@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil, only_variable: ^bool = nil, thread_local: ^Retained_Foreign_Thread_Local = nil) -> (private, file_private, supported: bool, error: Error) {
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil, only_variable: ^bool = nil, thread_local: ^Retained_Foreign_Thread_Local = nil, readonly: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
 	list_node, list_error := syntax.node(tree, list)
 	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
@@ -49,7 +49,12 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 			attribute_name := text[int(name_node.span.start):int(name_node.span.end)]
 			if only_builtin != nil && attribute_name != "builtin" {only_builtin^ = false}
 			if only_variable != nil && attribute_name != "private" &&
-			   (thread_local == nil || attribute_name != "thread_local") {only_variable^ = false}
+			   (thread_local == nil || attribute_name != "thread_local") &&
+			   (readonly == nil || attribute_name != "rodata") {only_variable^ = false}
+			if readonly != nil && attribute_name == "rodata" {
+				if readonly^ || argument != 0 {return false, false, false, .Uncovered_Construct}
+				readonly^ = true
+			}
 			if builtin != nil && attribute_name == "builtin" {
 				if builtin^ || argument != 0 {return false, false, false, .Uncovered_Construct}
 				builtin^ = true
