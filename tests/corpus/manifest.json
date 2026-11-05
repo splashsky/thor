@@ -69745,6 +69745,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_float_bool",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_float_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert '0.5' to 'bool' from 'untyped float', got 1.0/2",
+      "diagnostic_position": {"offset": 54, "line": 3, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_value_float_bool_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_float_bool_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert '(0.0)' to 'bool' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {"offset": 56, "line": 3, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_value_integer_bool",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_integer_bool",

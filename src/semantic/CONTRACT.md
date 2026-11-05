@@ -6108,8 +6108,8 @@ whitespace inside parentheses. Without a diagnostic sink it remains uncovered. A
 single-parameter call reports the same finding for a proven complete type
 identifier supplied as the value, including parenthesized spellings. A
 single-parameter positional or named call with an untyped Boolean constant
-passed to an integer parameter, or an untyped integer constant passed to a
-Boolean parameter, reports the ordinary reference conversion error at the
+passed to an integer parameter, or an untyped integer or floating-point constant
+passed to a Boolean parameter, reports the ordinary reference conversion error at the
 argument. The latter includes the reference's `false` suggestion for zero.
 Other nonconstant or mismatched values remain uncovered. `where` evaluation binds
 integer and Boolean value arguments as constants and renders their type and exact value in

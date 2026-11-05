@@ -151,8 +151,8 @@ retained_generic_value_bool_mismatch :: proc(input: Retained_Check_Input, id: sy
 	if basic_error != .None {return false, basic_error}
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
-	if basic.untyped == .Integer && class == .Bool {
-		return retained_generic_integer_bool_conversion(input, id, value, destination, owner, callee_span, report)
+	if (basic.untyped == .Integer || basic.untyped == .Float) && class == .Bool {
+		return retained_generic_numeric_bool_conversion(input, id, value, destination, owner, callee_span, report)
 	}
 	if basic.untyped != .Bool || class != .Integer {return false, .None}
 	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}

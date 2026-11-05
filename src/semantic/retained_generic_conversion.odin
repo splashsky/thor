@@ -6,10 +6,13 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_integer_bool_conversion :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, value: Retained_Operand, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
+retained_generic_numeric_bool_conversion :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, value: Retained_Operand, destination: Type_ID, owner: Symbol_ID, callee_span: source.Span, report: ^Uncovered_Report) -> (bool, Error) {
 	checker := (^Retained_Checker_Data)(input.checker)
 	if input.diagnostics == nil {return false, .Uncovered_Construct}
 	if value.mode != .Constant || value.exact == 0 || u64(value.exact) > u64(len(checker.values)) {return false, .Invalid_Value}
+	basic, basic_error := retained_basic_info(checker.artifact, value.type)
+	if basic_error != .None {return false, basic_error}
+	source_name := "untyped integer" if basic.untyped == .Integer else "untyped float"
 	node, node_error := syntax.node(input.tree, argument)
 	if node_error != .None || source.validate_span(input.snapshot, node.span) != .None ||
 	   node.span.end - node.span.start > u64((max(int) - 64) / 3) {return false, .Invalid_Value}
@@ -32,7 +35,7 @@ retained_generic_integer_bool_conversion :: proc(input: Retained_Check_Input, ar
 	is_zero, zero_error := exact_compare(.Equal, checker.values[int(value.exact) - 1].value, zero, scratch)
 	if zero_error != .None {return false, zero_error}
 	suggestion := " - Did you want 'false'?" if is_zero else ""
-	parts := [?]string{"Cannot convert '", string(spelling[:length]), "' to '", type_name, "' from 'untyped integer', got ", formatted, suggestion}
+	parts := [?]string{"Cannot convert '", string(spelling[:length]), "' to '", type_name, "' from '", source_name, "', got ", formatted, suggestion}
 	size := 0
 	for part in parts {
 		if len(part) > max(int) - size {return false, .Too_Large}
