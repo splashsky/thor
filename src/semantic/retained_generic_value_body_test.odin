@@ -162,7 +162,7 @@ retained_generic_body_preserves_value_parameter_as_constant :: proc(t: ^testing.
 	}
 }
 
-// Reference: m3generics_value_call_nonconstant_wrong_type and its wrapped form.
+// Reference: m3generics_value_call_nonconstant_wrong_type and m3generics_value_nonconstant_scalar.
 @(test)
 retained_generic_nonconstant_value_keeps_argument_spelling :: proc(t: ^testing.T) {
 	text := "x"
@@ -247,18 +247,24 @@ retained_generic_nonconstant_value_keeps_argument_spelling :: proc(t: ^testing.T
 	defer retained_generic_syntax_test_close(&spaced)
 	ends := [3]u64{1, 3, 5}
 	for fixture, index in ([?]Retained_Generic_Syntax_Test{plain, wrapped, spaced}) {
-		scope, _ := artifact_scope(fixture.artifact, fixture.scope, .Block)
 		float, _ := retained_typed_basic(fixture.artifact, .F32)
 		integer, _ := retained_typed_basic(fixture.artifact, .Int)
 		boolean, _ := retained_typed_basic(fixture.artifact, .Bool)
-		variable, _ := artifact_symbol(fixture.artifact, "x", scope, .Variable, float, false, {})
-		testing.expect_value(t, retained_register_lexical_operand(fixture.checker, variable, .Value), Error.None)
+		string_type, _ := retained_typed_basic(fixture.artifact, .String)
+		complex_type, _ := retained_typed_basic(fixture.artifact, .Complex64)
+		quaternion_type, _ := retained_typed_basic(fixture.artifact, .Quaternion128)
+		rawptr_type, _ := retained_typed_basic(fixture.artifact, .Rawptr)
 		messages: [1]diagnostic.Message
 		storage: [128]u8
 		sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 		input := retained_generic_syntax_test_input(fixture)
-		input.scope, input.diagnostics = scope, &sink
-		for destination in ([?]Type_ID{integer, boolean}) {
+		input.diagnostics = &sink
+		for destination in ([?]Type_ID{integer, boolean, float, string_type, complex_type, quaternion_type, rawptr_type}) {
+			scope, _ := artifact_scope(fixture.artifact, fixture.scope, .Block)
+			variable_type := float if destination == integer || destination == boolean else destination
+			variable, _ := artifact_symbol(fixture.artifact, "x", scope, .Variable, variable_type, false, {})
+			testing.expect_value(t, retained_register_lexical_operand(fixture.checker, variable, .Value), Error.None)
+			input.scope = scope
 			sink = Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
 			report: Uncovered_Report
 			handled, error := retained_generic_nonconstant_value(input, 2, destination, 0, {}, &report)
@@ -270,5 +276,13 @@ retained_generic_nonconstant_value_keeps_argument_spelling :: proc(t: ^testing.T
 				testing.expect_value(t, messages[0].primary, source.Span{1, 0, ends[index]})
 			}
 		}
+		scope, _ := artifact_scope(fixture.artifact, fixture.scope, .Block)
+		variable, _ := artifact_symbol(fixture.artifact, "x", scope, .Variable, float, false, {})
+		testing.expect_value(t, retained_register_lexical_operand(fixture.checker, variable, .Value), Error.None)
+		input.scope = scope
+		report: Uncovered_Report
+		handled, error := retained_generic_nonconstant_value(input, 2, quaternion_type, 0, {}, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, !handled)
 	}
 }

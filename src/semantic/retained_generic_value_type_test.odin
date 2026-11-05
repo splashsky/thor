@@ -5,10 +5,15 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3generics_value_type_argument.
+// Reference: m3generics_value_type_argument and m3generics_value_nonconstant_scalar.
 @(test)
 retained_generic_value_parameter_rejects_type :: proc(t: ^testing.T) {
-	text := "f::proc($N:int){}\nf(int)"
+	for float_target in ([?]bool{false, true}) {retained_generic_value_type_call_test(t, float_target)}
+}
+
+@(private="package")
+retained_generic_value_type_call_test :: proc(t: ^testing.T, float_target: bool) {
+	text := "f::proc($N:f32){}\nf(int)" if float_target else "f::proc($N:int){}\nf(int)"
 	tokens := [?]syntax.Token{
 		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
 		{kind = .Colon, span = {1, 2, 3}}, {kind = .Kw_Proc, span = {1, 3, 7}},

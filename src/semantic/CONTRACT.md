@@ -6207,9 +6207,14 @@ array pattern such as `[N]$T`; a different concrete count is an inference miss.
 For a checked identifier, optionally parenthesized, used as an integer or Boolean value
 parameter, a nonconstant argument diagnoses the reference message at the full
 argument before checking type compatibility; its displayed spelling omits
-whitespace inside parentheses. Without a diagnostic sink it remains uncovered. A
+whitespace inside parentheses. The same finding applies to a nonconstant
+identifier whose type is identical to a floating, string, complex, quaternion,
+or raw-pointer value parameter. Other nonconstant arguments for those types
+remain uncovered because their additional assignment findings require ordering
+proof. Without a diagnostic sink this diagnostic remains uncovered. A
 single-parameter call reports the same finding for a proven complete type
-identifier supplied as the value, including parenthesized spellings. A
+identifier supplied as an integer, Boolean, floating, or string value, including
+parenthesized spellings. A
 single-parameter positional or named call with an untyped Boolean constant
 passed to an integer parameter, or an untyped integer or floating-point constant
 passed to a Boolean parameter, reports the ordinary reference conversion error at

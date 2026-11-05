@@ -1229,6 +1229,24 @@
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3generics_value_nonconstant_scalar",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_nonconstant_scalar",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter, got vf"
+    },
+    {
+      "id": "m3generics_value_nonconstant_scalar_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_value_nonconstant_scalar_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter, got (vf)"
+    },
+    {
       "id": "m3generics_value_cross_scalar",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_cross_scalar",

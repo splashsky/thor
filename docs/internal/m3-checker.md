@@ -198,6 +198,10 @@ given where a case exists.
 - Nonconstant Boolean value arguments use the same constant-required
   diagnostic as integer value arguments (`m3generics_value_bool_nonconstant`
   and `_wrapped`).
+- Same-typed nonconstant floating, string, complex, quaternion and raw-pointer
+  arguments use the constant-required diagnostic; type operands supplied to
+  floating or string parameters do likewise
+  (`m3generics_value_nonconstant_scalar` and `_wrapped`).
 - Boolean value bindings are available to procedure `where` conditions and
   retain their type and value in false-condition details
   (`m3generics_value_bool_where` and `_wrapped`).
