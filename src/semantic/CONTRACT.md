@@ -3925,6 +3925,10 @@ records an uncovered event and returns `Uncovered_Construct`. Invalid input,
 sink exhaustion, allocation, and target errors propagate as errors. Scratch,
 context strings, trees, and report storage are borrowed only during the call;
 no external I/O occurs and cancellation is possible between calls.
+An untyped nil value with no exact value is accepted for an explicit, proven
+nilable destination. Its result retains the untyped nil type for non-basic
+destinations and for `any`, and uses the destination type for other basic
+destinations. An absent, non-nilable or unproven destination remains uncovered.
 Typed basic assignment failures retain nominal names, rather than replacing
 them with their underlying basic type. If the underlying types are identical,
 the finding includes the reference's direct-cast suggestion. When two named

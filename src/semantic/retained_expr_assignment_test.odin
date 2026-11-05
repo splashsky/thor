@@ -74,3 +74,54 @@ retained_assignment_converts_and_reports_basic_mismatch :: proc(t: ^testing.T) {
 	testing.expect_value(t, any_basic_error, Error.None)
 	testing.expect_value(t, any_basic.typed, target.Basic_Kind.Int)
 }
+
+@(test)
+retained_assignment_accepts_nil_for_proven_nilable_types :: proc(t: ^testing.T) {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "nil", context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [2]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 3}},
+		{kind = .EOF, span = {1, 3, 3}, origin = 1},
+	}
+	nodes := [2]syntax.Node{
+		{kind = .File, span = {1, 0, 3}, tokens = {0, 2}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .Package)
+	nil_type, _ := retained_untyped_basic(artifact, .Nil)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	raw, _ := retained_typed_basic(artifact, .Rawptr)
+	any_type, _ := retained_typed_basic(artifact, .Any)
+	pointer, _ := artifact_pointer(artifact, integer)
+	slice, _ := artifact_slice(artifact, integer)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	value := Retained_Operand{mode = .Value, type = nil_type, provenance = {2, nodes[1].span}}
+	for example in ([?]struct {destination, converted: Type_ID}{
+		{pointer, nil_type}, {slice, nil_type}, {raw, raw}, {any_type, nil_type},
+	}) {
+		report: Uncovered_Report
+		result, error := retained_check_assignment(input, value, example.destination, "return statement", false, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.type, example.converted)
+		testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		testing.expect_value(t, result.provenance, value.provenance)
+	}
+	for destination in ([2]Type_ID{0, integer}) {
+		report: Uncovered_Report
+		_, error := retained_check_assignment(input, value, destination, "return statement", false, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+	}
+}

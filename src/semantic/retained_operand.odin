@@ -402,7 +402,28 @@ retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained
 	untyped := source_error == .None && source_basic.untyped != .Invalid
 	result := operand
 	if untyped {
-		if source_basic.untyped == .Nil || source_basic.untyped == .Uninit {
+		if source_basic.untyped == .Nil {
+			if destination == 0 || operand.mode != .Value || operand.exact != 0 {
+				return retained_expr_uncovered(input, report)
+			}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_expr_uncovered(input, report)
+			}
+			nilable, nil_error := retained_nilable(data.artifact, destination)
+			if nil_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+			if nil_error != .None {return {}, nil_error}
+			if !nilable {return retained_expr_uncovered(input, report)}
+			base, base_error := retained_underlying_type(data.artifact, destination)
+			if base_error != .None {return {}, base_error}
+			info, info_error := type_info(data.artifact, base)
+			if info_error != .None {return {}, info_error}
+			if info.kind == .Basic && info.basic.typed != .Any {result.type = destination}
+			return result, .None
+		}
+		if source_basic.untyped == .Uninit {
 			return retained_expr_uncovered(input, report)
 		}
 		target_type := destination

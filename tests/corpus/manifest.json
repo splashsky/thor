@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_nil_return", "category": "checker_returns", "path": "cases/m3runtime_nil_return", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_nil_return_wrapped", "category": "checker_returns", "path": "cases/m3runtime_nil_return_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_nil_return_invalid", "category": "checker_return_rejection", "path": "cases/m3runtime_nil_return_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"},
+    {"id": "m3runtime_nil_return_invalid_wrapped", "category": "checker_return_rejection", "path": "cases/m3runtime_nil_return_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot convert untyped value '(nil)' to 'int'"},
     {"id": "m3runtime_probe_unnamed_parameter", "category": "checker_procedures", "path": "cases/m3runtime_probe_unnamed_parameter", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_probe_unnamed_parameter_wrapped", "category": "checker_procedures", "path": "cases/m3runtime_probe_unnamed_parameter_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_probe_shared_parameter", "category": "checker_procedures", "path": "cases/m3runtime_probe_shared_parameter", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
