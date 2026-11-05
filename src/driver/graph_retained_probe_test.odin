@@ -1412,6 +1412,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-imaginary" && path != "/retained-replay" && path != "/retained-replay-wrapped" &&
 	   path != "/retained-generic-alias" && path != "/retained-generic-alias-wrapped" &&
 	   path != "/retained-generic-alias-use" &&
+	   path != "/retained-record-overload" && path != "/retained-record-overload-wrapped" &&
+	   path != "/retained-variadic-overload-duplicate" && path != "/retained-record-overload-duplicate" &&
 	   path != "/retained-uninitialized" && path != "/retained-uninitialized-wrapped" &&
 	   path != "/retained-empty-variable" && path != "/retained-empty-variable-wrapped" &&
 	   path != "/retained-when-variable" && path != "/retained-when-variable-wrapped" &&
@@ -2996,6 +2998,16 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc(x: $T) -> T {return x}\na :: f\nmain :: proc() {a(1)}\n"
 	case "/retained-generic-alias-use/b.odin":
 		text = "package p\n"
+	case "/retained-record-overload/a.odin":
+		text = "package p\nQ :: struct($T:typeid) {x:T}\nf :: proc(q:^$X/Q($T),x:T) {}\ng :: proc(q:^$X/Q($T),x:..T) {}\nh :: proc{f,g}\n"
+	case "/retained-record-overload-wrapped/a.odin":
+		text = "package p\nQ :: (struct($T:typeid) {x:(T)})\nf :: proc(q:(^(($X/Q($T)))),x:(T)) {}\ng :: proc(q:(^(($X/Q($T)))),x:..(T)) {}\nh :: proc{f,g}\n"
+	case "/retained-variadic-overload-duplicate/a.odin":
+		text = "package p\nf :: proc(x:[]$T) {}\ng :: proc(x:..$T) {}\nh :: proc{f,g}\n"
+	case "/retained-record-overload-duplicate/a.odin":
+		text = "package p\nQ :: struct($T:typeid) {x:T}\nf :: proc(q:^Q(int),x:[]$T) {}\ng :: proc(q:^Q(int),x:..$T) {}\nh :: proc{f,g}\n"
+	case "/retained-record-overload/b.odin", "/retained-record-overload-wrapped/b.odin", "/retained-variadic-overload-duplicate/b.odin", "/retained-record-overload-duplicate/b.odin":
+		text = "package p\n"
 	case "/retained-uninitialized/a.odin":
 		text = "package p\nvalue, other: int\nitems: []^int\n"
 	case "/retained-uninitialized-wrapped/a.odin":
@@ -3367,6 +3379,30 @@ graph_retained_generic_procedure_alias_use_fails_closed :: proc(t: ^testing.T) {
 	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+}
+
+// Reference: m3fmt_group_record_variadic and m3fmt_group_variadic_duplicate.
+@(test)
+graph_retained_generic_record_overloads_distinguish_parameters :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-record-overload", .Completeness},
+		{"/retained-record-overload-wrapped", .Completeness},
+		{"/retained-variadic-overload-duplicate", .Resolution},
+		{"/retained-record-overload-duplicate", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, example.stage)
+	}
 }
 
 @(test)

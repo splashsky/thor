@@ -6902,6 +6902,11 @@ group are transparent. A proven procedure-group member is rejected rather than
 flattened: an identifier reports an invalid entity name and a resolved selector
 reports a non-procedure entity. Resolved selectors can supply procedure members
 under the same signature and publication checks as identifiers.
+For proven generic headers, record-type argument bindings are carried into
+parameter-pattern comparison even when record-instance identity remains
+unproven. A proven difference in any parameter establishes distinct
+signatures independently of an unproven parameter. If no parameter differs
+and any comparison remains unproven, the group stays uncovered.
 Invalid binary, call, index, and slice entries are
 classified without evaluating their operands. A proven constant Boolean `where` condition is evaluated
 before its member: false omits the entry, and true checks the underlying member.

@@ -143,6 +143,74 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_group_record_duplicate",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_group_record_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3fmt_group_record_duplicate_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_group_record_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3fmt_group_record_variadic",
+      "category": "checker_generics",
+      "path": "cases/m3fmt_group_record_variadic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_group_record_variadic_wrapped",
+      "category": "checker_generics",
+      "path": "cases/m3fmt_group_record_variadic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_group_record_named",
+      "category": "checker_generics",
+      "path": "cases/m3fmt_group_record_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_group_record_named_wrapped",
+      "category": "checker_generics",
+      "path": "cases/m3fmt_group_record_named_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_group_variadic_duplicate",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_group_variadic_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3fmt_group_variadic_duplicate_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_group_variadic_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3fmt_generic_alias",
       "category": "checker_generics",
       "path": "cases/m3fmt_generic_alias",

@@ -5,6 +5,7 @@ import "../syntax"
 @(private="package")
 Retained_Group_Pattern_Kind :: enum {
 	Generic,
+	Unknown,
 	Pointer,
 	Multi_Pointer,
 	Slice,
@@ -136,9 +137,67 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		type, type_error := retained_resolve_type(nested, &report)
 		if type_error != .None {return 0, type_error}
 		return retained_group_pattern_append(pattern, {.Concrete, 0, type, 0, 0})
+	case .Call_Expression:
+		return retained_group_pattern_record(input, inner, pattern, depth + 1)
 	case:
 		return 0, .Uncovered_Construct
 	}
+}
+
+@(private="package", require_results)
+retained_group_pattern_record :: proc(input: Retained_Check_Input, id: syntax.Node_ID, pattern: ^Retained_Group_Pattern, depth: int) -> (int, Error) {
+	callee, callee_error := syntax.first_child(input.tree, id)
+	arguments, arguments_error := syntax.next_sibling(input.tree, callee)
+	if callee_error != .None || arguments_error != .None || callee == 0 || arguments == 0 {return 0, .Invalid_Value}
+	argument_list, list_error := syntax.node(input.tree, arguments)
+	after, after_error := syntax.next_sibling(input.tree, arguments)
+	if list_error != .None || argument_list.kind != .Argument_List || after_error != .None || after != 0 {
+		return 0, .Invalid_Value
+	}
+	nested := input
+	nested.node, nested.expected_type, nested.diagnostics, nested.retention_owner = callee, 0, nil, 0
+	report: Uncovered_Report
+	operand, operand_error := check_retained_expression(nested, &report)
+	if operand_error != .None {return 0, operand_error}
+	if operand.mode != .Generic_Record || operand.generic_record_owner == 0 {return 0, .Uncovered_Construct}
+	record, recognized, record_error := retained_generic_record_declaration(nested, operand.generic_record_owner, &report)
+	if record_error != .None {return 0, record_error}
+	if !recognized {return 0, .Uncovered_Construct}
+	defer delete(record.parameters)
+	seen := make([]bool, len(record.parameters), input.scratch)
+	if len(record.parameters) != 0 && seen == nil {return 0, .Allocation_Failed}
+	defer delete(seen, input.scratch)
+	position, count := 0, 0
+	named := false
+	for argument, argument_error := syntax.first_child(input.tree, arguments); argument != 0; {
+		if argument_error != .None {return 0, .Invalid_Value}
+		node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None {return 0, .Invalid_Value}
+		value, parameter := argument, position
+		if node.kind == .Named_Argument {
+			named = true
+			name, named_value, name_error := retained_named_call_argument(input, argument)
+			if name_error != .None {return 0, name_error}
+			value, parameter = named_value, -1
+			for item, i in record.parameters {
+				if item.name == name {parameter = i; break}
+			}
+		} else {
+			if named {return 0, .Uncovered_Construct}
+			position += 1
+		}
+		if parameter < 0 || parameter >= len(record.parameters) || seen[parameter] {return 0, .Uncovered_Construct}
+		seen[parameter] = true
+		if record.parameters[parameter].type == 0 {
+			_, type_error := retained_group_pattern_type(input, value, pattern, depth)
+			if type_error != .None {return 0, type_error}
+		}
+		count += 1
+		argument, argument_error = syntax.next_sibling(input.tree, argument)
+		if argument_error != .None {return 0, .Invalid_Value}
+	}
+	if count != len(record.parameters) {return 0, .Uncovered_Construct}
+	return retained_group_pattern_append(pattern, {.Unknown, 0, 0, 0, 0})
 }
 
 @(private="package", require_results)
@@ -174,6 +233,7 @@ retained_group_pattern_polymorphic :: proc(pattern: ^Retained_Group_Pattern, id:
 		if current <= 0 || current > len(pattern.nodes) {return false, .Invalid_Value}
 		node := pattern.nodes[current - 1]
 		if node.kind == .Generic {return true, .None}
+		if node.kind == .Unknown {return false, .Uncovered_Construct}
 		if node.kind == .Concrete {return false, .None}
 		if node.kind == .Map {
 			key, key_error := retained_group_pattern_polymorphic(pattern, node.key)
@@ -297,6 +357,7 @@ retained_group_pattern_equal :: proc(artifact: Artifact, first: ^Retained_Group_
 		return false, false, .Uncovered_Construct
 	}
 	left, right := first.nodes[a - 1], second.nodes[b - 1]
+	if left.kind == .Unknown || right.kind == .Unknown {return false, false, .None}
 	if left.kind == .Concrete && right.kind == .Concrete {
 		equal, error := types_equal(artifact, left.type, right.type)
 		return equal, error == .None, error
@@ -355,11 +416,13 @@ retained_generic_group_pattern_distinct :: proc(input: Retained_Check_Input, fir
 	if error := retained_group_pattern_build(input, second, &b); error != .None {return false, error}
 	if len(a.parameters) != len(b.parameters) {return true, .None}
 	artifact := (^Retained_Checker_Data)(input.checker).artifact
+	unknown := false
 	for parameter, index in a.parameters {
 		equal, known, error := retained_group_pattern_equal(artifact, &a, parameter, &b, b.parameters[index], 0)
 		if error != .None {return false, error}
-		if !known {return false, .Uncovered_Construct}
+		if !known {unknown = true; continue}
 		if !equal {return true, .None}
 	}
+	if unknown {return false, .Uncovered_Construct}
 	return false, .None
 }
