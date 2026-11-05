@@ -4040,6 +4040,13 @@ concatenation, and other contextual conditions. Unsupported types return
 `Invalid_Kind` rather than a negative answer. These helpers borrow the
 artifact only for the call, allocate nothing, and perform no I/O.
 
+Runtime shifts of typed scalar integers retain the left operand's type and
+produce a value. The amount must be an untyped integer constant or a typed
+unsigned integer; constant amounts are checked for negativity and the
+reference's 1024 limit even when the shifted operand is not constant. Untyped
+left operands with runtime amounts, unsupported amount types and WebAssembly
+128-bit helper dependencies remain uncovered.
+
 The package-private `retained_integer_zero_policy` maps the supplied checking
 options to the exact engine's integer zero-divisor policy. `Unspecified`
 selects the reference default, `Trap`; invalid enum values return

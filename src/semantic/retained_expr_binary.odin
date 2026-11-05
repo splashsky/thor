@@ -335,7 +335,9 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	result_type := left.type
 	if shift {
-		if left.mode != .Constant || right.mode != .Constant || left_class != .Integer || right_class != .Integer {
+		if left_class != .Integer || right_class != .Integer ||
+		   left_untyped && (left.mode != .Constant || right.mode != .Constant) ||
+		   right_untyped && right.mode != .Constant {
 			return retained_expr_uncovered(input, report)
 		}
 		if !right_untyped {
@@ -344,6 +346,13 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			destination, destination_error := retained_exact_destination(input.description, right_base.typed)
 			if destination_error != .None {return {}, destination_error}
 			if destination.kind != .Uint {return retained_expr_uncovered(input, report)}
+		}
+		if input.description.architecture == "wasm32" || input.description.architecture == "wasm64" {
+			for operand in ([2]Retained_Operand{left, right}) {
+				basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+				if basic_error != .None {return {}, basic_error}
+				if basic.typed == .I128 || basic.typed == .U128 {return retained_expr_uncovered(input, report)}
+			}
 		}
 	} else if logical && left_class == .Bool && right_class == .Bool {
 		// Logical operands may have different boolean types.
@@ -404,6 +413,16 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if right.mode == .Constant {
 		if right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 		right_value := data.values[int(right.exact) - 1].value
+		if shift {
+			if right_value.kind != .Integer {return retained_expr_uncovered(input, report)}
+			zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+			maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1024"}, {}, {}, {}}}
+			negative, negative_error := exact_compare(.Less, right_value, zero, input.scratch)
+			over, over_error := exact_compare(.Greater, right_value, maximum, input.scratch)
+			if negative_error != .None {return {}, negative_error}
+			if over_error != .None {return {}, over_error}
+			if negative || over {return retained_shift_error(input, report, node, right_id, negative)}
+		}
 		if !is_comparison && (op == .Div || op == .Rem || op == .Modulo) &&
 		   (left.mode == .Constant || class == .Integer) &&
 		   (right_value.kind == .Integer || right_value.kind == .Rational || right_value.kind == .Float) {
@@ -444,16 +463,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 	left_value := data.values[int(left.exact) - 1].value
 	right_value := data.values[int(right.exact) - 1].value
-	if shift {
-		if left_value.kind != .Integer || right_value.kind != .Integer {return retained_expr_uncovered(input, report)}
-		zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
-		maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1024"}, {}, {}, {}}}
-		negative, negative_error := exact_compare(.Less, right_value, zero, input.scratch)
-		over, over_error := exact_compare(.Greater, right_value, maximum, input.scratch)
-		if negative_error != .None {return {}, negative_error}
-		if over_error != .None {return {}, over_error}
-		if negative || over {return retained_shift_error(input, report, node, right_id, negative)}
-	}
+	if shift && left_value.kind != .Integer {return retained_expr_uncovered(input, report)}
 	if is_comparison {
 		if basic.typed == .String16 || basic.typed == .CString16 {return retained_expr_uncovered(input, report)}
 		value, compare_error := exact_compare(comparison, left_value, right_value, input.scratch)
