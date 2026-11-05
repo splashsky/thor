@@ -30,7 +30,10 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	}
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None || child == 0 {return {}, .Invalid_Value}
-	if value.provenance.id != child {return {}, .Invalid_Value}
+	child_node, child_node_error := syntax.node(input.tree, child)
+	if child_node_error != .None || value.provenance.id != child || value.provenance.span != child_node.span {
+		return {}, .Invalid_Value
+	}
 	operator, operator_error := syntax.next_sibling(input.tree, child)
 	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
 	operator_node, operator_node_error := syntax.node(input.tree, operator)
@@ -52,6 +55,11 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	   node.kind == .Or_Branch_Expression && token.kind != .Kw_Or_Break && token.kind != .Kw_Or_Continue {
 		return {}, .Invalid_Value
 	}
+	if value.mode == .Invalid {
+		result := value
+		result.provenance = {input.node, node.span}
+		return result, .None
+	}
 	resolution, resolution_error := retained_resolve_branch_target(
 		input, node.kind == .Or_Branch_Expression, token.kind == .Kw_Or_Continue, false,
 	)
@@ -69,7 +77,7 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		if valid_error != .None {return {}, valid_error}
 		if !valid {
 			_, nil_error := retained_nilable(data.artifact, failure)
-			if nil_error == .Invalid_Kind || node.kind != .Or_Return_Expression {
+			if nil_error == .Invalid_Kind {
 				return retained_expr_uncovered(input, report)
 			}
 			if nil_error != .None {return {}, nil_error}
@@ -83,12 +91,27 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			messages: [1]diagnostic.Message
 			labels: [1]diagnostic.Label
 			text: [8192]u8
-			diagnostic_count, report_error := check_or_optional("or_return", value.provenance.span, spelling, messages[:], labels[:], text[:])
+			name := "or_return"
+			if token.kind == .Kw_Or_Break {name = "or_break"}
+			if token.kind == .Kw_Or_Continue {name = "or_continue"}
+			diagnostic_count, report_error := check_or_optional(name, value.provenance.span, spelling, messages[:], labels[:], text[:])
 			if report_error != .None {return {}, report_error}
 			if diagnostic_count != 1 {return {}, .Invalid_Value}
 			messages[0].help = ""
 			if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
 				return {}, diagnostic_error
+			}
+			if node.kind == .Or_Branch_Expression {
+				prefix := "'or_break' requires a boolean or nil-able type, got "
+				if token.kind == .Kw_Or_Continue {prefix = "'or_continue' requires a boolean or nil-able type, got "}
+				if len(spelling) > max(int) - len(prefix) {return {}, .Too_Large}
+				buffer := make([]u8, len(prefix) + len(spelling), scratch)
+				if buffer == nil {return {}, .Allocation_Failed}
+				at := copy(buffer, prefix)
+				at += copy(buffer[at:], spelling)
+				if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM034", severity = .Error, primary = node.span, message = string(buffer[:at]),
+				}); diagnostic_error != .None {return {}, diagnostic_error}
 			}
 		}
 	}
@@ -102,6 +125,15 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			label_error := retained_stmt_labeled_branch(input, next, token.kind == .Kw_Or_Continue, report, true)
 			return result, label_error
 		}
+		if resolution.target == 0 {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			message := "'or_break' only allowed in non-inline loops or 'switch' statements"
+			if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
+				message = message,
+			}); diagnostic_error != .None {return {}, diagnostic_error}
+		}
 		if resolution.in_defer {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			message := "'or_break' cannot be used within a 'defer'"
@@ -110,14 +142,6 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 				code = "SEM010", severity = .Error, primary = node.span, message = message,
 			}); diagnostic_error != .None {return {}, diagnostic_error}
 		}
-		if resolution.target != 0 {return result, .None}
-		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-		message := "'or_break' only allowed in non-inline loops or 'switch' statements"
-		if token.kind == .Kw_Or_Continue {message = "'or_continue' only allowed in non-inline loops"}
-		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM010", severity = .Error, primary = {token.span.file, token.span.start, token.span.start},
-			message = message,
-		}); diagnostic_error != .None {return {}, diagnostic_error}
 		return result, .None
 	}
 	count, count_error := proc_result_count(data.artifact, input.enclosing_procedure)

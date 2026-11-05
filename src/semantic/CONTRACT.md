@@ -5760,7 +5760,8 @@ Optional branches with a boolean or nilable
 status also check their nearest lexical target: `or_break` accepts a non-unrolled loop
 body or value-switch case body, while `or_continue` accepts a non-unrolled loop
 body. Missing targets are diagnosed. Deferred branches also report a defer
-error, and a deferred block hides targets outside it while retaining nested
+error after a missing-target diagnostic, each consuming an error-budget slot.
+A deferred block hides targets outside it while retaining nested
 targets. Labeled branches use the lexical body's resolved label and flow
 collector, including the reference's defer and target-kind diagnostics.
 Type-switch cases remain uncovered. A checked `or_break`
@@ -5770,8 +5771,10 @@ A boolean- or nilable-status `or_return` statement accepts a final procedure
 result when the assignment predicate proves the conversion, including `any`.
 Boolean statuses also allow conversion among boolean types. Multiple results must be named;
 otherwise it reports the reference's named-results error at the expression.
-For a status proven neither boolean nor nilable, `or_return` first reports the
-optional-value diagnostic at its child, then checks the result and defer rules.
+For a status proven neither boolean nor nilable, optional exits first report the
+optional-value diagnostic at the child. Branches then report their status
+constraint at the exit; all exits continue with their result, target and defer
+rules, consuming a separate budget slot for each finding.
 Boxing into `any` remains uncovered when retention or no-RTTI policy applies.
 When the final result is proven incompatible, it reports the reference
 assignment diagnostic and result-type note. An unnamed multiple-result
@@ -5789,7 +5792,7 @@ the resolved type identity. A child finding is preserved without a duplicate
 statement finding. Other spellings and operand modes report uncovered; a missing
 sink also reports uncovered when a statement finding is required.
 
-An `or_return` expression checks its child with the enclosing expected type.
+An `or_return`, `or_break`, or `or_continue` expression checks its child with the enclosing expected type.
 If the child returns an invalid operand, its existing findings are preserved,
 the operand retains the outer expression's provenance, and optional-exit
 splitting is not attempted. Child errors and missing diagnostic evidence
@@ -5802,7 +5805,8 @@ operand previously returned by expression checking of its direct child in the
 same tree and checker. The caller must pass that checked operand unchanged and
 must preserve its diagnostics and contextual type hint; matching node provenance
 is validated, but the operation cannot authenticate the checking transaction.
-It splits the operand using `retained_optional_split` and checks the status,
+For an invalid child it preserves the child finding without checking the exit
+context. Otherwise it splits the operand using `retained_optional_split` and checks the status,
 enclosing procedure results, lexical branch target, and defer restrictions
 described above. A boolean failure is also accepted when assignment to the final
 result type is independently proven, including an `any` result; other unproven

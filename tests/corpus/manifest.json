@@ -68829,6 +68829,130 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3stmt_or_return_forms",
+      "category": "expression_acceptance",
+      "path": "cases/m3stmt_or_return_forms",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_or_return_forms_wrapped",
+      "category": "expression_acceptance",
+      "path": "cases/m3stmt_or_return_forms_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3stmt_or_return_result_rules",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_result_rules",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' within a procedure with more than 1 return value requires that the return values are named"
+    },
+    {
+      "id": "m3stmt_or_return_result_rules_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_result_rules_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' within a procedure with more than 1 return value requires that the return values are named"
+    },
+    {
+      "id": "m3expr_or_branch_invalid_operand",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_branch_invalid_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "m3expr_or_branch_invalid_operand_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_branch_invalid_operand_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "m3stmt_or_break_bad_status_budget",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_break_bad_status_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_break' expects an"
+    },
+    {
+      "id": "m3stmt_or_break_bad_status_budget_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_break_bad_status_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_break' expects an"
+    },
+    {
+      "id": "m3stmt_or_continue_bad_status_budget",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_continue_bad_status_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_continue' expects an"
+    },
+    {
+      "id": "m3stmt_or_continue_bad_status_budget_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_continue_bad_status_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_continue' expects an"
+    },
+    {
+      "id": "m3stmt_or_break_defer_budget",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_break_defer_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "'or_break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
+      "id": "m3stmt_or_break_defer_budget_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_break_defer_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "'or_break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
+      "id": "m3stmt_or_continue_defer_budget",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_continue_defer_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "'or_continue' only allowed in non-inline loops"
+    },
+    {
+      "id": "m3stmt_or_continue_defer_budget_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_continue_defer_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "'or_continue' only allowed in non-inline loops"
+    },
+    {
       "id": "m3stmt_or_return_invalid_status",
       "category": "expression_rejection",
       "path": "cases/m3stmt_or_return_invalid_status",
