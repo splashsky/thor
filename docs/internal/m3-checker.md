@@ -190,6 +190,8 @@ given where a case exists.
 - Record `where` runs after binding and before fields, with the record keyword as caller location; multiple failures merge into one finding and duplicate instances are suppressed (`m3generics_record_where_false`, `m3generics_record_where_order`).
 - Value-layout self-cycles report at the record keyword; checking several cycles together can change later messages (`m3generics_cycle_bare`, `m3generics_cycle_order`).
 - Record arity mismatch is reported before parameter binding; more findings can follow (`m3generics_record_arity_few`).
+- An undeclared `$` result name nested under pointer prefixes reports at the
+  name (`m3generics_return_nested_pointer` and `_wrapped`).
 - A type passed to a record value parameter produces assignment and
   nonconstant findings at the same position; both consume error-budget slots
   even though the same-position rendering retains the first

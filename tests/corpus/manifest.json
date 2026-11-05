@@ -67677,6 +67677,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_return_nested_pointer",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 35, "line": 2, "column": 23},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_return_nested_pointer_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_return_nested_pointer_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'U' in return type",
+      "diagnostic_position": {"offset": 39, "line": 2, "column": 27},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_return_parenthesized",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_return_parenthesized",

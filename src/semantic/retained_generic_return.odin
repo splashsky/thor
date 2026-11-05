@@ -6,8 +6,28 @@ import "../syntax"
 
 @(private="package", require_results)
 retained_generic_return_error :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
-	inner, node, node_error := retained_builtin_unparen(input.tree, id)
-	if node_error != .None {return false, .Invalid_Value}
+	current := id
+	inner: syntax.Node_ID
+	node: syntax.Node
+	for _ in 0..<64 {
+		node_error: Error
+		inner, node, node_error = retained_builtin_unparen(input.tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind != .Pointer_Type {break}
+		prefix, prefix_error := syntax.first_child(input.tree, inner)
+		if prefix_error != .None || prefix == 0 {return false, .Invalid_Value}
+		prefix_node, prefix_node_error := syntax.node(input.tree, prefix)
+		element, element_error := syntax.next_sibling(input.tree, prefix)
+		if prefix_node_error != .None || element_error != .None || element == 0 ||
+		   prefix_node.kind != .Operator || u64(prefix_node.tokens.end) != u64(prefix_node.tokens.start) + 1 {
+			return false, .Invalid_Value
+		}
+		token, token_error := syntax.token(input.tree, prefix_node.tokens.start)
+		after, after_error := syntax.next_sibling(input.tree, element)
+		if token_error != .None || token.kind != .Pointer || token.span != prefix_node.span ||
+		   after_error != .None || after != 0 {return false, .Invalid_Value}
+		current = element
+	}
 	if node.kind != .Polymorphic_Type {return false, .None}
 	operator, operator_error := syntax.first_child(input.tree, inner)
 	if operator_error != .None || operator == 0 {return false, .Invalid_Value}
