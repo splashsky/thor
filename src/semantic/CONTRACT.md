@@ -1582,11 +1582,12 @@ and removed by rollback. It is not an effective target/flag-specific storage
 decision and does not authorize lowering. Without an initializer, each
 name resolves to its explicitly declared, proven non-polymorphic type; a
 direct or named empty union remains uncovered. With an initializer, the
-declaration must have one name and one initializer. The initializer must check as a value of a typed basic scalar, or
-an untyped boolean, integer, rune, float, or complex number which can be
-defaulted. An explicit type must resolve to a basic scalar and be assignable
-through the existing assignment checker. Untyped strings, aggregate values,
-multiple initialized names, other attributes, and unsupported conversions
+declaration must have one name and one initializer. The initializer must check
+as a single non-tuple value, and its inferred or explicitly declared variable
+type must be proven. An explicit type is checked using the existing assignment
+checker and remains the variable's type even when the initializer has another
+assignable type. Untyped values must be defaulted or converted by that checker.
+Multiple initialized names, other attributes, and unsupported conversions
 fail closed. Success sets the symbol's type and returns a variable operand
 with writable-origin evidence; its accepted attribute set excludes `rodata`.
 The exact initializer value is not a variable constant. An already assigned

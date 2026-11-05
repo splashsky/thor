@@ -74252,6 +74252,40 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_global_composite",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_global_composite",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_global_composite_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_global_composite_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_global_composite_mismatch",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_global_composite_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "m3fmt_global_composite_mismatch_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_global_composite_mismatch_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
       "id": "m3fmt_inferred_array",
       "category": "checker_expressions",
       "path": "cases/m3fmt_inferred_array",

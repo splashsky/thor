@@ -376,10 +376,8 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 			data.declarations[index].state = .Resolved
 			return operand, .None
 		}
-		basic, basic_error := retained_underlying_basic(data.artifact, destination)
-		if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
-		if basic_error != .None {return {}, basic_error}
-		if basic.untyped != .Invalid || basic.typed == .Invalid {
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, destination, &path, 0) {
 			return {}, retained_uncovered_node(declaration_input, report)
 		}
 		declaration_input.expected_type = destination
@@ -391,21 +389,24 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	if value.mode != .Constant && value.mode != .Value && value.mode != .Variable {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
+	is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, value)
+	if tuple_error != .None {return {}, tuple_error}
+	if is_tuple {return {}, retained_uncovered_node(declaration_input, report)}
 	assigned, assignment_error := retained_check_assignment(declaration_input, value, destination, "variable declaration", false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid || assigned.type == 0 {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
-	basic, basic_error := retained_underlying_basic(data.artifact, assigned.type)
-	if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
-	if basic_error != .None {return {}, basic_error}
-	if basic.untyped != .Invalid || basic.typed == .Invalid {
+	variable_type := assigned.type
+	if destination != 0 {variable_type = destination}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, variable_type, &path, 0) {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
-	if type_error := artifact_assign_symbol_type(data.artifact, symbol, assigned.type); type_error != .None {
+	if type_error := artifact_assign_symbol_type(data.artifact, symbol, variable_type); type_error != .None {
 		return {}, type_error
 	}
-	operand := Retained_Operand{mode = .Variable, type = assigned.type, symbol = symbol, writable_indirect = true}
+	operand := Retained_Operand{mode = .Variable, type = variable_type, symbol = symbol, writable_indirect = true}
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Resolved
 	return operand, .None
