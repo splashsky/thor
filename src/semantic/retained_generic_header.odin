@@ -482,7 +482,7 @@ retained_generic_no_alias_type :: proc(input: Retained_Check_Input, id: syntax.N
 }
 
 @(private="package", require_results)
-retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Symbol_ID) -> (bool, Error) {
+retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Symbol_ID, variadic: ^bool = nil) -> (bool, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	entry, found, entry_error := retained_generic_declaration(data, owner)
 	if entry_error != .None {return false, entry_error}
@@ -564,6 +564,7 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 	definition.context_availability = .Available if convention == "" else .Unavailable
 	header := Retained_Generic_Header{}
 	defer delete(header.names)
+	saw_variadic := false
 	part, part_error := syntax.first_child(definition.tree, parameters)
 	if part_error != .None {return false, .Invalid_Value}
 	for part != 0 {
@@ -573,7 +574,11 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 		info, info_error := retained_proc_part_type(definition, part, false, &report)
 		if info_error == .Uncovered_Construct {return false, .None}
 		if info_error != .None {return false, info_error}
-		if info.variadic || info.c_vararg || info.invalid_c_vararg || info.using_param {return false, .None}
+		if info.c_vararg || info.invalid_c_vararg || info.using_param {return false, .None}
+		if info.variadic {
+			if saw_variadic || info.default_node != 0 {return false, .None}
+			saw_variadic = true
+		} else if saw_variadic && info.default_node == 0 {return false, .None}
 		names, names_error := syntax.first_child(definition.tree, part)
 		if names_error != .None || names == 0 {return false, .Invalid_Value}
 		names_node, names_node_error := syntax.node(definition.tree, names)
@@ -681,7 +686,7 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			name, name_error = syntax.next_sibling(definition.tree, name)
 			if name_error != .None {return false, .Invalid_Value}
 		}
-		if info.default_node != 0 && name_count != 1 {return false, .None}
+		if (info.default_node != 0 || info.variadic) && name_count != 1 {return false, .None}
 		part, part_error = syntax.next_sibling(definition.tree, part)
 		if part_error != .None {return false, .Invalid_Value}
 	}
@@ -806,6 +811,7 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			if next != 0 {return false, .None}
 		}
 	}
+	if variadic != nil {variadic^ = saw_variadic}
 	return true, .None
 }
 

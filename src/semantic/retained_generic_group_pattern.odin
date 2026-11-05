@@ -228,6 +228,7 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 		for part != 0 {
 			info, info_error := retained_proc_part_type(definition, part, false, &report)
 			if info_error != .None {return info_error}
+			if info.variadic {return .Uncovered_Construct}
 			names, names_error := syntax.first_child(definition.tree, part)
 			if names_error != .None || names == 0 {return .Invalid_Value}
 			names_node, names_node_error := syntax.node(definition.tree, names)

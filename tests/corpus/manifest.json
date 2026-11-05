@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_variadic",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_variadic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_variadic_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_variadic_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_variadic_invalid",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_variadic_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A variadic parameter may not have a default value"
+    },
+    {
+      "id": "m3runtime_generic_variadic_invalid_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_variadic_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A variadic parameter may not have a default value"
+    },
+    {
+      "id": "m3runtime_generic_variadic_group",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_variadic_group",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_generic_variadic_group_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_variadic_group_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3runtime_generic_no_broadcast",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_no_broadcast",

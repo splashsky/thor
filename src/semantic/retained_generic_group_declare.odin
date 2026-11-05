@@ -6,7 +6,9 @@ retained_generic_group_member_template :: proc(input: Retained_Check_Input, memb
 	if error == .Uncovered_Construct || error == .Unresolved {error = .None}
 	if error != .None {return {}, false, false, error}
 	if simple {return template, true, true, .None}
-	proven, proof_error := retained_prove_generic_procedure(input, member)
+	variadic := false
+	proven, proof_error := retained_prove_generic_procedure(input, member, &variadic)
+	if variadic {return {}, false, false, .None}
 	return {}, false, proven, proof_error
 }
 

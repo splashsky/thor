@@ -5150,6 +5150,9 @@ carrying that policy and invalid parameter types remain uncovered.
 `#no_broadcast` on represented generic procedure parameters other than type
 parameters may be validated for template deferral; ordinary signatures and
 calls retain no such proof.
+Generic headers may defer a single non-C variadic parameter with a proven
+element type and independently checked trailing defaults. Variadic group
+membership remains uncovered until overload identity is proven.
 Fixed-array lengths and fixed-capacity dynamic-array capacities in deferred
 headers may be independently checked integer constants, unconstrained
 polymorphic type names, or authenticated polymorphic value parameters.
