@@ -86,6 +86,10 @@ retained_body_accepts_matching_assigned_owner_signature :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, signature_error, Error.None) {return}
 	if !testing.expect_value(t, artifact_assign_symbol_type(artifact, owner, signature), Error.None) {return}
 	testing.expect_value(t, retained_check_procedure_body(input, &report), Error.None)
+	saved := retained_generic_checkpoint(checker)
+	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Enabled), Error.None)
+	testing.expect_value(t, retained_check_procedure_body(input, &report), Error.None)
+	retained_generic_rollback(checker, saved)
 	testing.expect_value(t, retained_record_instrumentation(checker, owner, .Default, 1), Error.None)
 	testing.expect_value(t, retained_check_procedure_body(input, &report), Error.None)
 	procedure, procedure_error := retained_procedure_for_owner(artifact, owner)

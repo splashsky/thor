@@ -4315,7 +4315,7 @@ graph_retained_program_checks_context_scope :: proc(t: ^testing.T) {
 graph_retained_program_checks_file_instrumentation :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-file-no-instrumentation", .Completeness}, {"/retained-file-no-instrumentation-wrapped", .Completeness},
-		{"/retained-file-instrumentation-override", .Bodies}, {"/retained-file-instrumentation-override-wrapped", .Bodies},
+		{"/retained-file-instrumentation-override", .Completeness}, {"/retained-file-instrumentation-override-wrapped", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -4570,7 +4570,7 @@ graph_retained_program_checks_private_type_aliases :: proc(t: ^testing.T) {
 graph_retained_program_checks_instrumentation_policy :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-no-instrumentation", .Completeness}, {"/retained-no-instrumentation-wrapped", .Completeness},
-		{"/retained-instrumentation-enabled", .Bodies}, {"/retained-instrumentation-enabled-wrapped", .Bodies},
+		{"/retained-instrumentation-enabled", .Completeness}, {"/retained-instrumentation-enabled-wrapped", .Completeness},
 		{"/retained-instrumentation-invalid", .Resolution}, {"/retained-instrumentation-invalid-wrapped", .Resolution},
 		{"/retained-instrumentation-required", .Completeness}, {"/retained-instrumentation-required-wrapped", .Completeness},
 		{"/retained-instrumentation-call", .Resolution}, {"/retained-instrumentation-call-wrapped", .Resolution},

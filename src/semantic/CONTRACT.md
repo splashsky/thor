@@ -3686,8 +3686,9 @@ which an explicit procedure attribute may override. The checker retains this
 per-procedure policy, copies it in forks, and
 removes new facts on rollback. A named nested procedure's checked policy is
 recorded against its lexical symbol while that symbol is being resolved.
-A body or direct call with explicitly enabled
-instrumentation remains uncovered until its possible hook effects are represented.
+Instrumentation policy does not alter body checking. A direct call with
+explicitly enabled instrumentation remains uncovered until its possible hook
+effects are represented.
 The absence of this attribute does not establish an effective instrumentation
 policy or authorize lowering. Non-Boolean and unproven attribute values remain
 uncovered.
