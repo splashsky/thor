@@ -21,18 +21,35 @@ RETAINED_FAST_MATH_FIELDS :: [?]Retained_Target_Enum_Field{
 	{"Allow_Reciprocal", ""}, {"Allow_Contract", ""}, {"Approx_Func", ""},
 }
 
+Retained_Intrinsics_Field :: struct {
+	name: string,
+	type: target.Basic_Kind,
+}
+
 Retained_Intrinsics_Metadata :: struct {
 	target_known: bool,
 	description: target.Description,
 	atomic_memory_order_known: bool,
 	fast_math_known: bool,
+	c_va_list_fields: []Retained_Intrinsics_Field,
 }
 
 @(require_results)
 retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_ID, metadata := Retained_Intrinsics_Metadata{}) -> Error {
 	if checker == nil {return .Invalid_Value}
-	if (metadata.atomic_memory_order_known || metadata.fast_math_known) && !metadata.target_known ||
+	if (metadata.atomic_memory_order_known || metadata.fast_math_known || metadata.c_va_list_fields != nil) && !metadata.target_known ||
 	   metadata.target_known && !target.valid_description(metadata.description) {return .Invalid_Value}
+	if metadata.c_va_list_fields != nil && len(metadata.c_va_list_fields) == 0 {return .Invalid_Value}
+	for field, i in metadata.c_va_list_fields {
+		if field.name == "" || field.type <= .Invalid || field.type > .F64be {return .Invalid_Value}
+		layout := target.basic_layout(metadata.description, field.type)
+		if layout.size == 0 || layout.align == 0 {return .Invalid_Value}
+		if field.name != "_" {
+			for previous in metadata.c_va_list_fields[:i] {
+				if previous.name == field.name {return .Invalid_Value}
+			}
+		}
+	}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return artifact_error}
@@ -92,6 +109,25 @@ retained_initialize_intrinsics :: proc(checker: Retained_Checker, scope: Scope_I
 		if reserve(&data.intrinsics, len(data.intrinsics) + 2) != nil {return .Allocation_Failed}
 		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, 0, flag})
 		append(&data.intrinsics, Retained_Intrinsic_Binding{set_symbol, 0, named_set})
+	}
+	if metadata.c_va_list_fields != nil {
+		members, member_error := artifact_scope(data.artifact, 0, .Block)
+		if member_error != .None {return member_error}
+		for field in metadata.c_va_list_fields {
+			field_type, type_error := retained_typed_basic(data.artifact, field.type)
+			if type_error != .None {return type_error}
+			_, symbol_error := artifact_symbol(data.artifact, field.name, members, .Variable, field_type, false, {})
+			if symbol_error != .None {return symbol_error}
+		}
+		record, record_error := retained_struct_type(data.artifact, members)
+		if record_error != .None {return record_error}
+		named, named_error := artifact_distinct(data.artifact, record)
+		if named_error != .None {return named_error}
+		symbol, symbol_error := artifact_symbol(data.artifact, "c_va_list", scope, .Type_Name, named, false, {})
+		if symbol_error != .None {return symbol_error}
+		if len(data.intrinsics) == max(int) {return .Too_Large}
+		if reserve(&data.intrinsics, len(data.intrinsics) + 1) != nil {return .Allocation_Failed}
+		append(&data.intrinsics, Retained_Intrinsic_Binding{symbol, 0, named})
 	}
 	for name in ([?]string{
 		"Atomic_Memory_Order", "Fast_Math_Flag", "Fast_Math_Flags", "objc_object",

@@ -259,6 +259,11 @@ With the same reference-digest evidence, the probe supplies the selected
 target's f16 capability: false for wasm and Darwin amd64, true otherwise.
 An already supplied capability is preserved; without reference evidence it
 remains unresolved. The capability buffer is borrowed only during checking.
+With a matching reference digest and an explicitly known intrinsics target, the
+development probe also injects the verified `c_va_list` ABI fields for the
+represented Windows amd64, JavaScript wasm32, Linux arm64 and freestanding
+amd64 targets. Other targets or unknown references leave the field profile
+unbound. The temporary field buffer is borrowed only during checking.
 Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target

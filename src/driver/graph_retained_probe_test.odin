@@ -304,11 +304,17 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 	if graph.budget != nil {limit = graph.budget.limit}
 	reader := Graph_File_Read_Context{graph = graph}
 	defer graph_file_reader_destroy(&reader)
+	intrinsic_metadata := intrinsics
+	va_fields: [5]semantic.Retained_Intrinsics_Field
+	if intrinsic_metadata.c_va_list_fields == nil && intrinsic_metadata.target_known && target_features_proven {
+		va_count := graph_retained_va_list_profile(description, va_fields[:])
+		if va_count != 0 {intrinsic_metadata.c_va_list_fields = va_fields[:va_count]}
+	}
 	return semantic.retained_check_program({
 		package_count = graph.package_count, initial_package = 0, runtime_package = graph.runtime_index,
 		files = files[:count], imports = imports[:import_count], description = description,
 		foreign_import_paths = foreign_paths[:foreign_count],
-		options = graph.options, universe_metadata = metadata, intrinsics_metadata = intrinsics, source_location_policy = location,
+		options = graph.options, universe_metadata = metadata, intrinsics_metadata = intrinsic_metadata, source_location_policy = location,
 		package_inventory = graph_retained_inventory(graph, names),
 		file_reader = {user_data = &reader, read = graph_file_read},
 		error_limit = limit, scratch = allocator,
@@ -317,6 +323,32 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		target_feature_mode = target_feature_mode,
 		body_census = census,
 	})
+}
+
+@(private="package", require_results)
+graph_retained_va_list_profile :: proc(description: target.Description, fields: []semantic.Retained_Intrinsics_Field) -> int {
+	if len(fields) < 5 || !target.valid_description(description) {return 0}
+	if description.architecture == "amd64" && description.operating_system == "freestanding" {
+		fields[0] = {"gp_offset", .U32}
+		fields[1] = {"fp_offset", .U32}
+		fields[2] = {"overflow_arg_area", .Rawptr}
+		fields[3] = {"reg_save_area", .Rawptr}
+		return 4
+	}
+	if description.architecture == "arm64" && description.operating_system == "linux" {
+		fields[0] = {"__stack", .Rawptr}
+		fields[1] = {"__gr_top", .Rawptr}
+		fields[2] = {"__vr_top", .Rawptr}
+		fields[3] = {"__gr_offs", .I32}
+		fields[4] = {"__vr_offs", .I32}
+		return 5
+	}
+	if description.architecture == "amd64" && description.operating_system == "windows" ||
+	   description.architecture == "wasm32" && description.operating_system == "js" {
+		fields[0] = {"_", .Rawptr}
+		return 1
+	}
+	return 0
 }
 
 @(private="package", require_results)
@@ -341,8 +373,14 @@ graph_retained_feature_profile_requires_matching_reference :: proc(t: ^testing.T
 	testing.expect(t, graph_retained_feature_profile(description, target.TARGET_FEATURE_REFERENCE_SHA256))
 	testing.expect(t, !graph_retained_feature_profile(description, ""))
 	testing.expect(t, !graph_retained_feature_profile(description, "different"))
+	fields: [5]semantic.Retained_Intrinsics_Field
+	count := graph_retained_va_list_profile(description, fields[:])
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, fields[0].name, "_")
+	testing.expect_value(t, fields[0].type, target.Basic_Kind.Rawptr)
 	description.feature_overrides = "neon"
 	testing.expect(t, !graph_retained_feature_profile(description, target.TARGET_FEATURE_REFERENCE_SHA256))
+	testing.expect_value(t, graph_retained_va_list_profile(description, fields[:]), 0)
 }
 
 @(private="package", require_results)

@@ -1175,7 +1175,7 @@ and artifact rather than retry. They must
 outlive the resulting handles. Calls are deterministic, perform no I/O, and
 allow cancellation between calls.
 The optional `Retained_Intrinsics_Metadata{target_known, description,
-atomic_memory_order_known, fast_math_known}` supplies the same validated target used to
+atomic_memory_order_known, fast_math_known, c_va_list_fields}` supplies the same validated target used to
 initialize the universe. The caller sets `atomic_memory_order_known` only after
 establishing that the selected reference's atomic enum matches the verified
 member layout below. When that fact and the target are known,
@@ -1196,6 +1196,15 @@ each type entity's scope, kind, type and unique package spelling. The
 description is borrowed only for the call. The name inventory matches the
 selected reference profile; this does not establish missing names for a
 different reference compiler or invocation.
+An explicitly supplied nonempty `c_va_list_fields` slice attests the selected
+reference's ordered ABI field names and target basic kinds. The checker copies
+those names into an artifact-owned nominal struct and binds it as `c_va_list`;
+its extent is determined by the injected target. A nil slice leaves the type
+unresolved. Empty explicit slices or field names, repeated nonblank names,
+invalid field layouts, or a supplied profile without a known target are rejected
+before mutation. The fields and their strings are borrowed only during
+initialization; the caller must independently verify them against the selected
+reference and target.
 
 `retained_intrinsics_atomic_memory_order(checker) -> (Symbol_ID, Type_ID, Error)`
 returns that single initialized package entity and its nominal type, or
