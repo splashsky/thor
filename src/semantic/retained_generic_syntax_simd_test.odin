@@ -51,6 +51,18 @@ retained_generic_syntax_deduces_simd_count :: proc(t: ^testing.T) {
 		checker = checker, tree = tree, scope = scope, snapshot = snapshot,
 		description = target.windows_amd64(), scratch = context.allocator,
 	}
+	header := Retained_Generic_Header{}
+	defer delete(header.names)
+	proven, proof_error := retained_generic_declaration_type(input, 2, &header, 0)
+	testing.expect_value(t, proof_error, Error.None)
+	testing.expect(t, proven)
+	testing.expect(t, header.polymorphic)
+	testing.expect_value(t, len(header.names), 2)
+	pattern := Retained_Group_Pattern{}
+	defer delete(pattern.nodes)
+	defer delete(pattern.bindings)
+	_, pattern_error := retained_group_pattern_type(input, 2, &pattern, 0)
+	testing.expect_value(t, pattern_error, Error.Uncovered_Construct)
 	report: Uncovered_Report
 	bindings: [2]Retained_Polymorphic_Syntax_Binding
 	count := 0

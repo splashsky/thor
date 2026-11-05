@@ -74252,6 +74252,92 @@
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
     },
     {
+      "id": "m3fmt_generic_simd",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_simd_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_simd_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_simd_bad_count",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_bad_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid length for #simd"
+    },
+    {
+      "id": "m3fmt_generic_simd_bad_count_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_bad_count_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid length for #simd"
+    },
+    {
+      "id": "m3fmt_generic_simd_bad_element",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_bad_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid element type for #simd"
+    },
+    {
+      "id": "m3fmt_generic_simd_bad_element_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_bad_element_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid element type for #simd"
+    },
+    {
+      "id": "m3fmt_generic_simd_group",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_simd_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_simd_group_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_generic_simd_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3fmt_generic_simd_duplicate",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3fmt_generic_simd_duplicate_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_generic_simd_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3fmt_array_key_ranges",
       "category": "checker_expressions",
       "path": "cases/m3fmt_array_key_ranges",

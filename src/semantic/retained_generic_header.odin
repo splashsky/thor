@@ -143,7 +143,8 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 }
 
 @(private="package", require_results)
-retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (bool, Error) {
+retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, resolved: ^Type_ID = nil) -> (bool, Error) {
+	if resolved != nil {resolved^ = 0}
 	nested := input
 	nested.node, nested.expected_type, nested.diagnostics = id, 0, nil
 	local_report: Uncovered_Report
@@ -156,6 +157,7 @@ retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: s
 	path: [65]Type_ID
 	if !retained_type_proven(artifact, type, &path, 0) {return false, .None}
 	_, known := retained_generic_self_cycle(nested, artifact, type, 0, &path, 0)
+	if known && resolved != nil {resolved^ = type}
 	return known, .None
 }
 
@@ -250,9 +252,28 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		}
 		token, token_error := syntax.token(input.tree, hash_node.tokens.start)
 		if token_error != .None || token.kind != .Hash || token.span != hash_node.span {return false, .Invalid_Value}
-		if view.text[int(name_node.span.start):int(name_node.span.end)] != "soa" {return false, .None}
+		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+		if spelling != "soa" && spelling != "simd" {return false, .None}
 		shape, shape_node, shape_error := retained_builtin_unparen(input.tree, value)
 		if shape_error != .None {return false, shape_error}
+		if spelling == "simd" {
+			if shape_node.kind != .Array_Type {return false, .None}
+			count_node, element, parts_error := retained_generic_array_parts(input.tree, shape, .Array_Type)
+			if parts_error != .None {return false, parts_error}
+			count: u64
+			symbolic := false
+			known, count_error := retained_generic_declaration_count(input, count_node, header, &count, &symbolic)
+			if count_error != .None || !known {return known, count_error}
+			if !symbolic && (count == 0 || count > 64 || count & (count - 1) != 0) {return false, .None}
+			polymorphic, polymorphic_error := retained_generic_type_polymorphic(input, element, header)
+			if polymorphic_error != .None {return false, polymorphic_error}
+			if polymorphic {return retained_generic_declaration_type(input, element, header, depth + 1)}
+			type := Type_ID(0)
+			element_known, type_error := retained_generic_header_concrete_type(input, element, &type)
+			if type_error != .None || !element_known {return element_known, type_error}
+			data := (^Retained_Checker_Data)(input.checker)
+			return retained_simd_element_valid(data.artifact, type)
+		}
 		if shape_node.kind != .Array_Type && shape_node.kind != .Slice_Type && shape_node.kind != .Dynamic_Array_Type {
 			return false, .None
 		}
@@ -427,7 +448,12 @@ retained_generic_array_parts :: proc(tree: syntax.Tree, id: syntax.Node_ID, kind
 }
 
 @(private="package", require_results)
-retained_generic_declaration_count :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+retained_generic_declaration_count :: proc(
+	input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header,
+	resolved: ^u64 = nil, symbolic: ^bool = nil,
+) -> (bool, Error) {
+	if resolved != nil {resolved^ = 0}
+	if symbolic != nil {symbolic^ = false}
 	inner, node, node_error := retained_builtin_unparen(input.tree, id)
 	if node_error != .None {return false, node_error}
 	if node.kind == .Polymorphic_Type {
@@ -439,13 +465,17 @@ retained_generic_declaration_count :: proc(input: Retained_Check_Input, id: synt
 		if marker_error != .None || name_node_error != .None || name == 0 {return false, .Invalid_Value}
 		header.polymorphic = true
 		if add_error := retained_generic_header_name(input, name, true, header, true, true); add_error != .None {return false, add_error}
+		if symbolic != nil {symbolic^ = true}
 		return true, .None
 	}
 	if node.kind == .Identifier_Expression {
 		name, name_error := retained_generic_syntax_identifier(input, inner)
 		if name_error != .None {return false, name_error}
 		for previous in header.names {
-			if previous.name == name {return previous.symbolic_count, .None}
+			if previous.name == name {
+				if symbolic != nil {symbolic^ = previous.symbolic_count}
+				return previous.symbolic_count, .None
+			}
 		}
 	}
 	independent, independent_error := retained_generic_default_independent(input, inner, header)
@@ -458,6 +488,7 @@ retained_generic_declaration_count :: proc(input: Retained_Check_Input, id: synt
 	if operand_error != .None {return false, operand_error}
 	count, known, count_error := retained_array_count(nested, operand)
 	if count_error != .None {return false, count_error}
+	if known && resolved != nil {resolved^ = count}
 	return known && retained_array_count_proven(count), .None
 }
 

@@ -5509,7 +5509,10 @@ different reference interpretation and remains uncovered.
 Deferred generic headers accept represented dynamic-array patterns, proven
 pointer-like `#no_alias` parameters, independently checked integer
 `#any_int` parameters, and checked defaults that do not reference earlier
-header bindings. Default expressions use a signature scope and the written
+header bindings. SIMD array patterns accept symbolic counts and element types;
+concrete counts must be supported powers of two and concrete element types
+must satisfy the vector element rules. SIMD overload-pattern equivalence remains
+uncovered rather than being treated as an SOA pattern. Default expressions use a signature scope and the written
 calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
 pointer-like parameters and their bodies use the checked signature. Calls

@@ -1,6 +1,7 @@
 package semantic
 
 import "../syntax"
+import "../source"
 
 @(private="package")
 Retained_Group_Pattern_Kind :: enum {
@@ -110,6 +111,13 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		value, value_error := syntax.next_sibling(input.tree, name)
 		if hash_error != .None || name_error != .None || value_error != .None || hash == 0 || name == 0 || value == 0 {
 			return 0, .Invalid_Value
+		}
+		name_node, name_node_error := syntax.node(input.tree, name)
+		view, view_error := source.view(input.snapshot)
+		if name_node_error != .None || name_node.kind != .Name || view_error != .None ||
+		   source.validate_span(input.snapshot, name_node.span) != .None {return 0, .Invalid_Value}
+		if view.text[int(name_node.span.start):int(name_node.span.end)] != "soa" {
+			return 0, .Uncovered_Construct
 		}
 		container, container_error := retained_group_pattern_type(input, value, pattern, depth + 1)
 		if container_error != .None {return 0, container_error}
