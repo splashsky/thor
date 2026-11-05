@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_intrinsic_statement", "category": "checker_intrinsics", "path": "cases/m3runtime_intrinsic_statement", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_intrinsic_statement_wrapped", "category": "checker_intrinsics", "path": "cases/m3runtime_intrinsic_statement_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_convention_call", "category": "checker_calls", "path": "cases/m3runtime_convention_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_convention_call_wrapped", "category": "checker_calls", "path": "cases/m3runtime_convention_call_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_discard_call", "category": "checker_calls", "path": "cases/m3runtime_discard_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

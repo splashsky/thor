@@ -963,8 +963,9 @@ that a call returns. This flag is control-flow evidence only: it does not
 record evaluation, runtime effects, a checked body, lowering or liveness.
 `call_falls_through` is true only on an unchanged, successfully checked
 ordinary procedure call whose signature is not divergent, whether or not it
-returns a value, or its transparent parenthesized form, and only if checking
-added no errors. Transformations such as unary operators, casts, partial
+returns a value, or on a no-value atomic store, memory copy or zero, or
+unaligned store intrinsic, including their transparent parenthesized forms,
+and only if checking added no errors. Transformations such as unary operators, casts, partial
 expressions and conditional expressions clear this evidence. It means
 the reference treats that call as fallthrough for return-path analysis, not
 that the callee actually returns. Consumers must verify the error, diagnostic

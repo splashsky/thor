@@ -326,10 +326,13 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		}
 		result, builtin_error := retained_check_builtin_after_callee(input, callee.builtin, report)
 		if builtin_error != .None {return {}, builtin_error}
-		if result.mode == .No_Value &&
-		   (callee.builtin == Builtin_ID(Builtin_Kind.Unreachable) || callee.builtin == Builtin_ID(Builtin_Kind.Intrinsic_Trap)) &&
-		   retained_call_diagnostics_clean(input, diagnostic_start) {
-			result.diverges = true
+		if result.mode == .No_Value && retained_call_diagnostics_clean(input, diagnostic_start) {
+			#partial switch result.intrinsic_effect {
+			case .Trap, .Unreachable:
+				result.diverges = true
+			case .Atomic_Store, .Memory_Copy, .Memory_Zero, .Memory_Zero_Volatile, .Unaligned_Store:
+				result.call_falls_through = true
+			}
 		}
 		return result, .None
 	}
