@@ -588,6 +588,23 @@ retained_proc_c_vararg_diagnostic :: proc(input: Retained_Check_Input, part: syn
 }
 
 @(private="package", require_results)
+retained_proc_binding_name :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node, Error) {
+	node, error := syntax.node(tree, id)
+	if error != .None {return 0, {}, .Invalid_Value}
+	if node.kind != .Prefixed_Name {return id, node, .None}
+	prefix, prefix_error := syntax.first_child(tree, id)
+	if prefix_error != .None || prefix == 0 {return 0, {}, .Invalid_Value}
+	prefix_node, prefix_node_error := syntax.node(tree, prefix)
+	binding, binding_error := syntax.next_sibling(tree, prefix)
+	if prefix_node_error != .None || prefix_node.kind != .Parameter_Prefix_List ||
+	   binding_error != .None || binding == 0 {return 0, {}, .Invalid_Value}
+	binding_node, node_error := syntax.node(tree, binding)
+	after, after_error := syntax.next_sibling(tree, binding)
+	if node_error != .None || after_error != .None || after != 0 {return 0, {}, .Invalid_Value}
+	return binding, binding_node, .None
+}
+
+@(private="package", require_results)
 retained_proc_result_name_diagnostics :: proc(input: Retained_Check_Input, part: syntax.Node_ID, report: ^Uncovered_Report) -> Error {
 	node, error := syntax.node(input.tree, part)
 	if error != .None {return .Invalid_Value}
@@ -602,13 +619,13 @@ retained_proc_result_name_diagnostics :: proc(input: Retained_Check_Input, part:
 	name, name_error := syntax.first_child(input.tree, first)
 	if name_error != .None || name == 0 {return .Invalid_Value}
 	for name != 0 {
-		name_node, name_node_error := syntax.node(input.tree, name)
+		binding, name_node, name_node_error := retained_proc_binding_name(input.tree, name)
 		if name_node_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
 		   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
 		if is_blank(spelling) {
 			uncovered := input
-			uncovered.node = name
+			uncovered.node = binding
 			if input.diagnostics == nil {return retained_uncovered_node(uncovered, report)}
 			diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 				code = "SEM081", severity = .Error, primary = name_node.span,
@@ -756,15 +773,15 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	}
 	no_alias_reported := false
 	for name != 0 {
-		name_node, name_node_error := syntax.node(input.tree, name)
+		binding, name_node, name_node_error := retained_proc_binding_name(input.tree, name)
 		if name_node_error != .None || name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
 			return .Invalid_Value
 		}
 		uncovered := input
-		uncovered.node = name
+		uncovered.node = binding
 		if name_node.kind == .Polymorphic_Name && !result {
 			if part_info.default_node != 0 || part_info.using_param || part_info.no_alias || any_int {return retained_uncovered_node(uncovered, report)}
-			spelling, span, poly_error := retained_polymorphic_name(input, name)
+			spelling, span, poly_error := retained_polymorphic_name(input, binding)
 			if poly_error == .Uncovered_Construct {return retained_uncovered_node(uncovered, report)}
 			if poly_error != .None {return poly_error}
 			artifact, artifact_error := artifact_data(checker.artifact)
@@ -829,7 +846,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			no_alias_reported = true
 		}
 		if any_int && !valid_any_int {
-			diagnostic_error := retained_any_int_diagnostic(input, name, value_type, name_node.span, report)
+			diagnostic_error := retained_any_int_diagnostic(input, binding, value_type, name_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
 		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int, valid_no_alias)

@@ -1796,7 +1796,10 @@ unions.
 The retained procedure type constructors record ordered parameter and result
 symbols in distinct, exclusive block scopes. `retained_proc_add` copies each
 name, rejects duplicate nonblank names across both scopes, and records the
-provided type and span; unnamed and blank entries may repeat. Its optional
+provided type and span; unnamed and blank entries may repeat. In the first
+shared-name field, the reference applies only the first name's prefixes to all
+names; prefixes attached to subsequent names are ignored, including on results.
+Name diagnostics and symbol spans still use the underlying names. Its optional
 `any_int` flag marks a parameter whose resolved type is a typed integer or
 enum, including named wrappers; it rejects other types and result fields
 without recording a symbol. The stored `Symbol.any_int` is read by call
