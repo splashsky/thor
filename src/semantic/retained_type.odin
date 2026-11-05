@@ -45,6 +45,13 @@ Retained_Type_Frame :: struct {
 }
 
 @(private="package")
+Retained_Type_Path_Frame :: struct {
+	kind: syntax.Kind,
+	key: Type_ID,
+	count: u64,
+}
+
+@(private="package")
 retained_type_path_indirection :: proc "contextless" (frames: []Retained_Type_Frame) -> (indirect, known: bool) {
 	known = true
 	for frame in frames {
@@ -73,6 +80,71 @@ retained_type_path_reentry :: proc(data: ^Retained_Checker_Data, target: int, fr
 		cursor = entry.parent
 	}
 	return indirect, true, .None
+}
+
+@(private="package", require_results)
+retained_provisional_type_alias :: proc(input: Retained_Check_Input, index: int) -> (Type_ID, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	if index < 0 || index >= len(data.declarations) {return 0, .Invalid_Value}
+	anchor := -1
+	cursor := data.active_declaration - 1
+	for steps := 0; cursor != index; steps += 1 {
+		if cursor < 0 || cursor >= len(data.declarations) || steps >= len(data.declarations) {return 0, .Invalid_Value}
+		entry := data.declarations[cursor]
+		if entry.state != .Resolving || !entry.type_parent_known {return 0, .None}
+		if entry.named_type_owner != 0 {anchor = cursor}
+		cursor = entry.parent - 1
+	}
+	if anchor < 0 {return 0, .None}
+	cursor = anchor
+	for cursor != index {
+		entry := data.declarations[cursor]
+		start, count := entry.type_parent_frame_start, entry.type_parent_frame_count
+		if start < 0 || count < 0 || start > len(data.type_path_frames) ||
+		   count > len(data.type_path_frames) - start {return 0, .Invalid_Value}
+		for frame in data.type_path_frames[start:start + count] {
+			#partial switch frame.kind {
+			case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Dynamic_Array_Type:
+			case .Array_Type:
+				if frame.key != 0 {return 0, .None}
+			case .Map_Type:
+				if frame.key == 0 {return 0, .None}
+				covered, key_error := retained_map_key_covered(data.artifact, frame.key, input.description)
+				if key_error == .Invalid_Kind || key_error == .Invalid_Type ||
+				   key_error == .Unresolved || key_error == .Uncovered_Construct {
+					return 0, .None
+				}
+				if key_error != .None {return 0, key_error}
+				if !covered {return 0, .None}
+			case:
+				return 0, .None
+			}
+		}
+		cursor = entry.parent - 1
+	}
+	result := data.declarations[anchor].named_type_owner
+	cursor = anchor
+	for cursor != index {
+		entry := data.declarations[cursor]
+		start, count := entry.type_parent_frame_start, entry.type_parent_frame_count
+		for i := start + count; i > start; {
+			i -= 1
+			frame := data.type_path_frames[i]
+			error: Error
+			#partial switch frame.kind {
+			case .Pointer_Type: result, error = artifact_pointer(data.artifact, result)
+			case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
+			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
+			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
+			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
+			case .Map_Type: result, error = artifact_map(data.artifact, frame.key, result)
+			case: return 0, .Invalid_Value
+			}
+			if error != .None {return 0, error}
+		}
+		cursor = entry.parent - 1
+	}
+	return result, .None
 }
 
 @(private="package", require_results)
@@ -639,13 +711,37 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 								}
 								data.declarations[data.active_declaration - 1].incomplete_type_dependency = true
 							}
+						} else if entry.state == .Resolving && entry.named_type_owner == 0 {
+							indirect, known, path_error := retained_type_path_reentry(data, entry_index, frames[:])
+							if path_error != .None {return 0, path_error}
+							if known && indirect && !entry.typed {
+								provisional, provisional_error := retained_provisional_type_alias(input, entry_index)
+								if provisional_error != .None {return 0, provisional_error}
+								result = provisional
+							}
 						} else if entry.state == .Unresolved || entry.state == .Constructed {
 							indirect, known := retained_type_path_indirection(frames[:])
+							start := len(data.type_path_frames)
+							if len(frames) > max(int) - start {return 0, .Too_Large}
+							if len(frames) != 0 && data.type_path_frames == nil {
+								items, allocation_error := make([dynamic]Retained_Type_Path_Frame, 0, len(frames), data.allocator)
+								if allocation_error != nil {return 0, .Allocation_Failed}
+								data.type_path_frames = items
+							}
+							if reserve(&data.type_path_frames, start + len(frames)) != nil {return 0, .Allocation_Failed}
+							for frame in frames {
+								append(&data.type_path_frames, Retained_Type_Path_Frame{frame.kind, frame.key, frame.count})
+							}
 							data.declarations[entry_index].type_parent_indirect = indirect
 							data.declarations[entry_index].type_parent_known = known
+							data.declarations[entry_index].type_parent_frame_start = start
+							data.declarations[entry_index].type_parent_frame_count = len(frames)
 							resolved, resolve_error := retained_resolve_declaration_internal(guard_input, symbol, report, true)
 							data.declarations[entry_index].type_parent_indirect = false
 							data.declarations[entry_index].type_parent_known = false
+							data.declarations[entry_index].type_parent_frame_start = 0
+							data.declarations[entry_index].type_parent_frame_count = 0
+							resize(&data.type_path_frames, start)
 							if resolve_error != .None {return 0, resolve_error}
 							if resolved.mode == .Type {
 								result = resolved.type

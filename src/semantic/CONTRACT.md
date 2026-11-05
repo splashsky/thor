@@ -1426,6 +1426,14 @@ resolved type operand is usable outside type construction. While constructing
 types, an indirect declaration path may use an in-progress named struct's,
 union's or procedure type's
 reserved identity, including through other declarations. A constructed
+transparent alias encountered again on a proven indirect path may construct a
+provisional type from an already reserved named identity and the checker's
+copied, already evaluated type-constructor continuation. This does not
+re-evaluate type expressions or publish the resolving declaration. Unproven
+paths and continuations that cannot be completed without further checking stay
+uncovered. Continuations are checker-owned, copied by generic trials, and
+discarded when the nested declaration returns.
+A constructed
 declaration depending on an incomplete identity is not bound as a type name or
 returned to ordinary callers until its complete type graph is proven. Such
 declarations retain their constructed identities across retries; unresolved

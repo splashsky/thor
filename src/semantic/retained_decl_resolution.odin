@@ -42,6 +42,7 @@ Retained_Declaration :: struct {
 	type_parent_indirect: bool,
 	type_parent_known: bool,
 	incomplete_type_dependency: bool,
+	type_parent_frame_start, type_parent_frame_count: int,
 }
 
 @(require_results)

@@ -5,6 +5,113 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3fmt_recursive_alias and its wrapped form.
+@(test)
+retained_recursive_pointer_alias_resolves_before_record :: proc(t: ^testing.T) {
+	text := "package p\nA::^B\nB::struct{next:A}"
+	snapshot, _ := source.create_snapshot(1, "input.odin", text, context.allocator)
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Package, span = {1, 0, 7}},
+		{kind = .Identifier, span = {1, 8, 9}},
+		{kind = .Identifier, span = {1, 10, 11}},
+		{kind = .Colon, span = {1, 11, 12}}, {kind = .Colon, span = {1, 12, 13}},
+		{kind = .Pointer, span = {1, 13, 14}}, {kind = .Identifier, span = {1, 14, 15}},
+		{kind = .Identifier, span = {1, 16, 17}},
+		{kind = .Colon, span = {1, 17, 18}}, {kind = .Colon, span = {1, 18, 19}},
+		{kind = .Kw_Struct, span = {1, 19, 25}}, {kind = .Open_Brace, span = {1, 25, 26}},
+		{kind = .Identifier, span = {1, 26, 30}}, {kind = .Colon, span = {1, 30, 31}},
+		{kind = .Identifier, span = {1, 31, 32}}, {kind = .Close_Brace, span = {1, 32, 33}},
+		{kind = .EOF, span = {1, 33, 33}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 33}, tokens = {0, 17}},
+		{kind = .Package_Clause, parent = 1, span = {1, 0, 9}, tokens = {0, 2}},
+		{kind = .Name, parent = 2, span = {1, 8, 9}, tokens = {1, 2}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 10, 15}, tokens = {2, 7}},
+		{kind = .Name, parent = 4, span = {1, 10, 11}, tokens = {2, 3}},
+		{kind = .Value_Region, parent = 4, span = {1, 13, 15}, tokens = {5, 7}},
+		{kind = .Expression_List, parent = 6, span = {1, 13, 15}, tokens = {5, 7}},
+		{kind = .Pointer_Type, parent = 7, span = {1, 13, 15}, tokens = {5, 7}},
+		{kind = .Operator, parent = 8, span = {1, 13, 14}, tokens = {5, 6}},
+		{kind = .Identifier_Expression, parent = 8, span = {1, 14, 15}, tokens = {6, 7}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 16, 33}, tokens = {7, 16}},
+		{kind = .Name, parent = 11, span = {1, 16, 17}, tokens = {7, 8}},
+		{kind = .Value_Region, parent = 11, span = {1, 19, 33}, tokens = {10, 16}},
+		{kind = .Expression_List, parent = 13, span = {1, 19, 33}, tokens = {10, 16}},
+		{kind = .Struct_Type, parent = 14, span = {1, 19, 33}, tokens = {10, 16}},
+		{kind = .Operator, parent = 15, span = {1, 19, 25}, tokens = {10, 11}},
+		{kind = .Field_List, parent = 15, span = {1, 25, 33}, tokens = {11, 16}},
+		{kind = .Field_Declaration, parent = 17, span = {1, 26, 32}, tokens = {12, 15}},
+		{kind = .Name_List, parent = 18, span = {1, 26, 30}, tokens = {12, 13}},
+		{kind = .Name, parent = 19, span = {1, 26, 30}, tokens = {12, 13}},
+		{kind = .Operator, parent = 18, span = {1, 30, 31}, tokens = {13, 14}},
+		{kind = .Identifier_Expression, parent = 18, span = {1, 31, 32}, tokens = {14, 15}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	alias, _ := artifact_symbol(artifact, "A", pkg, .Constant, 0, false, {1, 10, 11})
+	record, _ := artifact_symbol(artifact, "B", pkg, .Constant, 0, false, {1, 16, 17})
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {alias, 1, 4, 0}), Error.None)
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {record, 1, 11, 0}), Error.None)
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, tree = tree, snapshot = snapshot}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 4, snapshot = snapshot,
+		description = description, scratch = context.allocator, declaration_files = files[:],
+	}
+	report: Uncovered_Report
+	alias_value, error := retained_resolve_declaration(input, alias, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	record_value, record_error := retained_resolve_declaration(input, record, &report)
+	if !testing.expect_value(t, record_error, Error.None) {return}
+	pointer, _ := type_info(artifact, alias_value.type)
+	testing.expect_value(t, pointer.kind, Type_Kind.Pointer)
+	testing.expect_value(t, pointer.elem_a, record_value.type)
+	named, _ := type_info(artifact, record_value.type)
+	base, _ := type_info(artifact, named.elem_a)
+	field, _ := lookup_name(artifact, base.members, "next")
+	field_type, _ := symbol_type(artifact, field)
+	equal, equal_error := types_equal(artifact, field_type, alias_value.type)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+}
+
+@(test)
+retained_type_continuations_are_copied_and_rolled_back :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	data.type_path_frames = make([dynamic]Retained_Type_Path_Frame, 0, 2, data.allocator)
+	append(&data.type_path_frames, Retained_Type_Path_Frame{kind = .Array_Type, count = 2})
+	checkpoint := retained_generic_checkpoint(checker)
+	append(&data.type_path_frames, Retained_Type_Path_Frame{kind = .Pointer_Type})
+	retained_generic_rollback(checker, checkpoint)
+	testing.expect_value(t, len(data.type_path_frames), 1)
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if !testing.expect_value(t, trial_error, Error.None) {return}
+	defer destroy_retained_checker(&trial)
+	data.type_path_frames[0].count = 9
+	trial_data := (^Retained_Checker_Data)(trial)
+	if testing.expect_value(t, len(trial_data.type_path_frames), 1) {
+		testing.expect_value(t, trial_data.type_path_frames[0].count, u64(2))
+	}
+}
+
 @(test)
 retained_type_helper_preserves_type_symbol :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input.odin", "#type int", context.allocator)

@@ -34,6 +34,7 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	   !retained_generic_trial_table(&to.universe, from.universe[:], allocator) ||
 	   !retained_generic_trial_table(&to.intrinsics, from.intrinsics[:], allocator) ||
 	   !retained_generic_trial_table(&to.declarations, from.declarations[:], allocator) ||
+	   !retained_generic_trial_table(&to.type_path_frames, from.type_path_frames[:], allocator) ||
 	   !retained_generic_trial_table(&to.lexical_operands, from.lexical_operands[:], allocator) ||
 	   !retained_generic_trial_table(&to.procedure_bodies, from.procedure_bodies[:], allocator) ||
 	   !retained_generic_trial_table(&to.nested_procedures, from.nested_procedures[:], allocator) ||

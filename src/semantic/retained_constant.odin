@@ -56,6 +56,7 @@ Retained_Checker_Data :: struct {
 	procedure_cold: [dynamic]Retained_Procedure_Cold,
 	thread_local_variables: [dynamic]Retained_Thread_Local_Entry,
 	type_cycles: [dynamic]Retained_Type_Cycle,
+	type_path_frames: [dynamic]Retained_Type_Path_Frame,
 }
 
 @(require_results)
@@ -158,6 +159,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.thread_local_variables)
 	for cycle in data.type_cycles {delete(cycle.path, data.allocator)}
 	delete(data.type_cycles)
+	delete(data.type_path_frames)
 	free(data, data.allocator)
 	checker^ = nil
 }

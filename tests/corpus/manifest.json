@@ -143,6 +143,58 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_recursive_alias",
+      "category": "checker_types",
+      "path": "cases/m3fmt_recursive_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_recursive_alias_wrapped",
+      "category": "checker_types",
+      "path": "cases/m3fmt_recursive_alias_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_recursive_alias_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_recursive_alias_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type usage"
+    },
+    {
+      "id": "m3fmt_recursive_alias_invalid_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_recursive_alias_invalid_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Invalid type usage"
+    },
+    {
+      "id": "m3fmt_recursive_alias_inline",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_recursive_alias_inline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle"
+    },
+    {
+      "id": "m3fmt_recursive_alias_inline_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3fmt_recursive_alias_inline_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle"
+    },
+    {
       "id": "m3fmt_nil_default",
       "category": "checker_types",
       "path": "cases/m3fmt_nil_default",
