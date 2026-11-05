@@ -103,6 +103,9 @@ record arguments.
 A single-space `SEM060` note represents the
 reference's blank separator: reference text renders a blank line and reference
 JSON renders an empty string.
+For a merged `SEM060` finding, a repeated condition note immediately following
+its caller-location note remains condition text in JSON, while reference text
+renders the original excerpt's caret line again.
 
 Rendering and measurement perform no allocations, require no context, and have
 no I/O. The output buffer must not alias message strings, slices, or source

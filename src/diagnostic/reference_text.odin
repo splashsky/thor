@@ -59,7 +59,7 @@ reference_grapheme_width :: proc(text: string) -> int {
 }
 
 @(private="package")
-reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes: int, multiline: bool) {
+reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes: int, multiline, caret_only: bool) {
 	count, total_width := 0, 0
 	it := utf8.decode_grapheme_iterator_make(text)
 	for cluster, _ in utf8.decode_grapheme_iterate(&it) {
@@ -113,10 +113,12 @@ reference_excerpt :: proc(writer: ^Writer, text: string, byte_offset, span_bytes
 			}
 		}
 	}
-	if open_byte > 0 {write_text(writer, "... ")}
-	write_text(writer, text[open_byte:close_byte])
-	if close_byte < len(text) || multiline {write_text(writer, " ...")}
-	write_text(writer, " \n\t")
+	if !caret_only {
+		if open_byte > 0 {write_text(writer, "... ")}
+		write_text(writer, text[open_byte:close_byte])
+		if close_byte < len(text) || multiline {write_text(writer, " ...")}
+		write_text(writer, " \n\t")
+	}
 
 	padding, span_width := 0, 0
 	trailing := multiline
@@ -212,24 +214,36 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	line, line_error := source.line_span(snapshot, position.line)
 	if line_error != .None {return .Invalid_Source}
 	text := view.text[line.start:line.end]
+	empty_line := len(text) == 0
+	leading := 0
+	for leading < len(text) && (text[leading] == ' ' || text[leading] == '\t') {leading += 1}
+	end := len(text)
+	for end > leading && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r') {end -= 1}
+	text = text[leading:end]
+	offset := reference_offset(view.text, message)
+	byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
+	span_bytes := int(message.primary.end - message.primary.start)
+	if message.code == "PAR150" {span_bytes = 0}
 	write_text(writer, "\t")
-	if len(text) == 0 && (eof_point || message.code == "LEX008") {
+	if empty_line && (eof_point || message.code == "LEX008") {
 		write_text(writer, "( empty line ) \n")
 	} else {
-		leading := 0
-		for leading < len(text) && (text[leading] == ' ' || text[leading] == '\t') {leading += 1}
-		end := len(text)
-		for end > leading && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r') {end -= 1}
-		text = text[leading:end]
-		offset := reference_offset(view.text, message)
-		byte_offset := clamp(int(offset) - int(line.start) - leading, 0, len(text))
-		span_bytes := int(message.primary.end - message.primary.start)
-		if message.code == "PAR150" {span_bytes = 0}
-		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line)
+		reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line, false)
 	}
-	for note in message.notes {
+	for note, i in message.notes {
 		if message.code == "SEM060" && note == " " {
 			write_text(writer, " \n")
+			continue
+		}
+		prefix := "'where' clause evaluated to false:\n"
+		caller_suffix := " at caller location"
+		if message.code == "SEM060" && i > 0 &&
+		   len(message.message) >= len(prefix) && message.message[:len(prefix)] == prefix &&
+		   note == message.message[len(prefix):] &&
+		   len(message.notes[i - 1]) >= len(caller_suffix) &&
+		   message.notes[i - 1][len(message.notes[i - 1]) - len(caller_suffix):] == caller_suffix {
+			write_text(writer, "\t")
+			reference_excerpt(writer, text, byte_offset, span_bytes, end_position.line > position.line, true)
 			continue
 		}
 		write_text(writer, note)

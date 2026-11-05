@@ -6631,8 +6631,10 @@ An optional `where` expression list is checked in source order after instance
 parameters are bound and before fields are checked. A checked constant boolean false produces the reference
 `SEM060` finding when its expression and bound definitions can be rendered;
 the finding carries the declaration-site caller location and no instance is
-completed. A second failure at the same condition in one diagnostic sink remains
-uncovered until combined reference findings are proven. Nonconstant,
+completed. Distinct rejected instances at the same condition merge in emission
+order, each consuming the error budget; repeated keys reuse the rejected
+instance without another finding. The caller must preserve the same logical
+diagnostic collection throughout resolution on one checker. Nonconstant,
 or nonboolean values with proven operands produce separate budgeted findings at
 the condition and record keyword. Other conditions remain uncovered. Field
 types are checked in an instance-local

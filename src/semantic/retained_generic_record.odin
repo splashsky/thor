@@ -313,6 +313,12 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			}
 			return {mode = .Type, type = instance, provenance = {input.node, call_node.span}}, true, .None
 		}
+		if state == .Where_Rejected {
+			if input.diagnostics == nil {return {}, true, retained_uncovered_node(input, report)}
+			call_node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return {}, true, .Invalid_Value}
+			return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+		}
 		if state == .Incomplete {
 			if resume_error := retained_generic_instance_resume(data.artifact, instance); resume_error != .None {
 				return {}, true, resume_error
@@ -363,6 +369,10 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		if !valid {
 			call_node, node_error := syntax.node(input.tree, input.node)
 			if node_error != .None {return {}, true, .Invalid_Value}
+			if state_error := retained_generic_instance_transition(data.artifact, instance, .Resolving, .Where_Rejected); state_error != .None {
+				return {}, true, state_error
+			}
+			completed = true
 			return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 		}
 	}

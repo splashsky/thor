@@ -7,6 +7,7 @@ Retained_Generic_Instance_State :: enum {
 	Incomplete,
 	Resolving,
 	Complete,
+	Where_Rejected,
 }
 
 @(private="package")

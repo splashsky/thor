@@ -9398,6 +9398,24 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3cross_record_where_merge",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3cross_record_where_merge",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false"
+    },
+    {
+      "id": "m3cross_record_where_merge_wrapped",
+      "category": "polymorphic_record_rejection",
+      "path": "cases/m3cross_record_where_merge_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'where' clause evaluated to false"
+    },
+    {
       "id": "m3generics_record_where_false",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_record_where_false",

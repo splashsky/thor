@@ -33,12 +33,6 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	if input.diagnostics.message_count < 0 || input.diagnostics.message_count > len(input.diagnostics.messages) {
 		return .Invalid_Value
 	}
-	previous_index := -1
-	for previous, index in input.diagnostics.messages[:input.diagnostics.message_count] {
-		if previous.code != "SEM060" || previous.primary != node.span {continue}
-		if previous_index >= 0 {return retained_uncovered_node(input, report)}
-		previous_index = index
-	}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)
@@ -128,25 +122,36 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	n += copy(location[n:], suffix)
 	notes[count] = string(location[:n])
 	count += 1
+	return retained_generic_where_publish(input, report, node.span, string(message), notes[:count])
+}
+
+@(private="package", require_results)
+retained_generic_where_publish :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, message: string, notes: []string) -> Error {
+	sink := input.diagnostics
+	if sink == nil || sink.message_count < 0 || sink.message_count > len(sink.messages) {return .Invalid_Value}
+	previous_index := -1
+	for previous, index in sink.messages[:sink.message_count] {
+		if previous.code != "SEM060" || previous.primary != span {continue}
+		if previous_index >= 0 {return retained_uncovered_node(input, report)}
+		previous_index = index
+	}
 	if previous_index >= 0 {
-		sink := input.diagnostics
 		previous := &sink.messages[previous_index]
-		if previous.message != string(message) {return retained_uncovered_node(input, report)}
+		if previous.message != message {return retained_uncovered_node(input, report)}
 		if sink.note_count < 0 || sink.note_count > len(sink.notes) ||
 		   sink.text_count < 0 || sink.text_count > len(sink.text) {return .Invalid_Value}
 		severity, budget_error := retained_diagnostic_prepare(sink, .Error)
 		if budget_error != .None {return budget_error}
-		if len(previous.notes) > max(int) - count - 1 {return .Exhausted}
-		condition_note := make([]u8, length + 1, scratch)
-		if condition_note == nil {return .Allocation_Failed}
-		condition_note[0] = '\t'
-		copy(condition_note[1:], spelling[:length])
+		if len(previous.notes) > max(int) - len(notes) - 1 {return .Exhausted}
+		prefix := "'where' clause evaluated to false:\n"
+		if len(message) < len(prefix) || message[:len(prefix)] != prefix {return .Invalid_Value}
+		condition_note := message[len(prefix):]
 		text_size := len(condition_note)
-		for note in notes[:count] {
+		for note in notes {
 			if len(note) > max(int) - text_size {return .Exhausted}
 			text_size += len(note)
 		}
-		if reserve_error := retained_diagnostic_reserve(sink, 0, 0, len(previous.notes) + count + 1, text_size); reserve_error != .None {
+		if reserve_error := retained_diagnostic_reserve(sink, 0, 0, len(previous.notes) + len(notes) + 1, text_size); reserve_error != .None {
 			return reserve_error
 		}
 		previous = &sink.messages[previous_index]
@@ -155,9 +160,9 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 			sink.notes[sink.note_count] = note
 			sink.note_count += 1
 		}
-		sink.notes[sink.note_count] = retained_diagnostic_copy(sink, string(condition_note))
+		sink.notes[sink.note_count] = retained_diagnostic_copy(sink, condition_note)
 		sink.note_count += 1
-		for note in notes[:count] {
+		for note in notes {
 			sink.notes[sink.note_count] = retained_diagnostic_copy(sink, note)
 			sink.note_count += 1
 		}
@@ -166,8 +171,8 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 		return .None
 	}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM060", severity = .Error, primary = node.span,
-		message = string(message), notes = notes[:count],
+		code = "SEM060", severity = .Error, primary = span,
+		message = message, notes = notes,
 	})
 }
 

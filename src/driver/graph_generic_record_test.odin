@@ -469,9 +469,11 @@ retained_generic_record_reports_false_constraints :: proc(t: ^testing.T) {
 	expected_json := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"input.odin\",\n\t\t\t\t\"offset\": 49,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 40,\n\t\t\t\t\"end_column\": 43\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"'where' clause evaluated to false:\",\n\t\t\t\t\"\\tN > 0\",\n\t\t\t\t\"\",\n\t\t\t\t\"\\tWith the following definitions:\",\n\t\t\t\t\"\\t\\tN : i8 : -1;\",\n\t\t\t\t\"\\t\\tT :: i32;\",\n\t\t\t\t\"input.odin(2:9) at caller location\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
 	testing.expect_value(t, string(output[:size]), expected_json)
 	input.node = calls[0]
-	_, repeated_error := semantic.check_retained_expression(input, &report)
-	testing.expect_value(t, repeated_error, semantic.Error.Uncovered_Construct)
+	repeated, repeated_error := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, repeated_error, semantic.Error.None)
+	testing.expect_value(t, repeated.mode, semantic.Addressing_Mode.Invalid)
 	testing.expect_value(t, sink.message_count, 2)
+	testing.expect_value(t, sink.error_count, 2)
 }
 
 // Reference: m3generics_record_where_order.

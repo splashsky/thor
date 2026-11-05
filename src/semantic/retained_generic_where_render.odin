@@ -1,6 +1,5 @@
 package semantic
 
-import "../diagnostic"
 import "../source"
 import "../syntax"
 import "core:mem"
@@ -102,9 +101,6 @@ retained_generic_where_false :: proc(input: Retained_Check_Input, report: ^Uncov
 	if input.diagnostics.message_count < 0 || input.diagnostics.message_count > len(input.diagnostics.messages) {
 		return .Invalid_Value
 	}
-	for previous in input.diagnostics.messages[:input.diagnostics.message_count] {
-		if previous.code == "SEM060" && previous.primary == node.span {return retained_uncovered_node(input, report)}
-	}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 	defer mem.dynamic_arena_destroy(&arena)
@@ -192,8 +188,5 @@ retained_generic_where_false :: proc(input: Retained_Check_Input, report: ^Uncov
 	copy(location[n:], suffix)
 	notes[count] = string(location)
 	count += 1
-	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM060", severity = .Error, primary = node.span,
-		message = string(message_buffer), notes = notes[:count],
-	})
+	return retained_generic_where_publish(input, report, node.span, string(message_buffer), notes[:count])
 }
