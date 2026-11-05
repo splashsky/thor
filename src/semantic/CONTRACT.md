@@ -5778,7 +5778,8 @@ When inference can establish a concrete signature despite positional arguments
 after named arguments, ordinary call checking reports the ordering error; other
 unsupported argument combinations, parameter forms, and polymorphic group
 shapes remain uncovered. A compile-time value parameter with a proven integer
-type can bind a constant integer argument after ordinary type deduction. Its
+or Boolean type can bind a corresponding constant argument after ordinary type
+deduction. Its
 typed exact value is copied from the isolated trial and participates in the
 instance key. A proven nonnegative bound value can match the count in a later
 array pattern such as `[N]$T`; a different concrete count is an inference miss.

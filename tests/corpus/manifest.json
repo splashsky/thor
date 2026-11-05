@@ -67875,6 +67875,22 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_value_bool_binding",
+      "category": "polymorphic_procedure",
+      "path": "cases/m3generics_value_bool_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3generics_value_bool_binding_wrapped",
+      "category": "polymorphic_procedure",
+      "path": "cases/m3generics_value_bool_binding_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3generics_value_type_argument",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/m3generics_value_type_argument",

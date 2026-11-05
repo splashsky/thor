@@ -59,7 +59,7 @@ retained_generic_value_argument :: proc(input: Retained_Check_Input, id: syntax.
 	}
 	class, class_error := retained_value_class(original.artifact, destination)
 	if class_error != .None ||
-	   class != .Integer && (!allow_scalar || class != .Bool && class != .Float && class != .String) {
+	   class != .Integer && class != .Bool && (!allow_scalar || class != .Float && class != .String) {
 		return {}, .Uncovered_Construct
 	}
 	original_artifact, original_error := artifact_data(original.artifact)
