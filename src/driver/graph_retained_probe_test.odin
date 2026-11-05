@@ -1364,6 +1364,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-map-previous" && path != "/retained-generic-map-previous-wrapped" &&
 	   path != "/retained-generic-map-invalid" && path != "/retained-generic-map-invalid-wrapped" &&
 	   path != "/retained-generic-map-shadow" && path != "/retained-generic-map-shadow-wrapped" &&
+	   path != "/retained-generic-map-group" && path != "/retained-generic-map-group-wrapped" &&
+	   path != "/retained-generic-map-group-duplicate" && path != "/retained-generic-map-group-duplicate-wrapped" &&
+	   path != "/retained-generic-map-group-value" && path != "/retained-generic-map-group-value-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1669,6 +1672,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nK :: []int\nwork :: proc(m: map[K]$K) {}\n"
 	case "/retained-generic-map-shadow-wrapped/a.odin":
 		text = "package p\nK :: ([]int)\nwork :: (proc(m: (map[(K)]($K))) {})\n"
+	case "/retained-generic-map-group/a.odin":
+		text = "package p\na :: proc(x: ^$T/[dynamic]$E) {}\nb :: proc(x: ^$T/map[$K]$V) {}\nc :: proc(x: ^$T/#soa[dynamic]$E) {}\ng :: proc{a, b, c}\n"
+	case "/retained-generic-map-group-wrapped/a.odin":
+		text = "package p\na :: (proc(x: (^($T/([dynamic]($E))))) {})\nb :: (proc(x: (^($T/(map[($K)]($V))))) {})\nc :: (proc(x: (^($T/(#soa([dynamic]($E)))))) {})\ng :: (proc{a, b, c})\n"
+	case "/retained-generic-map-group-duplicate/a.odin":
+		text = "package p\na :: proc(x: map[$K]$V) {}\nb :: proc(x: map[$Q]$T) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-map-group-duplicate-wrapped/a.odin":
+		text = "package p\na :: (proc(x: (map[($K)]($V))) {})\nb :: (proc(x: (map[($Q)]($T))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-map-group-value/a.odin":
+		text = "package p\na :: proc(x: map[$K]$V) {}\nb :: proc(x: map[$Q]^$T) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-map-group-value-wrapped/a.odin":
+		text = "package p\na :: (proc(x: (map[($K)]($V))) {})\nb :: (proc(x: (map[($Q)](^($T)))) {})\ng :: (proc{a, b})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1768,6 +1783,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-map-previous/b.odin", "/retained-generic-map-previous-wrapped/b.odin",
 	     "/retained-generic-map-invalid/b.odin", "/retained-generic-map-invalid-wrapped/b.odin",
 	     "/retained-generic-map-shadow/b.odin", "/retained-generic-map-shadow-wrapped/b.odin",
+	     "/retained-generic-map-group/b.odin", "/retained-generic-map-group-wrapped/b.odin",
+	     "/retained-generic-map-group-duplicate/b.odin", "/retained-generic-map-group-duplicate-wrapped/b.odin",
+	     "/retained-generic-map-group-value/b.odin", "/retained-generic-map-group-value-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2701,6 +2719,29 @@ graph_retained_program_defers_generic_maps :: proc(t: ^testing.T) {
 	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+}
+
+@(test)
+graph_retained_program_checks_generic_map_groups :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-map-group", .Completeness}, {"/retained-generic-map-group-wrapped", .Completeness},
+		{"/retained-generic-map-group-value", .Completeness}, {"/retained-generic-map-group-value-wrapped", .Completeness},
+		{"/retained-generic-map-group-duplicate", .Resolution}, {"/retained-generic-map-group-duplicate-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-map", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.expected == .Resolution {testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)}
+	}
 }
 
 @(test)

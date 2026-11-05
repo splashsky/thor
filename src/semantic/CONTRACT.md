@@ -6133,6 +6133,7 @@ This proof also compares represented array, fixed-capacity, dynamic and
 polymorphic SOA shapes, using the reference's declaration-time count identity.
 Validated parameter prefixes and defaults do not change overload parameter
 identity. Unproven SOA field layouts still fail closed.
+Represented map patterns compare key and value identity independently.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete

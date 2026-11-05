@@ -1,6 +1,56 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_map_group",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_group_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_group_value",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_group_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_group_value_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_map_group_value_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_map_group_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_group_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_generic_map_group_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_map_group_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3runtime_generic_map",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_map",
