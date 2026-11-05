@@ -9,6 +9,11 @@ Retained_Group_Pattern_Kind :: enum {
 	Multi_Pointer,
 	Slice,
 	Dynamic_Array,
+	Array,
+	Fixed_Dynamic_Array,
+	SOA_Array,
+	SOA_Slice,
+	SOA_Dynamic,
 	Concrete,
 }
 
@@ -17,6 +22,7 @@ Retained_Group_Pattern_Node :: struct {
 	kind: Retained_Group_Pattern_Kind,
 	child: int,
 	type: Type_ID,
+	count: u64,
 }
 
 @(private="package")
@@ -61,7 +67,7 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 			if child_error != .None {return 0, child_error}
 			child = child_pattern
 		}
-		index, append_error := retained_group_pattern_append(pattern, {.Generic, child, 0})
+		index, append_error := retained_group_pattern_append(pattern, {.Generic, child, 0, 0})
 		if append_error != .None {return 0, append_error}
 		if len(pattern.bindings) == max(int) {return 0, .Too_Large}
 		if reserve(&pattern.bindings, len(pattern.bindings) + 1) != nil {return 0, .Allocation_Failed}
@@ -76,7 +82,38 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		if node.kind == .Multi_Pointer_Type {kind = .Multi_Pointer}
 		if node.kind == .Slice_Type {kind = .Slice}
 		if node.kind == .Dynamic_Array_Type {kind = .Dynamic_Array}
-		return retained_group_pattern_append(pattern, {kind, child, 0})
+		return retained_group_pattern_append(pattern, {kind, child, 0, 0})
+	case .Array_Type, .Fixed_Dynamic_Array_Type:
+		count_node, element, parts_error := retained_generic_array_parts(input.tree, inner, node.kind)
+		if parts_error != .None {return 0, parts_error}
+		count, count_error := retained_group_pattern_count(input, count_node, pattern, depth + 1)
+		if count_error != .None {return 0, count_error}
+		child, child_error := retained_group_pattern_type(input, element, pattern, depth + 1)
+		if child_error != .None {return 0, child_error}
+		kind := Retained_Group_Pattern_Kind.Array
+		if node.kind == .Fixed_Dynamic_Array_Type {kind = .Fixed_Dynamic_Array}
+		return retained_group_pattern_append(pattern, {kind, child, 0, count})
+	case .Type_Directive:
+		hash, hash_error := syntax.first_child(input.tree, inner)
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		value, value_error := syntax.next_sibling(input.tree, name)
+		if hash_error != .None || name_error != .None || value_error != .None || hash == 0 || name == 0 || value == 0 {
+			return 0, .Invalid_Value
+		}
+		container, container_error := retained_group_pattern_type(input, value, pattern, depth + 1)
+		if container_error != .None {return 0, container_error}
+		info := pattern.nodes[container - 1]
+		kind := Retained_Group_Pattern_Kind.SOA_Array
+		#partial switch info.kind {
+		case .Array: kind = .SOA_Array
+		case .Slice: kind = .SOA_Slice
+		case .Dynamic_Array: kind = .SOA_Dynamic
+		case: return 0, .Uncovered_Construct
+		}
+		polymorphic, polymorphic_error := retained_group_pattern_polymorphic(pattern, info.child)
+		if polymorphic_error != .None {return 0, polymorphic_error}
+		if !polymorphic {return 0, .Uncovered_Construct}
+		return retained_group_pattern_append(pattern, {kind, info.child, 0, 0})
 	case .Identifier_Expression:
 		name, name_error := retained_generic_syntax_identifier(input, inner)
 		if name_error != .None {return 0, name_error}
@@ -88,10 +125,49 @@ retained_group_pattern_type :: proc(input: Retained_Check_Input, id: syntax.Node
 		report: Uncovered_Report
 		type, type_error := retained_resolve_type(nested, &report)
 		if type_error != .None {return 0, type_error}
-		return retained_group_pattern_append(pattern, {.Concrete, 0, type})
+		return retained_group_pattern_append(pattern, {.Concrete, 0, type, 0})
 	case:
 		return 0, .Uncovered_Construct
 	}
+}
+
+@(private="package", require_results)
+retained_group_pattern_count :: proc(input: Retained_Check_Input, id: syntax.Node_ID, pattern: ^Retained_Group_Pattern, depth: int) -> (u64, Error) {
+	inner, node, node_error := retained_builtin_unparen(input.tree, id)
+	if node_error != .None {return 0, node_error}
+	if node.kind == .Polymorphic_Type {
+		_, type_error := retained_group_pattern_type(input, inner, pattern, depth)
+		return 0, type_error
+	}
+	if node.kind == .Identifier_Expression {
+		name, name_error := retained_generic_syntax_identifier(input, inner)
+		if name_error != .None {return 0, name_error}
+		for binding in pattern.bindings {
+			if binding.name == name {return 0, .None}
+		}
+	}
+	nested := input
+	nested.node, nested.expected_type, nested.diagnostics = inner, 0, nil
+	report: Uncovered_Report
+	value, value_error := check_retained_expression(nested, &report)
+	if value_error != .None {return 0, value_error}
+	count, known, count_error := retained_array_count(nested, value)
+	if count_error != .None {return 0, count_error}
+	if !known || !retained_array_count_proven(count) {return 0, .Uncovered_Construct}
+	return count, .None
+}
+
+@(private="package", require_results)
+retained_group_pattern_polymorphic :: proc(pattern: ^Retained_Group_Pattern, id: int) -> (bool, Error) {
+	current := id
+	for _ in 0..<64 {
+		if current <= 0 || current > len(pattern.nodes) {return false, .Invalid_Value}
+		node := pattern.nodes[current - 1]
+		if node.kind == .Generic {return true, .None}
+		if node.kind == .Concrete {return false, .None}
+		current = node.child
+	}
+	return false, .Uncovered_Construct
 }
 
 @(private="package", require_results)
@@ -130,13 +206,28 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 		for part != 0 {
 			info, info_error := retained_proc_part_type(definition, part, false, &report)
 			if info_error != .None {return info_error}
-			if info.type_node == 0 {return .Uncovered_Construct}
 			names, names_error := syntax.first_child(definition.tree, part)
 			if names_error != .None || names == 0 {return .Invalid_Value}
 			names_node, names_node_error := syntax.node(definition.tree, names)
 			if names_node_error != .None {return .Invalid_Value}
+			if names_node.kind == .Parameter_Prefix_List {
+				names, names_error = syntax.next_sibling(definition.tree, names)
+				if names_error != .None || names == 0 {return .Invalid_Value}
+				names_node, names_node_error = syntax.node(definition.tree, names)
+				if names_node_error != .None {return .Invalid_Value}
+			}
 			if names_node.kind != .Name_List {return .Uncovered_Construct}
-			type_pattern, pattern_error := retained_group_pattern_type(definition, info.type_node, pattern, 0)
+			type_pattern := 0
+			pattern_error := Error.None
+			if info.type_node == 0 {
+				default_input := definition
+				default_input.diagnostics = nil
+				value, default_error := retained_proc_inferred_default(default_input, info, &report)
+				if default_error != .None {return default_error}
+				type_pattern, pattern_error = retained_group_pattern_append(pattern, {.Concrete, 0, value.type, 0})
+			} else {
+				type_pattern, pattern_error = retained_group_pattern_type(definition, info.type_node, pattern, 0)
+			}
 			if pattern_error != .None {return pattern_error}
 			name, name_error := syntax.first_child(definition.tree, names)
 			if name_error != .None || name == 0 {return .Invalid_Value}
@@ -180,12 +271,19 @@ retained_group_pattern_equal :: proc(artifact: Artifact, first: ^Retained_Group_
 			if other.kind == .Pointer && info.kind == .Pointer ||
 			   other.kind == .Multi_Pointer && info.kind == .Multi_Pointer ||
 			   other.kind == .Slice && info.kind == .Slice ||
-			   other.kind == .Dynamic_Array && info.kind == .Dynamic_Array {return false, false, .None}
+			   other.kind == .Dynamic_Array && info.kind == .Dynamic_Array ||
+			   other.kind == .Array && info.kind == .Array ||
+			   other.kind == .Fixed_Dynamic_Array && info.kind == .Fixed_Dynamic_Array ||
+			   (other.kind == .SOA_Array || other.kind == .SOA_Slice || other.kind == .SOA_Dynamic) &&
+			   info.kind == .Struct {return false, false, .None}
 		}
 		return false, true, .None
 	}
 	if left.kind == .Generic && (left.child == 0 || right.child == 0) {
 		return left.child == right.child, true, .None
+	}
+	if (left.kind == .Array || left.kind == .Fixed_Dynamic_Array) && left.count != right.count {
+		return false, true, .None
 	}
 	return retained_group_pattern_equal(artifact, first, left.child, second, right.child, depth + 1)
 }

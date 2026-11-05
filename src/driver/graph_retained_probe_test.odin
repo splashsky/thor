@@ -1351,6 +1351,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-soa-concrete" && path != "/retained-generic-soa-concrete-wrapped" &&
 	   path != "/retained-generic-soa-typeid" && path != "/retained-generic-soa-typeid-wrapped" &&
 	   path != "/retained-generic-soa-fixed-capacity" && path != "/retained-generic-soa-fixed-capacity-wrapped" &&
+	   path != "/retained-generic-aggregate-group" && path != "/retained-generic-aggregate-group-wrapped" &&
+	   path != "/retained-generic-aggregate-capacity-duplicate" && path != "/retained-generic-aggregate-capacity-duplicate-wrapped" &&
+	   path != "/retained-generic-aggregate-soa-duplicate" && path != "/retained-generic-aggregate-soa-duplicate-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1606,6 +1609,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc(x: #soa[dynamic; 4]$T) {}\n"
 	case "/retained-generic-soa-fixed-capacity-wrapped/a.odin":
 		text = "package p\nwork :: (proc(x: (#soa([dynamic; (4)]($T)))) {})\n"
+	case "/retained-generic-aggregate-group/a.odin":
+		text = "package p\na :: proc(#no_alias v: ^$D/[dynamic]$T, #any_int i: int, loc := #caller_location) {}\nb :: proc(v: ^$D/[dynamic; $N]$T, i: int, loc := #caller_location) {}\nc :: proc(#no_alias v: ^$D/#soa[dynamic]$T, i: int, loc := #caller_location) {}\ng :: proc{a, b, c}\n"
+	case "/retained-generic-aggregate-group-wrapped/a.odin":
+		text = "package p\na :: (proc(#no_alias v: (^($D/([dynamic]($T)))), #any_int i: (int), loc := (#caller_location)) {})\nb :: (proc(v: (^($D/([dynamic; ($N)]($T)))), i: (int), loc := (#caller_location)) {})\nc :: (proc(#no_alias v: (^($D/(#soa([dynamic]($T))))), i: (int), loc := (#caller_location)) {})\ng :: (proc{a, b, c})\n"
+	case "/retained-generic-aggregate-capacity-duplicate/a.odin":
+		text = "package p\na :: proc(x: [dynamic; $N]$T) {}\nb :: proc(x: [dynamic; 0]$U) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-aggregate-capacity-duplicate-wrapped/a.odin":
+		text = "package p\na :: (proc(x: ([dynamic; ($N)]($T))) {})\nb :: (proc(x: ([dynamic; (0)]($U))) {})\ng :: (proc{a, b})\n"
+	case "/retained-generic-aggregate-soa-duplicate/a.odin":
+		text = "package p\na :: proc(x: #soa[2]$T) {}\nb :: proc(x: #soa[3]$U) {}\ng :: proc{a, b}\n"
+	case "/retained-generic-aggregate-soa-duplicate-wrapped/a.odin":
+		text = "package p\na :: (proc(x: (#soa([(2)]($T)))) {})\nb :: (proc(x: (#soa([(3)]($U)))) {})\ng :: (proc{a, b})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1693,6 +1708,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-soa-concrete/b.odin", "/retained-generic-soa-concrete-wrapped/b.odin",
 	     "/retained-generic-soa-typeid/b.odin", "/retained-generic-soa-typeid-wrapped/b.odin",
 	     "/retained-generic-soa-fixed-capacity/b.odin", "/retained-generic-soa-fixed-capacity-wrapped/b.odin",
+	     "/retained-generic-aggregate-group/b.odin", "/retained-generic-aggregate-group-wrapped/b.odin",
+	     "/retained-generic-aggregate-capacity-duplicate/b.odin", "/retained-generic-aggregate-capacity-duplicate-wrapped/b.odin",
+	     "/retained-generic-aggregate-soa-duplicate/b.odin", "/retained-generic-aggregate-soa-duplicate-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2524,6 +2542,29 @@ graph_retained_program_defers_polymorphic_soa :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_generic_aggregate_groups :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-generic-aggregate-group", .Completeness}, {"/retained-generic-aggregate-group-wrapped", .Completeness},
+		{"/retained-generic-aggregate-capacity-duplicate", .Resolution}, {"/retained-generic-aggregate-capacity-duplicate-wrapped", .Resolution},
+		{"/retained-generic-aggregate-soa-duplicate", .Resolution}, {"/retained-generic-aggregate-soa-duplicate-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-soa", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.expected == .Resolution {testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Group)}
 	}
 }
 

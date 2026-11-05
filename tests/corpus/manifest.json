@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_aggregate_group",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_aggregate_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_aggregate_group_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_aggregate_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_aggregate_capacity_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_aggregate_capacity_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_generic_aggregate_capacity_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_aggregate_capacity_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_generic_aggregate_soa_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_aggregate_soa_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_generic_aggregate_soa_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_aggregate_soa_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3runtime_generic_soa",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_soa",

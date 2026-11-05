@@ -245,40 +245,47 @@ retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: synta
 		path: [65]Type_ID
 		return retained_type_proven(artifact, type, &path, 0), .None
 	case .Array_Type, .Fixed_Dynamic_Array_Type:
-		parameters, parameters_error := syntax.first_child(input.tree, id)
-		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
-		parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
-		element, element_error := syntax.next_sibling(input.tree, parameters)
-		if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
-		   element_error != .None || element == 0 {return false, .Invalid_Value}
-		after_element, after_error := syntax.next_sibling(input.tree, element)
-		if after_error != .None || after_element != 0 {return false, .Invalid_Value}
-		count, count_error := syntax.first_child(input.tree, parameters)
-		if count_error != .None || count == 0 {return false, .Invalid_Value}
-		if node.kind == .Fixed_Dynamic_Array_Type {
-			marker, marker_error := syntax.node(input.tree, count)
-			separator, separator_error := syntax.next_sibling(input.tree, count)
-			if marker_error != .None || marker.kind != .Operator || marker.tokens.end != marker.tokens.start + 1 ||
-			   separator_error != .None || separator == 0 {return false, .Invalid_Value}
-			marker_token, marker_token_error := syntax.token(input.tree, marker.tokens.start)
-			separator_node, separator_node_error := syntax.node(input.tree, separator)
-			if marker_token_error != .None || marker_token.kind != .Kw_Dynamic || marker_token.span != marker.span ||
-			   separator_node_error != .None || separator_node.kind != .Operator ||
-			   separator_node.tokens.end != separator_node.tokens.start + 1 {return false, .Invalid_Value}
-			separator_token, separator_token_error := syntax.token(input.tree, separator_node.tokens.start)
-			if separator_token_error != .None || separator_token.kind != .Semicolon || separator_token.span != separator_node.span {
-				return false, .Invalid_Value
-			}
-			count, count_error = syntax.next_sibling(input.tree, separator)
-			if count_error != .None || count == 0 {return false, .Invalid_Value}
-		}
-		after_count, after_count_error := syntax.next_sibling(input.tree, count)
-		if after_count_error != .None || after_count != 0 {return false, .Invalid_Value}
+		count, element, parts_error := retained_generic_array_parts(input.tree, id, node.kind)
+		if parts_error != .None {return false, parts_error}
 		known, known_error := retained_generic_declaration_count(input, count, header)
 		if known_error != .None || !known {return known, known_error}
 		return retained_generic_declaration_type(input, element, header, depth + 1)
 	}
 	return retained_generic_header_type(input, id, header, depth)
+}
+
+@(private="package", require_results)
+retained_generic_array_parts :: proc(tree: syntax.Tree, id: syntax.Node_ID, kind: syntax.Kind) -> (syntax.Node_ID, syntax.Node_ID, Error) {
+	parameters, parameters_error := syntax.first_child(tree, id)
+	if parameters_error != .None || parameters == 0 {return 0, 0, .Invalid_Value}
+	parameters_node, parameters_node_error := syntax.node(tree, parameters)
+	element, element_error := syntax.next_sibling(tree, parameters)
+	if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+	   element_error != .None || element == 0 {return 0, 0, .Invalid_Value}
+	after_element, after_error := syntax.next_sibling(tree, element)
+	if after_error != .None || after_element != 0 {return 0, 0, .Invalid_Value}
+	count, count_error := syntax.first_child(tree, parameters)
+	if count_error != .None || count == 0 {return 0, 0, .Invalid_Value}
+	if kind == .Fixed_Dynamic_Array_Type {
+		marker, marker_error := syntax.node(tree, count)
+		separator, separator_error := syntax.next_sibling(tree, count)
+		if marker_error != .None || marker.kind != .Operator || marker.tokens.end != marker.tokens.start + 1 ||
+		   separator_error != .None || separator == 0 {return 0, 0, .Invalid_Value}
+		marker_token, marker_token_error := syntax.token(tree, marker.tokens.start)
+		separator_node, separator_node_error := syntax.node(tree, separator)
+		if marker_token_error != .None || marker_token.kind != .Kw_Dynamic || marker_token.span != marker.span ||
+		   separator_node_error != .None || separator_node.kind != .Operator ||
+		   separator_node.tokens.end != separator_node.tokens.start + 1 {return 0, 0, .Invalid_Value}
+		separator_token, separator_token_error := syntax.token(tree, separator_node.tokens.start)
+		if separator_token_error != .None || separator_token.kind != .Semicolon || separator_token.span != separator_node.span {
+			return 0, 0, .Invalid_Value
+		}
+		count, count_error = syntax.next_sibling(tree, separator)
+		if count_error != .None || count == 0 {return 0, 0, .Invalid_Value}
+	}
+	after_count, after_count_error := syntax.next_sibling(tree, count)
+	if after_count_error != .None || after_count != 0 {return 0, 0, .Invalid_Value}
+	return count, element, .None
 }
 
 @(private="package", require_results)

@@ -6122,6 +6122,10 @@ structure recursively, ignoring polymorphic names and following proven type
 aliases. Equal or unrepresented signatures remain uncovered rather than
 publishing an unverified group; this declaration proof does not authorize
 calls, overload trials, or candidate rendering for those templates.
+This proof also compares represented array, fixed-capacity, dynamic and
+polymorphic SOA shapes, using the reference's declaration-time count identity.
+Validated parameter prefixes and defaults do not change overload parameter
+identity. Unproven SOA field layouts still fail closed.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete
