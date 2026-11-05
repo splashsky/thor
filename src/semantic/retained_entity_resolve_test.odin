@@ -6,6 +6,62 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_uninitialized_variable and its wrapped form.
+@(test)
+retained_uninitialized_variable_resolves_at_use_and_replays :: proc(t: ^testing.T) {
+	text := "x:int;x"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
+		{kind = .Identifier, span = {1, 2, 5}}, {kind = .Semicolon, span = {1, 5, 6}},
+		{kind = .Identifier, span = {1, 6, 7}}, {kind = .EOF, span = {1, 7, 7}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 7}, tokens = {0, 6}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 5}, tokens = {0, 3}},
+		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Type_Region, parent = 2, span = {1, 2, 5}, tokens = {2, 3}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 2, 5}, tokens = {2, 3}},
+		{kind = .Identifier_Expression, parent = 1, span = {1, 6, 7}, tokens = {4, 5}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+	symbol, _ := artifact_symbol(artifact, "x", pkg, .Variable, 0, false, {1, 0, 1})
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {symbol, 1, 2, 0}), Error.None)
+	files := [?]Retained_Declaration_File{{file = 1, scope = file, tree = tree, snapshot = snapshot}}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 6, snapshot = snapshot,
+		description = description, scratch = context.allocator, declaration_files = files[:],
+	}
+	report: Uncovered_Report
+	value, error := check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+	testing.expect_value(t, value.symbol, symbol)
+	testing.expect_value(t, value.provenance, syntax.Node_Ref{6, {1, 6, 7}})
+	basic, basic_error := retained_basic_info(artifact, value.type)
+	testing.expect_value(t, basic_error, Error.None)
+	testing.expect_value(t, basic.typed, target.Basic_Kind.Int)
+	replayed, replay_error := retained_resolve_entity(input, symbol, &report)
+	testing.expect_value(t, replay_error, Error.None)
+	testing.expect_value(t, replayed.type, value.type)
+	testing.expect_value(t, replayed.mode, Addressing_Mode.Variable)
+}
+
 // Reference: m3expr_entity_variable and m3expr_entity_variable_cycle.
 @(test)
 retained_package_variable_resolution_replays_and_detects_cycles :: proc(t: ^testing.T) {

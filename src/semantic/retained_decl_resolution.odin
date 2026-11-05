@@ -172,7 +172,7 @@ retained_declaration_input :: proc(input: Retained_Check_Input, entry: Retained_
 }
 
 @(private="package", require_results)
-retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration: Collected_Declaration, type_node: ^syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
+retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration: Collected_Declaration, type_node: ^syntax.Node_ID, report: ^Uncovered_Report, allow_missing := false) -> (syntax.Node_ID, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
@@ -215,6 +215,10 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 	}
 	if !name_matched {return 0, .Invalid_Value}
 	if value_region == 0 {
+		if allow_missing && symbol.kind == .Variable && type_region != 0 {
+			type_node^ = type_region
+			return 0, .None
+		}
 		if symbol.kind == .Variable {return 0, retained_uncovered_node(input, report)}
 		return 0, .Invalid_Value
 	}

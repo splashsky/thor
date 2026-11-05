@@ -70355,6 +70355,22 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Syntax Error: Invalid import path: 'missing'"
+    },
+    {
+      "id": "m3runtime_uninitialized_variable",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_uninitialized_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_uninitialized_variable_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_uninitialized_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

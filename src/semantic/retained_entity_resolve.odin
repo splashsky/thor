@@ -166,12 +166,12 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 		part, part_error = syntax.next_sibling(declaration_input.tree, part)
 		if part_error != .None {return {}, .Invalid_Value}
 	}
-	if names != 1 || entry.collected.value_index != 0 {
+	type_node := syntax.Node_ID(0)
+	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report, true)
+	if value_error != .None {return {}, value_error}
+	if value_node != 0 && (names != 1 || entry.collected.value_index != 0) {
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
-	type_node := syntax.Node_ID(0)
-	value_node, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
-	if value_error != .None {return {}, value_error}
 	parent := data.active_declaration
 	data.declarations[index].parent = parent
 	data.declarations[index].value_node = value_node
@@ -187,9 +187,40 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	destination := Type_ID(0)
 	if type_node != 0 {
 		declaration_input.node = type_node
+		diagnostics_before := 0
+		if input.diagnostics != nil {diagnostics_before = input.diagnostics.message_count}
 		type_error: Error
 		destination, type_error = retained_resolve_type(declaration_input, report)
 		if type_error != .None {return {}, type_error}
+		if value_node == 0 {
+			if input.diagnostics != nil && input.diagnostics.message_count != diagnostics_before {
+				operand := Retained_Operand{mode = .Invalid}
+				data.declarations[index].operand = operand
+				data.declarations[index].state = .Failed
+				return operand, .None
+			}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, destination, &path, 0) {
+				return {}, retained_uncovered_node(declaration_input, report)
+			}
+			base, base_error := retained_underlying_type(data.artifact, destination)
+			if base_error != .None {return {}, base_error}
+			info := artifact.types[int(base) - 1]
+			if info.kind == .Union {
+				has_variant := false
+				for member in artifact.symbols {
+					if member.scope == info.members {has_variant = true; break}
+				}
+				if !has_variant {return {}, retained_uncovered_node(declaration_input, report)}
+			}
+			if assign_error := artifact_assign_symbol_type(data.artifact, symbol, destination); assign_error != .None {
+				return {}, assign_error
+			}
+			operand := Retained_Operand{mode = .Variable, type = destination, symbol = symbol}
+			data.declarations[index].operand = operand
+			data.declarations[index].state = .Resolved
+			return operand, .None
+		}
 		basic, basic_error := retained_underlying_basic(data.artifact, destination)
 		if basic_error == .Invalid_Kind {return {}, retained_uncovered_node(declaration_input, report)}
 		if basic_error != .None {return {}, basic_error}

@@ -309,6 +309,7 @@ retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, r
 		view, view_error := source.view(file.snapshot)
 		if view_error != .None {return {}, .Invalid_Value}
 		current := declaration.value_node
+		if current == 0 {return {}, retained_uncovered_node(input, report)}
 		node, node_error := syntax.node(file.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
 		for node.kind == .Parenthesized_Expression {
