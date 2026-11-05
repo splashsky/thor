@@ -6379,8 +6379,12 @@ Vet/style options must be absent, file tags supported,
 and targets outside a defer; each destination type is its right-hand
 expression's hint.
 Compound arithmetic and bitwise assignment accepts registered mutable or
-writable-indirect integer targets with checked, assignable operands; shifts
-and unrepresented conversions remain uncovered. Division, remainder, and
+writable-indirect integer targets with checked, assignable operands. Compound
+shifts also accept an untyped integer constant or a typed unsigned shift count;
+constant counts must be between zero and 1024 inclusive and are diagnosed at
+the count otherwise. Untyped counts convert to target `uint` after this check.
+WebAssembly 128-bit shift-helper obligations and unrepresented operand or
+conversion diagnostics remain uncovered. Division, remainder, and
 modulo with a constant zero report the checked zero-divisor error when the
 effective policy traps and a diagnostic sink is present. Other targets,
 other multiple-operand forms, optional values, deferred variable assignments,

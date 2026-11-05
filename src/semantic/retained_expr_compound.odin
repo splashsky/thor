@@ -33,6 +33,8 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	case .Or_Assign:        op = .Or
 	case .Xor_Assign:       op = .Xor
 	case .And_Not_Assign:   op = .And_Not
+	case .Shift_Left_Assign: op = .Shl
+	case .Shift_Right_Assign: op = .Shr
 	case: return retained_compound_uncovered(input, report)
 	}
 	if left.mode != .Variable || left.type == 0 {
@@ -65,7 +67,8 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return retained_compound_uncovered(input, report)
 	}
 	right_input := input
-	right_input.node, right_input.expected_type = right_id, left.type
+	shift := op == .Shl || op == .Shr
+	right_input.node, right_input.expected_type = right_id, 0 if shift else left.type
 	right, right_check_error := check_retained_expression(right_input, report)
 	if right_check_error != .None {return {}, {}, right_check_error}
 	if right.mode == .Invalid {return {mode = .Invalid}, right, .None}
@@ -74,6 +77,51 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
 	if right_basic_error != .None && right_basic_error != .Invalid_Kind {return {}, {}, right_basic_error}
+	if shift {
+		right_underlying, underlying_error := retained_underlying_basic(data.artifact, right.type)
+		if underlying_error == .Invalid_Kind {return retained_compound_uncovered(input, report)}
+		if underlying_error != .None {return {}, {}, underlying_error}
+		if right_basic_error == .None && right_basic.untyped != .Invalid {
+			if right.mode != .Constant || right_basic.untyped != .Integer && right_basic.untyped != .Rune {
+				return retained_compound_uncovered(input, report)
+			}
+		} else {
+			amount_type, amount_error := retained_exact_destination(input.description, right_underlying.typed)
+			if amount_error == .Invalid_Kind {return retained_compound_uncovered(input, report)}
+			if amount_error != .None {return {}, {}, amount_error}
+			if amount_type.kind != .Uint {return retained_compound_uncovered(input, report)}
+		}
+		if input.description.architecture == "wasm32" || input.description.architecture == "wasm64" {
+			if destination.size_bytes > 8 {return retained_compound_uncovered(input, report)}
+			if right_underlying.typed != .Invalid {
+				amount_type, amount_error := retained_exact_destination(input.description, right_underlying.typed)
+				if amount_error != .None {return {}, {}, amount_error}
+				if amount_type.size_bytes > 8 {return retained_compound_uncovered(input, report)}
+			}
+		}
+		if right.mode == .Constant {
+			if right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, {}, .Invalid_Value}
+			value := data.values[int(right.exact) - 1].value
+			if value.kind != .Integer {return retained_compound_uncovered(input, report)}
+			zero := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+			maximum := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "1024"}, {}, {}, {}}}
+			negative, negative_error := exact_compare(.Less, value, zero, input.scratch)
+			over, over_error := exact_compare(.Greater, value, maximum, input.scratch)
+			if negative_error != .None {return {}, {}, negative_error}
+			if over_error != .None {return {}, {}, over_error}
+			if negative || over {
+				result, shift_error := retained_shift_error(input, report, node, right_id, negative)
+				return result, right, shift_error
+			}
+			if right_basic_error == .None && right_basic.untyped != .Invalid {
+				unsigned, unsigned_error := retained_typed_basic(data.artifact, .Uint)
+				if unsigned_error != .None {return {}, {}, unsigned_error}
+				right, error = retained_convert_to_typed(input, right, unsigned)
+				if error != .None {return {}, {}, error}
+			}
+		}
+		return {mode = .Value, type = left.type}, right, .None
+	}
 	if right_basic_error == .None && right_basic.untyped != .Invalid {
 		right, error = retained_convert_to_typed(input, right, left.type)
 		if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {

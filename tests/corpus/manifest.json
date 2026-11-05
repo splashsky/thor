@@ -23942,6 +23942,40 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3numeric_compound_shift",
+      "category": "expressions",
+      "path": "cases/m3numeric_compound_shift",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_compound_shift_wrapped",
+      "category": "expressions",
+      "path": "cases/m3numeric_compound_shift_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3numeric_compound_shift_negative",
+      "category": "expression_rejection",
+      "path": "cases/m3numeric_compound_shift_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "cannot be negative"
+    },
+    {
+      "id": "m3numeric_compound_shift_negative_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3numeric_compound_shift_negative_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "cannot be negative"
+    },
+    {
       "id": "m3decl_foreign_disabled_result_wrapped",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_disabled_result_wrapped",
