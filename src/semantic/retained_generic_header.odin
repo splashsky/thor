@@ -156,6 +156,31 @@ retained_generic_header_concrete_type :: proc(input: Retained_Check_Input, id: s
 }
 
 @(private="package", require_results)
+retained_generic_typeid_specialization :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header) -> (bool, Error) {
+	base, base_error := syntax.first_child(input.tree, id)
+	operator, operator_error := syntax.next_sibling(input.tree, base)
+	specialization, specialization_error := syntax.next_sibling(input.tree, operator)
+	if base_error != .None || operator_error != .None || specialization_error != .None ||
+	   base == 0 || operator == 0 || specialization == 0 {return false, .Invalid_Value}
+	base_node, base_node_error := syntax.node(input.tree, base)
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	after, after_error := syntax.next_sibling(input.tree, specialization)
+	if base_node_error != .None || base_node.kind != .Identifier_Expression ||
+	   base_node.tokens.end != base_node.tokens.start + 1 ||
+	   operator_node_error != .None || operator_node.kind != .Operator ||
+	   operator_node.tokens.end != operator_node.tokens.start + 1 || after_error != .None || after != 0 {
+		return false, .Invalid_Value
+	}
+	base_token, base_token_error := syntax.token(input.tree, base_node.tokens.start)
+	operator_token, operator_token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if base_token_error != .None || base_token.kind != .Kw_Typeid || base_token.span != base_node.span ||
+	   operator_token_error != .None || operator_token.kind != .Divide || operator_token.span != operator_node.span {
+		return false, .Invalid_Value
+	}
+	return retained_generic_declaration_type(input, specialization, header, 0)
+}
+
+@(private="package", require_results)
 retained_generic_declaration_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, header: ^Retained_Generic_Header, depth: int) -> (bool, Error) {
 	if depth >= 64 {return false, .None}
 	node, error := syntax.node(input.tree, id)
@@ -553,19 +578,29 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			if names_node_error != .None {return false, .Invalid_Value}
 		}
 		if names_node.kind != .Name_List {return false, .None}
+		specialized_typeid := false
 		if info.type_node != 0 {
-			known, known_error := retained_generic_declaration_type(definition, info.type_node, &header, 0)
+			type_node, type_node_error := syntax.node(definition.tree, info.type_node)
+			if type_node_error != .None {return false, .Invalid_Value}
+			specialized_typeid = type_node.kind == .Typeid_Specialization
+			known := false
+			known_error := Error.None
+			if specialized_typeid {
+				known, known_error = retained_generic_typeid_specialization(definition, info.type_node, &header)
+			} else {
+				known, known_error = retained_generic_declaration_type(definition, info.type_node, &header, 0)
+			}
 			if known_error != .None {return false, known_error}
 			if !known {return false, .None}
 		} else if info.default_node == 0 {return false, .None}
-		parameter_typeid := false
+		parameter_typeid := specialized_typeid
 		constant_type := true
 		nested := definition
 		nested.node, nested.diagnostics = info.type_node, nil
 		local_report: Uncovered_Report
 		type := Type_ID(0)
 		type_error := Error.Uncovered_Construct
-		if info.type_node != 0 {
+		if info.type_node != 0 && !specialized_typeid {
 			independent, independent_error := retained_generic_default_independent(definition, info.type_node, &header)
 			if independent_error != .None {return false, independent_error}
 			if independent {type, type_error = retained_resolve_type(nested, &local_report)}
@@ -622,15 +657,16 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 			actual := name
 			polymorphic := name_node.kind == .Polymorphic_Name
 			if polymorphic {
-				if type_error != .None || !constant_type || info.any_int || info.no_alias || info.default_node != 0 {return false, .None}
+				if type_error != .None && !specialized_typeid || !constant_type ||
+				   info.any_int || info.no_alias || info.default_node != 0 {return false, .None}
 				marker, marker_error := syntax.first_child(definition.tree, name)
 				actual, name_error = syntax.next_sibling(definition.tree, marker)
 				if marker_error != .None || name_error != .None || actual == 0 {return false, .Invalid_Value}
 				if _, _, poly_error := retained_polymorphic_name(definition, name); poly_error != .None {return false, poly_error}
 				header.polymorphic = true
-			} else if name_node.kind != .Name {return false, .None}
+			} else if name_node.kind != .Name || specialized_typeid {return false, .None}
 			symbolic_count := polymorphic && !parameter_typeid && type_error == .None
-			if add_error := retained_generic_header_name(definition, actual, polymorphic && parameter_typeid, &header, symbolic_count); add_error != .None {
+			if add_error := retained_generic_header_name(definition, actual, polymorphic && parameter_typeid, &header, symbolic_count, specialized_typeid); add_error != .None {
 				return false, add_error
 			}
 			name_count += 1

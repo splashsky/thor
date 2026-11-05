@@ -5136,6 +5136,9 @@ whole-program completeness.
 The specialization of a polymorphic type is checked before its own name is
 bound. It may resolve earlier parameter bindings or an enclosing-scope type;
 an unresolved self-reference does not authorize template deferral.
+Specialized `typeid` parameters likewise check their specialization before
+binding their names. Parenthesizing the whole `typeid/...` expression has a
+different reference interpretation and remains uncovered.
 Deferred generic headers accept represented dynamic-array patterns, proven
 pointer-like `#no_alias` parameters, independently checked integer
 `#any_int` parameters, and checked defaults that do not reference earlier

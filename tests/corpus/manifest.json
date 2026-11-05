@@ -1,6 +1,92 @@
 {
   "cases": [
     {
+      "id": "m3runtime_specialized_typeid",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_optional",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_optional",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_optional_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_specialized_typeid_optional_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_specialized_typeid_self",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_self",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: T"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_self_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_self_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undeclared name: T"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_duplicate",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'E' in this scope"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_duplicate_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'E' in this scope"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_parenthesized",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_parenthesized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'typeid' is not an expression but a type"
+    },
+    {
+      "id": "m3runtime_specialized_typeid_parenthesized_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_specialized_typeid_parenthesized_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'typeid' is not an expression but a type"
+    },
+    {
       "id": "m3runtime_generic_optional_alloc",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_optional_alloc",

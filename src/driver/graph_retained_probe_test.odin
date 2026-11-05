@@ -1377,6 +1377,11 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-generic-optional-bool" && path != "/retained-generic-optional-bool-wrapped" &&
 	   path != "/retained-generic-optional-wrong" && path != "/retained-generic-optional-wrong-wrapped" &&
 	   path != "/retained-generic-optional-typeid" && path != "/retained-generic-optional-typeid-wrapped" &&
+	   path != "/retained-specialized-typeid" && path != "/retained-specialized-typeid-wrapped" &&
+	   path != "/retained-specialized-typeid-optional" && path != "/retained-specialized-typeid-optional-wrapped" &&
+	   path != "/retained-specialized-typeid-self" && path != "/retained-specialized-typeid-self-wrapped" &&
+	   path != "/retained-specialized-typeid-duplicate" && path != "/retained-specialized-typeid-duplicate-wrapped" &&
+	   path != "/retained-specialized-typeid-parenthesized" && path != "/retained-specialized-typeid-parenthesized-wrapped" &&
 	   path != "/retained-thread-local" && path != "/retained-thread-local-wrapped" &&
 	   path != "/retained-thread-local-invalid" && path != "/retained-thread-local-init" &&
 	   path != "/retained-when-type" && path != "/retained-when-type-wrapped" &&
@@ -1736,6 +1741,26 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwork :: proc($T: typeid) -> (res: int, ok: T) #optional_ok {return}\n"
 	case "/retained-generic-optional-typeid-wrapped/a.odin":
 		text = "package p\nwork :: (proc($T: typeid) -> (res: (int), ok: (T)) #optional_ok {return})\n"
+	case "/retained-specialized-typeid/a.odin":
+		text = "package p\nwork :: proc($T: typeid/[]$E) -> (T, E) {for {}}\n"
+	case "/retained-specialized-typeid-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid/([]($E))) -> ((T), (E)) {for {}})\n"
+	case "/retained-specialized-typeid-optional/a.odin":
+		text = "package p\nwork :: proc($T: typeid/[]$E) -> (x: E, ok: T) #optional_ok {return}\n"
+	case "/retained-specialized-typeid-optional-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid/([]($E))) -> (x: (E), ok: (T)) #optional_ok {return})\n"
+	case "/retained-specialized-typeid-self/a.odin":
+		text = "package p\nwork :: proc($T: typeid/[]T) {}\n"
+	case "/retained-specialized-typeid-self-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid/([](T))) {})\n"
+	case "/retained-specialized-typeid-duplicate/a.odin":
+		text = "package p\nwork :: proc($T: typeid/[]$E, x: $E) {}\n"
+	case "/retained-specialized-typeid-duplicate-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: typeid/([]($E)), x: ($E)) {})\n"
+	case "/retained-specialized-typeid-parenthesized/a.odin":
+		text = "package p\nwork :: proc($T: (typeid/[]$E)) -> T {for {}}\n"
+	case "/retained-specialized-typeid-parenthesized-wrapped/a.odin":
+		text = "package p\nwork :: (proc($T: ((typeid/([]($E))))) -> (T) {for {}})\n"
 	case "/retained-thread-local/a.odin":
 		text = "package p\n@thread_local value: int\n"
 	case "/retained-thread-local-wrapped/a.odin":
@@ -1848,6 +1873,11 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-generic-optional-bool/b.odin", "/retained-generic-optional-bool-wrapped/b.odin",
 	     "/retained-generic-optional-wrong/b.odin", "/retained-generic-optional-wrong-wrapped/b.odin",
 	     "/retained-generic-optional-typeid/b.odin", "/retained-generic-optional-typeid-wrapped/b.odin",
+	     "/retained-specialized-typeid/b.odin", "/retained-specialized-typeid-wrapped/b.odin",
+	     "/retained-specialized-typeid-optional/b.odin", "/retained-specialized-typeid-optional-wrapped/b.odin",
+	     "/retained-specialized-typeid-self/b.odin", "/retained-specialized-typeid-self-wrapped/b.odin",
+	     "/retained-specialized-typeid-duplicate/b.odin", "/retained-specialized-typeid-duplicate-wrapped/b.odin",
+	     "/retained-specialized-typeid-parenthesized/b.odin", "/retained-specialized-typeid-parenthesized-wrapped/b.odin",
 	     "/retained-thread-local-wrapped/b.odin", "/retained-thread-local-invalid/b.odin",
 	     "/retained-thread-local-init/b.odin", "/retained-when-type/b.odin",
 	     "/retained-when-type-wrapped/b.odin", "/retained-when-type-attribute/b.odin",
@@ -2882,6 +2912,30 @@ graph_retained_program_defers_generic_optional_results :: proc(t: ^testing.T) {
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-group", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_defers_specialized_typeid :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
+		{"/retained-specialized-typeid", .Completeness}, {"/retained-specialized-typeid-wrapped", .Completeness},
+		{"/retained-specialized-typeid-optional", .Completeness}, {"/retained-specialized-typeid-optional-wrapped", .Completeness},
+		{"/retained-specialized-typeid-self", .Resolution}, {"/retained-specialized-typeid-self-wrapped", .Resolution},
+		{"/retained-specialized-typeid-duplicate", .Resolution}, {"/retained-specialized-typeid-duplicate-wrapped", .Resolution},
+		{"/retained-specialized-typeid-parenthesized", .Resolution}, {"/retained-specialized-typeid-parenthesized-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
