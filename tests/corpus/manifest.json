@@ -70807,6 +70807,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3cross_or_else_scalar_union",
+      "category": "expression_rejection",
+      "path": "cases/m3cross_or_else_scalar_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Suggestion: was a type assertion"
+    },
+    {
+      "id": "m3cross_or_else_scalar_union_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3cross_or_else_scalar_union_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Suggestion: was a type assertion"
+    },
+    {
       "id": "m3cross_or_else_scalar_reject",
       "category": "expression_rejection",
       "path": "cases/m3cross_or_else_scalar_reject",

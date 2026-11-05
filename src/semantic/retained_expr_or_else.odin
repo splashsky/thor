@@ -78,11 +78,11 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		if underlying_error != .None {return {}, underlying_error}
 		info, info_error := type_info(data.artifact, underlying)
 		if info_error != .None {return {}, info_error}
-		if info.kind == .Union {return retained_expr_uncovered(input, report)}
 		arena: mem.Dynamic_Arena
 		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 		defer mem.dynamic_arena_destroy(&arena)
-		spelling, spelling_ok := render_member_type(data.artifact, value.type, input.description, mem.dynamic_arena_allocator(&arena))
+		scratch := mem.dynamic_arena_allocator(&arena)
+		spelling, spelling_ok := render_member_type(data.artifact, value.type, input.description, scratch)
 		if !spelling_ok {return retained_expr_uncovered(input, report)}
 		messages: [1]diagnostic.Message
 		labels: [1]diagnostic.Label
@@ -91,6 +91,48 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		if report_error != .None {return {}, report_error}
 		if count != 1 {return {}, .Invalid_Value}
 		messages[0].help = ""
+		notes: [1]string
+		if info.kind == .Union {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			hint := "T"
+			if input.expected_type != 0 {
+				for variant in artifact.symbols {
+					if variant.scope != info.members {continue}
+					equal, equal_error := types_equal(data.artifact, variant.type, input.expected_type)
+					if equal_error != .None {return {}, equal_error}
+					if !equal {continue}
+					rendered, rendered_ok := render_member_type(data.artifact, input.expected_type, input.description, scratch)
+					if !rendered_ok {return retained_expr_uncovered(input, report)}
+					hint = rendered
+					break
+				}
+			}
+			left_node, left_node_error := syntax.node(input.tree, left)
+			if left_node_error != .None || left_node.span.end < left_node.span.start ||
+			   left_node.span.end - left_node.span.start > u64((max(int) - 64) / 3) {return {}, .Invalid_Value}
+			expression_buffer := make([]u8, int(left_node.span.end - left_node.span.start) * 3 + 64, scratch)
+			if expression_buffer == nil {return {}, .Allocation_Failed}
+			expression, expression_error := retained_expression_diagnostic_text(input, left, expression_buffer)
+			if expression_error == .Invalid_Kind || expression_error == .Too_Small {return retained_expr_uncovered(input, report)}
+			if expression_error != .None {return {}, expression_error}
+			prefix := "\tSuggestion: was a type assertion such as "
+			middle, suffix := ".(", ".? wanted?"
+			if len(expression) > (max(int) - len(prefix) - len(middle) - len(suffix) - len(hint) - 5) / 2 {
+				return {}, .Too_Large
+			}
+			note := make([]u8, len(prefix) + 2 * len(expression) + len(hint) + len(middle) + len(suffix) + 5, scratch)
+			if note == nil {return {}, .Allocation_Failed}
+			at := copy(note, prefix)
+			at += copy(note[at:], expression)
+			at += copy(note[at:], middle)
+			at += copy(note[at:], hint)
+			at += copy(note[at:], ") or ")
+			at += copy(note[at:], expression)
+			at += copy(note[at:], suffix)
+			notes[0] = string(note[:at])
+			messages[0].notes = notes[:]
+		}
 		if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
 			return {}, diagnostic_error
 		}

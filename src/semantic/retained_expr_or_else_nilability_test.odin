@@ -9,7 +9,7 @@ import "core:testing"
 // Reference: m3cross_or_else_nilable and m3cross_or_else_non_nilable.
 @(test)
 retained_or_else_status_nilability :: proc(t: ^testing.T) {
-	for kind in 0..<5 {
+	for kind in 0..<6 {
 		for wrapped in ([2]bool{false, true}) {
 			f: Retained_Builtin_Test
 			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -59,7 +59,7 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 			switch kind {
 			case 0: status, _ = retained_test_union(f.artifact, []Type_ID{pointer, multi})
 			case 1: status, _ = retained_dynamic_array(f.artifact, integer)
-			case 2: status, _ = retained_test_union(f.artifact, []Type_ID{pointer, multi}, .No_Nil)
+			case 2, 5: status, _ = retained_test_union(f.artifact, []Type_ID{pointer, multi}, .No_Nil)
 			case 3:
 				fields, _ := artifact_scope(f.artifact, 0, .Block)
 				status, _ = retained_struct_type(f.artifact, fields)
@@ -71,22 +71,23 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 			}
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
-			if kind != 4 {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
+			if kind < 4 {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", status, {}), Error.None)
 			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
 			data := (^Retained_Checker_Data)(f.checker)
 			_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
 			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
 			messages: [2]diagnostic.Message
+			notes: [2]string
 			buffer: [1024]u8
-			sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+			sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
 			input := retained_builtin_test_input(&f)
 			input.diagnostics = &sink
 			report: Uncovered_Report
 			value, error := check_retained_expression(input, &report)
 			testing.expect_value(t, error, Error.None)
-			if kind == 4 {testing.expect_value(t, value.mode, Addressing_Mode.Invalid)} else {testing.expect_value(t, value.type, integer)}
-			expected_count := 2 if kind == 4 else 1 if kind >= 2 else 0
+			if kind >= 4 {testing.expect_value(t, value.mode, Addressing_Mode.Invalid)} else {testing.expect_value(t, value.type, integer)}
+			expected_count := 2 if kind >= 4 else 1 if kind >= 2 else 0
 			if testing.expect_value(t, sink.message_count, expected_count) && kind >= 2 {
 				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5 if wrapped else 3})
 				expected := "'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got Status"
@@ -95,6 +96,12 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				if kind == 4 {
 					testing.expect_value(t, messages[1].primary, messages[0].primary)
 					testing.expect_value(t, messages[1].message, "'or_else' does not return a value, value is of type int")
+				} else if kind == 5 {
+					if testing.expect_value(t, len(messages[1].notes), 1) {
+						suggestion := "\tSuggestion: was a type assertion such as (f()).(T) or (f()).? wanted?" if wrapped else
+						              "\tSuggestion: was a type assertion such as f().(T) or f().? wanted?"
+						testing.expect_value(t, messages[1].notes[0], suggestion)
+					}
 				}
 			}
 			if kind == 4 {
@@ -104,6 +111,16 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				testing.expect_value(t, limited_error, Error.Diagnostic_Limit)
 				testing.expect_value(t, limited.message_count, 1)
 				testing.expect_value(t, limited.error_count, 2)
+			} else if kind == 5 {
+				hinted := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
+				input.diagnostics, input.expected_type = &hinted, pointer
+				_, hinted_error := check_retained_expression(input, &report)
+				testing.expect_value(t, hinted_error, Error.None)
+				if testing.expect_value(t, hinted.message_count, 2) && testing.expect_value(t, len(messages[1].notes), 1) {
+					suggestion := "\tSuggestion: was a type assertion such as (f()).(^int) or (f()).? wanted?" if wrapped else
+					              "\tSuggestion: was a type assertion such as f().(^int) or f().? wanted?"
+					testing.expect_value(t, messages[1].notes[0], suggestion)
+				}
 			}
 			retained_builtin_test_destroy(&f)
 		}
