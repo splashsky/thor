@@ -5398,6 +5398,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_record_type_value_argument_budget",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_type_value_argument_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Expected a type for the argument 'T', got 1",
+      "diagnostic_position": {"offset": 48, "line": 3, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_record_type_value_argument_budget_wrapped",
+      "category": "polymorphic_type_rejection",
+      "path": "cases/m3generics_record_type_value_argument_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Expected a type for the argument 'T', got (1)",
+      "diagnostic_position": {"offset": 50, "line": 3, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_record_arity_empty",
       "category": "polymorphic_record_rejection",
       "path": "cases/m3generics_record_arity_empty",

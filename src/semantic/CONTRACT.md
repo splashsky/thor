@@ -5953,6 +5953,11 @@ budget slot, including when both occupy the same reference position. A stopped
 budget returns `Diagnostic_Limit`; without a sink this mismatch is uncovered.
 Types whose diagnostic spelling or independent type obligations cannot be
 proven remain uncovered.
+For a type parameter, a non-type value whose operand and source spelling can
+be proven by the isolated literal or cached-identifier trial produces the
+reference expected-type finding at the full argument. Trial-owned artifacts
+are rolled back, and the actual operand is checked again on the owning checker.
+Other operands remain uncovered unless the ordinary type resolver proves them.
 If positional arity differs, `SEM062` reports the reference
 count diagnostic only when every supplied argument checks without a finding;
 other argument errors and unsupported named forms remain uncovered. For matching

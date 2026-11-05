@@ -153,9 +153,6 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 				if operand.mode != .Constant && operand.mode != .Value && operand.mode != .Variable {
 					return {}, true, retained_uncovered_node(argument_input, report)
 				}
-				if finding_error := retained_generic_record_type_argument_error(argument_input, parameter.name, report); finding_error != .None {
-					return {}, true, finding_error
-				}
 				invalid_arguments = true
 				argument, argument_error = syntax.next_sibling(input.tree, argument)
 				if argument_error != .None {return {}, true, .Invalid_Value}
@@ -192,9 +189,6 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 				if assignment_error == .Invalid_Kind {return {}, true, retained_uncovered_node(argument_input, report)}
 				if assignment_error != .None {return {}, true, assignment_error}
 				if !assignable {return {}, true, retained_uncovered_node(argument_input, report)}
-				if finding_error := retained_generic_record_constant_error(argument_input, report); finding_error != .None {
-					return {}, true, finding_error
-				}
 				invalid_arguments = true
 				argument, argument_error = syntax.next_sibling(input.tree, argument)
 				if argument_error != .None {return {}, true, .Invalid_Value}
@@ -234,6 +228,22 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 		for parameter, i in record.parameters {
 			if parameter.type != 0 && args[i].mode == .Type {
 				if finding_error := retained_generic_record_value_type_argument_error(input, argument, args[i].type, report); finding_error != .None {
+					return {}, true, finding_error
+				}
+			} else if parameter.type == 0 && (args[i].mode == .Constant || args[i].mode == .Value || args[i].mode == .Variable) {
+				finding_error := retained_generic_record_value_argument_error(input, argument, parameter.name, report)
+				if finding_error == .Uncovered_Construct {
+					argument_input := input
+					argument_input.node = argument
+					finding_error = retained_generic_record_type_argument_error(argument_input, parameter.name, report)
+				}
+				if finding_error != .None {
+					return {}, true, finding_error
+				}
+			} else if parameter.type != 0 && (args[i].mode == .Value || args[i].mode == .Variable) {
+				argument_input := input
+				argument_input.node = argument
+				if finding_error := retained_generic_record_constant_error(argument_input, report); finding_error != .None {
 					return {}, true, finding_error
 				}
 			}

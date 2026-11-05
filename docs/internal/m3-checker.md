@@ -181,6 +181,9 @@ given where a case exists.
   nonconstant findings at the same position; both consume error-budget slots
   even though the same-position rendering retains the first
   (`m3generics_record_value_type_argument_budget` and `_wrapped`).
+- A value passed to a record type parameter reports the parameter name and
+  argument spelling at the argument (`m3generics_record_type_value_argument_budget`
+  and `_wrapped`).
 
 ## 4. Components and ownership
 
