@@ -62,16 +62,24 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 		return result, .None
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	if value.mode == .Type || value.mode == .No_Value {
-		if value.mode == .Type && input.expected_type != 0 {
-			underlying, underlying_error := retained_underlying_type(data.artifact, input.expected_type)
-			if underlying_error != .None {return {}, underlying_error}
-			info, info_error := type_info(data.artifact, underlying)
-			if info_error != .None {return {}, info_error}
-			if info.kind == .Poly || retained_legacy_basic(info) == .Typeid {
-				return retained_expr_uncovered(input, report)
+	typeid_hint := false
+	if value.mode == .Type && input.expected_type != 0 {
+		underlying, underlying_error := retained_underlying_type(data.artifact, input.expected_type)
+		if underlying_error != .None {return {}, underlying_error}
+		info, info_error := type_info(data.artifact, underlying)
+		if info_error != .None {return {}, info_error}
+		if info.kind == .Poly {return retained_expr_uncovered(input, report)}
+		if retained_legacy_basic(info) == .Typeid {
+			if input.options.no_rtti {return retained_expr_uncovered(input, report)}
+			typeid_hint = true
+			if input.retention_owner != 0 {
+				if dependency_error := artifact_record_retention_dependency(data.artifact, {
+					owner = input.retention_owner, type = value.type, reason = .Type_Info, span = child_node.span,
+				}); dependency_error != .None {return {}, dependency_error}
 			}
 		}
+	}
+	if value.mode == .No_Value || value.mode == .Type && !typeid_hint {
 		if value.mode == .No_Value {
 			call, unwrapped, unwrap_error := retained_builtin_unparen(input.tree, child)
 			if unwrap_error != .None {return {}, unwrap_error}
@@ -131,9 +139,15 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 	)
 	if resolution_error != .None {return {}, resolution_error}
 	if !resolution.procedure_found || resolution.uncovered_context {return retained_expr_uncovered(input, report)}
-	success, failure, split_error := retained_optional_split(input.checker, input.tree, value)
-	if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
-	if split_error != .None {return {}, split_error}
+	success, failure: Type_ID
+	if typeid_hint {
+		failure = value.type
+	} else {
+		split_success, split_failure, split_error := retained_optional_split(input.checker, input.tree, value)
+		if split_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+		if split_error != .None {return {}, split_error}
+		success, failure = split_success, split_failure
+	}
 	class, class_error := retained_value_class(data.artifact, failure)
 	if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
 	boolean_failure := class_error == .None && class == .Bool

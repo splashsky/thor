@@ -5809,8 +5809,10 @@ For an invalid child it preserves the child finding without checking the exit
 context. A no-result call or a type used as an expression reports the reference
 finding at the child and likewise stops before exit-context checking. A checked
 `#panic` or `#assert` call preserves its existing findings without a no-value
-finding. Type expressions with a typeid hint remain uncovered. Otherwise it
-splits the operand using `retained_optional_split` and checks the status,
+finding. With a typeid hint, a checked type instead supplies the scalar status
+and records its type-info dependency for a retention owner; no-RTTI policy
+remains uncovered. Otherwise the checker splits the operand using
+`retained_optional_split` and checks the status,
 enclosing procedure results, lexical branch target, and defer restrictions
 described above. A boolean failure is also accepted when assignment to the final
 result type is independently proven, including an `any` result; other unproven

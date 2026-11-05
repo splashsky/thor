@@ -68829,6 +68829,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_or_return_typeid_hint",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_return_typeid_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
+      "id": "m3expr_or_return_typeid_hint_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_or_return_typeid_hint_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
       "id": "m3expr_optional_exit_panic",
       "category": "expression_acceptance",
       "path": "cases/m3expr_optional_exit_panic",
