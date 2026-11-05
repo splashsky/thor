@@ -68829,6 +68829,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3stmt_or_return_defer_unnamed_budget",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_defer_unnamed_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"
+    },
+    {
+      "id": "m3stmt_or_return_defer_unnamed_budget_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3stmt_or_return_defer_unnamed_budget_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:2"],
+      "diagnostic_contains": "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"
+    },
+    {
       "id": "m3expr_or_else_deferred_call",
       "category": "expression_rejection",
       "path": "cases/m3expr_or_else_deferred_call",

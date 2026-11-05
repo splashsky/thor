@@ -35,6 +35,7 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		{.Bool, .Bool, false, false, false, true, true, .None, "'or_return' requires the current procedure to have at least one return value"},
 		{.Bool, .Int, false, false, false, true, false, .None, "Cannot assign end value of type 'bool' to 'int' in 'or_return'"},
 		{.Bool, .Bool, false, true, false, true, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
+		{.Bool, .Int, false, true, false, true, false, .None, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"},
 	}) {
 		text := "b or_return"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -105,9 +106,9 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 		}
 		_, add_error := retained_universe_add((^Retained_Checker_Data)(checker), "b", kind, operand)
 		if !testing.expect_value(t, add_error, Error.None) {return}
-		messages: [2]diagnostic.Message
-		notes: [2]string
-		buffer: [256]u8
+		messages: [3]diagnostic.Message
+		notes: [3]string
+		buffer: [1024]u8
 		sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:]}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = statement, snapshot = snapshot,
@@ -121,16 +122,35 @@ retained_optional_return_checks_boolean_results :: proc(t: ^testing.T) {
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 			input.options.no_rtti = false
 		}
-		if example.message != "" && testing.expect_value(t, sink.message_count, 1) {
+		expected_count := 0
+		if example.message != "" {expected_count += 1}
+		if example.multiple && !example.named && example.result == .Int {expected_count += 1}
+		if example.deferred && (example.void || example.multiple && !example.named || example.result == .Int) {
+			expected_count += 1
+		}
+		if example.message != "" && testing.expect_value(t, sink.message_count, expected_count) {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 11})
 			if example.result == .Int {
-				testing.expect_value(t, len(messages[0].notes), 1)
-				if len(messages[0].notes) == 1 {
+				mismatch := 0
+				if example.multiple && !example.named {
+					mismatch = 1
+					testing.expect_value(t, messages[mismatch].message, "Cannot assign end value of type 'bool' to 'int' in 'or_return'")
+				}
+				testing.expect_value(t, len(messages[mismatch].notes), 1)
+				if len(messages[mismatch].notes) == 1 {
 					note := "\tProcedure return value type: int"
 					if example.multiple {note = "\tProcedure return value types: (int, int)"}
-					testing.expect_value(t, messages[0].notes[0], note)
+					testing.expect_value(t, messages[mismatch].notes[0], note)
 				}
+			}
+			if example.deferred {
+				testing.expect_value(t, messages[expected_count - 1].message, "'or_return' cannot be used within a defer statement")
+			}
+			if expected_count > 1 {
+				sink = Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = buffer[:], error_limit = 1}
+				testing.expect_value(t, check_retained_statement(input, &report), Error.Diagnostic_Limit)
+				testing.expect_value(t, sink.error_count, 2)
 			}
 			input.diagnostics = nil
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)

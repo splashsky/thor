@@ -111,6 +111,13 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			last = result.type
 		}
 		if last == 0 {return retained_expr_uncovered(input, report)}
+		if count > 1 && !named {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = node.span,
+				message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return",
+			}); diagnostic_error != .None {return {}, diagnostic_error}
+		}
 		last_class, last_error := retained_value_class(data.artifact, last)
 		if last_error != .None && last_error != .Invalid_Kind {return {}, last_error}
 		if !boolean_failure || last_error == .Invalid_Kind || last_class != .Bool {
@@ -162,20 +169,15 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 					at += copy(buffer[at:], ")")
 					notes := [1]string{string(buffer[:at])}
 					messages[0].notes = notes[:]
-					if !named {
-						messages[0].message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return"
-					}
 					if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
 						return {}, record_error
 					}
-					return result, .None
+				} else {
+					if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
+						return {}, record_error
+					}
 				}
-				if record_error := retained_record_diagnostic(input.diagnostics, messages[0]); record_error != .None {
-					return {}, record_error
-				}
-				return result, .None
-			}
-			if input.retention_owner != 0 || input.options.no_rtti {
+			} else if input.retention_owner != 0 || input.options.no_rtti {
 				equal, equal_error := types_equal(data.artifact, failure, last)
 				if equal_error != .None {return {}, equal_error}
 				if !equal {
@@ -189,27 +191,19 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 				}
 			}
 		}
-		if count > 1 && !named {
-			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM010", severity = .Error, primary = node.span,
-				message = "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return",
-			}); diagnostic_error != .None {return {}, diagnostic_error}
-			return result, .None
-		}
-		if resolution.in_defer {
-			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-			if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-				code = "SEM010", severity = .Error, primary = node.span,
-				message = "'or_return' cannot be used within a defer statement",
-			}); diagnostic_error != .None {return {}, diagnostic_error}
-		}
-		return result, .None
+	} else {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = node.span,
+			message = "'or_return' requires the current procedure to have at least one return value",
+		}); diagnostic_error != .None {return {}, diagnostic_error}
 	}
-	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-	if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM010", severity = .Error, primary = node.span,
-		message = "'or_return' requires the current procedure to have at least one return value",
-	}); diagnostic_error != .None {return {}, diagnostic_error}
+	if resolution.in_defer {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = node.span,
+			message = "'or_return' cannot be used within a defer statement",
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+	}
 	return result, .None
 }

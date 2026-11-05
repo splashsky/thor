@@ -5773,12 +5773,13 @@ otherwise it reports the reference's named-results error at the expression.
 Boxing into `any` remains uncovered when retention or no-RTTI policy applies.
 When the final result is proven incompatible, it reports the reference
 assignment diagnostic and result-type note. An unnamed multiple-result
-signature reports the named-results diagnostic first, with that same note.
+signature reports the named-results diagnostic first, followed by any assignment
+diagnostic and its note. Each finding consumes a separate error-budget slot.
 The operand may be scalar or a checked two-value tuple; statement position
 discards its successful value. Other status types and result conversions remain uncovered.
-In a defer, these status forms report the defer error at the expression;
-the missing-result error for void procedures and the unnamed-results error
-take precedence.
+In a defer, these status forms report the defer error at the expression after
+the missing-result error for void procedures, the unnamed-results error and any
+assignment diagnostic. Each finding consumes a separate error-budget slot.
 A value produces the reference's
 unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate
