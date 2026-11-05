@@ -225,6 +225,13 @@ mode, the default platform subtarget, and the default optimization mode
 (`None` for debug, otherwise `Minimal`). Shorter profiles make no such
 attestation. It rejects conflicting
 allocator flags.
+For that full profile and a matching selected-reference digest, the
+development probe also supplies the reference's separate-module policy:
+enabled at the default optimization levels for non-wasm targets and disabled
+for wasm targets. Unknown references, shorter profiles, other optimization
+modes, and unrepresented module-selection flags leave the value unresolved.
+The selected target and reference attestation, not the compiler host, determine
+this fact; the temporary flag buffer is borrowed only during checking.
 Duplicate or unsupported checking flags are recorded as
 uncovered configuration rather than ignored. A single explicit target equal
 to the already selected target is preserved; other or duplicate target

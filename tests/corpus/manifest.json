@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_separate_modules_windows", "category": "checker_configuration", "path": "cases/m3runtime_separate_modules_windows", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-target:windows_amd64", "-json-errors"]},
+    {"id": "m3runtime_separate_modules_windows_wrapped", "category": "checker_configuration", "path": "cases/m3runtime_separate_modules_windows_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-target:windows_amd64", "-json-errors"]},
+    {"id": "m3runtime_separate_modules_wasm", "category": "checker_configuration", "path": "cases/m3runtime_separate_modules_wasm", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-target:js_wasm32", "-json-errors"]},
+    {"id": "m3runtime_separate_modules_wasm_wrapped", "category": "checker_configuration", "path": "cases/m3runtime_separate_modules_wasm_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-target:js_wasm32", "-json-errors"]},
     {"id": "m3runtime_instrumentation_call", "category": "checker_procedures", "path": "cases/m3runtime_instrumentation_call", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_instrumentation_call_wrapped", "category": "checker_procedures", "path": "cases/m3runtime_instrumentation_call_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_no_instrumentation", "category": "checker_procedures", "path": "cases/m3runtime_no_instrumentation", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
