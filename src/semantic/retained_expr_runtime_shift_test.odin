@@ -11,13 +11,18 @@ import "core:testing"
 retained_runtime_integer_shifts_check_amounts :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		left, right: target.Basic_Kind,
-		left_constant, right_constant, right_untyped, wasm: bool,
-		amount, message: string,
+		left_constant, left_untyped, right_constant, right_untyped, wasm: bool,
+		hint: target.Basic_Kind,
+		left_value, amount, message: string,
 		error: Error,
 	}{
 		{left = .U8, right_constant = true, right_untyped = true, amount = "4"},
 		{left = .U8, right = .Uint},
 		{left = .U8, right = .Uint, left_constant = true},
+		{left_untyped = true, left_constant = true, right = .Uint},
+		{left_untyped = true, left_constant = true, right = .Uint, hint = .U8},
+		{left_untyped = true, left_constant = true, right = .Uint, hint = .U8, left_value = "256", error = .Uncovered_Construct},
+		{left_untyped = true, left_constant = true, right = .Uint, hint = .Bool, error = .Uncovered_Construct},
 		{left = .U8, right = .Int, error = .Uncovered_Construct},
 		{left = .U8, right_constant = true, right_untyped = true, amount = "-1", message = "Shift amount 'y' cannot be negative"},
 		{left = .U8, right_constant = true, right_untyped = true, amount = "1025", message = "Shift amount 'y' must be <= 1024"},
@@ -55,11 +60,12 @@ retained_runtime_integer_shifts_check_amounts :: proc(t: ^testing.T) {
 		description := target.js_wasm32() if example.wasm else target.windows_amd64()
 		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
 		left_type, _ := retained_typed_basic(artifact, example.left)
+		if example.left_untyped {left_type, _ = retained_untyped_basic(artifact, .Integer)}
 		right_type, _ := retained_typed_basic(artifact, example.right)
 		if example.right_untyped {right_type, _ = retained_untyped_basic(artifact, .Integer)}
 		data := (^Retained_Checker_Data)(checker)
 		if example.left_constant {
-			exact, _ := retained_store_exact(data, 0, exact_test_int("1"))
+			exact, _ := retained_store_exact(data, 0, exact_test_int(example.left_value if example.left_value != "" else "1"))
 			_, _ = retained_universe_add(data, "x", .Constant, {mode = .Constant, type = left_type, exact = exact})
 		} else {
 			x, _ := artifact_symbol(artifact, "x", scope, .Variable, left_type, false, {})
@@ -79,6 +85,11 @@ retained_runtime_integer_shifts_check_amounts :: proc(t: ^testing.T) {
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 			description = description, scratch = context.allocator, diagnostics = &sink,
 		}
+		expected_type := left_type
+		if example.hint != .Invalid {
+			input.expected_type, _ = retained_typed_basic(artifact, example.hint)
+			expected_type = input.expected_type
+		}
 		report: Uncovered_Report
 		value, error := check_retained_expression(input, &report)
 		if !testing.expect_value(t, error, example.error) {continue}
@@ -91,7 +102,7 @@ retained_runtime_integer_shifts_check_amounts :: proc(t: ^testing.T) {
 			}
 		} else {
 			testing.expect_value(t, value.mode, Addressing_Mode.Value)
-			testing.expect_value(t, value.type, left_type)
+			testing.expect_value(t, value.type, expected_type)
 			testing.expect_value(t, value.provenance, syntax.Node_Ref{2, nodes[1].span})
 			testing.expect_value(t, sink.message_count, 0)
 		}

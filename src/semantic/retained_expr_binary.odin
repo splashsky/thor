@@ -379,7 +379,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	result_type := left.type
 	if shift {
 		if left_class != .Integer || right_class != .Integer ||
-		   left_untyped && (left.mode != .Constant || right.mode != .Constant) ||
+		   left_untyped && left.mode != .Constant ||
 		   right_untyped && right.mode != .Constant {
 			return retained_expr_uncovered(input, report)
 		}
@@ -389,6 +389,30 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			destination, destination_error := retained_exact_destination(input.description, right_base.typed)
 			if destination_error != .None {return {}, destination_error}
 			if destination.kind != .Uint {return retained_expr_uncovered(input, report)}
+		}
+		if left_untyped && right.mode != .Constant {
+			if input.expected_type == 0 {
+				if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+				destination, destination_error := retained_exact_destination(input.description, .Int)
+				if destination_error != .None {return {}, destination_error}
+				_, conversion_error := retained_convert_exact(input, data.values[int(left.exact) - 1].value, destination, false)
+				if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value ||
+				   conversion_error == .Overflow || conversion_error == .Truncates {
+					return retained_expr_uncovered(input, report)
+				}
+				if conversion_error != .None {return {}, conversion_error}
+			} else {
+				hint_class, hint_error := retained_value_class(data.artifact, input.expected_type)
+				if hint_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+				if hint_error != .None {return {}, hint_error}
+				if hint_class != .Integer {return retained_expr_uncovered(input, report)}
+				left, error = retained_convert_to_typed(input, left, input.expected_type)
+				if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {
+					return retained_expr_uncovered(input, report)
+				}
+				if error != .None {return {}, error}
+				result_type = left.type
+			}
 		}
 		if input.description.architecture == "wasm32" || input.description.architecture == "wasm64" {
 			for operand in ([2]Retained_Operand{left, right}) {

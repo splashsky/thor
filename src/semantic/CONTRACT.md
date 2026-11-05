@@ -4158,8 +4158,10 @@ artifact only for the call, allocate nothing, and perform no I/O.
 Runtime shifts of typed scalar integers retain the left operand's type and
 produce a value. The amount must be an untyped integer constant or a typed
 unsigned integer; constant amounts are checked for negativity and the
-reference's 1024 limit even when the shifted operand is not constant. Untyped
-left operands with runtime amounts, unsupported amount types and WebAssembly
+reference's 1024 limit even when the shifted operand is not constant. An
+untyped constant left operand with a runtime amount is checked against an
+integer hint, or against the target's default integer when there is no hint;
+the latter remains untyped. Unsupported amount types and WebAssembly
 128-bit helper dependencies remain uncovered.
 
 The package-private `retained_integer_zero_policy` maps the supplied checking
