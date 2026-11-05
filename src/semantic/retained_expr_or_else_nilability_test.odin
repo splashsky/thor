@@ -9,7 +9,7 @@ import "core:testing"
 // Reference: m3cross_or_else_nilable and m3cross_or_else_non_nilable.
 @(test)
 retained_or_else_status_nilability :: proc(t: ^testing.T) {
-	for kind in 0..<4 {
+	for kind in 0..<5 {
 		for wrapped in ([2]bool{false, true}) {
 			f: Retained_Builtin_Test
 			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -63,12 +63,15 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 			case 3:
 				fields, _ := artifact_scope(f.artifact, 0, .Block)
 				status, _ = retained_struct_type(f.artifact, fields)
+			case 4: status = integer
 			}
-			status, _ = artifact_distinct(f.artifact, status)
-			_, _ = artifact_symbol(f.artifact, "Status", f.scope, .Type_Name, status, false, {})
+			if kind != 4 {
+				status, _ = artifact_distinct(f.artifact, status)
+				_, _ = artifact_symbol(f.artifact, "Status", f.scope, .Type_Name, status, false, {})
+			}
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
-			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)
+			if kind != 4 {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", status, {}), Error.None)
 			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
 			data := (^Retained_Checker_Data)(f.checker)
@@ -82,11 +85,25 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 			report: Uncovered_Report
 			value, error := check_retained_expression(input, &report)
 			testing.expect_value(t, error, Error.None)
-			testing.expect_value(t, value.type, integer)
-			if testing.expect_value(t, sink.message_count, 1 if kind >= 2 else 0) && kind >= 2 {
+			if kind == 4 {testing.expect_value(t, value.mode, Addressing_Mode.Invalid)} else {testing.expect_value(t, value.type, integer)}
+			expected_count := 2 if kind == 4 else 1 if kind >= 2 else 0
+			if testing.expect_value(t, sink.message_count, expected_count) && kind >= 2 {
 				testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5 if wrapped else 3})
-				testing.expect_value(t, messages[0].message,
-					"'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got Status")
+				expected := "'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got Status"
+				if kind == 4 {expected = "'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got int"}
+				testing.expect_value(t, messages[0].message, expected)
+				if kind == 4 {
+					testing.expect_value(t, messages[1].primary, messages[0].primary)
+					testing.expect_value(t, messages[1].message, "'or_else' does not return a value, value is of type int")
+				}
+			}
+			if kind == 4 {
+				limited := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:], error_limit = 1}
+				input.diagnostics = &limited
+				_, limited_error := check_retained_expression(input, &report)
+				testing.expect_value(t, limited_error, Error.Diagnostic_Limit)
+				testing.expect_value(t, limited.message_count, 1)
+				testing.expect_value(t, limited.error_count, 2)
 			}
 			retained_builtin_test_destroy(&f)
 		}

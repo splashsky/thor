@@ -205,7 +205,8 @@ retained_or_else_boolean_pair :: proc(t: ^testing.T) {
 // Reference: m3expr_or_else_diverging and m3expr_or_else_status_diverging.
 @(test)
 retained_or_else_diverging_fallback :: proc(t: ^testing.T) {
-	for scalar in ([2]bool{false, true}) {
+	for kind in 0..<3 {
+		scalar := kind != 0
 		for wrapped in ([2]bool{false, true}) {
 			f: Retained_Builtin_Test
 			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
@@ -259,18 +260,24 @@ retained_or_else_diverging_fallback :: proc(t: ^testing.T) {
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
 			if !scalar {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
-			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", boolean, {}), Error.None)
+			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer if kind == 2 else boolean, {}), Error.None)
 			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
 			_, add_error := retained_universe_add((^Retained_Checker_Data)(f.checker), "f", .Variable, {mode = .Value, type = procedure})
 			testing.expect_value(t, add_error, Error.None)
 			report: Uncovered_Report
-			value, error := check_retained_expression(retained_builtin_test_input(&f), &report)
+			messages: [2]diagnostic.Message
+			buffer: [1024]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:]}
+			input := retained_builtin_test_input(&f)
+			if kind == 2 {input.diagnostics = &sink}
+			value, error := check_retained_expression(input, &report)
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, value.mode, Addressing_Mode.No_Value if scalar else Addressing_Mode.Value)
 			testing.expect_value(t, value.type, Type_ID(0) if scalar else integer)
 			testing.expect(t, !value.diverges)
 			testing.expect_value(t, value.optional_exit_statement, scalar)
-			if scalar {
+			testing.expect_value(t, sink.message_count, 1 if kind == 2 else 0)
+			if scalar && kind != 2 {
 				original := wrapped_nodes[:] if wrapped else nodes[:]
 				statement_nodes: [12]syntax.Node
 				statement_nodes[0] = original[0]
@@ -283,9 +290,9 @@ retained_or_else_diverging_fallback :: proc(t: ^testing.T) {
 				statement_tree, statement_error := syntax.create_tree(f.snapshot, wrapped_tokens[:] if wrapped else tokens[:],
 				                                                       statement_nodes[:len(original) + 2], context.allocator)
 				if testing.expect_value(t, statement_error, syntax.Error.None) {
-					input := retained_builtin_test_input(&f)
-					input.tree, input.node = statement_tree, 2
-					testing.expect_value(t, check_retained_statement(input, &report), Error.None)
+					statement_input := retained_builtin_test_input(&f)
+					statement_input.tree, statement_input.node = statement_tree, 2
+					testing.expect_value(t, check_retained_statement(statement_input, &report), Error.None)
 					syntax.destroy_tree(&statement_tree)
 				}
 			}

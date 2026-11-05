@@ -70807,6 +70807,24 @@
       "flags": ["-thread-count:1", "-json-errors"]
     },
     {
+      "id": "m3cross_or_else_scalar_reject",
+      "category": "expression_rejection",
+      "path": "cases/m3cross_or_else_scalar_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_else' expects an"
+    },
+    {
+      "id": "m3cross_or_else_scalar_reject_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3cross_or_else_scalar_reject_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'or_else' expects an"
+    },
+    {
       "id": "m3cross_or_else_non_nilable",
       "category": "expression_rejection",
       "path": "cases/m3cross_or_else_non_nilable",

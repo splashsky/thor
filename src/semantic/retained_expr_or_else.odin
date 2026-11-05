@@ -69,7 +69,33 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		}
 		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 	}
-	if result_type == 0 {return retained_expr_uncovered(input, report)}
+	if result_type == 0 {
+		if valid_status || fallback.type == 0 ||
+		   fallback.mode != .Value && fallback.mode != .Variable && fallback.mode != .Constant {
+			return retained_expr_uncovered(input, report)
+		}
+		underlying, underlying_error := retained_underlying_type(data.artifact, value.type)
+		if underlying_error != .None {return {}, underlying_error}
+		info, info_error := type_info(data.artifact, underlying)
+		if info_error != .None {return {}, info_error}
+		if info.kind == .Union {return retained_expr_uncovered(input, report)}
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		spelling, spelling_ok := render_member_type(data.artifact, value.type, input.description, mem.dynamic_arena_allocator(&arena))
+		if !spelling_ok {return retained_expr_uncovered(input, report)}
+		messages: [1]diagnostic.Message
+		labels: [1]diagnostic.Label
+		text: [8192]u8
+		count, report_error := check_or_no_value(value.provenance.span, spelling, messages[:], labels[:], text[:])
+		if report_error != .None {return {}, report_error}
+		if count != 1 {return {}, .Invalid_Value}
+		messages[0].help = ""
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, messages[0]); diagnostic_error != .None {
+			return {}, diagnostic_error
+		}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if fallback.type == 0 || fallback.mode != .Value && fallback.mode != .Variable && fallback.mode != .Constant {
 		return retained_expr_uncovered(input, report)
 	}
