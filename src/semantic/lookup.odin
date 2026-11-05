@@ -94,9 +94,8 @@ lookup_name :: proc "contextless" (artifact: Artifact, scope: Scope_ID, name: st
 	return 0, .Unresolved
 }
 
-// Procedure boundaries hide outer variables: a variable bound
-// outside the innermost nested body stays undeclared past it,
-// while constants, procedures, and package names keep resolving.
+// Procedure boundaries hide ordinary outer variables; static variables,
+// constants, procedures, and package names remain visible.
 @(private="package", require_results)
 lookup_visible :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> bool {
 	if u64(id) == 0 || u64(id) > u64(len(data.symbols)) {
@@ -112,7 +111,8 @@ lookup_visible :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> bo
 	if u64(symbol.scope) == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
 		return false
 	}
-	return data.scopes[int(symbol.scope) - 1].kind == .Package || data.scopes[int(symbol.scope) - 1].kind == .File
+	return symbol.static_storage || data.scopes[int(symbol.scope) - 1].kind == .Package ||
+	       data.scopes[int(symbol.scope) - 1].kind == .File
 }
 
 @(require_results)

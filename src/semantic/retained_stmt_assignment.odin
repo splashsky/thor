@@ -107,6 +107,11 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
 		return retained_uncovered_node(nested, report)
 	}
+	if variable_target != 0 && operand.mode != .Invalid {
+		if readonly_error := retained_stmt_readonly_assignment(input, report, variable_target); readonly_error != .None {
+			return readonly_error
+		}
+	}
 	_, assignment_error := retained_check_assignment(nested, operand, destination, context_name, false, report)
 	return assignment_error
 }
@@ -130,8 +135,49 @@ retained_stmt_compound :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		return retained_uncovered_node(input, report)
 	}
 	nested.node, nested.expected_type = expression, destination
+	if readonly_error := retained_stmt_readonly_assignment(input, report, target); readonly_error != .None {return readonly_error}
 	_, assignment_error := retained_check_assignment(nested, result, destination, "assignment operation", false, report)
 	return assignment_error
+}
+
+@(private="package", require_results)
+retained_stmt_readonly_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, target: syntax.Node_ID) -> Error {
+	unwrapped, node, node_error := retained_builtin_unparen(input.tree, target)
+	if node_error != .None {return node_error}
+	name_node := node
+	if node.kind == .Index_Expression {
+		base, base_error := syntax.first_child(input.tree, unwrapped)
+		if base_error != .None || base == 0 {return .Invalid_Value}
+		name_node, base_error = syntax.node(input.tree, base)
+		if base_error != .None {return .Invalid_Value}
+	}
+	if name_node.kind != .Identifier_Expression {return .None}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || name_node.span.end < name_node.span.start ||
+	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	name := view.text[int(name_node.span.start):int(name_node.span.end)]
+	symbol, lookup_error := retained_lookup_checked(input, name, report)
+	if lookup_error == .Unresolved {return .None}
+	if lookup_error != .None {return lookup_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+	if !artifact.symbols[int(symbol) - 1].readonly_storage {return .None}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	original, original_error := syntax.node(input.tree, target)
+	if original_error != .None {return .Invalid_Value}
+	prefix, suffix := "Assignment to variable '", "' marked as @(rodata) is not allowed"
+	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], name)
+	at += copy(message[at:], suffix)
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = original.span, message = string(message[:at]),
+	})
 }
 
 @(private="package")
@@ -300,14 +346,22 @@ retained_stmt_scalar_assignments :: proc(input: Retained_Check_Input, report: ^U
 		expression = next
 	}
 	expression = first
+	target := first_target
 	for i in 0..<count {
 		nested.node, nested.expected_type = expression, destinations[i]
 		context_name := "assignment to '_' identifier" if destinations[i] == 0 else "assignment"
+		if destinations[i] != 0 && operands[i].mode != .Invalid {
+			if readonly_error := retained_stmt_readonly_assignment(input, report, target); readonly_error != .None {
+				return readonly_error
+			}
+		}
 		_, assignment_error := retained_check_assignment(nested, operands[i], destinations[i], context_name, false, report)
 		if assignment_error != .None {return assignment_error}
 		next, next_error := syntax.next_sibling(input.tree, expression)
 		if next_error != .None {return .Invalid_Value}
 		expression = next
+		target, next_error = syntax.next_sibling(input.tree, target)
+		if next_error != .None {return .Invalid_Value}
 	}
 	return .None
 }
@@ -328,6 +382,7 @@ retained_stmt_tuple_assignment :: proc(input: Retained_Check_Input, report: ^Unc
 	if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
 	if count_error != .None {return count_error}
 	if count != target_count {return retained_uncovered_node(input, report)}
+	target := first_target
 	for i in 0..<count {
 		element, element_error := tuple_element(data.artifact, operand.type, i)
 		if element_error != .None {return element_error}
@@ -347,8 +402,16 @@ retained_stmt_tuple_assignment :: proc(input: Retained_Check_Input, report: ^Unc
 		value := operand
 		value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
 		context_name := "assignment to '_' identifier" if destinations[i] == 0 else "assignment"
+		if destinations[i] != 0 {
+			if readonly_error := retained_stmt_readonly_assignment(input, report, target); readonly_error != .None {
+				return readonly_error
+			}
+		}
 		_, assignment_error := retained_check_assignment(nested, value, destinations[i], context_name, false, report)
 		if assignment_error != .None {return assignment_error}
+		next, next_error := syntax.next_sibling(input.tree, target)
+		if next_error != .None {return .Invalid_Value}
+		target = next
 	}
 	return .None
 }

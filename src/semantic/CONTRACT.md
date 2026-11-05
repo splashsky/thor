@@ -20,6 +20,11 @@ identical results; cancellation and failures follow the checking entry point.
 
 Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be compared across sessions. Type identity is semantic, not a pointer/address or host layout. The artifact owns symbol/type storage. Its published values are immutable. Static errors emit diagnostics and prevent lowering of erroneous expressions. Constant evaluation must reproduce reference behavior and target widths.
 
+Symbol values record whether a checked local variable has static storage and
+whether that storage is read-only. Read-only storage implies static storage;
+publication rejects either flag on non-variable symbols. These artifact-owned
+facts are copied with the symbol and are not an address or lowering handle.
+
 The package-private exact-value engine consumes decoded `literal.Number`
 descriptors rather than reparsing literal digits. The semantic-to-literal
 dependency permits that direct consumption. Its values and buffers are confined
@@ -5901,8 +5906,8 @@ Direct local constants and constants in selected body `when` branches are
 collected before sequential variables. Selected `when` statements introduce
 ordinary locals when checked. Their conditions are checked again against the
 live sequential scope; a nonconstant condition reports the reference finding,
-and a changed branch selection remains uncovered. A nested procedure cannot capture outer local
-variables, but can resolve visible constants and package declarations. The
+and a changed branch selection remains uncovered. A nested procedure cannot capture outer ordinary local
+variables, but can resolve static locals, visible constants and package declarations. The
 body records scope-to-source associations for resolving lexical declarations;
 these call-scoped associations use scratch proportional to the scopes entered.
 The caller must not mutate source, scopes or bindings during the body call.
@@ -5955,27 +5960,26 @@ Unrepresented addressable binders fail closed. Bindings apply to block and singl
 `do` bodies. An initializer is checked in the loop scope before the iteration
 expression.
 
-Nested body checking composes the inner capture-boundary scope with the live
-parent scope at the literal's source position. The parent must remain unchanged
-until the child check returns. Resolving a lexical declaration from a nested
+Nested body checking composes the inner capture-boundary scope with its
+parent scope after the enclosing body has been checked. The parent scope and
+call-scoped associations remain live until each child returns. Resolving a lexical declaration from a nested
 body restores its associated body context; a package declaration has no body
 context. Missing or mismatched associations fail closed.
 
 Procedure expressions reached inside a checked body prepare their own signature,
-bind it in a nested capture-boundary scope, and check their body with independent
+bind it in a nested capture-boundary scope, and queue their body with independent
 flow and lexical evidence. The enclosing body maintains a call-scoped
 association keyed by its declaration owner and literal node; it exposes no
-storage and is destroyed when the enclosing check returns. A literal is usable
-as a procedure value only after its body check succeeds. Recursive or incomplete
-associations and unproved signatures fail closed. Anonymous missing-return
+storage and is destroyed when the enclosing check returns. A checked signature
+may be used before its queued body, but the enclosing body cannot succeed until
+all queued bodies succeed. Unproved signatures fail closed. Anonymous missing-return
 findings omit the procedure name; directly named lexical procedure declarations
 use their declared name. Prepared scopes and signature types remain artifact
 owned even if checking fails.
 Local procedure declarations are collected with other forward-visible
-constants. After their own bodies check, their registered symbols become
-procedure values; they are compile-time declarations, not executable
-statements. Recursive or mutually dependent bodies that cannot be checked
-through this evidence remain uncovered.
+constants. Their registered signatures are procedure values while their
+bodies are queued; they are compile-time declarations, not executable
+statements. Unproved recursive or mutually dependent signatures remain uncovered.
 Attributed local procedure declarations are collected through their wrapper
 and checked before use. `cold` accepts an omitted value or a proven constant
 boolean; its policy is owned by the checker, copied to trial checkers and
@@ -6211,6 +6215,17 @@ An explicitly typed non-basic local accepts a proven destination and a clean,
 nondiverging value, variable, context, or constant initializer checked through
 the general assignment rules. Ordinary declaration collision checks still
 apply; unsupported conversions and error-recovery expressions remain uncovered.
+Local variable attributes check `static`, `rodata`, `thread_local`, and `tag`
+with duplicate detection and checked constant thread-local models. A checked
+static or thread-local local has static storage; a valid `rodata` local is
+read-only and requires the explicit `static` attribute. The checker diagnoses
+proven nonconstant static initializers and invalid attribute uses while leaving
+unproved constantness, deferred declarations and unsupported multi-name storage
+forms uncovered. Static and read-only flags are established when the local is
+bound. Assignments to a read-only local or an index whose immediate base is its
+unparenthesized identifier report the reference diagnostic after checking the
+right operand. The reference does not apply that index check when the base
+identifier itself is parenthesized. Other unsupported targets fail closed.
 Checked literal signatures may have an explicit supported calling convention;
 calls still require that convention's independent call-context evidence.
 Literal arguments use the same checked owner/body association and the ordinary

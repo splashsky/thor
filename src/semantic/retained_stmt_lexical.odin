@@ -19,7 +19,8 @@ Retained_Lexical_Procedure :: struct {
 	expression, body: syntax.Node_ID,
 	signature: Type_ID,
 	scope: Scope_ID,
-	checked: bool,
+	input: Retained_Check_Input,
+	checked, requires_clean: bool,
 }
 
 @(private="package")

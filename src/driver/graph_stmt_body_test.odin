@@ -2,6 +2,7 @@ package driver
 
 import "../diagnostic"
 import "../semantic"
+import "../source"
 import "../syntax"
 import "core:testing"
 
@@ -392,6 +393,23 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {g := (proc() {}); _ = g}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g := proc \"contextless\" () {_ = 1}; g()}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" () {}; g()}\n", "", 0, .None},
+		{"package p\nmain :: proc() {g :: proc \"contextless\" () {g()}; _ = g}\n", "", 0, .None},
+		{"package p\nmain :: proc() {g :: proc \"contextless\" () {h()}; h :: proc \"contextless\" () {g()}; _, _ = g, h}\n", "", 0, .None},
+		{"package p\nmain :: proc() {@(static) x := 1; x += 2; _ = x}\n", "", 0, .None},
+		{"package p\nmain :: proc() {@(thread_local) x: int; x += 1; _ = x}\n", "", 0, .None},
+		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; @(static) x := 1; _ = g()}\n", "", 0, .None},
+		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; @(thread_local = \"localexec\") x := 1; _ = g()}\n", "", 0, .None},
+		{"package p\nmain :: proc() {g :: proc \"contextless\" () -> int {return x}; x := 1; _ = x; _ = g()}\n", "Undeclared name: x", 1, .None},
+		{"package p\nmain :: proc() {@(static, rodata) x := 1; x = 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
+		{"package p\nmain :: proc() {@(static, rodata) x := 1; (x) = 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
+		{"package p\nmain :: proc() {@(static, rodata) x := 1; x += 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
+		{"package p\nmain :: proc() {@(rodata) x := 1; _ = x}\n", "Only global or @(static) variables can have @(rodata) applied", 1, .None},
+		{"package p\nmain :: proc() {@(static = true) x := 1; _ = x}\n", "'static' does not have any parameters", 1, .None},
+		{"package p\nmain :: proc() {@(thread_local = \"invalid\") x: int; _ = x}\n", "Invalid thread local model 'invalid'. Valid models:", 1, .None},
+		{"package p\nmain :: proc() {@(static, thread_local) x: int; _ = x}\n", "The 'static' attribute is not needed if 'thread_local' is applied", 1, .None},
+		{"package p\nf :: proc(v: int) {@(static) x := v; _ = x}\n", "A static variable declaration with a default value must be constant", 1, .None},
+		{"package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; x[0] = 2}\n", "Assignment to variable 'x' marked as @(rodata) is not allowed", 1, .None},
+		{"package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; (x)[0] = 2}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {})}\n", "", 0, .None},
 		{"package p\nmain :: proc() {g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {return; _ = 1})}\n", "Statements after this 'return' are never executed", 1, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; g :: proc \"contextless\" (f: proc \"contextless\" ()) {_ = f}; g(proc \"contextless\" () {_ = x}); _ = x}\n", "Undeclared name: x", 1, .Uncovered_Construct},
@@ -527,7 +545,7 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		files[0].text_reader = {user_data = &bundle, decode = graph_decode_text_literal}
 		messages: [4]diagnostic.Message
 		labels: [4]diagnostic.Label
-		notes: [4]string
+		notes: [8]string
 		text: [512]u8
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = text[:]}
 		input := semantic.Retained_Check_Input{
@@ -583,6 +601,17 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		if testing.expectf(t, sink.message_count == example.count, "%q: got %d diagnostics, wanted %d", example.text, sink.message_count, example.count) && example.count > 0 {
 			testing.expect_value(t, messages[0].message, example.message)
 			testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+			if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; x = 2}\n" {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 52, 53})
+			} else if example.text == "package p\nmain :: proc() {@(static, rodata) x := 1; (x) = 2}\n" {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 52, 55})
+			} else if example.text == "package p\nmain :: proc() {@(rodata) x := 1; _ = x}\n" {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 36, 36})
+			} else if example.text == "package p\nf :: proc(v: int) {@(static) x := v; _ = x}\n" {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 39, 39})
+			} else if example.text == "package p\nmain :: proc() {@(static, rodata) x: [2]int = {1, 2}; x[0] = 2}\n" {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 64, 68})
+			}
 			if example.count == 3 && example.message == "Undeclared name: lost" {
 				testing.expect_value(t, messages[0].primary.start, u64(52))
 				testing.expect_value(t, messages[0].primary.end, u64(56))

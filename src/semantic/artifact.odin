@@ -46,6 +46,8 @@ Symbol :: struct {
 	no_capture: bool,
 	any_int: bool,
 	soa_metadata: bool,
+	static_storage: bool,
+	readonly_storage: bool,
 }
 
 Type_Info :: struct {
@@ -935,6 +937,10 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	for symbol in data.symbols {
 		if symbol.kind <= .Invalid || symbol.kind > .Label {
 			return .Invalid_Kind
+		}
+		if (symbol.static_storage || symbol.readonly_storage) && symbol.kind != .Variable ||
+		   symbol.readonly_storage && !symbol.static_storage {
+			return .Invalid_Value
 		}
 		if symbol.scope == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
 			return .Dangling_Reference

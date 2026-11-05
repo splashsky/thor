@@ -1,7 +1,161 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
+
+@(private="package")
+Retained_Local_Storage :: struct {
+	is_static, readonly: bool,
+	thread_local: Retained_Foreign_Thread_Local,
+}
+
+@(private="package", require_results)
+retained_stmt_record_local_storage :: proc(input: Retained_Check_Input, symbol: Symbol_ID, storage: Retained_Local_Storage) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+	if artifact.symbols[int(symbol) - 1].kind != .Variable {return .Invalid_Kind}
+	artifact.symbols[int(symbol) - 1].static_storage = storage.is_static || storage.thread_local != .None
+	artifact.symbols[int(symbol) - 1].readonly_storage = storage.readonly && storage.is_static
+	return retained_record_thread_local(input.checker, symbol, storage.thread_local)
+}
+
+@(private="package", require_results)
+retained_stmt_attribute_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, span: source.Span, message: string) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM070", severity = .Error, primary = span, message = message,
+	})
+}
+
+@(private="package", require_results)
+retained_stmt_storage_attributes :: proc(input: Retained_Check_Input, list: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Local_Storage, Error) {
+	storage: Retained_Local_Storage
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return {}, .Invalid_Value}
+	seen := make([dynamic]string, 0, 0, input.scratch)
+	defer delete(seen)
+	group, group_error := syntax.first_child(input.tree, list)
+	if group_error != .None {return {}, .Invalid_Value}
+	for group != 0 {
+		group_node, node_error := syntax.node(input.tree, group)
+		operator, operator_error := syntax.first_child(input.tree, group)
+		if node_error != .None || group_node.kind != .Attribute_Group || operator_error != .None || operator == 0 {
+			return {}, .Invalid_Value
+		}
+		contents, contents_error := syntax.next_sibling(input.tree, operator)
+		if contents_error != .None || contents == 0 {return {}, .Invalid_Value}
+		contents_node, contents_node_error := syntax.node(input.tree, contents)
+		if contents_node_error != .None {return {}, .Invalid_Value}
+		single := contents_node.kind == .Name
+		entry := contents
+		if !single {
+			if contents_node.kind != .Attribute_Argument_List {return {}, retained_uncovered_node(input, report)}
+			entry, contents_error = syntax.first_child(input.tree, contents)
+			if contents_error != .None {return {}, .Invalid_Value}
+		}
+		for entry != 0 {
+			entry_node, entry_error := syntax.node(input.tree, entry)
+			if entry_error != .None {return {}, .Invalid_Value}
+			name := entry
+			if !single {
+				if entry_node.kind != .Attribute_Entry {return {}, .Invalid_Value}
+				name, entry_error = syntax.first_child(input.tree, entry)
+				if entry_error != .None || name == 0 {return {}, .Invalid_Value}
+			}
+			name_node, name_error := syntax.node(input.tree, name)
+			if name_error != .None || name_node.kind != .Name || name_node.span.end < name_node.span.start ||
+			   name_node.span.end > u64(len(view.text)) {return {}, .Invalid_Value}
+			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			duplicate := false
+			for previous in seen {if previous == spelling {duplicate = true; break}}
+			if duplicate {
+				if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+				if error := retained_attribute_diagnostic(input, entry_node.span, spelling, true, false); error != .None {
+					return {}, error
+				}
+			} else {
+				if append(&seen, spelling) != 1 {return {}, .Allocation_Failed}
+				argument := syntax.Node_ID(0)
+				if !single {
+					argument, entry_error = syntax.next_sibling(input.tree, name)
+					if entry_error != .None {return {}, .Invalid_Value}
+				}
+				switch spelling {
+				case "static", "rodata":
+					if spelling == "static" {storage.is_static = true} else {storage.readonly = true}
+					if argument != 0 {
+						message := "'static' does not have any parameters"
+						if spelling == "rodata" {message = "'rodata' does not have any parameters"}
+						if error := retained_stmt_attribute_error(input, report, entry_node.span, message); error != .None {return {}, error}
+					}
+				case "thread_local":
+					exact, present, value_error := retained_foreign_import_attribute_value(input, name, single, report)
+					if value_error != .None {return {}, value_error}
+					storage.thread_local = .Default
+					if present {
+						data := (^Retained_Checker_Data)(input.checker)
+						value := data.values[int(exact) - 1].value
+						if value.kind != .String {
+							storage.thread_local = .None
+							if error := retained_stmt_attribute_error(input, report, entry_node.span, "Expected either no value or a string for 'thread_local'"); error != .None {
+								return {}, error
+							}
+						} else {
+							switch value.string_value {
+							case "default": storage.thread_local = .Default
+							case "globaldynamic": storage.thread_local = .Global_Dynamic
+							case "localdynamic": storage.thread_local = .Local_Dynamic
+							case "initialexec": storage.thread_local = .Initial_Exec
+							case "localexec": storage.thread_local = .Local_Exec
+							case:
+								storage.thread_local = .None
+								if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+								prefix, suffix := "Invalid thread local model '", "'. Valid models:"
+								if len(value.string_value) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+								message := make([]u8, len(prefix) + len(value.string_value) + len(suffix), input.scratch)
+								if message == nil {return {}, .Allocation_Failed}
+								at := copy(message, prefix)
+								at += copy(message[at:], value.string_value)
+								at += copy(message[at:], suffix)
+								notes := [?]string{"\tdefault", "\tglobaldynamic", "\tlocaldynamic", "\tinitialexec", "\tlocalexec"}
+								record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+									code = "SEM070", severity = .Error, primary = entry_node.span,
+									message = string(message[:at]), notes = notes[:],
+								})
+								delete(message, input.scratch)
+								if record_error != .None {return {}, record_error}
+							}
+						}
+					}
+				case "tag":
+					_, tag_error := retained_constant_tag(input, report, name, entry_node.span, single)
+					if tag_error != .None {return {}, tag_error}
+				case:
+					if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+					prefix, suffix := "Only a variable at file scope can have a '", "'"
+					if len(spelling) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}
+					message := make([]u8, len(prefix) + len(spelling) + len(suffix), input.scratch)
+					if message == nil {return {}, .Allocation_Failed}
+					at := copy(message, prefix)
+					at += copy(message[at:], spelling)
+					at += copy(message[at:], suffix)
+					record_error := retained_stmt_attribute_error(input, report, entry_node.span, string(message[:at]))
+					delete(message, input.scratch)
+					if record_error != .None {return {}, record_error}
+				}
+			}
+			if single {break}
+			entry, entry_error = syntax.next_sibling(input.tree, entry)
+			if entry_error != .None {return {}, .Invalid_Value}
+		}
+		group, group_error = syntax.next_sibling(input.tree, group)
+		if group_error != .None {return {}, .Invalid_Value}
+	}
+	return storage, .None
+}
 
 @(private="package", require_results)
 retained_body_attributed_declaration :: proc(tree: syntax.Tree, statement: syntax.Node_ID) -> (syntax.Node_ID, Error) {
@@ -107,7 +261,7 @@ retained_body_procedure_proven :: proc(input: Retained_Check_Input, entry: Retai
 	body := (^Retained_Lexical_Body_Data)(input.lexical_body)
 	for procedure in body.procedures {
 		if procedure.owner == entry.collected.symbol && procedure.expression == expression &&
-		   procedure.signature == operand.type && procedure.checked {
+		   procedure.signature == operand.type {
 			return true, .None
 		}
 	}
@@ -273,6 +427,24 @@ retained_body_constant_statement :: proc(input: Retained_Check_Input, statement:
 retained_stmt_attributed :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
 	constant, error := retained_body_constant_statement(input, input.node)
 	if error != .None {return error}
-	if !constant {return retained_uncovered_node(input, report)}
-	return .None
+	if constant {return .None}
+	declaration, declaration_error := retained_body_attributed_declaration(input.tree, input.node)
+	if declaration_error != .None {return declaration_error}
+	node, node_error := syntax.node(input.tree, declaration)
+	if node_error != .None {return .Invalid_Value}
+	if node.kind != .Local_Declaration {return retained_uncovered_node(input, report)}
+	for parent := node.parent; parent != 0; {
+		outer, outer_error := syntax.node(input.tree, parent)
+		if outer_error != .None {return .Invalid_Value}
+		if outer.kind == .Defer_Statement {return retained_uncovered_node(input, report)}
+		if outer.kind == .Procedure_Expression {break}
+		parent = outer.parent
+	}
+	list, list_error := syntax.first_child(input.tree, input.node)
+	if list_error != .None || list == 0 {return .Invalid_Value}
+	storage, storage_error := retained_stmt_storage_attributes(input, list, report)
+	if storage_error != .None {return storage_error}
+	nested := input
+	nested.node = declaration
+	return retained_stmt_declaration_storage(nested, report, storage)
 }

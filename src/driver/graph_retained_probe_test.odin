@@ -4798,7 +4798,8 @@ graph_retained_program_applies_procedure_checking_tags :: proc(t: ^testing.T) {
 		graph.options.no_entry_point = true
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
-		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		root := "/runtime-context-default" if example.path == "/retained-proc-nested-bounds" else "/libs"
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, root, example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		flags := [?]semantic.Retained_Universe_Flag_Value{{.No_Bounds_Check, example.global_disabled}}

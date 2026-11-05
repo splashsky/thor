@@ -16,7 +16,6 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if node.parent == 0 {return {}, .Invalid_Value}
 	for entry in parent.procedures {
 		if entry.owner != input.retention_owner || entry.expression != input.node {continue}
-		if !entry.checked {return retained_expr_uncovered(input, report)}
 		return {mode = .Value, type = entry.signature, provenance = {input.node, node.span}}, .None
 	}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -70,12 +69,10 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	}
 	if len(parent.procedures) == max(int) {return {}, .Too_Large}
 	if reserve(&parent.procedures, len(parent.procedures) + 1) != nil {return {}, .Allocation_Failed}
-	index := len(parent.procedures)
-	append(&parent.procedures, Retained_Lexical_Procedure{input.retention_owner, input.node, body, signature, scope, false})
-	if body_error := retained_check_prepared_body(input, signature, body, scope, report); body_error != .None {
-		return {}, body_error
-	}
-	parent.procedures[index].checked = true
+	append(&parent.procedures, Retained_Lexical_Procedure{
+		owner = input.retention_owner, expression = input.node, body = body, signature = signature,
+		scope = scope, input = input, requires_clean = input.expected_type != 0,
+	})
 	return {mode = .Value, type = signature, provenance = {input.node, node.span}}, .None
 }
 

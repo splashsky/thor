@@ -96,7 +96,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 		lexical.name_owner = 0
 		for entry in data.declarations {
 			if entry.collected.symbol != input.retention_owner || entry.declaring_scope != input.scope ||
-			   entry.state != .Resolving || entry.typed || entry.value_node == 0 {continue}
+			   entry.typed || entry.value_node == 0 {continue}
 			value, _, value_error := retained_builtin_unparen(input.tree, entry.value_node)
 			if value_error != .None {return value_error}
 			if value == input.node {lexical.name_owner = entry.collected.symbol}
@@ -130,11 +130,30 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	flow.complete = true
 	result_count, result_error := proc_result_count(data.artifact, signature)
 	if result_error != .None {return result_error}
-	if result_count == 0 && !signature_info.retained_proc_diverging {return .None}
-	terminates, termination_error := retained_statement_terminates(nested, report)
-	if termination_error != .None {return termination_error}
-	if terminates {return .None}
-	return retained_body_missing_return(nested, report, signature_info.retained_proc_diverging)
+	if result_count != 0 || signature_info.retained_proc_diverging {
+		terminates, termination_error := retained_statement_terminates(nested, report)
+		if termination_error != .None {return termination_error}
+		if !terminates {
+			if missing_error := retained_body_missing_return(nested, report, signature_info.retained_proc_diverging); missing_error != .None {
+				return missing_error
+			}
+		}
+	}
+	for index in 0..<len(lexical.procedures) {
+		procedure := lexical.procedures[index]
+		if procedure.checked {continue}
+		before := 0
+		if procedure.input.diagnostics != nil {before = procedure.input.diagnostics.message_count}
+		if body_error := retained_check_prepared_body(procedure.input, procedure.signature, procedure.body, procedure.scope, report); body_error != .None {
+			return body_error
+		}
+		if procedure.requires_clean && procedure.input.diagnostics != nil &&
+		   procedure.input.diagnostics.message_count != before {
+			return retained_uncovered_node(procedure.input, report)
+		}
+		lexical.procedures[index].checked = true
+	}
+	return .None
 }
 
 @(private="package", require_results)

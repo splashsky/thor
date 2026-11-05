@@ -129,6 +129,10 @@ given where a case exists.
 
 ### Statements
 
+- A `@(static, rodata)` local rejects assignment to the variable and to an
+  index whose immediate base is its unparenthesized name; parenthesizing the
+  indexed base changes the reference result (`m3stmt_local_rodata_index` and
+  `_wrapped`).
 - A repeated `default` is diagnosed at each later case, citing the first.
 - Deferred-declaration and return-in-defer findings use point spans.
 - A blank-name local reports no new declarations with a suggestion and still checks the initializer.
