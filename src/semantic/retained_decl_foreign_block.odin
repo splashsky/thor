@@ -6,7 +6,7 @@ import "../syntax"
 @(private="package")
 Retained_Foreign_Group_Check :: struct {
 	declaration: syntax.Node_ID,
-	require_results, local_require_results, is_static, valid, uncovered: bool,
+	require_results, local_require_results, is_static, is_export, valid, uncovered: bool,
 	thread_local: Retained_Foreign_Thread_Local,
 	deferred_kind: Retained_Foreign_Deferred_Kind,
 	deferred_procedure: Symbol_ID,
@@ -225,7 +225,7 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			group.declaration = member_input.node
 			group.require_results, group.valid, member_error = retained_foreign_member_attributes(
 				member_input, member, attributes, &group.local_require_results,
-				&group.is_static, &group.deferred_kind, &group.deferred_procedure, report,
+				&group.is_static, &group.is_export, &group.deferred_kind, &group.deferred_procedure, report,
 			)
 			if member_error == .Uncovered_Construct {group.uncovered, uncovered = true, true; continue}
 			if member_error != .None {return false, member_error}
@@ -257,6 +257,19 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			if member_body_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_body_error != .None {return false, member_body_error}
 			if !body_valid {valid, member_valid = false, false}
+			if group.is_export {
+				signature, signature_error := retained_foreign_procedure_signature(member_input, member, report)
+				if signature_error == .Uncovered_Construct {uncovered = true; continue}
+				if signature_error != .None {return false, signature_error}
+				signature_node, signature_node_error := syntax.node(input.tree, signature)
+				if signature_node_error != .None {return false, .Invalid_Value}
+				if input.diagnostics == nil {return false, retained_uncovered_node(member_input, report)}
+				if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM070", severity = .Error, primary = signature_node.span,
+					message = "A foreign procedure cannot have an 'export' tag",
+				}); diagnostic_error != .None {return false, diagnostic_error}
+				valid, member_valid = false, false
+			}
 			member_type, member_error = retained_prepare_foreign_procedure(member_input, record.declaration.symbol, attributes, report)
 			if member_error == .Uncovered_Construct {uncovered = true; continue}
 			if member_error != .None {return false, member_error}

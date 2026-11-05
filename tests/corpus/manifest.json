@@ -19995,6 +19995,24 @@
       "diagnostic_contains": "@(static) is not supported for global variables, nor required"
     },
     {
+      "id": "m3decl_foreign_export",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_export",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "A foreign procedure cannot have an 'export' tag"
+    },
+    {
+      "id": "m3decl_foreign_export_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_export_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "A foreign procedure cannot have an 'export' tag"
+    },
+    {
       "id": "m3decl_foreign_link_mismatch",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_link_mismatch",
