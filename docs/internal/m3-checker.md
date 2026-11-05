@@ -275,10 +275,17 @@ do not add evidence logs, counts or per-commit narration.
 - Notes:
   - 2026-11-04: Generic declaration lookup uses a checker-owned index; forks
     own their indexes and rollback invalidates entries before ID reuse.
-    Remaining scans include group selection and no-match reporting, concrete
-    trials and instance rendering over symbols, signature publication,
-    pairwise distinctness and self-cycle checks, and scope/name lookups.
-    Scope indexing requires mutation, fork and rollback correctness.
+    Group selection scans all memberships and re-scans preceding memberships
+    for each selected member; no-match reporting scans memberships again.
+    Concrete trials scan all symbols twice per candidate. Group signature
+    validation, pairwise distinctness, self-cycle checking and instance-signature
+    rendering also scan symbols by scope; lookup scans scopes and names.
+    Template, header and candidate lookup scan declaration-file contexts.
+    Instance-key reuse scans instances for an owner; record instance naming,
+    state, completion, rendering and syntax matching scan instances by type.
+    Generic parameter bindings and local header/deduction lists also scan.
+    Indexing artifact membership or scopes requires mutation, fork and rollback
+    correctness across their owners.
 
 ### compose: whole-graph composition, probes, coverage, cycle ordering
 
