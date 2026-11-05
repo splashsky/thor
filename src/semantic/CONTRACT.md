@@ -3129,11 +3129,12 @@ record the reference's missing-field error at the base when its expression can
 be rendered; named types, aliases, pointers, other basic types, unrenderable
 expressions and missing sinks fail closed.
 
-Fixed-array composite literals with an explicit or contextual type, scalar
-basic element type or a complete proven enum or struct (or a chain of nonempty arrays of
-such elements), and exactly
-the required number of positional values are checked in source order. Each value receives the element hint and must have
-the identical element type after covered untyped conversion. SIMD vector
+Fixed-array composite literals with an explicit or contextual type, a proven
+non-tuple element type (including chains of nonempty arrays), and exactly
+the required number of positional values are checked in source order. Each
+value receives the element hint and must have the identical element type
+after covered untyped conversion, or a proven runtime assignment relation.
+Untyped nil uses the assignment checker's nilability proof. SIMD vector
 composites use the same element checks and permit fewer elements, with omitted
 lanes zero-initialized. If at least one element is nonconstant, the result is a
 runtime value of the array or vector type with whole-literal provenance.
@@ -3147,11 +3148,10 @@ covered and a diagnostic sink is supplied, it records the reference count
 error at the literal span and returns an invalid operand. With no sink, it
 remains uncovered. Empty arrays, excess vector elements, keyed values,
 tuple expansion, assignment failures and other composite forms fail closed.
-Explicitly typed non-bit-set composites also fail closed with a nonzero
-retention owner. For represented bit-set composites, resolution records the
-written type and element dependencies. The caller supplies contextual type
-hints and is responsible for dependencies from their written declaration or
-type expression.
+Explicit type resolution records written type dependencies for the retention
+owner; element checks record their own dependencies. The caller supplies
+contextual type hints and is responsible for dependencies from their written
+declaration or type expression.
 Positional slice composites with the same supported element types use the same element
 checks and produce a runtime slice operand when any element is nonconstant;
 empty and wholly constant slices remain uncovered.
@@ -3181,9 +3181,8 @@ Keyed elements are checked in source order; duplicate, unknown and promoted
 keys remain uncovered. Fields with recorded defaults, attached legacy aggregate
 policies, tuple elements, partial positional initialization and fully constant
 structs remain uncovered. A partially keyed `#all_or_none` struct also remains
-uncovered; supplying every field satisfies its policy. `#simple` does not alter initialization. Explicit
-type syntax with a retention owner has the same dependency restriction as
-array composites. Field types are copied into call-local scratch before
+uncovered; supplying every field satisfies its policy. `#simple` does not alter initialization.
+Field types are copied into call-local scratch before
 checking elements, in source order; converted exact values belong to the
 checker, and the result type belongs to the artifact. Allocation and child
 errors propagate and neither source storage nor scratch is retained.

@@ -118,8 +118,16 @@ retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {
 			testing.expect_value(t, report.node_total, u64(0))
 			if spelling == "[2]int{1,x}" {
 				input.retention_owner = x
-				_, retention_error := semantic.check_retained_expression(input, &report)
-				testing.expect_value(t, retention_error, semantic.Error.Uncovered_Construct)
+				retained, retention_error := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, retention_error, semantic.Error.None)
+				testing.expect_value(t, retained.mode, semantic.Addressing_Mode.Value)
+				count, count_error := semantic.retention_dependency_count(artifact)
+				if testing.expect_value(t, count_error, semantic.Error.None) && testing.expect_value(t, count, 1) {
+					dependency, dependency_error := semantic.retention_dependency_at(artifact, 0)
+					testing.expect_value(t, dependency_error, semantic.Error.None)
+					testing.expect_value(t, dependency.owner, x)
+					testing.expect_value(t, dependency.symbol, x)
+				}
 				input.retention_owner = 0
 			}
 		case "[2]int{1,2}":

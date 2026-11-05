@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3runtime_composite_fields", "category": "checker_composites", "path": "cases/m3runtime_composite_fields", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_composite_fields_wrapped", "category": "checker_composites", "path": "cases/m3runtime_composite_fields_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_composite_nil_invalid", "category": "checker_composite_rejection", "path": "cases/m3runtime_composite_nil_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"},
+    {"id": "m3runtime_composite_nil_invalid_wrapped", "category": "checker_composite_rejection", "path": "cases/m3runtime_composite_nil_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot convert untyped value '(nil)' to 'int'"},
     {"id": "m3runtime_value_equality", "category": "checker_comparisons", "path": "cases/m3runtime_value_equality", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_value_equality_wrapped", "category": "checker_comparisons", "path": "cases/m3runtime_value_equality_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_value_equality_invalid", "category": "checker_comparison_rejection", "path": "cases/m3runtime_value_equality_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot compare expression"},

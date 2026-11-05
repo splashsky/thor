@@ -1405,6 +1405,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-runtime-transmute-invalid" && path != "/retained-runtime-transmute-invalid-wrapped" &&
 	   path != "/retained-runtime-equality" && path != "/retained-runtime-equality-wrapped" &&
 	   path != "/retained-runtime-equality-invalid" && path != "/retained-runtime-equality-invalid-wrapped" &&
+	   path != "/retained-runtime-composite" && path != "/retained-runtime-composite-wrapped" &&
+	   path != "/retained-runtime-composite-invalid" && path != "/retained-runtime-composite-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -1974,6 +1976,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" (a:typeid, b:int) -> bool {return a == b}\n"
 	case "/retained-runtime-equality-invalid-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" (a:(typeid), b:(int)) -> (bool) {return ((a) == (b))})\n"
+	case "/retained-runtime-composite/a.odin":
+		text = "package p\nP :: distinct proc \"contextless\" ()\nE :: enum {A,B}\nS :: bit_set[E]\nR :: struct {f:P, p:rawptr, e:E, s:S}\nwork :: proc \"contextless\" () {}\nf :: proc \"contextless\" (cb:P) -> R {return R{cb, nil, .A, nil}}\ng :: proc \"contextless\" () -> R {return R{work, nil, .A, nil}}\n"
+	case "/retained-runtime-composite-wrapped/a.odin":
+		text = "package p\nP :: (distinct (proc \"contextless\" ()))\nE :: (enum {A,B})\nS :: (bit_set[(E)])\nR :: (struct {f:(P), p:(rawptr), e:(E), s:(S)})\nwork :: (proc \"contextless\" () {})\nf :: (proc \"contextless\" (cb:(P)) -> (R) {return (R{(cb), (nil), (.A), (nil)})})\ng :: (proc \"contextless\" () -> (R) {return (R{(work), (nil), (.A), (nil)})})\n"
+	case "/retained-runtime-composite-invalid/a.odin":
+		text = "package p\nR :: struct {x:int}\nf :: proc \"contextless\" () -> R {return R{nil}}\n"
+	case "/retained-runtime-composite-invalid-wrapped/a.odin":
+		text = "package p\nR :: (struct {x:(int)})\nf :: (proc \"contextless\" () -> (R) {return (R{(nil)})})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2504,6 +2514,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-runtime-transmute-invalid/b.odin", "/retained-runtime-transmute-invalid-wrapped/b.odin",
 	     "/retained-runtime-equality/b.odin", "/retained-runtime-equality-wrapped/b.odin",
 	     "/retained-runtime-equality-invalid/b.odin", "/retained-runtime-equality-invalid-wrapped/b.odin",
+	     "/retained-runtime-composite/b.odin", "/retained-runtime-composite-wrapped/b.odin",
+	     "/retained-runtime-composite-invalid/b.odin", "/retained-runtime-composite-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3326,6 +3338,27 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
+	}
+}
+
+@(test)
+graph_retained_program_checks_runtime_composites :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-runtime-composite", .Completeness}, {"/retained-runtime-composite-wrapped", .Completeness},
+		{"/retained-runtime-composite-invalid", .Bodies}, {"/retained-runtime-composite-invalid-wrapped", .Bodies},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 

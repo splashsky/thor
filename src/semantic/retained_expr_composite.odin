@@ -7,27 +7,16 @@ import "../syntax"
 retained_composite_type_supported :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {return false, data_error}
+	path: [65]Type_ID
+	if !retained_type_proven(data, type, &path, 0) {return false, .None}
 	current := type
 	for _ in 0..=len(data.types) {
-		basic, basic_error := retained_underlying_basic(artifact, current)
-		if basic_error == .None {
-			if basic.untyped != .Invalid || basic.typed == .Any {return false, .None}
-			class, class_error := retained_value_class(artifact, current)
-			if class_error == .Invalid_Kind {return false, .None}
-			if class_error != .None {return false, class_error}
-			return class == .Bool || class == .Integer || class == .Float || class == .Complex ||
-			       class == .Quaternion || class == .String, .None
-		}
-		if basic_error != .Invalid_Kind {return false, basic_error}
 		base, base_error := retained_underlying_type(artifact, current)
 		if base_error != .None {return false, base_error}
 		info, info_error := type_info(artifact, base)
 		if info_error != .None {return false, info_error}
-		if info.kind == .Enum || info.kind == .Struct {
-			path: [65]Type_ID
-			return retained_type_proven(data, current, &path, 0), .None
-		}
-		if info.kind != .Array || info.count == 0 || info.elem_a == 0 {return false, .None}
+		if info.kind != .Array {return info.kind != .Tuple && info.kind != .Void, .None}
+		if info.count == 0 || info.elem_a == 0 {return false, .None}
 		current = info.elem_a
 	}
 	return false, .Dangling_Reference
@@ -49,6 +38,9 @@ retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^U
 	basic, basic_error := retained_basic_info(data.artifact, value.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
 	if basic_error == .None && basic.untyped != .Invalid {
+		if basic.untyped == .Nil {
+			return retained_check_assignment(element_input, value, type, "structure literal", false, report)
+		}
 		value, error = retained_convert_to_typed(input, value, type)
 		if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {
 			return retained_expr_uncovered(input, report)
@@ -57,7 +49,14 @@ retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^U
 	}
 	equal, equal_error := types_equal(data.artifact, value.type, type)
 	if equal_error != .None {return {}, equal_error}
-	if !equal {return retained_expr_uncovered(input, report)}
+	if !equal {
+		if value.mode != .Value && value.mode != .Variable {return retained_expr_uncovered(input, report)}
+		relation, relation_error := retained_type_assignment_relation(data.artifact, value.type, type)
+		if relation_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+		if relation_error != .None {return {}, relation_error}
+		if relation.kind == .Not_Assignable {return retained_expr_uncovered(input, report)}
+		value.mode, value.type, value.exact, value.symbol, value.builtin = .Value, type, 0, 0, 0
+	}
 	return value, .None
 }
 
@@ -117,7 +116,6 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	if first_node_error != .None {return {}, .Invalid_Value}
 	type := input.expected_type
 	list := first
-	explicit_type := first_node.kind != .Element_List
 	if first_node.kind != .Element_List {
 		list_id, list_error := syntax.next_sibling(input.tree, first)
 		if list_error != .None || list_id == 0 {return {}, .Invalid_Value}
@@ -139,7 +137,6 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
 	is_set := info.kind == .Bit_Set && info.retained_bit_set
-	if explicit_type && input.retention_owner != 0 && !is_set {return retained_expr_uncovered(input, report)}
 	if info.kind == .Struct {
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}
