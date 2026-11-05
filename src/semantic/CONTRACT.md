@@ -878,13 +878,16 @@ between calls.
 
 `retained_initialize_builtin_package(checker, scope)` initializes an empty
 package scope whose parent is the initialized universe with package-visible
-aliases for the checker's known universe type bindings. Each alias retains the
-same artifact-owned type identity. The caller supplies authoritative evidence
+aliases for the checker's known universe type and builtin-procedure bindings.
+Type aliases retain the same artifact-owned identity; builtin aliases retain the
+same stable builtin ID and are validated against their package-owned symbols.
+The caller supplies authoritative evidence
 that this is the selected reference's builtin package; the operation does not
-enumerate or prove all of its members. Constants, procedures and missing types
+enumerate or prove all of its members. Constants, other procedures and missing types
 remain uncovered, not undeclared. The checker and scope are exclusively
 borrowed during initialization. Alias names and symbols are owned by the
-artifact; no input is retained. The operation allocates, is deterministic,
+artifact and builtin bindings by the checker; no input is retained. Checker
+forks copy the package scope and bindings independently. The operation allocates, is deterministic,
 allows cancellation between calls, and an error requires discarding the partial
 checker/artifact before retrying.
 

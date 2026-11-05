@@ -23,7 +23,8 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	defer if !keep {destroy_retained_checker(&checker)}
 	from := (^Retained_Checker_Data)(original)
 	to := (^Retained_Checker_Data)(checker)
-	to.universe_scope, to.intrinsics_scope = from.universe_scope, from.intrinsics_scope
+	to.universe_scope, to.intrinsics_scope, to.builtin_package_scope =
+		from.universe_scope, from.intrinsics_scope, from.builtin_package_scope
 	to.active_declaration, to.conditional_epoch = from.active_declaration, from.conditional_epoch
 	to.intrinsic_atomic_order_symbol, to.intrinsic_atomic_order_type = from.intrinsic_atomic_order_symbol, from.intrinsic_atomic_order_type
 	for value in from.values {

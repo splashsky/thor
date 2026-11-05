@@ -79,6 +79,14 @@ retained_expr_selector_internal :: proc(input: Retained_Check_Input, report: ^Un
 	if !exported {
 		return retained_package_selector_error(input, report, node, target_scope, base_name, member_name, true)
 	}
+	if target_scope == data.builtin_package_scope {
+		value, builtin_error := retained_builtin_package_operand(input.checker, symbol)
+		if builtin_error == .None {
+			value.provenance = {input.node, node.span}
+			return value, .None
+		}
+		if builtin_error != .Unresolved {return {}, builtin_error}
+	}
 	value, intrinsic_error := retained_intrinsics_operand(input.checker, symbol)
 	if intrinsic_error == .None {
 		value.provenance = {input.node, node.span}

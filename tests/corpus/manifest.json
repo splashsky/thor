@@ -143,6 +143,40 @@
     {"id": "m3runtime_empty_struct", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_empty_struct_wrapped", "category": "checker_expressions", "path": "cases/m3runtime_empty_struct_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {
+      "id": "m3fmt_builtin_package",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_builtin_package",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_builtin_package_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3fmt_builtin_package_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3fmt_builtin_package_missing",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_builtin_package_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "is not declared by 'builtin'"
+    },
+    {
+      "id": "m3fmt_builtin_package_missing_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3fmt_builtin_package_missing_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "is not declared by 'builtin'"
+    },
+    {
       "id": "m3fmt_group_record_duplicate",
       "category": "type_rejection",
       "path": "cases/m3fmt_group_record_duplicate",

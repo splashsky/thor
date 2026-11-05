@@ -6,6 +6,48 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3fmt_builtin_package and its wrapped form.
+@(test)
+retained_builtin_package_exports_known_builtin_identities :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	testing.expect_value(t, retained_initialize_universe(checker, universe, target.windows_amd64(), {}), Error.None)
+	testing.expect_value(t, retained_initialize_builtin_package(checker, pkg), Error.None)
+	for entry in RETAINED_UNIVERSE_BUILTINS {
+		symbol, exported, lookup_error := lookup_package_member(artifact, pkg, entry.name)
+		if !testing.expect(t, lookup_error == .None && exported) {continue}
+		value, value_error := retained_universe_operand(checker, symbol)
+		testing.expect_value(t, value_error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Builtin)
+		testing.expect_value(t, value.builtin, Builtin_ID(entry.kind))
+		testing.expect_value(t, value.symbol, symbol)
+	}
+	_, _, missing_error := lookup_package_member(artifact, pkg, "No_Such_Name")
+	testing.expect_value(t, missing_error, Error.Unresolved)
+	abs, _, _ := lookup_package_member(artifact, pkg, "abs")
+	value, value_error := retained_builtin_package_operand(checker, abs)
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value.builtin, Builtin_ID(Builtin_Kind.Abs))
+	fork, fork_error := fork_artifact(artifact, context.allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {return}
+	defer destroy_artifact(&fork)
+	trial, trial_error := retained_generic_trial_checker(checker, fork, context.allocator)
+	if !testing.expect_value(t, trial_error, Error.None) {return}
+	defer destroy_retained_checker(&trial)
+	value, value_error = retained_builtin_package_operand(trial, abs)
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value.builtin, Builtin_ID(Builtin_Kind.Abs))
+	testing.expect_value(t, artifact_assign_symbol_kind(artifact, abs, .Constant), Error.None)
+	_, changed_error := retained_builtin_package_operand(checker, abs)
+	testing.expect_value(t, changed_error, Error.Invalid_Value)
+}
+
 // Reference: m3expr_import_missing_member, m3expr_import_member_suggestion
 // and m3expr_import_private_member.
 @(test)
