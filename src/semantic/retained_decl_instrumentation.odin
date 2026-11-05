@@ -55,15 +55,6 @@ retained_record_instrumentation :: proc(checker: Retained_Checker, symbol: Symbo
 }
 
 @(private="package", require_results)
-retained_sanitizer_effect_unproven :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> bool {
-	if checker == nil || symbol == 0 {return false}
-	for entry in (^Retained_Checker_Data)(checker).procedure_instrumentation {
-		if entry.symbol == symbol {return entry.no_sanitize != 0}
-	}
-	return false
-}
-
-@(private="package", require_results)
 retained_instrumentation_enabled :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> bool {
 	if checker == nil || symbol == 0 {return false}
 	for entry in (^Retained_Checker_Data)(checker).procedure_instrumentation {
