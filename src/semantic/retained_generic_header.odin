@@ -997,9 +997,11 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 			if names_error != .None || names == 0 {return false, .Invalid_Value}
 			names_node, names_node_error = syntax.node(declaration_input.tree, names)
 		}
-		colon, colon_error := syntax.next_sibling(declaration_input.tree, names)
-		if names_node_error != .None || colon_error != .None || colon == 0 {return false, .Invalid_Value}
+		if names_node_error != .None {return false, .Invalid_Value}
 		if names_node.kind != .Name_List {return false, .None}
+		colon, colon_error := syntax.next_sibling(declaration_input.tree, names)
+		if colon_error != .None {return false, .Invalid_Value}
+		if colon == 0 {return false, .None}
 		colon_node, colon_node_error := syntax.node(declaration_input.tree, colon)
 		if colon_node_error != .None || colon_node.kind != .Operator ||
 		   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return false, .Invalid_Value}

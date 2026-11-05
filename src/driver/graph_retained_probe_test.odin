@@ -1397,6 +1397,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-nil-comparison" && path != "/retained-nil-comparison-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
+	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
+	   path != "/retained-probe-shared" && path != "/retained-probe-shared-wrapped" &&
+	   path != "/retained-probe-exponent" && path != "/retained-probe-exponent-wrapped" &&
+	   path != "/retained-probe-fraction" && path != "/retained-probe-fraction-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1930,6 +1934,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" (value:^int) -> bool {return value < nil}\n"
 	case "/retained-nil-comparison-ordered-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) < (nil))})\n"
+	case "/retained-probe-unnamed/a.odin":
+		text = "package p\nf :: proc(int) {}\n"
+	case "/retained-probe-unnamed-wrapped/a.odin":
+		text = "package p\nf :: (proc((int)) {})\n"
+	case "/retained-probe-shared/a.odin":
+		text = "package p\nf :: proc(a, #by_ptr\nb:int) {}\n"
+	case "/retained-probe-shared-wrapped/a.odin":
+		text = "package p\nf :: (proc(a, #by_ptr\nb:(int)) {})\n"
+	case "/retained-probe-exponent/a.odin":
+		text = "package p\nx :: 1e513\n"
+	case "/retained-probe-exponent-wrapped/a.odin":
+		text = "package p\nx :: (1e513)\n"
+	case "/retained-probe-fraction/a.odin":
+		text = "package p\nx :: 1.0e-65536\n"
+	case "/retained-probe-fraction-wrapped/a.odin":
+		text = "package p\nx :: (1.0e-65536)\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2426,6 +2446,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-nil-comparison/b.odin", "/retained-nil-comparison-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
+	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
+	     "/retained-probe-shared/b.odin", "/retained-probe-shared-wrapped/b.odin",
+	     "/retained-probe-exponent/b.odin", "/retained-probe-exponent-wrapped/b.odin",
+	     "/retained-probe-fraction/b.odin", "/retained-probe-fraction-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3220,6 +3244,28 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^testing.T) {
+	for path in ([?]string{
+		"/retained-probe-unnamed", "/retained-probe-unnamed-wrapped",
+		"/retained-probe-shared", "/retained-probe-shared-wrapped",
+		"/retained-probe-exponent", "/retained-probe-exponent-wrapped",
+		"/retained-probe-fraction", "/retained-probe-fraction-wrapped",
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expectf(t, error == .Uncovered_Construct, "%s: error %v, stage %v, first %v", path, error, result.stage, result.first_kind)
 	}
 }
 

@@ -2856,7 +2856,9 @@ by themselves convert the literal. A decoded invalid imaginary magnitude
 produces an invalid exact component on its specified axis, preserving the
 reference's non-reflexive comparison behavior. If creating its type fails, a decoded value
 may remain owned by the checker until destruction. Undefined literals report
-an uncovered construct through expression dispatch.
+an uncovered construct through expression dispatch. Non-imaginary decimal
+exponents outside the exact engine's represented bounds also remain
+uncovered; malformed decoder data remains an input error.
 
 The package-private `retained_expression_diagnostic_text` renders identifier,
 literal, parenthesized, dot-selector, call and optional-exit expression trees
@@ -6435,7 +6437,7 @@ the finding includes its previous source location; absent or invalid source
 provenance fails without a finding.
 A true result means the finding was recorded in the supplied
 diagnostic sink. False does not establish that the header is valid; unsupported
-types, results, defaults, attributes, and multiple findings remain for the
+types, unnamed or shared parameter forms, results, defaults, attributes, and multiple findings remain for the
 ordinary checker. The supplied declaration contexts must remain live and
 authenticated. The operation borrows inputs, uses caller scratch, may allocate
 types while proving independent parameter types, and performs no I/O. It

@@ -102,6 +102,15 @@ exact_integer_digits :: proc(base: u8, digits: []u8, out: []u8, scratch: mem.All
 }
 
 @(private="package", require_results)
+exact_decimal_exponent_supported :: proc(number: literal.Number, has_decimal_point: bool) -> (bool, Error) {
+	exponent, error := decimal_exponent(number.exponent_negative, number.exponent_digits, number.fraction_digits)
+	if error == .Too_Small {return false, .None}
+	if error != .None {return false, error}
+	integer_form := !has_decimal_point && !number.exponent_negative
+	return !(integer_form && exponent > 512 || !integer_form && (exponent > 65536 || exponent < -65536)), .None
+}
+
+@(private="package", require_results)
 exact_number :: proc(number: literal.Number, has_decimal_point: bool, out: []u8, scratch: mem.Allocator) -> (Exact_Value, Error) {
 	scalar: Exact_Scalar
 	switch number.kind {
@@ -110,9 +119,9 @@ exact_number :: proc(number: literal.Number, has_decimal_point: bool, out: []u8,
 		if error != .None {return {}, error}
 		scalar = {kind = .Integer, text = text}
 	case .Decimal:
-		exponent, exponent_error := decimal_exponent(number.exponent_negative, number.exponent_digits, number.fraction_digits)
+		supported, exponent_error := exact_decimal_exponent_supported(number, has_decimal_point)
 		integer_form := !has_decimal_point && !number.exponent_negative
-		if exponent_error != .None || integer_form && exponent > 512 || !integer_form && (exponent > 65536 || exponent < -65536) {
+		if exponent_error != .None || !supported {
 			if number.imaginary != .None {
 				return exact_imaginary(number.imaginary, {}), .None
 			}

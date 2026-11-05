@@ -64,6 +64,11 @@ retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		for byte in view.text[int(token.span.start):int(token.span.end)] {
 			if byte == '.' {has_decimal_point = true; break}
 		}
+		if number.kind == .Decimal && number.imaginary == .None {
+			supported, exponent_error := exact_decimal_exponent_supported(number, has_decimal_point)
+			if exponent_error != .None {return 0, exponent_error}
+			if !supported {return 0, retained_uncovered_node(input, report)}
+		}
 		capacity := max(16, len(view.text))
 		for {
 			output := make([]u8, capacity, input.scratch)
