@@ -537,7 +537,9 @@ If the optional `imports` slice is non-nil, recognized foreign imports are
 recorded there with their originating file scope, exact outer item and collected
 declaration; otherwise they remain uncovered collection events. Its capacity
 and `import_count` use the same caller-owned accumulation rules as the other
-records. Unrecognized or unprovable import names remain uncovered. All output
+records. A block with unknown visibility may still be deferred when it contains
+only empty statements: no member binding depends on that visibility, and the
+block's attributes remain unchecked. Unrecognized or unprovable import names remain uncovered. All output
 counts start at their supplied values, permitting accumulation across files.
 Other collection events, including unsupported foreign members and unsupported
 visibility, remain in `Collection_Result`;

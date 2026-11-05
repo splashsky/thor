@@ -206,6 +206,18 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					private, file_private, supported, error = retained_attributed_visibility(tree, list, view.text, reader)
 					if error != .None {return result, error}
 				}
+				if !supported && pending_foreign != nil {
+					child, child_error := syntax.first_child(tree, block)
+					if child_error != .None {return result, .Invalid_Value}
+					supported = true
+					for child != 0 {
+						part, part_error := syntax.node(tree, child)
+						if part_error != .None {return result, .Invalid_Value}
+						if part.kind != .Empty_Statement {supported = false; break}
+						child, child_error = syntax.next_sibling(tree, child)
+						if child_error != .None {return result, .Invalid_Value}
+					}
+				}
 				if pending_foreign == nil || !supported {
 					record_collection_uncovered(&result, item, node, !supported)
 				}

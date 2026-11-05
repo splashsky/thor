@@ -6792,6 +6792,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_foreign_empty_private",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_empty_private",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "'private'  expects no parameter"
+    },
+    {
+      "id": "m3decl_foreign_empty_private_wrapped",
+      "category": "checker_declarations",
+      "path": "cases/m3decl_foreign_empty_private_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "'private'  expects no parameter"
+    },
+    {
       "id": "m3decl_foreign_implicit_paths",
       "category": "checker_declarations",
       "path": "cases/m3decl_foreign_implicit_paths",
