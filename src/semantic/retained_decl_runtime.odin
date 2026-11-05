@@ -67,6 +67,10 @@ Retained_Runtime_Entity :: enum {
 	Divti3,
 	Umodti3,
 	Udivti3,
+	Type_Assertion_Check_With_Context,
+	Type_Assertion_Check2_With_Context,
+	Type_Assertion_Check_Contextless,
+	Type_Assertion_Check2_Contextless,
 }
 
 @(private="package")
@@ -136,6 +140,10 @@ RETAINED_RUNTIME_NAMES :: [Retained_Runtime_Entity]string{
 	.Divti3 = "divti3",
 	.Umodti3 = "umodti3",
 	.Udivti3 = "udivti3",
+	.Type_Assertion_Check_With_Context = "type_assertion_check_with_context",
+	.Type_Assertion_Check2_With_Context = "type_assertion_check2_with_context",
+	.Type_Assertion_Check_Contextless = "type_assertion_check_contextless",
+	.Type_Assertion_Check2_Contextless = "type_assertion_check2_contextless",
 }
 
 @(private="package", require_results)

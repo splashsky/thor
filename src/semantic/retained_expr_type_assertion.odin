@@ -56,7 +56,73 @@ retained_expr_type_assertion :: proc(input: Retained_Check_Input, report: ^Uncov
 			prefix = "A type assertion cannot be applied to an untyped expression: '"
 		}
 	}
-	if prefix == "" || input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if prefix == "" {
+		if type_node.kind != .Type_Argument || input.options.no_rtti ||
+		   operand.mode != .Value && operand.mode != .Variable && operand.mode != .Context {
+			return retained_expr_uncovered(input, report)
+		}
+		data := (^Retained_Checker_Data)(input.checker)
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		if info.kind == .Pointer {
+			base, base_error = retained_underlying_type(data.artifact, info.elem_a)
+			if base_error != .None {return {}, base_error}
+			info, info_error = type_info(data.artifact, base)
+			if info_error != .None {return {}, info_error}
+		}
+		if retained_legacy_basic(info) != .Any {return retained_expr_uncovered(input, report)}
+		type_child, type_child_error := syntax.first_child(input.tree, type_id)
+		if type_child_error != .None || type_child == 0 {return {}, .Invalid_Value}
+		type_input := input
+		type_input.node, type_input.expected_type = type_child, 0
+		destination, destination_error := retained_resolve_type(type_input, report)
+		if destination_error != .None {return {}, destination_error}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) ||
+		   !retained_type_proven(artifact, destination, &path, 0) {
+			return retained_expr_uncovered(input, report)
+		}
+		helpers: [2]Symbol_ID
+		if !input.checking_policy.no_type_assert {
+			availability := retained_body_context(input)
+			if availability == .Unknown {return retained_expr_uncovered(input, report)}
+			identities := [2]Retained_Runtime_Entity{.Type_Assertion_Check_With_Context, .Type_Assertion_Check2_With_Context}
+			if availability == .Unavailable {
+				identities = {.Type_Assertion_Check_Contextless, .Type_Assertion_Check2_Contextless}
+			}
+			for identity, index in identities {
+				helper, helper_error := retained_runtime_entity(input, identity)
+				if helper_error == .Unresolved || helper_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+				if helper_error != .None {return {}, helper_error}
+				helper_info, helper_info_error := symbol_info(data.artifact, helper)
+				if helper_info_error != .None {return {}, helper_info_error}
+				if helper_info.kind != .Procedure || helper_info.type == 0 {return retained_expr_uncovered(input, report)}
+				helper_type, helper_type_error := type_info(data.artifact, helper_info.type)
+				if helper_type_error != .None {return {}, helper_type_error}
+				if helper_type.kind != .Proc {return retained_expr_uncovered(input, report)}
+				helpers[index] = helper
+			}
+		}
+		if input.retention_owner != 0 {
+			dependency_error := artifact_record_retention_dependency(data.artifact, {
+				owner = input.retention_owner, type = destination, reason = .Type_Info, span = node.span,
+			})
+			if dependency_error != .None {return {}, dependency_error}
+			for helper in helpers {
+				if helper == 0 {continue}
+				dependency_error = artifact_record_retention_dependency(data.artifact, {
+					owner = input.retention_owner, symbol = helper, reason = .Runtime_Support, span = node.span,
+				})
+				if dependency_error != .None {return {}, dependency_error}
+			}
+		}
+		return {mode = .Optional_Ok, type = destination, provenance = {input.node, node.span}}, .None
+	}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	if child.span.end < child.span.start || child.span.end - child.span.start > u64(max(int) - len(prefix) - 1) {
 		return {}, .Invalid_Value
 	}

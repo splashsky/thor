@@ -3470,8 +3470,12 @@ conversions remain uncovered.
 Type assertions diagnose constant or untyped operands before resolving the
 asserted type when the operand spelling can be rendered by
 `retained_simple_expression_text`. These findings require a diagnostic sink;
-valid assertions remain uncovered because this seam does not represent
-type-information or runtime-helper retention.
+explicit assertions of proven values or pointers to `any` to a proven type
+produce an optional-ok operand of that type. They record its type-info
+dependency and, unless type-assertion checks are disabled, both context-appropriate
+runtime assertion helpers. Unknown context, unavailable helpers and disabled
+RTTI remain uncovered. Union assertions and inferred assertion types remain
+uncovered.
 For a supported fixed procedure call whose provided positional and named values
 bind distinct parameters with matching types, an available diagnostic sink receives the
 reference error for the first missing parameter at the call span; the
