@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_integer_cast", "category": "checker_casts", "path": "cases/m3runtime_integer_cast", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_integer_cast_wrapped", "category": "checker_casts", "path": "cases/m3runtime_integer_cast_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_inferred", "category": "checker_variables", "path": "cases/m3runtime_local_inferred", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_inferred_wrapped", "category": "checker_variables", "path": "cases/m3runtime_local_inferred_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_local_empty_union", "category": "checker_variable_rejection", "path": "cases/m3runtime_local_empty_union", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "An empty union"},

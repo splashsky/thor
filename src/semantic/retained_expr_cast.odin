@@ -134,6 +134,21 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		    (to_class == .String && from_class != .String && from_class != .Pointer)) {
 			return retained_cast_scalar_mismatch(input, report, operand, destination)
 		}
+		if from_error == .None && to_error == .None &&
+		   (from_class == .Integer || from_class == .Bool) &&
+		   (to_class == .Integer || to_class == .Bool) {
+			from, from_basic_error := retained_underlying_basic(data.artifact, operand.type)
+			to, to_basic_error := retained_underlying_basic(data.artifact, destination)
+			if from_basic_error != .None {return {}, from_basic_error}
+			if to_basic_error != .None {return {}, to_basic_error}
+			equal, equal_error := types_equal(data.artifact, operand.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if from.typed != .Invalid && to.typed != .Invalid && !equal {
+				result := operand
+				result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+				return result, .None
+			}
+		}
 	}
 	if operand.type != 0 && (operand.mode == .Constant || operand.mode == .Value || operand.mode == .Variable) {
 		basic, basic_error := retained_basic_info(data.artifact, operand.type)

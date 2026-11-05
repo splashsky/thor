@@ -3495,7 +3495,9 @@ callee is a type and has one argument uses the same covered conversion rules;
 unsupported arities, argument forms and unrepresentable values remain uncovered.
 Identity casts on typed basic boolean,
 integer, and float operands preserve constants and yield non-addressable runtime
-values. Explicit identity casts fail closed when cast vetting is requested or the
+values. Nonconstant typed boolean and integer operands, including distinct
+wrappers, can be cast to another such type and produce a non-addressable value.
+Explicit identity casts fail closed when cast vetting is requested or the
 file has a tag that could alter vetting. `auto_cast` preserves its checked operand
 without a hint; with a hint it supports the same constant and identity conversions,
 but does not perform explicit-cast vetting.

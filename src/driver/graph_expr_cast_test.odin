@@ -155,7 +155,7 @@ retained_basic_identity_casts_keep_value_and_vet_boundaries :: proc(t: ^testing.
 			input.expected_type = i8_type if spelling == "auto_cast x" else 0
 			report: semantic.Uncovered_Report
 			value, error := semantic.check_retained_expression(input, &report)
-			if spelling == "cast(i16)x" || tagged && spelling != "auto_cast x" {
+			if tagged && spelling != "auto_cast x" && spelling != "cast(i16)x" {
 				testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 			} else if testing.expect_value(t, error, semantic.Error.None) {
 				is_constant := spelling == "cast(i8)cast(i8)127" ||
@@ -164,6 +164,7 @@ retained_basic_identity_casts_keep_value_and_vet_boundaries :: proc(t: ^testing.
 				info, info_error := semantic.type_info(artifact, value.type)
 				testing.expect_value(t, info_error, semantic.Error.None)
 				expected_type := target.Basic_Kind.I8
+				if spelling == "cast(i16)x" {expected_type = .I16}
 				if spelling == "cast(bool)cast(bool)true" {expected_type = .Bool}
 				if spelling == "cast(f32)cast(f32)1" {expected_type = .F32}
 				testing.expect_value(t, info.basic.typed, expected_type)
