@@ -5234,7 +5234,7 @@ The call then resolves registered non-foreign constants and variables and proced
 queues their authenticated procedure-expression nodes,
 checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. Before entry checking,
-any active inventoried foreign import remains uncovered until its deferred
+including when there are no bodies, any active inventoried foreign import remains uncovered until its deferred
 attributes, list values and full paths have been validated. It propagates the
 first pending procedure link-name obligation as uncovered after body checking
 and before entry checking; it does not treat an unvalidated name as unique.

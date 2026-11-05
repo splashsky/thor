@@ -672,10 +672,10 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if sink.message_count != 0 {
 			return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)
 		}
-		if foreign_pending.import_count != 0 {
-			first := foreign_pending.imports[0]
-			return {stage = .Completeness, first = first.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct
-		}
+	}
+	if foreign_pending.import_count != 0 {
+		first := foreign_pending.imports[0]
+		return {stage = .Completeness, first = first.item.span, first_kind = .Foreign_Import_Declaration}, .Uncovered_Construct
 	}
 	for link in (^Retained_Checker_Data)(checker).procedure_links {
 		if link.name == 0 {continue}

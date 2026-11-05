@@ -1391,6 +1391,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-context-init" && path != "/retained-context-init-wrapped" &&
 	   path != "/retained-context-before" && path != "/retained-context-before-wrapped" &&
 	   path != "/retained-context-nested" && path != "/retained-context-nested-wrapped" &&
+	   path != "/retained-foreign-pending-body" && path != "/retained-foreign-pending-body-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1900,6 +1901,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {{context = context}; _ = context}\n"
 	case "/retained-context-nested-wrapped/a.odin":
 		text = "package p\nf :: (proc \"contextless\" () {{(context) = (context)}; _ = (context)})\n"
+	case "/retained-foreign-pending-body/a.odin":
+		text = "package p\nforeign import c \"system:c\"\nfirst :: proc() {}\nsecond :: proc() {_ = missing}\n"
+	case "/retained-foreign-pending-body-wrapped/a.odin":
+		text = "package p\nforeign import c \"system:c\"\nfirst :: (proc() {})\nsecond :: (proc() {_ = (missing)})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2390,6 +2395,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-context-init/b.odin", "/retained-context-init-wrapped/b.odin",
 	     "/retained-context-before/b.odin", "/retained-context-before-wrapped/b.odin",
 	     "/retained-context-nested/b.odin", "/retained-context-nested-wrapped/b.odin",
+	     "/retained-foreign-pending-body/b.odin", "/retained-foreign-pending-body-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3184,6 +3190,24 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_bodies_before_foreign_completeness :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-foreign-pending-body", "/retained-foreign-pending-body-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Bodies && result.first_kind == .Procedure_Expression && result.first.end - result.first.start == 7, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
 	}
 }
 

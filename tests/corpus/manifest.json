@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_foreign_pending_body", "category": "checker_foreign_rejection", "path": "cases/m3runtime_foreign_pending_body", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing"},
+    {"id": "m3runtime_foreign_pending_body_wrapped", "category": "checker_foreign_rejection", "path": "cases/m3runtime_foreign_pending_body_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing"},
     {"id": "m3runtime_context_initialization", "category": "checker_context", "path": "cases/m3runtime_context_initialization", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_context_initialization_wrapped", "category": "checker_context", "path": "cases/m3runtime_context_initialization_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_context_before_assignment", "category": "checker_context_rejection", "path": "cases/m3runtime_context_before_assignment", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "'context' has not been defined within this scope"},
