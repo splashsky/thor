@@ -192,9 +192,15 @@ retained_procedure_validate :: proc(data: ^Artifact_Data, info: Retained_Procedu
 	   u64(signature.params) > u64(len(data.scopes)) || u64(signature.results) > u64(len(data.scopes)) ||
 	   data.scopes[int(signature.params) - 1].kind != .Block ||
 	   data.scopes[int(signature.results) - 1].kind != .Block ||
-	   signature.elem_a != 0 || signature.conv_len != 0 || signature.retained_proc_variadic ||
+	   signature.elem_a != 0 || signature.retained_proc_variadic ||
 	   signature.retained_proc_c_vararg || signature.retained_proc_diverging || signature.retained_proc_optional {
 		return .Invalid_Value
+	}
+	convention, convention_ok := conv_canonical(data, signature.conv_off, signature.conv_len)
+	if !convention_ok {return .Invalid_Value}
+	switch convention {
+	case "", "contextless", "cdecl", "stdcall", "fastcall", "none", "naked", "win64", "sysv", "preserve/none", "preserve/most", "preserve/all":
+	case: return .Invalid_Value
 	}
 	for parameter in data.symbols {
 		if parameter.scope == signature.params || parameter.scope == signature.results {return .Invalid_Value}

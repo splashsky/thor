@@ -41,6 +41,12 @@ retained_prepare_scope_independent_procedure :: proc(input: Retained_Check_Input
 	if parameters_error != .None || parameters == 0 {return 0, 0, .Invalid_Value}
 	parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
 	if parameters_node_error != .None {return 0, 0, .Invalid_Value}
+	if parameters_node.kind == .Calling_Convention {
+		parameters, parameters_error = syntax.next_sibling(input.tree, parameters)
+		if parameters_error != .None || parameters == 0 {return 0, 0, .Invalid_Value}
+		parameters_node, parameters_node_error = syntax.node(input.tree, parameters)
+		if parameters_node_error != .None {return 0, 0, .Invalid_Value}
+	}
 	first, first_error := syntax.first_child(input.tree, parameters)
 	after, after_error := syntax.next_sibling(input.tree, parameters)
 	if first_error != .None || after_error != .None {return 0, 0, .Invalid_Value}

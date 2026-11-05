@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_body_calling_convention", "category": "checker_procedures", "path": "cases/m3runtime_body_calling_convention", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_body_calling_convention_wrapped", "category": "checker_procedures", "path": "cases/m3runtime_body_calling_convention_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_directive_statement", "category": "checker_directives", "path": "cases/m3runtime_directive_statement", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_directive_statement_wrapped", "category": "checker_directives", "path": "cases/m3runtime_directive_statement_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_directive_statement_false", "category": "checker_directive_rejection", "path": "cases/m3runtime_directive_statement_false", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Compile time assertion:"},

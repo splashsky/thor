@@ -3741,8 +3741,8 @@ performs no I/O and has no internal cancellation.
 `retained_prepare_scope_independent_procedure` takes the same inputs except
 that `input.node` is the registered declaration node. It validates the owner
 association and permits only procedure literals, including transparent
-parentheses, with an empty parameter list and no results, so preparation cannot
-depend on unresolved type names.
+parentheses and represented calling conventions, with an empty parameter list
+and no results, so preparation cannot depend on unresolved type names.
 Other syntax reports an uncovered event; all lifetime, allocation, failure,
 determinism and non-publication rules above apply. The returned pair does not
 prove that surrounding package scopes are complete or the declaration is
@@ -5656,6 +5656,7 @@ requires the real direct procedure expression and registered package/file
 owner used by `retained_prepare_procedure_signature`. It validates the
 registered declaration and the matching file, tree and snapshot, and
 independently prepares a scope-independent empty-parameter, no-result signature.
+Represented explicit calling conventions are retained in that signature.
 It rejects an existing owner type that differs from that signature. Identical
 retries return the same handle and signature; distinct owners have distinct
 handles even when their signatures are identical. Other syntax and unresolved

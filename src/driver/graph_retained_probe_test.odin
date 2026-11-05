@@ -1385,6 +1385,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-no-sanitize-value" && path != "/retained-no-sanitize-value-wrapped" &&
 	   path != "/retained-directive-statement" && path != "/retained-directive-statement-wrapped" &&
 	   path != "/retained-directive-transformed" && path != "/retained-directive-transformed-wrapped" &&
+	   path != "/retained-body-convention" && path != "/retained-body-convention-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1870,6 +1871,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc() {!#assert(true)}\n"
 	case "/retained-directive-transformed-wrapped/a.odin":
 		text = "package p\nf :: proc() {(#assert(true) when true else #assert(true))}\n"
+	case "/retained-body-convention/a.odin":
+		text = "package p\nf :: proc \"contextless\" () {#assert(true)}\ng :: proc \"c\" () {#assert(true)}\n"
+	case "/retained-body-convention-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () {(#assert((true)))})\ng :: (proc \"c\" () {(#assert((true)))})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2354,6 +2359,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-no-sanitize-value/b.odin", "/retained-no-sanitize-value-wrapped/b.odin",
 	     "/retained-directive-statement/b.odin", "/retained-directive-statement-wrapped/b.odin",
 	     "/retained-directive-transformed/b.odin", "/retained-directive-transformed-wrapped/b.odin",
+	     "/retained-body-convention/b.odin", "/retained-body-convention-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3152,6 +3158,24 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 }
 
 @(test)
+graph_retained_program_checks_explicit_calling_convention_bodies :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-body-convention", "/retained-body-convention-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
 graph_retained_program_checks_directive_statements :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-directive-statement", .Completeness}, {"/retained-directive-statement-wrapped", .Completeness},
@@ -3397,7 +3421,7 @@ graph_retained_program_checks_instrumentation_policy :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_procedure_linkage :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, first: syntax.Kind}{
-		{"/retained-procedure-link", .Bodies, .Procedure_Type}, {"/retained-procedure-link-wrapped", .Bodies, .Procedure_Type},
+		{"/retained-procedure-link", .Completeness, .Value_Declaration}, {"/retained-procedure-link-wrapped", .Completeness, .Value_Declaration},
 		{"/retained-procedure-require-false", .Completeness, .File}, {"/retained-procedure-require-false-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-reserved", .Completeness, .Value_Declaration}, {"/retained-procedure-link-reserved-wrapped", .Completeness, .Value_Declaration},
 		{"/retained-procedure-link-duplicate", .Completeness, .Value_Declaration}, {"/retained-procedure-link-duplicate-wrapped", .Completeness, .Value_Declaration},
@@ -3482,7 +3506,7 @@ graph_retained_program_checks_deferred_procedure_attributes :: proc(t: ^testing.
 @(test)
 graph_retained_program_checks_lifecycle_signatures :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
-		{"/retained-lifecycle", .Bodies}, {"/retained-lifecycle-wrapped", .Bodies},
+		{"/retained-lifecycle", .Completeness}, {"/retained-lifecycle-wrapped", .Completeness},
 		{"/retained-lifecycle-parameter", .Resolution}, {"/retained-lifecycle-parameter-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
