@@ -1512,7 +1512,7 @@ by the driver for the loaded base runtime, or zero when that identity is not
 available. It must remain consistent throughout nested checks and belong to the
 same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
-scope, including the runtime `Context`, `Allocator`, and `Allocator_Error` types, never an import, ancestor or
+scope, including the runtime `Source_Code_Location`, `Context`, `Allocator`, and `Allocator_Error` types, never an import, ancestor or
 same-named package. The procedure identities include `cstring_len` and
 `cstring16_len` for runtime C-string length dependencies and `modti3`,
 `divti3`, `umodti3`, and `udivti3` for wide-integer dependencies. Missing scope or
@@ -3003,7 +3003,15 @@ syntax records `#procedure may only be used within procedures` at the hash;
 absent diagnostic storage fails closed. These rules borrow inputs only during
 the call, allocate exact values using the checker allocator, retain no source
 buffers, perform no I/O, and are deterministic with cancellation between calls.
-`#location`, caller and other context-dependent directives remain uncovered.
+In an explicitly typed procedure parameter default, `#caller_location` and
+transparent parentheses around it use the proven `Source_Code_Location` type
+from the selected runtime scope. The declared type must be identical; other
+assignment conversions remain uncovered. The checker records a runtime-support
+dependency when an owner is supplied and proves the omitted argument without
+inventing a call-site location. Its runtime default proof and source spelling
+do not establish lowering or construct the eventual value. Missing runtime
+type evidence, other caller-location contexts, `#location`, and other
+context-dependent directives remain uncovered.
 
 Selectors on a checked SIMD value or pointer record the reference's single- or
 multi-element extraction error at the base and return an invalid operand.

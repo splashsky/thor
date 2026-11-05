@@ -1,6 +1,7 @@
 package semantic
 
 import "../source"
+import "../syntax"
 
 @(private="package")
 Retained_Parameter_Default :: struct {
@@ -13,9 +14,52 @@ Retained_Parameter_Default :: struct {
 
 @(private="package")
 retained_checked_parameter_default :: proc(input: Retained_Check_Input, destination: Type_ID, report: ^Uncovered_Report) -> (Retained_Operand, bool, Error) {
-	value, error := check_retained_expression(input, report)
-	if error != .None {return {}, false, error}
+	node, node_error := retained_check_node(input, report)
+	if node_error != .None {return {}, false, node_error}
 	data := (^Retained_Checker_Data)(input.checker)
+	value: Retained_Operand
+	handled := false
+	location_symbol := Symbol_ID(0)
+	inner, expression, expression_error := retained_builtin_unparen(input.tree, input.node)
+	if expression_error != .None {return {}, false, expression_error}
+	if expression.kind == .Basic_Directive {
+		hash, hash_error := syntax.first_child(input.tree, inner)
+		if hash_error != .None || hash == 0 {return {}, false, .Invalid_Value}
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		if name_error != .None || name == 0 {return {}, false, .Invalid_Value}
+		hash_node, hash_node_error := syntax.node(input.tree, hash)
+		name_node, name_node_error := syntax.node(input.tree, name)
+		after, after_error := syntax.next_sibling(input.tree, name)
+		view, view_error := source.view(input.snapshot)
+		if hash_node_error != .None || name_node_error != .None || after_error != .None || after != 0 ||
+		   view_error != .None || hash_node.kind != .Operator || name_node.kind != .Name ||
+		   name_node.span.file != view.file || name_node.span.end < name_node.span.start ||
+		   name_node.span.end > u64(len(view.text)) || hash_node.tokens.end != hash_node.tokens.start + 1 {
+			return {}, false, .Invalid_Value
+		}
+		token, token_error := syntax.token(input.tree, hash_node.tokens.start)
+		if token_error != .None || token.kind != .Hash || token.span != hash_node.span {return {}, false, .Invalid_Value}
+		if view.text[int(name_node.span.start):int(name_node.span.end)] == "caller_location" {
+			location, location_error := retained_runtime_type(input, .Source_Code_Location)
+			if location_error == .Unresolved || location_error == .Invalid_Kind {
+				return {}, false, retained_uncovered_node(input, report)
+			}
+			if location_error != .None {return {}, false, location_error}
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, false, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, location, &path, 0) {
+				return {}, false, retained_uncovered_node(input, report)
+			}
+			location_symbol, location_error = retained_runtime_entity(input, .Source_Code_Location)
+			if location_error != .None {return {}, false, location_error}
+			value = {mode = .Value, type = location, provenance = {input.node, node.span}}
+			handled = true
+		}
+	}
+	error: Error
+	if !handled {value, error = check_retained_expression(input, report)}
+	if error != .None {return {}, false, error}
 	if value.mode == .Value && value.type != 0 && value.exact == 0 {
 		basic, basic_error := retained_basic_info(data.artifact, value.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
@@ -31,6 +75,11 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		}
 	}
 	if value.mode != .Constant && value.type != 0 {
+		if location_symbol != 0 {
+			equal, equal_error := types_equal(data.artifact, value.type, destination)
+			if equal_error != .None {return {}, false, equal_error}
+			if !equal {return {}, false, retained_uncovered_node(input, report)}
+		}
 		basic, basic_error := retained_basic_info(data.artifact, value.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return {}, false, basic_error}
 		if basic_error == .None && basic.untyped != .Invalid {
@@ -43,6 +92,11 @@ retained_checked_parameter_default :: proc(input: Retained_Check_Input, destinat
 		if assign_error == .Invalid_Kind {return {}, false, retained_uncovered_node(input, report)}
 		if assign_error != .None {return {}, false, assign_error}
 		if !assignable {return {}, false, retained_uncovered_node(input, report)}
+		if location_symbol != 0 && input.retention_owner != 0 {
+			if dependency_error := artifact_record_retention_dependency(data.artifact, {
+				owner = input.retention_owner, symbol = location_symbol, reason = .Runtime_Support, span = expression.span,
+			}); dependency_error != .None {return {}, false, dependency_error}
+		}
 		value.type = destination
 		return value, false, .None
 	}

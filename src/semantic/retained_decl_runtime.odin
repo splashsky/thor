@@ -3,6 +3,7 @@ package semantic
 @(private="package")
 Retained_Runtime_Entity :: enum {
 	Invalid,
+	Source_Code_Location,
 	Context,
 	Allocator,
 	Allocator_Error,
@@ -68,6 +69,7 @@ Retained_Runtime_Entity :: enum {
 @(private="package")
 RETAINED_RUNTIME_NAMES :: [Retained_Runtime_Entity]string{
 	.Invalid = "",
+	.Source_Code_Location = "Source_Code_Location",
 	.Context = "Context",
 	.Allocator = "Allocator",
 	.Allocator_Error = "Allocator_Error",

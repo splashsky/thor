@@ -1269,7 +1269,7 @@ graph_retained_probe :: proc(graph: ^Package_Graph, description: target.Descript
 @(private="package")
 graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
 	if path == "/runtime-builtin/base/runtime" || path == "/runtime-builtin-wrapped/base/runtime" ||
-	   path == "/runtime-builtin-extra/base/runtime" {
+	   path == "/runtime-builtin-extra/base/runtime" || path == "/runtime-location/base/runtime" {
 		name := "runtime.odin"
 		if len(entries) == 0 || len(pool) < len(name) {return 0, .Too_Many}
 		copy(pool, name)
@@ -1299,7 +1299,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-poly-align-large" && path != "/retained-poly-align-large-wrapped" &&
 	   path != "/retained-poly-deferred-field" && path != "/retained-poly-deferred-field-wrapped" &&
 	   path != "/retained-runtime-builtin" && path != "/retained-runtime-builtin-wrapped" &&
-	   path != "/retained-runtime-builtin-extra" && path != "/retained-user-builtin-record" {
+	   path != "/retained-runtime-builtin-extra" && path != "/retained-user-builtin-record" &&
+	   path != "/retained-location-default" && path != "/retained-location-default-wrapped" &&
+	   path != "/retained-location-wrong" && path != "/retained-location-outside" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1323,6 +1325,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package runtime\n@(builtin) Maybe_Test :: (union($T: typeid) {(T)})\n"
 	case "/runtime-builtin-extra/base/runtime/runtime.odin":
 		text = "package runtime\n@(builtin, unknown) Maybe_Test :: union($T: typeid) {T}\n"
+	case "/runtime-location/base/runtime/runtime.odin":
+		text = "package runtime\nSource_Code_Location :: struct {line: int}\n"
 	case "/retained-runtime-builtin/a.odin", "/retained-runtime-builtin-extra/a.odin":
 		text = "package p\nvalue: Maybe_Test(int)\n"
 	case "/retained-runtime-builtin-wrapped/a.odin":
@@ -1331,6 +1335,17 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@builtin User_Type :: union($T: typeid) {T}\n"
 	case "/retained-runtime-builtin/b.odin", "/retained-runtime-builtin-wrapped/b.odin",
 	     "/retained-runtime-builtin-extra/b.odin", "/retained-user-builtin-record/b.odin":
+		text = "package p\n"
+	case "/retained-location-default/a.odin":
+		text = "package p\nimport \"base:runtime\"\nCallback :: proc \"contextless\" (loc: runtime.Source_Code_Location = #caller_location)\nvalue: Callback\ninvoke :: proc() {value()}\n"
+	case "/retained-location-default-wrapped/a.odin":
+		text = "package p\nimport \"base:runtime\"\nCallback :: proc \"contextless\" (loc: (runtime.Source_Code_Location) = (#caller_location))\nvalue: (Callback)\ninvoke :: proc() {(value)()}\n"
+	case "/retained-location-wrong/a.odin":
+		text = "package p\nuse :: proc(loc: int = #caller_location) {}\n"
+	case "/retained-location-outside/a.odin":
+		text = "package p\nvalue :: #caller_location\n"
+	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
+	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1698,6 +1713,28 @@ graph_retained_program_checks_runtime_builtin_generic_records :: proc(t: ^testin
 		budget := diagnostic.Budget{limit = 36}
 		graph.budget = &budget
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, example.root, example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.covered else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_caller_location_defaults :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, covered: bool}{
+		{"/retained-location-default", true}, {"/retained-location-default-wrapped", true},
+		{"/retained-location-wrong", false}, {"/retained-location-outside", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/runtime-location", example.path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
