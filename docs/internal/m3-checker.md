@@ -341,6 +341,45 @@ do not add evidence logs, counts or per-commit narration.
   overrides before the intrinsics profile); profile the fmt/demo 120 s timeout
   and `graph_load`; full census; bedrock; `Name` and `Checking_Options` stops.
 - Notes:
+  - 2026-11-04: With Windows/amd64, reference
+    `dev-2026-10-nightly:84bc3fc` (SHA-256
+    `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`)
+    and an `-o:speed` probe (`52ac31fe98649dc82dd3c756423c5d77ed2e803e40615a4f9809e346ffd7c139`),
+    three samples each with default checking options and intrinsics profile
+    `11` for
+    `base:runtime`, `core:fmt` and `examples/demo` stopped uncovered rather
+    than timing out. Median graph-load/check times were 0.036/0.087 s,
+    0.625/0.393 s and 0.769/0.487 s respectively. The fmt/demo first stop
+    was `Field_Declaration` in `core/sys/windows/types.odin`; the runtime
+    stop was `Type_Info_Integer` (`Value_Declaration`) in
+    `base/runtime/core.odin:101`. Graph loading
+    dominated the measured fmt/demo phases, but these early stops do not
+    reproduce or explain the reported full-check timeout.
+  - 2026-11-04: The full profile-`11`, two-job census had 664 covered
+    matches, 5,327 uncovered, no mismatches and no tool failures. The
+    top first stops were:
+
+    | First stop | Owner | Cases |
+    |---|---|---:|
+    | `Value_Declaration` | decl / expr | 5,002 |
+    | `Field_Declaration` | core / decl | 208 |
+    | `Foreign_Block_Declaration` | decl | 29 |
+    | `Identifier_Expression` | decl / expr | 19 |
+    | `Name` | compose | 17 |
+    | `Attribute_Entry` | unattributed resolution | 12 |
+    | `Asm_Body_Region` | compose | 10 |
+    | `When_Statement` | decl / expr | 9 |
+    | `Asm_Group` | compose | 4 |
+    | `Value_Declaration` | decl | 3 |
+    | `Foreign_Value_Declaration` | decl | 3 |
+    | `Import_Declaration` | compose | 2 |
+    | `Attributed_Declaration` | decl | 2 |
+    | `Name` | decl / expr | 2 |
+    | `Expression_Statement` | decl / expr | 2 |
+
+    There were no `Checking_Options` stops. Name diagnostics still require
+    the later graph obligations and their reference emission order to be
+    established before they can be published.
 
 ## 5. How to measure
 
