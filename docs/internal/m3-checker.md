@@ -357,14 +357,15 @@ All runs record the reference version and binary digest. Outputs go under
   - optional: `THOR_M3_OUTPUT`, `THOR_M3_OPTIONS`, `THOR_M3_ERROR_LIMIT`,
     `THOR_M3_JSON_ERRORS`, `THOR_M3_STRING_OPTIONS`,
     `THOR_M3_ERROR_POS_STYLE`, `THOR_M3_PANIC_POLICY`,
-    `THOR_M3_INTRINSICS_PROFILE`.
+    `THOR_M3_INTRINSICS_PROFILE`, `THOR_M3_TARGET_FEATURES`.
   With `THOR_M3_OUTPUT` it calls `retained_check_program` and writes one binary
   record: the first uncovered event, a graph/tool failure, or a complete early
   source/graph rejection for comparison. Without it, it runs the per-package
   census and fails loudly with its report.
 - `THOR_M3_INTRINSICS_PROFILE` is two characters: the atomic-memory-order enum
   bit, then the fast-math type bit. Set a bit only after verifying the
-  selected reference has that exact profile.
+  selected reference has that exact profile. Target feature overrides are
+  applied before constructing this profile.
 - `driver.graph_declaration_coverage` (same define, the five required
   variables) is the older collection census; without the define it checks a
   synthetic graph.

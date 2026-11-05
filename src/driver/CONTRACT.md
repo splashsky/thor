@@ -246,11 +246,8 @@ the case working directory and passed to graph construction; missing,
 duplicate, conflicting or unvalidated collection requests remain uncovered.
 The retained graph census separately counts syntax-only nodes by package,
 kind and possible owner, and records actual collection, signature, body,
-conditional and resolution attempts where reached. Its plain-package binding
-enumeration is a one-time observation over the selected graph and this probe's
-fresh artifact, not a scope-completeness capability: it excludes non-plain
-file items and does not prove unique names, universe bindings or lexical
-scopes. Graph, snapshot, artifact or binding mutations invalidate it.
+conditional and resolution attempts where reached. These are observations, not
+scope-completeness capabilities.
 Graph consumers that resolve declarations supply retained trees, snapshots,
 file scopes and literal-reader contexts for each declaring file through the
 semantic check input; these remain live through nested resolution.
