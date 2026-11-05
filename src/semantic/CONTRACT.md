@@ -5657,13 +5657,15 @@ source procedure literal. `retained_prepare_procedure_handle(input, report)`
 requires the real direct procedure expression and registered package/file
 owner used by `retained_prepare_procedure_signature`. It validates the
 registered declaration and the matching file, tree and snapshot, and
-independently prepares a scope-independent empty-parameter, no-result signature.
-Represented explicit calling conventions are retained in that signature.
+prepares its represented signature, including resolved parameter and result
+types and explicit calling conventions. Every referenced signature type must
+be proven complete; variadic, diverging, optional and C-vararg handles remain
+uncovered.
 It rejects an existing owner type that differs from that signature. Identical
 retries return the same handle and signature; distinct owners have distinct
 handles even when their signatures are identical. Other syntax and unresolved
-associations remain uncovered. Preparation checks no body,
-attributes, effects, declaration completeness or lowering, and publishes no
+associations remain uncovered. Preparation checks represented signature
+attributes but no body, effects, declaration completeness or lowering, and publishes no
 resolved declaration.
 
 `retained_prepare_nested_procedure_handle(input, parent, owner, report)`

@@ -1392,6 +1392,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-context-before" && path != "/retained-context-before-wrapped" &&
 	   path != "/retained-context-nested" && path != "/retained-context-nested-wrapped" &&
 	   path != "/retained-foreign-pending-body" && path != "/retained-foreign-pending-body-wrapped" &&
+	   path != "/retained-body-signature" && path != "/retained-body-signature-wrapped" &&
+	   path != "/retained-body-signature-missing" && path != "/retained-body-signature-missing-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1905,6 +1907,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nforeign import c \"system:c\"\nfirst :: proc() {}\nsecond :: proc() {_ = missing}\n"
 	case "/retained-foreign-pending-body-wrapped/a.odin":
 		text = "package p\nforeign import c \"system:c\"\nfirst :: (proc() {})\nsecond :: (proc() {_ = (missing)})\n"
+	case "/retained-body-signature/a.odin":
+		text = "package p\nPointer :: ^int\nf :: proc \"contextless\" (value: Pointer) -> Pointer {return value}\n"
+	case "/retained-body-signature-wrapped/a.odin":
+		text = "package p\nPointer :: (^(int))\nf :: (proc \"contextless\" (value: (Pointer)) -> (Pointer) {return (value)})\n"
+	case "/retained-body-signature-missing/a.odin":
+		text = "package p\nf :: proc \"contextless\" (value: Missing) {_ = value}\n"
+	case "/retained-body-signature-missing-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (value: (Missing)) {_ = (value)})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2396,6 +2406,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-context-before/b.odin", "/retained-context-before-wrapped/b.odin",
 	     "/retained-context-nested/b.odin", "/retained-context-nested-wrapped/b.odin",
 	     "/retained-foreign-pending-body/b.odin", "/retained-foreign-pending-body-wrapped/b.odin",
+	     "/retained-body-signature/b.odin", "/retained-body-signature-wrapped/b.odin",
+	     "/retained-body-signature-missing/b.odin", "/retained-body-signature-missing-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3035,8 +3047,8 @@ graph_retained_program_receives_optimization_mode :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage, first: syntax.Kind}{
-		{"/retained-require-results", .Bodies, .Procedure_Type},
-		{"/retained-require-results-wrapped", .Bodies, .Procedure_Type},
+		{"/retained-require-results", .Completeness, .File},
+		{"/retained-require-results-wrapped", .Completeness, .File},
 		{"/retained-require-void", .Resolution, .Value_Declaration},
 		{"/retained-require-extra", .Resolution, .Procedure_Expression},
 	}) {
@@ -3190,6 +3202,27 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_parameterized_bodies :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
+		{"/retained-body-signature", .Completeness}, {"/retained-body-signature-wrapped", .Completeness},
+		{"/retained-body-signature-missing", .Resolution}, {"/retained-body-signature-missing-wrapped", .Resolution},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 	}
 }
 
@@ -3583,7 +3616,7 @@ graph_retained_program_checks_record_patterns :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_deferred_procedure_attributes :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, call: bool}{
-		{"/retained-deferred-procedure", .Bodies, false}, {"/retained-deferred-procedure-wrapped", .Bodies, false},
+		{"/retained-deferred-procedure", .Completeness, false}, {"/retained-deferred-procedure-wrapped", .Completeness, false},
 		{"/retained-deferred-procedure-call", .Bodies, true}, {"/retained-deferred-procedure-call-wrapped", .Bodies, true},
 		{"/retained-deferred-procedure-mismatch", .Resolution, false}, {"/retained-deferred-procedure-mismatch-wrapped", .Resolution, false},
 	}) {
@@ -3692,7 +3725,7 @@ graph_retained_program_resolves_import_aliases :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_resolves_procedure_aliases :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
-		{"/retained-proc-alias", .Bodies}, {"/retained-proc-alias-wrapped", .Bodies},
+		{"/retained-proc-alias", .Completeness}, {"/retained-proc-alias-wrapped", .Completeness},
 		{"/retained-proc-alias-attribute", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
@@ -3762,7 +3795,7 @@ graph_retained_program_resolves_builtin_aliases :: proc(t: ^testing.T) {
 graph_retained_program_checks_private_procedures :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
 		{"/retained-private-proc", .Completeness}, {"/retained-private-proc-wrapped", .Completeness},
-		{"/retained-private-proc-required", .Bodies}, {"/retained-private-proc-cross-file", .Resolution},
+		{"/retained-private-proc-required", .Completeness}, {"/retained-private-proc-cross-file", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -3829,7 +3862,7 @@ graph_retained_program_checks_private_variables :: proc(t: ^testing.T) {
 graph_retained_program_prepares_inlined_procedures :: proc(t: ^testing.T) {
 	for example in ([?]struct {root, path: string, expected: semantic.Retained_Program_Stage}{
 		{"/libs", "/retained-inline", .Completeness}, {"/libs", "/retained-inline-wrapped", .Completeness},
-		{"/libs", "/retained-inline-conflict", .Bodies}, {"/runtime-inline", "/retained-inline-runtime", .Bodies},
+		{"/libs", "/retained-inline-conflict", .Bodies}, {"/runtime-inline", "/retained-inline-runtime", .Completeness},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -4096,8 +4129,8 @@ graph_retained_program_defers_generic_enum_results :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_concrete_groups :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
-		{"/retained-concrete-group", .Bodies}, {"/retained-concrete-group-wrapped", .Bodies},
-		{"/retained-concrete-group-distinct", .Bodies}, {"/retained-concrete-group-distinct-wrapped", .Bodies},
+		{"/retained-concrete-group", .Completeness}, {"/retained-concrete-group-wrapped", .Completeness},
+		{"/retained-concrete-group-distinct", .Completeness}, {"/retained-concrete-group-distinct-wrapped", .Completeness},
 		{"/retained-concrete-group-duplicate", .Resolution}, {"/retained-concrete-group-duplicate-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
@@ -4370,7 +4403,7 @@ graph_retained_program_resolves_selected_types :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_checks_context_defaults :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
-		{"/retained-context-default", .Bodies}, {"/retained-context-default-wrapped", .Bodies},
+		{"/retained-context-default", .Completeness}, {"/retained-context-default-wrapped", .Completeness},
 		{"/retained-context-default-contextless", .Resolution}, {"/retained-default-parameter", .Resolution},
 		{"/retained-default-expression", .Resolution}, {"/retained-context-default-nested", .Resolution},
 		{"/retained-context-result-default", .Resolution},

@@ -491,8 +491,8 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {defer #no_bounds_check x := 1}\n", "You cannot defer a declaration", 1, .None},
 		{"package p\nmain :: proc() {if 1 {_ = 1} else {_ = 2}}\n", "Non-boolean condition in 'if' statement", 1, .None},
 		{"package p\nmain :: proc() {missing()}\n", "Undeclared name: missing", 1, .Uncovered_Construct},
-		{"package p\nmain :: proc(value: int) {}\n", "", 0, .Uncovered_Construct},
-		{"package p\nmain :: proc() -> int {}\n", "", 0, .Uncovered_Construct},
+		{"package p\nmain :: proc(value: int) {}\n", "", 0, .None},
+		{"package p\nmain :: proc() -> int {}\n", "Missing return statement at the end of the procedure 'main'", 1, .None},
 	}) {
 		bundle := check_text("input.odin", example.text, context.allocator, Build_Config{"windows", "amd64"},
 		                     inspect_package = true, file_id = 1, keep_parsed = true)

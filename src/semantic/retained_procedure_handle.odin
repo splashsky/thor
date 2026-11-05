@@ -43,9 +43,7 @@ retained_prepare_procedure_handle :: proc(input: Retained_Check_Input, report: ^
 	expression, _, value_error = retained_procedure_value(input, expression, report)
 	if value_error != .None {return 0, value_error}
 	if type_node != 0 || expression != input.node {return 0, retained_uncovered_node(input, report)}
-	declaration := input
-	declaration.node = entry.collected.declaration
-	signature, body, signature_error := retained_prepare_scope_independent_procedure(declaration, report)
+	signature, body, signature_error := retained_prepare_procedure_signature(input, report)
 	if signature_error != .None {return 0, signature_error}
 	info := Retained_Procedure_Info{
 		owner = input.retention_owner,
@@ -192,7 +190,7 @@ retained_procedure_validate :: proc(data: ^Artifact_Data, info: Retained_Procedu
 	   u64(signature.params) > u64(len(data.scopes)) || u64(signature.results) > u64(len(data.scopes)) ||
 	   data.scopes[int(signature.params) - 1].kind != .Block ||
 	   data.scopes[int(signature.results) - 1].kind != .Block ||
-	   signature.elem_a != 0 || signature.retained_proc_variadic ||
+	   signature.retained_proc_variadic ||
 	   signature.retained_proc_c_vararg || signature.retained_proc_diverging || signature.retained_proc_optional {
 		return .Invalid_Value
 	}
@@ -202,9 +200,8 @@ retained_procedure_validate :: proc(data: ^Artifact_Data, info: Retained_Procedu
 	case "", "contextless", "cdecl", "stdcall", "fastcall", "none", "naked", "win64", "sysv", "preserve/none", "preserve/most", "preserve/all":
 	case: return .Invalid_Value
 	}
-	for parameter in data.symbols {
-		if parameter.scope == signature.params || parameter.scope == signature.results {return .Invalid_Value}
-	}
+	path: [65]Type_ID
+	if !retained_type_proven(data, info.signature, &path, 0) {return .Invalid_Value}
 	if symbol.type != 0 {
 		equal, error := types_equal(Artifact(data), symbol.type, info.signature)
 		if error != .None {return error}
