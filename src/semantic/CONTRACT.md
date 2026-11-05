@@ -107,10 +107,17 @@ unwraps top-level parentheses, `#type`, and `distinct`; direct struct, union,
 enum, procedure and bit-field type syntax is also nominal. Other syntax is
 classified as an alias candidate, not proven to denote a type. A nested
 `distinct` inside another type is not unwrapped or accepted by this helper.
+An optional initially-zero output receives the first unwrapped `distinct` node,
+or remains zero when none is present. An optional initially-empty caller-owned
+dynamic array receives each `distinct` occurring after a helper or another
+`distinct`, in traversal order. It grows using its configured allocator and
+can retain a valid prefix on allocation failure. Without this output the
+shape query allocates nothing. Nonempty initial outputs are invalid; the
+caller owns the array and releases it.
 `retained_decl_type_allowed(artifact, base)` follows aliases and completed
 named types and rejects `any` and `typeid`; untyped basics and unresolved named
 bases fail closed. These procedures borrow their tree/artifact,
-allocate and retain nothing, return invalid handles as errors, and are
+retain nothing, return invalid handles as errors, and are
 deterministic with cancellation between calls. Declaration resolution owns
 symbol binding, cycle handling and diagnostics. A named enum literal must bind
 its members to the reserved nominal identity; wrapping a finished anonymous
@@ -912,7 +919,7 @@ default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 `nonconstant_origin` is a tree-scoped node ID proving that the reference
 classifies an unchanged expression as nonconstant. It is recorded for checked
-lexical variable references, addresses of checked variables, checked unary,
+lexical variable references, addresses of checked variables or composites, checked unary,
 cast, binary or selected `when` expressions and field projections with a proven
 nonconstant operand, and checked ternary `if` expressions; transparent
 parentheses preserve it. Zero means unknown,
@@ -1438,9 +1445,11 @@ Represented `private` visibility and selected file-level conditional declaration
 are accepted after their collected scope is verified. Incomplete enum fields,
 local enums and other attributes remain uncovered. A single-name package/file
 declaration whose checked initializer produces a type operand becomes a
-transparent type alias even when that operand has no symbol, except `any` and
-`typeid`, whose aliasing remains
-uncovered. Unattributed declarations and selected file-level conditional
+transparent type alias even when that operand has no symbol. Aliasing `any` or
+`typeid` records the reference diagnostic at the initializer with outer
+parentheses removed, and leaves the declaration failed rather than binding a
+type. Without a diagnostic sink, these aliases remain uncovered. Unattributed
+declarations and selected file-level conditional
 declarations are accepted; a represented `private` attribute is accepted
 only when its collected visibility and scope agree. Other attributes and
 unproven selection or visibility remain uncovered. A registered forward alias may recursively resolve another
@@ -1801,13 +1810,13 @@ shared-name field, the reference applies only the first name's prefixes to all
 names; prefixes attached to subsequent names are ignored, including on results.
 Name diagnostics and symbol spans still use the underlying names. Its optional
 `any_int` flag marks a parameter whose resolved type is a typed integer or
-enum, including named wrappers; it rejects other types and result fields
+enum, including named wrappers and types inferred from checked defaults; it rejects other types and result fields
 without recording a symbol. The stored `Symbol.any_int` is read by call
 checking, but does not participate in procedure type identity.
 For a resolved non-integer `#any_int` parameter with an exactly renderable
 type and a diagnostic sink, the retained resolver records the reference error
-at each parameter name (or the unnamed type) and continues with an unmarked
-parameter for recovery. Without a sink or exact spelling it remains uncovered;
+at each full parameter name (or the first byte of an unnamed type) and continues
+with an unmarked parameter for recovery. Without a sink or exact spelling it remains uncovered;
 exhausted sinks preserve the recorded diagnostic prefix.
 Applying `#c_vararg` to a non-variadic parameter reports the field at the
 reference span; recovery drops the prefix and marks the signature unproven.
@@ -1957,8 +1966,10 @@ selected target controls `system` and the architecture restrictions for
 stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
 uncovered. Bare procedures outside foreign syntax use the Odin default.
 The resolver records a lone `#any_int` parameter prefix for integer and enum
-parameters; incompatible types and combinations with other prefixes remain
-uncovered. For an explicitly typed
+parameters; it diagnoses represented non-integer types as described above.
+Combinations with other prefixes remain uncovered. Procedure literals defer
+concrete parameter checking to that resolver, while polymorphic parameter
+forms without a proven concrete integer type remain uncovered. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
 constant, a checked exact compound constant, untyped `nil` assignable to a
@@ -2274,7 +2285,9 @@ The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`
 directives, including nested directives where the outermost determines order.
 Invalid dimensions, unsupported element types, and polymorphic dimensions or
-elements are reported as uncovered instead of successful checking.
+elements are reported as uncovered instead of successful checking. Parsed
+matrix types with an omitted row or column dimension also remain uncovered;
+an absent expression is not an invalid tree.
 
 For fixed arrays the retained resolver checks the count expression before the
 element type and constructs an array only for a covered constant count. It
@@ -2933,6 +2946,9 @@ fail closed.
 memory-order checks, ordering-pair rules and direct read-modify-write effect.
 `atomic_load_explicit` checks the same nominal constant order and rejects
 release and acquire-release while retaining the reference recovery value.
+Illegal-order findings for an unparenthesized implicit selector use its name
+span without the dot; parenthesized and qualified order expressions retain
+their full written span. This applies to explicit load/store and fence checks.
 `atomic_store_explicit` checks the assigned value and nominal constant order,
 rejects consume, acquire and acquire-release, and reports a direct atomic-store
 effect only on a clean call.
@@ -3042,6 +3058,13 @@ malformed handles or shapes return `Invalid_Value`, and insufficient output
 returns `Too_Small`.
 On failure the buffer may contain a partial prefix. This renderer does not check
 or resolve the expression; callers must separately establish its semantic facts.
+
+`retained_report_nonvalue` records the type-as-value or no-value-call finding
+for an expression whose caller has established that classification. It borrows
+the input tree, snapshot, expression node, sink and scratch only for the call;
+temporary text uses scratch and is released before return. A missing sink or
+unrenderable spelling remains uncovered; allocation, syntax and diagnostic
+failures propagate. Results are deterministic and cancellation is between calls.
 
 The implicit `context` operand uses the caller's explicit availability and
 enclosing procedure signature; unknown availability fails closed. Outside a
@@ -3209,6 +3232,8 @@ similarly infers a single implicit enum branch from its opposite branch.
 An explicit matching enum hint allows both conditional branches to use it.
 Membership checks the right operand before the left, and uses the retained
 bit-set element type as the left operand's hint and assignment destination.
+Bit-set assignment findings use the unparenthesized left operand's provenance;
+map membership preserves the written operand.
 For proven runtime operands, `in` and `not_in` return a nonconstant untyped
 boolean; one pointer layer to a bit set is accepted. Constant enum membership
 in a constant retained enum-element bit set folds to an untyped boolean. The bit set's exact integer is a
@@ -3618,9 +3643,16 @@ type as the fallback hint and producing a value of that type.
 Non-boolean, proven non-nilable failure statuses report the reference
 optional-value diagnostic at the left operand, then check the fallback.
 Unresolved nilability remains uncovered. Diagnostic storage follows the
-retained checker's sink contract. For a status-only operand and a checked value
-fallback, the no-value finding is also recorded at the left operand, consuming
-another budget slot. A union adds the reference type-assertion suggestion,
+retained checker's sink contract. An invalid fallback with a newly recorded
+error propagates an invalid result without additional fallback or no-value
+findings; an invalid fallback without such an error remains uncovered.
+An evaluated type fallback reports the reference type-as-value finding and
+produces an invalid result. A proven nondiverging, fall-through no-value call
+fallback reports the reference call-as-value finding and also produces an
+invalid result; unproven no-value expressions remain uncovered.
+For any status-only operand and a checked value
+fallback, the no-value finding is recorded at the left operand, consuming
+an error-budget slot. A union adds the reference type-assertion suggestion,
 using an identical expected variant as its hint when present. Unrenderable
 expressions or hints remain uncovered. Supported fallbacks pass the retained
 assignment proof, including nilability, exact
@@ -3729,6 +3761,17 @@ Runtime slicing of these types returns a value; arrays must be addressable or
 accessed through a pointer. Successful known bounds must be nonnegative,
 ordered, and within a fixed array where applicable. Other runtime slice forms
 fail closed.
+Two-coordinate matrix indexing accepts a value or variable matrix, including
+a pointer to a matrix, when its type and both integer coordinates are proven.
+Known coordinates must be within their respective dimensions. An indirect or
+variable base yields a variable operand; other bases yield a value. This does
+not establish writable-origin evidence, and invalid or unsupported bases and
+coordinates remain uncovered.
+Single-coordinate indexing of a proven runtime matrix returns an array of
+columns for row-major storage or rows for column-major storage. Its index is
+bounded by the corresponding number of rows or columns when bounds checking
+is enabled. Addressing mode follows the matrix base and pointer indirection;
+it does not establish writable-origin evidence.
 A proven multi-pointer, or pointer to one, retains its multi-pointer type when
 the upper bound is omitted; with an upper bound it produces a slice of the
 element type. Unrepresented bounds remain uncovered.
@@ -3839,6 +3882,12 @@ multi- or raw-pointer operands are covered when their types are identical or
 the shared assignment relation proves a pointer-to-raw or cross-pointer
 conversion in either direction, including context-derived fields. Other
 pointer relations remain uncovered.
+Addition, subtraction, multiplication and bitwise operators on two nonconstant
+fixed arrays of the same proven type are covered when their recursively nested
+leaf type is an integer of at most eight bytes. The same operators accept an
+array and a scalar in either order when the scalar has the identical leaf type
+or is an untyped constant converted exactly to it. The result retains the array
+type and nonconstant operand provenance; other array operations remain uncovered.
 All covered runtime binary results use the same operand provenance proof for
 nonconstant initializer diagnostics, including these pointer comparisons.
 Equality and inequality against untyped `nil` also accept a nonconstant
@@ -3925,7 +3974,9 @@ procedure. Explicitly required and exported procedures record distinct
 retention roots; a false value records neither. `require` overrides the
 declaration's inline policy with no-inline. Link strings use checker-owned
 exact values, and linkage facts are copied by checker forks and removed by
-rollback. Invalid or unproven attributes and conflicting link-name affixes
+rollback. A proven non-Boolean constant for `require` records the reference
+diagnostic at its argument and creates no retention root; without a diagnostic
+sink it remains uncovered. Other invalid or unproven attributes and conflicting link-name affixes
 remain uncovered. Link-name uniqueness and reserved-name checks are separate
 whole-graph obligations after body checking; their facts do not authorize
 successful compilation or lowering.
@@ -3967,7 +4018,9 @@ instantiations with exclusions remain uncovered. The exclusions do not alter
 checking of non-generic procedure bodies. Direct calls retain the callee
 dependency without treating its exclusions as call effects. The exclusion
 facts do not establish the selected sanitizer configuration or authorize
-lowering. Values and duplicate exclusions remain uncovered.
+lowering. A supplied argument is diagnosed at the argument without evaluating
+it, and the exclusion is still recorded; without a diagnostic sink the argument
+remains uncovered. Duplicate exclusions remain uncovered.
 Checked procedure `optimization_mode` values `none` and `favor_size` are
 retained independently of type identity. A `none` attribute combined with
 `#force_inline` records the selected reference's conflict at the procedure
@@ -5499,6 +5552,13 @@ equal the program target.
 `file_reader` is forwarded unchanged to each nested check and has the provider,
 provenance, borrowing, cache, failure and cancellation requirements of
 `Retained_Check_Input` above.
+`published_findings` optionally supplies an initially empty caller-owned
+diagnostic sink with zero error limit and promotion disabled. The checker
+copies sorted, merged findings to it only on a completed result. Its buffers
+and allocator, including any grown storage, belong to the caller and must
+remain live through consumption. Capacity or allocation failures propagate
+without publishing a partial result. Without this publication capability the
+call remains uncovered after checking, even if it has no findings.
 `error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
 `source_location_policy` and `source_location_files` are borrowed unchanged
@@ -5535,6 +5595,52 @@ capacities, preserving exhaustion when those capacities are insufficient.
 Cancellation is between calls. It
 propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
+
+The program checker owns a private obligation ledger for the lifetime of the
+call. Each recorded item retains a static kind name, the original source span,
+syntax kind, and the Thor recording procedure's static origin. Repeated records
+at the same kind and span are idempotent. Temporary generic checkpoints restore
+the recorded prefix on rollback, and speculative checker forks do not share
+the ledger. Ordinary nonstatic, non-thread-local body variables and named
+results record a stack-size obligation when their target-explicit extent is
+greater than 262144 bytes or the extent cannot be established. A `for`
+condition's checked, unparenthesized root comparison records an unsigned-loop
+obligation when its
+unsigned side is compared as greater-or-equal to an exact integer zero, or
+zero is compared as less-or-equal to an unsigned side. The condition is not
+re-evaluated. The graph check temporarily borrows the current tree and node only
+while evaluating that condition and restores the previous state afterward.
+Parameter defaults whose resolved parameter type is `typeid` record a
+`Typeid_Default` obligation at the unparenthesized type span; result defaults
+remain separate. A dependency cycle records `Import_Cycle` at a cycle edge.
+A nonassignment loop post records `Loop_Post`; a single bit-set or map
+iteration binding matching an outer binding of its element/key type records
+`Loop_Membership_Shadow`. A direct body constant that shadows a named result
+records `Named_Result_Shadow`. A checked `none`-convention procedure body
+records `Procedure_None`; a distinct SIMD or SOA-pointer declaration records
+`Distinct_SIMD` or `Distinct_SOA_Pointer` respectively; a distinct type used
+inside a helper or another distinct type records `Nested_Distinct_Use`; and a logical
+operation involving distinct Boolean operands records
+`Logical_Distinct`. A discarded invalid-arity trap or unreachable call records
+`Diverging_Arity_Result`. Unmodeled local attributes, deferred forward-name
+lookup, generic value-error recovery, postfix optional-exit composition, and
+discarded type-valued optional exits record `Local_Attribute`,
+`Deferred_Forward_Name`, `Generic_Value_Recovery`,
+`Postfix_Exit_Parentheses`, and `Optional_Type_Statement` respectively.
+False generic procedure or record `where` conditions record
+`Generic_Where_False` while reference repetition of their diagnostic remains
+unproven; the probe does not transport a worker-count proof.
+The distinct-type, logical and convention obligations are
+conservative; they do not themselves publish a diagnostic.
+Other scope-usage obligations remain separate. Ledger allocation uses the
+supplied scratch allocator and failure propagates; no source or syntax storage
+is retained. At the final stage the
+first item, if any, is returned as `Uncovered_Construct` with its kind, span,
+syntax kind, and static origin. Kind and origin strings are immutable program
+storage and remain valid after return. With no item, no uncovered construct,
+and a publication sink, the result is completed; `has_errors` distinguishes a
+checked rejection from an error-free completion. Warnings remain findings.
+This development result does not authorize lowering or production compilation.
 
 Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
@@ -5618,10 +5724,11 @@ index, and each component's similarity; calling convention does not affect
 this test. Other repeated foreign names and every mixed or repeated Odin
 procedure name remain uncovered, without predicting a diagnostic or treating
 unproven similarity as inequality. Inactive conditional declarations do not
-contribute names. These checks do not authorize successful compilation.
-It propagates the
-subcheck's first uncovered syntax or builtin event, and treats findings as
-uncovered until their whole-program emission and ordering can be established.
+contribute names. These checks alone do not authorize successful compilation.
+The call propagates the first uncovered syntax or builtin event. It retains
+findings from completed procedure bodies, then sorts and publishes them only
+if all remaining graph checks and recorded obligations permit completion.
+Findings from stages whose recovery is not established remain uncovered.
 The optional development-only `body_census` borrows an exclusive
 `Retained_Body_Census` with `count = 0` and caller-owned fixed-capacity record
 storage. Once the bodies stage is reached, it checks each queued body in order,
@@ -5684,8 +5791,10 @@ signature is proven; collisions in either scope remain uncovered.
 Default expressions use a signature scope and the written
 calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
-pointer-like parameters and their bodies use the checked signature. Calls
-carrying that policy and invalid parameter types remain uncovered.
+pointer-like parameters and their bodies use the checked signature. A resolved
+non-pointer parameter group reports the reference error at its first name, or
+the first byte of an unnamed type, and drops the policy for recovery. Without
+a diagnostic sink it remains uncovered. Calls carrying the policy remain uncovered.
 Record patterns in these headers resolve the record's authenticated parameter
 list, check positional or named argument association and arity, and register
 symbolic names in the procedure header. A symbolic record value argument can
@@ -6162,7 +6271,10 @@ not inferred. Diverging bodies must
 terminate; a return reports at the return keyword and fallthrough reports the reference missing-diverging-call finding at
 the closing brace, including the procedure name when known.
 
-The statement termination analysis recognizes final returns, nested blocks,
+The statement termination analysis follows the checked lexical scopes of
+control statements and blocks to identify resolved compile-time constants,
+including constants after a return; it does not re-evaluate them.
+It recognizes final returns, nested blocks,
 `if` with two terminating branches,
 unconditional loops without unproven exits, and switches with a terminating
 default and terminating cases are recognized. Conditional loops fall through.
@@ -6236,7 +6348,9 @@ nearest lexical exit and enclosing labeled loops for missing-return recovery,
 stopping at inline-loop and procedure boundaries. Unresolved ordinary labeled
 branches do not. Blank label declarations report at the declaration and
 introduce no binding; blank branch labels report the ordinary blank-value
-diagnostic without lookup. A label used as an expression reports at the
+diagnostic without lookup. A non-identifier label expression reports at the
+expression, introduces no binding, and still checks the attached statement.
+A label used as an expression reports at the
 identifier and yields an invalid operand. The attached statement remains checked. When a resolved target is inside a
 defer, the branch records the reference's labeled-defer diagnostic at the
 label. Type-switch cases participate in the same branch resolution: a break
@@ -6287,14 +6401,22 @@ all queued bodies succeed. Unproved signatures fail closed. Anonymous missing-re
 findings omit the procedure name; directly named lexical procedure declarations
 use their declared name. Prepared scopes and signature types remain artifact
 owned even if checking fails.
+For a named lexical procedure whose non-polymorphic signature is resolved but
+whose body is absent, the checker records the reference diagnostic at the name
+point and keeps its signature usable for subsequent checking. Its association
+has no body or body scope and is never treated as checked-body or lowering
+evidence. Without a diagnostic sink, or when the signature is unproved, it
+remains uncovered.
 Local procedure declarations are collected with other forward-visible
 constants. Their registered signatures are procedure values while their
 bodies are queued; they are compile-time declarations, not executable
 statements. Unproved recursive or mutually dependent signatures remain uncovered.
 Attributed local procedure declarations are collected through their wrapper
 and checked before use. `cold` accepts an omitted value or a proven constant
-boolean; its policy is owned by the checker, copied to trial checkers and
-rolled back with trial state. Unsupported or unproved attributes remain
+boolean; a proven non-boolean constant records the reference diagnostic at the
+attribute and leaves the policy disabled. Without a diagnostic sink, that
+case remains uncovered. Its policy is owned by the checker, copied to trial
+checkers and rolled back with trial state. Unsupported or unproved attributes remain
 uncovered. Attribute expression checking accepts both retained file and local
 attribute value representations.
 
@@ -6663,7 +6785,8 @@ compared after conversion. Duplicates with renderable simple spellings diagnose 
 the unparenthesized repeated expression and label the first equal case;
 unrenderable duplicates, incompatible case assignments and unsupported comparisons
 fail closed instead of silently accepting them.
-Subsequent defaults diagnose at their `case` token and label the first default.
+Subsequent defaults with a body diagnose over the complete case clause;
+empty defaults use the `case` token. Both label the first default's token.
 Vet/style options and file tags must be known. A `#partial` value switch over
 a complete retained enum checks cases using that enum as their expected type.
 A non-partial enum switch checks constant-case coverage, with equal-valued

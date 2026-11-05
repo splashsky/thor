@@ -111,8 +111,7 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 			return retained_uncovered_node(uncovered, report)
 		}
 		if info.c_vararg {return retained_uncovered_node(input, report)}
-		if info.any_int {
-			if info.type_node == 0 {return retained_uncovered_node(input, report)}
+		if info.any_int && info.type_node != 0 {
 			polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(input, info.type_node)
 			if polymorphic_error != .None {return polymorphic_error}
 			if polymorphic != 0 || len(input.polymorphic_bindings) != 0 {

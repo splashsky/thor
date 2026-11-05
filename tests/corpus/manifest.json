@@ -75579,6 +75579,10 @@
     {"id": "m3fmt_shared_prefix_invalid", "category": "expression_rejection", "path": "cases/m3fmt_shared_prefix_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"},
     {"id": "m3fmt_shared_prefix_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_shared_prefix_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"},
     {"id": "m3fmt_shared_prefix_blank", "category": "expression_rejection", "path": "cases/m3fmt_shared_prefix_blank", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Result value cannot be a blank identifer"},
-    {"id": "m3fmt_shared_prefix_blank_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_shared_prefix_blank_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Result value cannot be a blank identifer"}
+    {"id": "m3fmt_shared_prefix_blank_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_shared_prefix_blank_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Result value cannot be a blank identifer"},
+    {"id": "m3fmt_any_int_default", "category": "checker_expressions", "path": "cases/m3fmt_any_int_default", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_any_int_default_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_any_int_default_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_any_int_default_invalid", "category": "expression_rejection", "path": "cases/m3fmt_any_int_default_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"},
+    {"id": "m3fmt_any_int_default_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_any_int_default_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "A parameter with '#any_int' must be an integer"}
   ]
 }
