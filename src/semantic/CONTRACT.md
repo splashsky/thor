@@ -894,11 +894,11 @@ not a constructor, layout, identity comparison, or a claim that the older
 `Type_Kind` represents every category. `Retained_Operand` carries an
 `Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
-Its `writable_indirect` bit is expression-checker evidence that a variable
-operand designates storage reached through a checked ordinary pointer
-dereference, a non-bit-field projection from such storage or from a matching
-registered lexical variable, or an array,
-slice, dynamic-array or multi-pointer index whose writable origin is proven. It is false by
+Its `writable_indirect` bit is checker evidence that a variable operand
+designates a checked writable package/file variable, storage reached through
+an ordinary pointer dereference, a non-bit-field projection from such storage
+or from a matching registered lexical variable, or an array, slice,
+dynamic-array or multi-pointer index whose writable origin is proven. It is false by
 default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 When a direct `#simd` array has a proven but unsupported element type, type
@@ -1548,8 +1548,9 @@ an untyped boolean, integer, rune, float, or complex number which can be
 defaulted. An explicit type must resolve to a basic scalar and be assignable
 through the existing assignment checker. Untyped strings, aggregate values,
 multiple initialized names, other attributes, and unsupported conversions
-fail closed. Success sets the symbol's type and returns a variable operand;
-the exact initializer value is not a variable constant. An already assigned
+fail closed. Success sets the symbol's type and returns a variable operand
+with writable-origin evidence; its accepted attribute set excludes `rodata`.
+The exact initializer value is not a variable constant. An already assigned
 type or a changed symbol kind or resolved type fails closed. Package cycles
 use the declaration resolver's state, ordering, rollback and sink requirements,
 but variable entries do not receive constant-only invalid-declaration
@@ -3505,18 +3506,18 @@ indices.
 Array elements are variables only when the base is addressable or indirect;
 slice and dynamic-array elements are variables, while string elements are
 values. Array indices carry writable-origin evidence for an already-proven
-base, a symbol-free indirect base, a matching registered lexical variable, or
-a matching registered lexical value when indirect. Slice and dynamic-array
+base, a symbol-free indirect base, a matching registered lexical variable,
+a resolved writable global, or a matching registered lexical value when indirect. Slice and dynamic-array
 indices carry it for an already-proven base, a symbol-free value, or a matching
-registered lexical value or variable. Other named origins remain readable
+registered lexical value or variable or resolved writable global. Other named origins remain readable
 without authorizing assignment. With bounds checking enabled, known constant
 indices must be nonnegative except on multi-pointers and, for fixed arrays,
 in bounds. Invalid or unsupported indices remain uncovered; no compile-time
 finding is claimed for runtime bounds in this subset.
 Proven multi-pointer indexing also yields an element variable. Its writable
 indirect evidence requires either a symbol-free pointer value or a matching
-registered lexical operand; a named origin without that proof remains readable
-but does not authorize an assignment.
+registered lexical operand or resolved writable global; a named origin without
+that proof remains readable but does not authorize an assignment.
 Runtime map indexing accepts a value or variable map, including a pointer to a
 map, when the map type and key validity are proven. The key is checked with
 the declared key type as its hint and must have the identical type after

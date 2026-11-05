@@ -364,7 +364,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 			if assign_error := artifact_assign_symbol_type(data.artifact, symbol, destination); assign_error != .None {
 				return {}, assign_error
 			}
-			operand := Retained_Operand{mode = .Variable, type = destination, symbol = symbol}
+			operand := Retained_Operand{mode = .Variable, type = destination, symbol = symbol, writable_indirect = true}
 			data.declarations[index].operand = operand
 			data.declarations[index].state = .Resolved
 			return operand, .None
@@ -398,7 +398,7 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	if type_error := artifact_assign_symbol_type(data.artifact, symbol, assigned.type); type_error != .None {
 		return {}, type_error
 	}
-	operand := Retained_Operand{mode = .Variable, type = assigned.type, symbol = symbol}
+	operand := Retained_Operand{mode = .Variable, type = assigned.type, symbol = symbol, writable_indirect = true}
 	data.declarations[index].operand = operand
 	data.declarations[index].state = .Resolved
 	return operand, .None

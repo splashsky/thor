@@ -104,7 +104,7 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		path: [65]Type_ID
 		if !retained_type_proven(artifact, base.type, &path, 0) {return retained_expr_uncovered(input, report)}
 		result_type = info.elem_a
-		if base.symbol == 0 {
+		if base.symbol == 0 || base.writable_indirect {
 			writable_indirect = true
 		} else {
 			registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)

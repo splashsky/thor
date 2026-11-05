@@ -161,6 +161,7 @@ retained_uninitialized_variable_resolves_at_use_and_replays :: proc(t: ^testing.
 	value, error := check_retained_expression(input, &report)
 	if !testing.expect_value(t, error, Error.None) {return}
 	testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+	testing.expect(t, value.writable_indirect)
 	testing.expect_value(t, value.symbol, symbol)
 	testing.expect_value(t, value.provenance, syntax.Node_Ref{6, {1, 6, 7}})
 	basic, basic_error := retained_basic_info(artifact, value.type)
@@ -170,6 +171,7 @@ retained_uninitialized_variable_resolves_at_use_and_replays :: proc(t: ^testing.
 	testing.expect_value(t, replay_error, Error.None)
 	testing.expect_value(t, replayed.type, value.type)
 	testing.expect_value(t, replayed.mode, Addressing_Mode.Variable)
+	testing.expect(t, replayed.writable_indirect)
 }
 
 // Reference: m3expr_entity_variable and m3expr_entity_variable_cycle.
@@ -243,6 +245,7 @@ retained_package_variable_resolution_replays_and_detects_cycles :: proc(t: ^test
 			testing.expect_value(t, no_sink, Error.Uncovered_Construct)
 		} else {
 			testing.expect_value(t, value.mode, Addressing_Mode.Variable)
+			testing.expect(t, value.writable_indirect)
 			testing.expect_value(t, value.symbol, x)
 			basic, basic_error := retained_basic_info(artifact, value.type)
 			testing.expect_value(t, basic_error, Error.None)
