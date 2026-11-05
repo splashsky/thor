@@ -2657,7 +2657,9 @@ of a completed retained generic record instance, including through aliases.
 Unspecialized templates, unrelated types and unrepresented diagnostics fail closed.
 `type_polymorphic_record_parameter_value` selects a checked type or copied
 exact constant argument from such an instance at an in-range constant integer
-index; invalid indices and unrepresented diagnostics fail closed.
+index. A negative or out-of-range index representable as target `int` reports
+the reference diagnostic at the index expression and returns an invalid operand;
+other invalid indices and unrepresented diagnostics fail closed.
 `atomic_compare_exchange_strong_explicit` shares the weak form's nominal
 memory-order checks, ordering-pair rules and direct read-modify-write effect.
 `atomic_load_explicit` checks the same nominal constant order and rejects

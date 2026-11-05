@@ -269,11 +269,8 @@ do not add evidence logs, counts or per-commit narration.
   explicit-order atomics; constant intrinsics; name the fixed-point runtime
   dependencies; record the timed-out test run as a bug.
 - Notes:
-  - 2026-11-04: A repository check timed out in the source package test
-    command after the 30-second limit, without output or an identified test.
-    Ten isolated reruns of that command and twenty runs of the retained source
-    test executable passed; the cause remains unconfirmed and the timeout is
-    not resolved by those passes.
+  - 2026-11-04: A source-package test command timed out without output;
+    its cause remains unconfirmed.
 
 ### stmt: statements, procedure bodies, lexical scopes
 

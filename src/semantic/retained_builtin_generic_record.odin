@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 import "../target"
 
@@ -52,14 +53,15 @@ retained_builtin_generic_record_value :: proc(input: Retained_Check_Input, id: B
 	value := data.values[int(index.exact) - 1].value
 	destination, destination_error := retained_exact_destination(input.description, .Int)
 	if destination_error != .None {return {}, destination_error}
-	digits: [32]u8
-	_, convert_error := exact_convert(value, destination, digits[:], input.scratch)
+	converted_digits: [32]u8
+	converted, convert_error := exact_convert(value, destination, converted_digits[:], input.scratch)
 	if convert_error == .Invalid_Kind || convert_error == .Invalid_Value || convert_error == .Overflow || convert_error == .Truncates {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
 	if convert_error != .None {return {}, convert_error}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
+	digits: [32]u8
 	for offset in 0 ..< record.count {
 		text := render_u64(u64(offset), digits[:])
 		candidate := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
@@ -75,5 +77,21 @@ retained_builtin_generic_record_value :: proc(input: Retained_Check_Input, id: B
 		result.exact, error = retained_store_exact(data, 0, exact)
 		return result, error
 	}
-	return {}, retained_uncovered_builtin(input, id, report)
+	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	index_node, node_error := syntax.node(input.tree, second)
+	if node_error != .None {return {}, .Invalid_Value}
+	number := converted.components[0].text
+	message: [192]u8
+	at: int
+	if len(number) > 0 && number[0] == '-' {
+		at = copy(message[:], "Expected a non-negative integer for the index of record parameter value, got ")
+	} else {
+		at = copy(message[:], "Index of record parameter value out of bounds, expected 0..<")
+		at += copy(message[at:], render_u64(u64(record.count), digits[:]))
+		at += copy(message[at:], ", got ")
+	}
+	at += copy(message[at:], number)
+	finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = index_node.span, message = string(message[:at])}
+	if finding_error := retained_record_diagnostic(input.diagnostics, finding); finding_error != .None {return {}, finding_error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 }

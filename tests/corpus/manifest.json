@@ -480,6 +480,42 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_generic_record_index_negative",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a non-negative integer for the index of record parameter value, got -1"
+    },
+    {
+      "id": "m3builtin_generic_record_index_negative_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_negative_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a non-negative integer for the index of record parameter value, got -1"
+    },
+    {
+      "id": "m3builtin_generic_record_index_oob",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Index of record parameter value out of bounds, expected 0..<1, got 1"
+    },
+    {
+      "id": "m3builtin_generic_record_index_oob_wrapped",
+      "category": "type_directives",
+      "path": "cases/m3builtin_generic_record_index_oob_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Index of record parameter value out of bounds, expected 0..<1, got 1"
+    },
+    {
       "id": "m3builtin_specialization_record",
       "category": "type_directives",
       "path": "cases/m3builtin_specialization_record",
