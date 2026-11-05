@@ -1325,6 +1325,19 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-deferred-procedure" && path != "/retained-deferred-procedure-wrapped" &&
 	   path != "/retained-deferred-procedure-call" && path != "/retained-deferred-procedure-call-wrapped" &&
 	   path != "/retained-deferred-procedure-mismatch" && path != "/retained-deferred-procedure-mismatch-wrapped" &&
+	   path != "/retained-record-pattern-box" && path != "/retained-record-pattern-box-wrapped" &&
+	   path != "/retained-record-pattern-pair" && path != "/retained-record-pattern-pair-wrapped" &&
+	   path != "/retained-record-pattern-value" && path != "/retained-record-pattern-value-wrapped" &&
+	   path != "/retained-record-pattern-few" && path != "/retained-record-pattern-few-wrapped" &&
+	   path != "/retained-record-pattern-many" && path != "/retained-record-pattern-many-wrapped" &&
+	   path != "/retained-record-pattern-value-for-type" && path != "/retained-record-pattern-value-for-type-wrapped" &&
+	   path != "/retained-record-pattern-type-for-value" && path != "/retained-record-pattern-type-for-value-wrapped" &&
+	   path != "/retained-record-pattern-box-call" && path != "/retained-record-pattern-box-call-wrapped" &&
+	   path != "/retained-record-pattern-pair-call" && path != "/retained-record-pattern-pair-call-wrapped" &&
+	   path != "/retained-record-pattern-value-call" && path != "/retained-record-pattern-value-call-wrapped" &&
+	   path != "/retained-record-pattern-duplicate" && path != "/retained-record-pattern-duplicate-wrapped" &&
+	   path != "/retained-record-pattern-prior" && path != "/retained-record-pattern-prior-wrapped" &&
+	   path != "/retained-record-pattern-named" && path != "/retained-record-pattern-named-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1562,6 +1575,58 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nfinish :: proc(x: bool) {}\n@(deferred_out=finish) start :: proc() -> int {return 1}\n"
 	case "/retained-deferred-procedure-mismatch-wrapped/a.odin":
 		text = "package p\nfinish :: (proc(x: (bool)) {})\n@(deferred_out=(finish)) start :: (proc() -> (int) {return (1)})\n"
+	case "/retained-record-pattern-box/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {value:T}\nf :: proc(x: ^Box($T)) -> T {return x.value}\n"
+	case "/retained-record-pattern-box-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid) {value:(T)})\nf :: (proc(x: (^((Box)(($T))))) -> (T) {return (x.value)})\n"
+	case "/retained-record-pattern-pair/a.odin":
+		text = "package p\nPair :: struct(K, V: typeid) {key:K, value:V}\nf :: proc(x: []Pair($K, $V)) {}\n"
+	case "/retained-record-pattern-pair-wrapped/a.odin":
+		text = "package p\nPair :: (struct(K, V: typeid) {key:(K), value:(V)})\nf :: (proc(x: ([]((Pair)(($K), ($V))))) {})\n"
+	case "/retained-record-pattern-value/a.odin":
+		text = "package p\nArr :: struct(N: int) {data:[N]int}\nf :: proc(x: ^Arr($N)) -> [N]int {return x.data}\n"
+	case "/retained-record-pattern-value-wrapped/a.odin":
+		text = "package p\nArr :: (struct(N: (int)) {data:[(N)](int)})\nf :: (proc(x: (^((Arr)(($N))))) -> ([(N)](int)) {return (x.data)})\n"
+	case "/retained-record-pattern-few/a.odin":
+		text = "package p\nBox :: struct(T: typeid, N: int) {value:T}\nf :: proc(x: ^Box($T)) {}\n"
+	case "/retained-record-pattern-few-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid, N: (int)) {value:(T)})\nf :: (proc(x: (^Box(($T)))) {})\n"
+	case "/retained-record-pattern-many/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {value:T}\nf :: proc(x: ^Box($T, int)) {}\n"
+	case "/retained-record-pattern-many-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid) {value:(T)})\nf :: (proc(x: (^Box(($T), (int)))) {})\n"
+	case "/retained-record-pattern-value-for-type/a.odin":
+		text = "package p\nPair :: struct(K, V: typeid) {key:K, value:V}\nf :: proc(x: []Pair($T, 4)) {}\n"
+	case "/retained-record-pattern-value-for-type-wrapped/a.odin":
+		text = "package p\nPair :: (struct(K, V: typeid) {key:(K), value:(V)})\nf :: (proc(x: ([]Pair(($T), (4)))) {})\n"
+	case "/retained-record-pattern-type-for-value/a.odin":
+		text = "package p\nArr :: struct(N: int) {data:[N]int}\nf :: proc(a: $T, x: ^Arr(int)) {}\n"
+	case "/retained-record-pattern-type-for-value-wrapped/a.odin":
+		text = "package p\nArr :: (struct(N: (int)) {data:[(N)](int)})\nf :: (proc(a: ($T), x: (^Arr((int)))) {})\n"
+	case "/retained-record-pattern-box-call/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {value:T}\nf :: proc \"contextless\" (x: ^Box($T)) {}\nrun :: proc(x: ^Box(int)) #no_bounds_check {f(x)}\n"
+	case "/retained-record-pattern-box-call-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid) {value:(T)})\nf :: (proc \"contextless\" (x: (^((Box)(($T))))) {})\nrun :: (proc(x: (^Box((int)))) #no_bounds_check {(f)((x))})\n"
+	case "/retained-record-pattern-pair-call/a.odin":
+		text = "package p\nPair :: struct(K, V: typeid) {key:K, value:V}\nf :: proc \"contextless\" (x: []Pair($K, $V)) {}\nrun :: proc(x: []Pair(int, bool)) #no_bounds_check {f(x)}\n"
+	case "/retained-record-pattern-pair-call-wrapped/a.odin":
+		text = "package p\nPair :: (struct(K, V: typeid) {key:(K), value:(V)})\nf :: (proc \"contextless\" (x: ([]((Pair)(($K), ($V))))) {})\nrun :: (proc(x: ([]Pair((int), (bool)))) #no_bounds_check {(f)((x))})\n"
+	case "/retained-record-pattern-value-call/a.odin":
+		text = "package p\nArr :: struct(N: int) {data:[N]int}\nf :: proc \"contextless\" (x: ^Arr($N)) {}\nrun :: proc(x: ^Arr(2)) #no_bounds_check {f(x)}\n"
+	case "/retained-record-pattern-value-call-wrapped/a.odin":
+		text = "package p\nArr :: (struct(N: (int)) {data:[(N)](int)})\nf :: (proc \"contextless\" (x: (^((Arr)(($N))))) {})\nrun :: (proc(x: (^Arr((2)))) #no_bounds_check {(f)((x))})\n"
+	case "/retained-record-pattern-duplicate/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {value:T}\nf :: proc(a:^Box($T), b:^Box($T)) {}\n"
+	case "/retained-record-pattern-duplicate-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid) {value:(T)})\nf :: (proc(a:(^Box(($T))), b:(^Box(($T)))) {})\n"
+	case "/retained-record-pattern-prior/a.odin":
+		text = "package p\nBox :: struct(T: typeid) {value:T}\nArr :: struct(N: int) {data:[N]int}\ntypes :: proc(a:$T, b:^Box(T)) {}\nvalues :: proc($N:int, a:^Arr(N)) {}\n"
+	case "/retained-record-pattern-prior-wrapped/a.odin":
+		text = "package p\nBox :: (struct(T: typeid) {value:(T)})\nArr :: (struct(N: (int)) {data:[(N)](int)})\ntypes :: (proc(a:($T), b:(^Box((T)))) {})\nvalues :: (proc($N:(int), a:(^Arr((N)))) {})\n"
+	case "/retained-record-pattern-named/a.odin":
+		text = "package p\nPair :: struct(K,V:typeid) {key:K, value:V}\nf :: proc(x:[]Pair(V=$V, K=$K)) {}\n"
+	case "/retained-record-pattern-named-wrapped/a.odin":
+		text = "package p\nPair :: (struct(K,V:typeid) {key:(K), value:(V)})\nf :: (proc(x:([]Pair(V=($V), K=($K)))) {})\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -1988,6 +2053,19 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-deferred-procedure/b.odin", "/retained-deferred-procedure-wrapped/b.odin",
 	     "/retained-deferred-procedure-call/b.odin", "/retained-deferred-procedure-call-wrapped/b.odin",
 	     "/retained-deferred-procedure-mismatch/b.odin", "/retained-deferred-procedure-mismatch-wrapped/b.odin",
+	     "/retained-record-pattern-box/b.odin", "/retained-record-pattern-box-wrapped/b.odin",
+	     "/retained-record-pattern-pair/b.odin", "/retained-record-pattern-pair-wrapped/b.odin",
+	     "/retained-record-pattern-value/b.odin", "/retained-record-pattern-value-wrapped/b.odin",
+	     "/retained-record-pattern-few/b.odin", "/retained-record-pattern-few-wrapped/b.odin",
+	     "/retained-record-pattern-many/b.odin", "/retained-record-pattern-many-wrapped/b.odin",
+	     "/retained-record-pattern-value-for-type/b.odin", "/retained-record-pattern-value-for-type-wrapped/b.odin",
+	     "/retained-record-pattern-type-for-value/b.odin", "/retained-record-pattern-type-for-value-wrapped/b.odin",
+	     "/retained-record-pattern-box-call/b.odin", "/retained-record-pattern-box-call-wrapped/b.odin",
+	     "/retained-record-pattern-pair-call/b.odin", "/retained-record-pattern-pair-call-wrapped/b.odin",
+	     "/retained-record-pattern-value-call/b.odin", "/retained-record-pattern-value-call-wrapped/b.odin",
+	     "/retained-record-pattern-duplicate/b.odin", "/retained-record-pattern-duplicate-wrapped/b.odin",
+	     "/retained-record-pattern-prior/b.odin", "/retained-record-pattern-prior-wrapped/b.odin",
+	     "/retained-record-pattern-named/b.odin", "/retained-record-pattern-named-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -2645,6 +2723,40 @@ graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) 
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, example.expected)
 		testing.expect_value(t, result.first_kind, example.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_record_patterns :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, accepted: bool}{
+		{"/retained-record-pattern-box", true}, {"/retained-record-pattern-box-wrapped", true},
+		{"/retained-record-pattern-pair", true}, {"/retained-record-pattern-pair-wrapped", true},
+		{"/retained-record-pattern-value", true}, {"/retained-record-pattern-value-wrapped", true},
+		{"/retained-record-pattern-box-call", true}, {"/retained-record-pattern-box-call-wrapped", true},
+		{"/retained-record-pattern-pair-call", true}, {"/retained-record-pattern-pair-call-wrapped", true},
+		{"/retained-record-pattern-value-call", true}, {"/retained-record-pattern-value-call-wrapped", true},
+		{"/retained-record-pattern-prior", true}, {"/retained-record-pattern-prior-wrapped", true},
+		{"/retained-record-pattern-named", true}, {"/retained-record-pattern-named-wrapped", true},
+		{"/retained-record-pattern-duplicate", false}, {"/retained-record-pattern-duplicate-wrapped", false},
+		{"/retained-record-pattern-few", false}, {"/retained-record-pattern-few-wrapped", false},
+		{"/retained-record-pattern-many", false}, {"/retained-record-pattern-many-wrapped", false},
+		{"/retained-record-pattern-value-for-type", false}, {"/retained-record-pattern-value-for-type-wrapped", false},
+		{"/retained-record-pattern-type-for-value", false}, {"/retained-record-pattern-type-for-value-wrapped", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.accepted else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if !example.accepted {testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)}
 	}
 }
 

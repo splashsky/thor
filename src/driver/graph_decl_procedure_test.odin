@@ -1,5 +1,7 @@
 package driver
 
+import "../diagnostic"
+import "../platform"
 import "../semantic"
 import "../syntax"
 import "core:testing"
@@ -93,6 +95,84 @@ retained_package_procedure_registration :: proc(t: ^testing.T) {
 			   !testing.expect_value(t, collected.count, 2) {return}
 			for declaration in declarations {
 				if !testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None) {return}
+			}
+
+			// Reference: m3runtime_record_pattern_few, many, and argument mismatches.
+			@(test)
+			retained_record_pattern_reports_header_errors :: proc(t: ^testing.T) {
+				for example in ([?]struct {path, message, span: string, count: int}{
+					{"/retained-record-pattern-few/a.odin", "Too few polymorphic type arguments, expected 2, got 1", "Box($T)", 1},
+					{"/retained-record-pattern-few-wrapped/a.odin", "Too few polymorphic type arguments, expected 2, got 1", "Box(($T))", 1},
+					{"/retained-record-pattern-many/a.odin", "Too many polymorphic type arguments, expected 1, got 2", "Box($T, int)", 1},
+					{"/retained-record-pattern-many-wrapped/a.odin", "Too many polymorphic type arguments, expected 1, got 2", "Box(($T), (int))", 1},
+					{"/retained-record-pattern-value-for-type/a.odin", "Expected a type for the argument 'V', got 4", "4", 1},
+					{"/retained-record-pattern-value-for-type-wrapped/a.odin", "Expected a type for the argument 'V', got (4)", "(4)", 1},
+					{"/retained-record-pattern-type-for-value/a.odin", "Cannot assign 'int', a type, to a polymorphic type argument", "int", 2},
+					{"/retained-record-pattern-type-for-value-wrapped/a.odin", "Cannot assign 'int', a type, to a polymorphic type argument", "(int)", 2},
+				}) {
+					storage: [1024]u8
+					size, read_error := graph_retained_test_read(example.path, storage[:])
+					if !testing.expect_value(t, read_error, platform.File_Error.None) {return}
+					text := string(storage[:size])
+					bundle := check_text("pattern.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+					if !testing.expect(t, bundle.front_parsed != nil) {check_free(&bundle); return}
+					nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+					tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+					if !testing.expect_value(t, tree_error, syntax.Error.None) {check_free(&bundle); return}
+					artifact, artifact_error := semantic.create_artifact(context.allocator)
+					if !testing.expect_value(t, artifact_error, semantic.Error.None) {syntax.destroy_tree(&tree); check_free(&bundle); return}
+					checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+					if !testing.expect_value(t, checker_error, semantic.Error.None) {
+						semantic.destroy_artifact(&artifact); syntax.destroy_tree(&tree); check_free(&bundle); return
+					}
+					universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+					testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, default_check_description(), {}), semantic.Error.None)
+					pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+					file, _ := semantic.artifact_scope(artifact, pkg, .File)
+					declarations: [2]semantic.Collected_Declaration
+					collected, collect_error := semantic.collect_retained_file_declarations(artifact, pkg, file, bundle.snapshot, tree, declarations[:])
+					if testing.expect_value(t, collect_error, semantic.Error.None) && testing.expect_value(t, collected.count, 2) {
+						for declaration in declarations {
+							testing.expect_value(t, semantic.retained_register_declaration(checker, file, declaration), semantic.Error.None)
+						}
+						files := [?]semantic.Retained_Declaration_File{{
+							file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,
+							number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+							text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
+						}}
+						input := semantic.Retained_Check_Input{
+							checker = checker, tree = tree, scope = file, node = declarations[0].declaration, snapshot = bundle.snapshot,
+							description = default_check_description(), scratch = context.allocator, declaration_files = files[:],
+							number_reader = files[0].number_reader, text_reader = files[0].text_reader,
+						}
+						report: semantic.Uncovered_Report
+						_, record_error := semantic.retained_resolve_declaration(input, declarations[0].symbol, &report)
+						if testing.expect_value(t, record_error, semantic.Error.None) {
+							messages: [8]diagnostic.Message
+							labels: [8]diagnostic.Label
+							notes: [8]string
+							output: [1024]u8
+							sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], labels = labels[:], notes = notes[:], text = output[:]}
+							input.node, input.diagnostics = declarations[1].declaration, &sink
+							reported, error := semantic.retained_check_generic_header(input, declarations[1].symbol, &report)
+							testing.expect_value(t, error, semantic.Error.None)
+							testing.expect(t, reported)
+							if testing.expect_value(t, sink.message_count, example.count) {
+								testing.expect_value(t, messages[0].message, example.message)
+								span := messages[0].primary
+								testing.expect_value(t, text[int(span.start):int(span.end)], example.span)
+							}
+							input.diagnostics = nil
+							reported, error = semantic.retained_check_generic_header(input, declarations[1].symbol, &report)
+							testing.expect_value(t, error, semantic.Error.None)
+							testing.expect(t, !reported)
+						}
+					}
+					semantic.destroy_retained_checker(&checker)
+					semantic.destroy_artifact(&artifact)
+					syntax.destroy_tree(&tree)
+					check_free(&bundle)
+				}
 			}
 			files := [?]semantic.Retained_Declaration_File{{
 				file = 1, scope = file, snapshot = bundle.snapshot, tree = tree,

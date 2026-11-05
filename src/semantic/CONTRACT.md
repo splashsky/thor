@@ -5203,6 +5203,20 @@ calling convention's context availability. Represented bounds and type-assertion
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
 pointer-like parameters and their bodies use the checked signature. Calls
 carrying that policy and invalid parameter types remain uncovered.
+Record patterns in these headers resolve the record's authenticated parameter
+list, check positional or named argument association and arity, and register
+symbolic names in the procedure header. A symbolic record value argument can
+stand in both type and count positions until specialization; deduction binds
+it to the record instance's exact value. Type arguments retain their type
+binding. Concrete arguments use the ordinary checked type or constant rules.
+Unknown forms and unproven bindings remain uncovered. Record fields and
+conditions still require instantiation, and this header proof alone neither
+checks calls nor authorizes lowering.
+When the optional generic-header diagnostic entry has a sink, proven
+positional record arity and type/value argument mismatches record their
+reference-shaped findings; missing sinks and other argument errors remain
+uncovered. The whole-program entry still treats those findings as uncovered
+until ordering and completeness are established.
 `#no_broadcast` on represented generic procedure parameters other than type
 parameters may be validated for template deferral; ordinary signatures and
 calls retain no such proof.

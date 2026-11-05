@@ -23,6 +23,8 @@ Retained_Generic_Header :: struct {
 	any_int_span: source.Span,
 	any_int_count: int,
 	polymorphic: bool,
+	diagnostic_report: ^Uncovered_Report,
+	diagnostic_recorded: bool,
 }
 
 @(private="package", require_results)
@@ -127,13 +129,15 @@ retained_generic_header_type :: proc(input: Retained_Check_Input, id: syntax.Nod
 		   node.span.end < node.span.start || node.span.end > u64(len(view.text)) {return false, .Invalid_Value}
 		name := view.text[int(node.span.start):int(node.span.end)]
 		for previous in header.names {
-			if previous.name == name {return previous.type_parameter, .None}
+			if previous.name == name {return previous.type_parameter || previous.polymorphic_type, .None}
 		}
 		return retained_generic_header_concrete_type(input, id)
 	case .Selector_Expression:
 		independent, independent_error := retained_generic_default_independent(input, id, header)
 		if independent_error != .None || !independent {return independent, independent_error}
 		return retained_generic_header_concrete_type(input, id)
+	case .Call_Expression:
+		return retained_generic_header_record(input, id, header, depth)
 	}
 	return false, .None
 }
@@ -965,6 +969,7 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		if result_node.kind != .Result_List || after_result != 0 {return false, .None}
 	}
 	header := Retained_Generic_Header{}
+	if declaration_input.diagnostics != nil {header.diagnostic_report = report}
 	defer delete(header.names)
 	part, part_error := syntax.first_child(declaration_input.tree, parameters)
 	if part_error != .None {return false, .Invalid_Value}
@@ -1036,7 +1041,7 @@ retained_check_generic_header :: proc(input: Retained_Check_Input, owner: Symbol
 		}
 		known, known_error := retained_generic_header_type(declaration_input, value_type, &header, 0)
 		if known_error != .None {return false, known_error}
-		if !known {return false, .None}
+		if !known {return header.diagnostic_recorded, .None}
 		if any_int {
 			if parameter_count != 1 {return false, .None}
 			poly_name, is_poly, poly_error := retained_generic_any_int_header_type(declaration_input, value_type, &header)

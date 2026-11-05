@@ -33,8 +33,19 @@ retained_generic_record_arity :: proc(input: Retained_Check_Input, report: ^Unco
 		current, error = syntax.next_sibling(input.tree, current)
 		if error != .None {return {}, true, .Invalid_Value}
 	}
+	if error := retained_generic_record_arity_diagnostic(input, report, expected, count); error != .None {
+		return {}, true, error
+	}
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None {return {}, true, .Invalid_Value}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, true, .None
+}
+
+@(private="package", require_results)
+retained_generic_record_arity_diagnostic :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, expected, count: int) -> Error {
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return .Invalid_Value}
 	expected_buffer, count_buffer: [24]u8
 	expected_text := render_u64(u64(expected), expected_buffer[:])
 	count_text := render_u64(u64(count), count_buffer[:])
@@ -43,15 +54,12 @@ retained_generic_record_arity :: proc(input: Retained_Check_Input, report: ^Unco
 	separator :: ", got "
 	size := len(prefix) + len(expected_text) + len(separator) + len(count_text)
 	text := make([]u8, size, input.scratch)
-	if text == nil {return {}, true, .Allocation_Failed}
+	if text == nil {return .Allocation_Failed}
 	defer delete(text, input.scratch)
 	at := copy(text, prefix)
 	at += copy(text[at:], expected_text)
 	at += copy(text[at:], separator)
 	at += copy(text[at:], count_text)
 	finding := diagnostic.Message{"SEM062", .Error, node.span, string(text[:at]), nil, nil, ""}
-	if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
-		return {}, true, diagnostic_error
-	}
-	return {mode = .Invalid, provenance = {input.node, node.span}}, true, .None
+	return retained_record_diagnostic(input.diagnostics, finding)
 }
