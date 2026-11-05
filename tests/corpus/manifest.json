@@ -1,6 +1,40 @@
 {
   "cases": [
     {
+      "id": "m3runtime_generic_context_default",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_context_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_context_default_wrapped",
+      "category": "polymorphic_procedures",
+      "path": "cases/m3runtime_generic_context_default_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_generic_contextless_default",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_contextless_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'context' has not been defined within this scope"
+    },
+    {
+      "id": "m3runtime_generic_contextless_default_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3runtime_generic_contextless_default_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'context' has not been defined within this scope"
+    },
+    {
       "id": "m3runtime_concrete_group",
       "category": "checker_procedures",
       "path": "cases/m3runtime_concrete_group",

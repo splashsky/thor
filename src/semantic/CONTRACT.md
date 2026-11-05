@@ -5139,7 +5139,8 @@ an unresolved self-reference does not authorize template deferral.
 Deferred generic headers accept represented dynamic-array patterns, proven
 pointer-like `#no_alias` parameters, independently checked integer
 `#any_int` parameters, and checked defaults that do not reference earlier
-header bindings. Represented bounds and type-assertion checking tags are
+header bindings. Default expressions use a signature scope and the written
+calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
 pointer-like parameters and their bodies use the checked signature. Calls
 carrying that policy and invalid parameter types remain uncovered.

@@ -211,10 +211,18 @@ retained_group_pattern_build :: proc(input: Retained_Check_Input, owner: Symbol_
 		}
 		parameters_node, parameters_node_error := syntax.node(definition.tree, parameters)
 		if parameters_node_error != .None {return .Invalid_Value}
+		convention := ""
 		if parameters_node.kind == .Calling_Convention {
+			convention_error: Error
+			convention, convention_error = retained_proc_written_convention(definition, parameters, &report)
+			if convention_error != .None {return convention_error}
 			parameters, parameters_error = syntax.next_sibling(definition.tree, parameters)
 			if parameters_error != .None || parameters == 0 {return .Invalid_Value}
 		}
+		signature_scope, signature_scope_error := artifact_scope(data.artifact, definition.scope, .Block)
+		if signature_scope_error != .None {return signature_scope_error}
+		definition.scope, definition.signature_scope = signature_scope, signature_scope
+		definition.context_availability = .Available if convention == "" else .Unavailable
 		part, part_error := syntax.first_child(definition.tree, parameters)
 		if part_error != .None {return .Invalid_Value}
 		for part != 0 {

@@ -505,8 +505,10 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 	}
 	parameters_node, parameters_node_error := syntax.node(definition.tree, parameters)
 	if parameters_node_error != .None {return false, .Invalid_Value}
+	convention := ""
 	if parameters_node.kind == .Calling_Convention {
-		_, convention_error := retained_proc_written_convention(definition, parameters, &report)
+		convention_error: Error
+		convention, convention_error = retained_proc_written_convention(definition, parameters, &report)
 		if convention_error == .Uncovered_Construct || convention_error == .Invalid_Kind {return false, .None}
 		if convention_error != .None {return false, convention_error}
 		parameters, parameters_error = syntax.next_sibling(definition.tree, parameters)
@@ -515,6 +517,10 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 		if parameters_node_error != .None {return false, .Invalid_Value}
 	}
 	if parameters_node.kind != .Parameter_List {return false, .None}
+	signature_scope, signature_scope_error := artifact_scope(data.artifact, definition.scope, .Block)
+	if signature_scope_error != .None {return false, signature_scope_error}
+	definition.scope, definition.signature_scope = signature_scope, signature_scope
+	definition.context_availability = .Available if convention == "" else .Unavailable
 	header := Retained_Generic_Header{}
 	defer delete(header.names)
 	part, part_error := syntax.first_child(definition.tree, parameters)
