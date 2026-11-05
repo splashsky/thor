@@ -1,6 +1,56 @@
 {
   "cases": [
     {
+      "id": "m3runtime_concrete_group",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_group_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_group_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_group_distinct",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_group_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_group_distinct_wrapped",
+      "category": "checker_procedures",
+      "path": "cases/m3runtime_concrete_group_distinct_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3runtime_concrete_group_duplicate",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_concrete_group_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
+      "id": "m3runtime_concrete_group_duplicate_wrapped",
+      "category": "checker_procedure_rejection",
+      "path": "cases/m3runtime_concrete_group_duplicate_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "has the same type as another procedure"
+    },
+    {
       "id": "m3runtime_generic_enum_result",
       "category": "polymorphic_procedures",
       "path": "cases/m3runtime_generic_enum_result",

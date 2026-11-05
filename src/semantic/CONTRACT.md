@@ -6118,7 +6118,7 @@ parentheses, deduce it from the bound type parameter when applicable, and
 preserve source type names and parentheses in unmatched-template signatures.
 The declaration resolver can publish groups of registered procedure entities
 or successfully resolved procedure declarations when all memberships, fixed
-scalar signatures, independent type obligations, and pairwise parameter
+signatures, independent type obligations, checked defaults, and pairwise parameter
 distinctions are proven. Selection and diagnostic rendering use the same
 resolved-member evidence; failed or attribute-diagnosed declarations do not
 provide it. Unsupported or duplicate members and incomplete signature
@@ -6135,6 +6135,8 @@ polymorphic SOA shapes, using the reference's declaration-time count identity.
 Validated parameter prefixes and defaults do not change overload parameter
 identity. Unproven SOA field layouts still fail closed.
 Represented map patterns compare key and value identity independently.
+Publishing a group with represented non-scalar parameter types does not
+authorize overload trials or calls for types outside their existing domains.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete

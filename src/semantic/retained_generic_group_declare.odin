@@ -41,24 +41,13 @@ retained_generic_group_signature :: proc(input: Retained_Check_Input, signature:
 	for feature in data.proc_target_features {
 		if feature.procedure == base {return {}, .Uncovered_Construct}
 	}
-	supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true)
+	supported, signature_error := retained_call_signature_supported(input, info.params, info.results, true, true)
 	if signature_error != .None {return {}, signature_error}
 	if !supported {return {}, .Uncovered_Construct}
 	path: [65]Type_ID
 	if !retained_type_proven(data, base, &path, 0) {return {}, .Uncovered_Construct}
 	_, obligations_known := retained_generic_self_cycle(input, data, base, 0, &path, 0)
 	if !obligations_known {return {}, .Uncovered_Construct}
-	for parameter in data.symbols {
-		if parameter.scope != info.params {continue}
-		basic, basic_error := retained_basic_info(checker.artifact, parameter.type)
-		class, class_error := retained_value_class(checker.artifact, parameter.type)
-		if basic_error == .Invalid_Kind || class_error == .Invalid_Kind {return {}, .Uncovered_Construct}
-		if basic_error != .None {return {}, basic_error}
-		if class_error != .None {return {}, class_error}
-		if basic.untyped != .Invalid || (class != .Bool && class != .Integer && class != .Float) {
-			return {}, .Uncovered_Construct
-		}
-	}
 	return info, .None
 }
 
