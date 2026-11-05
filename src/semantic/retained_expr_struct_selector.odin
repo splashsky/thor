@@ -331,6 +331,13 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 	if selected.indirect || base.mode == .Variable {mode = .Variable}
 	if !selected.indirect && base.mode == .Context {mode = .Context}
 	writable_indirect := mode == .Variable && (selected.indirect || base.writable_indirect)
+	if mode == .Variable && !writable_indirect && base.symbol != 0 {
+		registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)
+		if registered_error != .None && registered_error != .Unresolved {return {}, registered_error}
+		if registered_error == .None && registered.mode == .Variable && registered.type == base.type {
+			writable_indirect = true
+		}
+	}
 	if writable_indirect {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}

@@ -891,7 +891,8 @@ not a constructor, layout, identity comparison, or a claim that the older
 ID, a stable builtin ID, a generic record owner, and a node reference. Zero IDs denote absent information.
 Its `writable_indirect` bit is expression-checker evidence that a variable
 operand designates storage reached through a checked ordinary pointer
-dereference, a non-bit-field projection from such storage, or an array,
+dereference, a non-bit-field projection from such storage or from a matching
+registered lexical variable, or an array,
 slice, dynamic-array or multi-pointer index whose writable origin is proven. It is false by
 default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.

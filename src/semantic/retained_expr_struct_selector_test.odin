@@ -115,6 +115,25 @@ retained_direct_struct_selectors_preserve_addressability :: proc(t: ^testing.T) 
 		testing.expect_value(t, value.type, integer)
 		testing.expect_value(t, value.symbol, field)
 	}
+	procedure_scope, _ := artifact_scope(artifact, scope, .Procedure)
+	local, _ := artifact_symbol(artifact, "local", procedure_scope, .Variable, struct_type, false, {})
+	parameter, _ := artifact_symbol(artifact, "param", procedure_scope, .Variable, struct_type, false, {})
+	global, _ := artifact_symbol(artifact, "global", scope, .Variable, struct_type, false, {})
+	testing.expect_value(t, retained_register_lexical_operand(checker, local, .Variable), Error.None)
+	testing.expect_value(t, retained_register_lexical_operand(checker, parameter, .Value), Error.None)
+	input.scope, input.node = procedure_scope, 2
+	for example in ([?]struct {symbol: Symbol_ID, mode: Addressing_Mode, writable: bool}{
+		{local, .Variable, true},
+		{parameter, .Value, false},
+		{global, .Variable, false},
+	}) {
+		base := Retained_Operand{mode = example.mode, type = struct_type, symbol = example.symbol}
+		value, error := retained_struct_selector_value(input, &report, nodes[1], 3, "x", base)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, example.mode)
+		testing.expect_value(t, value.writable_indirect, example.writable)
+	}
+	input.scope = scope
 	input.node = 14
 	_, error := check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
