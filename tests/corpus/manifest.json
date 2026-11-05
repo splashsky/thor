@@ -70587,6 +70587,58 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1", "-debug"]
+    },
+    {
+      "id": "m3runtime_require_results",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_require_results",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_require_results_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_require_results_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_require_results_unused",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_require_results_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "requires that its results must be handled"
+    },
+    {
+      "id": "m3runtime_require_results_unused_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_require_results_unused_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "requires that its results must be handled"
+    },
+    {
+      "id": "m3runtime_require_results_void",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_require_results_void",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results"
+    },
+    {
+      "id": "m3runtime_require_results_void_wrapped",
+      "category": "expression_rejection",
+      "path": "cases/m3runtime_require_results_void_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results"
     }
   ]
 }

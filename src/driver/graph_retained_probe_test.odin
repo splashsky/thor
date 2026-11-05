@@ -1307,7 +1307,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-constant-set-wrapped" && path != "/retained-constant-set-range" &&
 	   path != "/retained-constant-set-bounds" && path != "/retained-constant-set-or" &&
 	   path != "/retained-subtarget" && path != "/retained-subtarget-wrapped" &&
-	   path != "/retained-opt-minimal" && path != "/retained-opt-none" {
+	   path != "/retained-opt-minimal" && path != "/retained-opt-none" &&
+	   path != "/retained-require-results" && path != "/retained-require-results-wrapped" &&
+	   path != "/retained-require-void" && path != "/retained-require-extra" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1374,6 +1376,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nwhen ODIN_OPTIMIZATION_MODE == .Minimal { Selected :: true } else { Selected :: Missing }\n"
 	case "/retained-opt-none/a.odin":
 		text = "package p\nwhen (ODIN_OPTIMIZATION_MODE == .None) { Selected :: (true) } else { Selected :: Missing }\n"
+	case "/retained-require-results/a.odin":
+		text = "package p\n@(require_results) value :: proc \"contextless\" () -> int {return 1}\n"
+	case "/retained-require-results-wrapped/a.odin":
+		text = "package p\n@require_results value :: (proc \"contextless\" () -> (int) {return (1)})\n"
+	case "/retained-require-void/a.odin":
+		text = "package p\n@(require_results) value :: proc() {}\n"
+	case "/retained-require-extra/a.odin":
+		text = "package p\n@(require_results, unknown) value :: proc() -> int {return 1}\n"
 	case "/retained-location-default/b.odin", "/retained-location-default-wrapped/b.odin",
 	     "/retained-location-wrong/b.odin", "/retained-location-outside/b.odin",
 	     "/retained-location-inferred/b.odin", "/retained-location-inferred-wrapped/b.odin",
@@ -1381,7 +1391,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-constant-set-wrapped/b.odin", "/retained-constant-set-range/b.odin",
 	     "/retained-constant-set-bounds/b.odin", "/retained-constant-set-or/b.odin",
 	     "/retained-subtarget/b.odin", "/retained-subtarget-wrapped/b.odin",
-	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin":
+	     "/retained-opt-minimal/b.odin", "/retained-opt-none/b.odin",
+	     "/retained-require-results/b.odin", "/retained-require-results-wrapped/b.odin",
+	     "/retained-require-void/b.odin", "/retained-require-extra/b.odin":
 		text = "package p\n"
 	case "/retained-asm/a.odin":
 		text = "package p\nx :: asm() {}\n"
@@ -1877,6 +1889,30 @@ graph_retained_program_receives_optimization_mode :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	}
+}
+
+@(test)
+graph_retained_program_checks_require_results_attributes :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage, first: syntax.Kind}{
+		{"/retained-require-results", .Bodies, .Procedure_Type},
+		{"/retained-require-results-wrapped", .Bodies, .Procedure_Type},
+		{"/retained-require-void", .Resolution, .Value_Declaration},
+		{"/retained-require-extra", .Resolution, .Procedure_Expression},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, example.expected)
+		testing.expect_value(t, result.first_kind, example.first)
 	}
 }
 

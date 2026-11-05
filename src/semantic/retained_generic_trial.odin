@@ -40,7 +40,8 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	   !retained_generic_trial_table(&to.generic_parameters, from.generic_parameters[:], allocator) ||
 	   !retained_generic_trial_table(&to.used_definitions, from.used_definitions[:], allocator) ||
 	   !retained_generic_trial_table(&to.resolved_entities, from.resolved_entities[:], allocator) ||
-	   !retained_generic_trial_table(&to.parameter_defaults, from.parameter_defaults[:], allocator) {
+	   !retained_generic_trial_table(&to.parameter_defaults, from.parameter_defaults[:], allocator) ||
+	   !retained_generic_trial_table(&to.require_results_types, from.require_results_types[:], allocator) {
 		return nil, .Allocation_Failed
 	}
 	keep = true

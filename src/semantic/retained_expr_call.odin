@@ -345,6 +345,11 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if info.kind != .Proc || !info.retained_proc || info.retained_proc_optional {
 		return retained_expr_uncovered(input, report)
 	}
+	if retained_procedure_requires_results(input.checker, type) {
+		consumed, consumed_error := retained_required_call_consumed(input)
+		if consumed_error != .None {return {}, consumed_error}
+		if !consumed {return retained_expr_uncovered(input, report)}
+	}
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if info.retained_proc_diverging {

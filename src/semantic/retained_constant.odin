@@ -45,6 +45,7 @@ Retained_Checker_Data :: struct {
 	intrinsic_atomic_order_symbol: Symbol_ID,
 	intrinsic_atomic_order_type: Type_ID,
 	parameter_defaults: [dynamic]Retained_Parameter_Default,
+	require_results_types: [dynamic]Type_ID,
 	type_cycles: [dynamic]Retained_Type_Cycle,
 }
 
@@ -136,6 +137,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.used_definitions)
 	delete(data.resolved_entities)
 	delete(data.parameter_defaults)
+	delete(data.require_results_types)
 	for cycle in data.type_cycles {delete(cycle.path, data.allocator)}
 	delete(data.type_cycles)
 	free(data, data.allocator)

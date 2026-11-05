@@ -104,14 +104,18 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		return 0, 0, retained_uncovered_node(input, report)
 	}
 	disabled_init_fini := false
+	require_results := false
 	if declaration.parent != 1 {
-		if !input.options.disable_init_fini || input.diagnostics == nil || polymorphic_scope != 0 {
-			return 0, 0, retained_uncovered_node(input, report)
+		if input.options.disable_init_fini && input.diagnostics != nil && polymorphic_scope == 0 {
+			attribute_error: Error
+			disabled_init_fini, attribute_error = retained_single_init_fini_attribute(input, entry.collected.declaration, declaration)
+			if attribute_error != .None {return 0, 0, attribute_error}
 		}
-		attribute_error: Error
-		disabled_init_fini, attribute_error = retained_single_init_fini_attribute(input, entry.collected.declaration, declaration)
-		if attribute_error != .None {return 0, 0, attribute_error}
-		if !disabled_init_fini {return 0, 0, retained_uncovered_node(input, report)}
+		if !disabled_init_fini {
+			attribute_error: Error
+			require_results, attribute_error = retained_require_results_attribute(input, entry.collected.declaration, entry.conditional_selected, report)
+			if attribute_error != .None {return 0, 0, attribute_error}
+		}
 	}
 	name, name_error := syntax.first_child(input.tree, entry.collected.declaration)
 	if name_error != .None || name == 0 {return 0, 0, .Invalid_Value}
@@ -146,10 +150,22 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		if scope.kind != .Block || scope.parent != input.scope {return 0, 0, .Invalid_Scope}
 		nested := input
 		nested.scope = polymorphic_scope
-		return retained_prepare_procedure_literal_signature(nested, report)
+		signature, body, signature_error := retained_prepare_procedure_literal_signature(nested, report)
+		if signature_error != .None {return 0, 0, signature_error}
+		if require_results {
+			if requirement_error := retained_apply_require_results(input, signature, report); requirement_error != .None {
+				return 0, 0, requirement_error
+			}
+		}
+		return signature, body, .None
 	}
 	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
 	if signature_error != .None {return 0, 0, signature_error}
+	if require_results {
+		if requirement_error := retained_apply_require_results(input, signature, report); requirement_error != .None {
+			return 0, 0, requirement_error
+		}
+	}
 	if disabled_init_fini {
 		finding := diagnostic.Message{
 			code = "SEM112", severity = .Error, primary = name_node.span,

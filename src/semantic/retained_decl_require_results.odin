@@ -1,0 +1,131 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
+@(private="package", require_results)
+retained_require_results_attribute :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report) -> (bool, Error) {
+	node, error := syntax.node(input.tree, declaration)
+	if error != .None || node.parent == 0 {return false, .Invalid_Value}
+	parent, parent_error := syntax.node(input.tree, node.parent)
+	if parent_error != .None {return false, .Invalid_Value}
+	if parent.kind != .Attributed_Declaration || parent.parent != 1 && !selected {
+		return false, retained_uncovered_node(input, report)
+	}
+	list, list_error := syntax.first_child(input.tree, node.parent)
+	if list_error != .None || list == 0 {return false, .Invalid_Value}
+	list_node, list_node_error := syntax.node(input.tree, list)
+	after, after_error := syntax.next_sibling(input.tree, list)
+	if list_node_error != .None || list_node.kind != .Attribute_List ||
+	   after_error != .None || after != declaration {return false, .Invalid_Value}
+	after_declaration, declaration_error := syntax.next_sibling(input.tree, declaration)
+	if declaration_error != .None || after_declaration != 0 {return false, .Invalid_Value}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None {return false, .Invalid_Value}
+	found := false
+	group, group_error := syntax.first_child(input.tree, list)
+	if group_error != .None {return false, .Invalid_Value}
+	for group != 0 {
+		group_node, group_node_error := syntax.node(input.tree, group)
+		operator, operator_error := syntax.first_child(input.tree, group)
+		if group_node_error != .None || group_node.kind != .Attribute_Group ||
+		   operator_error != .None || operator == 0 {return false, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator ||
+		   operator_node.tokens.end != operator_node.tokens.start + 1 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		if token_error != .None || token.kind != .At || token.span != operator_node.span {return false, .Invalid_Value}
+		contents, contents_error := syntax.next_sibling(input.tree, operator)
+		if contents_error != .None || contents == 0 {return false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, contents)
+		if next_error != .None || next != 0 {return false, .Invalid_Value}
+		contents_node, contents_node_error := syntax.node(input.tree, contents)
+		if contents_node_error != .None {return false, .Invalid_Value}
+		single := contents_node.kind == .Name
+		item := contents
+		if !single {
+			if contents_node.kind != .Attribute_Argument_List {return false, retained_uncovered_node(input, report)}
+			item, contents_error = syntax.first_child(input.tree, contents)
+			if contents_error != .None {return false, .Invalid_Value}
+		}
+		for item != 0 {
+			name := item
+			if !single {
+				item_node, item_error := syntax.node(input.tree, item)
+				if item_error != .None || item_node.kind != .Attribute_Entry {return false, .Invalid_Value}
+				name, item_error = syntax.first_child(input.tree, item)
+				if item_error != .None || name == 0 {return false, .Invalid_Value}
+				value, value_error := syntax.next_sibling(input.tree, name)
+				if value_error != .None {return false, .Invalid_Value}
+				if value != 0 {return false, retained_uncovered_node(input, report)}
+			}
+			name_node, name_error := syntax.node(input.tree, name)
+			if name_error != .None || name_node.kind != .Name || name_node.span.file != view.file ||
+			   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return false, .Invalid_Value
+			}
+			if name_node.tokens.end != name_node.tokens.start + 1 {return false, .Invalid_Value}
+			name_token, name_token_error := syntax.token(input.tree, name_node.tokens.start)
+			if name_token_error != .None || name_token.kind != .Identifier || name_token.span != name_node.span {
+				return false, .Invalid_Value
+			}
+			if found || view.text[int(name_node.span.start):int(name_node.span.end)] != "require_results" {
+				return false, retained_uncovered_node(input, report)
+			}
+			found = true
+			if single {break}
+			item, contents_error = syntax.next_sibling(input.tree, item)
+			if contents_error != .None {return false, .Invalid_Value}
+		}
+		group, group_error = syntax.next_sibling(input.tree, group)
+		if group_error != .None {return false, .Invalid_Value}
+	}
+	if !found {return false, retained_uncovered_node(input, report)}
+	return true, .None
+}
+
+@(private="package", require_results)
+retained_apply_require_results :: proc(input: Retained_Check_Input, signature: Type_ID, report: ^Uncovered_Report) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if signature == 0 || u64(signature) > u64(len(artifact.types)) ||
+	   artifact.types[int(signature) - 1].kind != .Proc {return .Invalid_Type}
+	count, count_error := proc_result_count(data.artifact, signature)
+	if count_error != .None {return count_error}
+	if count == 0 {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		signature_node, signature_error := syntax.first_child(input.tree, input.node)
+		if signature_error != .None || signature_node == 0 {return .Invalid_Value}
+		node, node_error := syntax.node(input.tree, signature_node)
+		if node_error != .None || node.kind != .Procedure_Type {return .Invalid_Value}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM039", severity = .Error, primary = node.span,
+			message = "'require_results' is not needed on a procedure with no results",
+		}); error != .None {return error}
+		artifact.types[int(signature) - 1].retained_proc_invalid = true
+	} else {
+		for previous in data.require_results_types {
+			if previous == signature {return .None}
+		}
+		if len(data.require_results_types) == max(int) {return .Too_Large}
+		if data.require_results_types == nil {
+			items, allocation_error := make([dynamic]Type_ID, 0, 4, data.allocator)
+			if allocation_error != nil || cap(items) < 4 {delete(items); return .Allocation_Failed}
+			data.require_results_types = items
+		}
+		if reserve(&data.require_results_types, len(data.require_results_types) + 1) != nil {return .Allocation_Failed}
+		append(&data.require_results_types, signature)
+	}
+	return .None
+}
+
+@(private="package")
+retained_procedure_requires_results :: proc(checker: Retained_Checker, signature: Type_ID) -> bool {
+	data := (^Retained_Checker_Data)(checker)
+	for required in data.require_results_types {
+		if required == signature {return true}
+	}
+	return false
+}

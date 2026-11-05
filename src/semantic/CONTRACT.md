@@ -3441,7 +3441,8 @@ are borrowed for the call, allocation and sink failures propagate, and no I/O
 or cancellation occurs within the call.
 
 The package-private `retained_prepare_procedure_signature` prepares a signature
-for one direct, unattributed collected package procedure. `input.node` is its
+for one direct collected package procedure, including a sole unvalued
+`require_results` attribute. `input.node` is its
 real procedure-expression node, `retention_owner` is its registered procedure
 symbol, and `scope`, tree and snapshot must match exactly the unique entry in
 `declaration_files` for its registered declaring file. It validates that the
@@ -3459,9 +3460,21 @@ cancellation occurs. Equivalent inputs and artifact state yield deterministic
 results. The type resolver allocates in the artifact and may leave allocations
 on failure; the caller must publish no association from a failed call.
 Preparation does not publish an owner-to-signature
-association, check the body or attributes, resolve the declaration, or prove
+association, check the body or other attributes, resolve the declaration, or prove
 control flow, completion or lowering. The caller owns those obligations and
 must not use this result as evidence of a complete declaration.
+
+An unvalued `require_results` attribute on a checked procedure signature with
+results is retained by the checker against that exact artifact-scoped type
+handle, without changing structural type identity. A call through that
+signature is checked only where the result is proven consumed; unhandled or
+unrepresented uses remain uncovered. A signature with no results records the
+reference error at the procedure type when a diagnostic sink is available;
+otherwise it remains uncovered. Other attributes, duplicates and valued forms
+remain uncovered. Forked trial checkers copy these facts, and rollback removes
+facts created after the checkpoint before type IDs may be reused. The checker
+owns the facts until destruction; no source storage is retained and these facts
+alone do not establish body checking or lowering.
 
 The package-private `retained_register_procedure_body_scope(input, body_scope,
 report)` associates the direct procedure above with its newly created root body
