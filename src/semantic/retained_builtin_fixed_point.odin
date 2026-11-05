@@ -148,6 +148,14 @@ retained_builtin_fixed_point :: proc(input: Retained_Check_Input, id: Builtin_ID
 		if finding_error := retained_record_diagnostic(input.diagnostics, finding); finding_error != .None {return {}, finding_error}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	if size >= 8 {return {}, retained_uncovered_builtin(input, id, report)}
+	if size >= 8 {
+		integer_type, integer_error := retained_exact_destination(input.description, basic.typed)
+		if integer_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if integer_error != .None {return {}, integer_error}
+		modulus, division := Retained_Runtime_Entity.Modti3, Retained_Runtime_Entity.Divti3
+		if !integer_type.signed {modulus, division = .Umodti3, .Udivti3}
+		if error := retained_builtin_runtime_support(input, id, report, node, modulus); error != .None {return {}, error}
+		if error := retained_builtin_runtime_support(input, id, report, node, division); error != .None {return {}, error}
+	}
 	return Retained_Operand{mode = .Value, type = x.type, provenance = {input.node, node.span}}, .None
 }

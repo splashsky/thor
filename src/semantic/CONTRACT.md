@@ -2752,13 +2752,17 @@ between calls. Lowering must encode the copied bytes as the reference's UTF-16
 code units and append a terminating zero; checking itself creates no backing
 storage or lowering proof.
 Fixed-point multiply/divide and saturating variants accept matching represented
-typed integers, including distinct integer types, narrower than 64 bits and a positive constant integer scale no
-larger than the selected target width. The result is a runtime value of that
-integer type. Nonpositive or out-of-range scales representable as target `int`
+typed integers, including distinct integer types, and a positive constant integer
+scale no larger than the selected target width. The result is a runtime value of
+that integer type. At widths of at least 64 bits they require both signed `modti3`
+and `divti3`, or unsigned `umodti3` and `udivti3`, from the selected runtime
+scope, recording runtime-support dependencies in that order when a retention
+owner is supplied. Missing or unproved helpers fail closed. Nonpositive or
+out-of-range scales representable as target `int`
 report the reference diagnostic, including for wider integers, before runtime
 dependency lookup. Represented nonconstant or noninteger value scales report the
 constant-integer diagnostic, including represented enum and bit-set values.
-Valid wider operations and other unrepresented inputs fail closed.
+Other unrepresented inputs fail closed.
 The retained `type_bit_set_underlying_type` intrinsic returns an explicit
 bit-set backing type unchanged, or the unsigned basic type matching the
 target-layout extent of an inferred backing. Non-type and non-bit-set inputs

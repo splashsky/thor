@@ -514,6 +514,22 @@
       "diagnostic_contains": "Expected a specialized polymorphic record type for 'type_polymorphic_record_parameter_value'"
     },
     {
+      "id": "m3builtin_fixed_point_wide",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "m3builtin_fixed_point_wide_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_fixed_point_wide_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
       "id": "m3builtin_fixed_point_scale_integer_like",
       "category": "call_checking",
       "path": "cases/m3builtin_fixed_point_scale_integer_like",
