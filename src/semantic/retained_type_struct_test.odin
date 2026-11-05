@@ -7,6 +7,65 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3runtime_poly_align_nonconstant and its wrapped form.
+@(test)
+retained_alignment_rejects_runtime_values :: proc(t: ^testing.T) {
+	text := "#align(x)"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Hash, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 6}},
+		{kind = .Open_Paren, span = {1, 6, 7}}, {kind = .Identifier, span = {1, 7, 8}},
+		{kind = .Close_Paren, span = {1, 8, 9}}, {kind = .EOF, span = {1, 9, 9}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 9}, tokens = {0, 6}},
+		{kind = .Aggregate_Tag, parent = 1, span = {1, 0, 9}, tokens = {0, 5}},
+		{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 2, span = {1, 1, 6}, tokens = {1, 2}},
+		{kind = .Parenthesized_Expression, parent = 2, span = {1, 6, 9}, tokens = {2, 5}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 7, 8}, tokens = {3, 4}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	scope, _ := artifact_scope(artifact, pkg, .File)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+	integer, integer_error := retained_typed_basic(artifact, .Int)
+	if !testing.expect_value(t, integer_error, Error.None) {return}
+	variable, variable_error := artifact_symbol(artifact, "x", pkg, .Variable, integer, false, {1, 7, 8})
+	if !testing.expect_value(t, variable_error, Error.None) {return}
+	testing.expect_value(t, retained_register_resolved_entity(checker, variable, .Variable), Error.None)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = description, scratch = context.allocator,
+	}
+	report: Uncovered_Report
+	_, no_sink := retained_aggregate_alignment(input, 2, &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	messages: [2]diagnostic.Message
+	storage: [128]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input.diagnostics = &sink
+	alignment, error := retained_aggregate_alignment(input, 2, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, alignment, u64(0))
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 6, 9})
+		testing.expect_value(t, messages[0].message, "#align must be a constant")
+	}
+}
+
 @(test)
 retained_alignment_rejects_boolean_constant :: proc(t: ^testing.T) {
 	text := "#align(true)"

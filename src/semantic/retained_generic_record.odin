@@ -9,6 +9,7 @@ Retained_Generic_Record :: struct {
 	kind: syntax.Kind,
 	fields: syntax.Node_ID,
 	constraint: syntax.Node_ID,
+	tags: syntax.Node_ID,
 	parameters: [dynamic]Retained_Generic_Record_Parameter,
 }
 
@@ -90,6 +91,15 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 	if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
 	fields_node, fields_node_error := syntax.node(file.tree, fields)
 	if fields_node_error != .None {return {}, true, .Invalid_Value}
+	tags := syntax.Node_ID(0)
+	if fields_node.kind == .Aggregate_Tag_List {
+		if root_node.kind != .Struct_Type {return {}, true, retained_uncovered_node(declaration_input, report)}
+		tags = fields
+		fields, fields_error = syntax.next_sibling(file.tree, fields)
+		if fields_error != .None || fields == 0 {return {}, true, .Invalid_Value}
+		fields_node, fields_node_error = syntax.node(file.tree, fields)
+		if fields_node_error != .None {return {}, true, .Invalid_Value}
+	}
 	constraint := syntax.Node_ID(0)
 	if fields_node.kind == .Where_Clause {
 		constraint = fields
@@ -104,7 +114,20 @@ retained_generic_record_declaration :: proc(input: Retained_Check_Input, symbol:
 	}
 	bindings, bindings_error := retained_generic_record_parameters(declaration_input, parameters, report)
 	if bindings_error != .None {return {}, true, bindings_error}
-	return {declaration_input, symbol, root_node.kind, fields, constraint, bindings}, true, .None
+	if tags != 0 {
+		scope, scope_error := artifact_scope(data.artifact, declaration_input.scope, .Block)
+		if scope_error != .None {delete(bindings); return {}, true, scope_error}
+		for parameter in bindings {
+			parameter_kind := Symbol_Kind.Type_Name if parameter.type == 0 else Symbol_Kind.Constant
+			_, symbol_error := artifact_symbol(data.artifact, parameter.name, scope, parameter_kind, parameter.type, false, parameter.span)
+			if symbol_error != .None {delete(bindings); return {}, true, symbol_error}
+		}
+		tag_input := declaration_input
+		tag_input.scope = scope
+		_, _, _, _, _, tag_error := retained_struct_tags(tag_input, tags, report)
+		if tag_error != .None {delete(bindings); return {}, true, tag_error}
+	}
+	return {declaration_input, symbol, root_node.kind, fields, constraint, tags, bindings}, true, .None
 }
 
 @(private="package", require_results)
@@ -297,6 +320,22 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 			return {}, true, bind_error
 		}
 	}
+	packed, raw_union, all_or_none, simple := false, false, false, false
+	alignment: u64
+	if record.tags != 0 {
+		tag_input := record.input
+		tag_input.scope = bindings
+		before := 0
+		if input.diagnostics != nil {before = input.diagnostics.message_count}
+		tag_error: Error
+		packed, raw_union, all_or_none, simple, alignment, tag_error = retained_struct_tags(tag_input, record.tags, report)
+		if tag_error != .None {return {}, true, tag_error}
+		if input.diagnostics != nil && input.diagnostics.message_count != before {
+			call_node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return {}, true, .Invalid_Value}
+			return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+		}
+	}
 	if record.constraint != 0 {
 		where_input := record.input
 		where_input.scope = bindings
@@ -341,7 +380,7 @@ retained_generic_record_call :: proc(input: Retained_Check_Input, report: ^Uncov
 	base: Type_ID
 	base_error: Error
 	if record.kind == .Struct_Type {
-		base, base_error = retained_struct_finish(field_input, record.input.node, members, false, false, false, false, 0, report)
+		base, base_error = retained_struct_finish(field_input, record.input.node, members, packed, raw_union, all_or_none, simple, alignment, report)
 	} else {
 		base, base_error = retained_union_type(data.artifact, members, .Tagged, 0, input.description)
 		if base_error == .Invalid_Value || base_error == .Invalid_Kind || base_error == .Invalid_Type ||

@@ -1282,7 +1282,14 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-uninitialized" && path != "/retained-uninitialized-wrapped" &&
 	   path != "/retained-empty-variable" && path != "/retained-empty-variable-wrapped" &&
 	   path != "/retained-when-variable" && path != "/retained-when-variable-wrapped" &&
-	   path != "/retained-when-variable-attribute" {
+	   path != "/retained-when-variable-attribute" && path != "/retained-poly-align" &&
+	   path != "/retained-poly-align-wrapped" && path != "/retained-poly-align-invalid" &&
+	   path != "/retained-poly-align-shadow" && path != "/retained-poly-align-cell" &&
+	   path != "/retained-poly-align-value" && path != "/retained-poly-align-value-wrapped" &&
+	   path != "/retained-poly-align-boolean" && path != "/retained-poly-align-boolean-wrapped" &&
+	   path != "/retained-poly-align-power" && path != "/retained-poly-align-power-wrapped" &&
+	   path != "/retained-poly-align-large" && path != "/retained-poly-align-large-wrapped" &&
+	   path != "/retained-poly-deferred-field" && path != "/retained-poly-deferred-field-wrapped" {
 		return graph_test_list(path, entries, pool)
 	}
 	names := [?]string{"a.odin", "b.odin"}
@@ -1333,6 +1340,44 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-when-variable-attribute/a.odin":
 		text = "package p\nwhen true { @(unknown) value: int }\n"
 	case "/retained-when-variable/b.odin", "/retained-when-variable-wrapped/b.odin", "/retained-when-variable-attribute/b.odin":
+		text = "package p\n"
+	case "/retained-poly-align/a.odin":
+		text = "package p\nN :: 64\nCell :: struct($T: typeid) #align(N) { data: T }\n"
+	case "/retained-poly-align-wrapped/a.odin":
+		text = "package p\nN :: (64)\nCell :: (struct($T: typeid) #align((N)) { data: (T) })\n"
+	case "/retained-poly-align-invalid/a.odin":
+		text = "package p\nCell :: struct($T: typeid) #align(true) { data: T }\n"
+	case "/retained-poly-align-shadow/a.odin":
+		text = "package p\nN :: 64\nCell :: struct($N: int) #align(N) { data: int }\n"
+	case "/retained-poly-align-cell/a.odin":
+		text = "package p\nN :: 64\nCell :: struct($T: typeid) #align(N) { data: [N / size_of(T) when 0 < size_of(T) && size_of(T) < N else 1]T }\na :: #assert(size_of(Cell(u8)) == 64)\nb :: #assert(align_of(Cell(u8)) == 64)\nc :: #assert(size_of(Cell([128]u8)) == 128)\nd :: #assert(align_of(Cell([128]u8)) == 64)\n"
+	case "/retained-poly-align-value/a.odin":
+		text = "package p\nalignment: int\nCell :: struct($T: typeid) #align(alignment) { value: T }\n"
+	case "/retained-poly-align-value-wrapped/a.odin":
+		text = "package p\nalignment: (int)\nCell :: (struct($T: typeid) #align((alignment)) { value: (T) })\n"
+	case "/retained-poly-align-boolean/a.odin":
+		text = "package p\nCell :: struct($T: typeid) #align(true) { value: T }\n"
+	case "/retained-poly-align-boolean-wrapped/a.odin":
+		text = "package p\nCell :: (struct($T: typeid) #align((true)) { value: (T) })\n"
+	case "/retained-poly-align-power/a.odin":
+		text = "package p\nCell :: struct($T: typeid) #align(3) { value: T }\n"
+	case "/retained-poly-align-power-wrapped/a.odin":
+		text = "package p\nCell :: (struct($T: typeid) #align((3)) { value: (T) })\n"
+	case "/retained-poly-align-large/a.odin":
+		text = "package p\nCell :: struct($T: typeid) #align(1 << 64) { value: T }\n"
+	case "/retained-poly-align-large-wrapped/a.odin":
+		text = "package p\nCell :: (struct($T: typeid) #align((1 << 64)) { value: (T) })\n"
+	case "/retained-poly-deferred-field/a.odin":
+		text = "package p\nCell :: struct($T: typeid) #align(64) { value: Missing }\n"
+	case "/retained-poly-deferred-field-wrapped/a.odin":
+		text = "package p\nCell :: (struct($T: typeid) #align((64)) { value: (Missing) })\n"
+	case "/retained-poly-align/b.odin", "/retained-poly-align-wrapped/b.odin", "/retained-poly-align-invalid/b.odin",
+	     "/retained-poly-align-shadow/b.odin", "/retained-poly-align-cell/b.odin",
+	     "/retained-poly-align-value/b.odin", "/retained-poly-align-value-wrapped/b.odin",
+	     "/retained-poly-align-boolean/b.odin", "/retained-poly-align-boolean-wrapped/b.odin",
+	     "/retained-poly-align-power/b.odin", "/retained-poly-align-power-wrapped/b.odin",
+	     "/retained-poly-align-large/b.odin", "/retained-poly-align-large-wrapped/b.odin",
+	     "/retained-poly-deferred-field/b.odin", "/retained-poly-deferred-field-wrapped/b.odin":
 		text = "package p\n"
 	case "/retained-panic/a.odin":
 		text = "package p\n#panic(\"message\")\n"
@@ -1554,6 +1599,62 @@ graph_retained_program_resolves_selected_when_variables :: proc(t: ^testing.T) {
 		expected := semantic.Retained_Program_Stage.Completeness
 		if path == "/retained-when-variable-attribute" {expected = .Resolution}
 		testing.expect_value(t, result.stage, expected)
+	}
+}
+
+@(test)
+graph_retained_program_checks_generic_record_alignment :: proc(t: ^testing.T) {
+	for path in ([?]string{
+		"/retained-poly-align", "/retained-poly-align-wrapped", "/retained-poly-align-invalid",
+		"/retained-poly-align-shadow", "/retained-poly-align-cell",
+		"/retained-poly-deferred-field", "/retained-poly-deferred-field-wrapped",
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness
+		if path == "/retained-poly-align-invalid" || path == "/retained-poly-align-shadow" {expected = .Resolution}
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
+		if path == "/retained-poly-align-invalid" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		}
+	}
+}
+
+@(test)
+graph_retained_program_reports_generic_alignment_errors :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, start: int}{
+		{"/retained-poly-align-value", len("package p\nalignment: int\nCell :: struct($T: typeid) #align")},
+		{"/retained-poly-align-value-wrapped", len("package p\nalignment: (int)\nCell :: (struct($T: typeid) #align")},
+		{"/retained-poly-align-boolean", len("package p\nCell :: struct($T: typeid) #align")},
+		{"/retained-poly-align-boolean-wrapped", len("package p\nCell :: (struct($T: typeid) #align")},
+		{"/retained-poly-align-power", len("package p\nCell :: struct($T: typeid) #align")},
+		{"/retained-poly-align-power-wrapped", len("package p\nCell :: (struct($T: typeid) #align")},
+		{"/retained-poly-align-large", len("package p\nCell :: struct($T: typeid) #align")},
+		{"/retained-poly-align-large-wrapped", len("package p\nCell :: (struct($T: typeid) #align")},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Resolution)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		testing.expect_value(t, result.first.start, u64(example.start))
 	}
 }
 

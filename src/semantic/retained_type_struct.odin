@@ -256,6 +256,16 @@ retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.No
 	value, covered, value_error := retained_struct_alignment(input, operand)
 	if value_error != .None {return 0, value_error}
 	if !covered {
+		if operand.mode == .Value || operand.mode == .Variable {
+			if operand.type == 0 || input.diagnostics == nil {return 0, retained_uncovered_node(argument_input, report)}
+			part, part_error := syntax.node(input.tree, argument)
+			if part_error != .None {return 0, .Invalid_Value}
+			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM074", severity = .Error, primary = part.span, message = "#align must be a constant",
+			})
+			if record_error != .None {return 0, record_error}
+			return 0, .None
+		}
 		data := (^Retained_Checker_Data)(input.checker)
 		if operand.mode != .Constant || operand.type == 0 || operand.exact == 0 ||
 		   u64(operand.exact) > u64(len(data.values)) {

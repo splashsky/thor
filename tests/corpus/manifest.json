@@ -70387,6 +70387,110 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_poly_align_nonconstant",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be a constant"
+    },
+    {
+      "id": "m3runtime_poly_align_nonconstant_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_nonconstant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be a constant"
+    },
+    {
+      "id": "m3runtime_poly_align_noninteger",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_noninteger",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be an integer"
+    },
+    {
+      "id": "m3runtime_poly_align_noninteger_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_noninteger_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be an integer"
+    },
+    {
+      "id": "m3runtime_poly_align_nonpower",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_nonpower",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be a power of 2, got 3"
+    },
+    {
+      "id": "m3runtime_poly_align_nonpower_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_nonpower_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align must be a power of 2, got 3"
+    },
+    {
+      "id": "m3runtime_poly_align_toolarge",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_toolarge",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align too large, 18446744073709551616"
+    },
+    {
+      "id": "m3runtime_poly_align_toolarge_wrapped",
+      "category": "type_rejection",
+      "path": "cases/m3runtime_poly_align_toolarge_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align too large, 18446744073709551616"
+    },
+    {
+      "id": "m3runtime_poly_aligned_cell",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_poly_aligned_cell",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_poly_aligned_cell_wrapped",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_poly_aligned_cell_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_poly_deferred_field",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_poly_deferred_field",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_poly_deferred_field_wrapped",
+      "category": "checker_generics",
+      "path": "cases/m3runtime_poly_deferred_field_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

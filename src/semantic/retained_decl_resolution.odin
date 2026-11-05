@@ -399,6 +399,12 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		if record_error != .None {return {}, record_error}
 		if recognized {
 			delete(record.parameters)
+			if input.diagnostics != nil && input.diagnostics.message_count != diagnostics_before {
+				operand := Retained_Operand{mode = .Invalid}
+				data.declarations[index].operand = operand
+				data.declarations[index].state = .Failed
+				return operand, .None
+			}
 			operand := Retained_Operand{mode = .Generic_Record, symbol = symbol, generic_record_owner = symbol}
 			data.declarations[index].operand = operand
 			data.declarations[index].state = .Resolved

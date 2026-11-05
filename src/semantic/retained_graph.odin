@@ -719,7 +719,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				}
 				if resolve_error != .None {return {}, resolve_error}
 				valid_mode := operand.mode == .Variable if kind == .Variable else operand.mode == .Type ||
-				              kind == .Constant && operand.mode == .Constant
+				              kind == .Constant && (operand.mode == .Constant || operand.mode == .Generic_Record)
 				if sink.message_count != 0 || !valid_mode {
 					if sink.message_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct

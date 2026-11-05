@@ -912,6 +912,8 @@ uncovered.
 Aggregate alignments that are proven one-limb integers but are not positive
 powers of two report the reference diagnostic and recover without an alignment
 override. The recovered aggregate is not a proven valid type.
+Proven runtime values or variables used as alignment operands report that the
+alignment must be constant; absent diagnostic storage remains uncovered.
 Proven constant alignment operands of noninteger type or exact value report
 the reference integer diagnostic and likewise recover an unproven aggregate.
 Integer alignment magnitudes of at least 2^28 report the reference oversized
@@ -925,10 +927,12 @@ source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
 `Addressing_Mode.Generic_Record` has a nonzero artifact-scoped
 `generic_record_owner` identifying the original collected definition; its
-`type` and `exact` are zero. It establishes a supported template header only:
-it is neither a complete declaration nor a checked instance. Consumers must
-not count it as a checked declaration, use it as an ordinary value or type, or
-enter lowering on its evidence. Other modes have zero generic record owner.
+`type` and `exact` are zero. It establishes a supported template header and
+its represented declaration-time obligations, not a checked instance. The
+program checker may advance past that declaration because the reference defers
+its polymorphic fields until instantiation; it must still check every use and
+the rest of the graph. Consumers must not use it as an ordinary value or type,
+or enter lowering on its evidence. Other modes have zero generic record owner.
 `diverges` is true only on an unchanged, successfully checked call operand
 or transparently parenthesized call operand guaranteed not to return normally.
 Consumers must check the expression's error result, diagnostic state, `No_Value` mode and matching
@@ -6187,9 +6191,14 @@ argument mismatches remain uncovered. The call checks each concrete instance. Ca
 parentheses and wrapped type arguments are handled by the ordinary expression
 and type resolvers, and the declaration type-shape resolver handles transparent
 definition wrappers. Recognized declarations must have no attributes,
-parameter specializations, tags or defaults. An optional `where` expression
-list is checked in source order after instance parameters are bound and before
-fields are checked. A checked constant boolean false produces the reference
+parameter specializations or defaults. Represented struct tags are checked in
+the declaration scope with parameter names shadowing outer bindings, and again
+in the bound instance scope before the `where` clause and fields. An alignment
+depending on an unbound parameter remains uncovered rather than reading a
+shadowed outer binding. The instance uses the checked tags and alignment with
+the injected target layout. Other unrepresented tags remain uncovered.
+An optional `where` expression list is checked in source order after instance
+parameters are bound and before fields are checked. A checked constant boolean false produces the reference
 `SEM060` finding when its expression and bound definitions can be rendered;
 the finding carries the declaration-site caller location and no instance is
 completed. A second failure at the same condition in one diagnostic sink remains
