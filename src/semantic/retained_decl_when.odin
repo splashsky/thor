@@ -486,8 +486,8 @@ retained_collect_when_impl :: proc(input: Retained_Check_Input, declarations: []
 		for declaration in declarations[start:count] {
 			kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
 			if kind_error != .None {return count, statement_count, kind_error}
-			if kind == .Constant || kind == .Procedure {
-				if register_error := retained_register_declaration(input.checker, input.scope, declaration); register_error != .None {
+			if kind == .Constant || kind == .Procedure || kind == .Type_Name {
+				if register_error := retained_register_entity_declaration(input.checker, input.scope, declaration); register_error != .None {
 					return count, statement_count, register_error
 				}
 				for &entry in data.declarations {

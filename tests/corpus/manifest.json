@@ -19923,6 +19923,42 @@
       "diagnostic_contains": "Unknown attribute"
     },
     {
+      "id": "m3decl_foreign_nonprocedure_constant",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_nonprocedure_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block, got basic literal"
+    },
+    {
+      "id": "m3decl_foreign_nonprocedure_constant_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_nonprocedure_constant_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block, got basic literal"
+    },
+    {
+      "id": "m3decl_foreign_nonprocedure_type",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_nonprocedure_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block, got struct type"
+    },
+    {
+      "id": "m3decl_foreign_nonprocedure_type_wrapped",
+      "category": "foreign_error",
+      "path": "cases/m3decl_foreign_nonprocedure_type_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block, got struct type"
+    },
+    {
       "id": "m3decl_foreign_variable_unknown_attribute",
       "category": "foreign_error",
       "path": "cases/m3decl_foreign_variable_unknown_attribute",

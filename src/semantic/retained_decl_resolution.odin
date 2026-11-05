@@ -117,7 +117,7 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 		}
 		return .Invalid_Value
 	}
-	if symbol.kind == .Type_Name {return .Invalid_Kind}
+	if symbol.kind == .Type_Name && (!allow_variable || symbol.type != 0) {return .Invalid_Kind}
 	if symbol.kind == .Variable && symbol.type != 0 {return .Invalid_Type}
 	if len(data.declarations) == max(int) {return .Too_Large}
 	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}

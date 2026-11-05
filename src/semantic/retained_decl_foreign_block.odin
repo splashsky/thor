@@ -26,7 +26,7 @@ retained_foreign_direct_members_collected :: proc(tree: syntax.Tree, child: synt
 		if error != .None {return false, .Invalid_Value}
 	}
 	if node.kind != .Foreign_Value_Declaration {return false, .None}
-	_, _, count, supported, member_error := retained_foreign_value(tree, declaration)
+	_, _, _, count, supported, member_error := retained_foreign_value(tree, declaration)
 	if member_error != .None {return false, member_error}
 	if !supported {return false, .None}
 	for ordinal in 0..<count {
@@ -40,6 +40,76 @@ retained_foreign_direct_members_collected :: proc(tree: syntax.Tree, child: synt
 		if matches != 1 {return false, .None}
 	}
 	return true, .None
+}
+
+@(private="package", require_results)
+retained_foreign_nonprocedure_diagnostic :: proc(input: Retained_Check_Input, member: Retained_Foreign_Member, report: ^Uncovered_Report) -> Error {
+	if member.initializer == 0 {return .Invalid_Value}
+	_, initializer, error := retained_builtin_unparen(input.tree, member.initializer)
+	if error != .None {return error}
+	description := ""
+	#partial switch initializer.kind {
+	case .Identifier_Expression:
+		supported: bool
+		description, supported, error = retained_directive_argument_description(input, initializer)
+		if error != .None {return error}
+		if !supported {description = "identifier"}
+	case .Struct_Type:
+		description = "struct type"
+	case .Union_Type:
+		description = "union type"
+	case .Enum_Type:
+		description = "enum type"
+	case .Pointer_Type:
+		description = "pointer type"
+	case .Multi_Pointer_Type:
+		description = "multi pointer type"
+	case .Array_Type, .Slice_Type:
+		description = "array type"
+	case .Dynamic_Array_Type:
+		description = "dynamic array type"
+	case .Fixed_Dynamic_Array_Type:
+		description = "fixed capacity dynamic array type"
+	case .Map_Type:
+		description = "map type"
+	case .Matrix_Type:
+		description = "matrix type"
+	case .Bit_Set_Type:
+		description = "bit set type"
+	case .Bit_Field_Type:
+		description = "bit field type"
+	case .Distinct_Type:
+		description = "distinct type"
+	case .Helper_Type:
+		description = "helper type"
+	case .Procedure_Type:
+		description = "procedure type"
+	case:
+		supported: bool
+		description, supported, error = retained_directive_argument_description(input, initializer)
+		if error != .None {return error}
+		if !supported {return retained_uncovered_node(input, report)}
+	}
+	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+	name, name_error := syntax.node(input.tree, member.name)
+	if name_error != .None || name.kind != .Name {return .Invalid_Value}
+	prefix := "Only procedures and variables are allowed to be in a foreign block, got "
+	if len(description) > max(int) - len(prefix) {return .Too_Large}
+	message := make([]u8, len(prefix) + len(description), input.scratch)
+	if message == nil {return .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, prefix)
+	at += copy(message[at:], description)
+	finding := diagnostic.Message{
+		code = "SEM070", severity = .Error, primary = name.span, message = string(message[:at]),
+	}
+	notes: [1]string
+	if initializer.kind == .Procedure_Type {
+		notes[0] = "\tDid you forget to append '---' to the procedure?"
+		finding.notes = notes[:]
+	}
+	if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {return diagnostic_error}
+	return retained_uncovered_node(input, report)
 }
 
 @(require_results)
@@ -125,6 +195,11 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 		if member_error == .Uncovered_Construct {uncovered = true; continue}
 		if member_error != .None {return false, member_error}
 		if member.block != block.id || member.declaration.collected != record.declaration {return false, .Invalid_Value}
+		if member.kind == .Constant || member.kind == .Type_Name {
+			diagnostic_error := retained_foreign_nonprocedure_diagnostic(member_input, member, report)
+			if diagnostic_error == .Uncovered_Construct {uncovered = true; continue}
+			return false, diagnostic_error
+		}
 		if !library_checked {
 			library, library_error := retained_check_foreign_member_library(member_input, record.declaration.symbol, report)
 			if library_error != .None {return false, library_error}
@@ -137,7 +212,13 @@ retained_check_foreign_block :: proc(input: Retained_Check_Input, pending: ^Reta
 			if group.declaration == member_input.node {group_index = index; break}
 		}
 		if group_index < 0 {
-			if record.declaration.value_index != 0 {return false, .Invalid_Value}
+			if record.declaration.value_index != 0 {
+				declaration, declaration_error := syntax.node(input.tree, member_input.node)
+				if declaration_error != .None {return false, .Invalid_Value}
+				parent, parent_error := syntax.node(input.tree, declaration.parent)
+				if parent_error != .None {return false, .Invalid_Value}
+				if parent.kind == .Attributed_Declaration {uncovered = true; continue}
+			}
 			group_index = group_count
 			group_count += 1
 			group := &groups[group_index]

@@ -136,7 +136,7 @@ retained_pending_foreign_tracks_selected_blocks_and_members :: proc(t: ^testing.
 }
 
 @(test)
-retained_pending_foreign_keeps_other_collection_failures :: proc(t: ^testing.T) {
+retained_pending_foreign_collects_constants_and_keeps_import_obligations :: proc(t: ^testing.T) {
 	text := "package p\nforeign { bad :: 1 }\nforeign import lib \"system:c\"\n"
 	bundle := check_text("foreign_pending.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
@@ -152,12 +152,13 @@ retained_pending_foreign_keeps_other_collection_failures :: proc(t: ^testing.T) 
 	file, _ := semantic.artifact_scope(artifact, pkg, .File)
 	declarations: [2]semantic.Collected_Declaration
 	blocks: [1]semantic.Retained_Pending_Foreign_Block
-	pending := semantic.Retained_Pending_Foreign{blocks = blocks[:]}
+	members: [1]semantic.Retained_Pending_Foreign_Member
+	pending := semantic.Retained_Pending_Foreign{blocks = blocks[:], members = members[:]}
 	collected, error := semantic.collect_retained_pending_file_foreign_declarations(
 		artifact, pkg, file, bundle.snapshot, tree, declarations[:], &pending,
 	)
-	testing.expect(t, error == .None && collected.uncovered == 2 && collected.binding_uncovered == 1)
-	testing.expect(t, pending.block_count == 1 && pending.member_count == 0)
+	testing.expect(t, error == .None && collected.count == 2 && collected.uncovered == 1 && collected.binding_uncovered == 0)
+	testing.expect(t, pending.block_count == 1 && pending.member_count == 1 && members[0].declaration == declarations[0])
 }
 
 @(test)

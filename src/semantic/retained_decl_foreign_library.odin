@@ -12,7 +12,7 @@ Retained_Foreign_Library_Result :: struct {
 @(private="package")
 Retained_Foreign_Member :: struct {
 	declaration: Retained_Declaration,
-	block, name: syntax.Node_ID,
+	block, name, initializer: syntax.Node_ID,
 	kind: Symbol_Kind,
 }
 
@@ -45,9 +45,21 @@ retained_foreign_registered_member :: proc(input: Retained_Check_Input, symbol: 
 		file_found = true
 	}
 	if !file_found {return {}, retained_uncovered_node(input, report)}
-	names, member_kind, member_count, supported, member_error := retained_foreign_value(input.tree, input.node)
+	names, values, member_kind, member_count, supported, member_error := retained_foreign_value(input.tree, input.node)
 	if member_error != .None {return {}, member_error}
 	if !supported {return {}, retained_uncovered_node(input, report)}
+	initializer := syntax.Node_ID(0)
+	if values != 0 {
+		initializer_error: syntax.Error
+		initializer, initializer_error = syntax.first_child(input.tree, values)
+		if initializer_error != .None || initializer == 0 {return {}, .Invalid_Value}
+		for ordinal := 0; ordinal < entry.collected.value_index; ordinal += 1 {
+			initializer, initializer_error = syntax.next_sibling(input.tree, initializer)
+			if initializer_error != .None || initializer == 0 {return {}, .Invalid_Value}
+		}
+		member_kind, member_error = retained_foreign_initializer_kind(input.tree, initializer)
+		if member_error != .None {return {}, member_error}
+	}
 	if member_kind != artifact.symbols[int(symbol) - 1].kind || entry.collected.value_index >= member_count {
 		return {}, .Invalid_Value
 	}
@@ -99,13 +111,16 @@ retained_foreign_registered_member :: proc(input: Retained_Check_Input, symbol: 
 	body, matched, block_error := retained_foreign_block(input.tree, block)
 	if block_error != .None {return {}, block_error}
 	if !matched || body != current {return {}, .Invalid_Value}
-	return {declaration = entry, block = block, name = name, kind = member_kind}, .None
+	return {declaration = entry, block = block, name = name, initializer = initializer, kind = member_kind}, .None
 }
 
 @(require_results)
 retained_check_foreign_member_library :: proc(input: Retained_Check_Input, symbol: Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error) {
 	member, member_error := retained_foreign_registered_member(input, symbol, report)
 	if member_error != .None {return {}, member_error}
+	if member.kind != .Procedure && member.kind != .Variable {
+		return {}, retained_uncovered_node(input, report)
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}

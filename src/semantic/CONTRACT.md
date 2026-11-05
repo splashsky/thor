@@ -273,7 +273,10 @@ foreign import declaration and has ordinal zero. Every such import is still
 reported as uncovered: path resolution and attribute checking are separate
 obligations, and collection is not proof that the library is valid. A foreign
 block collects
-supported direct variables and procedure literals in source order. Literal
+direct variables and constant-initialized names in source order. Each initializer
+is provisionally classified as a procedure literal, a syntactic type name, or
+a constant; resolution and invalid foreign-member diagnostics remain separate.
+Literal
 `private` attributes on the block and its members determine package- or
 file-private visibility; other attributes are not checked by collection. An
 unsupported member does not suppress supported siblings, and empty statements
@@ -351,8 +354,8 @@ and cannot authorize compilation.
 
 `retained_check_foreign_member_library(input: Retained_Check_Input, symbol:
 Symbol_ID, report: ^Uncovered_Report) -> (Retained_Foreign_Library_Result, Error)`
-resolves the library of one registered package/file foreign member. The input
-node and symbol must identify that exact collected member, in its declaring
+resolves the library of one registered package/file foreign variable or
+procedure. The input node and symbol must identify that exact collected member, in its declaring
 file's tree and scope. The caller establishes the member is active, including
 all enclosing selected `when` branches, has checked collection and names, and
 supplies the complete selected-reference package, file and universe scopes.
@@ -599,6 +602,10 @@ statements remain uncovered; no partial check establishes their validity.
 An uncovered member or shared member attribute does not prevent independent
 members in the same block from being checked and registered. The block still
 returns `Uncovered_Construct`, retaining its reports and any checked members.
+For registered nonprocedure constants and syntactic type names, it records the
+reference foreign-member diagnostic when the initializer's description is
+known, then remains uncovered until the initializer and its other obligations
+are checked. Unrecognized initializer forms remain uncovered without guessing.
 False with no error means a diagnostic was recorded. Even after a diagnostic,
 the caller must check independent declarations and expression/body obligations
 where the reference does so, subject to the error limit. Success does not
@@ -760,7 +767,7 @@ members retain the enclosing block's visibility and the file's default
 visibility; member attributes, foreign libraries, types and bodies remain
 separate checking obligations. Nested conditions use the same selection rule.
 Within each selected block it collects and registers immediate
-constants and syntactic procedure declarations before evaluating nested `when`
+constants, syntactic type names and syntactic procedure declarations before evaluating nested `when`
 nodes, in source order. Those declarations are marked selected before nested
 conditions use them; inactive branches do not register declarations.
 `else when` is checked only when reached. It returns
@@ -1212,7 +1219,8 @@ pointer in the record.
 Procedure declarations resolve their checked signature separately from their
 body; this does not establish body, effects or complete declaration checking.
 `retained_register_entity_declaration(checker, file_scope, declaration) -> Error`
-accepts the same records and additionally accepts package/file variables. The
+accepts the same records and additionally accepts package/file variables and
+unresolved syntactic type-name symbols collected from foreign declarations. The
 caller must supply the actual collected declaration and its declaring file
 scope, after collecting its binding; this records identity, not proof that its
 initializer or other obligations have been checked. The original symbol kind
