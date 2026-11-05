@@ -218,6 +218,17 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 		input.expected_type = union_type
 		input.retention_owner = owner if index == 0 else 0
 		value, error = check_retained_expression(input, &report)
+		if index == 1 || index == 3 {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				expected := "Invalid type 'union {enum int {Missing}, enum int {Missing}}' for implicit selector expression '.Missing'"
+				if index == 3 {expected = "Invalid type 'union {enum int {Other}, int}' for implicit selector expression '.Missing'"}
+				testing.expect_value(t, messages[0].message, expected)
+			}
+			sink.message_count, sink.text_count = 0, 0
+			continue
+		}
 		if index != 0 {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 			continue
@@ -249,6 +260,20 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, value.type, enum_type)
 	testing.expect_value(t, value.symbol, symbol)
+	string_type, _ := retained_typed_basic(artifact, .String)
+	anonymous_members, _ := artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, retained_union_add(artifact, anonymous_members, base, {}), Error.None) ||
+	   !testing.expect_value(t, retained_union_add(artifact, anonymous_members, string_type, {}), Error.None) {return}
+	input.expected_type, error = retained_union_type(artifact, anonymous_members)
+	if !testing.expect_value(t, error, Error.None) {return}
+	value, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Invalid type 'union {int, string}' for implicit selector expression '.Missing'")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
+	}
+	sink.message_count, sink.text_count = 0, 0
 	named_members, _ := artifact_scope(artifact, scope, .Block)
 	named_enum, named_enum_error := retained_enum_type(artifact, named_members, base, description)
 	if !testing.expect_value(t, named_enum_error, Error.None) {return}

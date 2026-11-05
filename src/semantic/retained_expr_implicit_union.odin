@@ -16,7 +16,11 @@ retained_implicit_union_selector :: proc(input: Retained_Check_Input, report: ^U
 		arena: mem.Dynamic_Arena
 		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
 		defer mem.dynamic_arena_destroy(&arena)
-		type_name, rendered := render_member_nominal(checker.artifact, input.expected_type, mem.dynamic_arena_allocator(&arena))
+		scratch := mem.dynamic_arena_allocator(&arena)
+		type_name, rendered := render_member_nominal(checker.artifact, input.expected_type, scratch)
+		if !rendered {
+			type_name, rendered = render_member_type(checker.artifact, input.expected_type, input.description, scratch)
+		}
 		if !rendered {return retained_expr_uncovered(input, report)}
 		return retained_invalid_implicit_selector(input, report, node, name, spelling, type_name)
 	}

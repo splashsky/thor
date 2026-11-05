@@ -2773,9 +2773,10 @@ named types report uncovered, while invalid handles propagate.
 A retained union hint recursively selects a member when exactly one variant
 resolves it, returning the selected complete enum's operand and recording its
 reference dependency. An ambiguous nested union contributes no match to its
-parent; a proven nominal union with no unique outer match reports the reference
-invalid-type diagnostic at the selector name. Incomplete variants, excessive
-depth, unrenderable union names and legacy union policies fail closed. Other implicit-selector type rules
+parent; a proven union with no unique outer match reports the reference
+invalid-type diagnostic at the selector name when its type can be rendered.
+Incomplete variants, excessive depth, unrenderable union types and legacy union
+policies fail closed. Other implicit-selector type rules
 remain uncovered. Comparisons
 accept operands of the same complete retained enum type, folding constants
 through exact comparison and yielding an untyped boolean. If exactly one
