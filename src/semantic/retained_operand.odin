@@ -17,6 +17,20 @@ Retained_Value_Class :: enum {
 }
 
 @(private="package", require_results)
+retained_operand_nonconstant :: proc(input: Retained_Check_Input, operand: Retained_Operand, expected: syntax.Node_ID) -> (bool, Error) {
+	node, node_error := syntax.node(input.tree, expected)
+	if node_error != .None {return false, .Invalid_Value}
+	if operand.provenance != (syntax.Node_Ref{expected, node.span}) {return false, .None}
+	if operand.mode == .Variable || operand.mode == .Context {return true, .None}
+	if operand.mode != .Value {return false, .None}
+	if operand.call_falls_through {return true, .None}
+	if operand.nonconstant_origin == 0 {return false, .None}
+	unwrapped, _, error := retained_builtin_unparen(input.tree, expected)
+	if error != .None {return false, error}
+	return unwrapped == operand.nonconstant_origin, .None
+}
+
+@(private="package", require_results)
 retained_operand_is_tuple :: proc(artifact: Artifact, operand: Retained_Operand) -> (bool, Error) {
 	if operand.type == 0 {return false, .None}
 	info, error := type_info(artifact, operand.type)

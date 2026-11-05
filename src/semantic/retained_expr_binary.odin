@@ -277,7 +277,14 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
 			if type_error != .None {return {}, type_error}
 			result := Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}
-			if left.mode != .Constant || right.mode != .Constant {return result, .None}
+			if left.mode != .Constant || right.mode != .Constant {
+				left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
+				if left_error != .None {return {}, left_error}
+				right_runtime, right_error := retained_operand_nonconstant(input, right, right_id)
+				if right_error != .None {return {}, right_error}
+				if left_runtime || right_runtime {result.nonconstant_origin = input.node}
+				return result, .None
+			}
 			if left.exact == 0 || u64(left.exact) > u64(len(data.values)) ||
 			   right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 			left_value := data.values[int(left.exact) - 1].value
@@ -426,7 +433,14 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		result.type, error = retained_untyped_basic(data.artifact, .Bool)
 		if error != .None {return {}, error}
 	}
-	if left.mode != .Constant || right.mode != .Constant {return result, .None}
+	if left.mode != .Constant || right.mode != .Constant {
+		left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
+		if left_error != .None {return {}, left_error}
+		right_runtime, right_error := retained_operand_nonconstant(input, right, right_id)
+		if right_error != .None {return {}, right_error}
+		if left_runtime || right_runtime {result.nonconstant_origin = input.node}
+		return result, .None
+	}
 	if left.exact == 0 || u64(left.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 	left_value := data.values[int(left.exact) - 1].value
 	right_value := data.values[int(right.exact) - 1].value

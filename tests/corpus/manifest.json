@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3stmt_local_static_binary", "category": "expression_rejection", "path": "cases/m3stmt_local_static_binary", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
+    {"id": "m3stmt_local_static_binary_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_static_binary_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
+    {"id": "m3stmt_local_static_binary_constant", "category": "checker_statements", "path": "cases/m3stmt_local_static_binary_constant", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3stmt_local_static_binary_constant_wrapped", "category": "checker_statements", "path": "cases/m3stmt_local_static_binary_constant_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3stmt_local_static_call", "category": "expression_rejection", "path": "cases/m3stmt_local_static_call", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
     {"id": "m3stmt_local_static_call_wrapped", "category": "expression_rejection", "path": "cases/m3stmt_local_static_call_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "default value must be constant"},
     {"id": "m3stmt_local_all_blank_storage", "category": "expression_rejection", "path": "cases/m3stmt_local_all_blank_storage", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "No new declarations on the left hand side"},

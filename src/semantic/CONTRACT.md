@@ -901,6 +901,15 @@ or from a matching registered lexical variable, or an array, slice,
 dynamic-array or multi-pointer index whose writable origin is proven. It is false by
 default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
+`nonconstant_origin` is a tree-scoped node ID proving that the reference
+classifies an unchanged expression as nonconstant. It is recorded for checked
+lexical variable references and checked binary operations with a proven
+nonconstant operand; transparent parentheses preserve it. Zero means unknown,
+not constant. Consumers authenticate the current provenance and its unwrapped
+node against this origin. The package-private `retained_operand_nonconstant`
+performs that check, also recognizing variable/context modes and checked
+fallthrough calls. It borrows the tree and operand for the call, allocates and
+retains nothing, reports invalid tree inputs, and is deterministic.
 When a direct `#simd` array has a proven but unsupported element type, type
 resolution records the reference diagnostic at the element and recovers as the
 ordinary array. With a supported element and a zero or non-power-of-two count,
@@ -6232,7 +6241,8 @@ model's diagnostic displays its bytes only through the first NUL. A checked
 static or thread-local local has static storage; a valid `rodata` local is
 read-only and requires the explicit `static` attribute. The checker diagnoses
 proven nonconstant static initializers, including unchanged checked ordinary
-procedure calls, and invalid attribute uses while leaving unproved constantness
+procedure calls and binary expressions with a proven nonconstant operand,
+and invalid attribute uses while leaving unproved constantness
 uncovered. A directly deferred attributed declaration
 reports the declaration-in-defer diagnostic without evaluating its attributes;
 static and thread-local declarations inside a deferred block report their own

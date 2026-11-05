@@ -17,6 +17,46 @@ retained_parenthesized_expression_propagates_uncovered_child :: proc(t: ^testing
 		{kind = .Close_Paren, span = {1, 4, 5}, origin = 4},
 		{kind = .EOF, span = {1, 5, 5}, origin = 5},
 	}
+
+	@(test)
+	retained_nonconstant_evidence_requires_unchanged_origin :: proc(t: ^testing.T) {
+		snapshot, snapshot_error := source.create_snapshot(1, "input", "(x)", context.allocator)
+		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [?]syntax.Token{
+			{kind = .Open_Paren, span = {1, 0, 1}},
+			{kind = .Identifier, span = {1, 1, 2}, origin = 1},
+			{kind = .Close_Paren, span = {1, 2, 3}, origin = 2},
+			{kind = .EOF, span = {1, 3, 3}, origin = 3},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 3}, tokens = {0, 4}},
+			{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
+			{kind = .Identifier_Expression, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		input := Retained_Check_Input{tree = tree}
+		operand := Retained_Operand{mode = .Value, provenance = {2, nodes[1].span}, nonconstant_origin = 3}
+		proven, error := retained_operand_nonconstant(input, operand, 2)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, proven)
+		operand.nonconstant_origin = 2
+		proven, error = retained_operand_nonconstant(input, operand, 2)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, !proven)
+		operand.nonconstant_origin = 3
+		operand.provenance = {3, nodes[2].span}
+		proven, error = retained_operand_nonconstant(input, operand, 2)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, !proven)
+		operand.provenance = {2, nodes[1].span}
+		operand.mode = .Constant
+		proven, error = retained_operand_nonconstant(input, operand, 2)
+		testing.expect_value(t, error, Error.None)
+		testing.expect(t, !proven)
+	}
 	nodes := [5]syntax.Node{
 		{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
 		{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},

@@ -141,6 +141,7 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 				return {}, dependency_error
 			}
 			binding.provenance = {input.node, node.span}
+			binding.nonconstant_origin = input.node
 			return binding, .None
 		}
 		if binding_error != .Unresolved {return {}, binding_error}

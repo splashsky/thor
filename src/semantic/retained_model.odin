@@ -224,4 +224,5 @@ Retained_Operand :: struct {
 	call_falls_through: bool,
 	optional_exit_statement: bool,
 	writable_indirect: bool,
+	nonconstant_origin: syntax.Node_ID,
 }

@@ -79,25 +79,13 @@ retained_stmt_storage_initializer_check :: proc(input: Retained_Check_Input, rep
 		return .None
 	}
 	if !arity_mismatch && operand.mode == .Constant {return .None}
-	nonconstant := arity_mismatch || operand.mode == .Variable || operand.mode == .Context
-	if !nonconstant && operand.mode == .Value && operand.call_falls_through {
-		node, node_error := syntax.node(input.tree, input.node)
-		if node_error != .None {return .Invalid_Value}
-		if operand.provenance != (syntax.Node_Ref{input.node, node.span}) {
-			return retained_uncovered_node(input, report)
-		}
-		nonconstant = true
+	nonconstant := arity_mismatch
+	if !nonconstant {
+		known, known_error := retained_operand_nonconstant(input, operand, input.node)
+		if known_error != .None {return known_error}
+		nonconstant = known
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	if !nonconstant && operand.mode == .Value && operand.symbol != 0 {
-		kind, kind_error := symbol_kind(data.artifact, operand.symbol)
-		if kind_error != .None {return kind_error}
-		if kind == .Variable {
-			registered, registered_error := retained_lexical_operand(input.checker, input.scope, operand.symbol)
-			if registered_error != .None && registered_error != .Unresolved {return registered_error}
-			nonconstant = registered_error == .None && registered.mode == .Value && registered.type == operand.type
-		}
-	}
 	if !nonconstant && operand.type != 0 {
 		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
 		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
