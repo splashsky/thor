@@ -169,14 +169,13 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		nested.node, nested.expected_type = child, 0
 		operand, check_error := check_retained_expression(nested, report)
 		if check_error != .None {return {}, check_error}
-		composite := false
-		if operand.mode == .Constant || operand.mode == .Value {
-			_, child_node, unparen_error := retained_builtin_unparen(input.tree, child)
-			if unparen_error != .None {return {}, unparen_error}
-			composite = child_node.kind == .Composite_Expression
-		}
-		if !composite && operand.mode != .Variable && operand.mode != .Map_Index || operand.type == 0 {
-			return retained_expr_uncovered(input, report)
+		if operand.type == 0 {return retained_expr_uncovered(input, report)}
+		if operand.mode != .Variable && operand.mode != .Map_Index {
+			_, expression, expression_error := retained_builtin_unparen(input.tree, child)
+			if expression_error != .None {return {}, expression_error}
+			if expression.kind != .Composite_Expression || operand.mode != .Constant && operand.mode != .Value {
+				return retained_expr_uncovered(input, report)
+			}
 		}
 		checker := (^Retained_Checker_Data)(input.checker)
 		data, data_error := artifact_data(checker.artifact)
@@ -191,7 +190,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		pointer, pointer_error := artifact_pointer(checker.artifact, operand.type)
 		if pointer_error != .None {return {}, pointer_error}
 		mode := Addressing_Mode.Optional_Ok_Pointer if operand.mode == .Map_Index else Addressing_Mode.Value
-		origin := input.node if operand.mode == .Variable || composite else syntax.Node_ID(0)
+		origin := input.node if operand.mode != .Map_Index else syntax.Node_ID(0)
 		return {mode = mode, type = pointer, provenance = {input.node, node.span}, nonconstant_origin = origin}, .None
 	}
 	op: Exact_Unary

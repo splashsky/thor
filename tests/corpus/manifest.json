@@ -75559,6 +75559,12 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Procedure with the 'disabled' attribute may not have any return values"
-    }
+    },
+    {"id": "m3fmt_literal_address", "category": "checker_expressions", "path": "cases/m3fmt_literal_address", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_literal_address_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_literal_address_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_literal_constant", "category": "expression_rejection", "path": "cases/m3fmt_literal_constant", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "' is not a compile-time known constant"},
+    {"id": "m3fmt_literal_constant_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_literal_constant_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "' is not a compile-time known constant"},
+    {"id": "m3fmt_literal_alias", "category": "expression_rejection", "path": "cases/m3fmt_literal_alias", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "which is a constant"},
+    {"id": "m3fmt_literal_alias_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_literal_alias_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "which is a constant"}
   ]
 }
