@@ -27,16 +27,9 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	if visibility_error != .None {return false, visibility_error}
 	if !supported {return false, retained_uncovered_node(input, report)}
 	if private {
-		data := (^Retained_Checker_Data)(input.checker)
-		artifact, artifact_error := artifact_data(data.artifact)
-		if artifact_error != .None {return false, artifact_error}
-		if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) ||
-		   input.retention_owner == 0 || u64(input.retention_owner) > u64(len(artifact.symbols)) {
-			return false, .Invalid_Value
+		if check_error := retained_validate_collected_visibility(input, file_private, report); check_error != .None {
+			return false, check_error
 		}
-		symbol := artifact.symbols[int(input.retention_owner) - 1]
-		expected_scope := input.scope if file_private else artifact.scopes[int(input.scope) - 1].parent
-		if !symbol.private || symbol.scope != expected_scope {return false, retained_uncovered_node(input, report)}
 	}
 	found, found_private := false, false
 	group, group_error := syntax.first_child(input.tree, list)

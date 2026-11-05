@@ -1,5 +1,6 @@
 package semantic
 
+import "../source"
 import "../syntax"
 
 @(private="package")
@@ -210,10 +211,26 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 		return {}, retained_uncovered_node(declaration_input, report)
 	}
 	if declaration.parent != 1 {
-		if !entry.conditional_selected {return {}, retained_uncovered_node(declaration_input, report)}
 		parent, parent_error := syntax.node(declaration_input.tree, declaration.parent)
 		if parent_error != .None {return {}, .Invalid_Value}
-		if parent.kind == .Attributed_Declaration {return {}, retained_uncovered_node(declaration_input, report)}
+		if parent.kind == .Attributed_Declaration {
+			if parent.parent != 1 && !entry.conditional_selected {return {}, retained_uncovered_node(declaration_input, report)}
+			list, list_error := syntax.first_child(declaration_input.tree, declaration.parent)
+			if list_error != .None || list == 0 {return {}, .Invalid_Value}
+			view, view_error := source.view(declaration_input.snapshot)
+			if view_error != .None {return {}, .Invalid_Value}
+			only_private := true
+			private, file_private, supported, visibility_error := retained_attributed_visibility(
+				declaration_input.tree, list, view.text, declaration_input.text_reader, nil, nil, &only_private,
+			)
+			if visibility_error != .None {return {}, visibility_error}
+			if !supported || !private || !only_private {return {}, retained_uncovered_node(declaration_input, report)}
+			if visibility_error = retained_validate_collected_visibility(declaration_input, file_private, report); visibility_error != .None {
+				return {}, visibility_error
+			}
+		} else if !entry.conditional_selected {
+			return {}, retained_uncovered_node(declaration_input, report)
+		}
 	}
 	names := 0
 	part, part_error := syntax.first_child(declaration_input.tree, entry.collected.declaration)

@@ -70809,6 +70809,22 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_private_variable",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_private_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3runtime_private_variable_wrapped",
+      "category": "checker_expressions",
+      "path": "cases/m3runtime_private_variable_wrapped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
     }
   ]
 }

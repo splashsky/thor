@@ -1479,15 +1479,17 @@ deterministic for identical supplied inputs; cancellation is between calls.
 returns the initialized intrinsic atomic-order type operand for that exact
 entity, dispatches registered constants and enums to `retained_resolve_declaration`,
 and resolves a registered package/file variable on demand. The supported
-variable is an unattributed declaration either directly in a file or collected
-from a selected file-scope `when` by `retained_check_program`. Without an initializer, each
+variable is a declaration either directly in a file or collected from a selected
+file-scope `when` by `retained_check_program`. Its attributes must be absent or
+consist solely of a represented `private` form whose collected scope and
+visibility are verified. Without an initializer, each
 name resolves to its explicitly declared, proven non-polymorphic type; a
 direct or named empty union remains uncovered. With an initializer, the
 declaration must have one name and one initializer. The initializer must check as a value of a typed basic scalar, or
 an untyped boolean, integer, rune, float, or complex number which can be
 defaulted. An explicit type must resolve to a basic scalar and be assignable
 through the existing assignment checker. Untyped strings, aggregate values,
-multiple initialized names, attributes, and unsupported conversions
+multiple initialized names, other attributes, and unsupported conversions
 fail closed. Success sets the symbol's type and returns a variable operand;
 the exact initializer value is not a variable constant. An already assigned
 type or a changed symbol kind or resolved type fails closed. Package cycles

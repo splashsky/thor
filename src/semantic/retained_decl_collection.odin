@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package", require_results)
-retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
+retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, text: string, reader: Text_Literal_Reader, builtin: ^bool = nil, only_builtin: ^bool = nil, only_private: ^bool = nil) -> (private, file_private, supported: bool, error: Error) {
 	list_node, list_error := syntax.node(tree, list)
 	if list_error != .None || list_node.kind != .Attribute_List {return false, false, false, .Invalid_Value}
 	group, group_error := syntax.first_child(tree, list)
@@ -48,6 +48,7 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 			   name_node.span.end > u64(len(text)) {return false, false, false, .Invalid_Value}
 			attribute_name := text[int(name_node.span.start):int(name_node.span.end)]
 			if only_builtin != nil && attribute_name != "builtin" {only_builtin^ = false}
+			if only_private != nil && attribute_name != "private" {only_private^ = false}
 			if builtin != nil && attribute_name == "builtin" {
 				if builtin^ || argument != 0 {return false, false, false, .Uncovered_Construct}
 				builtin^ = true
@@ -92,6 +93,25 @@ retained_attributed_visibility :: proc(tree: syntax.Tree, list: syntax.Node_ID, 
 		if group_error != .None {return false, false, false, .Invalid_Value}
 	}
 	return private, file_private, true, .None
+}
+
+@(private="package", require_results)
+retained_validate_collected_visibility :: proc(input: Retained_Check_Input, file_private: bool, report: ^Uncovered_Report) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) ||
+	   input.retention_owner == 0 || u64(input.retention_owner) > u64(len(artifact.symbols)) {
+		return .Invalid_Value
+	}
+	scope := artifact.scopes[int(input.scope) - 1]
+	if scope.kind != .File || scope.parent == 0 || u64(scope.parent) > u64(len(artifact.scopes)) {
+		return .Invalid_Scope
+	}
+	symbol := artifact.symbols[int(input.retention_owner) - 1]
+	expected_scope := input.scope if file_private else scope.parent
+	if !symbol.private || symbol.scope != expected_scope {return retained_uncovered_node(input, report)}
+	return .None
 }
 
 @(private="package", require_results)
