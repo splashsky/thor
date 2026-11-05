@@ -168,7 +168,10 @@ given where a case exists.
 - An unknown declaration attribute can precede group membership errors (`m3generics_group_attributed_error`).
 - `..$T` accepts a spread slice; individual arguments report an ambiguous polymorphic variadic call (`m3generics_variadic_body`); incompatible elements are rejected (`m3generics_variadic_bound_mismatch`).
 - `#any_int` on a polymorphic type parameter is rejected at declaration with `$T` spelling (`m3generics_any_int_polymorphic_header`).
-- A nonconstant identifier passed to a value parameter is rejected at the identifier; a value-bound length mismatch is reported at the array argument.
+- A nonconstant identifier passed to a value parameter is rejected at the full
+  argument; parentheses are retained in its displayed spelling but interior
+  whitespace is removed (`m3generics_value_call_nonconstant_wrong_type` and
+  `_wrapped`). A value-bound length mismatch is reported at the array argument.
 - `$T/[]$E` keeps the distinct type for `T`; a distinct slice does not match a plain slice pattern (`m3generics_syntax_specialized_slice`).
 - False `where` reports type and exact constant spelling; a wrapped caller's location is its opening parenthesis (`m3generics_value_where_false`).
 - Record `where` runs after binding and before fields, with the record keyword as caller location; multiple failures merge into one finding and duplicate instances are suppressed (`m3generics_record_where_false`, `m3generics_record_where_order`).

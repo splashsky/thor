@@ -94,7 +94,9 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	if input.diagnostics == nil {return false, .None}
 	node, node_error := syntax.node(input.tree, id)
 	if node_error != .None {return false, .Invalid_Value}
-	if node.kind != .Identifier_Expression {return false, .None}
+	_, inner, shape_error := retained_builtin_unparen(input.tree, id)
+	if shape_error != .None {return false, shape_error}
+	if inner.kind != .Identifier_Expression {return false, .None}
 	trial := input
 	trial.diagnostics, trial.retention_owner, trial.expected_type = nil, 0, 0
 	value, value_error := retained_generic_trial_operand(trial, id, report)
@@ -105,22 +107,23 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	class, class_error := retained_value_class(checker.artifact, destination)
 	if class_error != .None {return false, class_error}
 	if class != .Integer {return false, .None}
-	view, view_error := source.view(input.snapshot)
-	if view_error != .None || source.validate_span(input.snapshot, node.span) != .None {return false, .Invalid_Value}
-	name := view.text[int(node.span.start):int(node.span.end)]
+	if source.validate_span(input.snapshot, node.span) != .None {return false, .Invalid_Value}
+	if node.span.end - node.span.start > u64(max(int)) {return false, .Too_Large}
+	size := int(node.span.end - node.span.start)
 	prefix := "Expected a constant value for this polymorphic name parameter, got "
-	if len(name) > max(int) - len(prefix) {return false, .Too_Large}
-	message := make([]u8, len(prefix) + len(name), input.scratch)
+	if size > max(int) - len(prefix) {return false, .Too_Large}
+	message := make([]u8, len(prefix) + size, input.scratch)
 	if message == nil {return false, .Allocation_Failed}
 	defer delete(message, input.scratch)
 	at := copy(message, prefix)
-	copy(message[at:], name)
+	length, spelling_error := retained_generic_where_spelling(input, id, message[at:])
+	if spelling_error != .None {return false, spelling_error}
 	recheck := input
 	recheck.node, recheck.expected_type, recheck.diagnostics = id, 0, nil
 	if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
 	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
 	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM015", severity = .Error, primary = node.span, message = string(message),
+		code = "SEM015", severity = .Error, primary = node.span, message = string(message[:at + length]),
 	})
 	return error == .None, error
 }
