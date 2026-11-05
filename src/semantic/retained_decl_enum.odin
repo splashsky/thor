@@ -9,12 +9,8 @@ retained_resolve_named_enum_declaration :: proc(input: Retained_Check_Input, ind
 	if artifact_error != .None {return {}, artifact_error}
 	entry := data.declarations[index]
 	if entry.declaring_scope != entry.file_scope {return {}, retained_uncovered_node(input, report)}
-	declaration, declaration_error := syntax.node(input.tree, entry.collected.declaration)
-	if declaration_error != .None {return {}, .Invalid_Value}
-	if declaration.parent != 0 {
-		parent, parent_error := syntax.node(input.tree, declaration.parent)
-		if parent_error != .None {return {}, .Invalid_Value}
-		if parent.kind == .Attributed_Declaration {return {}, retained_uncovered_node(input, report)}
+	if context_error := retained_validate_type_declaration_context(input, entry, report); context_error != .None {
+		return {}, context_error
 	}
 	symbol := entry.collected.symbol
 	info := artifact.symbols[int(symbol) - 1]

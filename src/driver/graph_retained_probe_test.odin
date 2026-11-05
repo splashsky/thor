@@ -1363,6 +1363,12 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-procedure-optimization-none" && path != "/retained-procedure-optimization-none-wrapped" &&
 	   path != "/retained-procedure-optimization-inline" && path != "/retained-procedure-optimization-inline-wrapped" &&
 	   path != "/retained-procedure-optimization-invalid" && path != "/retained-procedure-optimization-invalid-wrapped" &&
+	   path != "/retained-private-constructed-simd" && path != "/retained-private-constructed-simd-wrapped" &&
+	   path != "/retained-private-constructed-record" && path != "/retained-private-constructed-record-wrapped" &&
+	   path != "/retained-private-constructed-enum" && path != "/retained-private-constructed-enum-wrapped" &&
+	   path != "/retained-private-constructed-selected" && path != "/retained-private-constructed-selected-wrapped" &&
+	   path != "/retained-private-constructed-unknown" && path != "/retained-private-constructed-unknown-wrapped" &&
+	   path != "/retained-private-constructed-cross" && path != "/retained-private-constructed-cross-wrapped" &&
 	   path != "/retained-proc-alias" && path != "/retained-proc-alias-wrapped" &&
 	   path != "/retained-proc-alias-attribute" && path != "/retained-proc-no-bounds" &&
 	   path != "/retained-proc-no-bounds-wrapped" && path != "/retained-proc-bounds-override" &&
@@ -1760,6 +1766,34 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(optimization_mode=\"speed\") f :: proc() {}\n"
 	case "/retained-procedure-optimization-invalid-wrapped/a.odin":
 		text = "package p\nMode :: \"speed\"\n@(optimization_mode=(Mode)) f :: (proc() {})\n"
+	case "/retained-private-constructed-simd/a.odin":
+		text = "package p\n@(private=\"file\") Vec :: #simd[4]u32\nvalue: Vec\n"
+	case "/retained-private-constructed-simd-wrapped/a.odin":
+		text = "package p\n@(private=\"file\") Vec :: (#simd[4](u32))\nvalue: (Vec)\n"
+	case "/retained-private-constructed-record/a.odin":
+		text = "package p\n@(private) Pair :: struct{x:int}\nvalue: Pair\n"
+	case "/retained-private-constructed-record-wrapped/a.odin":
+		text = "package p\n@(private=\"file\") Pair :: (struct{x:(int)})\nvalue: (Pair)\n"
+	case "/retained-private-constructed-enum/a.odin":
+		text = "package p\n@(private) E :: enum {A,B}\nvalue: E\n"
+	case "/retained-private-constructed-enum-wrapped/a.odin":
+		text = "package p\n@(private=\"file\") E :: (enum {A,B})\nvalue: (E)\n"
+	case "/retained-private-constructed-selected/a.odin":
+		text = "package p\nwhen true { @(private) Vec :: #simd[4]u32 }\nvalue: Vec\n"
+	case "/retained-private-constructed-selected-wrapped/a.odin":
+		text = "package p\nwhen (true) { @(private=\"file\") Vec :: (#simd[4](u32)) }\nvalue: (Vec)\n"
+	case "/retained-private-constructed-unknown/a.odin":
+		text = "package p\n@(private, unknown) Vec :: #simd[4]u32\nvalue: Vec\n"
+	case "/retained-private-constructed-unknown-wrapped/a.odin":
+		text = "package p\n@(private, unknown) Vec :: (#simd[4](u32))\nvalue: (Vec)\n"
+	case "/retained-private-constructed-cross/a.odin":
+		text = "package p\n@(private=\"file\") Vec :: #simd[4]u32\n"
+	case "/retained-private-constructed-cross-wrapped/a.odin":
+		text = "package p\n@(private=\"file\") Vec :: (#simd[4](u32))\n"
+	case "/retained-private-constructed-cross/b.odin":
+		text = "package p\nvalue: Vec\n"
+	case "/retained-private-constructed-cross-wrapped/b.odin":
+		text = "package p\nvalue: (Vec)\n"
 	case "/retained-proc-alias/a.odin":
 		text = "package p\n@(require_results) original :: proc \"contextless\" () -> int {return 1}\nalias :: original\n"
 	case "/retained-proc-alias-wrapped/a.odin":
@@ -2224,6 +2258,11 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-procedure-optimization-none/b.odin", "/retained-procedure-optimization-none-wrapped/b.odin",
 	     "/retained-procedure-optimization-inline/b.odin", "/retained-procedure-optimization-inline-wrapped/b.odin",
 	     "/retained-procedure-optimization-invalid/b.odin", "/retained-procedure-optimization-invalid-wrapped/b.odin",
+	     "/retained-private-constructed-simd/b.odin", "/retained-private-constructed-simd-wrapped/b.odin",
+	     "/retained-private-constructed-record/b.odin", "/retained-private-constructed-record-wrapped/b.odin",
+	     "/retained-private-constructed-enum/b.odin", "/retained-private-constructed-enum-wrapped/b.odin",
+	     "/retained-private-constructed-selected/b.odin", "/retained-private-constructed-selected-wrapped/b.odin",
+	     "/retained-private-constructed-unknown/b.odin", "/retained-private-constructed-unknown-wrapped/b.odin",
 	     "/retained-proc-alias/b.odin", "/retained-proc-alias-wrapped/b.odin",
 	     "/retained-proc-alias-attribute/b.odin", "/retained-proc-no-bounds/b.odin",
 	     "/retained-proc-no-bounds-wrapped/b.odin", "/retained-proc-bounds-override/b.odin",
@@ -3018,6 +3057,35 @@ graph_retained_program_checks_separate_modules :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, description, context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_checks_private_constructed_types :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, accepted: bool}{
+		{"/retained-private-constructed-simd", true}, {"/retained-private-constructed-simd-wrapped", true},
+		{"/retained-private-constructed-record", true}, {"/retained-private-constructed-record-wrapped", true},
+		{"/retained-private-constructed-enum", true}, {"/retained-private-constructed-enum-wrapped", true},
+		{"/retained-private-constructed-selected", true}, {"/retained-private-constructed-selected-wrapped", true},
+		{"/retained-private-constructed-unknown", false}, {"/retained-private-constructed-unknown-wrapped", false},
+		{"/retained-private-constructed-cross", false}, {"/retained-private-constructed-cross-wrapped", false},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Completeness if example.accepted else .Resolution
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-private-constructed-cross" || example.path == "/retained-private-constructed-cross-wrapped" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Identifier_Expression)
+		}
 	}
 }
 

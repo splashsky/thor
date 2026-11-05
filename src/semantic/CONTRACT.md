@@ -1364,13 +1364,14 @@ a builtin similarly preserves its stable builtin ID and uses the alias symbol
 for source-name-sensitive call checks. Reserved builtin IDs remain uncovered
 when called unless their dispatcher is represented; resolving an alias does not
 establish that a builtin call is supported.
-An untyped, unattributed direct package/file enum declaration resolves to a
+An untyped package/file enum declaration resolves to a
 nominal type operand and promotes its existing constant symbol to a type-name.
 Its reserved identity is private until all fields succeed, and is reused for
 retries after uncovered or resource failures. Named member operands retain
 that nominal identity, including through forward expression references.
-Incomplete enum fields, local or attributed enums and parenthesized enum type
-expressions remain uncovered. A single-name package/file
+Represented `private` visibility and selected file-level conditional declarations
+are accepted after their collected scope is verified. Incomplete enum fields,
+local enums and other attributes remain uncovered. A single-name package/file
 declaration whose checked initializer produces a type operand becomes a
 transparent type alias even when that operand has no symbol, except `any` and
 `typeid`, whose aliasing remains
@@ -1390,9 +1391,10 @@ declaration depending on an incomplete identity is not bound as a type name or
 returned to ordinary callers until its complete type graph is proven. Such
 declarations retain their constructed identities across retries; unresolved
 dependencies remain uncovered and never become valid merely because another
-declaration constructed a type that refers to them. Unattributed single-name
-package/file type constructors, including declarations from selected file-scope
-conditional branches, also resolve through the type checker. Struct, union, procedure,
+declaration constructed a type that refers to them. Single-name package/file
+type constructors, including declarations from selected file-scope conditional
+branches and represented, scope-verified `private` attributes, also resolve
+through the type checker. Struct, union, procedure,
 bit-field and explicit `distinct` definitions receive fresh nominal identities;
 other constructors are transparent aliases. A diagnostic emitted while
 resolving the constructor marks its declaration failed without publishing
