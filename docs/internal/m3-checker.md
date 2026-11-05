@@ -368,6 +368,11 @@ do not add evidence logs, counts or per-commit narration.
   overrides before the intrinsics profile); profile the fmt/demo 120 s timeout
   and `graph_load`; full census; bedrock; `Name` and `Checking_Options` stops.
 - Notes:
+  - 2026-11-05: Three profile-`11` `-o:speed` samples with the recorded
+    reference gave median graph-load/check times of 1.300/0.594 s for
+    `core:fmt` and 1.482/0.662 s for `examples/demo`. Both stopped uncovered
+    at `Field_Declaration` in `core/sys/windows/types.odin`; these are not
+    complete-check timings. Reference checks for both inputs succeeded.
   - 2026-11-04: Namespace `when` sources now resolve matching declaration
     placeholders on demand, including nested and cross-file dependencies.
     Cyclic-choice trials, foreign-block source ordering, and complete
