@@ -19,9 +19,21 @@ retained_builtin_constant_log2 :: proc(input: Retained_Check_Input, id: Builtin_
 	if operand.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	class, class_error := retained_value_class(data.artifact, operand.type)
-	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
-	if class_error != .None {return {}, class_error}
-	if operand.mode != .Constant || class != .Integer {
+	integer := class_error == .None && class == .Integer
+	if class_error == .Invalid_Kind {
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		if info.kind != .Enum && info.kind != .Bit_Set {return {}, retained_uncovered_builtin(input, id, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, operand.type, &path, 0) {return {}, retained_uncovered_builtin(input, id, report)}
+	} else if class_error != .None {
+		return {}, class_error
+	}
+	if operand.mode != .Constant || !integer {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 			code = "SEM013", severity = .Error, primary = operand.provenance.span,

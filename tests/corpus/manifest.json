@@ -480,6 +480,24 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3builtin_constant_log2_noninteger_like",
+      "category": "call_checking",
+      "path": "cases/m3builtin_constant_log2_noninteger_like",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for 'constant_log2'"
+    },
+    {
+      "id": "m3builtin_constant_log2_noninteger_like_wrapped",
+      "category": "call_checking",
+      "path": "cases/m3builtin_constant_log2_noninteger_like_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a constant integer for 'constant_log2'"
+    },
+    {
       "id": "m3builtin_atomic_explicit_core_types",
       "category": "call_checking",
       "path": "cases/m3builtin_atomic_explicit_core_types",

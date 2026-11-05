@@ -2675,7 +2675,8 @@ release and acquire-release while retaining the reference recovery value.
 rejects consume, acquire and acquire-release, and reports a direct atomic-store
 effect only on a clean call.
 `constant_log2` computes the reference bit-count-minus-one of the magnitude
-of a constant integer, including zero and arbitrary-precision inputs.
+of a constant integer, including zero and arbitrary-precision inputs. Represented
+enum and bit-set operands report the reference's constant-integer diagnostic.
 `type_is_specialization_of` returns false for identical, fully proven types;
 it returns true for a completed generic record instance and its own bare
 template. Other non-identical patterns require the reference substitution
