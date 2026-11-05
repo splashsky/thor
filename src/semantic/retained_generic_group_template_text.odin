@@ -4,8 +4,7 @@ import "core:mem"
 
 @(private="package", require_results)
 retained_generic_group_template_text :: proc(input: Retained_Check_Input, template: Retained_Generic_Group_Template, scratch: mem.Allocator) -> (string, Error) {
-	artifact := (^Retained_Checker_Data)(input.checker).artifact
-	types: [16]string
+	_ = input
 	need := len("proc()")
 	for i in 0..<template.count {
 		if template.any_int[i] {
@@ -13,29 +12,22 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 			need += len("#any_int ")
 		}
 		if template.polymorphic_names[i] != "" {
-			types[i] = template.polymorphic_names[i]
 			need += 1
-		} else {
-			ok: bool
-			types[i], ok = render_member_type(artifact, template.parameters[i], input.description, scratch)
-			if !ok {return "", .Uncovered_Construct}
 		}
 		if len(template.names[i]) > max(int) - need - 4 {return "", .Too_Large}
 		need += len(template.names[i]) + 4
-		if len(types[i]) > max(int) - need {return "", .Too_Large}
-		need += len(types[i])
+		if len(template.type_spelling[i]) > max(int) - need {return "", .Too_Large}
+		need += len(template.type_spelling[i])
+		if template.type_parentheses[i] > (max(int) - need) / 2 {return "", .Too_Large}
+		need += 2 * template.type_parentheses[i]
 	}
-	result := ""
 	if template.has_result {
-		if template.result_polymorphic != "" {
-			result = template.result_polymorphic
-		} else {
-			ok: bool
-			result, ok = render_member_type(artifact, template.result, input.description, scratch)
-			if !ok {return "", .Uncovered_Construct}
+		if len(template.result_spelling) > max(int) - need - 4 {return "", .Too_Large}
+		need += len(template.result_spelling) + 4
+		if template.result_parentheses > 0 {
+			if template.result_parentheses > (max(int) - need - 2) / 2 {return "", .Too_Large}
+			need += 2 * template.result_parentheses + 2
 		}
-		if len(result) > max(int) - need - 4 {return "", .Too_Large}
-		need += len(result) + 4
 	}
 	buffer := make([]u8, need, scratch)
 	if buffer == nil {return "", .Allocation_Failed}
@@ -45,13 +37,22 @@ retained_generic_group_template_text :: proc(input: Retained_Check_Input, templa
 		if template.any_int[i] {at += copy(buffer[at:], "#any_int ")}
 		at += copy(buffer[at:], template.names[i])
 		at += copy(buffer[at:], ": ")
+		for _ in 0..<template.type_parentheses[i] {at += copy(buffer[at:], "(")}
 		if template.polymorphic_names[i] != "" {at += copy(buffer[at:], "$")}
-		at += copy(buffer[at:], types[i])
+		at += copy(buffer[at:], template.type_spelling[i])
+		for _ in 0..<template.type_parentheses[i] {at += copy(buffer[at:], ")")}
 	}
 	at += copy(buffer[at:], ")")
 	if template.has_result {
 		at += copy(buffer[at:], " -> ")
-		at += copy(buffer[at:], result)
+		if template.result_parentheses > 0 {
+			at += copy(buffer[at:], "(: ")
+			for _ in 1..<template.result_parentheses {at += copy(buffer[at:], "(")}
+		}
+		at += copy(buffer[at:], template.result_spelling)
+		if template.result_parentheses > 0 {
+			for _ in 0..<template.result_parentheses {at += copy(buffer[at:], ")")}
+		}
 	}
 	return string(buffer[:at]), .None
 }

@@ -69778,6 +69778,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3generics_group_return",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_group_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
+      "diagnostic_position": {"offset": 119, "line": 5, "column": 22},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3generics_group_return_wrapped",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/m3generics_group_return_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group '(g)' that match with the given arguments",
+      "diagnostic_position": {"offset": 125, "line": 5, "column": 22},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3generics_group_import_replay",
       "category": "polymorphic_procedure_groups",
       "path": "cases/m3generics_group_import_replay",

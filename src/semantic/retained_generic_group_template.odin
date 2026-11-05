@@ -10,9 +10,31 @@ Retained_Generic_Group_Template :: struct {
 	any_int: [16]bool,
 	count: int,
 	polymorphic_names: [16]string,
+	type_spelling: [16]string,
+	type_parentheses: [16]int,
 	result: Type_ID,
 	result_polymorphic: string,
+	result_spelling: string,
+	result_parentheses: int,
 	has_result: bool,
+}
+
+@(private="package", require_results)
+retained_generic_group_unwrap_type :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (syntax.Node_ID, syntax.Node, int, Error) {
+	current := id
+	count := 0
+	for {
+		node, error := syntax.node(tree, current)
+		if error != .None {return 0, {}, 0, .Invalid_Value}
+		if node.kind != .Parenthesized_Expression {return current, node, count, .None}
+		child, child_error := syntax.first_child(tree, current)
+		if child_error != .None || child == 0 {return 0, {}, 0, .Invalid_Value}
+		next, next_error := syntax.next_sibling(tree, child)
+		if next_error != .None || next != 0 {return 0, {}, 0, .Invalid_Value}
+		if count == max(int) {return 0, {}, 0, .Too_Large}
+		count += 1
+		current = child
+	}
 }
 
 @(private="package", require_results)
@@ -164,20 +186,23 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		for earlier in names[:template.count] {if earlier == spelling {return {}, false, .None}}
 		names[template.count] = spelling
 		template.names[template.count] = spelling
-		type_id, type_info, type_shape_error := retained_builtin_unparen(definition.tree, info.type_node)
+		type_id, type_info, parentheses, type_shape_error := retained_generic_group_unwrap_type(definition.tree, info.type_node)
 		if type_shape_error != .None {return {}, false, type_shape_error}
+		template.type_parentheses[template.count] = parentheses
 		if type_info.kind == .Polymorphic_Type {
 			if info.any_int {return {}, false, .None}
 			name, _, poly_error := retained_generic_syntax_name(definition, type_id)
 			if poly_error != .None {return {}, false, poly_error}
 			for earlier in template.polymorphic_names[:template.count] {if earlier == name {return {}, false, .None}}
 			template.polymorphic_names[template.count] = name
+			template.type_spelling[template.count] = name
 			poly_count += 1
 		} else {
 			if type_info.kind != .Identifier_Expression {return {}, false, .None}
 			type_name, type_name_error := retained_generic_syntax_identifier(definition, type_id)
 			if type_name_error != .None {return {}, false, type_name_error}
 			type_names[template.count] = type_name
+			template.type_spelling[template.count] = type_name
 			type, known, type_error := retained_generic_group_basic_type(definition, type_id, scoped_trial)
 			if type_error != .None {return {}, false, type_error}
 			if !known {return {}, false, .None}
@@ -224,10 +249,16 @@ retained_generic_group_template :: proc(input: Retained_Check_Input, owner: Symb
 		result_node, result_node_error = syntax.node(definition.tree, result)
 		next_result, next_result_error := syntax.next_sibling(definition.tree, result)
 		if result_node_error != .None || next_result_error != .None {return {}, false, .Invalid_Value}
-		if result_node.kind != .Identifier_Expression || next_result != 0 {return {}, false, .None}
+		if next_result != 0 {return {}, false, .None}
+		parentheses: int
+		result_shape_error: Error
+		result, result_node, parentheses, result_shape_error = retained_generic_group_unwrap_type(definition.tree, result)
+		if result_shape_error != .None {return {}, false, result_shape_error}
+		if result_node.kind != .Identifier_Expression {return {}, false, .None}
 		name, name_error := retained_generic_syntax_identifier(definition, result)
 		if name_error != .None {return {}, false, name_error}
 		template.has_result = true
+		template.result_spelling, template.result_parentheses = name, parentheses
 		for poly_name in template.polymorphic_names[:template.count] {
 			if name == poly_name {template.result_polymorphic = name; break}
 		}

@@ -6064,6 +6064,9 @@ Published group membership and member signatures must remain unchanged.
 Scalar overload trials score representable untyped constants before final
 argument conversion, including the reference's cross-family boolean-to-integer
 score. Only the selected candidate publishes conversion diagnostics.
+Polymorphic group templates accept a single identifier result through
+parentheses, deduce it from the bound type parameter when applicable, and
+preserve source type names and parentheses in unmatched-template signatures.
 The declaration resolver can publish groups of registered procedure entities
 or successfully resolved procedure declarations when all memberships, fixed
 scalar signatures, independent type obligations, and pairwise parameter
