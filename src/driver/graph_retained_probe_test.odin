@@ -1412,6 +1412,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-pointer-parameter-assign" && path != "/retained-pointer-parameter-assign-wrapped" &&
 	   path != "/retained-field-assignment" && path != "/retained-field-assignment-wrapped" &&
 	   path != "/retained-bit-field-write" && path != "/retained-bit-field-write-wrapped" &&
+	   path != "/retained-diverging-body" && path != "/retained-diverging-body-wrapped" &&
+	   path != "/retained-diverging-fallthrough" && path != "/retained-diverging-fallthrough-wrapped" &&
+	   path != "/retained-diverging-return" && path != "/retained-diverging-return-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2009,6 +2012,18 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nB :: bit_field u8 {x:u8|3}\nf :: proc \"contextless\" (b:^B) {b.x=8}\n"
 	case "/retained-bit-field-write-wrapped/a.odin":
 		text = "package p\nB :: (bit_field (u8) {x:(u8)|(3)})\nf :: (proc \"contextless\" (b:(^(B))) {((b).x)=(8)})\n"
+	case "/retained-diverging-body/a.odin":
+		text = "package p\nstop :: proc \"contextless\" () -> ! {for {}}\nf :: proc \"contextless\" () -> ! {stop()}\n"
+	case "/retained-diverging-body-wrapped/a.odin":
+		text = "package p\nstop :: (proc \"contextless\" () -> ! {for {}})\nf :: (proc \"contextless\" () -> ! {(stop)()})\n"
+	case "/retained-diverging-fallthrough/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> ! {}\n"
+	case "/retained-diverging-fallthrough-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> ! {})\n"
+	case "/retained-diverging-return/a.odin":
+		text = "package p\nf :: proc \"contextless\" () -> ! {return}\n"
+	case "/retained-diverging-return-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" () -> ! {return})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -2546,6 +2561,9 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-pointer-parameter-assign/b.odin", "/retained-pointer-parameter-assign-wrapped/b.odin",
 	     "/retained-field-assignment/b.odin", "/retained-field-assignment-wrapped/b.odin",
 	     "/retained-bit-field-write/b.odin", "/retained-bit-field-write-wrapped/b.odin",
+	     "/retained-diverging-body/b.odin", "/retained-diverging-body-wrapped/b.odin",
+	     "/retained-diverging-fallthrough/b.odin", "/retained-diverging-fallthrough-wrapped/b.odin",
+	     "/retained-diverging-return/b.odin", "/retained-diverging-return-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -3372,6 +3390,39 @@ graph_retained_program_fails_closed_on_literal_and_parameter_limits :: proc(t: ^
 }
 
 @(test)
+graph_retained_program_checks_diverging_bodies :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage, point: string}{
+		{"/retained-diverging-body", .Completeness, ""}, {"/retained-diverging-body-wrapped", .Completeness, ""},
+		{"/retained-diverging-fallthrough", .Bodies, "}"}, {"/retained-diverging-fallthrough-wrapped", .Bodies, "}"},
+		{"/retained-diverging-return", .Bodies, "return"}, {"/retained-diverging-return-wrapped", .Bodies, "return"},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.point != "" {
+			testing.expect_value(t, result.first.start, result.first.end)
+			for file in graph.files[:graph.file_count] {
+				view, view_error := source.view(file.unit.snapshot)
+				if view_error != .None || view.file != result.first.file {continue}
+				start := int(result.first.start)
+				if testing.expect(t, start >= 0 && start + len(example.point) <= len(view.text)) {
+					testing.expect_value(t, view.text[start:start + len(example.point)], example.point)
+				}
+			}
+		}
+	}
+}
+
+@(test)
 graph_retained_program_checks_pointer_field_assignments :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, stage: semantic.Retained_Program_Stage}{
 		{"/retained-field-assignment", .Completeness}, {"/retained-field-assignment-wrapped", .Completeness},
@@ -4187,7 +4238,7 @@ graph_retained_program_checks_private_procedures :: proc(t: ^testing.T) {
 @(test)
 graph_retained_program_prepares_diverging_procedures :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, expected: semantic.Retained_Program_Stage}{
-		{"/retained-diverging", .Bodies}, {"/retained-diverging-wrapped", .Bodies},
+		{"/retained-diverging", .Completeness}, {"/retained-diverging-wrapped", .Completeness},
 		{"/retained-diverging-required", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}

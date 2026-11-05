@@ -39,7 +39,6 @@ retained_check_procedure_body :: proc(input: Retained_Check_Input, report: ^Unco
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	signature_info := artifact.types[int(signature) - 1]
-	if signature_info.retained_proc_diverging {return retained_uncovered_node(input, report)}
 	if polymorphic_scope != 0 {
 		for symbol, index in artifact.symbols {
 			if symbol.scope != signature_info.params && symbol.scope != signature_info.results {continue}
@@ -133,11 +132,11 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	flow.complete = true
 	result_count, result_error := proc_result_count(data.artifact, signature)
 	if result_error != .None {return result_error}
-	if result_count == 0 {return .None}
+	if result_count == 0 && !signature_info.retained_proc_diverging {return .None}
 	terminates, termination_error := retained_statement_terminates(nested, report)
 	if termination_error != .None {return termination_error}
 	if terminates {return .None}
-	return retained_body_missing_return(nested, report)
+	return retained_body_missing_return(nested, report, signature_info.retained_proc_diverging)
 }
 
 @(private="package", require_results)
@@ -176,7 +175,7 @@ retained_body_bind_signature :: proc(input: Retained_Check_Input, signature: Typ
 }
 
 @(private="package", require_results)
-retained_body_missing_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+retained_body_missing_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, diverging := false) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	node, node_error := syntax.node(input.tree, input.node)
 	if node_error != .None || node.kind != .Block_Statement || node.tokens.end <= node.tokens.start {
@@ -189,11 +188,13 @@ retained_body_missing_return :: proc(input: Retained_Check_Input, report: ^Uncov
 	if input.lexical_body != nil {owner = (^Retained_Lexical_Body_Data)(input.lexical_body).name_owner}
 	name := ""
 	prefix, suffix := "Missing return statement at the end of the procedure", ""
+	if diverging {prefix = "Missing diverging call at the end of the procedure"}
 	if owner != 0 {
 		name_error: Error
 		name, name_error = symbol_name(data.artifact, owner)
 		if name_error != .None {return name_error}
 		prefix, suffix = "Missing return statement at the end of the procedure '", "'"
+		if diverging {prefix = "Missing diverging call at the end of the procedure '"}
 	}
 	if len(name) > max(int) - len(prefix) - len(suffix) {return .Too_Large}
 	message := make([]u8, len(prefix) + len(name) + len(suffix), input.scratch)

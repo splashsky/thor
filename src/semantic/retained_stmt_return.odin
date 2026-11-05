@@ -43,6 +43,14 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return artifact_error}
 	signature := artifact.types[int(input.enclosing_procedure) - 1]
+	if signature.retained_proc_diverging {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error,
+			primary = {operator.span.file, operator.span.start, operator.span.start},
+			message = "Diverging procedures may not return",
+		})
+	}
 	result_count := 0
 	first_type := Type_ID(0)
 	named_results := false

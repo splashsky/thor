@@ -191,7 +191,7 @@ retained_procedure_validate :: proc(data: ^Artifact_Data, info: Retained_Procedu
 	   data.scopes[int(signature.params) - 1].kind != .Block ||
 	   data.scopes[int(signature.results) - 1].kind != .Block ||
 	   signature.retained_proc_variadic ||
-	   signature.retained_proc_c_vararg || signature.retained_proc_diverging || signature.retained_proc_optional {
+	   signature.retained_proc_c_vararg || signature.retained_proc_optional {
 		return .Invalid_Value
 	}
 	convention, convention_ok := conv_canonical(data, signature.conv_off, signature.conv_len)

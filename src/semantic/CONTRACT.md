@@ -5685,7 +5685,7 @@ owner used by `retained_prepare_procedure_signature`. It validates the
 registered declaration and the matching file, tree and snapshot, and
 prepares its represented signature, including resolved parameter and result
 types and explicit calling conventions. Every referenced signature type must
-be proven complete; variadic, diverging, optional and C-vararg handles remain
+be proven complete; variadic, optional and C-vararg handles remain
 uncovered.
 It rejects an existing owner type that differs from that signature. Identical
 retries return the same handle and signature; distinct owners have distinct
@@ -5719,7 +5719,7 @@ the lexical body scope, `parent` is its immediate enclosing procedure handle
 and `procedure_scope` is its artifact-owned `.Nested` capture boundary; those
 two fields are zero for roots. `retained_procedure_for_owner(artifact, owner)` returns
 the recorded handle or `Unresolved`. Queries revalidate the owner, its scope
-and any subsequently assigned type, and the empty signature shape; invalid
+and any subsequently assigned type and signature shape; invalid
 handles or changed invariants return an error. No mutable storage or tree
 pointer is exposed. Source node IDs are meaningful only in the same file's
 original immutable graph tree: for an artifact's lifetime the caller must not
@@ -5741,8 +5741,7 @@ declaring file scope, `input.retention_owner` is its registered procedure
 symbol, and `declaration_files` must contain the matching live tree and
 snapshot. `enclosing_procedure` must be zero on entry. The checker prepares
 and verifies the source-associated procedure handle before inspecting the body,
-using the signature and body authenticated by that handle. Its current
-root-handle contract covers only empty parameter and result lists. If the owner
+using the signature and body authenticated by that handle. If the owner
 already has a type, it must equal that prepared signature.
 The entry creates a procedure scope beneath the declaring file scope, binds
 parameters as values and named results as variables, and dispatches the body
@@ -5750,7 +5749,9 @@ block through `check_retained_statement`. Callers supply the complete
 package/file declarations and imports for the selected build before checking a
 body; an unresolved name in the resulting lexical chain is diagnosed.
 Vet/style options and file tags are not assumed absent. Context availability is
-not inferred. Diverging signatures remain uncovered.
+not inferred. Diverging bodies must terminate; a return reports at the return
+keyword and fallthrough reports the reference missing-diverging-call finding at
+the closing brace, including the procedure name when known.
 
 The statement termination analysis recognizes final returns, nested blocks,
 `if` with two terminating branches,
@@ -5769,9 +5770,8 @@ diagnostic at that statement if executable statements follow; compile-time
 constant declarations are not executable statements. A `defer` statement
 does not inherit its child's termination. Calls without either checked flow
 classification and exits whose termination is not proven fail closed. A proven
-fallthrough reports the reference's missing-return finding at the closing
-brace, requiring a diagnostic sink. The root handle's empty-result restriction currently
-prevents the body entry from applying this result-bearing check. This is
+fallthrough reports the appropriate reference missing-return or missing-diverging-call
+finding at the closing brace, requiring a diagnostic sink. This is
 diagnostic evidence only and does not publish checked-body or lowering evidence.
 
 The call borrows the tree, snapshot, declaration files, report and diagnostic

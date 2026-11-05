@@ -25,9 +25,6 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return {}, .Invalid_Type}
-	if artifact.types[int(signature) - 1].retained_proc_diverging {
-		return retained_expr_uncovered(input, report)
-	}
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Nested)
 	if scope_error != .None {return {}, scope_error}
 	if binding_error := retained_body_bind_signature(input, signature, scope); binding_error != .None {
