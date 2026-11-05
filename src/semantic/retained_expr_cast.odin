@@ -293,7 +293,7 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			if to_basic_error != .None {return {}, to_basic_error}
 			equal, equal_error := types_equal(data.artifact, operand.type, destination)
 			if equal_error != .None {return {}, equal_error}
-			if from.typed != .Invalid && to.typed != .Invalid && !equal {
+			if (from.typed != .Invalid || from.untyped == .Bool) && to.typed != .Invalid && !equal {
 				result := operand
 				result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
 				return result, .None

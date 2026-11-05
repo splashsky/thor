@@ -3656,6 +3656,8 @@ Identity casts on typed basic boolean,
 integer, and float operands preserve constants and yield non-addressable runtime
 values. Nonconstant typed boolean and integer operands, including distinct
 wrappers, can be cast to another such type and produce a non-addressable value.
+An untyped nonconstant boolean, such as a runtime comparison, can likewise be
+cast to a typed boolean or integer.
 Proven nonconstant single-, multi-, and raw-pointer values can also be cast
 among those pointer types or to and from `uintptr`, including distinct
 wrappers. Proven integer-backed pointer constants can be cast among those

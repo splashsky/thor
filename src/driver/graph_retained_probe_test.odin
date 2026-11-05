@@ -1529,6 +1529,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-local-inferred" && path != "/retained-local-inferred-wrapped" &&
 	   path != "/retained-local-empty-union" && path != "/retained-local-empty-union-wrapped" &&
 	   path != "/retained-runtime-cast" && path != "/retained-runtime-cast-wrapped" &&
+	   path != "/retained-cast-comparison" && path != "/retained-cast-comparison-wrapped" &&
 	   path != "/retained-runtime-transmute" && path != "/retained-runtime-transmute-wrapped" &&
 	   path != "/retained-runtime-transmute-tagged" && path != "/retained-runtime-transmute-tagged-wrapped" &&
 	   path != "/retained-runtime-transmute-invalid" && path != "/retained-runtime-transmute-invalid-wrapped" &&
@@ -2130,6 +2131,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nA :: distinct i32\nf :: proc \"contextless\" (v:[]int, x:A, b:bool) {n:=u64(len(v)); _=n; _=u8(x); _=bool(x); _=int(b); _=cast(i8)x}\n"
 	case "/retained-runtime-cast-wrapped/a.odin":
 		text = "package p\nA :: (distinct (i32))\nf :: (proc \"contextless\" (v:([](int)), x:(A), b:(bool)) {n:=(u64)((len)((v))); _=(n); _=(u8)((x)); _=(bool)((x)); _=(int)((b)); _=(cast((i8))(x))})\n"
+	case "/retained-cast-comparison/a.odin":
+		text = "package p\nf :: proc \"contextless\" (value: uintptr) -> uintptr {return value | uintptr(value == 0)}\n"
+	case "/retained-cast-comparison-wrapped/a.odin":
+		text = "package p\nf :: (proc \"contextless\" (value:(uintptr)) -> (uintptr) {return ((value) | (uintptr)(((value) == (0))))})\n"
 	case "/retained-runtime-transmute/a.odin":
 		text = "package p\nf :: proc \"contextless\" (id:typeid, v:f32, p:^int) {_=transmute(u64)id; _=transmute(u32)v; _=transmute(rawptr)p}\n"
 	case "/retained-runtime-transmute-wrapped/a.odin":
@@ -2828,6 +2833,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-local-inferred/b.odin", "/retained-local-inferred-wrapped/b.odin",
 	     "/retained-local-empty-union/b.odin", "/retained-local-empty-union-wrapped/b.odin",
 	     "/retained-runtime-cast/b.odin", "/retained-runtime-cast-wrapped/b.odin",
+	     "/retained-cast-comparison/b.odin", "/retained-cast-comparison-wrapped/b.odin",
 	     "/retained-runtime-transmute/b.odin", "/retained-runtime-transmute-wrapped/b.odin",
 	     "/retained-runtime-transmute-tagged/b.odin", "/retained-runtime-transmute-tagged-wrapped/b.odin",
 	     "/retained-runtime-transmute-invalid/b.odin", "/retained-runtime-transmute-invalid-wrapped/b.odin",
@@ -4308,7 +4314,8 @@ graph_retained_program_checks_runtime_transmutes :: proc(t: ^testing.T) {
 
 @(test)
 graph_retained_program_checks_runtime_integer_casts :: proc(t: ^testing.T) {
-	for path in ([?]string{"/retained-runtime-cast", "/retained-runtime-cast-wrapped"}) {
+	for path in ([?]string{"/retained-runtime-cast", "/retained-runtime-cast-wrapped",
+	                       "/retained-cast-comparison", "/retained-cast-comparison-wrapped"}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
 		defer graph_free(&graph)
