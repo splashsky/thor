@@ -134,6 +134,8 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 		if previous.message != string(message) {return retained_uncovered_node(input, report)}
 		if sink.note_count < 0 || sink.note_count > len(sink.notes) ||
 		   sink.text_count < 0 || sink.text_count > len(sink.text) {return .Invalid_Value}
+		severity, budget_error := retained_diagnostic_prepare(sink, .Error)
+		if budget_error != .None {return budget_error}
 		if len(previous.notes) > max(int) - count - 1 ||
 		   len(previous.notes) + count + 1 > len(sink.notes) - sink.note_count {return .Exhausted}
 		condition_note := make([]u8, length + 1, scratch)
@@ -157,6 +159,7 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 			sink.note_count += 1
 		}
 		previous.notes = sink.notes[start:sink.note_count]
+		retained_diagnostic_committed(sink, severity)
 		return .None
 	}
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{

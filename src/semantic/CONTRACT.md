@@ -5792,7 +5792,9 @@ mismatched values remain uncovered. `where` evaluation binds
 integer value arguments as constants and renders their type and exact value in
 false-condition definitions. Repeated failures at the same procedure condition
 append each condition, definition list, and caller location to the existing
-finding in call order, without consuming another error budget slot. If the
+finding in call order, while consuming an error budget slot for each failure.
+If the limit is reached, the existing finding is unchanged and the sink records
+the stopped budget. If the
 diagnostic sink lacks space for the combined notes, the existing finding is
 unchanged and the call returns `.Exhausted`. A proven nonconstant value or
 nonboolean constant in a procedure `where` clause produces separate budgeted
