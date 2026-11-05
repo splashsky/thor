@@ -71,6 +71,18 @@ retained_struct_keyed_composite :: proc(input: Retained_Check_Input, report: ^Un
 
 @(private="package")
 retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, list: syntax.Node_ID, type, base: Type_ID, info: Type_Info) -> (Retained_Operand, Error) {
+	first, first_error := syntax.first_child(input.tree, list)
+	if first_error != .None {return {}, .Invalid_Value}
+	if first == 0 {
+		data := (^Retained_Checker_Data)(input.checker)
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
+		exact, exact_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound})
+		if exact_error != .None {return {}, exact_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	if !info.retained_struct || info.retained_soa || info.retained_struct_raw_union || info.members == 0 {
 		return retained_expr_uncovered(input, report)
 	}
@@ -105,14 +117,10 @@ retained_struct_composite :: proc(input: Retained_Check_Input, report: ^Uncovere
 		fields[index] = field.type
 		index += 1
 	}
-	first, first_error := syntax.first_child(input.tree, list)
-	if first_error != .None {return {}, .Invalid_Value}
-	if first != 0 {
-		first_node, node_error := syntax.node(input.tree, first)
-		if node_error != .None {return {}, .Invalid_Value}
-		if first_node.kind == .Element_Value {
-			return retained_struct_keyed_composite(input, report, node, first, type, info.members, fields, info.retained_struct_all_or_none)
-		}
+	first_node, node_error := syntax.node(input.tree, first)
+	if node_error != .None {return {}, .Invalid_Value}
+	if first_node.kind == .Element_Value {
+		return retained_struct_keyed_composite(input, report, node, first, type, info.members, fields, info.retained_struct_all_or_none)
 	}
 	elements := 0
 	for current := first; current != 0; {

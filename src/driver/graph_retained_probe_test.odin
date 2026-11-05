@@ -3096,7 +3096,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-bodies/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
-		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nsecond :: proc() { x := struct {}{}; _ = x }\n"
+		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x := []int{}; _ = x }\n"
 	case "/retained-body-census/b.odin":
 		text = "package p\n"
 	case "/retained-body-file-policy/a.odin":
@@ -3150,9 +3150,14 @@ graph_retained_body_census_isolates_findings :: proc(t: ^testing.T) {
 	testing.expect_value(t, result, normal)
 	if !testing.expect_value(t, census.count, 3) {return}
 	testing.expect(t, !records[0].diagnostic && records[1].diagnostic && !records[2].diagnostic)
-	testing.expect(t, records[0].diagnostic_count > 0 && records[1].diagnostic_count > 0 && records[2].diagnostic_count == 0)
+	testing.expectf(t, records[0].diagnostic_count > 0, "first body diagnostics: %v", records[0].diagnostic_count)
+	testing.expectf(t, records[1].diagnostic_count > 0, "diagnostic body diagnostics: %v", records[1].diagnostic_count)
+	testing.expectf(t, records[2].diagnostic_count == 0, "last body diagnostics: %v", records[2].diagnostic_count)
 	testing.expect_value(t, records[0].result.first_kind, syntax.Kind.Call_Expression)
 	testing.expect_value(t, records[2].result.first_kind, syntax.Kind.Composite_Expression)
+	testing.expect(t, records[1].result.first.file == records[1].procedure.file &&
+	                  records[1].result.first.start > records[1].procedure.start &&
+	                  records[1].result.first.start < records[2].procedure.start)
 	testing.expect(t, records[0].origin.procedure != "" && records[0].origin.file != "" && records[0].origin.line > 0)
 	testing.expect(t, records[1].origin.procedure == "" && records[1].origin.line == 0)
 	testing.expect(t, records[2].origin.procedure != "" && records[2].origin.file != "" && records[2].origin.line > 0)

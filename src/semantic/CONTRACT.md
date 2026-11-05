@@ -3215,7 +3215,11 @@ requiring the reference's suggestion, and failed conversions remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 
-Retained non-SOA, non-raw-union struct composites cover positional initialization
+An empty struct composite with an explicit or contextual proven struct type
+produces a constant compound operand, including for raw unions and empty
+structs. It stores an empty checker-owned element list, not synthesized field
+zeros; constant field projection remains uncovered. A missing or unproven type
+remains uncovered. Nonempty retained non-SOA, non-raw-union struct composites cover positional initialization
 of every non-private, nonblank supported field and direct keyed initialization
 of any subset of such fields when at least one value is nonconstant. The caller
 must supply a completed struct type.
@@ -3226,7 +3230,7 @@ short positional literal without `#all_or_none` records the reference error at
 the closing-brace point after all its literal values are checked and converted.
 Missing sinks and nonliteral preceding values remain uncovered.
 Keyed elements are checked in source order; duplicate, unknown and promoted
-keys remain uncovered. Fields with recorded defaults, attached legacy aggregate
+keys remain uncovered. Nonempty composites with fields with recorded defaults, attached legacy aggregate
 policies, tuple elements, partial positional initialization and fully constant
 structs remain uncovered. A partially keyed `#all_or_none` struct also remains
 uncovered; supplying every field satisfies its policy. `#simple` does not alter initialization.
