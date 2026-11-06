@@ -75669,6 +75669,10 @@
     {"id": "m3fmt_empty_union_literal", "category": "checker_constants", "path": "cases/m3fmt_empty_union_literal", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_empty_union_literal_wrapped", "category": "checker_constants", "path": "cases/m3fmt_empty_union_literal_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_union_literal_nonempty", "category": "expression_rejection", "path": "cases/m3fmt_union_literal_nonempty", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid compound literal type"},
-    {"id": "m3fmt_union_literal_nonempty_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_union_literal_nonempty_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid compound literal type"}
+    {"id": "m3fmt_union_literal_nonempty_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_union_literal_nonempty_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid compound literal type"},
+    {"id": "m3fmt_binary_set_hint", "category": "checker_expressions", "path": "cases/m3fmt_binary_set_hint", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_binary_set_hint_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_binary_set_hint_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_binary_set_hint_invalid", "category": "expression_rejection", "path": "cases/m3fmt_binary_set_hint_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name 'Missing'"},
+    {"id": "m3fmt_binary_set_hint_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_binary_set_hint_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name 'Missing'"}
   ]
 }

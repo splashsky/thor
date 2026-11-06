@@ -3924,6 +3924,9 @@ dispatch reports an uncovered construct instead of fabricating a finding.
 Binary dispatch checks supported scalar operands, promotes untyped numeric
 identities, validates operator categories, and folds constants with the exact
 engine. Comparison and logical results have untyped boolean identity.
+For represented ordinary binary operands, a checked typed left operand supplies
+the right operand's contextual type; an untyped left operand does not invent a
+typed hint. Implicit-selector evaluation retains its separately checked order.
 Identical proven bit-set operands support `+`, `-`, `&`, `|`, `~`, and `&~`;
 addition forms a union and subtraction removes members. Constant operands
 fold through the exact integer engine. Equality compares masks, while ordered

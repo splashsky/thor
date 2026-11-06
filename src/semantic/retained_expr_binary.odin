@@ -254,6 +254,13 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		right_input := input
 		right_input.node = right_id
 		if is_comparison {right_input.expected_type = 0}
+		if left.mode != .Invalid && left.type != 0 {
+			basic, basic_error := retained_basic_info(data.artifact, left.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+			if basic_error == .Invalid_Kind || basic.untyped == .Invalid {
+				right_input.expected_type = left.type
+			}
+		}
 		right, error = check_retained_expression(right_input, report)
 		if error != .None {return {}, error}
 	}
