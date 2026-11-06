@@ -3635,7 +3635,9 @@ retained checker's sink contract. An invalid fallback with a newly recorded
 error propagates an invalid result without additional fallback or no-value
 findings; an invalid fallback without such an error remains uncovered.
 An evaluated type fallback reports the reference type-as-value finding and
-produces an invalid result.
+produces an invalid result. A proven nondiverging, fall-through no-value call
+fallback reports the reference call-as-value finding and also produces an
+invalid result; unproven no-value expressions remain uncovered.
 For any status-only operand and a checked value
 fallback, the no-value finding is recorded at the left operand, consuming
 an error-budget slot. A union adds the reference type-assertion suggestion,
