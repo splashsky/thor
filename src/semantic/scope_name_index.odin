@@ -25,7 +25,7 @@ scope_name_slot :: proc "contextless" (data: ^Artifact_Data, slots: []Scope_Name
 
 @(private="package", require_results)
 scope_name_prepare :: proc(data: ^Artifact_Data, scope: Scope_ID, name: string) -> Error {
-	if name == "" {return .None}
+	if name == "" || is_blank(name) {return .None}
 	if len(data.scope_names) != 0 {
 		position := scope_name_slot(data, data.scope_names[:], scope, name)
 		if data.scope_names[position].first != 0 {return .None}

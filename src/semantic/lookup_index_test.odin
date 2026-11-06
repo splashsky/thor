@@ -74,9 +74,11 @@ scope_name_index_allocation_failure_keeps_prefix :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, error, Error.None) {return}
 	scope, _ := artifact_scope(artifact, 0, .Package)
 	state.remaining = 0
+	_, blank_error := artifact_symbol(artifact, "_", scope, .Constant, 0, false, {})
+	testing.expect_value(t, blank_error, Error.None)
 	_, failed := artifact_symbol(artifact, "first", scope, .Constant, 0, false, {})
 	testing.expect_value(t, failed, Error.Allocation_Failed)
-	testing.expect_value(t, len((^Artifact_Data)(artifact).symbols), 0)
+	testing.expect_value(t, len((^Artifact_Data)(artifact).symbols), 1)
 	state.remaining = 100
 	first, first_error := artifact_symbol(artifact, "first", scope, .Constant, 0, false, {})
 	testing.expect_value(t, first_error, Error.None)
