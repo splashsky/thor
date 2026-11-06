@@ -183,7 +183,18 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_simd_shuffle(input, id, report, node, first, count)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Trap) || id == Builtin_ID(Builtin_Kind.Unreachable) {
-		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
+		if count != 0 {
+			if (^Retained_Checker_Data)(input.checker).program_obligations_enabled {
+				consumed, consumed_error := retained_required_call_consumed(input)
+				if consumed_error != .None {return {}, consumed_error}
+				if !consumed {
+					if obligation_error := retained_program_record_obligation(input.checker, "Diverging_Arity_Result", node.span, node.kind); obligation_error != .None {
+						return {}, obligation_error
+					}
+				}
+			}
+			return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)
+		}
 		return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Read_Cycle_Counter) {

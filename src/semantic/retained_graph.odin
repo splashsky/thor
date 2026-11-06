@@ -111,6 +111,22 @@ retained_program_record_obligation :: proc(checker: Retained_Checker, kind: stri
 }
 
 @(private="package", require_results)
+retained_program_stack_obligation :: proc(input: Retained_Check_Input, symbol: Symbol_ID, origin := #caller_location) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	if !data.program_obligations_enabled {return .None}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+	entry := artifact.symbols[int(symbol) - 1]
+	size, _, extent_error := retained_type_extent(data.artifact, entry.type, input.description)
+	if extent_error == .Invalid_Kind || extent_error == .Unresolved || extent_error == .Uncovered_Construct ||
+	   extent_error == .None && size > 1 << 18 {
+		return retained_program_record_obligation(input.checker, "Stack_Size", entry.span, .Name, origin)
+	}
+	return extent_error
+}
+
+@(private="package", require_results)
 retained_program_unsigned_loop :: proc(input: Retained_Check_Input, node: syntax.Node, comparison: Exact_Comparison, left, right: Retained_Operand) -> Error {
 	if comparison != .Greater_Equal && comparison != .Less_Equal {return .None}
 	unsigned := left if comparison == .Greater_Equal else right

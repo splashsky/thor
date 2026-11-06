@@ -175,6 +175,14 @@ given where a case exists.
   (`m3stmt_local_static_conditional`, `m3stmt_local_static_when_constant`
   and their wrapped variants).
 - A repeated `default` is diagnosed at each later case, citing the first.
+- A repeated default's primary span covers its entire case clause; the first
+  case remains the cited location (`m3ledger_duplicate_default` and
+  `_wrapped`).
+- Termination skips checked local constants after a return using their
+  associated block scope (`m3ledger_return_constant` and `_wrapped`).
+- Bit-set membership assignment errors use the unparenthesized left operand;
+  map membership retains the written parentheses (`m3ledger_bitset_key` and
+  `_wrapped`).
 - Deferred-declaration and return-in-defer findings use point spans.
 - A blank-name local reports no new declarations with a suggestion and still checks the initializer.
 - Missing union type-switch variants are reported before repeated cases; a type switch on `any` needs no exhaustiveness, and `#partial` on it reports and continues.
@@ -195,6 +203,9 @@ given where a case exists.
 - `clamp` mismatches name all three types at the call; `min`/`max` report the first adjacent mismatched pair at the left argument; nonordered type operands are reported before arity.
 - An invalid first operand to numeric builtins can add a second diagnostic at the call.
 - `byte_swap` accepts SIMD integer/boolean vectors of at least two total bytes and rejects floating SIMD elements.
+- Illegal atomic load/store and fence orders highlight the name of a bare
+  implicit selector, but retain a parenthesized or qualified argument's full
+  span (`m3ledger_atomic_order` and `_wrapped`).
 - Bit-count constants fold with the target width and the reference's negative-magnitude behavior.
 - Disabled-RTTI diagnostics come after arity and before argument checking.
 - `#panic` messages truncate at NUL; in a named top-level procedure `#panic` and false `#assert` add the signature note.

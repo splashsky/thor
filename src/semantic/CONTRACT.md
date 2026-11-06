@@ -2925,6 +2925,9 @@ fail closed.
 memory-order checks, ordering-pair rules and direct read-modify-write effect.
 `atomic_load_explicit` checks the same nominal constant order and rejects
 release and acquire-release while retaining the reference recovery value.
+Illegal-order findings for an unparenthesized implicit selector use its name
+span without the dot; parenthesized and qualified order expressions retain
+their full written span. This applies to explicit load/store and fence checks.
 `atomic_store_explicit` checks the assigned value and nominal constant order,
 rejects consume, acquire and acquire-release, and reports a direct atomic-store
 effect only on a clean call.
@@ -3201,6 +3204,8 @@ similarly infers a single implicit enum branch from its opposite branch.
 An explicit matching enum hint allows both conditional branches to use it.
 Membership checks the right operand before the left, and uses the retained
 bit-set element type as the left operand's hint and assignment destination.
+Bit-set assignment findings use the unparenthesized left operand's provenance;
+map membership preserves the written operand.
 For proven runtime operands, `in` and `not_in` return a nonconstant untyped
 boolean; one pointer layer to a bit set is accepted. Constant enum membership
 in a constant retained enum-element bit set folds to an untyped boolean. The bit set's exact integer is a
@@ -5535,10 +5540,11 @@ call. Each recorded item retains a static kind name, the original source span,
 syntax kind, and the Thor recording procedure's static origin. Repeated records
 at the same kind and span are idempotent. Temporary generic checkpoints restore
 the recorded prefix on rollback, and speculative checker forks do not share
-the ledger. Ordinary nonstatic, non-thread-local body variables record a
-stack-size obligation when their target-explicit extent is greater than 262144
-bytes or the extent cannot be established. A `for` condition's checked,
-unparenthesized root comparison records an unsigned-loop obligation when its
+the ledger. Ordinary nonstatic, non-thread-local body variables and named
+results record a stack-size obligation when their target-explicit extent is
+greater than 262144 bytes or the extent cannot be established. A `for`
+condition's checked, unparenthesized root comparison records an unsigned-loop
+obligation when its
 unsigned side is compared as greater-or-equal to an exact integer zero, or
 zero is compared as less-or-equal to an unsigned side. The condition is not
 re-evaluated. The graph check temporarily borrows the current tree and node only
@@ -5550,9 +5556,16 @@ A nonassignment loop post records `Loop_Post`; a single bit-set or map
 iteration binding matching an outer binding of its element/key type records
 `Loop_Membership_Shadow`. A direct body constant that shadows a named result
 records `Named_Result_Shadow`. A checked `none`-convention procedure body
-records `Procedure_None`, a distinct SIMD declaration records `Distinct_SIMD`,
+records `Procedure_None`, a distinct SIMD or SOA-pointer declaration records
+`Distinct_SIMD` or `Distinct_SOA_Pointer` respectively,
 and a logical operation involving distinct Boolean operands records
-`Logical_Distinct`. The latter two and the convention obligation are
+`Logical_Distinct`. A discarded invalid-arity trap or unreachable call records
+`Diverging_Arity_Result`. Unmodeled local attributes, deferred forward-name
+lookup, generic value-error recovery, postfix optional-exit composition, and
+discarded type-valued optional exits record `Local_Attribute`,
+`Deferred_Forward_Name`, `Generic_Value_Recovery`,
+`Postfix_Exit_Parentheses`, and `Optional_Type_Statement` respectively.
+The distinct-type, logical and convention obligations are
 conservative; they do not themselves publish a diagnostic.
 Other scope-usage obligations remain separate. Ledger allocation uses the
 supplied scratch allocator and failure propagates; no source or syntax storage
@@ -6190,7 +6203,10 @@ not inferred. Diverging bodies must
 terminate; a return reports at the return keyword and fallthrough reports the reference missing-diverging-call finding at
 the closing brace, including the procedure name when known.
 
-The statement termination analysis recognizes final returns, nested blocks,
+The statement termination analysis uses each checked block's associated
+lexical scope to identify its resolved compile-time constants, including
+constants after a return; it does not re-evaluate them.
+It recognizes final returns, nested blocks,
 `if` with two terminating branches,
 unconditional loops without unproven exits, and switches with a terminating
 default and terminating cases are recognized. Conditional loops fall through.
@@ -6691,7 +6707,8 @@ compared after conversion. Duplicates with renderable simple spellings diagnose 
 the unparenthesized repeated expression and label the first equal case;
 unrenderable duplicates, incompatible case assignments and unsupported comparisons
 fail closed instead of silently accepting them.
-Subsequent defaults diagnose at their `case` token and label the first default.
+Subsequent defaults diagnose over the complete case clause and label the first
+default's `case` token.
 Vet/style options and file tags must be known. A `#partial` value switch over
 a complete retained enum checks cases using that enum as their expected type.
 A non-partial enum switch checks constant-case coverage, with equal-valued

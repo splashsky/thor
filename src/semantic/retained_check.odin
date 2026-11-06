@@ -136,6 +136,34 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 	}
 	symbol, error := lookup_name(data.artifact, input.scope, name)
 	if error != .None && error != .Unresolved {return 0, error}
+	if error == .None && data.program_obligations_enabled && input.node != 0 && symbol != 0 {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return 0, artifact_error}
+		if u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
+		entry := artifact.symbols[int(symbol) - 1]
+		if entry.scope == 0 || u64(entry.scope) > u64(len(artifact.scopes)) {return 0, .Invalid_Scope}
+		scope_kind := artifact.scopes[int(entry.scope) - 1].kind
+		if scope_kind == .Block || scope_kind == .Procedure {
+			site, site_error := syntax.node(input.tree, input.node)
+			if site_error != .None {return 0, .Invalid_Value}
+			if entry.span.file == site.span.file && entry.span.start > site.span.start {
+				for parent := site.parent; parent != 0; {
+					ancestor, ancestor_error := syntax.node(input.tree, parent)
+					if ancestor_error != .None {return 0, .Invalid_Value}
+					if ancestor.kind == .Procedure_Expression {break}
+					if ancestor.kind == .Defer_Statement {
+						if entry.span.file == ancestor.span.file && entry.span.start > ancestor.span.start {
+							if obligation_error := retained_program_record_obligation(input.checker, "Deferred_Forward_Name", site.span, site.kind); obligation_error != .None {
+								return 0, obligation_error
+							}
+						}
+						break
+					}
+					parent = ancestor.parent
+				}
+			}
+		}
+	}
 	lexical := false
 	if error == .None && input.lexical_body != nil {
 		artifact, artifact_error := artifact_data(data.artifact)

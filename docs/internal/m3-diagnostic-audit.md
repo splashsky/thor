@@ -1,6 +1,6 @@
 # Retained-checker diagnostic audit
 
-The ledger decision and current barrier are described in
+The ledger decision and development completion entry are described in
 [`m3-checker.md`](m3-checker.md). This is an incomplete audit, not permission
 for the production switch. A locally modeled finding is not necessarily
 publishable: graph stages with unproven recovery remain uncovered.
@@ -13,7 +13,7 @@ Locations refer to the selected upstream source tree.
 
 | Check | Upstream location | Retained status |
 |---|---|---|
-| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Ordinary local declarations record `Stack_Size`; results and loop/switch bindings remain unaudited. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
+| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Ordinary local declarations and named results record `Stack_Size`; loop/switch bindings remain unaudited. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
 | Unused variables/imports/procedures and shadowing | `checker.cpp:772-923` | Partial fail-closed handling: `retained_block_local_options_known` rejects active vet/style options for several body constructs; full scope usage is not established. |
 | Deprecated and custom-warning entity use | `checker.cpp:2269-2277` | Unaudited; attribute handling and use-site coverage both require proof. |
 | Disabled `@(init)` procedure warning | `checker.cpp:3218-3257` | Unaudited; do not assume the separately modeled disable-init/fini policy covers this warning. |
@@ -27,13 +27,19 @@ Locations refer to the selected upstream source tree.
 | Global `when` shadowing under vet | `checker_global.cpp:559-605` | Unaudited; selected conditional sources and file scopes determine applicability. |
 | Boolean bit-field style warning | `check_type.cpp:1378-1401` | Not reachable: the block is disabled by `#if 0` in the selected reference. |
 | Default on a directly written type parameter | `check_type.cpp:3151-3154` | Resolved `typeid` parameter defaults record `Typeid_Default` in ordinary and deferred generic signatures. The old production checker has a separate implementation. |
-| Distinct vector | `check_decl.cpp:481-492` | A nominal distinct SIMD declaration records `Distinct_SIMD`. SOA-pointer cases remain unaudited. |
+| Distinct vector or SOA pointer | `check_decl.cpp:481-492` | Explicit distinct SIMD and SOA-pointer declarations record `Distinct_SIMD` and `Distinct_SOA_Pointer`. |
 | Procedure body with `none` convention | `check_decl.cpp:2386-2391` | A checked body records `Procedure_None`; runtime-package exclusion remains conservative. |
 | Direct constant shadow of named result | `checker.cpp:2164-2170` | A constant in the direct body scope records `Named_Result_Shadow` when its name matches a result. |
 | Import cycle | `checker.cpp:6393-6399` | `Import_Cycle` records an actual cycle edge after the complete supplied import graph is bound. |
 | Nonassignment loop post | `check_stmt.cpp:2829-2834` | A checked nonassignment post records `Loop_Post`. |
 | Map/bit-set iteration name ambiguous with membership | `check_stmt.cpp:1895-1905`, `1952-1962` | A matching single outer binding records `Loop_Membership_Shadow`. |
 | Distinct Boolean logical result | `check_expr.cpp:4831-4834` | A checked logical operation with a distinct Boolean operand records `Logical_Distinct`. |
+| Discarded invalid-arity trap/unreachable call | `check_stmt.cpp:2458-2467` | Records `Diverging_Arity_Result` when its result is not consumed. |
+| Nonconstant polymorphic value recovery | `check_type.cpp:3374-3380` | Records `Generic_Value_Recovery` when the nonconstant-value diagnostic is produced. |
+| Local variable attributes outside represented policies | `checker.cpp:5258-5259` | Records `Local_Attribute` for a local attribute outside the represented storage/tag policies. |
+| Deferred local forward references | `check_stmt.cpp:2899-2902` | A checked local name declared after its use within a defer records `Deferred_Forward_Name`. |
+| Unparenthesized postfix exit composition | `parser.cpp:3934-3941` | A checked exit directly used by a postfix expression records `Postfix_Exit_Parentheses`. |
+| Discarded type-valued optional exit | `check_stmt.cpp:2496-2499` | Records `Optional_Type_Statement` when the optional exit's type operand is not consumed. |
 
 Independent single-file reference checks with `-thread-count:1` confirmed
 warnings and exit status 0 for a `[512][513]u8` local, a `for` condition
@@ -49,5 +55,6 @@ lexical inventory of `error(` and `warning(` calls found 226 in `checker.cpp`,
 disabled code and comments, omit other diagnostic helpers and vet checks, and
 do not establish reachability or modeling. Each remaining category needs
 source-level classification, including inactive code and the selected options,
-before completion can be authorized. Assembly diagnostics and parser/driver
-diagnostics have separate entry paths and also need explicit disposition.
+before the production switch can be authorized. Assembly diagnostics and
+parser/driver diagnostics have separate entry paths and also need explicit
+disposition.

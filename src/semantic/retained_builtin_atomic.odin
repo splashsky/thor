@@ -3,6 +3,7 @@ package semantic
 import "core:mem"
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 import "../target"
 
@@ -20,6 +21,20 @@ retained_builtin_atomic_name :: proc(id: Builtin_ID) -> string {
 	return retained_builtin_atomic_arithmetic_name(id)
 }
 
+@(private="package", require_results)
+retained_builtin_atomic_order_span :: proc(tree: syntax.Tree, order_id: syntax.Node_ID) -> (source.Span, Error) {
+	node, node_error := syntax.node(tree, order_id)
+	if node_error != .None {return {}, .Invalid_Value}
+	if node.kind != .Implicit_Selector_Expression {return node.span, .None}
+	operator, operator_error := syntax.first_child(tree, order_id)
+	if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
+	name, name_error := syntax.next_sibling(tree, operator)
+	if name_error != .None || name == 0 {return {}, .Invalid_Value}
+	name_node, name_node_error := syntax.node(tree, name)
+	if name_node_error != .None || name_node.kind != .Name {return {}, .Invalid_Value}
+	return name_node.span, .None
+}
+
 @(private="package")
 retained_builtin_atomic_fence :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, order_id: syntax.Node_ID) -> (Retained_Operand, Error) {
 	order, order_error := retained_builtin_atomic_order(input, id, report, order_id, "")
@@ -27,8 +42,8 @@ retained_builtin_atomic_fence :: proc(input: Retained_Check_Input, id: Builtin_I
 	if order < 0 {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if order == 0 || order == 1 {
 		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
-		order_node, node_error := syntax.node(input.tree, order_id)
-		if node_error != .None {return {}, .Invalid_Value}
+		order_span, span_error := retained_builtin_atomic_order_span(input.tree, order_id)
+		if span_error != .None {return {}, span_error}
 		buffer: [192]u8
 		at := copy(buffer[:], "Illegal memory ordering for '")
 		at += copy(buffer[at:], retained_builtin_atomic_name(id))
@@ -36,7 +51,7 @@ retained_builtin_atomic_fence :: proc(input: Retained_Check_Input, id: Builtin_I
 		names := RETAINED_ATOMIC_ORDER_FIELDS
 		at += copy(buffer[at:], names[order].name)
 		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM013", severity = .Error, primary = order_node.span, message = string(buffer[:at]),
+			code = "SEM013", severity = .Error, primary = order_span, message = string(buffer[:at]),
 		}); error != .None {return {}, error}
 	}
 	return {mode = .No_Value, provenance = {input.node, node.span}}, .None
@@ -45,8 +60,8 @@ retained_builtin_atomic_fence :: proc(input: Retained_Check_Input, id: Builtin_I
 @(private="package")
 retained_builtin_atomic_illegal_order :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, order_id: syntax.Node_ID, order: int) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_builtin(input, id, report)}
-	order_node, node_error := syntax.node(input.tree, order_id)
-	if node_error != .None {return .Invalid_Value}
+	order_span, span_error := retained_builtin_atomic_order_span(input.tree, order_id)
+	if span_error != .None {return span_error}
 	name := retained_builtin_atomic_name(id)
 	if name == "" || order < 0 || order >= len(RETAINED_ATOMIC_ORDER_FIELDS) {return retained_uncovered_builtin(input, id, report)}
 	order_names := RETAINED_ATOMIC_ORDER_FIELDS
@@ -57,7 +72,7 @@ retained_builtin_atomic_illegal_order :: proc(input: Retained_Check_Input, id: B
 	at += copy(buffer[at:], name)
 	at += copy(buffer[at:], "'")
 	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-		code = "SEM013", severity = .Error, primary = order_node.span, message = string(buffer[:at]),
+		code = "SEM013", severity = .Error, primary = order_span, message = string(buffer[:at]),
 	})
 }
 

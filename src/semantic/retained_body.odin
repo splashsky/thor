@@ -195,7 +195,12 @@ retained_body_bind_signature :: proc(input: Retained_Check_Input, signature: Typ
 		delete(copied, input.scratch)
 		if local_error != .None {return local_error}
 		mode := Addressing_Mode.Value
-		if symbol.scope == info.results {mode = .Variable}
+		if symbol.scope == info.results {
+			mode = .Variable
+			if obligation_error := retained_program_stack_obligation(input, local); obligation_error != .None {
+				return obligation_error
+			}
+		}
 		if register_error := retained_register_lexical_operand(input.checker, local, mode); register_error != .None {
 			return register_error
 		}

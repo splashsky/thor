@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "../syntax"
 import "../target"
 import "core:testing"
 
@@ -38,6 +39,34 @@ retained_builtin_atomic_explicit_load_checks_order :: proc(t: ^testing.T) {
 					message := "Illegal memory order .Release for 'atomic_load_explicit'" if order == 3 else "Illegal memory order .Acq_Rel for 'atomic_load_explicit'"
 					testing.expect_value(t, messages[0].message, message)
 					testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+				}
+
+				@(test)
+				retained_atomic_order_span_preserves_wrapper :: proc(t: ^testing.T) {
+					snapshot, source_error := source.create_snapshot(1, "input", "(.Release)", context.allocator)
+					if !testing.expect_value(t, source_error, source.Error.None) {return}
+					defer source.destroy_snapshot(&snapshot)
+					tokens := [?]syntax.Token{
+						{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}},
+						{kind = .Identifier, span = {1, 2, 9}}, {kind = .Close_Paren, span = {1, 9, 10}},
+						{kind = .EOF, span = {1, 10, 10}},
+					}
+					nodes := [?]syntax.Node{
+						{kind = .File, span = {1, 0, 10}, tokens = {0, 5}},
+						{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 4}},
+						{kind = .Implicit_Selector_Expression, parent = 2, span = {1, 1, 9}, tokens = {1, 3}},
+						{kind = .Operator, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+						{kind = .Name, parent = 3, span = {1, 2, 9}, tokens = {2, 3}},
+					}
+					tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+					if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+					defer syntax.destroy_tree(&tree)
+					bare, bare_error := retained_builtin_atomic_order_span(tree, 3)
+					wrapped, wrapped_error := retained_builtin_atomic_order_span(tree, 2)
+					testing.expect_value(t, bare_error, Error.None)
+					testing.expect_value(t, wrapped_error, Error.None)
+					testing.expect_value(t, bare, source.Span{1, 2, 9})
+					testing.expect_value(t, wrapped, source.Span{1, 0, 10})
 				}
 			} else {
 				testing.expect_value(t, sink.message_count, 0)

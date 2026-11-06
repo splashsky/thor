@@ -30,20 +30,33 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
 	case .Block_Statement, .Case_Body:
+		nested := input
+		if input.lexical_body != nil {
+			body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+			artifact, artifact_error := artifact_data((^Retained_Checker_Data)(input.checker).artifact)
+			if artifact_error != .None {return false, artifact_error}
+			for entry in body.scopes {
+				if entry.node != input.node || entry.scope == body.procedure_scope {continue}
+				if entry.scope == 0 || u64(entry.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+				if artifact.scopes[int(entry.scope) - 1].parent == input.scope {
+					nested.scope = entry.scope
+					break
+				}
+			}
+		}
 		current, child_error := syntax.first_child(input.tree, input.node)
 		if child_error != .None {return false, .Invalid_Value}
 		last := syntax.Node_ID(0)
 		for current != 0 {
 			child, node_error := syntax.node(input.tree, current)
 			if node_error != .None {return false, .Invalid_Value}
-			constant, constant_error := retained_body_constant_statement(input, current)
+			constant, constant_error := retained_body_constant_statement(nested, current)
 			if constant_error != .None {return false, constant_error}
 			if child.kind != .Empty_Statement && !constant {last = current}
 			current, child_error = syntax.next_sibling(input.tree, current)
 			if child_error != .None {return false, .Invalid_Value}
 		}
 		if last == 0 {return false, .None}
-		nested := input
 		nested.node = last
 		return retained_statement_terminates(nested, report)
 	case .If_Statement:

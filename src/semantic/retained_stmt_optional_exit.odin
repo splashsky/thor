@@ -12,12 +12,32 @@ retained_optional_exit_expression :: proc(input: Retained_Check_Input, report: ^
 	if error != .None {return {}, error}
 	if node.kind != .Or_Return_Expression && node.kind != .Or_Branch_Expression ||
 	   input.enclosing_procedure == 0 {return retained_expr_uncovered(input, report)}
+	if node.parent != 0 && (^Retained_Checker_Data)(input.checker).program_obligations_enabled {
+		parent, parent_error := syntax.node(input.tree, node.parent)
+		if parent_error != .None {return {}, .Invalid_Value}
+		if parent.kind == .Selector_Expression || parent.kind == .Index_Expression ||
+		   parent.kind == .Slice_Expression || parent.kind == .Dereference_Expression ||
+		   parent.kind == .Call_Expression {
+			if obligation_error := retained_program_record_obligation(input.checker, "Postfix_Exit_Parentheses", node.span, node.kind); obligation_error != .None {
+				return {}, obligation_error
+			}
+		}
+	}
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None || child == 0 {return {}, .Invalid_Value}
 	nested := input
 	nested.node = child
 	value, value_error := check_retained_expression(nested, report)
 	if value_error != .None {return {}, value_error}
+	if value.mode == .Type && (^Retained_Checker_Data)(input.checker).program_obligations_enabled {
+		consumed, consumed_error := retained_required_call_consumed(input)
+		if consumed_error != .None {return {}, consumed_error}
+		if !consumed {
+			if obligation_error := retained_program_record_obligation(input.checker, "Optional_Type_Statement", node.span, node.kind); obligation_error != .None {
+				return {}, obligation_error
+			}
+		}
+	}
 	return retained_check_optional_exit(input, report, value)
 }
 

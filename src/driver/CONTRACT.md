@@ -170,6 +170,10 @@ distinct uncovered-configuration status. Completed results include a zero
 or nonzero compiler status and all published graph and semantic findings in
 reference order. They are development observations, not production
 compilation, and the probe never invokes a compiler.
+For text output the probe prefixes ordinary semantic findings with their
+reference severity; JSON keeps severity separate from message text. Source
+findings retain their existing renderer policy. Semantic error counts determine
+failure status even when same-position merging retains a warning headline.
 An uncovered diagnostic obligation uses status 5 in the existing 29-byte
 little-endian result header, followed by five little-endian `u32` values:
 the UTF-8 byte lengths of the source path, obligation kind, Thor origin file,

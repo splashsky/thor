@@ -166,6 +166,9 @@ retained_generic_nonconstant_value :: proc(input: Retained_Check_Input, id: synt
 	recheck.node, recheck.expected_type, recheck.diagnostics = id, 0, nil
 	if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
 	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	if obligation_error := retained_program_record_obligation(input.checker, "Generic_Value_Recovery", node.span, node.kind); obligation_error != .None {
+		return false, obligation_error
+	}
 	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM015", severity = .Error, primary = node.span, message = string(message[:at + length]),
 	})

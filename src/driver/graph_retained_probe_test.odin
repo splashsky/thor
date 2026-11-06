@@ -627,7 +627,8 @@ graph_retained_stack_obligation_blocks_completion :: proc(t: ^testing.T) {
 	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-stack-obligation", nil)
 	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
-	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	published: semantic.Retained_Diagnostic_Sink
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &published)
 	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
 	testing.expect_value(t, result.obligation_kind, "Stack_Size")
@@ -637,6 +638,24 @@ graph_retained_stack_obligation_blocks_completion :: proc(t: ^testing.T) {
 	view, view_error := source.view(graph.files[int(result.first.file) - 1].unit.snapshot)
 	if !testing.expect_value(t, view_error, source.Error.None) {return}
 	testing.expect_value(t, view.text[int(result.first.start):int(result.first.end)], "x")
+}
+
+@(test)
+graph_retained_named_result_stack_blocks_completion :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-result-stack", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	published: semantic.Retained_Diagnostic_Sink
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &published)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.obligation_kind, "Stack_Size")
+	testing.expect_value(t, result.origin.procedure, "retained_body_bind_signature")
 }
 
 @(test)
@@ -658,11 +677,14 @@ graph_retained_unsigned_loop_obligation_uses_checked_operands :: proc(t: ^testin
 			graph_free(&graph)
 			return
 		}
-		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
-		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		published: semantic.Retained_Diagnostic_Sink
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &published)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct if example.kind != "" else semantic.Error.None)
 		testing.expect_value(t, result.obligation_kind, example.kind)
 		if example.kind != "" {
 			testing.expect_value(t, result.first_kind, syntax.Kind.Binary_Expression)
+		} else {
+			testing.expect(t, result.completed && !result.has_errors)
 		}
 		graph_free(&graph)
 	}
@@ -682,7 +704,8 @@ graph_retained_typeid_default_records_obligation :: proc(t: ^testing.T) {
 			graph_free(&graph)
 			return
 		}
-		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		published: semantic.Retained_Diagnostic_Sink
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &published)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.obligation_kind, "Typeid_Default")
 		graph_free(&graph)
@@ -733,6 +756,24 @@ graph_retained_completed_body_publishes_warning :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, sink.message_count, 1) {return}
 	testing.expect_value(t, sink.messages[0].severity, diagnostic.Severity.Warning)
 	testing.expect_value(t, sink.messages[0].message, "'size_of(&x)' returns the size of a pointer, not the size of x")
+}
+
+@(test)
+graph_retained_return_before_constant_completes :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-return-constant", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	published: semantic.Retained_Diagnostic_Sink
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &published)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect(t, result.completed && !result.has_errors)
+	testing.expect_value(t, published.message_count, 0)
 }
 
 @(test)
@@ -1551,10 +1592,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" &&
-	   path != "/retained-stack-obligation" && path != "/retained-loop-obligation" &&
+	   path != "/retained-stack-obligation" && path != "/retained-result-stack" && path != "/retained-loop-obligation" &&
 	   path != "/retained-loop-signed" && path != "/retained-loop-nonzero" && path != "/retained-loop-reverse" &&
 	   path != "/retained-typeid-default" && path != "/retained-typeid-default-wrapped" &&
-	   path != "/retained-body-diagnostic" && path != "/retained-body-warning" &&
+	   path != "/retained-body-diagnostic" && path != "/retained-body-warning" && path != "/retained-return-constant" &&
 	   path != "/retained-body-file-policy" && path != "/retained-body-nested-policy" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
@@ -3490,6 +3531,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc() { x: [512][513]u8; _ = x }\n"
 	case "/retained-stack-obligation/b.odin":
 		text = "package p\n"
+	case "/retained-result-stack/a.odin":
+		text = "package p\nf :: proc() -> (out: [512][513]u8) { return }\n"
+	case "/retained-result-stack/b.odin":
+		text = "package p\n"
 	case "/retained-loop-obligation/a.odin":
 		text = "package p\nf :: proc() { x: u8; for (x >= (0)) { break } }\n"
 	case "/retained-loop-signed/a.odin":
@@ -3514,6 +3559,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-body-warning/a.odin":
 		text = "package p\nf :: proc() { x: int; _ = size_of(&x) }\n"
 	case "/retained-body-warning/b.odin":
+		text = "package p\n"
+	case "/retained-return-constant/a.odin":
+		text = "package p\nf :: proc() -> int { return 1; after :: 3 }\n"
+	case "/retained-return-constant/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
 		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x :: []any{}; _ = x }\n"

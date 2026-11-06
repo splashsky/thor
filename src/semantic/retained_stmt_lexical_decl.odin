@@ -20,14 +20,8 @@ retained_stmt_record_local_storage :: proc(input: Retained_Check_Input, symbol: 
 	artifact.symbols[int(symbol) - 1].static_storage = storage.is_static || storage.thread_local != .None
 	artifact.symbols[int(symbol) - 1].readonly_storage = storage.readonly && storage.is_static
 	if error := retained_record_thread_local(input.checker, symbol, storage.thread_local); error != .None {return error}
-	if data.program_obligations_enabled && !storage.is_static && storage.thread_local == .None {
-		entry := artifact.symbols[int(symbol) - 1]
-		size, _, extent_error := retained_type_extent(data.artifact, entry.type, input.description)
-		if extent_error == .Invalid_Kind || extent_error == .Unresolved || extent_error == .Uncovered_Construct ||
-		   extent_error == .None && size > 1 << 18 {
-			return retained_program_record_obligation(input.checker, "Stack_Size", entry.span, .Name)
-		}
-		if extent_error != .None {return extent_error}
+	if !storage.is_static && storage.thread_local == .None {
+		return retained_program_stack_obligation(input, symbol)
 	}
 	return .None
 }
@@ -148,6 +142,9 @@ retained_stmt_storage_attributes :: proc(input: Retained_Check_Input, list: synt
 					_, tag_error := retained_constant_tag(input, report, name, entry_node.span, single)
 					if tag_error != .None {return {}, tag_error}
 				case:
+					if obligation_error := retained_program_record_obligation(input.checker, "Local_Attribute", entry_node.span, entry_node.kind); obligation_error != .None {
+						return {}, obligation_error
+					}
 					if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 					prefix, suffix := "Only a variable at file scope can have a '", "'"
 					if len(spelling) > max(int) - len(prefix) - len(suffix) {return {}, .Too_Large}

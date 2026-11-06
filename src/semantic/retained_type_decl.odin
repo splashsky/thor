@@ -177,8 +177,9 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 		if info_error != .None {return {}, info_error}
 		_, written_node, written_error := retained_builtin_unparen(input.tree, written)
 		if written_error != .None {return {}, written_error}
-		if base_info.kind == .SIMD && written_node.kind == .Distinct_Type {
-			if obligation_error := retained_program_record_obligation(input.checker, "Distinct_SIMD", written_node.span, written_node.kind); obligation_error != .None {
+		if (base_info.kind == .SIMD || base_info.kind == .SOA_Pointer) && written_node.kind == .Distinct_Type {
+			kind := "Distinct_SIMD" if base_info.kind == .SIMD else "Distinct_SOA_Pointer"
+			if obligation_error := retained_program_record_obligation(input.checker, kind, written_node.span, written_node.kind); obligation_error != .None {
 				return {}, obligation_error
 			}
 		}
