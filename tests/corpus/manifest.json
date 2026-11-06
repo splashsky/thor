@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_required_selector", "category": "checker_calls", "path": "cases/m3runtime_required_selector", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3runtime_required_selector_wrapped", "category": "checker_calls", "path": "cases/m3runtime_required_selector_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_membership_invalid", "category": "expression_rejection", "path": "cases/m3runtime_membership_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3runtime_membership_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3runtime_membership_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3runtime_any_assignment", "category": "checker_statements", "path": "cases/m3runtime_any_assignment", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

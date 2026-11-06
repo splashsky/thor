@@ -69,7 +69,7 @@ retained_required_call_consumed :: proc(input: Retained_Check_Input) -> (bool, E
 			if index_error != .None {return false, .Invalid_Value}
 			if index.kind == .Index_Expression || index.kind == .Slice_Expression {return true, .None}
 		}
-		if parent.kind == .Index_Expression || parent.kind == .Slice_Expression {
+		if parent.kind == .Selector_Expression || parent.kind == .Index_Expression || parent.kind == .Slice_Expression {
 			base, base_error := syntax.first_child(input.tree, node.parent)
 			if base_error != .None {return false, .Invalid_Value}
 			return base == current, .None
