@@ -70,7 +70,7 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 	}
 	if result_type == 0 {
-		if valid_status || fallback.type == 0 ||
+		if input.diagnostics == nil || fallback.type == 0 ||
 		   fallback.mode != .Value && fallback.mode != .Variable && fallback.mode != .Constant {
 			return retained_expr_uncovered(input, report)
 		}

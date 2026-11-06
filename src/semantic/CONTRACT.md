@@ -3624,9 +3624,9 @@ type as the fallback hint and producing a value of that type.
 Non-boolean, proven non-nilable failure statuses report the reference
 optional-value diagnostic at the left operand, then check the fallback.
 Unresolved nilability remains uncovered. Diagnostic storage follows the
-retained checker's sink contract. For a status-only operand and a checked value
-fallback, the no-value finding is also recorded at the left operand, consuming
-another budget slot. A union adds the reference type-assertion suggestion,
+retained checker's sink contract. For any status-only operand and a checked value
+fallback, the no-value finding is recorded at the left operand, consuming
+an error-budget slot. A union adds the reference type-assertion suggestion,
 using an identical expected variant as its hint when present. Unrenderable
 expressions or hints remain uncovered. Supported fallbacks pass the retained
 assignment proof, including nilability, exact
