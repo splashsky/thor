@@ -59,7 +59,14 @@ retained_generic_scoped_argument_type :: proc(input: Retained_Check_Input, argum
 }
 
 @(private="package", require_results)
-retained_generic_call_argument_type :: proc(input: Retained_Check_Input, argument: syntax.Node_ID) -> (Type_ID, Error) {
+retained_generic_call_argument_type :: proc(input: Retained_Check_Input, argument: syntax.Node_ID, arguments: []Retained_Group_Argument = nil) -> (Type_ID, Error) {
+	if arguments != nil {
+		value, found := retained_group_argument(arguments, argument)
+		if !found || value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
+			return 0, .Uncovered_Construct
+		}
+		return value.type, .None
+	}
 	original := (^Retained_Checker_Data)(input.checker)
 	type, untyped, scoped_error := retained_generic_scoped_argument_type(input, argument)
 	if scoped_error == .None {
@@ -134,7 +141,7 @@ retained_generic_call_positional_argument :: proc(input: Retained_Check_Input, f
 }
 
 @(private="package", require_results)
-retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0), scoped_trial := false, no_match: ^bool = nil) -> (Retained_Operand, bool, Error) {
+retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0), scoped_trial := false, no_match: ^bool = nil, arguments: []Retained_Group_Argument = nil) -> (Retained_Operand, bool, Error) {
 	callee, node, shape_error := retained_builtin_unparen(input.tree, callee_id)
 	if shape_error != .None {return {}, false, shape_error}
 	if node.kind != .Identifier_Expression {return {}, false, .None}
@@ -356,13 +363,13 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				actual: Type_ID
 				actual_error: Error
 				if scoped_trial {
-					value, value_error := retained_generic_trial_operand(input, actual_argument, report)
+					value, value_error := retained_generic_trial_operand(input, actual_argument, report, arguments)
 					actual, actual_error = value.type, value_error
 					if actual_error == .None && value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
 						return {}, true, .Uncovered_Construct
 					}
 				} else {
-					actual, actual_error = retained_generic_call_argument_type(input, actual_argument)
+					actual, actual_error = retained_generic_call_argument_type(input, actual_argument, arguments)
 				}
 				if actual_error != .None {return {}, true, actual_error}
 				if info.variadic {

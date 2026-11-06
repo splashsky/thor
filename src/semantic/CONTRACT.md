@@ -6819,18 +6819,35 @@ Procedure groups can trial represented specialized polymorphic patterns,
 including repeated slice bindings, against proven argument types. A proven
 deduction mismatch eliminates only that candidate; an unrepresented deduction
 remains uncovered. Fixed candidates with omitted parameters, value-polymorphic
-parameters, and unproven arity or argument expansion remain uncovered. Each
-candidate is deduced and scored in an isolated fork or a rolled-back checking
-transaction; an
+parameters, and unproven arity or argument expansion remain uncovered. For
+represented positional, nonvariadic groups without defaults, candidate arity
+and common parameter types are established before checking arguments. A
+possible multiple-result call prevents arity filtering; a checked tuple
+argument remains uncovered. A common concrete type supplies the argument hint;
+different parameter types supply no hint. Unresolved contextual arguments
+without a common concrete hint remain uncovered. Each argument is checked once
+in the caller, in source order, and its operand is borrowed by candidate
+deduction, scoring, diagnostics, and winner checking. Operand handles belong to
+the caller's checker or artifact; candidate forks copy those records and never
+publish trial-owned handles. Where common hints cannot be established, the
+existing isolated identifier and literal trials retain their prior coverage;
+other arguments fail closed. Candidate deduction and scoring use an isolated
+fork or a rolled-back checking transaction; an
 unconstrained template receives the reference's score adjustment of -2 and a
 top-level specialized template receives -1. Only the winner is prepared in the
-caller and checked through ordinary call and instance-body handling. When all
+caller and checked through ordinary call and instance-body handling, reusing
+the checked arguments when available. When all
 members provably fail, the no-match listing renders each original template
 signature in declaration order when that spelling is represented. Equal best
 ranks list instantiated signatures and calling conventions in the reference's
 candidate order; trial-owned type handles do not escape. Concrete basic
 constraints compare proven underlying types; unrepresented non-basic
-constraints stay uncovered.
+constraints stay uncovered. These operations borrow argument operands only for
+the group call, use its scratch allocator, do no I/O beyond the original
+argument checks through the injected reader, and return allocation or checking
+failures without treating them as source rejection. Their results are
+deterministic for identical inputs and injected capabilities. Cancellation is
+between checks.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.

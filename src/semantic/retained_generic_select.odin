@@ -4,7 +4,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, args: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, args: syntax.Node_ID, report: ^Uncovered_Report, arguments: []Retained_Group_Argument = nil) -> (Retained_Operand, Error) {
 	if callee.mode != .Procedure_Group || callee.symbol == 0 {return {}, .Invalid_Value}
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -34,11 +34,11 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		trial_error: Error
 		if member_error == .Unresolved {
 			member = {mode = .Value, symbol = entry.member}
-			matched, score, trial_error = retained_generic_group_trial_template(input, entry.member, callee_id, args, &signature, scratch)
+			matched, score, trial_error = retained_generic_group_trial_template(input, entry.member, callee_id, args, &signature, scratch, arguments)
 		} else {
 			if member_error != .None {return {}, member_error}
 			if member.mode != .Value || member.type == 0 {return {}, .Uncovered_Construct}
-			matched, score, trial_error = retained_generic_group_trial(input, member.type, first)
+			matched, score, trial_error = retained_generic_group_trial(input, member.type, first, arguments)
 		}
 		if trial_error != .None {return {}, trial_error}
 		if !matched {continue}
@@ -46,7 +46,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		if append(&ranks, {member, score, signature}) != 1 {return {}, .Allocation_Failed}
 	}
 	if count > 1 && len(ranks) == 0 {
-		return retained_generic_group_no_match(input, callee, callee_id, first, report)
+		return retained_generic_group_no_match(input, callee, callee_id, first, report, arguments)
 	}
 	if len(ranks) == 0 {return {}, .Uncovered_Construct}
 	retained_generic_order(ranks[:])
@@ -55,7 +55,7 @@ retained_generic_group_select :: proc(input: Retained_Check_Input, callee: Retai
 		tied_count += 1
 	}
 	if tied_count > 1 {
-		return retained_generic_group_ambiguous(input, ranks[:tied_count], callee_id, first, report)
+		return retained_generic_group_ambiguous(input, ranks[:tied_count], callee_id, first, report, arguments)
 	}
 	return ranks[0].member, .None
 }

@@ -1603,6 +1603,10 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-simd-broadcast" && path != "/retained-simd-broadcast-wrapped" &&
 	   path != "/retained-simd-broadcast-invalid" && path != "/retained-simd-broadcast-invalid-wrapped" &&
 	   path != "/retained-group-slice" && path != "/retained-group-slice-wrapped" &&
+	   path != "/retained-group-slice-expression" && path != "/retained-group-slice-expression-wrapped" &&
+	   path != "/retained-group-common-hint" && path != "/retained-group-common-hint-wrapped" &&
+	   path != "/retained-group-hint-arity" && path != "/retained-group-hint-arity-wrapped" &&
+	   path != "/retained-group-deferred-selector" && path != "/retained-group-deferred-selector-wrapped" &&
 	   path != "/retained-group-slice-ambiguous" && path != "/retained-group-slice-ambiguous-wrapped" &&
 	   path != "/retained-group-slice-direct" &&
 	   path != "/retained-group-slice-rank" && path != "/retained-group-slice-rank-wrapped" &&
@@ -2460,6 +2464,22 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {v: (#simd[16]u8) = (u16((1))); _ = (v)}\n"
 	case "/retained-group-slice/a.odin":
 		text = "package p\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> int {return 1}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> int {return 2}\ng :: proc{a,b}\nf :: proc \"contextless\" (x: []u16) -> int {return g(x)}\n"
+	case "/retained-group-slice-expression/a.odin":
+		text = "package p\na :: proc \"contextless\" (dst, src: $T/[]$E) -> int {return 1}\nb :: proc \"contextless\" (dst: $T/[]$E/u8, src: $S/string) -> int {return 2}\ng :: proc{a,b}\nf :: proc \"contextless\" (dst, src: []u8, n: int, text: string) { _ = g(dst[n:], src[:n]); _ = g(dst[n:], text[:n]) }\n"
+	case "/retained-group-slice-expression-wrapped/a.odin":
+		text = "package p\na :: (proc \"contextless\" (dst, src: ($T/([]($E)))) -> int {return 1})\nb :: (proc \"contextless\" (dst: ($T/([]($E/(u8)))), src: ($S/(string))) -> int {return 2})\ng :: (proc{a,b})\nf :: proc \"contextless\" (dst, src: ([]u8), n: int, text: string) { _ = (g)(((dst)[(n):]), ((src)[:(n)])); _ = (g)(((dst)[(n):]), ((text)[:(n)])) }\n"
+	case "/retained-group-common-hint/a.odin":
+		text = "package p\nE :: enum {A}\na :: proc \"contextless\" (x: E, y: i32) {}\nb :: proc \"contextless\" (x: E, y: u32) {}\ng :: proc{a,b}\nf :: proc \"contextless\" (){g(.A, i32(1))}\n"
+	case "/retained-group-common-hint-wrapped/a.odin":
+		text = "package p\nE :: (enum {A})\na :: (proc \"contextless\" (x: (E), y: (i32)) {})\nb :: (proc \"contextless\" (x: (E), y: (u32)) {})\ng :: (proc{a,b})\nf :: proc \"contextless\" (){(g)((.A), (i32((1))))}\n"
+	case "/retained-group-hint-arity/a.odin":
+		text = "package p\nA :: enum {X}\nB :: enum {X}\na :: proc \"contextless\" (x: A) {}\nb :: proc \"contextless\" (x: B, n: int) {}\ng :: proc{a,b}\nf :: proc \"contextless\" (){g(.X)}\n"
+	case "/retained-group-hint-arity-wrapped/a.odin":
+		text = "package p\nA :: (enum {X})\nB :: (enum {X})\na :: (proc \"contextless\" (x: (A)) {})\nb :: (proc \"contextless\" (x: (B), n: (int)) {})\ng :: (proc{a,b})\nf :: proc \"contextless\" (){(g)((.X))}\n"
+	case "/retained-group-deferred-selector/a.odin":
+		text = "package p\nA :: enum {X}\nB :: enum {X}\na :: proc \"contextless\" (x: A) {}\nb :: proc \"contextless\" (x: B) {}\ng :: proc{a,b}\nf :: proc \"contextless\" (){g(.X)}\n"
+	case "/retained-group-deferred-selector-wrapped/a.odin":
+		text = "package p\nA :: (enum {X})\nB :: (enum {X})\na :: (proc \"contextless\" (x: (A)) {})\nb :: (proc \"contextless\" (x: (B)) {})\ng :: (proc{a,b})\nf :: proc \"contextless\" (){(g)((.X))}\n"
 	case "/retained-group-slice-wrapped/a.odin":
 		text = "package p\na :: (#force_inline (proc \"contextless\" (x: ($T/([]($E)))) -> (int) {return (1)}))\nb :: (#force_no_inline (proc \"contextless\" (x: ($T/([]($E/(u8))))) -> (int) {return (2)}))\ng :: (proc{a,b})\nf :: proc \"contextless\" (x: ([]u16)) -> int {return (g)((x))}\n"
 	case "/retained-group-slice-ambiguous/a.odin":
@@ -3005,6 +3025,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-simd-broadcast-wrapped/b.odin", "/retained-simd-broadcast-invalid/b.odin",
 	     "/retained-simd-broadcast-invalid-wrapped/b.odin", "/retained-group-slice/b.odin",
 	     "/retained-group-slice-wrapped/b.odin", "/retained-group-slice-ambiguous/b.odin",
+	     "/retained-group-slice-expression/b.odin", "/retained-group-slice-expression-wrapped/b.odin",
+	     "/retained-group-common-hint/b.odin", "/retained-group-common-hint-wrapped/b.odin",
+	     "/retained-group-hint-arity/b.odin", "/retained-group-hint-arity-wrapped/b.odin",
+	     "/retained-group-deferred-selector/b.odin", "/retained-group-deferred-selector-wrapped/b.odin",
 	     "/retained-group-slice-ambiguous-wrapped/b.odin", "/retained-group-slice-direct/b.odin",
 	     "/retained-group-slice-rank/b.odin", "/retained-group-slice-rank-wrapped/b.odin",
 	     "/retained-group-slice-rank-bound/b.odin", "/retained-group-slice-rank-bound-wrapped/b.odin",
@@ -5297,6 +5321,9 @@ graph_retained_program_checks_optional_assertion_declarations :: proc(t: ^testin
 graph_retained_program_trials_slice_groups :: proc(t: ^testing.T) {
 	for example in ([?]struct {path: string, ambiguous: bool}{
 		{"/retained-group-slice", false}, {"/retained-group-slice-wrapped", false},
+		{"/retained-group-slice-expression", false}, {"/retained-group-slice-expression-wrapped", false},
+		{"/retained-group-common-hint", false}, {"/retained-group-common-hint-wrapped", false},
+		{"/retained-group-hint-arity", false}, {"/retained-group-hint-arity-wrapped", false},
 		{"/retained-group-slice-direct", false},
 		{"/retained-group-slice-rank", false}, {"/retained-group-slice-rank-wrapped", false},
 		{"/retained-group-slice-rank-bound", false}, {"/retained-group-slice-rank-bound-wrapped", false},
@@ -5319,6 +5346,29 @@ graph_retained_program_trials_slice_groups :: proc(t: ^testing.T) {
 		expected := semantic.Retained_Program_Stage.Bodies if example.ambiguous else .Completeness
 		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
 		if example.ambiguous {testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)}
+	}
+}
+
+// Reference: m3generics_group_deferred_selector and its wrapped form.
+@(test)
+graph_retained_program_preserves_deferred_group_operands :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, kind: syntax.Kind}{
+		{"/retained-group-deferred-selector", .Implicit_Selector_Expression},
+		{"/retained-group-deferred-selector-wrapped", .Parenthesized_Expression},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+		testing.expect_value(t, result.first_kind, example.kind)
 	}
 }
 

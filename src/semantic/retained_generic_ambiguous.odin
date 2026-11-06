@@ -5,7 +5,7 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Generic_Rank, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: []Retained_Generic_Rank, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report, arguments: []Retained_Group_Argument = nil) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
 	if len(selected) < 2 {return {}, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, callee_id)
@@ -26,7 +26,7 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: 
 		if candidate_error != .None {return {}, candidate_error}
 		members[index] = candidate
 	}
-	types, types_error := retained_generic_group_argument_types(input, first, scratch)
+	types, types_error := retained_generic_group_argument_types(input, first, scratch, arguments)
 	if types_error != .None {return {}, types_error}
 	need := length + 256
 	for type_text in types {
@@ -62,7 +62,9 @@ retained_generic_group_ambiguous :: proc(input: Retained_Check_Input, selected: 
 		if !line_ok {return {}, .Uncovered_Construct}
 		notes[at], at = line, at + 1
 	}
-	if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
+	if arguments == nil {
+		if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
+	}
 	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM015", severity = .Error, primary = node.span, message = message, notes = notes,
 	}); error != .None {return {}, error}

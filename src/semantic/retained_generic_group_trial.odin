@@ -4,8 +4,9 @@ import "../syntax"
 import "core:mem"
 
 @(private="package", require_results)
-retained_generic_group_max_arity :: proc(input: Retained_Check_Input, owner: Symbol_ID, adjustment: ^i64) -> (int, bool, Error) {
+retained_generic_group_max_arity :: proc(input: Retained_Check_Input, owner: Symbol_ID, adjustment: ^i64, default_free: ^bool = nil) -> (int, bool, Error) {
 	if adjustment == nil {return 0, false, .Invalid_Value}
+	if default_free != nil {default_free^ = true}
 	adjustment^ = -2
 	data := (^Retained_Checker_Data)(input.checker)
 	entry, found, entry_error := retained_generic_declaration(data, owner)
@@ -51,6 +52,7 @@ retained_generic_group_max_arity :: proc(input: Retained_Check_Input, owner: Sym
 		info, info_error := retained_proc_part_type(definition, part, false, &report)
 		if info_error == .Uncovered_Construct {return 0, false, .None}
 		if info_error != .None {return 0, false, info_error}
+		if info.default_node != 0 && default_free != nil {default_free^ = false}
 		if info.variadic || info.c_vararg || info.invalid_c_vararg {return 0, false, .None}
 		if info.type_node != 0 {
 			_, type_node, type_error := retained_builtin_unparen(definition.tree, info.type_node)
@@ -105,7 +107,7 @@ retained_generic_group_max_arity :: proc(input: Retained_Check_Input, owner: Sym
 }
 
 @(private="package", require_results)
-retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner: Symbol_ID, callee_id, args_id: syntax.Node_ID, signature: ^string, scratch: mem.Allocator) -> (bool, i64, Error) {
+retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner: Symbol_ID, callee_id, args_id: syntax.Node_ID, signature: ^string, scratch: mem.Allocator, arguments: []Retained_Group_Argument = nil) -> (bool, i64, Error) {
 	first, first_error := syntax.first_child(input.tree, args_id)
 	if first_error != .None {return false, 0, .Invalid_Value}
 	count := 0
@@ -154,7 +156,7 @@ retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner
 					_, value, named_error = retained_named_call_argument(input, argument)
 					if named_error != .None {return false, 0, named_error}
 				}
-				type, type_error := retained_generic_call_argument_type(trial, value)
+				type, type_error := retained_generic_call_argument_type(trial, value, arguments)
 				if type_error != .None {return false, 0, type_error}
 				identity, identity_error := type_identity((^Retained_Checker_Data)(trial.checker).artifact, type)
 				if identity_error != .None {return false, 0, identity_error}
@@ -200,11 +202,11 @@ retained_generic_group_trial_template :: proc(input: Retained_Check_Input, owner
 	defer if instance.values != nil {delete(instance.values, input.scratch)}
 	report: Uncovered_Report
 	no_match := false
-	callee, generic, prepare_error := retained_generic_call_prepare(trial, callee_id, args_id, &report, &instance, owner, true, &no_match)
+	callee, generic, prepare_error := retained_generic_call_prepare(trial, callee_id, args_id, &report, &instance, owner, true, &no_match, arguments)
 	if prepare_error != .None {return false, 0, prepare_error}
 	if no_match {return false, 0, .None}
 	if !generic || callee.type == 0 {return false, 0, .Uncovered_Construct}
-	matched, score, trial_error := retained_generic_group_trial(trial, callee.type, first)
+	matched, score, trial_error := retained_generic_group_trial(trial, callee.type, first, arguments)
 	if trial_error != .None || !matched {return matched, score, trial_error}
 	text, text_error := retained_generic_group_instance_text(trial, callee.type, scratch)
 	if text_error != .None {return false, 0, text_error}

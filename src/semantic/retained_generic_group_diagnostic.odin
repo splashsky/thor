@@ -133,7 +133,7 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 }
 
 @(private="package", require_results)
-retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Retained_Operand, callee_id, first: syntax.Node_ID, report: ^Uncovered_Report, arguments: []Retained_Group_Argument = nil) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, .Uncovered_Construct}
 	node, node_error := syntax.node(input.tree, callee_id)
 	if node_error != .None || node.span.end < node.span.start ||
@@ -173,7 +173,7 @@ retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Ret
 		locations += len(candidate.location)
 	}
 	if len(members) < 2 {return {}, .Uncovered_Construct}
-	types, types_error := retained_generic_group_argument_types(input, first, scratch)
+	types, types_error := retained_generic_group_argument_types(input, first, scratch, arguments)
 	if types_error != .None {return {}, types_error}
 	if max_name > max(int) - max_signature - 16 {return {}, .Too_Large}
 	each := max_name + max_signature + 16
@@ -209,7 +209,9 @@ retained_generic_group_no_match :: proc(input: Retained_Check_Input, callee: Ret
 		if !line_ok {return {}, .Uncovered_Construct}
 		notes[at], at = line, at + 1
 	}
-	if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
+	if arguments == nil {
+		if argument_error := retained_generic_group_recheck_arguments(input, first, report); argument_error != .None {return {}, argument_error}
+	}
 	if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM015", severity = .Error, primary = node.span, message = message, notes = notes[:at],
 		help = "Pass arguments matching one group member.",

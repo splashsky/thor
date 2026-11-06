@@ -59,7 +59,12 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 }
 
 @(private="package", require_results)
-retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.Node_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.Node_ID, report: ^Uncovered_Report, arguments: []Retained_Group_Argument = nil) -> (Retained_Operand, Error) {
+	if arguments != nil {
+		value, found := retained_group_argument(arguments, id)
+		if !found {return {}, .Uncovered_Construct}
+		return value, .None
+	}
 	inner, node, shape_error := retained_builtin_unparen(input.tree, id)
 	if shape_error != .None {return {}, shape_error}
 	if node.kind == .Literal_Expression {
@@ -94,7 +99,7 @@ retained_generic_trial_operand :: proc(input: Retained_Check_Input, id: syntax.N
 }
 
 @(private="package", require_results)
-retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID) -> (bool, i64, Error) {
+retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Type_ID, first: syntax.Node_ID, arguments: []Retained_Group_Argument = nil) -> (bool, i64, Error) {
 	original := (^Retained_Checker_Data)(input.checker)
 	checkpoint := retained_generic_checkpoint(input.checker)
 	defer retained_generic_rollback(input.checker, checkpoint)
@@ -173,7 +178,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		if pointer_parameter {
 			if parameter.any_int {return false, 0, .Uncovered_Construct}
 			trial.expected_type = parameter.type
-			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
+			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report, arguments)
 			if value_error != .None {return false, 0, value_error}
 			if value.mode != .Value && value.mode != .Variable {return false, 0, .Uncovered_Construct}
 			source_base, source_error := retained_underlying_type(fork, value.type)
@@ -202,7 +207,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		if parameter_info.kind != .Basic {
 			if parameter.any_int {return false, 0, .Uncovered_Construct}
 			trial.expected_type = parameter.type
-			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
+			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report, arguments)
 			if value_error != .None {return false, 0, value_error}
 			if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
 				return false, 0, .Uncovered_Construct
@@ -240,7 +245,7 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			return false, 0, .Uncovered_Construct
 		}
 		trial.expected_type = parameter.type
-		value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
+		value, value_error := retained_generic_trial_operand(trial, actual_argument, &report, arguments)
 		if value_error != .None {return false, 0, value_error}
 		if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {return false, 0, .Uncovered_Construct}
 		actual, actual_error := retained_basic_info(fork, value.type)

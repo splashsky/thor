@@ -202,6 +202,16 @@ given where a case exists.
   (`m3generics_group_pointer_result` and `_wrapped`).
 - Group scores: unconstrained generic −2; `#any_int` distance 10; cross-family constants distance 3; scores sum across arguments (`m3generics_group_any_int`, `m3generics_group_cross_family`).
 - Untyped boolean constants score distance 3 for integers, then are rejected after selection; only the selected candidate reports conversions (`m3generics_group_bool_rank_conversion`).
+- Common concrete group-parameter types supply hints to positional arguments,
+  after arity filtering; implicit enum selectors use that hint
+  (`m3generics_group_common_hint`, `m3generics_group_hint_arity`, and their
+  wrapped forms). Differing enum parameters leave a selector deferred for
+  candidate-specific checking (`m3generics_group_deferred_selector` and
+  `_wrapped`).
+- Ambiguous calls with sliced arguments list the checked slice type and the
+  tied concrete or instantiated signatures in candidate order
+  (`m3generics_group_slice_expression_ambiguous`,
+  `m3generics_group_slice_expression_poly_ambiguous`, and their wrapped forms).
 - On equal scores value-polymorphic beats concrete, then constrained beats unconstrained; the score sort is unstable above eight matches (`m3generics_group_ambiguous_nine`).
 - An unknown declaration attribute can precede group membership errors (`m3generics_group_attributed_error`).
 - `..$T` accepts a spread slice; individual arguments report an ambiguous polymorphic variadic call (`m3generics_variadic_body`); incompatible elements are rejected (`m3generics_variadic_bound_mismatch`).
@@ -368,6 +378,9 @@ do not add evidence logs, counts or per-commit narration.
 - Queue: name the remaining linear scans; nested groups; value-parameter
   mismatches; polymorphic return deduction; `where` clauses.
 - Notes:
+  - 2026-11-05: Positional nonvariadic group calls with proven common hints
+    check arguments once in the caller and reuse their operands in trials and
+    selected calls. Deferred contextual operands and unproven hints fail closed.
   - 2026-11-04: Generic declaration lookup uses a checker-owned index; forks
     own their indexes and rollback invalidates entries before ID reuse.
     Group selection scans all memberships and re-scans preceding memberships

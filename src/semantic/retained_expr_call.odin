@@ -360,14 +360,26 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		return converted, .None
 	}
 	group_selected := callee.mode == .Procedure_Group
+	group_arguments: []Retained_Group_Argument
+	defer if group_arguments != nil {delete(group_arguments, input.scratch)}
 	if group_selected {
 		if policy != .Default {return retained_expr_uncovered(input, report)}
-		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report)
+		first, first_error := syntax.first_child(input.tree, args_id)
+		if first_error != .None {return {}, .Invalid_Value}
+		hints, known, hint_error := retained_group_common_hints(input, callee.symbol, first)
+		if hint_error != .None {return {}, hint_error}
+		defer if hints != nil {delete(hints, input.scratch)}
+		if known {
+			argument_error: Error
+			group_arguments, argument_error = retained_group_check_arguments(input, first, hints, report)
+			if argument_error != .None {return {}, argument_error}
+		}
+		selected, select_error := retained_generic_group_select(input, callee, callee_id, args_id, report, group_arguments)
 		if select_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 		if select_error != .None {return {}, select_error}
 		if selected.mode == .Invalid {return selected, .None}
 		if selected.type == 0 {
-			prepared, selected_generic, prepare_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance, selected.symbol)
+			prepared, selected_generic, prepare_error := retained_generic_call_prepare(input, callee_id, args_id, report, instance, selected.symbol, arguments = group_arguments)
 			if prepare_error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
 			if prepare_error != .None {return {}, prepare_error}
 			if !selected_generic {return retained_expr_uncovered(input, report)}
@@ -587,7 +599,13 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			argument_input := input
 			argument_input.node = item.node
 			argument_input.expected_type = item.type
-			value, value_error = check_retained_expression(argument_input, report)
+			if group_arguments != nil {
+				found: bool
+				value, found = retained_group_argument(group_arguments, item.node)
+				if !found {return retained_expr_uncovered(input, report)}
+			} else {
+				value, value_error = check_retained_expression(argument_input, report)
+			}
 			if value_error != .None {return {}, value_error}
 		}
 		if value.mode == .Type && instance.owner != 0 && !item.receiver {

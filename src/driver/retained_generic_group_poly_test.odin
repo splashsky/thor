@@ -11,6 +11,16 @@ import "core:testing"
 retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, notes: [6]string, count: int, accepted, concrete: bool}{
 		{
+			"package main\na :: proc \"contextless\" (x: $T/[]$E) -> bool {return true}\nb :: proc \"contextless\" (x: $T/[]$E/u8) -> bool {return false}\ng :: proc{a, b}\nu :: proc(){_ = g(x[:])}\n",
+			"Ambiguous procedure group call 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • []u8", "\ta :: proc \"contextless\" ([]u8) -> bool at main.odin(2:1)", "\tb :: proc \"contextless\" ([]u8) -> bool at main.odin(3:1)", "", ""}, 4, false, false,
+		},
+		{
+			"package main\na :: (proc \"contextless\" (x: ($T/([]($E)))) -> (bool) {return (true)})\nb :: (proc \"contextless\" (x: ($T/([]($E/(u8))))) -> (bool) {return (false)})\ng :: (proc{a, b})\nu :: proc(){_ = (g)((x[:]))}\n",
+			"Ambiguous procedure group call '(g)' that match with the given arguments",
+			{"\tGiven argument types:", "\t • []u8", "\ta :: proc \"contextless\" ([]u8) -> bool at main.odin(2:1)", "\tb :: proc \"contextless\" ([]u8) -> bool at main.odin(3:1)", "", ""}, 4, false, false,
+		},
+		{
 			"package main\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> bool {return true}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> bool {return false}\ng :: proc{a, b}\nu :: proc(){_ = g(x)}\n",
 			"Ambiguous procedure group call 'g' that match with the given arguments",
 			{"\tGiven argument types:", "\t • []u8", "\ta :: proc \"contextless\" ([]u8) -> bool at main.odin(2:1)", "\tb :: proc \"contextless\" ([]u8) -> bool at main.odin(3:1)", "", ""}, 4, false, false,
