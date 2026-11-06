@@ -442,6 +442,47 @@ class RetainedCoverageTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             retained_coverage.compare_diagnostics(candidate, reference, Path("source"), Path("output"))
 
+    def test_checked_success_compares_warning_streams_and_status(self):
+        payload = retained_coverage.HEADER.pack(3, 0, 0, 0, 0, 0, 0, 0)
+        payload += struct.pack("<iI", 0, 3) + b"outwarning"
+        candidate = retained_coverage.decode_result(payload, ["File"])
+        reference = {"error": None, "exit_code": 0, "stdout_base64": base64.b64encode(b"out").decode("ascii"),
+                     "stderr_base64": base64.b64encode(b"warning").decode("ascii")}
+        compare = retained_coverage.compare_diagnostics
+        self.assertEqual(compare(candidate, reference, Path("source"), Path("output")), [])
+        reference["exit_code"] = 1
+        reference["stdout_base64"] = base64.b64encode(b"other").decode("ascii")
+        reference["stderr_base64"] = ""
+        self.assertEqual(compare(candidate, reference, Path("source"), Path("output")),
+                         ["exit status differs", "stdout differs", "stderr differs"])
+
+    def test_completed_acceptance_cannot_hide_reference_rejection(self):
+        case = {"id": "test", "path": "cases/example", "mode": "check", "flags": [], "compile_exit": 0}
+        config = {"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1},
+                  "reference": {"check_arguments": ["check", "{source}", "{flags}"]}}
+        completed = subprocess.CompletedProcess(["probe"], 0, b"", b"")
+        candidate = {"status": "covered", "exit_code": 0, "stdout": b"", "stderr": b""}
+        reference = {"error": None, "exit_code": 1, "stdout_base64": "",
+                     "stderr_base64": base64.b64encode(b"rejected").decode("ascii")}
+        with patch.object(retained_coverage, "measured_probe", return_value=completed), \
+             patch.object(retained_coverage, "decode_result", return_value=candidate), \
+             patch.object(retained_coverage, "capture", return_value=reference), \
+             patch.object(retained_coverage, "write_json"), \
+             patch.object(Path, "is_file", return_value=True), \
+             patch.object(Path, "read_bytes", return_value=b""):
+            for expected_exit in (0, 1):
+                with self.subTest(expected_exit=expected_exit):
+                    case["compile_exit"] = expected_exit
+                    result = retained_coverage.evaluate(
+                        case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                        output=retained_coverage.ROOT / "build", config=config, kinds=["File"],
+                        target_os="windows", target_arch="amd64")
+                    self.assertEqual(result["status"], "covered_mismatch")
+                    self.assertIn("exit status differs", result["differences"])
+                    self.assertEqual(bool(result.get("tool_failure")), expected_exit == 0)
+                    if expected_exit == 0:
+                        self.assertIn("expected 0", result["detail"])
+
     def test_warning_mixed_with_argument_error_stays_uncovered(self):
         case = {"id": "test", "path": "cases/review_thread_flags", "mode": "check",
                 "flags": ["-thread-count:0", "-vet", "--vet"]}

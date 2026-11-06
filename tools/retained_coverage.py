@@ -847,12 +847,16 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     actual = capture(args, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])
     write_json(output / "records" / f"{case['id']}-reference.json", actual)
     try:
+        failures = compare_diagnostics(result, actual, source, output)
         expected_case = {**case, "mode": "check"}
         expected_case.pop("runtime", None)
         expected_failures = expectations(expected_case, {"compile": actual})
         if expected_failures:
+            if failures:
+                return {**record, "status": "covered_mismatch", "differences": failures,
+                        "construct": "Reference_Failure", "tool_failure": True,
+                        "detail": "Reference did not satisfy case expectations: " + "; ".join(expected_failures)}
             raise ToolError("Reference did not satisfy case expectations: " + "; ".join(expected_failures))
-        failures = compare_diagnostics(result, actual, source, output)
     except ToolError as error:
         return {**record, "status": "uncovered", "construct": "Reference_Failure",
                 "tool_failure": True, "detail": str(error)}

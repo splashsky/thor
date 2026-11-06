@@ -16,6 +16,11 @@ the contract.
   result or tool failure, with a source location. It never authorizes a
   successful compilation, and a probe failure or timeout is never a valid
   source rejection.
+- The user approved replacing the final barrier with a graph-scoped obligations
+  ledger and a completed result when no uncovered construct or outstanding
+  obligation remains. This is a planner decision, not a production switch.
+  Until the diagnostic audit and ledger are complete, the barrier remains in
+  force; see [the diagnostic audit](m3-diagnostic-audit.md).
 - The single switch ("m3-switch") happens once retained coverage includes every
   corpus case plus `base:runtime`, `core:fmt` and `examples/demo`, with library
   bodies checked strictly. At the switch the old checker, its regional parser
@@ -27,6 +32,13 @@ the contract.
 
 These are planner decisions. Change them only through the planner.
 
+- **Diagnostic obligations (user approved).** Record each unmodeled reference
+  diagnostic obligation at the visited site, including its kind, source span,
+  and Thor origin. Unknown or unaudited categories fail closed. Completion
+  requires both an empty ledger and no uncovered constructs, and publishes
+  warnings as well as errors in reference order. The development probe compares
+  completed results exactly; production checking remains on its current path
+  until the separately approved switch.
 - **Completeness by construction.** Scopes are filled by collection and lookup
   returns what is there, as upstream does. There is no per-use re-proof
   machinery. Sequential local insertion makes a local visible after its
@@ -418,6 +430,11 @@ do not add evidence logs, counts or per-commit narration.
   overrides before the intrinsics profile); profile the fmt/demo 120 s timeout
   and `graph_load`; full census; bedrock; `Name` and `Checking_Options` stops.
 - Notes:
+  - 2026-11-06: Some `Procedure_Expression` body stops are recorded
+    diagnostics, not unimplemented procedure-expression handlers. The
+    whole-program entry currently discards its semantic sink after returning
+    such an uncovered result; completion requires ordered publication as well
+    as a diagnostic audit.
   - 2026-11-05: Three profile-`11` `-o:speed` samples with the recorded
     reference gave median graph-load/check times of 1.300/0.594 s for
     `core:fmt` and 1.482/0.662 s for `examples/demo`. Both stopped uncovered
@@ -543,6 +560,10 @@ python tools/retained_coverage.py --probe <graph-probe> [--arguments-probe <argu
   checked result for an accepted program.
 - `Probe_Failure`, `Graph_Failure` and `Reference_Failure` are tool failures,
   counted separately; the tool exits nonzero when any occur.
+- When a completed candidate differs from the reference and the reference
+  also violates the case's independent expectations, the result records both
+  `covered_mismatch` and a `Reference_Failure` tool-failure flag. A reference
+  crash or timeout remains a tool failure, not a valid rejection.
 - The summary prints status counts, uncovered constructs, and the first-stop
   table `uncovered_by_owner` (top 15 owner/construct pairs, tool failures
   excluded). Unsupported checking options appear as `Checking_Options`.
