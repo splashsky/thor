@@ -43,6 +43,7 @@ Retained_Program_Input :: struct {
 	panic_policy: Retained_Panic_Policy,
 	target_features_proven: bool,
 	target_feature_mode: Retained_Target_Feature_Mode,
+	dynamic_map_calls: bool,
 	body_census: ^Retained_Body_Census,
 }
 
@@ -110,6 +111,7 @@ retained_program_context :: proc(input: Retained_Program_Input, checker: Retaine
 		panic_policy = input.panic_policy,
 		target_features_proven = input.target_features_proven,
 		target_feature_mode = input.target_feature_mode,
+		dynamic_map_calls = input.dynamic_map_calls,
 	}
 }
 

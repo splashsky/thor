@@ -1634,7 +1634,8 @@ same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
 scope, including the runtime `Source_Code_Location`, `Context`, `Allocator`, and `Allocator_Error` types, never an import, ancestor or
 same-named package. The procedure identities include `cstring_len` and
-`cstring16_len` for runtime C-string length dependencies and `modti3`,
+`cstring16_len` for runtime C-string length dependencies, C-string conversion
+helpers, inline and dynamic map lookup helpers, and `modti3`,
 `divti3`, `umodti3`, and `udivti3` for wide-integer dependencies. Missing scope or
 declaration returns `Unresolved`; duplicates and inappropriate kinds fail
 closed. `retained_runtime_type` returns a resolved type-name symbol's existing
@@ -2277,7 +2278,11 @@ diagnostic or success.
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the
 call; the checker must apply the selected options to applicable checks and
-must not retain their storage. `package_inventory` borrows package declaration
+must not retain their storage. `dynamic_map_calls` is the selected invocation's
+map-call policy: false selects inline map helpers, true selects the dynamic
+map helper. In bedrock mode neither helper is required. The caller must supply
+the selected policy; it is copied by value and does not allocate.
+`package_inventory` borrows package declaration
 names and their byte strings for the complete check, including nested checks.
 `selected_graph_complete` attests that `names` is exactly the selected
 reference compiler's full package map for this compilation, including initial,
@@ -3166,9 +3171,14 @@ from zero for explicit backing. A direct or parenthesized implicit left
 selector obtains its enum hint from the checked right operand. Constant folding
 requires matching enum identity and an ordinal inside the declared bit-set
 bounds; unsupported value kinds, out-of-range constant keys, and unrepresented
-membership domains fail closed. The checker borrows input and operand
+membership domains fail closed. A proven map or pointer-to-map accepts a key
+checked and assigned against its key type, returning a nonconstant untyped
+boolean. Map membership records the selected inline or dynamic runtime helper
+dependencies, except in bedrock mode; missing helpers and unrepresented key
+conversions fail closed. Invalid key assignment uses the map-specific
+`in`/`not_in` context. The checker borrows input and operand
 storage for the call, uses the supplied scratch allocator for integer
-arithmetic, and stores the boolean in checker-owned exact storage; allocation
+arithmetic, and stores folded booleans in checker-owned exact storage; allocation
 and handle failures propagate. It is deterministic with cancellation between
 calls. This checking creates no lowering or runtime-effect evidence.
 Other implicit comparison and unhinted conditional inference cases fail
@@ -5407,6 +5417,8 @@ the initial and runtime package indices, target, options, and a scratch
 allocator. `universe_metadata` is forwarded unchanged to
 `retained_initialize_universe` and has its same selected-invocation evidence,
 borrowing, and failure requirements; omitted values remain unknown.
+`dynamic_map_calls` is forwarded unchanged to each nested check with the same
+selected-invocation requirement as `Retained_Check_Input`.
 `intrinsics_metadata` is forwarded unchanged to `retained_initialize_intrinsics`
 when an intrinsics package is imported, with its same evidence, borrowing and
 failure requirements. In that case an explicitly known intrinsics target must

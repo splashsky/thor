@@ -3,7 +3,7 @@ package semantic
 import "../syntax"
 
 @(private="package")
-retained_enum_set_membership :: proc(
+retained_membership :: proc(
 	input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node,
 	left_id, right_id: syntax.Node_ID, invert: bool,
 ) -> (Retained_Operand, Error) {
@@ -24,6 +24,43 @@ retained_enum_set_membership :: proc(
 		if base_error != .None {return {}, base_error}
 		set, set_error = type_info(checker.artifact, base)
 		if set_error != .None {return {}, set_error}
+	}
+	if set.kind == .Map {
+		if (right.mode != .Value && right.mode != .Variable && right.mode != .Context) ||
+		   set.elem_a == 0 || set.elem_b == 0 {return retained_expr_uncovered(input, report)}
+		artifact, artifact_error := artifact_data(checker.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, right.type, &path, 0) {return retained_expr_uncovered(input, report)}
+		supported, support_error := retained_map_key_covered(checker.artifact, set.elem_a, input.description)
+		if support_error != .None {return {}, support_error}
+		if !supported {return retained_expr_uncovered(input, report)}
+		nested.node, nested.expected_type = left_id, set.elem_a
+		left, left_error := check_retained_expression(nested, report)
+		if left_error != .None {return {}, left_error}
+		if left.type == 0 || !retained_call_diagnostics_clean(input, diagnostic_start) {
+			return retained_expr_uncovered(input, report)
+		}
+		context_name := "map 'not_in'" if invert else "map 'in'"
+		left, error = retained_check_assignment(nested, left, set.elem_a, context_name, false, report)
+		if error != .None {return {}, error}
+		if !input.options.bedrock {
+			helpers := [2]Retained_Runtime_Entity{.Map_Desired_Position, .Map_Probe_Distance}
+			if input.dynamic_map_calls {
+				if helper_error := retained_expression_runtime_helpers(input, report, {Retained_Runtime_Entity.Dynamic_Map_Get}, false); helper_error != .None {
+					return {}, helper_error
+				}
+			} else if helper_error := retained_expression_runtime_helpers(input, report, helpers[:], false); helper_error != .None {
+				return {}, helper_error
+			}
+		}
+		if left.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+		if left.mode != .Constant && left.mode != .Value && left.mode != .Variable && left.mode != .Context {
+			return retained_expr_uncovered(input, report)
+		}
+		result_type, type_error := retained_untyped_basic(checker.artifact, .Bool)
+		if type_error != .None {return {}, type_error}
+		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 	}
 	if set.kind != .Bit_Set || !set.retained_bit_set || set.elem_a == 0 {
 		return retained_expr_uncovered(input, report)

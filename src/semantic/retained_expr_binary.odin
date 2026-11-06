@@ -152,7 +152,7 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	case .Greater:       is_comparison = true; comparison = .Greater
 	case .Greater_Equal: is_comparison = true; comparison = .Greater_Equal
 	case .Kw_In, .Kw_Not_In:
-		return retained_enum_set_membership(input, report, node, left_id, right_id, operator.kind == .Kw_Not_In)
+		return retained_membership(input, report, node, left_id, right_id, operator.kind == .Kw_Not_In)
 	case: return retained_expr_uncovered(input, report)
 	}
 	left_implicit, left_implicit_error := retained_is_implicit_selector(input.tree, left_id)

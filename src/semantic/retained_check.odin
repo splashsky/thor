@@ -89,6 +89,7 @@ Retained_Check_Input :: struct {
 	lexical_body: Retained_Lexical_Body,
 	file_reader: Retained_File_Reader,
 	checking_policy: Retained_Checking_Policy,
+	dynamic_map_calls: bool,
 	package_inventory: Retained_Package_Inventory,
 	panic_policy: Retained_Panic_Policy,
 	conditional_call_tree: syntax.Tree,

@@ -131,11 +131,11 @@ retained_float_cast_helpers :: proc(input: Retained_Check_Input, report: ^Uncove
 		identities[0], identities[1], identities[2], count = .Truncsfhf2, .Truncdfhf2, .Gnu_F2h_Ieee, 3
 	}
 	if count == 0 {return .None}
-	return retained_cast_runtime_helpers(input, report, identities[:count])
+	return retained_expression_runtime_helpers(input, report, identities[:count], true)
 }
 
 @(private="package")
-retained_cast_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, identities: []Retained_Runtime_Entity, required := true) -> Error {
+retained_expression_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, identities: []Retained_Runtime_Entity, required: bool) -> Error {
 	if len(identities) > 3 {return .Invalid_Value}
 	node, error := retained_check_node(input, report)
 	if error != .None {return error}
@@ -204,7 +204,7 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			}
 			identity := Retained_Runtime_Entity.CString_To_String
 			if from_kind == .CString16 {identity = .CString16_To_String16}
-			if helper_error := retained_cast_runtime_helpers(input, report, {identity}, false); helper_error != .None {
+			if helper_error := retained_expression_runtime_helpers(input, report, {identity}, false); helper_error != .None {
 				return {}, helper_error
 			}
 			result := operand
