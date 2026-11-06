@@ -102,6 +102,7 @@ under host memory pressure; each required rerun case passed in isolation).
 | `c0e72c350` | 3553/6992 | `20261105T221946Z-82c5f2bd` |
 | `c92e8f66a` | 3553/7170 | `20261105T225124Z-88e794af` |
 | `369376fd5` | 3558/7238 | `20261106T003209Z-b081f6e5` |
+| `1995e1927` | 3559/7332 | `20261106T024536Z-6a0f3075` |
 
 Integration w's reference passed 6734/6734, with zero comparison regressions.
 The cross-owner branch was dropped after its imported-group alias driver test
@@ -133,6 +134,12 @@ unchanged. One already-failing case's reference-only diagnostic duplicated
 part of its output; two isolated reference reruns passed without the duplicate.
 The 328 baseline candidate exit-2 usage responses remain unchanged; ten new
 cases also return exit 2. Configured environment overrides match r7.
+
+Integration ab's reference passed 7332/7332, with zero comparison regressions
+and no reference failures. Candidate observations for all existing cases are
+unchanged. Two already-failing cases' reference-only diagnostics duplicated
+part of their output in the comparison; both isolated reference reruns for each
+case passed with the duplicate. Configured environment overrides match r8.
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays
