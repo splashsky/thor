@@ -74,25 +74,38 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		return false, key_known && value_known
 	case .Proc:
 		if !info.retained_proc || info.params == 0 || info.results == 0 ||
-		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {
+		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) ||
+		   u64(info.params) > u64(len(data.scope_last_symbol)) || u64(info.results) > u64(len(data.scope_last_symbol)) {
 			return false, false
 		}
-		for member in data.symbols {
-			if member.scope != info.params && member.scope != info.results {continue}
-			if member.kind != .Variable {return false, false}
-			_, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, false, allow_proven_recursion)
-			if !known {return false, false}
+		for scope, index in ([2]Scope_ID{info.params, info.results}) {
+			if index == 1 && scope == info.params {continue}
+			for symbol := data.scope_last_symbol[int(scope) - 1]; symbol != 0; {
+				if u64(symbol) > u64(len(data.symbols)) || u64(symbol) > u64(len(data.previous_symbol)) {
+					return false, false
+				}
+				member := data.symbols[int(symbol) - 1]
+				if member.scope != scope || member.kind != .Variable {return false, false}
+				_, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, false, allow_proven_recursion)
+				if !known {return false, false}
+				symbol = data.previous_symbol[int(symbol) - 1]
+			}
 		}
 		return false, true
 	case .Struct, .Union:
-		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {return false, false}
+		if info.members == 0 || u64(info.members) > u64(len(data.scopes)) ||
+		   u64(info.members) > u64(len(data.scope_last_symbol)) {return false, false}
 		cycle := false
-		for member in data.symbols {
-			if member.scope != info.members {continue}
-			if member.kind != .Variable {return false, false}
+		for symbol := data.scope_last_symbol[int(info.members) - 1]; symbol != 0; {
+			if u64(symbol) > u64(len(data.symbols)) || u64(symbol) > u64(len(data.previous_symbol)) {
+				return false, false
+			}
+			member := data.symbols[int(symbol) - 1]
+			if member.scope != info.members || member.kind != .Variable {return false, false}
 			found, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, layout, allow_proven_recursion)
 			if !known {return false, false}
 			cycle = cycle || found
+			symbol = data.previous_symbol[int(symbol) - 1]
 		}
 		if !cycle {
 			_, _, extent_error := retained_type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)

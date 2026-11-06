@@ -101,6 +101,7 @@ scope. Symbol and enum-member insertion update it atomically with the symbol
 table. Forks own independent copies; generic rollback removes index links before
 symbol IDs can be reused. Concrete-type proof traverses only the relevant scope
 members and does not allocate or retain a proof across artifact mutations.
+Generic-cycle proof likewise traverses the indexed members of each type scope.
 Procedure result tuple construction also uses this index; result elements
 retain their original insertion order.
 The artifact also maintains a private `(scope, name)` lookup index while
