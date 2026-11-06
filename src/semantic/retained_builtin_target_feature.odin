@@ -7,9 +7,7 @@ import "../target"
 @(private="package")
 retained_builtin_target_feature :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
 	if !input.target_features_proven {return {}, retained_uncovered_builtin(input, id, report)}
-	nested := input
-	nested.node, nested.expected_type = first, 0
-	operand, error := check_retained_expression(nested, report)
+	operand, error := retained_builtin_expression_or_type(input, report, first)
 	if error != .None {return {}, error}
 	#partial switch operand.mode {
 	case .Type, .Value, .Variable, .Context, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
@@ -22,6 +20,26 @@ retained_builtin_target_feature :: proc(input: Retained_Check_Input, id: Builtin
 	if base_error != .None {return {}, base_error}
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
+	if info.kind == .Proc {
+		if !info.retained_proc {return {}, retained_uncovered_builtin(input, id, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		required, enabled, feature_error := retained_call_features_text(artifact, base)
+		if feature_error != .None {return {}, feature_error}
+		features := required if required != "" else enabled
+		if features == "" {
+			if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+			argument, argument_error := syntax.node(input.tree, first)
+			if argument_error != .None {return {}, .Invalid_Value}
+			finding := diagnostic.Message{
+				code = "SEM013", severity = .Error, primary = argument.span,
+				message = "Expected the procedure type given to 'has_target_feature' to have @(require_target_feature=\"...\") or @(enable_target_feature=\"...\")",
+			}
+			if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		}
+		if !target.valid_description(input.description) {return {}, .Invalid_Value}
+		return retained_builtin_boolean(input, node, target.target_feature_enabled(input.description, features))
+	}
 	class, class_error := retained_value_class(data.artifact, operand.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}

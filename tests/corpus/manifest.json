@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3builtin_target_feature_procedure", "category": "type_acceptance", "path": "cases/m3builtin_target_feature_procedure", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_target_feature_procedure_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_target_feature_procedure_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_target_feature_procedure_plain", "category": "type_rejection", "path": "cases/m3builtin_target_feature_procedure_plain", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected the procedure type given to 'has_target_feature'"},
+    {"id": "m3builtin_target_feature_procedure_plain_wrapped", "category": "type_rejection", "path": "cases/m3builtin_target_feature_procedure_plain_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected the procedure type given to 'has_target_feature'"},
     {"id": "m3call_target_feature_arch", "category": "type_rejection", "path": "cases/m3call_target_feature_arch", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Called procedure enables target feature 'neon' which is invalid for the build target"},
     {"id": "m3call_target_feature_arch_wrapped", "category": "type_rejection", "path": "cases/m3call_target_feature_arch_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Called procedure enables target feature 'neon' which is invalid for the build target"},
     {"id": "m3call_target_feature_overrides", "category": "checker", "path": "cases/m3call_target_feature_overrides", "mode": "run", "compile_exit": 0, "flags": ["-thread-count:1", "-target-features:+avx2"], "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}},
