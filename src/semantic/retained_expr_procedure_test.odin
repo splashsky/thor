@@ -6,6 +6,76 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3decl_any_int_array and its wrapped form.
+@(test)
+retained_procedure_signature_checks_invalid_any_int :: proc(t: ^testing.T) {
+	for example in ([?]struct {text, name: string, valid: bool}{
+		{"proc(#any_int x:int){}", "int", true},
+		{"proc(#any_int x:f32){}", "f32", false},
+	}) {
+		snapshot, _ := source.create_snapshot(1, "input", example.text, context.allocator)
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [?]syntax.Token{
+			{kind = .Kw_Proc, span = {1, 0, 4}}, {kind = .Open_Paren, span = {1, 4, 5}},
+			{kind = .Hash, span = {1, 5, 6}}, {kind = .Identifier, span = {1, 6, 13}},
+			{kind = .Identifier, span = {1, 14, 15}}, {kind = .Colon, span = {1, 15, 16}},
+			{kind = .Identifier, span = {1, 16, 19}}, {kind = .Close_Paren, span = {1, 19, 20}},
+			{kind = .Open_Brace, span = {1, 20, 21}}, {kind = .Close_Brace, span = {1, 21, 22}},
+			{kind = .EOF, span = {1, 22, 22}},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 22}, tokens = {0, 11}},
+			{kind = .Procedure_Expression, parent = 1, span = {1, 0, 22}, tokens = {0, 10}},
+			{kind = .Procedure_Type, parent = 2, span = {1, 0, 20}, tokens = {0, 8}},
+			{kind = .Operator, parent = 3, span = {1, 0, 4}, tokens = {0, 1}},
+			{kind = .Parameter_List, parent = 3, span = {1, 4, 20}, tokens = {1, 8}},
+			{kind = .Parameter_Declaration, parent = 5, span = {1, 5, 19}, tokens = {2, 7}},
+			{kind = .Parameter_Prefix_List, parent = 6, span = {1, 5, 13}, tokens = {2, 4}},
+			{kind = .Parameter_Prefix, parent = 7, span = {1, 5, 13}, tokens = {2, 4}},
+			{kind = .Operator, parent = 8, span = {1, 5, 6}, tokens = {2, 3}},
+			{kind = .Name, parent = 8, span = {1, 6, 13}, tokens = {3, 4}},
+			{kind = .Name_List, parent = 6, span = {1, 14, 15}, tokens = {4, 5}},
+			{kind = .Name, parent = 11, span = {1, 14, 15}, tokens = {4, 5}},
+			{kind = .Operator, parent = 6, span = {1, 15, 16}, tokens = {5, 6}},
+			{kind = .Identifier_Expression, parent = 6, span = {1, 16, 19}, tokens = {6, 7}},
+			{kind = .Region, parent = 2, span = {1, 20, 22}, tokens = {8, 10}},
+			{kind = .Block_Statement, parent = 15, span = {1, 20, 22}, tokens = {8, 10}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, _ := create_artifact(context.allocator)
+		defer destroy_artifact(&artifact)
+		checker, _ := create_retained_checker(artifact, context.allocator)
+		defer destroy_retained_checker(&checker)
+		scope, _ := artifact_scope(artifact, 0, .File)
+		parameter_type, _ := retained_typed_basic(artifact, .Int if example.valid else .F32)
+		_, _ = artifact_symbol(artifact, example.name, scope, .Type_Name, parameter_type, false, {})
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		if !example.valid {
+			_, _, no_sink_error := retained_prepare_procedure_literal_signature(input, &report)
+			testing.expect_value(t, no_sink_error, Error.Uncovered_Construct)
+		}
+		messages: [2]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report = {}
+		signature, body, error := retained_prepare_procedure_literal_signature(input, &report)
+		if !testing.expect_value(t, error, Error.None) {continue}
+		testing.expect(t, signature != 0 && body == 16)
+		testing.expect_value(t, sink.message_count, 0 if example.valid else 1)
+		if !example.valid && sink.message_count == 1 {
+			testing.expect_value(t, messages[0].message, "A parameter with '#any_int' must be an integer, got f32")
+			testing.expect_value(t, messages[0].primary, source.Span{1, 14, 15})
+		}
+	}
+}
+
 // Reference: m3compose_disable_init and m3compose_bedrock_fini.
 @(test)
 retained_procedure_reports_disabled_init_fini_after_signature :: proc(t: ^testing.T) {

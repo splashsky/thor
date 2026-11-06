@@ -1961,8 +1961,10 @@ selected target controls `system` and the architecture restrictions for
 stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
 uncovered. Bare procedures outside foreign syntax use the Odin default.
 The resolver records a lone `#any_int` parameter prefix for integer and enum
-parameters; incompatible types and combinations with other prefixes remain
-uncovered. For an explicitly typed
+parameters; it diagnoses represented non-integer types as described above.
+Combinations with other prefixes remain uncovered. Procedure literals defer
+concrete parameter checking to that resolver, while polymorphic parameter
+forms without a proven concrete integer type remain uncovered. For an explicitly typed
 parameter, the resolver checks its default expression with the declared type
 as a hint and accepts a proven, representable integer, boolean, or string
 constant, untyped `nil` assignable to a type supported by both retained

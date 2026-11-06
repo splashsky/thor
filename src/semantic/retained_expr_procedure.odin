@@ -113,9 +113,13 @@ retained_prepare_procedure_parts :: proc(input: Retained_Check_Input, list: synt
 		if info.c_vararg {return retained_uncovered_node(input, report)}
 		if info.any_int {
 			if info.type_node == 0 {return retained_uncovered_node(input, report)}
-			valid, valid_error := retained_generic_concrete_any_int(input, info.type_node)
-			if valid_error != .None {return valid_error}
-			if !valid {return retained_uncovered_node(input, report)}
+			polymorphic, polymorphic_error := retained_generic_call_polymorphic_count(input, info.type_node)
+			if polymorphic_error != .None {return polymorphic_error}
+			if polymorphic != 0 || len(input.polymorphic_bindings) != 0 {
+				valid, valid_error := retained_generic_concrete_any_int(input, info.type_node)
+				if valid_error != .None {return valid_error}
+				if !valid {return retained_uncovered_node(input, report)}
+			}
 		}
 		part, part_error = syntax.next_sibling(input.tree, part)
 		if part_error != .None {return .Invalid_Value}
