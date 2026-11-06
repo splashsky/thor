@@ -98,16 +98,8 @@ retained_keyed_array_composite :: proc(input: Retained_Check_Input, report: ^Unc
 		class, class_error := retained_value_class(checker.artifact, info.elem_a)
 		if class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 		if class_error != .None {return {}, class_error}
-		if basic.typed == .Invalid || class != .Integer {return retained_expr_uncovered(input, report)}
-		if !has_runtime {
-			buffer: [32]u8
-			zero, zero_error := exact_rune(0, buffer[:])
-			if zero_error != .None {return {}, zero_error}
-			zero_id, store_error := retained_store_exact(checker, 0, zero)
-			if store_error != .None {return {}, store_error}
-			for present, i in filled {
-				if !present {elements[i] = zero_id}
-			}
+		if basic.typed == .Invalid || class != .Integer && class != .Bool {
+			return retained_expr_uncovered(input, report)
 		}
 	}
 	if has_runtime {return {mode = .Value, type = type, provenance = {input.node, node.span}}, .None}

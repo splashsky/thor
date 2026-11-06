@@ -75651,6 +75651,12 @@
     {"id": "m3fmt_global_proc_body", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_body", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
     {"id": "m3fmt_global_proc_body_wrapped", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_body_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
     {"id": "m3fmt_global_proc_used", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_used", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
-    {"id": "m3fmt_global_proc_used_wrapped", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_used_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"}
+    {"id": "m3fmt_global_proc_used_wrapped", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_used_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
+    {"id": "m3fmt_sparse_bool", "category": "checker_constants", "path": "cases/m3fmt_sparse_bool", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_sparse_bool_wrapped", "category": "checker_constants", "path": "cases/m3fmt_sparse_bool_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_sparse_omitted_bool", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_bool", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant 'values'"},
+    {"id": "m3fmt_sparse_omitted_bool_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_bool_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant"},
+    {"id": "m3fmt_sparse_omitted_int", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_int", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant 'values'"},
+    {"id": "m3fmt_sparse_omitted_int_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_int_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant"}
   ]
 }

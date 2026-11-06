@@ -74,8 +74,9 @@ retained_keyed_array_preserves_element_order :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, error, Error.None) {return}
 	stored = data.values[int(value.exact) - 1]
 	if !testing.expect_value(t, len(stored.compound_elements), 5) {return}
-	for expected, index in ([?]string{"3", "3", "7", "7", "0"}) {
+	for expected, index in ([?]string{"3", "3", "7", "7"}) {
 		id := stored.compound_elements[index]
 		testing.expect_value(t, data.values[int(id) - 1].value.components[0].text, expected)
 	}
+	testing.expect_value(t, stored.compound_elements[4], Exact_ID(0))
 }

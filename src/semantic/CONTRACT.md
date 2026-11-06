@@ -3410,12 +3410,15 @@ The element list is copied into generic trial checkers and released on rollback
 or checker destruction. Fixed arrays also accept constant integer keys and
 integer inclusive or half-open key ranges when they are in bounds and do not
 overlap. Mixed untyped numeric interval bounds use the reference promotion order
-before defaulting and checking the resulting bounds. Sparse arrays are covered for basic integer elements, with omitted
-elements represented by exact integer zero when the array is constant.
+before defaulting and checking the resulting bounds. Sparse arrays are covered
+for basic integer and Boolean elements. Sparse constant arrays retain a zero
+exact-value handle for each omitted element, distinct from an explicit zero
+value. An omitted index is not a constant array element in the reference;
+consumers must not interpret that handle as a value.
 Keys and values are checked in source order;
 constant entries are retained in index order, and any runtime value makes the
-result runtime-valued. Other sparse element types and invalid or otherwise unproven keys remain
-uncovered. Parenthesizing an entire key range is not transparent in the
+result runtime-valued. Invalid or otherwise unproven keys remain uncovered.
+Parenthesizing an entire key range is not transparent in the
 reference; parentheses on the range bounds are transparent. Operations that do
 not represent compound values remain uncovered. A nonempty short positional array literal whose array count
 fits in a signed 64-bit integer checks all its elements first; if all are
