@@ -371,6 +371,43 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			}
 		}
 	}
+	if !is_comparison && (op == .Add || op == .Sub || op == .Mul || op == .And ||
+	                      op == .Or || op == .Xor || op == .And_Not) &&
+	   (left.mode == .Value || left.mode == .Variable) &&
+	   (right.mode == .Value || right.mode == .Variable) {
+		equal, equal_error := types_equal(data.artifact, left.type, right.type)
+		if equal_error != .None {return {}, equal_error}
+		if equal {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if retained_type_proven(artifact, left.type, &path, 0) {
+				base, base_error := retained_underlying_type(data.artifact, left.type)
+				if base_error != .None {return {}, base_error}
+				info, info_error := type_info(data.artifact, base)
+				if info_error != .None {return {}, info_error}
+				if info.kind == .Array {
+					for info.kind == .Array {
+						base, base_error = retained_underlying_type(data.artifact, info.elem_a)
+						if base_error != .None {return {}, base_error}
+						info, info_error = type_info(data.artifact, base)
+						if info_error != .None {return {}, info_error}
+					}
+					class, class_error := retained_value_class(data.artifact, base)
+					if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+					if class_error == .None && class == .Integer {
+						basic, basic_error := retained_underlying_basic(data.artifact, base)
+						if basic_error != .None {return {}, basic_error}
+						destination, destination_error := retained_exact_destination(input.description, basic.typed)
+						if destination_error != .None && destination_error != .Invalid_Kind {return {}, destination_error}
+						if destination_error == .None && destination.size_bytes <= 8 {
+							return retained_binary_runtime_value(input, node, left_id, right_id, left, right, left.type)
+						}
+					}
+				}
+			}
+		}
+	}
 	left_class, left_class_error := retained_value_class(data.artifact, left.type)
 	right_class, right_class_error := retained_value_class(data.artifact, right.type)
 	if left_class_error == .Invalid_Kind || right_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}

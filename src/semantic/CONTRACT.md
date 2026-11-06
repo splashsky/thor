@@ -3855,6 +3855,10 @@ multi- or raw-pointer operands are covered when their types are identical or
 the shared assignment relation proves a pointer-to-raw or cross-pointer
 conversion in either direction, including context-derived fields. Other
 pointer relations remain uncovered.
+Addition, subtraction, multiplication and bitwise operators on two nonconstant
+fixed arrays of the same proven type are covered when their recursively nested
+leaf type is an integer of at most eight bytes. The result retains the array
+type and nonconstant operand provenance; other array operations remain uncovered.
 All covered runtime binary results use the same operand provenance proof for
 nonconstant initializer diagnostics, including these pointer comparisons.
 Equality and inequality against untyped `nil` also accept a nonconstant
