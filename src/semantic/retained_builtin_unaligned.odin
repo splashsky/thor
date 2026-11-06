@@ -66,6 +66,26 @@ retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	if conversion_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}
 	if conversion_error != .None {return {}, conversion_error}
 	if handled {return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	basic, basic_error := retained_basic_info(data.artifact, value.type)
+	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+	if basic_error == .None && basic.untyped != .Invalid && basic.untyped != .Nil &&
+	   basic.untyped != .Uninit && value.mode == .Constant {
+		converted, convert_error := retained_convert_to_typed(nested, value, info.elem_a)
+		if convert_error == .Overflow {
+			invalid, overflow_error := retained_decl_integer_overflow(nested, value, info.elem_a, report, true)
+			if overflow_error != .None {return {}, overflow_error}
+			invalid.provenance = {input.node, node.span}
+			return invalid, .None
+		}
+		if convert_error == .Truncates {
+			return retained_builtin_ordered_truncation(input, id, report, node, value, info.elem_a)
+		}
+		if convert_error == .None {
+			value = converted
+		} else if convert_error != .Invalid_Kind && convert_error != .Invalid_Value {
+			return {}, convert_error
+		}
+	}
 	assigned, assignment_error := retained_check_assignment(nested, value, info.elem_a, name, false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	if assigned.mode == .Invalid {

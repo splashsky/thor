@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3builtin_volatile_conversion_numeric", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_numeric", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert numeric value '300' from 'Bad' to 'u8'"},
+    {"id": "m3builtin_volatile_conversion_numeric_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_numeric_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert numeric value '300' from '(Bad)' to 'u8'"},
     {"id": "m3target_microarch_native", "category": "checker", "path": "cases/m3target_microarch_native", "mode": "run", "compile_exit": 0, "flags": ["-thread-count:1", "-microarch:native"], "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}},
     {"id": "m3target_microarch_native_wrapped", "category": "checker", "path": "cases/m3target_microarch_native_wrapped", "mode": "run", "compile_exit": 0, "flags": ["-thread-count:1", "-microarch:native"], "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}},
     {"id": "m3target_microarch_overrides", "category": "checker", "path": "cases/m3target_microarch_overrides", "mode": "run", "compile_exit": 0, "flags": ["-thread-count:1", "-microarch:haswell", "-target-features:-avx2"], "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}},

@@ -57,6 +57,45 @@ retained_builtin_volatile_checks_pointer_and_effect :: proc(t: ^testing.T) {
 						testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
 						testing.expect_value(t, messages[0].message, example.message)
 					}
+
+					// Reference: m3builtin_volatile_conversion_numeric and its wrapped form.
+					@(test)
+					retained_builtin_volatile_store_reports_numeric_conversion :: proc(t: ^testing.T) {
+						for example in ([?]struct {source: Retained_Untyped_Kind, destination: target.Basic_Kind, value: Exact_Value, message, note: string}{
+							{.Integer, .U8, exact_test_int("300"), "Cannot convert numeric value '300' from 'y' to 'u8' from 'untyped integer'", "\tThe maximum value that can be represented by 'u8' is '255'"},
+							{.Float, .I32, {kind = .Rational, components = {{kind = .Rational, text = "3/2"}, {}, {}, {}}}, "'y' truncated to 'i32', got 3.0/2", ""},
+						}) {
+							f: Retained_Builtin_Test
+							if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+							data := (^Retained_Checker_Data)(f.checker)
+							destination, _ := retained_typed_basic(f.artifact, example.destination)
+							pointer, _ := artifact_pointer(f.artifact, destination)
+							_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+							untyped, _ := retained_untyped_basic(f.artifact, example.source)
+							exact, _ := retained_store_exact(data, 0, example.value)
+							_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = untyped, exact = exact})
+							input := retained_builtin_test_input(&f)
+							messages: [1]diagnostic.Message
+							notes: [2]string
+							text: [512]u8
+							sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
+							input.diagnostics = &sink
+							report: Uncovered_Report
+							result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), &report)
+							if testing.expect_value(t, error, Error.None) {
+								testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+								testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
+								if testing.expect_value(t, sink.message_count, 1) {
+									testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+									testing.expect_value(t, messages[0].message, example.message)
+									if example.note != "" && testing.expect_value(t, len(messages[0].notes), 1) {
+										testing.expect_value(t, messages[0].notes[0], example.note)
+									}
+								}
+							}
+							retained_builtin_test_destroy(&f)
+						}
+					}
 				}
 				retained_builtin_test_destroy(&f)
 			}

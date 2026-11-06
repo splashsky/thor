@@ -4,7 +4,7 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package", require_results)
-retained_decl_integer_overflow :: proc(input: Retained_Check_Input, operand: Retained_Operand, destination: Type_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+retained_decl_integer_overflow :: proc(input: Retained_Check_Input, operand: Retained_Operand, destination: Type_ID, report: ^Uncovered_Report, preserve_expression := false) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	source_basic, source_error := retained_basic_info(data.artifact, operand.type)
@@ -31,7 +31,7 @@ retained_decl_integer_overflow :: proc(input: Retained_Check_Input, operand: Ret
 	current := input.node
 	node, node_error := syntax.node(input.tree, current)
 	if node_error != .None {return {}, .Invalid_Value}
-	for node.kind == .Parenthesized_Expression {
+	for !preserve_expression && node.kind == .Parenthesized_Expression {
 		child, child_error := syntax.first_child(input.tree, current)
 		if child_error != .None || child == 0 {return {}, .Invalid_Value}
 		next, next_error := syntax.next_sibling(input.tree, child)
@@ -40,7 +40,7 @@ retained_decl_integer_overflow :: proc(input: Retained_Check_Input, operand: Ret
 		node, node_error = syntax.node(input.tree, current)
 		if node_error != .None {return {}, .Invalid_Value}
 	}
-	if node.kind == .Identifier_Expression {return {}, retained_uncovered_node(input, report)}
+	if !preserve_expression && node.kind == .Identifier_Expression {return {}, retained_uncovered_node(input, report)}
 	if node.span.end < node.span.start || node.span.end - node.span.start > u64(max(int)) {
 		return {}, .Invalid_Value
 	}
