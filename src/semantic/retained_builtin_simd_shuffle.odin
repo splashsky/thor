@@ -1,6 +1,7 @@
 package semantic
 
 import "../syntax"
+import "core:mem"
 
 @(private="package")
 retained_builtin_simd_shuffle :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
@@ -60,7 +61,26 @@ retained_builtin_simd_shuffle :: proc(input: Retained_Check_Input, id: Builtin_I
 	}
 	same, same_error := types_equal(data.artifact, x.type, y.type)
 	if same_error != .None {return {}, same_error}
-	if !same {return {}, retained_uncovered_builtin(input, id, report)}
+	if !same {
+		arena: mem.Dynamic_Arena
+		mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+		defer mem.dynamic_arena_destroy(&arena)
+		scratch := mem.dynamic_arena_allocator(&arena)
+		x_name, x_ok := render_deref_type(data.artifact, x.type, input.description, scratch)
+		y_name, y_ok := render_deref_type(data.artifact, y.type, input.description, scratch)
+		if !x_ok || !y_ok {return {}, retained_uncovered_builtin(input, id, report)}
+		prefix, middle, suffix := "'simd_shuffle' expected 2 arguments of the same type, got '", "' vs '", "'"
+		if len(x_name) > max(int) - len(prefix) - len(middle) - len(suffix) ||
+		   len(y_name) > max(int) - len(prefix) - len(middle) - len(suffix) - len(x_name) {return {}, .Too_Large}
+		text := make([]u8, len(prefix) + len(x_name) + len(middle) + len(y_name) + len(suffix), scratch)
+		if text == nil {return {}, .Allocation_Failed}
+		at := copy(text, prefix)
+		at += copy(text[at:], x_name)
+		at += copy(text[at:], middle)
+		at += copy(text[at:], y_name)
+		at += copy(text[at:], suffix)
+		return retained_builtin_swizzle_finding(input, id, report, node, x.provenance.span, string(text[:at]))
+	}
 	if x_info.count > max(u64) / 2 {return {}, .Too_Large}
 	max_count := x_info.count * 2
 	digits: [32]u8
