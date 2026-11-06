@@ -34,50 +34,33 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
 ## State at handoff
 
 - Milestones M1 and M2 are closed; M3 (retained-tree checker) is in progress.
-  Main carries integrations g through ab; the last row of the integration table
+  Main carries integrations g through ac; the last row of the integration table
   in `progress.md` is the current baseline.
 - Production `thor check` still uses the old checker, so production compare
   counts move little until the single switch. Retained progress is measured
   with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
   library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
-- All `base:runtime` declarations resolve; the normal empty-main graph probe
-  stops in Bodies at `random_generator_chacha8.odin:145:3`, an
-  `Assignment_Statement`. Its profile-`11` body census has one stop, at
-  `retained_compound_uncovered:8`, and no diagnostic bodies. It has not reached
-  foreign imports, link names, entry checking or completeness. The census
-  reports individual first stops, not complete body checking.
-- The full profile-`11`, four-job census reported 660 covered matches, no
-  mismatches, 6,657 non-failure uncovered cases and 15 tool failures
-  (the runner's 6,672 uncovered total includes those failures). Each failed
-  case was rerun alone twice: four matched and eleven were uncovered, all
-  without tool failure. The resulting isolated-reconciled counts are 664
-  matches, no mismatches and 6,668 uncovered, versus 664 matches in the last
-  full census of about 6,866 cases. Original and rerun evidence is in r9.
-  The original full run's top first-stop groups (owner / construct: cases) are:
-
-  | Owner | Construct | Cases |
-  | --- | --- | ---: |
-  | stmt_or_expr | Assignment_Statement | 4483 |
-  | decl_or_expr | Identifier_Expression | 354 |
-  | decl_or_expr | Value_Declaration | 259 |
-  | decl_or_expr | Procedure_Expression | 256 |
-  | unattributed_resolution | Unary_Expression | 224 |
-  | unattributed_resolution | Parameter_Declaration | 187 |
-  | unattributed_resolution | Composite_Expression | 159 |
-  | unattributed_resolution | Polymorphic_Type | 92 |
-  | decl_or_expr | Call_Expression | 92 |
-  | unattributed_resolution | Binary_Expression | 82 |
-  | decl | Foreign_Block_Declaration | 56 |
-  | stmt_or_expr | Procedure_Expression | 42 |
-  | unattributed_resolution | Parenthesized_Expression | 40 |
-  | unattributed_resolution | Literal_Expression | 40 |
-  | unattributed_resolution | Procedure_Group | 37 |
+- All `base:runtime` declarations resolve; the profile-`11` empty-main body
+  census has zero stops and zero diagnostic bodies, and its normal graph probe
+  reaches the final `Completeness` barrier. A body census reports individual
+  first stops, not proof of complete body checking.
+- The full profile-`11`, four-job census, reconciled with two isolated reruns
+  per tool failure, has 664 covered matches, zero mismatches, 6,674 uncovered
+  cases and four tool failures, versus 664 / 0 / 6,668 / 0 in r9. Of the
+  uncovered cases, 1,664 stop at the final barrier: the reference accepts
+  1,646 without compiler output and eight with warnings, and rejects ten.
+  The other 5,010 stop earlier. The four persistent failures
+  (`special_template_column`, `label_name_group`, `label_name_number`,
+  `label_name_selector`) return `Invalid_Value` in both isolated runs; r9
+  stopped at a runtime assignment before reaching them. Raw and rerun evidence
+  is in `build/evidence/r10/`.
 - `core:fmt` and `examples/demo` both stop in Resolution at
   `core/sys/windows/ole32.odin:31:18` (`Unary_Expression`).
 
 ## Next steps
 
-1. Continue the `base:runtime` stop chain, then `core:fmt` and `examples/demo`;
+1. Investigate the four retained probe failures and the rejected programs that
+   reach the final barrier, then continue `core:fmt` and `examples/demo`;
    rerun the census after each batch.
 2. Continue cross-owner queue items: cyclic `when` choice trials,
    foreign-block `when` ordering and conditional rejection diagnostics

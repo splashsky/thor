@@ -103,6 +103,7 @@ under host memory pressure; each required rerun case passed in isolation).
 | `c92e8f66a` | 3553/7170 | `20261105T225124Z-88e794af` |
 | `369376fd5` | 3558/7238 | `20261106T003209Z-b081f6e5` |
 | `1995e1927` | 3559/7332 | `20261106T024536Z-6a0f3075` |
+| `d228dbd02` | 3559/7342 | `20261106T050443Z-5f309a13` |
 
 Integration w's reference passed 6734/6734, with zero comparison regressions.
 The cross-owner branch was dropped after its imported-group alias driver test
@@ -141,8 +142,12 @@ unchanged. Two already-failing cases' reference-only diagnostics duplicated
 part of their output in the comparison; both isolated reference reruns for each
 case passed with the duplicate. Configured environment overrides match r8.
 
+Integration ac's reference passed 7342/7342, with zero comparison regressions,
+reference failures, or process failures. Candidate and reference observations
+for all existing cases are unchanged; configured environment overrides match
+r9. A distinct candidate was used. Full retained census results and isolated
+reruns are recorded in `handoff.md` and `build/evidence/r10/`.
+
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays
-comparable. The retained development coverage harness reports 603 cases
-covered with matching output, 5 covered with mismatches under correction, and
-the rest uncovered; most first stops are foreign-block declaration proofs.
+comparable. For current retained development coverage, see `handoff.md`.
