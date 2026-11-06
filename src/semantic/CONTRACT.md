@@ -3926,7 +3926,9 @@ procedure. Explicitly required and exported procedures record distinct
 retention roots; a false value records neither. `require` overrides the
 declaration's inline policy with no-inline. Link strings use checker-owned
 exact values, and linkage facts are copied by checker forks and removed by
-rollback. Invalid or unproven attributes and conflicting link-name affixes
+rollback. A proven non-Boolean constant for `require` records the reference
+diagnostic at its argument and creates no retention root; without a diagnostic
+sink it remains uncovered. Other invalid or unproven attributes and conflicting link-name affixes
 remain uncovered. Link-name uniqueness and reserved-name checks are separate
 whole-graph obligations after body checking; their facts do not authorize
 successful compilation or lowering.

@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 import "../target"
 
@@ -36,8 +37,30 @@ retained_procedure_link_attribute :: proc(input: Retained_Check_Input, name: syn
 		value := true
 		if present {
 			checked := data.values[int(exact) - 1].value
-			if checked.kind != .Bool {return retained_uncovered_node(input, report)}
-			value = checked.boolean
+			if checked.kind != .Bool {
+				if checked.kind == .Invalid || spelling != "require" || input.diagnostics == nil {
+					return retained_uncovered_node(input, report)
+				}
+				operator, operator_error := syntax.next_sibling(input.tree, name)
+				if operator_error != .None || operator == 0 {return .Invalid_Value}
+				expression, expression_error := syntax.next_sibling(input.tree, operator)
+				if expression_error != .None || expression == 0 {return .Invalid_Value}
+				expression_node, node_error := syntax.node(input.tree, expression)
+				if node_error != .None {return .Invalid_Value}
+				if expression_node.kind == .Value_Region {
+					expression, expression_error = syntax.first_child(input.tree, expression)
+					if expression_error != .None || expression == 0 {return .Invalid_Value}
+					expression_node, node_error = syntax.node(input.tree, expression)
+					if node_error != .None {return .Invalid_Value}
+				}
+				if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM070", severity = .Error, primary = expression_node.span,
+					message = "Expected either a boolean or no parameter for 'require'",
+				}); diagnostic_error != .None {return diagnostic_error}
+				value = false
+			} else {
+				value = checked.boolean
+			}
 		}
 		if spelling == "require" {link.required = value} else {link.exported = value}
 	case "link_name", "link_prefix", "link_suffix", "linkage":

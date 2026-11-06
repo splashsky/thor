@@ -5284,7 +5284,7 @@ graph_retained_program_checks_procedure_linkage :: proc(t: ^testing.T) {
 		{"/retained-procedure-require-false", .Completeness, .File}, {"/retained-procedure-require-false-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-reserved", .Completeness, .Value_Declaration}, {"/retained-procedure-link-reserved-wrapped", .Completeness, .Value_Declaration},
 		{"/retained-procedure-link-duplicate", .Completeness, .Value_Declaration}, {"/retained-procedure-link-duplicate-wrapped", .Completeness, .Value_Declaration},
-		{"/retained-procedure-require-invalid", .Resolution, .Procedure_Expression}, {"/retained-procedure-require-invalid-wrapped", .Resolution, .Procedure_Expression},
+		{"/retained-procedure-require-invalid", .Resolution, .Value_Declaration}, {"/retained-procedure-require-invalid-wrapped", .Resolution, .Value_Declaration},
 		{"/retained-procedure-export", .Completeness, .File}, {"/retained-procedure-export-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-affixes", .Completeness, .File}, {"/retained-procedure-link-affixes-wrapped", .Completeness, .File},
 		{"/retained-procedure-link-conflict", .Resolution, .Procedure_Expression}, {"/retained-procedure-link-conflict-wrapped", .Resolution, .Procedure_Expression},
@@ -5302,6 +5302,13 @@ graph_retained_program_checks_procedure_linkage :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.stage && result.first_kind == example.first, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-procedure-require-invalid" {
+			testing.expect_value(t, result.first.start, u64(20))
+			testing.expect_value(t, result.first.end, u64(21))
+		} else if example.path == "/retained-procedure-require-invalid-wrapped" {
+			testing.expect_value(t, result.first.start, u64(20))
+			testing.expect_value(t, result.first.end, u64(23))
+		}
 	}
 }
 
