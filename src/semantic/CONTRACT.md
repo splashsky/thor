@@ -6663,7 +6663,8 @@ and roll back checker and artifact tables on every exit. They may only resolve
 already-resolved type names and evaluate literals or cached identifier operands;
 they must not mutate pre-existing entries. No trial-owned handle escapes.
 Only fixed, non-variadic signatures and cached identifier or literal arguments
-of boolean, integer, float or proven pointer type are decided. Pointer
+of boolean, integer, float, string or proven pointer type, and identity matches
+of proven non-basic types, are decided. Pointer
 identity, cross-pointer and pointer-to-raw matches use distances zero, four
 and five respectively. A bounded generic signature can be excluded when the
 provided arguments are all proven single-valued and exceed its parameter
@@ -6712,8 +6713,8 @@ specialized type parameters, including grouped parameter names. Pairwise
 overload validation compares represented specialization and composite
 structure recursively, ignoring polymorphic names and following proven type
 aliases. Equal or unrepresented signatures remain uncovered rather than
-publishing an unverified group; this declaration proof does not authorize
-calls, overload trials, or candidate rendering for those templates.
+publishing an unverified group; the declaration proof alone does not
+authorize calls or candidate rendering.
 This proof also compares represented array, fixed-capacity, dynamic and
 polymorphic SOA shapes, using the reference's declaration-time count identity.
 Validated parameter prefixes and defaults do not change overload parameter
@@ -6724,12 +6725,14 @@ specialized `typeid` parameters compare their checked specialization.
 Variadic template parameters compare as slices; indistinguishable signatures
 and mixed variadic-template/concrete comparisons remain uncovered.
 Publishing a group with represented non-scalar parameter types does not
-authorize overload trials or calls for types outside their existing domains.
+authorize overload trials or calls outside their proven domains.
 
 Ordinary expression-call checking can prepare a registered, file-scope
 polymorphic procedure from positional and named arguments, recheck the concrete
 signature through ordinary call checking, evaluate its `where` conditions and
-check each proven instance body once. Argument type trials use private
+check each proven instance body once. Represented inlining wrappers on the
+template are transparent to preparation and retain their checked policy.
+Argument type trials use private
 scoped checkpoints for literals and cached identifiers, with artifact and
 checker forks for other supported expressions, and cannot read external files;
 no trial-owned handles escape. General expression trials require no borrowed
@@ -6809,14 +6812,22 @@ For a positional two-parameter generic call, when the first parameter supplies
 a value-bound array length and the second is a mismatched `[N]$T` array, the
 checker reports the reference's polymorphic-deduction error at the argument.
 Other mismatch shapes remain uncovered.
-Procedure groups can contain narrowly proven templates with independent
-unconstrained type parameters and otherwise scalar parameters. Each candidate is deduced and
-scored in an isolated checker and artifact; an unconstrained template receives
-the reference's score adjustment of -2. Only the winner is prepared in the
+Procedure groups can trial represented specialized polymorphic patterns,
+including repeated slice bindings, against proven argument types. A proven
+deduction mismatch eliminates only that candidate; an unrepresented deduction
+remains uncovered. Fixed candidates with omitted parameters, value-polymorphic
+parameters, and unproven arity or argument expansion remain uncovered. Each
+candidate is deduced and scored in an isolated fork or a rolled-back checking
+transaction; an
+unconstrained template receives the reference's score adjustment of -2 and a
+top-level specialized template receives -1. Only the winner is prepared in the
 caller and checked through ordinary call and instance-body handling. When all
 members provably fail, the no-match listing renders each original template
-signature in declaration order. Equal best ranks list instantiated signatures
-in the reference's candidate order; trial-owned type handles do not escape.
+signature in declaration order when that spelling is represented. Equal best
+ranks list instantiated signatures and calling conventions in the reference's
+candidate order; trial-owned type handles do not escape. Concrete basic
+constraints compare proven underlying types; unrepresented non-basic
+constraints stay uncovered.
 A final, non-C variadic
 parameter also accepts one positional spread or named argument containing a
 proven, non-distinct slice whose type already belongs to the caller's artifact.

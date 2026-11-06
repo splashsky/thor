@@ -199,6 +199,24 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			argument = next
 			continue
 		}
+		if parameter_info.kind != .Basic {
+			if parameter.any_int {return false, 0, .Uncovered_Construct}
+			trial.expected_type = parameter.type
+			value, value_error := retained_generic_trial_operand(trial, actual_argument, &report)
+			if value_error != .None {return false, 0, value_error}
+			if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
+				return false, 0, .Uncovered_Construct
+			}
+			equal, equal_error := types_equal(fork, value.type, parameter.type)
+			if equal_error != .None {return false, 0, equal_error}
+			if !equal {return false, 0, .Uncovered_Construct}
+			if score > max(i64) - 301 {return false, 0, .Too_Large}
+			score += 301
+			next, next_error := syntax.next_sibling(input.tree, argument)
+			if next_error != .None {return false, 0, .Invalid_Value}
+			argument = next
+			continue
+		}
 		destination, destination_error := retained_basic_info(fork, parameter.type)
 		if destination_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if destination_error != .None {return false, 0, destination_error}
@@ -206,7 +224,8 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		if destination_class_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if destination_class_error != .None {return false, 0, destination_class_error}
 		if destination.untyped != .Invalid ||
-		   (destination_class != .Bool && destination_class != .Integer && destination_class != .Float) {
+		   (destination_class != .Bool && destination_class != .Integer && destination_class != .Float &&
+		    !(destination_class == .String && destination.typed == .String)) {
 			return false, 0, .Uncovered_Construct
 		}
 		trial.expected_type = parameter.type
@@ -219,7 +238,8 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 		class, class_error := retained_value_class(fork, value.type)
 		if class_error == .Invalid_Kind {return false, 0, .Uncovered_Construct}
 		if class_error != .None {return false, 0, class_error}
-		if class != .Bool && class != .Integer && class != .Float {
+		if class != .Bool && class != .Integer && class != .Float &&
+		   !(class == .String && (actual.typed == .String || actual.untyped == .String)) {
 			return false, 0, .Uncovered_Construct
 		}
 		if actual.untyped != .Invalid {

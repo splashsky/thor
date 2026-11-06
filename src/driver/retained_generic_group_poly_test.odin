@@ -11,6 +11,19 @@ import "core:testing"
 retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	for example in ([?]struct {text, message: string, notes: [6]string, count: int, accepted, concrete: bool}{
 		{
+			"package main\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> bool {return true}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> bool {return false}\ng :: proc{a, b}\nu :: proc(){_ = g(x)}\n",
+			"Ambiguous procedure group call 'g' that match with the given arguments",
+			{"\tGiven argument types:", "\t • []u8", "\ta :: proc \"contextless\" ([]u8) -> bool at main.odin(2:1)", "\tb :: proc \"contextless\" ([]u8) -> bool at main.odin(3:1)", "", ""}, 4, false, false,
+		},
+		{
+			"package main\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> bool {return true}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> bool {return false}\ng :: proc{a, b}\nu :: proc(){_ = g(x)}\n",
+			"", {"", "\t • []u16", "", "", "", ""}, 0, true, false,
+		},
+		{
+			"package main\na :: proc \"contextless\" (x: $T) -> int {return 1}\nb :: proc \"contextless\" (x: $T/[]$E) -> bool {return true}\ng :: proc{a, b}\nu :: proc(){_ = g(x)}\n",
+			"", {"", "\t • []u8", "", "", "", ""}, 0, true, false,
+		},
+		{
 			"package main\na :: proc(x: $T, y: int) -> bool {return false}\nb :: proc(x: int, y: $U) -> int {return 1}\ng :: proc{a, b}\nu :: proc(){_ = g(x, y)}\n",
 			"No procedures or ambiguous call for procedure group 'g' that match with the given arguments",
 			{"\tGiven argument types:", "\t • bool", "\t • bool", "Did you mean one of the following overloads?", "\tmain.a :: proc(x: $T, y: int) -> bool at main.odin(2:1)", "\tmain.b :: proc(x: int, y: $U) -> int  at main.odin(3:1)"}, 6, false, false,
@@ -98,7 +111,14 @@ retained_generic_group_lists_template_candidates :: proc(t: ^testing.T) {
 	boolean_name, _ := semantic.lookup_name(artifact, universe, "bool")
 	boolean, _ := semantic.symbol_type(artifact, boolean_name)
 	for name in ([?]string{"x", "y"}) {
-		symbol, _ := semantic.artifact_symbol(artifact, name, file, .Variable, boolean, false, {})
+		type := boolean
+		if name == "x" && (example.notes[1] == "\t • []u8" || example.notes[1] == "\t • []u16") {
+			element_name := "u8" if example.notes[1] == "\t • []u8" else "u16"
+			element_symbol, _ := semantic.lookup_name(artifact, universe, element_name)
+			element, _ := semantic.symbol_type(artifact, element_symbol)
+			type, _ = semantic.artifact_slice(artifact, element)
+		}
+		symbol, _ := semantic.artifact_symbol(artifact, name, file, .Variable, type, false, {})
 		testing.expect_value(t, semantic.retained_register_resolved_entity(checker, symbol, .Variable), semantic.Error.None)
 	}
 	int_name, _ := semantic.lookup_name(artifact, universe, "int")

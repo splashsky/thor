@@ -20,24 +20,8 @@ retained_type_specialized :: proc(input: Retained_Check_Input, id: syntax.Node_I
 	if token_error != .None || token.kind != .Divide || token.span != operator.span || after_error != .None || after != 0 {
 		return false, .Invalid_Value
 	}
-	shape_id, shape, shape_error := retained_builtin_unparen(input.tree, specialization)
+	_, shape, shape_error := retained_builtin_unparen(input.tree, specialization)
 	if shape_error != .None {return false, shape_error}
-	if shape.kind == .Slice_Type {
-		parameters, parameters_error := syntax.first_child(input.tree, shape_id)
-		if parameters_error != .None || parameters == 0 {return false, .Invalid_Value}
-		element, element_error := syntax.next_sibling(input.tree, parameters)
-		if element_error != .None || element == 0 {return false, .Invalid_Value}
-		element_id, element_node, node_error := retained_builtin_unparen(input.tree, element)
-		if node_error != .None {return false, node_error}
-		if element_node.kind != .Polymorphic_Type {return false, .None}
-		if _, _, name_error := retained_generic_syntax_name(input, element_id); name_error == .Uncovered_Construct {
-			return false, .None
-		} else if name_error != .None {
-			return false, name_error
-		}
-	} else if shape.kind != .Call_Expression {
-		return false, .None
-	}
 	nested := input
 	nested.node = specialization
 	expected, expected_error := retained_resolve_type(nested, report)
@@ -45,6 +29,28 @@ retained_type_specialized :: proc(input: Retained_Check_Input, id: syntax.Node_I
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return false, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, expected, &path, 0) || !retained_type_proven(artifact, actual, &path, 0) {
+		return false, retained_uncovered_node(input, report)
+	}
+	if shape.kind != .Call_Expression {
+		expected_base, expected_base_error := retained_underlying_type(data.artifact, expected)
+		if expected_base_error != .None {return false, expected_base_error}
+		expected_info, expected_info_error := type_info(data.artifact, expected_base)
+		if expected_info_error != .None {return false, expected_info_error}
+		if expected_info.kind == .Slice {
+			bound := false
+			for binding in input.polymorphic_bindings {
+				if binding.value.mode == .Type && binding.value.type == expected_info.elem_a {bound = true; break}
+			}
+			if !bound {return false, retained_uncovered_node(input, report)}
+		} else if expected_info.kind != .Basic {
+			return false, retained_uncovered_node(input, report)
+		}
+		actual_base, actual_base_error := retained_underlying_type(data.artifact, actual)
+		if actual_base_error != .None {return false, actual_base_error}
+		return types_equal(data.artifact, actual_base, expected_base)
+	}
 	current := actual
 	for _ in 0..=len(artifact.types) {
 		matches, match_error := types_equal(data.artifact, current, expected)

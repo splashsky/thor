@@ -322,6 +322,36 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 				base_error: Error
 				base, base_error = retained_underlying_type(data.artifact, actual)
 				if base_error != .None {return false, base_error}
+			} else if shape.kind == .Identifier_Expression {
+				constraint_name, constraint_name_error := retained_generic_syntax_identifier(input, shape_id)
+				if constraint_name_error != .None {return false, constraint_name_error}
+				constraint := Type_ID(0)
+				for binding in bindings[:count^] {
+					if binding.name != constraint_name {continue}
+					if binding.kind != .Type {return false, .Uncovered_Construct}
+					constraint = binding.type
+					break
+				}
+				if constraint == 0 {
+					nested := input
+					nested.node, nested.expected_type, nested.diagnostics = shape_id, 0, nil
+					resolve_constraint_error: Error
+					constraint, resolve_constraint_error = retained_resolve_type(nested, report)
+					if resolve_constraint_error != .None {return false, resolve_constraint_error}
+				}
+				if !retained_type_proven(artifact, constraint, &path, 0) {return false, .Uncovered_Construct}
+				constraint_base, constraint_error := retained_underlying_type(data.artifact, constraint)
+				actual_base, actual_base_error := retained_underlying_type(data.artifact, actual)
+				if constraint_error != .None {return false, constraint_error}
+				if actual_base_error != .None {return false, actual_base_error}
+				constraint_info, constraint_info_error := type_info(data.artifact, constraint_base)
+				if constraint_info_error != .None {return false, constraint_info_error}
+				if constraint_info.kind != .Basic {
+					return false, .Uncovered_Construct
+				}
+				matched, match_error := types_equal(data.artifact, constraint_base, actual_base)
+				if match_error != .None || !matched {return matched, match_error}
+				return retained_generic_syntax_binding(input, bindings, count, {name, span, .Type, actual, 0, {}})
 			} else if shape.kind != .Call_Expression {
 				return false, .Uncovered_Construct
 			}

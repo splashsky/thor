@@ -1602,6 +1602,12 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-any-slice-constant" && path != "/retained-any-slice-constant-wrapped" &&
 	   path != "/retained-simd-broadcast" && path != "/retained-simd-broadcast-wrapped" &&
 	   path != "/retained-simd-broadcast-invalid" && path != "/retained-simd-broadcast-invalid-wrapped" &&
+	   path != "/retained-group-slice" && path != "/retained-group-slice-wrapped" &&
+	   path != "/retained-group-slice-ambiguous" && path != "/retained-group-slice-ambiguous-wrapped" &&
+	   path != "/retained-group-slice-direct" &&
+	   path != "/retained-group-slice-rank" && path != "/retained-group-slice-rank-wrapped" &&
+	   path != "/retained-group-slice-rank-bound" && path != "/retained-group-slice-rank-bound-wrapped" &&
+	   path != "/retained-group-enum-constraint" && path != "/retained-group-enum-constraint-wrapped" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2450,6 +2456,28 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc \"contextless\" () {v: #simd[16]u8 = u16(1); _ = v}\n"
 	case "/retained-simd-broadcast-invalid-wrapped/a.odin":
 		text = "package p\nf :: proc \"contextless\" () {v: (#simd[16]u8) = (u16((1))); _ = (v)}\n"
+	case "/retained-group-slice/a.odin":
+		text = "package p\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> int {return 1}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> int {return 2}\ng :: proc{a,b}\nf :: proc \"contextless\" (x: []u16) -> int {return g(x)}\n"
+	case "/retained-group-slice-wrapped/a.odin":
+		text = "package p\na :: (#force_inline (proc \"contextless\" (x: ($T/([]($E)))) -> (int) {return (1)}))\nb :: (#force_no_inline (proc \"contextless\" (x: ($T/([]($E/(u8))))) -> (int) {return (2)}))\ng :: (proc{a,b})\nf :: proc \"contextless\" (x: ([]u16)) -> int {return (g)((x))}\n"
+	case "/retained-group-slice-ambiguous/a.odin":
+		text = "package p\na :: #force_inline proc \"contextless\" (x: $T/[]$E) -> int {return 1}\nb :: #force_no_inline proc \"contextless\" (x: $T/[]$E/u8) -> int {return 2}\ng :: proc{a,b}\nf :: proc \"contextless\" (x: []u8) -> int {return g(x)}\n"
+	case "/retained-group-slice-ambiguous-wrapped/a.odin":
+		text = "package p\na :: (#force_inline (proc \"contextless\" (x: ($T/([]($E)))) -> (int) {return (1)}))\nb :: (#force_no_inline (proc \"contextless\" (x: ($T/([]($E/(u8))))) -> (int) {return (2)}))\ng :: (proc{a,b})\nf :: proc \"contextless\" (x: ([]u8)) -> int {return (g)((x))}\n"
+	case "/retained-group-slice-direct/a.odin":
+		text = "package p\nb :: proc \"contextless\" (x: $T/[]$E/u8) -> int {return 2}\nf :: proc \"contextless\" (x: []u8) -> int {return b(x)}\n"
+	case "/retained-group-slice-rank/a.odin":
+		text = "package p\na :: proc \"contextless\" (x: $T) -> int {return 1}\nb :: proc \"contextless\" (x: $T/[]$E) -> bool {return true}\ng :: proc{a,b}\nf :: proc \"contextless\" (x: []u8) -> bool {return g(x)}\n"
+	case "/retained-group-slice-rank-wrapped/a.odin":
+		text = "package p\na :: (proc \"contextless\" (x: ($T)) -> (int) {return (1)})\nb :: (proc \"contextless\" (x: ($T/([]($E)))) -> (bool) {return (true)})\ng :: (proc{a,b})\nf :: proc \"contextless\" (x: ([]u8)) -> (bool) {return (g)((x))}\n"
+	case "/retained-group-slice-rank-bound/a.odin":
+		text = "package p\na :: proc \"contextless\" (x: []$T/u8, y: T) -> int {return 1}\nb :: proc \"contextless\" (x: $U, y: $V) -> bool {return true}\ng :: proc{a,b}\nf :: proc \"contextless\" (x: []u8, y: u8) -> int {return g(x,y)}\n"
+	case "/retained-group-slice-rank-bound-wrapped/a.odin":
+		text = "package p\na :: (proc \"contextless\" (x: ([]($T/(u8))), y: (T)) -> (int) {return (1)})\nb :: (proc \"contextless\" (x: ($U), y: ($V)) -> (bool) {return (true)})\ng :: (proc{a,b})\nf :: proc \"contextless\" (x: ([]u8), y: (u8)) -> (int) {return (g)((x),(y))}\n"
+	case "/retained-group-enum-constraint/a.odin":
+		text = "package p\nA :: enum {X}\nf :: proc \"contextless\" (x: $T/A) {}\ng :: proc \"contextless\" (x: A) {f(x)}\n"
+	case "/retained-group-enum-constraint-wrapped/a.odin":
+		text = "package p\nA :: (enum {X})\nf :: (proc \"contextless\" (x: ($T/(A))) {})\ng :: proc \"contextless\" (x: (A)) {(f)((x))}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -2967,7 +2995,13 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-empty-slice-wrapped/b.odin", "/retained-any-slice-constant/b.odin",
 	     "/retained-any-slice-constant-wrapped/b.odin", "/retained-simd-broadcast/b.odin",
 	     "/retained-simd-broadcast-wrapped/b.odin", "/retained-simd-broadcast-invalid/b.odin",
-	     "/retained-simd-broadcast-invalid-wrapped/b.odin", "/retained-generic-deferred/b.odin",
+	     "/retained-simd-broadcast-invalid-wrapped/b.odin", "/retained-group-slice/b.odin",
+	     "/retained-group-slice-wrapped/b.odin", "/retained-group-slice-ambiguous/b.odin",
+	     "/retained-group-slice-ambiguous-wrapped/b.odin", "/retained-group-slice-direct/b.odin",
+	     "/retained-group-slice-rank/b.odin", "/retained-group-slice-rank-wrapped/b.odin",
+	     "/retained-group-slice-rank-bound/b.odin", "/retained-group-slice-rank-bound-wrapped/b.odin",
+	     "/retained-group-enum-constraint/b.odin", "/retained-group-enum-constraint-wrapped/b.odin",
+	     "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
 	     "/retained-generic-deferred-entry/b.odin", "/retained-generic-deferred-call/b.odin",
@@ -5246,6 +5280,33 @@ graph_retained_program_checks_optional_assertion_declarations :: proc(t: ^testin
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == .Completeness, "%s: stage %v, first %v at %v", path, result.stage, result.first_kind, result.first)
+	}
+}
+
+@(test)
+graph_retained_program_trials_slice_groups :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, ambiguous: bool}{
+		{"/retained-group-slice", false}, {"/retained-group-slice-wrapped", false},
+		{"/retained-group-slice-direct", false},
+		{"/retained-group-slice-rank", false}, {"/retained-group-slice-rank-wrapped", false},
+		{"/retained-group-slice-rank-bound", false}, {"/retained-group-slice-rank-bound-wrapped", false},
+		{"/retained-group-slice-ambiguous", true}, {"/retained-group-slice-ambiguous-wrapped", true},
+		{"/retained-group-enum-constraint", true}, {"/retained-group-enum-constraint-wrapped", true},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		expected := semantic.Retained_Program_Stage.Bodies if example.ambiguous else .Completeness
+		testing.expectf(t, result.stage == expected, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.ambiguous {testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)}
 	}
 }
 

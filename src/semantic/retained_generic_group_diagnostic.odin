@@ -49,10 +49,11 @@ retained_generic_candidate :: proc(input: Retained_Check_Input, member: Retained
 	type_node := syntax.Node_ID(0)
 	value, value_error := retained_declaration_value_node(declaration_input, entry.collected, &type_node, report)
 	if value_error != .None {return {}, value_error}
-	value_node: syntax.Node
-	value, value_node, value_error = retained_builtin_unparen(file.tree, value)
+	is_procedure, procedure_error := retained_expression_is_procedure(file.tree, value)
+	if procedure_error != .None {return {}, procedure_error}
+	if type_node != 0 || !is_procedure {return {}, .Uncovered_Construct}
+	value, _, value_error = retained_procedure_value(declaration_input, value, report)
 	if value_error != .None {return {}, value_error}
-	if value_node.kind != .Procedure_Expression || type_node != 0 {return {}, .Uncovered_Construct}
 	signature, signature_error := syntax.first_child(file.tree, value)
 	if signature_error != .None || signature == 0 {return {}, .Invalid_Value}
 	signature_node, signature_node_error := syntax.node(file.tree, signature)

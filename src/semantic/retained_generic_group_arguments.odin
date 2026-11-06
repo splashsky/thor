@@ -28,9 +28,22 @@ retained_generic_group_argument_types :: proc(input: Retained_Check_Input, first
 		if value.mode != .Value && value.mode != .Variable && value.mode != .Constant {return nil, .Uncovered_Construct}
 		basic, basic_error := retained_basic_info(fork, value.type)
 		class, class_error := retained_value_class(fork, value.type)
-		if basic_error != .None || class_error != .None ||
-		   (class != .Bool && class != .Integer && class != .Float) {return nil, .Uncovered_Construct}
-		type_text := retained_basic_spelling(basic)
+		type_text := ""
+		if basic_error == .Invalid_Kind {
+			artifact, artifact_error := artifact_data(fork)
+			if artifact_error != .None {return nil, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, value.type, &path, 0) {return nil, .Uncovered_Construct}
+			rendered: bool
+			type_text, rendered = render_member_type(fork, value.type, input.description, scratch)
+			if !rendered {return nil, .Uncovered_Construct}
+		} else {
+			if basic_error != .None {return nil, basic_error}
+			if class_error != .None || class != .Bool && class != .Integer && class != .Float && class != .String {
+				return nil, .Uncovered_Construct
+			}
+			type_text = retained_basic_spelling(basic)
+		}
 		if type_text == "" {return nil, .Uncovered_Construct}
 		if name != "" {
 			if len(name) > max(int) - len(type_text) - 3 {return nil, .Too_Large}

@@ -134,7 +134,7 @@ retained_generic_call_positional_argument :: proc(input: Retained_Check_Input, f
 }
 
 @(private="package", require_results)
-retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0), scoped_trial := false) -> (Retained_Operand, bool, Error) {
+retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, args_id: syntax.Node_ID, report: ^Uncovered_Report, instance: ^Retained_Generic_Call, forced_owner := Symbol_ID(0), scoped_trial := false, no_match: ^bool = nil) -> (Retained_Operand, bool, Error) {
 	callee, node, shape_error := retained_builtin_unparen(input.tree, callee_id)
 	if shape_error != .None {return {}, false, shape_error}
 	if node.kind != .Identifier_Expression {return {}, false, .None}
@@ -175,10 +175,13 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 	type_node := syntax.Node_ID(0)
 	expression, expression_error := retained_declaration_value_node(definition, entry.collected, &type_node, report)
 	if expression_error != .None {return {}, false, expression_error}
-	expression_node: syntax.Node
-	expression, expression_node, expression_error = retained_builtin_unparen(definition.tree, expression)
+	is_procedure, procedure_error := retained_expression_is_procedure(definition.tree, expression)
+	if procedure_error != .None {return {}, false, procedure_error}
+	if type_node != 0 || !is_procedure {return {}, false, .None}
+	expression, _, expression_error = retained_procedure_value(definition, expression, report)
 	if expression_error != .None {return {}, false, expression_error}
-	if type_node != 0 || expression_node.kind != .Procedure_Expression {return {}, false, .None}
+	expression_node, expression_node_error := syntax.node(definition.tree, expression)
+	if expression_node_error != .None {return {}, false, .Invalid_Value}
 	signature, signature_error := syntax.first_child(definition.tree, expression)
 	if signature_error != .None || signature == 0 {return {}, false, .Invalid_Value}
 	operator, operator_error := syntax.first_child(definition.tree, signature)
@@ -373,6 +376,10 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 				matched, match_error := retained_deduce_polymorphic_syntax(definition, info.type_node, actual, bindings, &count, report)
 				if match_error != .None {return {}, true, match_error}
 				if !matched {
+					if scoped_trial && no_match != nil {
+						no_match^ = true
+						return {}, true, .None
+					}
 					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
 					next_argument, next_argument_error := syntax.next_sibling(input.tree, actual_argument)
 					if next_part_error != .None || next_argument_error != .None {return {}, true, .Invalid_Value}

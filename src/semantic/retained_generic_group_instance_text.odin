@@ -10,6 +10,8 @@ retained_generic_group_instance_text :: proc(input: Retained_Check_Input, proced
 	info, info_error := type_info(artifact, procedure)
 	if info_error != .None {return "", info_error}
 	if info.kind != .Proc {return "", .Invalid_Kind}
+	convention, convention_ok := conv_canonical(data, info.conv_off, info.conv_len)
+	if !convention_ok {return "", .Invalid_Value}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, scratch, scratch)
 	defer mem.dynamic_arena_destroy(&arena)
@@ -31,6 +33,10 @@ retained_generic_group_instance_text :: proc(input: Retained_Check_Input, proced
 		}
 	}
 	need := len("proc()")
+	if convention != "" {
+		if len(convention) > max(int) - need - 4 {return "", .Too_Large}
+		need += len(convention) + 4
+	}
 	for text in parameters[:count] {
 		if len(text) > max(int) - need - 2 {return "", .Too_Large}
 		need += len(text) + 2
@@ -41,7 +47,13 @@ retained_generic_group_instance_text :: proc(input: Retained_Check_Input, proced
 	}
 	buffer := make([]u8, need, scratch)
 	if buffer == nil {return "", .Allocation_Failed}
-	at := copy(buffer, "proc(")
+	at := copy(buffer, "proc")
+	if convention != "" {
+		at += copy(buffer[at:], " \"")
+		at += copy(buffer[at:], convention)
+		at += copy(buffer[at:], "\" ")
+	}
+	at += copy(buffer[at:], "(")
 	for text, index in parameters[:count] {
 		if index != 0 {at += copy(buffer[at:], ", ")}
 		at += copy(buffer[at:], text)
