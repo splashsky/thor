@@ -560,6 +560,8 @@ python tools/retained_coverage.py --probe <graph-probe> [--arguments-probe <argu
   checked result for an accepted program.
 - `Probe_Failure`, `Graph_Failure` and `Reference_Failure` are tool failures,
   counted separately; the tool exits nonzero when any occur.
+- Covered mismatches are listed with their case IDs and differences in the
+  report and summary, and also make the tool exit nonzero.
 - When a completed candidate differs from the reference and the reference
   also violates the case's independent expectations, the result records both
   `covered_mismatch` and a `Reference_Failure` tool-failure flag. A reference

@@ -930,10 +930,14 @@ def main() -> int:
     report["uncovered_by_owner"] = [{"owner": owner, "construct": construct, "cases": count}
                                      for (owner, construct), count in owners.most_common(15)]
     report["tool_failures"] = sum(bool(record.get("tool_failure")) for record in report["cases"])
+    report["covered_mismatches"] = [
+        {"id": record["id"], "differences": record["differences"]}
+        for record in report["cases"] if record["status"] == "covered_mismatch"
+    ]
     write_json(output / "report.json", report)
-    print(json.dumps({key: report[key] for key in ("summary", "uncovered_constructs", "uncovered_by_owner",
-                                                   "tool_failures")}, indent=2))
-    return 0 if report["tool_failures"] == 0 else 1
+    print(json.dumps({key: report[key] for key in ("summary", "covered_mismatches", "uncovered_constructs",
+                                                   "uncovered_by_owner", "tool_failures")}, indent=2))
+    return 0 if report["tool_failures"] == 0 and not report["covered_mismatches"] else 1
 
 
 if __name__ == "__main__":

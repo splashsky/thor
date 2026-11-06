@@ -1,13 +1,15 @@
 """Tests for fail-closed retained coverage classification."""
 
 import base64
+import contextlib
+import io
 import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
@@ -455,6 +457,34 @@ class RetainedCoverageTests(unittest.TestCase):
         reference["stderr_base64"] = ""
         self.assertEqual(compare(candidate, reference, Path("source"), Path("output")),
                          ["exit status differs", "stdout differs", "stderr differs"])
+
+    def test_census_fails_and_lists_mismatches(self):
+        config = {"source_suffix": ".odin", "environment": {}, "reference": {}}
+        cases = [{"id": "bad"}, {"id": "ok"}]
+        records = {"bad": {"id": "bad", "status": "covered_mismatch", "differences": ["stderr differs"]},
+                   "ok": {"id": "ok", "status": "covered_match", "differences": []}}
+        args = ["retained_coverage.py", "--probe", "probe", "--library-root", "root",
+                "--target-os", "windows", "--target-arch", "amd64",
+                "--output", str(retained_coverage.ROOT / "build" / "test-census")]
+        output = io.StringIO()
+        with patch.object(sys, "argv", args), \
+             patch.object(retained_coverage, "load_config", return_value=config), \
+             patch.object(retained_coverage, "load_cases", return_value=cases), \
+             patch.object(retained_coverage, "executable", return_value=Path("probe")), \
+             patch.object(retained_coverage, "reference_executable", return_value=Path("reference")), \
+             patch.object(retained_coverage, "syntax_kinds", return_value=[]), \
+             patch.object(retained_coverage, "digest", return_value="digest"), \
+             patch.object(retained_coverage, "fingerprint", return_value={"sha256": "digest"}), \
+             patch.object(retained_coverage, "write_json"), \
+             patch.object(retained_coverage, "evaluate", side_effect=lambda case, **_: records[case["id"]]), \
+             patch.object(Path, "mkdir"), patch.object(Path, "open", mock_open()), \
+             contextlib.redirect_stdout(output):
+            status = retained_coverage.main()
+        self.assertEqual(status, 1)
+        summary = output.getvalue().split("\n", 2)[-1]
+        self.assertIn('"covered_mismatches"', summary)
+        self.assertIn('"bad"', summary)
+        self.assertIn('"stderr differs"', summary)
 
     def test_completed_acceptance_cannot_hide_reference_rejection(self):
         case = {"id": "test", "path": "cases/example", "mode": "check", "flags": [], "compile_exit": 0}
