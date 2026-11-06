@@ -15,6 +15,53 @@ retained_generic_trial_table :: proc(destination: ^[dynamic]$T, entries: []T, al
 }
 
 @(private="package", require_results)
+retained_generic_trial_values :: proc(to, from: ^Retained_Checker_Data) -> Error {
+	storage_size, element_count := 0, 0
+	for value in from.values {
+		if len(value.storage) > max(int) - storage_size ||
+		   len(value.compound_elements) > max(int) - element_count {return .Too_Large}
+		storage_size += len(value.storage)
+		element_count += len(value.compound_elements)
+	}
+	if element_count > max(int) / size_of(Exact_ID) {return .Too_Large}
+	if !retained_reserve(&to.values, len(from.values)) {return .Allocation_Failed}
+	if storage_size > 0 {
+		to.exact_bulk_storage = make([]u8, storage_size, to.allocator)
+		if to.exact_bulk_storage == nil {return .Allocation_Failed}
+	}
+	if element_count > 0 {
+		to.exact_bulk_elements = make([]Exact_ID, element_count, to.allocator)
+		if to.exact_bulk_elements == nil {return .Allocation_Failed}
+	}
+	storage_at, element_at := 0, 0
+	for value in from.values {
+		storage: []u8
+		elements: []Exact_ID
+		if len(value.storage) > 0 {
+			storage = to.exact_bulk_storage[storage_at:storage_at + len(value.storage)]
+			copy(storage, value.storage)
+			storage_at += len(storage)
+		}
+		if len(value.compound_elements) > 0 {
+			elements = to.exact_bulk_elements[element_at:element_at + len(value.compound_elements)]
+			copy(elements, value.compound_elements)
+			element_at += len(elements)
+		}
+		owned := value.value
+		at := len(owned.string_value)
+		owned.string_value = string(storage[:at]) if at > 0 else ""
+		for part, i in owned.components {
+			end := at + len(part.text)
+			owned.components[i].text = string(storage[at:end]) if end > at else ""
+			at = end
+		}
+		append(&to.values, Retained_Exact{value.symbol, owned, storage, elements})
+		to.exact_bulk_count += 1
+	}
+	return .None
+}
+
+@(private="package", require_results)
 retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Artifact, allocator: mem.Allocator) -> (Retained_Checker, Error) {
 	if original == nil {return nil, .Invalid_Value}
 	checker, error := create_retained_checker(artifact, allocator)
@@ -28,10 +75,7 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	to.active_declaration, to.conditional_epoch = from.active_declaration, from.conditional_epoch
 	to.global_procedures_enabled = from.global_procedures_enabled
 	to.intrinsic_atomic_order_symbol, to.intrinsic_atomic_order_type = from.intrinsic_atomic_order_symbol, from.intrinsic_atomic_order_type
-	for value in from.values {
-		_, value_error := retained_store_exact(to, value.symbol, value.value, value.compound_elements)
-		if value_error != .None {return nil, value_error}
-	}
+	if value_error := retained_generic_trial_values(to, from); value_error != .None {return nil, value_error}
 	if !retained_generic_trial_table(&to.imports, from.imports[:], allocator) ||
 	   !retained_generic_trial_table(&to.universe, from.universe[:], allocator) ||
 	   !retained_generic_trial_table(&to.intrinsics, from.intrinsics[:], allocator) ||

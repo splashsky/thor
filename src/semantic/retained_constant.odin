@@ -26,6 +26,9 @@ Retained_Checker_Data :: struct {
 	artifact: Artifact,
 	allocator: mem.Allocator,
 	values: [dynamic]Retained_Exact,
+	exact_bulk_count: int,
+	exact_bulk_storage: []u8,
+	exact_bulk_elements: []Exact_ID,
 	imports: [dynamic]Retained_Import,
 	universe_scope: Scope_ID,
 	universe: [dynamic]Retained_Universe_Binding,
@@ -139,10 +142,12 @@ create_retained_checker :: proc(artifact: Artifact, allocator: mem.Allocator) ->
 destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	if checker == nil || checker^ == nil {return}
 	data := (^Retained_Checker_Data)(checker^)
-	for value in data.values {
+	for value in data.values[data.exact_bulk_count:] {
 		if value.storage != nil {delete(value.storage, data.allocator)}
 		if value.compound_elements != nil {delete(value.compound_elements, data.allocator)}
 	}
+	delete(data.exact_bulk_storage, data.allocator)
+	delete(data.exact_bulk_elements, data.allocator)
 	delete(data.values)
 	delete(data.imports)
 	delete(data.universe)

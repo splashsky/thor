@@ -40,10 +40,11 @@ retained_generic_checkpoint :: proc(checker: Retained_Checker) -> Retained_Gener
 retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Generic_Checkpoint) {
 	data := (^Retained_Checker_Data)(checker)
 	artifact := (^Artifact_Data)(data.artifact)
-	for value in data.values[saved.values:] {
+	for value in data.values[max(saved.values, data.exact_bulk_count):] {
 		if value.storage != nil {delete(value.storage, data.allocator)}
 		if value.compound_elements != nil {delete(value.compound_elements, data.allocator)}
 	}
+	data.exact_bulk_count = min(data.exact_bulk_count, saved.values)
 	for cycle in data.type_cycles[saved.type_cycles:] {
 		delete(cycle.path, data.allocator)
 	}
