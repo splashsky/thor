@@ -72,6 +72,15 @@ retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 	   basic.untyped != .Uninit && value.mode == .Constant {
 		converted, convert_error := retained_convert_to_typed(nested, value, info.elem_a)
 		if convert_error == .Overflow {
+			destination, destination_error := retained_underlying_basic(data.artifact, info.elem_a)
+			if destination_error != .None && destination_error != .Invalid_Kind {return {}, destination_error}
+			if destination_error == .None {
+				exact_type, exact_error := retained_exact_destination(input.description, destination.typed)
+				if exact_error == .None && exact_type.kind == .Float {
+					return retained_builtin_store_float_overflow(input, id, report, node, value, info.elem_a)
+				}
+				if exact_error != .None && exact_error != .Invalid_Kind {return {}, exact_error}
+			}
 			invalid, overflow_error := retained_decl_integer_overflow(nested, value, info.elem_a, report, true)
 			if overflow_error != .None {return {}, overflow_error}
 			invalid.provenance = {input.node, node.span}

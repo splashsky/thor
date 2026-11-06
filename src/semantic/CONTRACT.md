@@ -2750,7 +2750,7 @@ of each operand and its dependencies remains independent of that effect.
 Invalid represented cross-scalar constant conversions report the reference
 conversion diagnostics; failed stores recover as
 invalid operands and have no successful-call effect evidence.
-Represented integer overflow and rational-to-integer truncation use the
+Represented integer and floating overflow and rational-to-integer truncation use the
 reference conversion messages and preserve the original argument wrappers.
 The retained `has_target_feature` folds represented constant strings into
 untyped booleans only when `target_features_proven` establishes the selected

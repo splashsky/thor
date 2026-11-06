@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3builtin_volatile_conversion_float_overflow", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_float_overflow", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert numeric value"},
+    {"id": "m3builtin_volatile_conversion_float_overflow_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_float_overflow_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert numeric value"},
     {"id": "m3builtin_simd_shuffle_mismatch", "category": "type_rejection", "path": "cases/m3builtin_simd_shuffle_mismatch", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'simd_shuffle' expected 2 arguments of the same type"},
     {"id": "m3builtin_simd_shuffle_mismatch_wrapped", "category": "type_rejection", "path": "cases/m3builtin_simd_shuffle_mismatch_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'simd_shuffle' expected 2 arguments of the same type"},
     {"id": "m3builtin_simd_shuffle_bounds", "category": "type_rejection", "path": "cases/m3builtin_simd_shuffle_bounds", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'simd_shuffle' index exceeds length"},

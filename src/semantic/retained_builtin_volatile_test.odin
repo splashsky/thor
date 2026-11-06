@@ -91,6 +91,45 @@ retained_builtin_volatile_checks_pointer_and_effect :: proc(t: ^testing.T) {
 									if example.note != "" && testing.expect_value(t, len(messages[0].notes), 1) {
 										testing.expect_value(t, messages[0].notes[0], example.note)
 									}
+
+									// Reference: m3builtin_volatile_conversion_float_overflow.
+									@(test)
+									retained_builtin_volatile_store_reports_float_overflow :: proc(t: ^testing.T) {
+										magnitude := "10000000000000000000000000000000000000000"
+										for example in ([?]struct {source: Retained_Untyped_Kind, value: Exact_Value, name: string}{
+											{.Integer, exact_test_int(magnitude), "untyped integer"},
+											{.Float, {kind = .Rational, components = {{kind = .Rational, text = "10000000000000000000000000000000000000000/1"}, {}, {}, {}}}, "untyped float"},
+										}) {
+											f: Retained_Builtin_Test
+											if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+											data := (^Retained_Checker_Data)(f.checker)
+											destination, _ := retained_typed_basic(f.artifact, .F32)
+											pointer, _ := artifact_pointer(f.artifact, destination)
+											_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+											untyped, _ := retained_untyped_basic(f.artifact, example.source)
+											exact, _ := retained_store_exact(data, 0, example.value)
+											_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = untyped, exact = exact})
+											input := retained_builtin_test_input(&f)
+											messages: [1]diagnostic.Message
+											text: [512]u8
+											sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+											input.diagnostics = &sink
+											report: Uncovered_Report
+											result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), &report)
+											if testing.expect_value(t, error, Error.None) {
+												testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+												if testing.expect_value(t, sink.message_count, 1) {
+													expected := "Cannot convert numeric value '10000000000000000000000000000000000000000' from 'y' to 'f32' from 'untyped integer'"
+													if example.name == "untyped float" {
+														expected = "Cannot convert numeric value '10000000000000000000000000000000000000000' from 'y' to 'f32' from 'untyped float'"
+													}
+													testing.expect_value(t, messages[0].message, expected)
+													testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+												}
+											}
+											retained_builtin_test_destroy(&f)
+										}
+									}
 								}
 							}
 							retained_builtin_test_destroy(&f)
