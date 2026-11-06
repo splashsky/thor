@@ -105,8 +105,10 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 	   declaration.declaration == 0 || declaration.value_index < 0 {
 		return .Invalid_Value
 	}
-	for &previous in data.declarations {
-		if previous.collected.symbol != declaration.symbol {continue}
+	previous_index, previous_found, index_error := retained_declaration_index(data, declaration.symbol)
+	if index_error != .None {return index_error}
+	if previous_found {
+		previous := &data.declarations[previous_index]
 		if previous.variable != (symbol.kind == .Variable) {return .Invalid_Value}
 		if previous.file_scope == file_scope && previous.declaring_scope == declaring_scope &&
 		   previous.collected == declaration {
@@ -292,11 +294,9 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	if artifact_error != .None {return {}, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	if artifact.symbols[int(symbol) - 1].kind == .Variable {return {}, .Invalid_Kind}
-	index := -1
-	for declaration, i in data.declarations {
-		if declaration.collected.symbol == symbol {index = i; break}
-	}
-	if index < 0 {return {}, .Unresolved}
+	index, found, index_error := retained_declaration_index(data, symbol)
+	if index_error != .None {return {}, index_error}
+	if !found {return {}, .Unresolved}
 	entry := data.declarations[index]
 	if entry.variable {return {}, .Invalid_Value}
 	switch entry.state {

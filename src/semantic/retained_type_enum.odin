@@ -106,11 +106,7 @@ retained_enum_add_field :: proc(artifact: Artifact, enum_type, value_type: Type_
 	converted, convert_error := exact_convert(value, destination, buffer[:], scratch)
 	if convert_error != .None {return 0, convert_error}
 	text := converted.components[0].text
-	if member {
-		for symbol in data.symbols {
-			if symbol.scope == info.members && pool_text(data, symbol.name_off, symbol.name_len) == name {return 0, .Invalid_Value}
-		}
-	}
+	if member && scope_member(data, info.members, name, false) != 0 {return 0, .Invalid_Value}
 	new_min, new_max := info.enum_min == 0, info.enum_max == 0
 	if member && info.enum_min != 0 {
 		minimum := data.constants[int(info.enum_min) - 1]

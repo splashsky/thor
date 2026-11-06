@@ -40,11 +40,7 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 	}
 	if len(name) != 0 && !is_blank(name) {
 		for scope in ([2]Scope_ID{params, results}) {
-			for symbol_id := data.scope_last_symbol[int(scope) - 1]; symbol_id != 0; {
-				index := int(symbol_id) - 1
-				if member_name(data, data.symbols[index]) == name {return .Invalid_Value}
-				symbol_id = data.previous_symbol[index]
-			}
+			if scope_member(data, scope, name, false) != 0 {return .Invalid_Value}
 		}
 	}
 	scope := results if result else params

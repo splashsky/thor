@@ -38,11 +38,9 @@ retained_validate_entity_kind :: proc(checker: Retained_Checker, symbol: Symbol_
 	data := (^Retained_Checker_Data)(checker)
 	kind, error := symbol_kind(data.artifact, symbol)
 	if error != .None {return error}
-	for entry in data.declarations {
-		if entry.collected.symbol == symbol && entry.variable != (kind == .Variable) {
-			return .Invalid_Value
-		}
-	}
+	entry, found, index_error := retained_generic_declaration(data, symbol)
+	if index_error != .None {return index_error}
+	if found && entry.variable != (kind == .Variable) {return .Invalid_Value}
 	return .None
 }
 
@@ -217,11 +215,9 @@ retained_prepare_entity_procedure :: proc(input: Retained_Check_Input, symbol: S
 	kind, kind_error := symbol_kind(data.artifact, symbol)
 	if kind_error != .None {return 0, {}, {}, kind_error}
 	if kind != .Procedure {return 0, {}, {}, .Invalid_Kind}
-	index := -1
-	for entry, i in data.declarations {
-		if entry.collected.symbol == symbol {index = i; break}
-	}
-	if index < 0 {return 0, {}, {}, .Unresolved}
+	index, found, index_error := retained_declaration_index(data, symbol)
+	if index_error != .None {return 0, {}, {}, index_error}
+	if !found {return 0, {}, {}, .Unresolved}
 	entry := data.declarations[index]
 	if entry.variable {return 0, {}, {}, .Invalid_Value}
 	file_index := -1
@@ -256,11 +252,9 @@ retained_resolve_entity :: proc(input: Retained_Check_Input, symbol: Symbol_ID, 
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
-	index := -1
-	for declaration, i in data.declarations {
-		if declaration.collected.symbol == symbol {index = i; break}
-	}
-	if index < 0 {
+	index, found, index_error := retained_declaration_index(data, symbol)
+	if index_error != .None {return {}, index_error}
+	if !found {
 		if symbol == data.intrinsic_atomic_order_symbol {
 			_, type, order_error := retained_intrinsics_atomic_memory_order(input.checker)
 			if order_error != .None {return {}, order_error}

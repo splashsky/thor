@@ -101,12 +101,13 @@ scope. Symbol and enum-member insertion update it atomically with the symbol
 table. Forks own independent copies; generic rollback removes index links before
 symbol IDs can be reused. Concrete-type proof traverses only the relevant scope
 members and does not allocate or retain a proof across artifact mutations.
-Procedure parameter-name collision checks and result tuple construction also
-use this index; result elements retain their original insertion order.
+Procedure result tuple construction also uses this index; result elements
+retain their original insertion order.
 The artifact also maintains a private `(scope, name)` lookup index while
 symbols are inserted. It records the first member and the first non-private
 member independently, including duplicate names. Lookup allocates nothing and
-never rescans a scope. Index storage uses the artifact allocator; failure to
+never rescans a scope; retained procedure, struct, and enum name-collision checks
+use the same index. Index storage uses the artifact allocator; failure to
 grow it leaves the existing prefix valid. Forks copy it independently, and
 generic rollback removes entries before symbol handles and pool text are reused.
 
@@ -7369,7 +7370,8 @@ If the sink cannot hold all findings, the operation returns `.Exhausted`
 without appending any of them.
 If the diagnostic budget stops recording, any newly published group is rolled
 back; diagnostics already recorded retain their normal budget semantics.
-Generic declaration lookups use a checker-owned, lazily extended symbol index.
+Declaration registration, entity resolution, and generic lookups use a
+checker-owned, lazily extended symbol index.
 The index borrows no source storage, is discarded with the checker, and is
 independently rebuilt in forked trials. Rolling back a scoped trial invalidates
 entries for rolled-back declarations before symbol IDs can be reused. Index

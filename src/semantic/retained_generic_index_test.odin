@@ -14,6 +14,8 @@ retained_generic_declaration_index_tracks_rollback_and_forks :: proc(t: ^testing
 	file, _ := artifact_scope(artifact, pkg, .File)
 	first, _ := artifact_symbol(artifact, "first", pkg, .Procedure, 0, false, {1, 0, 5})
 	testing.expect_value(t, retained_register_entity_declaration(checker, file, {first, 1, 1, 0}), Error.None)
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {first, 1, 1, 0}), Error.None)
+	testing.expect_value(t, retained_register_entity_declaration(checker, file, {first, 1, 2, 0}), Error.Invalid_Value)
 	data := (^Retained_Checker_Data)(checker)
 	entry, found, error := retained_generic_declaration(data, first)
 	testing.expect_value(t, error, Error.None)

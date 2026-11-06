@@ -654,14 +654,10 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 		}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
 		if len(spelling) == 0 {return .Invalid_Value}
-		if !is_blank(spelling) {
-			for previous in artifact.symbols {
-				if previous.scope == members && member_name(artifact, previous) == spelling {
-					uncovered := input
-					uncovered.node = name
-					return retained_uncovered_node(uncovered, report)
-				}
-			}
+		if !is_blank(spelling) && scope_member(artifact, members, spelling, false) != 0 {
+			uncovered := input
+			uncovered.node = name
+			return retained_uncovered_node(uncovered, report)
 		}
 		symbol, symbol_error := artifact_symbol(data.artifact, spelling, members, .Variable, field_type, false, name_node.span)
 		if symbol_error != .None {return symbol_error}

@@ -25,13 +25,8 @@ retained_foreign_registered_member :: proc(input: Retained_Check_Input, symbol: 
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
-	entry: Retained_Declaration
-	found := false
-	for candidate in data.declarations {
-		if candidate.collected.symbol != symbol {continue}
-		if found {return {}, .Invalid_Value}
-		entry, found = candidate, true
-	}
+	entry, found, index_error := retained_generic_declaration(data, symbol)
+	if index_error != .None {return {}, index_error}
 	if !found || entry.file_scope != input.scope || entry.declaring_scope != input.scope ||
 	   entry.collected.file != node.span.file || entry.collected.declaration != input.node {
 		return {}, retained_uncovered_node(input, report)
