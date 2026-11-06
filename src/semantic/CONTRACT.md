@@ -6658,10 +6658,11 @@ same inputs and checker state, and allow cancellation between calls.
 
 For an authenticated `Procedure_Group` operand, retained call dispatch trials
 registered procedure members against the arguments with a scratch uncovered
-report and no diagnostic sink. Supported trials use nested append checkpoints
-and roll back checker and artifact tables on every exit. They may only resolve
-already-resolved type names and evaluate literals or cached identifier operands;
-they must not mutate pre-existing entries. No trial-owned handle escapes.
+report and no diagnostic sink. Simple trials use nested append checkpoints,
+resolve only already-resolved type names and do not mutate pre-existing entries.
+Other represented template trials use an isolated artifact and checker fork.
+Argument trials evaluate literals or cached identifier operands; no trial-owned
+handle escapes.
 Only fixed, non-variadic signatures and cached identifier or literal arguments
 of boolean, integer, float, string or proven pointer type, and identity matches
 of proven non-basic types, are decided. Pointer
