@@ -27712,6 +27712,36 @@
       }
     },
     {
+      "id": "special_template_column_wrapped",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_template_column_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid matrix column count, got nothing",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 34}
+    },
+    {
+      "id": "special_template_row",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_template_row",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid matrix row count, got nothing",
+      "diagnostic_position": {"offset": 46, "line": 3, "column": 33}
+    },
+    {
+      "id": "special_template_row_wrapped",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_template_row_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid matrix row count, got nothing",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 34}
+    },
+    {
       "id": "record_unnamed_using",
       "category": "record_rejection",
       "path": "cases/record_unnamed_using",

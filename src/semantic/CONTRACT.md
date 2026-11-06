@@ -2273,7 +2273,9 @@ The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`
 directives, including nested directives where the outermost determines order.
 Invalid dimensions, unsupported element types, and polymorphic dimensions or
-elements are reported as uncovered instead of successful checking.
+elements are reported as uncovered instead of successful checking. Parsed
+matrix types with an omitted row or column dimension also remain uncovered;
+an absent expression is not an invalid tree.
 
 For fixed arrays the retained resolver checks the count expression before the
 element type and constructs an array only for a covered constant count. It

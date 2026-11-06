@@ -21,6 +21,58 @@ retained_matrix_test_source_number :: proc(user_data: rawptr, token: syntax.Toke
 	   token.span.end < token.span.start || token.span.end - token.span.start > u64(len(output)) {
 		return {}, false, .Invalid_Value
 	}
+
+	@(test)
+	retained_matrix_omitted_dimensions_fail_closed :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		scope, _ := artifact_scope(artifact, 0, .Universe)
+		for missing_row in ([?]bool{false, true}) {
+			text := "matrix[,2]f64" if missing_row else "matrix[2,]f64"
+			snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+			if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
+			tokens := [?]syntax.Token{
+				{kind = .Kw_Matrix, span = {1, 0, 6}, origin = 0},
+				{kind = .Open_Bracket, span = {1, 6, 7}, origin = 1},
+				{kind = .Integer, span = {1, 7, 8}, origin = 2},
+				{kind = .Comma, span = {1, 8, 9}, origin = 3},
+				{kind = .Close_Bracket, span = {1, 9, 10}, origin = 4},
+				{kind = .Identifier, span = {1, 10, 13}, origin = 5},
+				{kind = .EOF, span = {1, 13, 13}, origin = 6},
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 13}, tokens = {0, 7}},
+				{kind = .Matrix_Type, parent = 1, span = {1, 0, 13}, tokens = {0, 6}},
+				{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+				{kind = .Type_Parameters, parent = 2, span = {1, 6, 10}, tokens = {1, 5}},
+				{kind = .Literal_Expression, parent = 4, span = {1, 7, 8}, tokens = {2, 3}},
+				{kind = .Operator, parent = 4, span = {1, 8, 9}, tokens = {3, 4}},
+				{kind = .Identifier_Expression, parent = 2, span = {1, 10, 13}, tokens = {5, 6}},
+			}
+			if missing_row {
+				tokens[2].kind, tokens[3].kind = .Comma, .Integer
+				nodes[4].kind, nodes[5].kind = .Operator, .Literal_Expression
+			}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if testing.expect_value(t, tree_error, syntax.Error.None) {
+				input := Retained_Check_Input{
+					checker = checker, scope = scope, tree = tree, node = 2, snapshot = snapshot,
+					description = target.windows_amd64(), scratch = context.allocator,
+				}
+				report: Uncovered_Report
+				_, _, error := retained_matrix_dimensions(input, 4, &report)
+				testing.expect_value(t, error, Error.Uncovered_Construct)
+				testing.expect_value(t, report.first_kind, syntax.Kind.Matrix_Type)
+				testing.expect_value(t, report.first, nodes[1].span)
+				syntax.destroy_tree(&tree)
+			}
+			source.destroy_snapshot(&snapshot)
+		}
+	}
 	digits := view.text[int(token.span.start):int(token.span.end)]
 	for byte, i in transmute([]u8)digits {
 		if byte < '0' || byte > '9' {return {}, false, .Invalid_Value}

@@ -90,13 +90,17 @@ retained_matrix_type :: proc(artifact: Artifact, element: Type_ID, rows, columns
 retained_matrix_dimensions :: proc(input: Retained_Check_Input, parameters: syntax.Node_ID, report: ^Uncovered_Report) -> (u64, u64, Error) {
 	row, row_error := syntax.first_child(input.tree, parameters)
 	if row_error != .None || row == 0 {return 0, 0, .Invalid_Value}
+	row_node, row_node_error := syntax.node(input.tree, row)
+	if row_node_error != .None {return 0, 0, .Invalid_Value}
+	if row_node.kind == .Operator {return 0, 0, retained_uncovered_node(input, report)}
 	separator, separator_error := syntax.next_sibling(input.tree, row)
 	if separator_error != .None || separator == 0 {return 0, 0, .Invalid_Value}
 	separator_node, separator_node_error := syntax.node(input.tree, separator)
 	column, column_error := syntax.next_sibling(input.tree, separator)
-	if separator_node_error != .None || separator_node.kind != .Operator || column_error != .None || column == 0 {
+	if separator_node_error != .None || separator_node.kind != .Operator || column_error != .None {
 		return 0, 0, .Invalid_Value
 	}
+	if column == 0 {return 0, 0, retained_uncovered_node(input, report)}
 	after, after_error := syntax.next_sibling(input.tree, column)
 	if after_error != .None || after != 0 {return 0, 0, .Invalid_Value}
 	values: [2]u64
