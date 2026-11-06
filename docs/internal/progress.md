@@ -14,7 +14,8 @@ Reference: `dev-2026-10-nightly:84bc3fc`, SHA-256
 - `thor check` accepts file, directory and package input, discovers selected
   files and follows imports. Production checking uses the previous checker.
 - The retained-tree checker in `src/semantic` is in development and reachable
-  only through opt-in probes; it never authorizes success (see
+  only through opt-in probes. An empty diagnostic-obligation ledger permits a
+  completed development result, not production compilation (see
   `m3-checker.md`).
 - Backend pieces exist but are not a source-to-executable `build`: direct
   Windows AMD64 COFF emission for selected checked function fragments, retained
@@ -104,6 +105,7 @@ under host memory pressure; each required rerun case passed in isolation).
 | `369376fd5` | 3558/7238 | `20261106T003209Z-b081f6e5` |
 | `1995e1927` | 3559/7332 | `20261106T024536Z-6a0f3075` |
 | `d228dbd02` | 3559/7342 | `20261106T050443Z-5f309a13` |
+| `22bfe54a` | 3587/7533 | `20261106T174215Z-95066161` |
 
 Integration w's reference passed 6734/6734, with zero comparison regressions.
 The cross-owner branch was dropped after its imported-group alias driver test
@@ -147,6 +149,16 @@ reference failures, or process failures. Candidate and reference observations
 for all existing cases are unchanged; configured environment overrides match
 r9. A distinct candidate was used. Full retained census results and isolated
 reruns are recorded in `handoff.md` and `build/evidence/r10/`.
+
+Integration ad's reference passed 7533/7533 with zero comparison regressions,
+reference failures, or process failures. Candidate observations for all
+existing cases are unchanged; configured environment overrides match r10. One
+already-failing generic-`where` case had reference-output variation and passed
+both isolated reference reruns. A distinct candidate was used. The full
+retained census has 3016 matches, zero mismatches, 4517 uncovered cases, and
+zero tool failures. Ten initially covered `or_else` statement mismatches are
+now blocked by the invalid-expression-statement diagnostic obligation. Raw
+evidence and the census report are in `build/evidence/r11/`.
 
 Existing fixtures are not extended with new forms; additional forms get new
 cases (for example `m3expr_*_wrapped`) so that earlier evidence stays

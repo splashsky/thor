@@ -34,34 +34,35 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
 ## State at handoff
 
 - Milestones M1 and M2 are closed; M3 (retained-tree checker) is in progress.
-  Main carries integrations g through ac; the last row of the integration table
+  Main carries integrations g through ad; the last row of the integration table
   in `progress.md` is the current baseline.
 - Production `thor check` still uses the old checker, so production compare
   counts move little until the single switch. Retained progress is measured
   with `tools/retained_coverage.py --intrinsics-profile 11` (the reference
   library defines both `Atomic_Memory_Order` and `Fast_Math_Flag`).
+- The user-approved graph-scoped diagnostic-obligation ledger and completed
+  development results are in force. Completion requires no uncovered
+  constructs or outstanding obligations; it is not the production switch.
+  The diagnostic inventory and audit are incomplete and gate that switch.
 - All `base:runtime` declarations resolve; the profile-`11` empty-main body
   census has zero stops and zero diagnostic bodies, and its normal graph probe
-  reaches the final `Completeness` barrier. A body census reports individual
+  reports a completed check with no findings. A body census reports individual
   first stops, not proof of complete body checking.
-- The full profile-`11`, four-job census, reconciled with two isolated reruns
-  per tool failure, has 664 covered matches, zero mismatches, 6,674 uncovered
-  cases and four tool failures, versus 664 / 0 / 6,668 / 0 in r9. Of the
-  uncovered cases, 1,664 stop at the final barrier: the reference accepts
-  1,646 without compiler output and eight with warnings, and rejects ten.
-  The other 5,010 stop earlier. The four persistent failures
-  (`special_template_column`, `label_name_group`, `label_name_number`,
-  `label_name_selector`) return `Invalid_Value` in both isolated runs; r9
-  stopped at a runtime assignment before reaching them. Raw and rerun evidence
-  is in `build/evidence/r10/`.
-- `core:fmt` and `examples/demo` both stop in Resolution at
-  `core/sys/windows/ole32.odin:31:18` (`Unary_Expression`).
+- The full profile-`11`, four-job census has 3,016 covered matches, zero
+  mismatches, 4,517 uncovered cases and zero tool failures across 7,533 cases.
+  Ten initial covered mismatches from invalid `or_else` expression statements
+  are now blocked by the general `Invalid_Expression_Statement` obligation.
+  The four r10 probe failures no longer fail as tools. Raw records, the first
+  failing census, and the final ranked report are in `build/evidence/r11/`.
+- A program importing `core:fmt` reaches Bodies; its body census has 799 stops
+  and two diagnostic bodies. `examples/demo` stops in Resolution at
+  `core/math/big/api.odin:156:12` (`Procedure_Group`).
 
 ## Next steps
 
-1. Investigate the four retained probe failures and the rejected programs that
-   reach the final barrier, then continue `core:fmt` and `examples/demo`;
-   rerun the census after each batch.
+1. Classify the diagnostic inventory and resolve ledger obligations, including
+   invalid expression-statement recovery. Continue `core:fmt` bodies and
+   `examples/demo` resolution; rerun the census after each batch.
 2. Continue cross-owner queue items: cyclic `when` choice trials,
    foreign-block `when` ordering and conditional rejection diagnostics
    (compose with decl's collector);
@@ -70,7 +71,8 @@ measured performance. `AGENTS.md` and the karpathy guidelines are binding.
    retention; foreign import path lists and mixed link-name collisions.
 3. Drive retained coverage to the switch criteria: every corpus case plus
    `base:runtime`, `core:fmt` and `examples/demo`, library bodies checked
-   strictly, no tool failures or timeouts.
+   strictly, no tool failures or timeouts, and every reachable diagnostic site
+   classified as modeled, ledgered, or unreachable for the selected options.
 4. m3-switch: production adopts the retained checker; delete the old checker,
    its regional parser entries, and the old-checker topic notes in this
    directory in the same change. Then run the sol milestone review and report
