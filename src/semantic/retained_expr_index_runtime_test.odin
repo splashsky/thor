@@ -25,6 +25,12 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 	slice, _ := artifact_slice(artifact, integer)
 	pointer, _ := artifact_pointer(artifact, array)
 	multi, _ := artifact_multi_pointer(artifact, integer)
+	float, _ := retained_typed_basic(artifact, .F32)
+	matrix_column, _ := retained_matrix_type(artifact, float, 2, 3, false)
+	matrix_row, _ := retained_matrix_type(artifact, float, 2, 3, true)
+	matrix_pointer, _ := artifact_pointer(artifact, matrix_column)
+	column_vector, _ := artifact_array(artifact, float, 2)
+	row_vector, _ := artifact_array(artifact, float, 3)
 	data := (^Retained_Checker_Data)(checker)
 	for binding in ([?]struct {name: string, value: Retained_Operand}{
 		{"a", {mode = .Variable, type = array}},
@@ -34,6 +40,9 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 		{"m", {mode = .Value, type = multi}},
 		{"t", {mode = .Variable, type = string_type}},
 		{"i", {mode = .Value, type = integer}},
+		{"c", {mode = .Value, type = matrix_column}},
+		{"d", {mode = .Variable, type = matrix_row}},
+		{"w", {mode = .Value, type = matrix_pointer}},
 	}) {
 		_, error := retained_universe_add(data, binding.name, .Variable, binding.value)
 		if !testing.expect_value(t, error, Error.None) {return}
@@ -44,6 +53,12 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 	exact, store_error := retained_store_exact(data, 0, three)
 	if !testing.expect_value(t, store_error, Error.None) {return}
 	_, binding_error := retained_universe_add(data, "j", .Constant, {mode = .Constant, type = integer, exact = exact})
+	if !testing.expect_value(t, binding_error, Error.None) {return}
+	two, two_error := exact_rune(2, buffer[:])
+	if !testing.expect_value(t, two_error, Error.None) {return}
+	two_id, two_store_error := retained_store_exact(data, 0, two)
+	if !testing.expect_value(t, two_store_error, Error.None) {return}
+	_, binding_error = retained_universe_add(data, "u", .Constant, {mode = .Constant, type = integer, exact = two_id})
 	if !testing.expect_value(t, binding_error, Error.None) {return}
 	negative := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "-1"}, {}, {}, {}}}
 	negative_id, negative_error := retained_store_exact(data, 0, negative)
@@ -61,6 +76,11 @@ retained_runtime_index_addressability_and_bounds :: proc(t: ^testing.T) {
 		{"m[k]", .Variable, integer, true, false},
 		{"a[k]", .Variable, integer, true, true},
 		{"a[j]", .Variable, integer, true, true},
+		{"c[i]", .Value, column_vector, true, false},
+		{"c[u]", .Value, column_vector, true, false},
+		{"d[i]", .Variable, row_vector, true, false},
+		{"d[u]", .Invalid, 0, false, false},
+		{"w[i]", .Variable, column_vector, true, false},
 	}) {
 		snapshot, snapshot_error := source.create_snapshot(1, "input", example.text, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}

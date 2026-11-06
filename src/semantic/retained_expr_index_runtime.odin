@@ -70,6 +70,7 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	basic_result := target.Basic_Kind.Invalid
 	mode := Addressing_Mode.Variable
 	fixed := false
+	fixed_count := info.count
 	writable_indirect := false
 	#partial switch info.kind {
 	case .Array:
@@ -114,6 +115,20 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 				writable_indirect = true
 			}
 		}
+	case .Matrix:
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !info.retained_matrix || !retained_type_proven(artifact, type, &path, 0) {
+			return retained_expr_uncovered(input, report)
+		}
+		vector_count := info.rows
+		fixed_count = info.cols
+		if info.matrix_row_major {vector_count, fixed_count = info.cols, info.rows}
+		result_type, type_error = artifact_array(data.artifact, info.elem_a, vector_count)
+		if type_error != .None {return {}, type_error}
+		fixed = true
+		if base.mode == .Value && !indirect {mode = .Value}
 	case .Basic:
 		#partial switch info.basic.typed {
 		case .String: basic_result = .U8
@@ -128,7 +143,7 @@ retained_runtime_index :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	bound, known, bound_error := retained_runtime_bound(input, report, index_id,
 	                                                      info.kind == .Multi_Pointer || input.checking_policy.no_bounds_check)
 	if bound_error != .None {return {}, bound_error}
-	if known && fixed && bound >= info.count && !input.checking_policy.no_bounds_check {
+	if known && fixed && bound >= fixed_count && !input.checking_policy.no_bounds_check {
 		return retained_expr_uncovered(input, report)
 	}
 	if basic_result != .Invalid {

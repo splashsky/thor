@@ -3755,6 +3755,11 @@ Known coordinates must be within their respective dimensions. An indirect or
 variable base yields a variable operand; other bases yield a value. This does
 not establish writable-origin evidence, and invalid or unsupported bases and
 coordinates remain uncovered.
+Single-coordinate indexing of a proven runtime matrix returns an array of
+columns for row-major storage or rows for column-major storage. Its index is
+bounded by the corresponding number of rows or columns when bounds checking
+is enabled. Addressing mode follows the matrix base and pointer indirection;
+it does not establish writable-origin evidence.
 A proven multi-pointer, or pointer to one, retains its multi-pointer type when
 the upper bound is omitted; with an upper bound it produces a slice of the
 element type. Unrepresented bounds remain uncovered.
