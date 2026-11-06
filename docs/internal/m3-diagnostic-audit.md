@@ -9,6 +9,19 @@ Reference: `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 Locations refer to the selected upstream source tree.
 
+## Inventory
+
+Run `python tools\diagnostic_inventory.py --source-root <reference-src>
+--output build\diagnostic-inventory.json`. It records the actual reference
+version and binary digest, a digest for each `check*.cpp` source, and ordered
+diagnostic-call and vet/style candidates with one-based lines and UTF-8 byte
+columns. It ignores C++ comments and literals but deliberately does not
+evaluate preprocessor conditions or claim that a candidate is reachable.
+Call-like declarations and disabled code can therefore appear; other
+diagnostic helpers and parser/driver checks need separate review. The inventory
+is evidence for the manual classification below, not a classification or a
+proof that the selected source matches the binary.
+
 ## Checks examined
 
 | Check | Upstream location | Retained status |
