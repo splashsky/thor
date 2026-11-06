@@ -39,9 +39,11 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 		}
 	}
 	if len(name) != 0 && !is_blank(name) {
-		for symbol in data.symbols {
-			if (symbol.scope == params || symbol.scope == results) && member_name(data, symbol) == name {
-				return .Invalid_Value
+		for scope in ([2]Scope_ID{params, results}) {
+			for symbol_id := data.scope_last_symbol[int(scope) - 1]; symbol_id != 0; {
+				index := int(symbol_id) - 1
+				if member_name(data, data.symbols[index]) == name {return .Invalid_Value}
+				symbol_id = data.previous_symbol[index]
 			}
 		}
 	}
@@ -181,23 +183,23 @@ retained_proc_is_optional :: proc(artifact: Artifact, type: Type_ID) -> (bool, E
 @(private="package", require_results)
 retained_proc_results_type :: proc(data: ^Artifact_Data, results: Scope_ID) -> (Type_ID, Error) {
 	count := 0
-	for symbol in data.symbols {
-		if symbol.scope == results {count += 1}
+	for symbol_id := data.scope_last_symbol[int(results) - 1]; symbol_id != 0; {
+		count += 1
+		symbol_id = data.previous_symbol[int(symbol_id) - 1]
 	}
 	if count == 0 {return 0, .None}
 	if count == 1 {
-		for symbol in data.symbols {
-			if symbol.scope == results {return symbol.type, .None}
-		}
+		return data.symbols[int(data.scope_last_symbol[int(results) - 1]) - 1].type, .None
 	}
 	elements, allocation_error := make([]Tuple_Element, count, data.allocator)
 	if allocation_error != nil {return 0, .Allocation_Failed}
 	defer delete(elements, data.allocator)
-	index := 0
-	for symbol in data.symbols {
-		if symbol.scope != results {continue}
+	index := count
+	for symbol_id := data.scope_last_symbol[int(results) - 1]; symbol_id != 0; {
+		symbol := data.symbols[int(symbol_id) - 1]
+		index -= 1
 		elements[index] = {symbol.type, member_name(data, symbol)}
-		index += 1
+		symbol_id = data.previous_symbol[int(symbol_id) - 1]
 	}
 	return artifact_tuple(Artifact(data), elements)
 }

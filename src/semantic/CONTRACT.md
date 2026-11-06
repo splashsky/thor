@@ -101,6 +101,8 @@ scope. Symbol and enum-member insertion update it atomically with the symbol
 table. Forks own independent copies; generic rollback removes index links before
 symbol IDs can be reused. Concrete-type proof traverses only the relevant scope
 members and does not allocate or retain a proof across artifact mutations.
+Procedure parameter-name collision checks and result tuple construction also
+use this index; result elements retain their original insertion order.
 
 For a registered named struct, declaration checking can diagnose self-cycles
 through represented struct fields and fixed arrays after checking all fields.
