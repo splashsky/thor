@@ -5608,6 +5608,15 @@ missing mappings fail closed where a source-location value needs them.
 `package_inventory` is borrowed unchanged by every subcheck and has the
 selected-reference completeness, contents, and lifetime requirements of
 `Retained_Check_Input` above.
+During whole-program checking, represented procedure literals encountered in
+package-variable initializers are prepared as values in Resolution and their
+anonymous bodies are queued for Bodies, independently of whether the variable
+is used. The queue retains only artifact-scoped handles and source node IDs
+for the borrowed graph; it is checker-owned, copied by generic trials, rolled
+back with trial state, and released with the checker. A literal body uses its
+declaring file scope and does not inherit the variable's name as a procedure
+name. Direct expression and entity checks outside whole-program checking do
+not gain this body-queue capability.
 `target_features_proven` is forwarded unchanged to every subcheck and has the
 same reference-profile and selected-feature proof requirements as the
 corresponding `Retained_Check_Input` field.

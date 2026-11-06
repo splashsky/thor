@@ -202,6 +202,64 @@ retained_program_empty_collection_completes :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.first_kind, syntax.Kind.File)
 }
 
+// Reference: m3fmt_global_proc_body and m3fmt_global_proc_body_wrapped.
+@(test)
+retained_program_checks_global_procedure_literal_body :: proc(t: ^testing.T) {
+	text := "x:=proc(){missing}"
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}}, {kind = .Colon, span = {1, 1, 2}},
+		{kind = .Assign, span = {1, 2, 3}}, {kind = .Kw_Proc, span = {1, 3, 7}},
+		{kind = .Open_Paren, span = {1, 7, 8}}, {kind = .Close_Paren, span = {1, 8, 9}},
+		{kind = .Open_Brace, span = {1, 9, 10}}, {kind = .Identifier, span = {1, 10, 17}},
+		{kind = .Close_Brace, span = {1, 17, 18}}, {kind = .EOF, span = {1, 18, 18}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 18}, tokens = {0, 10}},
+		{kind = .Value_Declaration, parent = 1, span = {1, 0, 18}, tokens = {0, 9}},
+		{kind = .Name, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Value_Region, parent = 2, span = {1, 3, 18}, tokens = {3, 9}},
+		{kind = .Expression_List, parent = 4, span = {1, 3, 18}, tokens = {3, 9}},
+		{kind = .Procedure_Expression, parent = 5, span = {1, 3, 18}, tokens = {3, 9}},
+		{kind = .Procedure_Type, parent = 6, span = {1, 3, 9}, tokens = {3, 6}},
+		{kind = .Operator, parent = 7, span = {1, 3, 7}, tokens = {3, 4}},
+		{kind = .Parameter_List, parent = 7, span = {1, 7, 9}, tokens = {4, 6}},
+		{kind = .Region, parent = 6, span = {1, 9, 18}, tokens = {6, 9}},
+		{kind = .Block_Statement, parent = 10, span = {1, 9, 18}, tokens = {6, 9}},
+		{kind = .Expression_Statement, parent = 11, span = {1, 10, 17}, tokens = {7, 8}},
+		{kind = .Expression_List, parent = 12, span = {1, 10, 17}, tokens = {7, 8}},
+		{kind = .Identifier_Expression, parent = 13, span = {1, 10, 17}, tokens = {7, 8}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	files := [?]Retained_Program_File{{
+		package_index = 0, snapshot = snapshot, tree = tree,
+		declaration_capacity = len(nodes), statement_capacity = len(nodes),
+	}}
+	for observe in ([?]bool{false, true}) {
+		records: [1]Retained_Body_Census_Record
+		census := Retained_Body_Census{records = records[:]}
+		census_ptr: ^Retained_Body_Census
+		if observe {census_ptr = &census}
+		result, error := retained_check_program({
+			package_count = 1, files = files[:], description = target.windows_amd64(),
+			options = {no_entry_point = true}, scratch = context.allocator, body_census = census_ptr,
+		})
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, Retained_Program_Stage.Bodies)
+		testing.expect_value(t, result.first, source.Span{1, 10, 17})
+		testing.expect_value(t, result.first_kind, syntax.Kind.Procedure_Expression)
+		if observe {
+			testing.expect_value(t, census.count, 1)
+			testing.expect(t, census.records[0].diagnostic)
+			testing.expect_value(t, census.records[0].procedure, source.Span{1, 3, 18})
+		}
+	}
+}
+
 @(test)
 retained_program_requires_resolved_import :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input", "import \"x\"", context.allocator)

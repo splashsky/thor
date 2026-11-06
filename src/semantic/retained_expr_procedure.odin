@@ -5,9 +5,64 @@ import "../source"
 import "../syntax"
 
 @(private="package")
+Retained_Global_Procedure :: struct {
+	owner: Symbol_ID,
+	file: source.File_ID,
+	expression, body: syntax.Node_ID,
+	signature: Type_ID,
+}
+
+@(private="package")
+retained_expr_global_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	if !data.global_procedures_enabled || input.control_flow != nil || input.enclosing_procedure != 0 ||
+	   input.retention_owner == 0 || input.foreign_syntax {
+		return retained_expr_uncovered(input, report)
+	}
+	entry, found, entry_error := retained_generic_declaration(data, input.retention_owner)
+	if entry_error != .None {return {}, entry_error}
+	if !found || !entry.variable || entry.state != .Resolving || entry.declaring_scope != entry.file_scope ||
+	   entry.file_scope != input.scope {
+		return retained_expr_uncovered(input, report)
+	}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None || node.span.file != entry.collected.file {return {}, .Invalid_Value}
+	for procedure in data.global_procedures {
+		if procedure.owner == input.retention_owner && procedure.expression == input.node && procedure.file == node.span.file {
+			return {mode = .Value, type = procedure.signature, provenance = {input.node, node.span}}, .None
+		}
+	}
+	signature_node, signature_node_error := syntax.first_child(input.tree, input.node)
+	if signature_node_error != .None || signature_node == 0 {return {}, .Invalid_Value}
+	part, part_error := syntax.first_child(input.tree, signature_node)
+	if part_error != .None {return {}, .Invalid_Value}
+	for part != 0 {
+		part_node, part_node_error := syntax.node(input.tree, part)
+		if part_node_error != .None {return {}, .Invalid_Value}
+		if part_node.kind == .Procedure_Tag_List {return retained_expr_uncovered(input, report)}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return {}, .Invalid_Value}
+	}
+	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
+	if signature_error != .None {return {}, signature_error}
+	if data.global_procedures == nil {
+		procedures, allocation_error := make([dynamic]Retained_Global_Procedure, 0, 0, data.allocator)
+		if allocation_error != nil {return {}, .Allocation_Failed}
+		data.global_procedures = procedures
+	}
+	if len(data.global_procedures) == max(int) {return {}, .Too_Large}
+	if append(&data.global_procedures, Retained_Global_Procedure{
+		owner = input.retention_owner, file = node.span.file,
+		expression = input.node, body = body, signature = signature,
+	}) != 1 {return {}, .Allocation_Failed}
+	return {mode = .Value, type = signature, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
 retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
+	if input.lexical_body == nil {return retained_expr_global_procedure(input, report)}
 	if input.lexical_body == nil || input.control_flow == nil || input.retention_owner == 0 ||
 	   input.enclosing_procedure == 0 || input.foreign_syntax {
 		return retained_expr_uncovered(input, report)

@@ -243,6 +243,8 @@ Retained_Program_Body :: struct {
 	file_index: int,
 	symbol: Symbol_ID,
 	expression: syntax.Node_ID,
+	signature: Type_ID,
+	body: syntax.Node_ID,
 }
 
 @(private="package", require_results)
@@ -421,6 +423,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	checker_data := (^Retained_Checker_Data)(checker)
 	checker_data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, input.scratch)
 	checker_data.program_obligations_enabled = true
+	checker_data.global_procedures_enabled = true
 	universe, universe_error := artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return {}, universe_error}
 	if error := retained_initialize_universe(checker, universe, input.description, input.options, input.universe_metadata); error != .None {
@@ -618,12 +621,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	if capacity > (max(int) - text_capacity) / 256 {return {}, .Too_Large}
 	text_capacity += capacity * 256
 	contexts := make([]Retained_Declaration_File, len(input.files), input.scratch)
-	bodies := make([]Retained_Program_Body, capacity, input.scratch)
+	bodies, bodies_error := make([dynamic]Retained_Program_Body, 0, capacity, input.scratch)
 	defer {
 		if contexts != nil {delete(contexts, input.scratch)}
-		if bodies != nil {delete(bodies, input.scratch)}
+		if bodies != nil {delete(bodies)}
 	}
-	if len(contexts) != len(input.files) || len(bodies) != capacity {return {}, .Allocation_Failed}
+	if len(contexts) != len(input.files) || bodies_error != nil {return {}, .Allocation_Failed}
 	for file, index in input.files {
 		view, view_error := source.view(file.snapshot)
 		if view_error != .None {return {}, .Invalid_Value}
@@ -717,7 +720,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)
 		}
 	}
-	body_count := 0
 	for file, index in input.files {
 		owner := &files[index]
 		for i in 1..<owner.count {
@@ -774,8 +776,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
 				if operand.mode != .Value || operand.type == 0 || operand.symbol != declaration.symbol ||
-				   operand.provenance.id == 0 || operand.provenance.span.file != node.span.file ||
-				   body_count >= len(bodies) {
+				   operand.provenance.id == 0 || operand.provenance.span.file != node.span.file {
 					return {}, .Invalid_Value
 				}
 				entry_valid, entry_error := retained_check_entry_signature(
@@ -789,8 +790,9 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 					if sink.message_count == 0 {return {}, .Invalid_Value}
 					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
-				bodies[body_count] = {index, declaration.symbol, operand.provenance.id}
-				body_count += 1
+				if append(&bodies, Retained_Program_Body{
+					file_index = index, symbol = declaration.symbol, expression = operand.provenance.id,
+				}) != 1 {return {}, .Allocation_Failed}
 			} else if kind == .Constant || kind == .Type_Name || kind == .Procedure_Group || kind == .Variable {
 				operand, resolve_error := retained_resolve_entity(check, declaration.symbol, &report)
 				if resolve_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
@@ -809,6 +811,16 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if sink.error_count != 0 || !valid_mode {
 					if sink.error_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
+				}
+				if kind == .Variable {
+					for procedure in (^Retained_Checker_Data)(checker).global_procedures {
+						if procedure.owner != declaration.symbol {continue}
+						if procedure.file != node.span.file {return {}, .Invalid_Value}
+						if append(&bodies, Retained_Program_Body{
+							file_index = index, symbol = declaration.symbol, expression = procedure.expression,
+							signature = procedure.signature, body = procedure.body,
+						}) != 1 {return {}, .Allocation_Failed}
+					}
 				}
 			} else {
 				return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
@@ -869,14 +881,30 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		}
 	}
 	census_first: Retained_Program_Result
-	for body in bodies[:body_count] {
+	for body in bodies {
 		check := retained_program_context(input, checker, files[body.file_index].scope, packages[input.runtime_package], body.file_index, contexts, &sink)
 		check.node, check.retention_owner = body.expression, body.symbol
 		check.entry_point_known, check.entry_point = true, entry_point
 		saved_sink := sink
 		saved_obligations := len(checker_data.program_obligations)
 		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:], capture_origin = true}}
-		body_error := retained_check_procedure_body(check, &report)
+		body_error: Error
+		if body.signature == 0 {
+			body_error = retained_check_procedure_body(check, &report)
+		} else {
+			known, known_error := retained_block_local_options_known(check)
+			if known_error != .None {return {}, known_error}
+			if !known {
+				body_error = retained_uncovered_node(check, &report)
+			} else {
+				scope, scope_error := artifact_scope(artifact, check.scope, .Procedure)
+				if scope_error != .None {return {}, scope_error}
+				if binding_error := retained_body_bind_signature(check, body.signature, scope); binding_error != .None {
+					return {}, binding_error
+				}
+				body_error = retained_check_prepared_body(check, body.signature, body.body, scope, &report, anonymous = true)
+			}
+		}
 		if input.body_census != nil {
 			diagnostic_count := sink.message_count - saved_sink.message_count
 			is_diagnostic := body_error == .Diagnostic_Limit || body_error == .None && diagnostic_count > 0
@@ -895,6 +923,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if result_error != .Uncovered_Construct {return {}, result_error}
 				procedure, span_error := symbol_span(artifact, body.symbol)
 				if span_error != .None {return {}, span_error}
+				if body.signature != 0 {
+					expression, expression_error := syntax.node(check.tree, body.expression)
+					if expression_error != .None {return {}, .Invalid_Value}
+					procedure = expression.span
+				}
 				origin := report.first_origin if !is_diagnostic else Retained_Uncovered_Origin{}
 				input.body_census.records[input.body_census.count] = {result, procedure, is_diagnostic, diagnostic_count, origin}
 				input.body_census.count += 1

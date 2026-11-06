@@ -75647,6 +75647,10 @@
     {"id": "m3fmt_enum_forward", "category": "expression_rejection", "path": "cases/m3fmt_enum_forward", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name: B"},
     {"id": "m3fmt_enum_forward_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_enum_forward_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name: B"},
     {"id": "m3fmt_enum_other", "category": "expression_rejection", "path": "cases/m3fmt_enum_other", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "in enumeration"},
-    {"id": "m3fmt_enum_other_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_enum_other_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "in enumeration"}
+    {"id": "m3fmt_enum_other_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_enum_other_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "in enumeration"},
+    {"id": "m3fmt_global_proc_body", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_body", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
+    {"id": "m3fmt_global_proc_body_wrapped", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_body_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
+    {"id": "m3fmt_global_proc_used", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_used", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"},
+    {"id": "m3fmt_global_proc_used_wrapped", "category": "checker_procedure_rejection", "path": "cases/m3fmt_global_proc_used_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name: missing_literal"}
   ]
 }
