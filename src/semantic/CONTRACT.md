@@ -992,7 +992,7 @@ record evaluation, runtime effects, a checked body, lowering or liveness.
 `call_falls_through` is true only on an unchanged, successfully checked
 ordinary procedure call whose signature is not divergent, whether or not it
 returns a value, or on a no-value atomic store, memory copy or zero, or
-unaligned store intrinsic, including their transparent parenthesized forms,
+unaligned store or entry-point intrinsic, including their transparent parenthesized forms,
 and only if checking added no errors. Transformations such as unary operators, casts, partial
 expressions and conditional expressions clear this evidence. It means
 the reference treats that call as fallthrough for return-path analysis, not
@@ -1004,7 +1004,7 @@ of the directly checked operation, retained by transparent parentheses.
 For error-free calls it distinguishes atomic load, atomic store, thread and
 signal fences, atomic read-modify-write
 (including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero, volatile memory zero,
-unaligned load and store, trap, and unreachable. The value carries no storage
+unaligned load and store, entry-point invocation, trap, and unreachable. The value carries no storage
 or allocation and has the operand's lifetime. Cycle-counter reads are classified
 separately as nondeterministic operations. It is not a record of execution,
 ordering, locations, memory-order arguments, or the effects of callee and
@@ -2308,6 +2308,11 @@ package scopes with all active `when` branches selected, and separately
 establish lexical-scope completeness. Existing bindings resolve through the
 normal lexical, file, package and universe lookup chain. Identifier and type
 misses remain uncovered rather than authorizing undeclared-name diagnostics.
+`entry_point_known` attests that `entry_point` is the selected compilation's
+actual entry procedure, or zero when no entry exists. A nonzero symbol belongs
+to the artifact and must be the resolved selected entry, not a same-named
+procedure in another package. Without this evidence entry-point invocation
+fails closed. The program checker establishes it after declaration checking.
 `lexical_body` is reserved for the body checker and must be zero at external
 entry points. It identifies call-scoped lexical evidence, not artifact-owned
 storage or permission to retain a pointer after the body call.
@@ -2781,6 +2786,14 @@ ordinary removable zeroing operation.
 The retained `trap` intrinsic accepts no arguments and returns no value.
 Its call remains an observable trap; checking the call is not permission to
 remove it, and graph composition must account for its effect.
+The retained `__entry_point` intrinsic accepts no arguments and returns no
+value. Given proven entry identity, it records a reference dependency from the
+retention owner to that procedure; its direct effect is entry-point invocation.
+If the entry is absent, a non-runtime use is recorded in checker-owned storage
+for the program checker's post-body no-op diagnostic, while runtime use is
+permitted. Missing entry or package evidence fails closed. Trial checkers own
+independent copies of the pending uses. Calls and spans require their source
+and artifact owners to remain live; allocation failures propagate.
 The retained `unreachable` builtin likewise accepts no arguments and returns
 no value. Graph composition must preserve its control-flow semantics.
 Runtime C-string `len` requires the appropriate runtime helper symbol with a

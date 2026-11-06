@@ -17,7 +17,7 @@ Retained_Intrinsic_Entry :: struct {
 @(private="package")
 RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Invalid = {reserved = []Retained_Reserved_Intrinsic{
-		{"__entry_point", 0}, {"alloca", 1}, {"atomic_compare_exchange_strong", 6},
+		{"alloca", 1}, {"atomic_compare_exchange_strong", 6},
 		{"atomic_compare_exchange_weak", 8}, {"atomic_exchange", 10},
 		{"atomic_store", 19}, {"atomic_type_is_lock_free", 24},
 		{"c_va_arg", 28}, {"c_va_copy", 29}, {"c_va_end", 30},
@@ -212,4 +212,5 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Atomic_Thread_Fence = {name = "atomic_thread_fence", order = 111},
 	.Intrinsic_Atomic_Signal_Fence = {name = "atomic_signal_fence", order = 112},
 	.Intrinsic_Expect = {name = "expect", order = 113},
+	.Intrinsic_Entry_Point = {name = "__entry_point", order = 114},
 }

@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -644,8 +645,25 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 		}
 	}
+	entry_point := Symbol_ID(0)
+	if !input.options.no_entry_point && input.initial_package != input.runtime_package {
+		artifact_state, state_error := artifact_data(artifact)
+		if state_error != .None {return {}, state_error}
+		entry_point = scope_member(artifact_state, packages[input.initial_package], "main", false)
+		if entry_point != 0 {
+			kind, kind_error := symbol_kind(artifact, entry_point)
+			if kind_error != .None {return {}, kind_error}
+			if kind != .Procedure {return {}, .Invalid_Kind}
+			span, span_error := symbol_span(artifact, entry_point)
+			if span_error != .None {return {}, span_error}
+			if root_error := artifact_record_retention_root(artifact, {symbol = entry_point, reason = .Entry, span = span}); root_error != .None {
+				return {}, root_error
+			}
+		}
+	}
 	for file, index in input.files {
 		check := retained_program_context(input, checker, files[index].scope, packages[input.runtime_package], index, contexts, &sink)
+		check.entry_point_known, check.entry_point = true, entry_point
 		owner := &files[index]
 		item, item_error := syntax.first_child(file.tree, 1)
 		if item_error != .None {return {}, .Invalid_Value}
@@ -684,6 +702,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	for body in bodies[:body_count] {
 		check := retained_program_context(input, checker, files[body.file_index].scope, packages[input.runtime_package], body.file_index, contexts, &sink)
 		check.node, check.retention_owner = body.expression, body.symbol
+		check.entry_point_known, check.entry_point = true, entry_point
 		saved_sink := sink
 		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:], capture_origin = true}}
 		body_error := retained_check_procedure_body(check, &report)
@@ -786,6 +805,17 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			return retained_program_recorded(.Entry, .File, &sink, contexts)
 		}
 		break
+	}
+	for span in (^Retained_Checker_Data)(checker).entry_point_uses {
+		error := retained_record_diagnostic(&sink, diagnostic.Message{
+			code = "SEM013", severity = .Error, primary = span,
+			message = "usage of intrinsics.__entry_point will be a no-op",
+		})
+		if error == .Diagnostic_Limit {return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)}
+		if error != .None {return {}, error}
+	}
+	if sink.message_count != 0 {
+		return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)
 	}
 	root, root_error := syntax.node(input.files[0].tree, 1)
 	if root_error != .None {return {}, .Invalid_Value}

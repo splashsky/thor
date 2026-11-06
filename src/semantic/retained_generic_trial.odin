@@ -51,7 +51,8 @@ retained_generic_trial_checker :: proc(original: Retained_Checker, artifact: Art
 	   !retained_generic_trial_table(&to.procedure_instrumentation, from.procedure_instrumentation[:], allocator) ||
 	   !retained_generic_trial_table(&to.procedure_optimizations, from.procedure_optimizations[:], allocator) ||
 	   !retained_generic_trial_table(&to.procedure_cold, from.procedure_cold[:], allocator) ||
-	   !retained_generic_trial_table(&to.thread_local_variables, from.thread_local_variables[:], allocator) {
+	   !retained_generic_trial_table(&to.thread_local_variables, from.thread_local_variables[:], allocator) ||
+	   !retained_generic_trial_table(&to.entry_point_uses, from.entry_point_uses[:], allocator) {
 		return nil, .Allocation_Failed
 	}
 	keep = true

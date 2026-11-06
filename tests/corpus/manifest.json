@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3builtin_entry_point", "category": "type_acceptance", "path": "cases/m3builtin_entry_point", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_entry_point_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_entry_point_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_entry_point_arity", "category": "type_rejection", "path": "cases/m3builtin_entry_point_arity", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Too many arguments"},
+    {"id": "m3builtin_entry_point_arity_wrapped", "category": "type_rejection", "path": "cases/m3builtin_entry_point_arity_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Too many arguments"},
+    {"id": "m3builtin_entry_point_absent", "category": "type_rejection", "path": "cases/m3builtin_entry_point_absent", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1"], "diagnostic_contains": "usage of intrinsics.__entry_point will be a no-op"},
+    {"id": "m3builtin_entry_point_absent_wrapped", "category": "type_rejection", "path": "cases/m3builtin_entry_point_absent_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1"], "diagnostic_contains": "usage of intrinsics.__entry_point will be a no-op"},
     {"id": "m3runtime_enum_key_mismatch", "category": "expression_rejection", "path": "cases/m3runtime_enum_key_mismatch", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3runtime_enum_key_mismatch_wrapped", "category": "expression_rejection", "path": "cases/m3runtime_enum_key_mismatch_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3runtime_enum_key_invalid", "category": "expression_rejection", "path": "cases/m3runtime_enum_key_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},

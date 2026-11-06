@@ -39,7 +39,6 @@ retained_intrinsics_distinct_reserved_ids :: proc(t: ^testing.T) {
 	intrinsics, _ := artifact_scope(f.artifact, f.scope, .Package)
 	if !testing.expect_value(t, retained_initialize_intrinsics(f.checker, intrinsics), Error.None) {return}
 	for example in ([?]struct{name: string, id: Builtin_ID}{
-		{"__entry_point", 0x8000_0000},
 		{"debug_trap", 0x8000_002e},
 		{"objc_ivar_get", 0x8000_0043},
 		{"simd_shuffle", 0x8000_0097},

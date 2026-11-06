@@ -70,6 +70,8 @@ Retained_Check_Input :: struct {
 	enclosing_procedure: Type_ID,
 	signature_scope: Scope_ID,
 	runtime_scope: Scope_ID,
+	entry_point_known: bool,
+	entry_point: Symbol_ID,
 	context_availability: Retained_Context_Availability,
 	foreign_syntax: bool,
 	foreign_proc_declaration: syntax.Node_ID,

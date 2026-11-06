@@ -40,6 +40,9 @@ retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID
 	if spelling_buffer == nil {return {}, .Allocation_Failed}
 	defer delete(spelling_buffer, input.scratch)
 	name, name_error := retained_simple_expression_text(input, callee, spelling_buffer)
+	if name_error == .Invalid_Kind {
+		name, name_error = retained_expression_diagnostic_text(input, callee, spelling_buffer)
+	}
 	if name_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if name_error != .None {return {}, name_error}
 	if len(name) > max(int) - 128 {return {}, .Too_Large}
@@ -98,6 +101,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero_Volatile) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
@@ -166,6 +170,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		next_arg, sibling_error := syntax.next_sibling(input.tree, arg)
 		if sibling_error != .None {return {}, .Invalid_Value}
 		arg = next_arg
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point) {
+		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
+		return retained_builtin_entry_point(input, id, report, node)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Trap) || id == Builtin_ID(Builtin_Kind.Unreachable) {
 		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
