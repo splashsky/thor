@@ -3716,6 +3716,10 @@ conversions remain uncovered.
 Nonconstant `cstring` and `cstring16` values also cast to and from raw pointers
 or single/multi-pointers to `u8` and `u16`, respectively; distinct pointer
 elements and constant string operands remain uncovered.
+Nonconstant `cstring` to `string` and `cstring16` to `string16` conversions,
+including distinct wrappers, retain their matching runtime helper as a required
+root and, when an owner is supplied, as a runtime-support dependency. A missing
+or unproved helper leaves the conversion uncovered.
 Nonconstant slices with identical `u8` elements cast to `string`, `string16`
 or `cstring16`, and slices with identical `u16` elements cast to `string16`.
 Distinct slice and destination wrappers are preserved, but distinct element

@@ -131,11 +131,17 @@ retained_float_cast_helpers :: proc(input: Retained_Check_Input, report: ^Uncove
 		identities[0], identities[1], identities[2], count = .Truncsfhf2, .Truncdfhf2, .Gnu_F2h_Ieee, 3
 	}
 	if count == 0 {return .None}
+	return retained_cast_runtime_helpers(input, report, identities[:count])
+}
+
+@(private="package")
+retained_cast_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, identities: []Retained_Runtime_Entity) -> Error {
+	if len(identities) > 3 {return .Invalid_Value}
 	node, error := retained_check_node(input, report)
 	if error != .None {return error}
 	data := (^Retained_Checker_Data)(input.checker)
 	helpers: [3]Symbol_ID
-	for identity, index in identities[:count] {
+	for identity, index in identities {
 		helper, helper_error := retained_runtime_entity(input, identity)
 		if helper_error == .Unresolved || helper_error == .Invalid_Kind {return retained_uncovered_node(input, report)}
 		if helper_error != .None {return helper_error}
@@ -160,7 +166,7 @@ retained_float_cast_helpers :: proc(input: Retained_Check_Input, report: ^Uncove
 		if helper_type.kind != .Proc {return retained_uncovered_node(input, report)}
 		helpers[index] = helper
 	}
-	for helper in helpers[:count] {
+	for helper in helpers[:len(identities)] {
 		if root_error := artifact_record_retention_root(data.artifact, {symbol = helper, reason = .Required, span = node.span}); root_error != .None {
 			return root_error
 		}
@@ -185,6 +191,25 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		to, to_info_error := type_info(data.artifact, to_base)
 		if from_info_error != .None {return {}, from_info_error}
 		if to_info_error != .None {return {}, to_info_error}
+		from_kind, to_kind := retained_legacy_basic(from), retained_legacy_basic(to)
+		if from_kind == .CString && to_kind == .String || from_kind == .CString16 && to_kind == .String16 {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return {}, artifact_error}
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, operand.type, &path, 0) ||
+			   !retained_type_proven(artifact, destination, &path, 0) {
+				return retained_expr_uncovered(input, report)
+			}
+			identity := Retained_Runtime_Entity.CString_To_String
+			if from_kind == .CString16 {identity = .CString16_To_String16}
+			if helper_error := retained_cast_runtime_helpers(input, report, {identity}); helper_error != .None {
+				return {}, helper_error
+			}
+			result := operand
+			result.mode, result.type, result.exact, result.symbol, result.builtin = .Value, destination, 0, 0, 0
+			result.writable_indirect = false
+			return result, .None
+		}
 		if from.kind == .Slice && from.elem_a != 0 {
 			element, element_error := type_identity(data.artifact, from.elem_a)
 			if element_error != .None {return {}, element_error}
