@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3ledger_invalid_statement", "category": "checker_statements", "path": "cases/m3ledger_invalid_statement", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Expression is not used"},
+    {"id": "m3ledger_invalid_statement_wrapped", "category": "checker_statements", "path": "cases/m3ledger_invalid_statement_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Expression is not used"},
     {"id": "m3ledger_duplicate_empty", "category": "checker_statements", "path": "cases/m3ledger_duplicate_empty", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "multiple default clauses"},
     {"id": "m3ledger_duplicate_empty_wrapped", "category": "checker_statements", "path": "cases/m3ledger_duplicate_empty_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "multiple default clauses"},
     {"id": "m3ledger_nested_distinct", "category": "type_rejection", "path": "cases/m3ledger_nested_distinct", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid use of a distinct type"},

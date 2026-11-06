@@ -5717,6 +5717,9 @@ discarded type-valued optional exits record `Local_Attribute`,
 False generic procedure or record `where` conditions record
 `Generic_Where_False` while reference repetition of their diagnostic remains
 unproven; the probe does not transport a worker-count proof.
+An expression statement whose checked operand is invalid records
+`Invalid_Expression_Statement` at the expression span while its possible
+unused-expression diagnostic and recovery are unproven.
 The distinct-type, logical and convention obligations are
 conservative; they do not themselves publish a diagnostic.
 Other scope-usage obligations remain separate. Ledger allocation uses the

@@ -55,6 +55,7 @@ proof that the selected source matches the binary.
 | Deferred local forward references | `check_stmt.cpp:2899-2902` | A checked local name declared after its use within a defer records `Deferred_Forward_Name`. |
 | Unparenthesized postfix exit composition | `parser.cpp:3934-3941` | A checked exit directly used by a postfix expression records `Postfix_Exit_Parentheses`. |
 | Discarded type-valued optional exit | `check_stmt.cpp:2496-2499` | Records `Optional_Type_Statement` when the optional exit's type operand is not consumed. |
+| Invalid expression statement | `check_stmt.cpp:2421-2499` | Records `Invalid_Expression_Statement` when an invalid operand reaches statement checking; the reference can also report an unused expression. |
 
 Independent single-file reference checks with `-thread-count:1` confirmed
 warnings and exit status 0 for a `[512][513]u8` local, a `for` condition

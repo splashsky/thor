@@ -27,7 +27,12 @@ retained_stmt_expression :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if input.diagnostics != nil {previous_messages = input.diagnostics.message_count}
 	operand, error := check_retained_expression(nested, report)
 	if error != .None {return error}
-	if operand.mode == .Invalid {return retained_flow_statement(input, false)}
+	if operand.mode == .Invalid {
+		if obligation_error := retained_program_record_obligation(
+			input.checker, "Invalid_Expression_Statement", expression_node.span, expression_node.kind,
+		); obligation_error != .None {return obligation_error}
+		return retained_flow_statement(input, false)
+	}
 	if operand.provenance.id != expression || operand.provenance.span != expression_node.span {return .Invalid_Value}
 	if operand.optional_exit_statement && (operand.mode == .No_Value || operand.mode == .Value) {
 		return retained_flow_statement(input, false)

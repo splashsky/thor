@@ -206,6 +206,9 @@ retained_expression_statement_preserves_child_error :: proc(t: ^testing.T) {
 	checker, checker_error := create_retained_checker(artifact, context.allocator)
 	if !testing.expect_value(t, checker_error, Error.None) {return}
 	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, context.allocator)
+	data.program_obligations_enabled = true
 	messages: [2]diagnostic.Message
 	text: [256]u8
 	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
@@ -218,5 +221,9 @@ retained_expression_statement_preserves_child_error :: proc(t: ^testing.T) {
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].primary, nodes[3].span)
 		testing.expect_value(t, messages[0].message, "'_' cannot be used as a value")
+	}
+	if testing.expect_value(t, len(data.program_obligations), 1) {
+		testing.expect_value(t, data.program_obligations[0].kind, "Invalid_Expression_Statement")
+		testing.expect_value(t, data.program_obligations[0].span, nodes[3].span)
 	}
 }
