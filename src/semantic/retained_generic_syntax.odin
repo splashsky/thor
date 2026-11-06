@@ -387,7 +387,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != .Pointer && info.kind != .Multi_Pointer {return false, .Uncovered_Construct}
+		if info.kind != .Pointer && info.kind != .Multi_Pointer {return false, .None}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
 	case .Map_Type:
 		key, value, parts_error := retained_generic_map_parts(input.tree, id)
@@ -397,7 +397,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != .Map {return false, .Uncovered_Construct}
+		if info.kind != .Map {return false, .None}
 		matched, match_error := retained_generic_syntax_match(input, key, info.elem_a, bindings, count, report, depth + 1)
 		if match_error != .None || !matched {return matched, match_error}
 		return retained_generic_syntax_match(input, value, info.elem_b, bindings, count, report, depth + 1)
@@ -419,7 +419,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != array_kind {return false, .Uncovered_Construct}
+		if info.kind != array_kind {return false, .None}
 		matched, binding_error := retained_generic_syntax_count(input, dimension, info.count, bindings, count, report)
 		if binding_error != .None || !matched {return matched, binding_error}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
@@ -440,7 +440,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != .Slice {return false, .Uncovered_Construct}
+		if info.kind != .Slice {return false, .None}
 		return retained_generic_syntax_match(input, element, info.elem_a, bindings, count, report, depth + 1)
 	case .Matrix_Type:
 		operator, operator_error := syntax.first_child(input.tree, id)
@@ -479,7 +479,7 @@ retained_generic_syntax_match :: proc(input: Retained_Check_Input, id: syntax.No
 		actual, actual_error := type_identity(data.artifact, argument)
 		if actual_error != .None {return false, actual_error}
 		info := artifact.types[int(actual) - 1]
-		if info.kind != .Matrix {return false, .Uncovered_Construct}
+		if info.kind != .Matrix {return false, .None}
 		matched, match_error := retained_generic_syntax_count(input, rows, info.rows, bindings, count, report)
 		if match_error != .None || !matched {return matched, match_error}
 		matched, match_error = retained_generic_syntax_count(input, columns, info.cols, bindings, count, report)

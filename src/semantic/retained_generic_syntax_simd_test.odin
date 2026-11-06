@@ -77,7 +77,8 @@ retained_generic_syntax_deduces_simd_count :: proc(t: ^testing.T) {
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, matched, false)
 	testing.expect_value(t, bindings[0].count, u64(4))
-	_, error = retained_deduce_polymorphic_syntax(input, 2, array, bindings[:], &count, &report)
-	testing.expect_value(t, error, Error.Uncovered_Construct)
+	matched, error = retained_deduce_polymorphic_syntax(input, 2, array, bindings[:], &count, &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, matched, false)
 	testing.expect_value(t, count, 2)
 }

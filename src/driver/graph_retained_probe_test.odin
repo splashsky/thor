@@ -1608,6 +1608,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-group-slice-rank" && path != "/retained-group-slice-rank-wrapped" &&
 	   path != "/retained-group-slice-rank-bound" && path != "/retained-group-slice-rank-bound-wrapped" &&
 	   path != "/retained-group-enum-constraint" && path != "/retained-group-enum-constraint-wrapped" &&
+	   path != "/retained-group-slice-string" && path != "/retained-group-slice-string-wrapped" &&
+	   path != "/retained-group-string-direct" &&
 	   path != "/retained-generic-deferred" && path != "/retained-generic-deferred-wrapped" &&
 	   path != "/retained-generic-deferred-missing" && path != "/retained-generic-deferred-duplicate" &&
 	   path != "/retained-generic-deferred-unknown" && path != "/retained-generic-deferred-entry" &&
@@ -2478,6 +2480,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nA :: enum {X}\nf :: proc \"contextless\" (x: $T/A) {}\ng :: proc \"contextless\" (x: A) {f(x)}\n"
 	case "/retained-group-enum-constraint-wrapped/a.odin":
 		text = "package p\nA :: (enum {X})\nf :: (proc \"contextless\" (x: ($T/(A))) {})\ng :: proc \"contextless\" (x: (A)) {(f)((x))}\n"
+	case "/retained-group-slice-string/a.odin":
+		text = "package p\na :: proc \"contextless\" (dst, src: $T/[]$E) -> int {return 1}\nb :: proc \"contextless\" (dst: $T/[]$E/u8, src: $S/string) -> int {return 2}\ng :: proc{a,b}\nf :: proc \"contextless\" (dst, src: []u8) -> int {return g(dst,src)}\nh :: proc \"contextless\" (dst: []u8, src: string) -> int {return g(dst,src)}\nj :: proc \"contextless\" (dst: []u8) -> int {return g(dst,\"x\")}\na2 :: proc \"contextless\" (dst: $T/[]$E, src: T) -> int {return 1}\ng2 :: proc{a2,b}\nh2 :: proc \"contextless\" (dst: []u8, src: string) -> int {return g2(dst,src)}\n"
+	case "/retained-group-slice-string-wrapped/a.odin":
+		text = "package p\na :: (proc \"contextless\" (dst, src: ($T/([]($E)))) -> (int) {return (1)})\nb :: (proc \"contextless\" (dst: ($T/([]($E/(u8)))), src: ($S/(string))) -> (int) {return (2)})\ng :: (proc{a,b})\nf :: proc \"contextless\" (dst, src: ([]u8)) -> (int) {return (g)((dst),(src))}\nh :: proc \"contextless\" (dst: ([]u8), src: (string)) -> (int) {return (g)((dst),(src))}\nj :: proc \"contextless\" (dst: ([]u8)) -> (int) {return (g)((dst),(\"x\"))}\na2 :: (proc \"contextless\" (dst: ($T/([]($E))), src: (T)) -> (int) {return (1)})\ng2 :: (proc{a2,b})\nh2 :: proc \"contextless\" (dst: ([]u8), src: (string)) -> (int) {return (g2)((dst),(src))}\n"
+	case "/retained-group-string-direct/a.odin":
+		text = "package p\nb :: proc \"contextless\" (dst: $T/[]$E/u8, src: $S/string) -> int {return 2}\nh :: proc \"contextless\" (dst: []u8, src: string) -> int {return b(dst,src)}\n"
 	case "/retained-generic-deferred/a.odin":
 		text = "package p\nwork :: proc(x: $T) -> T where false {return x}\n"
 	case "/retained-generic-deferred-wrapped/a.odin":
@@ -3001,6 +3009,8 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-group-slice-rank/b.odin", "/retained-group-slice-rank-wrapped/b.odin",
 	     "/retained-group-slice-rank-bound/b.odin", "/retained-group-slice-rank-bound-wrapped/b.odin",
 	     "/retained-group-enum-constraint/b.odin", "/retained-group-enum-constraint-wrapped/b.odin",
+	     "/retained-group-slice-string/b.odin", "/retained-group-slice-string-wrapped/b.odin",
+	     "/retained-group-string-direct/b.odin",
 	     "/retained-generic-deferred/b.odin",
 	     "/retained-generic-deferred-wrapped/b.odin", "/retained-generic-deferred-missing/b.odin",
 	     "/retained-generic-deferred-duplicate/b.odin", "/retained-generic-deferred-unknown/b.odin",
@@ -5290,6 +5300,8 @@ graph_retained_program_trials_slice_groups :: proc(t: ^testing.T) {
 		{"/retained-group-slice-direct", false},
 		{"/retained-group-slice-rank", false}, {"/retained-group-slice-rank-wrapped", false},
 		{"/retained-group-slice-rank-bound", false}, {"/retained-group-slice-rank-bound-wrapped", false},
+		{"/retained-group-slice-string", false}, {"/retained-group-slice-string-wrapped", false},
+		{"/retained-group-string-direct", false},
 		{"/retained-group-slice-ambiguous", true}, {"/retained-group-slice-ambiguous-wrapped", true},
 		{"/retained-group-enum-constraint", true}, {"/retained-group-enum-constraint-wrapped", true},
 	}) {

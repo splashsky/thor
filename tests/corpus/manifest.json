@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3calls_group_slice_string", "category": "checker_calls", "path": "cases/m3calls_group_slice_string", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
+    {"id": "m3calls_group_slice_string_wrapped", "category": "checker_calls", "path": "cases/m3calls_group_slice_string_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3calls_group_enum_constraint", "category": "expression_rejection", "path": "cases/m3calls_group_enum_constraint", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "does not satisfy the polymorphic constraint"},
     {"id": "m3calls_group_enum_constraint_wrapped", "category": "expression_rejection", "path": "cases/m3calls_group_enum_constraint_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "does not satisfy the polymorphic constraint"},
     {"id": "m3calls_group_slice_rank_bound", "category": "checker_calls", "path": "cases/m3calls_group_slice_rank_bound", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},

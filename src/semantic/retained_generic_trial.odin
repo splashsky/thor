@@ -209,7 +209,18 @@ retained_generic_group_trial :: proc(input: Retained_Check_Input, signature: Typ
 			}
 			equal, equal_error := types_equal(fork, value.type, parameter.type)
 			if equal_error != .None {return false, 0, equal_error}
-			if !equal {return false, 0, .Uncovered_Construct}
+			if !equal {
+				source_base, source_error := retained_underlying_type(fork, value.type)
+				if source_error != .None {return false, 0, source_error}
+				source_info, source_info_error := type_info(fork, source_base)
+				if source_info_error != .None {return false, 0, source_info_error}
+				if parameter_info.kind == .Slice &&
+				   (source_info.kind == .Slice || source_info.kind == .Basic &&
+				    source_info.basic.untyped != .Nil && source_info.basic.untyped != .Uninit) {
+					return false, 0, .None
+				}
+				return false, 0, .Uncovered_Construct
+			}
 			if score > max(i64) - 301 {return false, 0, .Too_Large}
 			score += 301
 			next, next_error := syntax.next_sibling(input.tree, argument)

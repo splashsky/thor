@@ -6669,6 +6669,8 @@ identity, cross-pointer and pointer-to-raw matches use distances zero, four
 and five respectively. A bounded generic signature can be excluded when the
 provided arguments are all proven single-valued and exceed its parameter
 count; variadic or unproven arity and argument expansion stay uncovered.
+An unequal slice type or a non-nil, initialized basic type cannot match a slice
+parameter; other non-identical composite relations remain uncovered.
 Typed scalar exact matches use
 reference distance zero; representable untyped constants of the same family
 use distance one for their default type and two for another type; representable
