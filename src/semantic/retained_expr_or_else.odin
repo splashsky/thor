@@ -61,8 +61,14 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	right_input := input
 	right_input.node, right_input.expected_type = right, result_type
 	right_input.conditional_call_tree, right_input.conditional_call_root = input.tree, right
+	diagnostic_start := 0
+	if input.diagnostics != nil {diagnostic_start = input.diagnostics.message_count}
 	fallback, fallback_error := check_retained_expression(right_input, report)
 	if fallback_error != .None {return {}, fallback_error}
+	if fallback.mode == .Invalid {
+		if retained_call_diagnostics_clean(input, diagnostic_start) {return retained_expr_uncovered(input, report)}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if fallback.mode == .No_Value && fallback.diverges {
 		if result_type == 0 {
 			return {mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}, .None
