@@ -248,14 +248,28 @@ retained_decl_type_shape_distinguishes_names_and_aliases :: proc(t: ^testing.T) 
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
-	base, nominal, error := retained_decl_type_shape(tree, 2)
+	distinct_site: syntax.Node_ID
+	nested_distinct := make([dynamic]syntax.Node_ID, 0, 0, context.allocator)
+	defer delete(nested_distinct)
+	base, nominal, error := retained_decl_type_shape(tree, 2, &distinct_site, &nested_distinct)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, base, syntax.Node_ID(8))
+	testing.expect_value(t, distinct_site, syntax.Node_ID(6))
+	if testing.expect_value(t, len(nested_distinct), 1) {
+		testing.expect_value(t, nested_distinct[0], syntax.Node_ID(6))
+	}
 	testing.expect(t, nominal)
-	base, nominal, error = retained_decl_type_shape(tree, 8)
+	distinct_site = 0
+	resize(&nested_distinct, 0)
+	base, nominal, error = retained_decl_type_shape(tree, 8, &distinct_site, &nested_distinct)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, base, syntax.Node_ID(8))
+	testing.expect_value(t, distinct_site, syntax.Node_ID(0))
+	testing.expect_value(t, len(nested_distinct), 0)
 	testing.expect(t, !nominal)
+	distinct_site = 6
+	_, _, invalid := retained_decl_type_shape(tree, 2, &distinct_site)
+	testing.expect_value(t, invalid, Error.Invalid_Value)
 
 	struct_snapshot, struct_source_error := source.create_snapshot(2, "record.odin", "struct {}", context.allocator)
 	if !testing.expect_value(t, struct_source_error, source.Error.None) {return}

@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3ledger_nested_distinct", "category": "type_rejection", "path": "cases/m3ledger_nested_distinct", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid use of a distinct type"},
+    {"id": "m3ledger_nested_distinct_wrapped", "category": "type_rejection", "path": "cases/m3ledger_nested_distinct_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid use of a distinct type"},
+    {"id": "m3ledger_helper_distinct", "category": "type_rejection", "path": "cases/m3ledger_helper_distinct", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid use of a distinct type"},
+    {"id": "m3ledger_helper_distinct_wrapped", "category": "type_rejection", "path": "cases/m3ledger_helper_distinct_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid use of a distinct type"},
+    {"id": "m3ledger_helper_distinct_simd", "category": "type_rejection", "path": "cases/m3ledger_helper_distinct_simd", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'distinct' cannot be applied"},
+    {"id": "m3ledger_helper_distinct_simd_wrapped", "category": "type_rejection", "path": "cases/m3ledger_helper_distinct_simd_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "'distinct' cannot be applied"},
     {"id": "m3ledger_branch_constants", "category": "checker_statements", "path": "cases/m3ledger_branch_constants", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3ledger_branch_constants_wrapped", "category": "checker_statements", "path": "cases/m3ledger_branch_constants_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3ledger_duplicate_default", "category": "checker_statements", "path": "cases/m3ledger_duplicate_default", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "multiple default clauses"},

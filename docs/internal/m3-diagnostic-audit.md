@@ -40,7 +40,8 @@ proof that the selected source matches the binary.
 | Global `when` shadowing under vet | `checker_global.cpp:559-605` | Unaudited; selected conditional sources and file scopes determine applicability. |
 | Boolean bit-field style warning | `check_type.cpp:1378-1401` | Not reachable: the block is disabled by `#if 0` in the selected reference. |
 | Default on a directly written type parameter | `check_type.cpp:3151-3154` | Resolved `typeid` parameter defaults record `Typeid_Default` in ordinary and deferred generic signatures. The old production checker has a separate implementation. |
-| Distinct vector or SOA pointer | `check_decl.cpp:481-492` | Explicit distinct SIMD and SOA-pointer declarations record `Distinct_SIMD` and `Distinct_SOA_Pointer`. |
+| Distinct vector or SOA pointer | `check_decl.cpp:481-492` | Explicit distinct SIMD and SOA-pointer declarations record `Distinct_SIMD` and `Distinct_SOA_Pointer`, including top-level parentheses and `#type` wrappers. |
+| Distinct type inside a helper or another distinct | `check_type.cpp:4851-4858` | The resolved declaration records `Nested_Distinct_Use` at each nested distinct type. |
 | Procedure body with `none` convention | `check_decl.cpp:2386-2391` | A checked body records `Procedure_None`; runtime-package exclusion remains conservative. |
 | Direct constant shadow of named result | `checker.cpp:2164-2170` | A constant in the direct body scope records `Named_Result_Shadow` when its name matches a result. |
 | Import cycle | `checker.cpp:6393-6399` | `Import_Cycle` records an actual cycle edge after the complete supplied import graph is bound. |

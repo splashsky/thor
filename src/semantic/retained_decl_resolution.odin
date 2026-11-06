@@ -405,7 +405,10 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	}
 	_, value_node_error := syntax.node(declaration_input.tree, value_node)
 	if value_node_error != .None {return {}, .Invalid_Value}
-	type_root, nominal_type, shape_error := retained_decl_type_shape(declaration_input.tree, value_node)
+	distinct_node := syntax.Node_ID(0)
+	nested_distinct := make([dynamic]syntax.Node_ID, 0, 0, input.scratch)
+	defer delete(nested_distinct)
+	type_root, nominal_type, shape_error := retained_decl_type_shape(declaration_input.tree, value_node, &distinct_node, &nested_distinct)
 	if shape_error != .None {return {}, shape_error}
 	type_shape, type_shape_error := syntax.node(declaration_input.tree, type_root)
 	if type_shape_error != .None {return {}, .Invalid_Value}
@@ -447,7 +450,7 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	}
 	if type_node == 0 && artifact.symbols[int(symbol) - 1].kind == .Constant &&
 	   (nominal_type || retained_type_constructor(type_shape.kind)) {
-		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, value_node, nominal_type, report, constructing_type)
+		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, value_node, distinct_node, nested_distinct[:], nominal_type, report, constructing_type)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {

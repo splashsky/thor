@@ -107,10 +107,17 @@ unwraps top-level parentheses, `#type`, and `distinct`; direct struct, union,
 enum, procedure and bit-field type syntax is also nominal. Other syntax is
 classified as an alias candidate, not proven to denote a type. A nested
 `distinct` inside another type is not unwrapped or accepted by this helper.
+An optional initially-zero output receives the first unwrapped `distinct` node,
+or remains zero when none is present. An optional initially-empty caller-owned
+dynamic array receives each `distinct` occurring after a helper or another
+`distinct`, in traversal order. It grows using its configured allocator and
+can retain a valid prefix on allocation failure. Without this output the
+shape query allocates nothing. Nonempty initial outputs are invalid; the
+caller owns the array and releases it.
 `retained_decl_type_allowed(artifact, base)` follows aliases and completed
 named types and rejects `any` and `typeid`; untyped basics and unresolved named
 bases fail closed. These procedures borrow their tree/artifact,
-allocate and retain nothing, return invalid handles as errors, and are
+retain nothing, return invalid handles as errors, and are
 deterministic with cancellation between calls. Declaration resolution owns
 symbol binding, cycle handling and diagnostics. A named enum literal must bind
 its members to the reserved nominal identity; wrapping a finished anonymous
@@ -5556,9 +5563,10 @@ A nonassignment loop post records `Loop_Post`; a single bit-set or map
 iteration binding matching an outer binding of its element/key type records
 `Loop_Membership_Shadow`. A direct body constant that shadows a named result
 records `Named_Result_Shadow`. A checked `none`-convention procedure body
-records `Procedure_None`, a distinct SIMD or SOA-pointer declaration records
-`Distinct_SIMD` or `Distinct_SOA_Pointer` respectively,
-and a logical operation involving distinct Boolean operands records
+records `Procedure_None`; a distinct SIMD or SOA-pointer declaration records
+`Distinct_SIMD` or `Distinct_SOA_Pointer` respectively; a distinct type used
+inside a helper or another distinct type records `Nested_Distinct_Use`; and a logical
+operation involving distinct Boolean operands records
 `Logical_Distinct`. A discarded invalid-arity trap or unreachable call records
 `Diverging_Arity_Result`. Unmodeled local attributes, deferred forward-name
 lookup, generic value-error recovery, postfix optional-exit composition, and

@@ -5,9 +5,11 @@ import "../syntax"
 import "../target"
 
 @(private="package", require_results)
-retained_decl_type_shape :: proc(tree: syntax.Tree, expression: syntax.Node_ID) -> (syntax.Node_ID, bool, Error) {
+retained_decl_type_shape :: proc(tree: syntax.Tree, expression: syntax.Node_ID, distinct_node: ^syntax.Node_ID = nil, nested_distinct: ^[dynamic]syntax.Node_ID = nil) -> (syntax.Node_ID, bool, Error) {
+	if distinct_node != nil && distinct_node^ != 0 || nested_distinct != nil && len(nested_distinct^) != 0 {return 0, false, .Invalid_Value}
 	current := expression
 	nominal := false
+	helper_seen, distinct_seen := false, false
 	for {
 		node, error := syntax.node(tree, current)
 		if error != .None {return 0, false, .Invalid_Value}
@@ -19,6 +21,7 @@ retained_decl_type_shape :: proc(tree: syntax.Tree, expression: syntax.Node_ID) 
 			if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
 			current = first
 		case .Helper_Type:
+			helper_seen = true
 			hash, hash_error := syntax.first_child(tree, current)
 			if hash_error != .None || hash == 0 {return 0, false, .Invalid_Value}
 			hash_node, hash_node_error := syntax.node(tree, hash)
@@ -35,6 +38,11 @@ retained_decl_type_shape :: proc(tree: syntax.Tree, expression: syntax.Node_ID) 
 			if next_error != .None || next != 0 {return 0, false, .Invalid_Value}
 			current = child
 		case .Distinct_Type:
+			if distinct_node != nil && distinct_node^ == 0 {distinct_node^ = current}
+			if nested_distinct != nil && (helper_seen || distinct_seen) {
+				if append(nested_distinct, current) != 1 {return 0, false, .Allocation_Failed}
+			}
+			distinct_seen = true
 			operator, operator_error := syntax.first_child(tree, current)
 			if operator_error != .None || operator == 0 {return 0, false, .Invalid_Value}
 			operator_node, operator_node_error := syntax.node(tree, operator)
@@ -114,7 +122,7 @@ retained_validate_type_declaration_context :: proc(input: Retained_Check_Input, 
 }
 
 @(private="package", require_results)
-retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root, written: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
+retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root, written, distinct_node: syntax.Node_ID, nested_distinct: []syntax.Node_ID, nominal: bool, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -170,16 +178,23 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	base, type_error := retained_resolve_type(type_input, report)
 	if type_error != .None {return {}, type_error}
-	if nominal && data.program_obligations_enabled {
+	if nominal && distinct_node != 0 && data.program_obligations_enabled {
 		base_type, base_error := retained_underlying_type(data.artifact, base)
 		if base_error != .None {return {}, base_error}
 		base_info, info_error := type_info(data.artifact, base_type)
 		if info_error != .None {return {}, info_error}
 		_, written_node, written_error := retained_builtin_unparen(input.tree, written)
 		if written_error != .None {return {}, written_error}
-		if (base_info.kind == .SIMD || base_info.kind == .SOA_Pointer) && written_node.kind == .Distinct_Type {
+		if base_info.kind == .SIMD || base_info.kind == .SOA_Pointer {
 			kind := "Distinct_SIMD" if base_info.kind == .SIMD else "Distinct_SOA_Pointer"
 			if obligation_error := retained_program_record_obligation(input.checker, kind, written_node.span, written_node.kind); obligation_error != .None {
+				return {}, obligation_error
+			}
+		}
+		for nested in nested_distinct {
+			distinct_part, distinct_error := syntax.node(input.tree, nested)
+			if distinct_error != .None {return {}, .Invalid_Value}
+			if obligation_error := retained_program_record_obligation(input.checker, "Nested_Distinct_Use", distinct_part.span, distinct_part.kind); obligation_error != .None {
 				return {}, obligation_error
 			}
 		}
