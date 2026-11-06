@@ -1564,7 +1564,11 @@ differ from that of the caller. Declarations with one initializer per name whose
 produces a constant resolve to a type and checker-owned exact value. An explicit
 type is resolved in the declaring scope and passed to the assignment checker;
 supported typed basic conversions retain the declared type and converted exact
-value. Repeated successful calls reuse the same result. Integer overflow for an
+value. A proven fixed-array or SIMD constant may broadcast a basic scalar
+initializer assignable to its element; untyped constants first convert to the
+innermost element, and its checker-owned exact scalar represents the repeated
+value under the declared aggregate type. Other broadcast forms remain uncovered.
+Repeated successful calls reuse the same result. Integer overflow for an
 untyped integer or rune assigned to a basic integer type records the reference-
 shaped error when its initializer is a literal or a unary expression over a
 literal or identifier, optionally nested in parentheses. A bare identifier is

@@ -541,36 +541,54 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 		return {}, .Invalid_Value
 	}
 	if destination != 0 {
-		converted, conversion_error := retained_convert_to_typed(declaration_input, operand, destination)
-		if conversion_error == .Overflow {
-			decl_node, decl_error := syntax.node(declaration_input.tree, entry.collected.declaration)
-			if decl_error != .None {return {}, .Invalid_Value}
-			if decl_node.parent != 0 {
-				parent_node, parent_error := syntax.node(declaration_input.tree, decl_node.parent)
-				if parent_error != .None {return {}, .Invalid_Value}
-				if parent_node.kind == .Attributed_Declaration {
-					declaration_input.node = decl_node.parent
-					return {}, retained_uncovered_node(declaration_input, report)
-				}
+		base, base_error := retained_underlying_type(data.artifact, destination)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		_, scalar_error := retained_underlying_basic(data.artifact, operand.type)
+		if scalar_error != .None && scalar_error != .Invalid_Kind {return {}, scalar_error}
+		if (info.kind == .Array || info.kind == .SIMD) && scalar_error == .None {
+			path: [65]Type_ID
+			if !retained_type_proven(artifact, destination, &path, 0) {
+				return {}, retained_uncovered_node(declaration_input, report)
 			}
-			invalid, overflow_error := retained_decl_integer_overflow(declaration_input, operand, destination, report)
-			if overflow_error != .None {return {}, overflow_error}
-			data.declarations[index].operand = invalid
-			data.declarations[index].state = .Failed
-			return invalid, .None
+			assigned, assignment_error := retained_check_assignment(declaration_input, operand, destination, "constant declaration", true, report)
+			if assignment_error != .None {return {}, assignment_error}
+			if assigned.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
+			operand = assigned
+			operand.type = destination
+		} else {
+			converted, conversion_error := retained_convert_to_typed(declaration_input, operand, destination)
+			if conversion_error == .Overflow {
+				decl_node, decl_error := syntax.node(declaration_input.tree, entry.collected.declaration)
+				if decl_error != .None {return {}, .Invalid_Value}
+				if decl_node.parent != 0 {
+					parent_node, parent_error := syntax.node(declaration_input.tree, decl_node.parent)
+					if parent_error != .None {return {}, .Invalid_Value}
+					if parent_node.kind == .Attributed_Declaration {
+						declaration_input.node = decl_node.parent
+						return {}, retained_uncovered_node(declaration_input, report)
+					}
+				}
+				invalid, overflow_error := retained_decl_integer_overflow(declaration_input, operand, destination, report)
+				if overflow_error != .None {return {}, overflow_error}
+				data.declarations[index].operand = invalid
+				data.declarations[index].state = .Failed
+				return invalid, .None
+			}
+			if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {
+				return {}, retained_uncovered_node(declaration_input, report)
+			}
+			if conversion_error != .None {return {}, conversion_error}
+			assigned, assignment_error := retained_check_assignment(declaration_input, converted, destination, "constant declaration", false, report)
+			if assignment_error != .None {return {}, assignment_error}
+			if assigned.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
+			equal, equal_error := types_equal(data.artifact, assigned.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {return {}, retained_uncovered_node(declaration_input, report)}
+			operand = assigned
+			operand.type = destination
 		}
-		if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {
-			return {}, retained_uncovered_node(declaration_input, report)
-		}
-		if conversion_error != .None {return {}, conversion_error}
-		assigned, assignment_error := retained_check_assignment(declaration_input, converted, destination, "constant declaration", false, report)
-		if assignment_error != .None {return {}, assignment_error}
-		if assigned.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
-		equal, equal_error := types_equal(data.artifact, assigned.type, destination)
-		if equal_error != .None {return {}, equal_error}
-		if !equal {return {}, retained_uncovered_node(declaration_input, report)}
-		operand = assigned
-		operand.type = destination
 	}
 	declaration_node, declaration_node_error := syntax.node(declaration_input.tree, entry.collected.declaration)
 	if declaration_node_error != .None {return {}, .Invalid_Value}
