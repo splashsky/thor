@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 
@@ -77,7 +78,28 @@ retained_resolve_type_alias_declaration :: proc(input: Retained_Check_Input, ind
 	allowed, allowed_error := retained_decl_type_allowed(data.artifact, operand.type)
 	if allowed_error == .Invalid_Kind {return {}, retained_uncovered_node(input, report)}
 	if allowed_error != .None {return {}, allowed_error}
-	if !allowed {return {}, retained_uncovered_node(input, report)}
+	if !allowed {
+		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return {}, base_error}
+		info, info_error := type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		message := "'any' cannot be aliased"
+		if info.kind == .Typeid || info.kind == .Basic && info.basic.typed == .Typeid {
+			message = "'typeid' cannot be aliased"
+		} else if info.kind != .Any && (info.kind != .Basic || info.basic.typed != .Any) {
+			return {}, .Invalid_Kind
+		}
+		expression, node, expression_error := retained_builtin_unparen(input.tree, entry.value_node)
+		if expression_error != .None {return {}, expression_error}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = node.span, message = message,
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+		invalid := Retained_Operand{mode = .Invalid, provenance = {expression, node.span}}
+		data.declarations[index].operand = invalid
+		data.declarations[index].state = .Failed
+		return invalid, .None
+	}
 	symbol := entry.collected.symbol
 	info := artifact.symbols[int(symbol) - 1]
 	if info.kind != .Constant || info.type != 0 || info.no_alias || info.by_ptr ||

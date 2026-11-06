@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
@@ -357,5 +358,72 @@ retained_decl_type_allowed_rejects_forbidden_bases :: proc(t: ^testing.T) {
 		allowed, error := retained_decl_type_allowed(artifact, example.id)
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, allowed, example.allowed)
+	}
+
+	// Reference: m3decl_forbidden_alias_any and m3decl_forbidden_alias_typeid.
+	@(test)
+	retained_forbidden_type_alias_reports_and_fails_closed :: proc(t: ^testing.T) {
+		for example in ([?]struct {text, message: string}{
+			{"package p\nA::any", "'any' cannot be aliased"},
+			{"package p\nA::typeid", "'typeid' cannot be aliased"},
+		}) {
+			text := example.text
+			end := u64(len(text))
+			snapshot, _ := source.create_snapshot(1, "input.odin", text, context.allocator)
+			defer source.destroy_snapshot(&snapshot)
+			tokens := [?]syntax.Token{
+				{kind = .Kw_Package, span = {1, 0, 7}},
+				{kind = .Identifier, span = {1, 8, 9}},
+				{kind = .Identifier, span = {1, 10, 11}},
+				{kind = .Colon, span = {1, 11, 12}},
+				{kind = .Colon, span = {1, 12, 13}},
+				{kind = .Identifier, span = {1, 13, end}},
+				{kind = .EOF, span = {1, end, end}},
+			}
+			nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, end}, tokens = {0, 7}},
+				{kind = .Package_Clause, parent = 1, span = {1, 0, 9}, tokens = {0, 2}},
+				{kind = .Name, parent = 2, span = {1, 8, 9}, tokens = {1, 2}},
+				{kind = .Value_Declaration, parent = 1, span = {1, 10, end}, tokens = {2, 6}},
+				{kind = .Name, parent = 4, span = {1, 10, 11}, tokens = {2, 3}},
+				{kind = .Value_Region, parent = 4, span = {1, 13, end}, tokens = {5, 6}},
+				{kind = .Expression_List, parent = 6, span = {1, 13, end}, tokens = {5, 6}},
+				{kind = .Identifier_Expression, parent = 7, span = {1, 13, end}, tokens = {5, 6}},
+			}
+			tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+			if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+			defer syntax.destroy_tree(&tree)
+			artifact, _ := create_artifact(context.allocator)
+			defer destroy_artifact(&artifact)
+			checker, _ := create_retained_checker(artifact, context.allocator)
+			defer destroy_retained_checker(&checker)
+			universe, _ := artifact_scope(artifact, 0, .Universe)
+			pkg, _ := artifact_scope(artifact, universe, .Package)
+			file, _ := artifact_scope(artifact, pkg, .File)
+			description := target.windows_amd64()
+			testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
+			symbol, _ := artifact_symbol(artifact, "A", pkg, .Constant, 0, false, {1, 10, 11})
+			testing.expect_value(t, retained_register_entity_declaration(checker, file, {symbol, 1, 4, 0}), Error.None)
+			files := [?]Retained_Declaration_File{{file = 1, scope = file, tree = tree, snapshot = snapshot}}
+			input := Retained_Check_Input{
+				checker = checker, tree = tree, scope = file, node = 4, snapshot = snapshot,
+				description = description, scratch = context.allocator, declaration_files = files[:],
+			}
+			report: Uncovered_Report
+			_, no_sink_error := retained_resolve_declaration(input, symbol, &report)
+			testing.expect_value(t, no_sink_error, Error.Uncovered_Construct)
+			messages: [1]diagnostic.Message
+			diagnostic_text: [128]u8
+			sink := Retained_Diagnostic_Sink{messages = messages[:], text = diagnostic_text[:]}
+			input.diagnostics = &sink
+			report = {}
+			value, error := retained_resolve_declaration(input, symbol, &report)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 13, end})
+			}
+		}
 	}
 }

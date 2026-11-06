@@ -1445,9 +1445,11 @@ Represented `private` visibility and selected file-level conditional declaration
 are accepted after their collected scope is verified. Incomplete enum fields,
 local enums and other attributes remain uncovered. A single-name package/file
 declaration whose checked initializer produces a type operand becomes a
-transparent type alias even when that operand has no symbol, except `any` and
-`typeid`, whose aliasing remains
-uncovered. Unattributed declarations and selected file-level conditional
+transparent type alias even when that operand has no symbol. Aliasing `any` or
+`typeid` records the reference diagnostic at the initializer with outer
+parentheses removed, and leaves the declaration failed rather than binding a
+type. Without a diagnostic sink, these aliases remain uncovered. Unattributed
+declarations and selected file-level conditional
 declarations are accepted; a represented `private` attribute is accepted
 only when its collected visibility and scope agree. Other attributes and
 unproven selection or visibility remain uncovered. A registered forward alias may recursively resolve another
