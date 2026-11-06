@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3ledger_branch_constants", "category": "checker_statements", "path": "cases/m3ledger_branch_constants", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3ledger_branch_constants_wrapped", "category": "checker_statements", "path": "cases/m3ledger_branch_constants_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3ledger_duplicate_default", "category": "checker_statements", "path": "cases/m3ledger_duplicate_default", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "multiple default clauses"},
     {"id": "m3ledger_duplicate_default_wrapped", "category": "checker_statements", "path": "cases/m3ledger_duplicate_default_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "multiple default clauses"},
     {"id": "m3ledger_diverging_arity", "category": "checker_statements", "path": "cases/m3ledger_diverging_arity", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "requires that its results must be handled"},

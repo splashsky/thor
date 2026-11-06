@@ -6203,9 +6203,9 @@ not inferred. Diverging bodies must
 terminate; a return reports at the return keyword and fallthrough reports the reference missing-diverging-call finding at
 the closing brace, including the procedure name when known.
 
-The statement termination analysis uses each checked block's associated
-lexical scope to identify its resolved compile-time constants, including
-constants after a return; it does not re-evaluate them.
+The statement termination analysis follows the checked lexical scopes of
+control statements and blocks to identify resolved compile-time constants,
+including constants after a return; it does not re-evaluate them.
 It recognizes final returns, nested blocks,
 `if` with two terminating branches,
 unconditional loops without unproven exits, and switches with a terminating

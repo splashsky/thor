@@ -179,7 +179,8 @@ given where a case exists.
   case remains the cited location (`m3ledger_duplicate_default` and
   `_wrapped`).
 - Termination skips checked local constants after a return using their
-  associated block scope (`m3ledger_return_constant` and `_wrapped`).
+  associated control and block scopes (`m3ledger_return_constant`,
+  `m3ledger_branch_constants`, and their wrapped variants).
 - Bit-set membership assignment errors use the unparenthesized left operand;
   map membership retains the written parentheses (`m3ledger_bitset_key` and
   `_wrapped`).
@@ -532,9 +533,9 @@ All runs record the reference version and binary digest. Outputs go under
   - `THOR_M3_BODY_CENSUS` optionally supplies a second output path together
     with `THOR_M3_OUTPUT`, enabling independent body-stop observations.
   With `THOR_M3_OUTPUT` it calls `retained_check_program` and writes one binary
-  record: the first uncovered event, a graph/tool failure, or a complete early
-  source/graph rejection for comparison. Without it, it runs the per-package
-  census and fails loudly with its report.
+  record: the first uncovered event or obligation, a graph/tool failure, a
+  completed check, or an early source/graph rejection for comparison. Without
+  it, it runs the per-package census and fails loudly with its report.
 - `THOR_M3_INTRINSICS_PROFILE` is two characters: the atomic-memory-order enum
   bit, then the fast-math type bit. Set a bit only after verifying the
   selected reference has that exact profile. Target feature overrides are

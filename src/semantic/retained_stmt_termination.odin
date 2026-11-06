@@ -6,44 +6,45 @@ import "../syntax"
 retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (bool, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return false, error}
+	scoped := input
+	if input.lexical_body != nil {
+		body := (^Retained_Lexical_Body_Data)(input.lexical_body)
+		artifact, artifact_error := artifact_data((^Retained_Checker_Data)(input.checker).artifact)
+		if artifact_error != .None {return false, artifact_error}
+		for entry in body.scopes {
+			if entry.node != input.node || entry.scope == body.procedure_scope {continue}
+			if entry.scope == 0 || u64(entry.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
+			if artifact.scopes[int(entry.scope) - 1].parent == input.scope {
+				scoped.scope = entry.scope
+				break
+			}
+		}
+	}
 	#partial switch node.kind {
 	case .Return_Statement:
 		return true, .None
 	case .Do_Body:
 		statement, statement_error := retained_do_body_statement(input.tree, input.node)
 		if statement_error != .None {return false, statement_error}
-		nested := input
+		nested := scoped
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
 	case .Checking_Statement:
 		_, statement, statement_error := retained_checking_statement_parts(input.tree, input.snapshot, input.node)
 		if statement_error == .Uncovered_Construct {return false, retained_uncovered_node(input, report)}
 		if statement_error != .None {return false, statement_error}
-		nested := input
+		nested := scoped
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
 	case .Control_Directive_Statement:
-		statement, scoped, statement_error := retained_control_directive_scoped(input, input.node)
+		statement, supported, statement_error := retained_control_directive_scoped(input, input.node)
 		if statement_error != .None {return false, statement_error}
-		if !scoped {return false, retained_uncovered_node(input, report)}
-		nested := input
+		if !supported {return false, retained_uncovered_node(input, report)}
+		nested := scoped
 		nested.node = statement
 		return retained_statement_terminates(nested, report)
 	case .Block_Statement, .Case_Body:
-		nested := input
-		if input.lexical_body != nil {
-			body := (^Retained_Lexical_Body_Data)(input.lexical_body)
-			artifact, artifact_error := artifact_data((^Retained_Checker_Data)(input.checker).artifact)
-			if artifact_error != .None {return false, artifact_error}
-			for entry in body.scopes {
-				if entry.node != input.node || entry.scope == body.procedure_scope {continue}
-				if entry.scope == 0 || u64(entry.scope) > u64(len(artifact.scopes)) {return false, .Invalid_Scope}
-				if artifact.scopes[int(entry.scope) - 1].parent == input.scope {
-					nested.scope = entry.scope
-					break
-				}
-			}
-		}
+		nested := scoped
 		current, child_error := syntax.first_child(input.tree, input.node)
 		if child_error != .None {return false, .Invalid_Value}
 		last := syntax.Node_ID(0)
@@ -79,7 +80,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		if otherwise == 0 {return false, .None}
 		alternative, alternative_error := syntax.next_sibling(input.tree, otherwise)
 		if alternative_error != .None || alternative == 0 {return false, .Invalid_Value}
-		nested := input
+		nested := scoped
 		nested.node = body
 		then_terminates, then_error := retained_statement_terminates(nested, report)
 		if then_error != .None {return false, then_error}
@@ -93,7 +94,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		for selection in flow.selections {
 			if selection.node != input.node {continue}
 			if selection.selected == 0 {return false, .None}
-			nested := input
+			nested := scoped
 			nested.node = selection.selected
 			return retained_statement_terminates(nested, report)
 		}
@@ -109,7 +110,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		for broken in flow.break_targets {
 			if broken == target {return false, .None}
 		}
-		nested := input
+		nested := scoped
 		nested.node = target
 		return retained_statement_terminates(nested, report)
 	case .For_Statement:
@@ -135,7 +136,7 @@ retained_statement_terminates :: proc(input: Retained_Check_Input, report: ^Unco
 		}
 		return true, .None
 	case .Switch_Statement, .Type_Switch_Statement:
-		return retained_switch_terminates(input, report)
+		return retained_switch_terminates(scoped, report)
 	case .Branch_Statement:
 		operator, operator_error := syntax.first_child(input.tree, input.node)
 		if operator_error != .None || operator == 0 {return false, .Invalid_Value}
