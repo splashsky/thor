@@ -45,7 +45,7 @@ artifact_tuple :: proc(artifact: Artifact, elements: []Tuple_Element) -> (Type_I
 	if reserve(&data.tuple_elements, len(data.tuple_elements) + len(elements)) != nil ||
 	   reserve(&data.tuples, len(data.tuples) + 1) != nil ||
 	   reserve(&data.pool, len(data.pool) + int(name_bytes)) != nil ||
-	   reserve(&data.types, len(data.types) + 1) != nil {return 0, .Allocation_Failed}
+	   !retained_reserve(&data.types, len(data.types) + 1) {return 0, .Allocation_Failed}
 	id, type_error := append_type(data, Type_Info{kind = .Tuple, count = u64(len(elements))})
 	if type_error != .None {return 0, type_error}
 	append(&data.tuples, Retained_Tuple{owner = id, start = u32(len(data.tuple_elements))})

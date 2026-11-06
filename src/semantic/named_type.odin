@@ -5,7 +5,7 @@ artifact_reserve_named :: proc(artifact: Artifact) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if u64(len(data.types)) >= u64(max(u32)) {return 0, .Too_Large}
-	if reserve(&data.types, len(data.types) + 1) != nil ||
+	if !retained_reserve(&data.types, len(data.types) + 1) ||
 	   reserve(&data.named_types, len(data.named_types) + 1) != nil {
 		return 0, .Allocation_Failed
 	}

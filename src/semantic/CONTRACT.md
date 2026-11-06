@@ -92,6 +92,10 @@ artifact allocator; failure leaves the artifact writable. Publication is not
 a source diagnostic or a substitute for declaration-cycle checking. Calls are
 deterministic and cancellation is between calls. Forking preserves reservations.
 
+Type and checker-owned exact-value tables grow geometrically, falling back to
+the required capacity when a larger allocation fails. Allocation failure still
+leaves their existing prefixes valid; their handles and ownership do not change.
+
 The artifact maintains a private reverse insertion-order index of symbols by
 scope. Symbol and enum-member insertion update it atomically with the symbol
 table. Forks own independent copies; generic rollback removes index links before

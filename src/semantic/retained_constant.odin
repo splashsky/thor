@@ -179,7 +179,7 @@ retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, va
 		if len(part.text) > max(int) - size {return 0, .Too_Large}
 		size += len(part.text)
 	}
-	if reserve(&data.values, len(data.values) + 1) != nil {return 0, .Allocation_Failed}
+	if !retained_reserve(&data.values, len(data.values) + 1) {return 0, .Allocation_Failed}
 	storage: []u8
 	if size > 0 {
 		storage = make([]u8, size, data.allocator)

@@ -148,7 +148,7 @@ retained_bit_field_type :: proc(artifact: Artifact, backing: Type_ID, fields: []
 	   reserve(&data.symbols, len(data.symbols) + len(fields)) != nil ||
 	   reserve(&data.pool, len(data.pool) + int(name_bytes)) != nil ||
 	   reserve(&data.scopes, len(data.scopes) + 1) != nil ||
-	   reserve(&data.types, len(data.types) + 1) != nil {return 0, .Allocation_Failed}
+	   !retained_reserve(&data.types, len(data.types) + 1) {return 0, .Allocation_Failed}
 	members, scope_error := artifact_scope(artifact, 0, .Block)
 	if scope_error != .None {return 0, scope_error}
 	id, type_error := append_type(data, Type_Info{kind = .Bit_Field, elem_a = backing, members = members})

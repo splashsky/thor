@@ -540,11 +540,27 @@ artifact_boolean :: proc(artifact: Artifact, bits: u16) -> (Type_ID, Error) {
 }
 
 @(private="package", require_results)
+retained_reserve :: proc(array: ^[dynamic]$T, required: int) -> bool {
+	if required <= cap(array^) {return true}
+	capacity := cap(array^)
+	if capacity < 8 {
+		capacity = 8
+	} else if capacity <= max(int) / 2 {
+		capacity *= 2
+	} else {
+		capacity = required
+	}
+	capacity = max(capacity, required)
+	if reserve(array, capacity) == nil {return true}
+	return capacity != required && reserve(array, required) == nil
+}
+
+@(private="package", require_results)
 append_type :: proc(data: ^Artifact_Data, info: Type_Info) -> (Type_ID, Error) {
 	if u64(len(data.types)) >= u64(max(u32)) {
 		return 0, .Too_Large
 	}
-	if reserve(&data.types, len(data.types) + 1) != nil {
+	if !retained_reserve(&data.types, len(data.types) + 1) {
 		return 0, .Allocation_Failed
 	}
 	append(&data.types, info)
