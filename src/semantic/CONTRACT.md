@@ -992,7 +992,7 @@ record evaluation, runtime effects, a checked body, lowering or liveness.
 `call_falls_through` is true only on an unchanged, successfully checked
 ordinary procedure call whose signature is not divergent, whether or not it
 returns a value, or on a no-value atomic store, memory copy or zero, or
-unaligned store or entry-point intrinsic, including their transparent parenthesized forms,
+unaligned or volatile store or entry-point intrinsic, including their transparent parenthesized forms,
 and only if checking added no errors. Transformations such as unary operators, casts, partial
 expressions and conditional expressions clear this evidence. It means
 the reference treats that call as fallthrough for return-path analysis, not
@@ -1004,7 +1004,7 @@ of the directly checked operation, retained by transparent parentheses.
 For error-free calls it distinguishes atomic load, atomic store, thread and
 signal fences, atomic read-modify-write
 (including conditionally writing compare-exchange and integer-like arithmetic), memory copy, memory zero, volatile memory zero,
-unaligned load and store, entry-point invocation, trap, and unreachable. The value carries no storage
+unaligned load and store, volatile load and store, entry-point invocation, trap, and unreachable. The value carries no storage
 or allocation and has the operand's lifetime. Cycle-counter reads are classified
 separately as nondeterministic operations. It is not a record of execution,
 ordering, locations, memory-order arguments, or the effects of callee and
@@ -2731,6 +2731,11 @@ ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and
 returns no value. Non-pointers report at the first operand; tuple operands and
 unrepresented assignment diagnostics fail closed.
+The retained `volatile_load` and `volatile_store` apply the same pointer and
+assignment rules with their own diagnostic names. Loads return the original
+pointee type and stores return no value; neither folds constants. Volatile
+loads and stores have distinct direct effects and must be retained. Evaluation
+of each operand and its dependencies remains independent of that effect.
 The retained `has_target_feature` folds represented constant strings into
 untyped booleans only when `target_features_proven` establishes the selected
 configuration described above. It borrows the exact string for the target

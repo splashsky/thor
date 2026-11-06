@@ -67,8 +67,8 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 		{"type_merge", 242}, {"type_proc_calling_convention", 245}, {"type_struct_has_implicit_padding", 251},
 		{"type_union_base_tag_value", 252}, {"type_union_tag_offset", 253}, {"type_union_tag_type", 254},
 		{"type_union_variant_count", 255}, {"type_variant_index_of", 256}, {"type_variant_type_of", 257},
-		{"unlikely", 260}, {"valgrind_client_request", 261}, {"volatile_load", 262},
-		{"volatile_store", 263}, {"wasm_memory_atomic_notify32", 264}, {"wasm_memory_atomic_wait32", 265},
+		{"unlikely", 260}, {"valgrind_client_request", 261},
+		{"wasm_memory_atomic_notify32", 264}, {"wasm_memory_atomic_wait32", 265},
 		{"wasm_memory_grow", 266}, {"wasm_memory_size", 267}, {"x86_cpuid", 268},
 		{"x86_xgetbv", 269},
 	}},
@@ -213,4 +213,6 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Atomic_Signal_Fence = {name = "atomic_signal_fence", order = 112},
 	.Intrinsic_Expect = {name = "expect", order = 113},
 	.Intrinsic_Entry_Point = {name = "__entry_point", order = 114},
+	.Intrinsic_Volatile_Load = {name = "volatile_load", order = 115},
+	.Intrinsic_Volatile_Store = {name = "volatile_store", order = 116},
 }

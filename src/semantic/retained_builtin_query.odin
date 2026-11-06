@@ -104,6 +104,8 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Store_Explicit) ||
@@ -330,8 +332,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		return retained_builtin_memory(input, id, report, node, first, count)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
-	   id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) {
-		want := 1 if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) else 2
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) {
+		want := 1 if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
+		             id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) else 2
 		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
 		return retained_builtin_unaligned(input, id, report, node, first)
 	}

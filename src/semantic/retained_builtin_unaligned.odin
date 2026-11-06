@@ -32,12 +32,17 @@ retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		message := "Expected a pointer for 'unaligned_load'"
 		if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) {
 			message = "Expected a pointer for 'unaligned_store'"
+		} else if id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) {
+			message = "Expected a pointer for 'volatile_load'"
+		} else if id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) {
+			message = "Expected a pointer for 'volatile_store'"
 		}
 		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = pointer.provenance.span, message = message}
 		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
 		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
-	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) {
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) {
 		return Retained_Operand{mode = .Value, type = info.elem_a, provenance = {input.node, node.span}}, .None
 	}
 	second, second_error := syntax.next_sibling(input.tree, first)
@@ -56,7 +61,8 @@ retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		if value_info_error != .None {return {}, value_info_error}
 		if value_info.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 	}
-	_, assignment_error := retained_check_assignment(nested, value, info.elem_a, "unaligned_store", false, report)
+	name := "volatile_store" if id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) else "unaligned_store"
+	_, assignment_error := retained_check_assignment(nested, value, info.elem_a, name, false, report)
 	if assignment_error != .None {return {}, assignment_error}
 	return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
 }

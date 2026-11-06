@@ -405,7 +405,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			#partial switch result.intrinsic_effect {
 			case .Trap, .Unreachable:
 				result.diverges = true
-			case .Atomic_Store, .Memory_Copy, .Memory_Zero, .Memory_Zero_Volatile, .Unaligned_Store, .Entry_Point:
+			case .Atomic_Store, .Memory_Copy, .Memory_Zero, .Memory_Zero_Volatile, .Unaligned_Store, .Volatile_Store, .Entry_Point:
 				result.call_falls_through = true
 			}
 		}

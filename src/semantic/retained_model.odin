@@ -194,6 +194,8 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Atomic_Signal_Fence,
 	Intrinsic_Expect,
 	Intrinsic_Entry_Point,
+	Intrinsic_Volatile_Load,
+	Intrinsic_Volatile_Store,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
@@ -212,6 +214,8 @@ Retained_Intrinsic_Effect :: enum u8 {
 	Atomic_Thread_Fence,
 	Atomic_Signal_Fence,
 	Entry_Point,
+	Volatile_Load,
+	Volatile_Store,
 }
 
 Retained_Operand :: struct {

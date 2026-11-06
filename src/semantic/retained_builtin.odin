@@ -151,6 +151,8 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Count), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Polymorphic_Record_Parameter_Value), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), retained_builtin_query},
 }
 
 @(require_results)
@@ -196,6 +198,8 @@ retained_dispatch_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 			case .Unreachable: operand.intrinsic_effect = .Unreachable
 			case .Intrinsic_Read_Cycle_Counter: operand.intrinsic_effect = .Read_Cycle_Counter
 			case .Intrinsic_Entry_Point: operand.intrinsic_effect = .Entry_Point
+			case .Intrinsic_Volatile_Load: operand.intrinsic_effect = .Volatile_Load
+			case .Intrinsic_Volatile_Store: operand.intrinsic_effect = .Volatile_Store
 			}
 		}
 		return operand, handler_error

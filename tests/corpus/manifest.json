@@ -1,5 +1,13 @@
 {
   "cases": [
+    {"id": "m3builtin_volatile", "category": "type_acceptance", "path": "cases/m3builtin_volatile", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_volatile_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_volatile_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3builtin_volatile_nonpointer", "category": "type_rejection", "path": "cases/m3builtin_volatile_nonpointer", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a pointer for 'volatile_load'"},
+    {"id": "m3builtin_volatile_nonpointer_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_nonpointer_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a pointer for 'volatile_load'"},
+    {"id": "m3builtin_volatile_arity", "category": "type_rejection", "path": "cases/m3builtin_volatile_arity", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Too few arguments"},
+    {"id": "m3builtin_volatile_arity_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_arity_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Too few arguments"},
+    {"id": "m3builtin_volatile_assignment", "category": "type_rejection", "path": "cases/m3builtin_volatile_assignment", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert"},
+    {"id": "m3builtin_volatile_assignment_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_assignment_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert"},
     {"id": "m3builtin_entry_point", "category": "type_acceptance", "path": "cases/m3builtin_entry_point", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_entry_point_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_entry_point_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_entry_point_arity", "category": "type_rejection", "path": "cases/m3builtin_entry_point_arity", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Too many arguments"},
