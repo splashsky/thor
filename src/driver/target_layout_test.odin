@@ -56,6 +56,21 @@ target_feature_selected_overrides :: proc(t: ^testing.T) {
 	}
 }
 
+// Reference: m3call_target_feature and m3call_target_feature_invalid.
+@(test)
+target_feature_call_details :: proc(t: ^testing.T) {
+	description := target.windows_amd64()
+	valid, invalid := target.target_feature_valid_for_target(description, "sse2,neon,avx2")
+	testing.expect(t, !valid && invalid == "neon")
+	description.feature_overrides = "+avx2,-sse2"
+	enabled, missing := target.target_feature_enabled_detail(description, "avx2,sse2")
+	testing.expect(t, !enabled && missing == "sse2")
+	enabled, missing = target.target_feature_enabled_detail(description, "avx2,-sse2")
+	testing.expect(t, enabled && missing == "")
+	contains, absent := target.target_feature_contains_all("avx2,bmi", "avx2,+bmi")
+	testing.expect(t, !contains && absent == "+bmi")
+}
+
 @(test)
 alternate_target_reference_layouts_and_features :: proc(t: ^testing.T) {
 	linux := target.linux_arm64()

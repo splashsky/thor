@@ -18,7 +18,7 @@ Retained_Feature_Test :: struct {
 	messages: []string,
 	spans: []string,
 	point: []bool,
-	no_sink, short_sink, mismatch_file, no_text_reader, invalid_target: bool,
+	no_sink, short_sink, mismatch_file, no_text_reader, invalid_target, proven: bool,
 }
 
 @(private="package")
@@ -79,6 +79,7 @@ retained_feature_test_case :: proc(t: ^testing.T, example: Retained_Feature_Test
 	if example.no_text_reader {input.text_reader = {}}
 	if example.invalid_target {input.description = {}}
 	input.description.feature_overrides = example.target_overrides
+	input.target_features_proven = example.proven
 	result, valid, error := semantic.retained_check_procedure_feature_attributes(input, example.mode, &report)
 	if !testing.expectf(t, error == example.error, "%s: expected %v, got %v (no reader %v, bad target %v, mismatched file %v, overrides %v)", example.attributes, example.error, error, example.no_text_reader, example.invalid_target, example.mismatch_file, example.target_overrides) ||
 	   !testing.expect_value(t, valid, example.valid) {return}
@@ -157,6 +158,7 @@ retained_procedure_target_features :: proc(t: ^testing.T) {
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, no_text_reader = true, error = .Uncovered_Construct},
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, invalid_target = true, error = .Uncovered_Construct},
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, target_overrides = "-sse2", error = .Uncovered_Construct},
+		{attributes = "require_target_feature=\"sse2\"", mode = .Default, target_overrides = "-sse2", proven = true, valid = true, required = "\"sse2\"", disabled = true},
 	}) {
 		retained_feature_test_case(t, example)
 	}

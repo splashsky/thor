@@ -2378,6 +2378,7 @@ reference/compiler metadata match the target component's recorded profile, the
 target uses its default microarchitecture, and `description.feature_overrides`
 contains the exact selected override list. This proof applies for the duration
 of the call; the checker does not infer it from the host or target layout.
+Proven overrides also participate in declaration-time required-feature checks.
 `check_retained_expression` and
 `check_retained_statement` dispatch by node kind. `check_retained_builtin`
 dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
@@ -2412,8 +2413,9 @@ operand, dependencies, effects and flow facts, with wrapper provenance.
 After successful argument checking, `#force_inline` on a resolved procedure
 entity marked `#force_no_inline` records the reference conflict at the call.
 Procedure variables do not inherit their initializer's declaration policy.
-The entity's declaration must be resolved; missing diagnostics storage,
-generic instances and procedure-group selection remain uncovered.
+The entity's declaration must be resolved, or be the prepared declaration of
+the current generic instance; missing diagnostics storage and procedure-group
+selection remain uncovered.
 Call-policy wrappers are transparent when determining whether a required
 result is consumed.
 An expression-level `#force_inline` or `#force_no_inline` directly wrapping
@@ -3849,9 +3851,13 @@ uncovered and no lowering is authorized by this fact. Forked trial checkers
 copy the policy and rollback removes policies created after the checkpoint.
 For a bound polymorphic instance, checked target-feature attributes are copied
 to its fresh substituted signature, as for a non-polymorphic procedure.
-Calls through feature-bearing signatures remain uncovered until the call's
-target and inline policy are proven; the copied attributes alone do not prove
-the call or authorize lowering.
+Calls through feature-bearing signatures check the proven target's architecture
+and effective features. A required feature must be valid and enabled; enabled
+features must be valid for the target. An inlined call additionally requires
+the caller's enabled-feature list to contain the callee's exact items, or
+reports the reference finding and suggestion. Declaration and call-site inline
+policies determine inlining; calls whose target or policy is unproven fail closed.
+These checks do not authorize lowering.
 It accepts a direct
 block or a region containing one block, and a fixed, non-polymorphic
 signature with no defaults or explicit calling convention. A `-> !` result

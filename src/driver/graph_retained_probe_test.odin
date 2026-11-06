@@ -3845,10 +3845,13 @@ graph_retained_generic_feature_signature_reaches_call_policy :: proc(t: ^testing
 		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
 		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
 		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
-		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, target_feature_mode = .Default)
-		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
-		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
-		testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)
+		for proven in ([2]bool{false, true}) {
+			result, error := graph_retained_program(&graph, default_check_description(), context.allocator,
+				target_features_proven = proven, target_feature_mode = .Default)
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness if proven else .Bodies)
+			testing.expect_value(t, result.first_kind, syntax.Kind.File if proven else .Call_Expression)
+		}
 	}
 }
 
@@ -6663,8 +6666,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		metadata = graph_retained_module_policy(description, metadata, module_flags[:], target_features_proven)
 		metadata = graph_retained_f16_policy(description, metadata, f16_flags[:], target_features_proven)
 		feature_mode := semantic.Retained_Target_Feature_Mode.Unknown
-		if target_features_proven && description.feature_overrides == "" &&
-		   option_error == .None && metadata.build_mode != .Unknown {
+		if target_features_proven && option_error == .None && metadata.build_mode != .Unknown {
 			feature_mode = .Default
 		}
 		if style_error == .None {

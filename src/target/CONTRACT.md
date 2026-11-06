@@ -68,6 +68,17 @@ An invalid description returns false. Both calls borrow their input strings for
 the call, allocate and retain nothing, perform no I/O, are deterministic, and
 allow cancellation between calls.
 
+`target_feature_valid_for_target(description, features)` validates each item
+against the selected architecture's feature inventory and returns the first
+invalid item as written. `target_feature_enabled_detail` applies the same
+effective-feature rule as `target_feature_enabled` and returns the first item
+whose requested state is not satisfied. An invalid description returns false
+with an empty detail. `target_feature_contains_all(superset, features)` compares
+comma-separated items exactly, including their signs, and returns the first
+missing item. Returned detail strings borrow the corresponding input bytes.
+All three calls allocate and retain nothing, perform no I/O, are deterministic,
+and permit cancellation between calls.
+
 Reachability and dead-code elimination are default, first-class compiler
 capabilities. Retention uses explicitly injected ABI, runtime, entry, export,
 and relocation policy; liveness must not assume the host ABI.

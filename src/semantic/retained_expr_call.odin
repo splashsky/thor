@@ -181,7 +181,6 @@ retained_expr_call_with_inline_policy :: proc(input: Retained_Check_Input, repor
 	selected: Retained_Operand
 	result, error := retained_expr_call_inner(input, report, &instance, policy, &selected)
 	if error != .None {return result, error}
-	if policy != .Default && instance.owner != 0 {return retained_expr_uncovered(input, report)}
 	if policy != .Default && selected.type != 0 && result.mode != .Invalid {
 		if !retained_call_diagnostics_clean(input, start) {return retained_expr_uncovered(input, report)}
 		if policy == .Force_Inline && selected.symbol != 0 {
@@ -191,7 +190,7 @@ retained_expr_call_with_inline_policy :: proc(input: Retained_Check_Input, repor
 			if kind == .Procedure {
 				declaration, found, declaration_error := retained_generic_declaration(data, selected.symbol)
 				if declaration_error != .None {return {}, declaration_error}
-				if !found || declaration.state != .Resolved {return retained_expr_uncovered(input, report)}
+				if !found || instance.owner == 0 && declaration.state != .Resolved {return retained_expr_uncovered(input, report)}
 				for entry in data.inline_policies {
 					if entry.symbol != selected.symbol || entry.policy != .Force_No_Inline {continue}
 					if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
@@ -204,6 +203,15 @@ retained_expr_call_with_inline_policy :: proc(input: Retained_Check_Input, repor
 					break
 				}
 			}
+		}
+	}
+	if selected.type != 0 && result.mode != .Invalid {
+		reported, feature_error := retained_call_target_features(input, report, selected, policy, instance.owner != 0)
+		if feature_error != .None {return {}, feature_error}
+		if reported {
+			node, node_error := syntax.node(input.tree, input.node)
+			if node_error != .None {return {}, .Invalid_Value}
+			return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 		}
 	}
 	if instance.owner == 0 || !retained_call_diagnostics_clean(input, start) {
@@ -454,9 +462,6 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
-	for features in artifact.proc_target_features {
-		if features.procedure == type {return retained_expr_uncovered(input, report)}
-	}
 	if info.retained_proc_diverging {
 		for symbol in artifact.symbols {
 			if symbol.scope == info.results {return retained_expr_uncovered(input, report)}

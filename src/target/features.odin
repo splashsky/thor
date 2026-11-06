@@ -67,21 +67,53 @@ target_feature_valid_globally :: proc "contextless" (features: string) -> (ok: b
 
 @(require_results)
 target_feature_enabled :: proc "contextless" (description: Description, features: string) -> bool {
-	if !valid_description(description) {return false}
+	enabled, _ := target_feature_enabled_detail(description, features)
+	return enabled
+}
+
+@(require_results)
+target_feature_valid_for_target :: proc "contextless" (description: Description, features: string) -> (ok: bool, invalid: string) {
+	if !valid_description(description) {return false, ""}
+	base := description
+	base.feature_overrides = ""
+	names, _, _ := feature_profile(base)
+	position := 0
+	for {
+		item := next_feature(features, &position)
+		if item == "" {return true, ""}
+		name := item
+		if name[0] == '+' || name[0] == '-' {name = name[1:]}
+		if name == "" || !feature_list_contains(names, name) {return false, item}
+	}
+}
+
+@(require_results)
+target_feature_contains_all :: proc "contextless" (superset, features: string) -> (ok: bool, missing: string) {
+	position := 0
+	for {
+		item := next_feature(features, &position)
+		if item == "" {return true, ""}
+		if !feature_list_contains(superset, item) {return false, item}
+	}
+}
+
+@(require_results)
+target_feature_enabled_detail :: proc "contextless" (description: Description, features: string) -> (ok: bool, missing: string) {
+	if !valid_description(description) {return false, ""}
 	base := description
 	base.feature_overrides = ""
 	_, defaults, _ := feature_profile(base)
 	position := 0
 	for {
 		item := next_feature(features, &position)
-		if item == "" {return true}
+		if item == "" {return true, ""}
 		name := item
 		want_enabled := true
 		if name[0] == '+' || name[0] == '-' {
 			want_enabled = name[0] == '+'
 			name = name[1:]
 		}
-		if name == "" {return false}
+		if name == "" {return false, item}
 		enabled := feature_list_contains(defaults, name)
 		override_position := 0
 		for {
@@ -96,7 +128,7 @@ target_feature_enabled :: proc "contextless" (description: Description, features
 			if override_name == name {enabled = override_enabled}
 		}
 		if enabled != want_enabled {
-			return false
+			return false, item
 		}
 	}
 }
