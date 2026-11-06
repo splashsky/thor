@@ -209,7 +209,7 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 		}
 		return retained_enum_selector(input, report, node, base.type, member_name)
 	}
-	if (base.mode != .Value && base.mode != .Variable && base.mode != .Context) || base.type == 0 {
+	if (base.mode != .Value && base.mode != .Variable && base.mode != .Context && base.mode != .Constant) || base.type == 0 {
 		return retained_expr_uncovered(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)
@@ -327,6 +327,40 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 	}
 	field, field_error := symbol_info(data.artifact, selected.field)
 	if field_error != .None {return {}, field_error}
+	if base.mode == .Constant {
+		if selected.indirect || base.exact == 0 || u64(base.exact) > u64(len(data.values)) {
+			return retained_expr_uncovered(input, report)
+		}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		exact := base.exact
+		unknown := false
+		for step in selected.path {
+			value := data.values[int(exact) - 1]
+			if value.value.kind != .Compound {return retained_expr_uncovered(input, report)}
+			if len(value.compound_elements) == 0 {unknown = true; break}
+			index := step.array_index
+			if index < 0 {
+				if step.symbol == 0 || u64(step.symbol) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
+				field_scope := artifact.symbols[int(step.symbol) - 1].scope
+				index = 0
+				for symbol, symbol_index in artifact.symbols {
+					if Symbol_ID(symbol_index + 1) == step.symbol {break}
+					if symbol.scope == field_scope {index += 1}
+				}
+			}
+			if index < 0 || index >= len(value.compound_elements) {return retained_expr_uncovered(input, report)}
+			exact = value.compound_elements[index]
+			if exact == 0 || u64(exact) > u64(len(data.values)) {return retained_expr_uncovered(input, report)}
+		}
+		if unknown {
+			if input.type_only_operand != input.node {return retained_expr_uncovered(input, report)}
+			stored, store_error := retained_store_exact(data, 0, Exact_Value{})
+			if store_error != .None {return {}, store_error}
+			exact = stored
+		}
+		return {mode = .Constant, type = field.type, symbol = selected.field, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	mode := Addressing_Mode.Value
 	if selected.indirect || base.mode == .Variable {mode = .Variable}
 	if !selected.indirect && base.mode == .Context {mode = .Context}

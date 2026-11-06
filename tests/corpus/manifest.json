@@ -75599,6 +75599,10 @@
     {"id": "m3fmt_deferred_inline", "category": "checker_expressions", "path": "cases/m3fmt_deferred_inline", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_deferred_inline_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_deferred_inline_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_deferred_inline_bad", "category": "expression_rejection", "path": "cases/m3fmt_deferred_inline_bad", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "parameters do not match the inputs"},
-    {"id": "m3fmt_deferred_inline_bad_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_deferred_inline_bad_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "parameters do not match the inputs"}
+    {"id": "m3fmt_deferred_inline_bad_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_deferred_inline_bad_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "parameters do not match the inputs"},
+    {"id": "m3fmt_constant_selector", "category": "checker_expressions", "path": "cases/m3fmt_constant_selector", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_constant_selector_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_constant_selector_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_constant_selector_invalid", "category": "expression_rejection", "path": "cases/m3fmt_constant_selector_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion:"},
+    {"id": "m3fmt_constant_selector_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_constant_selector_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion:"}
   ]
 }

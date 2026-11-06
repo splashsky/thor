@@ -2319,7 +2319,10 @@ symbol identifying the declaration whose checked expression supplies
 dependency evidence; zero means no owner is available. The caller must not
 fabricate an owner for an unrelated expression. Nested declaration resolution
 replaces it with the resolved declaration's symbol. `expected_type` is an artifact-scoped contextual type hint; zero
-means no hint. `diagnostics` optionally points to a caller-owned
+means no hint. `type_only_operand` is reserved for the type-query checker and
+must be zero at external entry points. It identifies the unparenthesized root
+operand whose checked type, not its exact value, the current query consumes;
+it borrows that node only for the nested call. `diagnostics` optionally points to a caller-owned
 `Retained_Diagnostic_Sink`, whose message, label, note and text slices and
 counts the caller initializes and keeps live through use of the findings;
 its optional growth allocator follows the sink contract below. A
@@ -3120,7 +3123,11 @@ selecting from another value produces a value. The selected symbol
 and field type belong to the artifact, and provenance is the outer selector.
 The lookup path is allocated from input scratch and released before return;
 it is not retained in the operand.
-Private paths and other struct selector forms are uncovered.
+Constant struct selectors project checker-owned exact elements along proven
+non-indirect field paths. An empty compound produces the reference's invalid
+exact value; it is available only as the direct operand of a type-only query,
+including transparent parentheses, and otherwise remains uncovered. Private
+paths and other struct selector forms are uncovered.
 The same selection rules cover direct retained bit-field values and pointers.
 The returned symbol identifies the selected field, but `Variable` mode does
 not make a bit-field field addressable. Assignment consumers must separately

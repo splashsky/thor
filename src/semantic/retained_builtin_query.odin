@@ -475,7 +475,14 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 			}
 		}
 	}
-	operand, operand_error := retained_builtin_expression_or_type(input, report, first)
+	query_input := input
+	if id == Builtin_ID(Builtin_Kind.Size_Of) || id == Builtin_ID(Builtin_Kind.Align_Of) ||
+	   id == Builtin_ID(Builtin_Kind.Type_Of) {
+		inner, _, inner_error := retained_builtin_unparen(input.tree, first)
+		if inner_error != .None {return {}, inner_error}
+		query_input.type_only_operand = inner
+	}
+	operand, operand_error := retained_builtin_expression_or_type(query_input, report, first)
 	error = operand_error
 	if error != .None {return {}, error}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Map_Cell_Info) {
