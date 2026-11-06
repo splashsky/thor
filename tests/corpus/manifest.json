@@ -75673,6 +75673,10 @@
     {"id": "m3fmt_binary_set_hint", "category": "checker_expressions", "path": "cases/m3fmt_binary_set_hint", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_binary_set_hint_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_binary_set_hint_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_binary_set_hint_invalid", "category": "expression_rejection", "path": "cases/m3fmt_binary_set_hint_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name 'Missing'"},
-    {"id": "m3fmt_binary_set_hint_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_binary_set_hint_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name 'Missing'"}
+    {"id": "m3fmt_binary_set_hint_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_binary_set_hint_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name 'Missing'"},
+    {"id": "m3fmt_type_superset", "category": "checker_intrinsics", "path": "cases/m3fmt_type_superset", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_type_superset_wrapped", "category": "checker_intrinsics", "path": "cases/m3fmt_type_superset_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_type_superset_invalid", "category": "expression_rejection", "path": "cases/m3fmt_type_superset_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "expects types of the same kind"},
+    {"id": "m3fmt_type_superset_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_type_superset_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "expects types of the same kind"}
   ]
 }

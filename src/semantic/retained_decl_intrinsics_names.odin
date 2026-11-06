@@ -62,7 +62,7 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 		{"type_is_simd_vector", 222}, {"type_is_simple_compare", 223}, {"type_is_slice", 224},
 		{"type_is_sliceable", 225}, {"type_is_specialized_polymorphic_record", 227}, {"type_is_string", 228},
 		{"type_is_string16", 229}, {"type_is_struct", 230}, {"type_is_subtype_of", 231},
-		{"type_is_superset_of", 232}, {"type_is_typeid", 233}, {"type_is_unspecialized_polymorphic_record", 236},
+		{"type_is_typeid", 233}, {"type_is_unspecialized_polymorphic_record", 236},
 		{"type_is_valid_map_key", 237}, {"type_is_valid_matrix_elements", 238}, {"type_is_variant_of", 239},
 		{"type_merge", 242}, {"type_proc_calling_convention", 245}, {"type_struct_has_implicit_padding", 251},
 		{"type_union_base_tag_value", 252}, {"type_union_tag_offset", 253}, {"type_union_tag_type", 254},
@@ -216,4 +216,5 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Volatile_Load = {name = "volatile_load", order = 115},
 	.Intrinsic_Volatile_Store = {name = "volatile_store", order = 116},
 	.Intrinsic_SIMD_Shuffle = {name = "simd_shuffle", order = 117},
+	.Intrinsic_Type_Is_Superset_Of = {name = "type_is_superset_of", order = 118},
 }

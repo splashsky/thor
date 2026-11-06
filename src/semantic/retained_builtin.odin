@@ -92,6 +92,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Constant_Log2), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Constant_UTF16_CString), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Specialization_Of), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Superset_Of), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Exchange_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Weak_Explicit), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Compare_Exchange_Strong_Explicit), retained_builtin_query},

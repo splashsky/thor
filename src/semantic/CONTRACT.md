@@ -2997,6 +2997,14 @@ enum and bit-set operands report the reference's constant-integer diagnostic.
 it returns true for a completed generic record instance and its own bare
 template. Other non-identical patterns require the reference substitution
 relation and fail closed.
+`type_is_superset_of` accepts two proven type operands. Identical types or
+identical underlying types answer true. Complete represented enums compare
+their base types and each sub-enum member's name and exact integer value;
+enums with unrepresented blank members remain uncovered. Proven unions compare
+nil policy and the ordered variant prefix. Different kinds, other distinct
+type kinds and unrepresented argument diagnostics remain uncovered. Results
+are checker-owned exact Booleans; borrowed input and failure rules are those
+of retained builtin checking.
 `constant_utf16_cstring` accepts represented exact string operands and returns
 a runtime value of its cstring16 hint, when present, or a multipointer to u16.
 Its `utf16_cstring_source` is a checker-scoped exact handle to the original

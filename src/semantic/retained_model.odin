@@ -197,6 +197,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Volatile_Load,
 	Intrinsic_Volatile_Store,
 	Intrinsic_SIMD_Shuffle,
+	Intrinsic_Type_Is_Superset_Of,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {
