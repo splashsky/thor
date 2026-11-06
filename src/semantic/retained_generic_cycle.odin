@@ -50,6 +50,21 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 	case .Enum:
 		if !info.retained_enum || !info.enum_complete {return false, false}
 		return retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout, allow_proven_recursion)
+	case .Bit_Set, .Matrix:
+		proof: [65]Type_ID
+		if !retained_type_proven(data, current, &proof, 0) {return false, false}
+		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout, allow_proven_recursion)
+		if !known {return false, false}
+		if info.kind == .Bit_Set && info.elem_b != 0 {
+			backing_found, backing_known := retained_generic_self_cycle(input, data, info.elem_b, instance, path, depth + 1, layout, allow_proven_recursion)
+			if !backing_known {return false, false}
+			found = found || backing_found
+		}
+		if !found {
+			_, _, extent_error := retained_type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
+			if extent_error != .None {return false, false}
+		}
+		return found, true
 	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
 		_, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false, allow_proven_recursion)
 		return false, known

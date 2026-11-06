@@ -75661,6 +75661,10 @@
     {"id": "m3fmt_bit_set_binary", "category": "checker_expressions", "path": "cases/m3fmt_bit_set_binary", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_bit_set_binary_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_bit_set_binary_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_bit_set_binary_invalid", "category": "expression_rejection", "path": "cases/m3fmt_bit_set_binary_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Operator '*' is not allowed with bit sets"},
-    {"id": "m3fmt_bit_set_binary_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_bit_set_binary_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Operator '*' is not allowed with bit sets"}
+    {"id": "m3fmt_bit_set_binary_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_bit_set_binary_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Operator '*' is not allowed with bit sets"},
+    {"id": "m3fmt_group_set_field", "category": "checker_procedures", "path": "cases/m3fmt_group_set_field", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_group_set_field_wrapped", "category": "checker_procedures", "path": "cases/m3fmt_group_set_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_group_matrix_field", "category": "checker_procedures", "path": "cases/m3fmt_group_matrix_field", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_group_matrix_field_wrapped", "category": "checker_procedures", "path": "cases/m3fmt_group_matrix_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]}
   ]
 }

@@ -7003,6 +7003,10 @@ provide it. Declaration validation accepts proven optional-result signatures and
 named type cycles through indirect edges; this does not authorize optional-result
 or recursive-type group calls. Unsupported or duplicate members and incomplete signature
 obligations remain uncovered; failed construction does not publish a partial group.
+Independent type-obligation and generic-cycle checks traverse proven bit-set
+elements and backing types and proven matrix elements, and require their
+target-specific extents before accepting them. These checks do not suppress a
+cycle through a component type.
 Group declarations may also contain proven polymorphic templates with
 specialized type parameters, including grouped parameter names. Pairwise
 overload validation compares represented specialization and composite
