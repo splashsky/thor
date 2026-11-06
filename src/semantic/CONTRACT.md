@@ -1812,8 +1812,8 @@ without recording a symbol. The stored `Symbol.any_int` is read by call
 checking, but does not participate in procedure type identity.
 For a resolved non-integer `#any_int` parameter with an exactly renderable
 type and a diagnostic sink, the retained resolver records the reference error
-at each parameter name (or the unnamed type) and continues with an unmarked
-parameter for recovery. Without a sink or exact spelling it remains uncovered;
+at each full parameter name (or the first byte of an unnamed type) and continues
+with an unmarked parameter for recovery. Without a sink or exact spelling it remains uncovered;
 exhausted sinks preserve the recorded diagnostic prefix.
 Applying `#c_vararg` to a non-variadic parameter reports the field at the
 reference span; recovery drops the prefix and marks the signature unproven.

@@ -861,7 +861,10 @@ retained_any_int_diagnostic :: proc(input: Retained_Check_Input, node: syntax.No
 	at := copy(text, prefix)
 	at += copy(text[at:], spelling)
 	if span.end <= span.start {return .Invalid_Value}
-	point := source.Span{span.file, span.start, span.start + 1}
-	message := diagnostic.Message{"SEM017", .Error, point, string(text[:at]), nil, nil, "Use an integer parameter type or remove the prefix."}
+	syntax_node, node_error := syntax.node(input.tree, node)
+	if node_error != .None {return .Invalid_Value}
+	primary := span
+	if syntax_node.kind != .Name {primary.end = primary.start + 1}
+	message := diagnostic.Message{"SEM017", .Error, primary, string(text[:at]), nil, nil, "Use an integer parameter type or remove the prefix."}
 	return retained_record_diagnostic(input.diagnostics, message)
 }

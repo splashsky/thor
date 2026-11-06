@@ -6,6 +6,47 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
+// Reference: m3decl_any_int_name_span and its wrapped form.
+@(test)
+retained_any_int_diagnostic_uses_parameter_name_span :: proc(t: ^testing.T) {
+	text := "sample_value f32"
+	snapshot, _ := source.create_snapshot(1, "input", text, context.allocator)
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 12}},
+		{kind = .Identifier, span = {1, 13, 16}},
+		{kind = .EOF, span = {1, 16, 16}},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 16}, tokens = {0, 3}},
+		{kind = .Name, parent = 1, span = {1, 0, 12}, tokens = {0, 1}},
+		{kind = .Parameter_Declaration, parent = 1, span = {1, 13, 16}, tokens = {1, 2}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	checker, _ := create_retained_checker(artifact, context.allocator)
+	defer destroy_retained_checker(&checker)
+	scope, _ := artifact_scope(artifact, 0, .File)
+	float, _ := retained_typed_basic(artifact, .F32)
+	messages: [2]diagnostic.Message
+	storage: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = storage[:]}
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, diagnostics = &sink,
+	}
+	report: Uncovered_Report
+	testing.expect_value(t, retained_any_int_diagnostic(input, 2, float, {1, 0, 12}, &report), Error.None)
+	testing.expect_value(t, retained_any_int_diagnostic(input, 3, float, {1, 13, 16}, &report), Error.None)
+	if testing.expect_value(t, sink.message_count, 2) {
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 12})
+		testing.expect_value(t, messages[1].primary, source.Span{1, 13, 14})
+	}
+}
+
 @(test)
 retained_any_int_parameter_type_and_identity :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)
