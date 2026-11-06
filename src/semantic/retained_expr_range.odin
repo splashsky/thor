@@ -67,8 +67,14 @@ retained_check_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if lower_untyped && upper_untyped {
 		equal, equal_error := types_equal(data.artifact, lower.type, upper.type)
 		if equal_error != .None {return {}, equal_error}
-		if !equal {return {}, retained_uncovered_node(input, report)}
-		destination, default_error := retained_default_type(data.artifact, lower.type)
+		promoted := lower.type
+		if !equal {
+			lower_rank := retained_numeric_rank(lower_basic.untyped)
+			upper_rank := retained_numeric_rank(upper_basic.untyped)
+			if lower_rank == 0 || upper_rank == 0 {return {}, retained_uncovered_node(input, report)}
+			if upper_rank > lower_rank {promoted = upper.type}
+		}
+		destination, default_error := retained_default_type(data.artifact, promoted)
 		if default_error != .None {return {}, default_error}
 		lower, error = retained_convert_to_typed(input, lower, destination)
 		if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {

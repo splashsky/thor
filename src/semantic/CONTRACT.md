@@ -3400,7 +3400,8 @@ the vector type determines its full lane count, including omitted zero lanes.
 The element list is copied into generic trial checkers and released on rollback
 or checker destruction. Fixed arrays also accept constant integer keys and
 integer inclusive or half-open key ranges when they are in bounds and do not
-overlap. Sparse arrays are covered for basic integer elements, with omitted
+overlap. Mixed untyped numeric interval bounds use the reference promotion order
+before defaulting and checking the resulting bounds. Sparse arrays are covered for basic integer elements, with omitted
 elements represented by exact integer zero when the array is constant.
 Keys and values are checked in source order;
 constant entries are retained in index order, and any runtime value makes the
