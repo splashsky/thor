@@ -7,15 +7,29 @@ import "core:mem"
 
 // A zero instance checks represented type obligations without searching for a self-cycle.
 @(private="package", require_results)
-retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact_Data, current, instance: Type_ID, path: ^[65]Type_ID, depth: int, layout := true) -> (bool, bool) {
+retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact_Data, current, instance: Type_ID, path: ^[65]Type_ID, depth: int, layout := true, allow_proven_recursion := false) -> (bool, bool) {
 	if instance != 0 && current == instance {return layout, true}
 	if current == 0 || u64(current) > u64(len(data.types)) || depth >= len(path) {return false, false}
-	for previous in path[:depth] {if previous == current {return false, false}}
+	for previous, index in path[:depth] {
+		if previous != current {continue}
+		if !allow_proven_recursion || instance != 0 {return false, false}
+		indirect, named := false, false
+		for member in path[index:depth] {
+			kind := data.types[int(member) - 1].kind
+			if kind == .Distinct && is_reserved_named(data, member) {named = true}
+			#partial switch kind {
+			case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array, .Map, .Proc:
+				indirect = true
+			}
+		}
+		proof: [65]Type_ID
+		return false, named && indirect && retained_type_proven(data, current, &proof, 0)
+	}
 	path[depth] = current
 	info := data.types[int(current) - 1]
 	#partial switch info.kind {
 	case .Distinct:
-		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
+		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout, allow_proven_recursion)
 		if found && is_reserved_named(data, current) {return false, false}
 		return found, known
 	case .Alias, .Array, .Enumerated_Array, .SIMD:
@@ -26,7 +40,7 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 			valid, valid_error := retained_simd_element_valid((^Retained_Checker_Data)(input.checker).artifact, info.elem_a)
 			if valid_error != .None || !valid {return false, false}
 		}
-		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
+		found, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout, allow_proven_recursion)
 		if !known {return false, false}
 		if !found {
 			_, _, extent_error := retained_type_extent((^Retained_Checker_Data)(input.checker).artifact, current, input.description)
@@ -35,13 +49,13 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		return found, true
 	case .Enum:
 		if !info.retained_enum || !info.enum_complete {return false, false}
-		return retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout)
+		return retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, layout, allow_proven_recursion)
 	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
-		_, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
+		_, known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false, allow_proven_recursion)
 		return false, known
 	case .Map:
-		_, key_known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false)
-		_, value_known := retained_generic_self_cycle(input, data, info.elem_b, instance, path, depth + 1, false)
+		_, key_known := retained_generic_self_cycle(input, data, info.elem_a, instance, path, depth + 1, false, allow_proven_recursion)
+		_, value_known := retained_generic_self_cycle(input, data, info.elem_b, instance, path, depth + 1, false, allow_proven_recursion)
 		return false, key_known && value_known
 	case .Proc:
 		if !info.retained_proc || info.params == 0 || info.results == 0 ||
@@ -51,7 +65,7 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		for member in data.symbols {
 			if member.scope != info.params && member.scope != info.results {continue}
 			if member.kind != .Variable {return false, false}
-			_, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, false)
+			_, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, false, allow_proven_recursion)
 			if !known {return false, false}
 		}
 		return false, true
@@ -61,7 +75,7 @@ retained_generic_self_cycle :: proc(input: Retained_Check_Input, data: ^Artifact
 		for member in data.symbols {
 			if member.scope != info.members {continue}
 			if member.kind != .Variable {return false, false}
-			found, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, layout)
+			found, known := retained_generic_self_cycle(input, data, member.type, instance, path, depth + 1, layout, allow_proven_recursion)
 			if !known {return false, false}
 			cycle = cycle || found
 		}

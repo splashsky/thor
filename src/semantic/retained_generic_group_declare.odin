@@ -47,7 +47,7 @@ retained_generic_group_signature :: proc(input: Retained_Check_Input, signature:
 	if !supported {return {}, .Uncovered_Construct}
 	path: [65]Type_ID
 	if !retained_type_proven(data, base, &path, 0) {return {}, .Uncovered_Construct}
-	_, obligations_known := retained_generic_self_cycle(input, data, base, 0, &path, 0)
+	_, obligations_known := retained_generic_self_cycle(input, data, base, 0, &path, 0, allow_proven_recursion = true)
 	if !obligations_known {return {}, .Uncovered_Construct}
 	return info, .None
 }
