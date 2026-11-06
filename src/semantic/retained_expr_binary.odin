@@ -17,6 +17,38 @@ retained_numeric_rank :: proc "contextless" (kind: Retained_Untyped_Kind) -> int
 }
 
 @(private="package", require_results)
+retained_integer_array_leaf :: proc(input: Retained_Check_Input, type: Type_ID) -> (Type_ID, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	current := type
+	base, base_error := retained_underlying_type(data.artifact, current)
+	if base_error != .None {return 0, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return 0, info_error}
+	if info.kind != .Array {return 0, .None}
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, type, &path, 0) {return 0, .None}
+	for info.kind == .Array {
+		current = info.elem_a
+		base, base_error = retained_underlying_type(data.artifact, current)
+		if base_error != .None {return 0, base_error}
+		info, info_error = type_info(data.artifact, base)
+		if info_error != .None {return 0, info_error}
+	}
+	class, class_error := retained_value_class(data.artifact, current)
+	if class_error == .Invalid_Kind {return 0, .None}
+	if class_error != .None {return 0, class_error}
+	if class != .Integer {return 0, .None}
+	basic, basic_error := retained_underlying_basic(data.artifact, current)
+	if basic_error != .None {return 0, basic_error}
+	destination, destination_error := retained_exact_destination(input.description, basic.typed)
+	if destination_error == .Invalid_Kind {return 0, .None}
+	if destination_error != .None {return 0, destination_error}
+	return current if destination.size_bytes <= 8 else 0, .None
+}
+
+@(private="package", require_results)
 retained_binary_runtime_value :: proc(input: Retained_Check_Input, node: syntax.Node, left_id, right_id: syntax.Node_ID, left, right: Retained_Operand, type: Type_ID) -> (Retained_Operand, Error) {
 	left_runtime, left_error := retained_operand_nonconstant(input, left, left_id)
 	if left_error != .None {return {}, left_error}
@@ -373,37 +405,35 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	if !is_comparison && (op == .Add || op == .Sub || op == .Mul || op == .And ||
 	                      op == .Or || op == .Xor || op == .And_Not) &&
-	   (left.mode == .Value || left.mode == .Variable) &&
-	   (right.mode == .Value || right.mode == .Variable) {
-		equal, equal_error := types_equal(data.artifact, left.type, right.type)
-		if equal_error != .None {return {}, equal_error}
-		if equal {
-			artifact, artifact_error := artifact_data(data.artifact)
-			if artifact_error != .None {return {}, artifact_error}
-			path: [65]Type_ID
-			if retained_type_proven(artifact, left.type, &path, 0) {
-				base, base_error := retained_underlying_type(data.artifact, left.type)
-				if base_error != .None {return {}, base_error}
-				info, info_error := type_info(data.artifact, base)
-				if info_error != .None {return {}, info_error}
-				if info.kind == .Array {
-					for info.kind == .Array {
-						base, base_error = retained_underlying_type(data.artifact, info.elem_a)
-						if base_error != .None {return {}, base_error}
-						info, info_error = type_info(data.artifact, base)
-						if info_error != .None {return {}, info_error}
+	   (left.mode == .Value || left.mode == .Variable || left.mode == .Constant) &&
+	   (right.mode == .Value || right.mode == .Variable || right.mode == .Constant) {
+		left_leaf, left_leaf_error := retained_integer_array_leaf(input, left.type)
+		right_leaf, right_leaf_error := retained_integer_array_leaf(input, right.type)
+		if left_leaf_error != .None {return {}, left_leaf_error}
+		if right_leaf_error != .None {return {}, right_leaf_error}
+		if left_leaf != 0 && right_leaf != 0 && left.mode != .Constant && right.mode != .Constant {
+			equal, equal_error := types_equal(data.artifact, left.type, right.type)
+			if equal_error != .None {return {}, equal_error}
+			if equal {return retained_binary_runtime_value(input, node, left_id, right_id, left, right, left.type)}
+		} else if (left_leaf != 0) != (right_leaf != 0) {
+			array := left if left_leaf != 0 else right
+			scalar := right if left_leaf != 0 else left
+			leaf := left_leaf if left_leaf != 0 else right_leaf
+			untyped := right_untyped if left_leaf != 0 else left_untyped
+			if array.mode != .Constant {
+				if untyped {
+					if scalar.mode != .Constant {return retained_expr_uncovered(input, report)}
+					scalar, error = retained_convert_to_typed(input, scalar, leaf)
+					if error == .Invalid_Value || error == .Invalid_Kind || error == .Overflow || error == .Truncates {
+						return retained_expr_uncovered(input, report)
 					}
-					class, class_error := retained_value_class(data.artifact, base)
-					if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
-					if class_error == .None && class == .Integer {
-						basic, basic_error := retained_underlying_basic(data.artifact, base)
-						if basic_error != .None {return {}, basic_error}
-						destination, destination_error := retained_exact_destination(input.description, basic.typed)
-						if destination_error != .None && destination_error != .Invalid_Kind {return {}, destination_error}
-						if destination_error == .None && destination.size_bytes <= 8 {
-							return retained_binary_runtime_value(input, node, left_id, right_id, left, right, left.type)
-						}
-					}
+					if error != .None {return {}, error}
+				}
+				equal, equal_error := types_equal(data.artifact, scalar.type, leaf)
+				if equal_error != .None {return {}, equal_error}
+				if equal {
+					if left_leaf != 0 {right = scalar} else {left = scalar}
+					return retained_binary_runtime_value(input, node, left_id, right_id, left, right, array.type)
 				}
 			}
 		}
