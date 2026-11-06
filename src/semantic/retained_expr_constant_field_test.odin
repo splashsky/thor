@@ -65,4 +65,10 @@ retained_constant_struct_field_preserves_exact_value :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.mode, Addressing_Mode.Constant)
 	testing.expect_value(t, result.type, integer)
 	testing.expect_value(t, data.values[int(result.exact) - 1].value.kind, Exact_Kind.Invalid)
+	array, array_error := artifact_array(artifact, integer, 1)
+	if !testing.expect_value(t, array_error, Error.None) {return}
+	base.type, base.exact = array, exact
+	input.type_only_operand = 0
+	_, error = retained_struct_selector_value(input, &report, nodes[1], 3, "x", base)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 }

@@ -3126,8 +3126,9 @@ it is not retained in the operand.
 Constant struct selectors project checker-owned exact elements along proven
 non-indirect field paths. An empty compound produces the reference's invalid
 exact value; it is available only as the direct operand of a type-only query,
-including transparent parentheses, and otherwise remains uncovered. Private
-paths and other struct selector forms are uncovered.
+including transparent parentheses, and otherwise remains uncovered. Constant
+selectors on other aggregate kinds, private paths and other struct selector
+forms are uncovered.
 The same selection rules cover direct retained bit-field values and pointers.
 The returned symbol identifies the selected field, but `Variable` mode does
 not make a bit-field field addressable. Assignment consumers must separately

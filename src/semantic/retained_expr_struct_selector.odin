@@ -226,6 +226,7 @@ retained_struct_selector_value :: proc(input: Retained_Check_Input, report: ^Unc
 		info, info_error = type_info(data.artifact, type)
 		if info_error != .None {return {}, info_error}
 	}
+	if base.mode == .Constant && info.kind != .Struct {return retained_expr_uncovered(input, report)}
 	if info.kind == .SIMD {return retained_simd_selector_error(input, report, node, base_id, member_name)}
 	if info.kind == .Basic && info.basic.untyped == .Invalid {
 		#partial switch info.basic.typed {

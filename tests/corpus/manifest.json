@@ -75603,6 +75603,8 @@
     {"id": "m3fmt_constant_selector", "category": "checker_expressions", "path": "cases/m3fmt_constant_selector", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_constant_selector_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_constant_selector_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_constant_selector_invalid", "category": "expression_rejection", "path": "cases/m3fmt_constant_selector_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion:"},
-    {"id": "m3fmt_constant_selector_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_constant_selector_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion:"}
+    {"id": "m3fmt_constant_selector_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_constant_selector_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion:"},
+    {"id": "m3fmt_array_selector", "category": "checker_expressions", "path": "cases/m3fmt_array_selector", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_array_selector_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_array_selector_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]}
   ]
 }
