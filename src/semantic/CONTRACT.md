@@ -92,6 +92,12 @@ artifact allocator; failure leaves the artifact writable. Publication is not
 a source diagnostic or a substitute for declaration-cycle checking. Calls are
 deterministic and cancellation is between calls. Forking preserves reservations.
 
+The artifact maintains a private reverse insertion-order index of symbols by
+scope. Symbol and enum-member insertion update it atomically with the symbol
+table. Forks own independent copies; generic rollback removes index links before
+symbol IDs can be reused. Concrete-type proof traverses only the relevant scope
+members and does not allocate or retain a proof across artifact mutations.
+
 For a registered named struct, declaration checking can diagnose self-cycles
 through represented struct fields and fixed arrays after checking all fields.
 The reservation is used only while constructing those fields and remains

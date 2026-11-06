@@ -69,6 +69,8 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	}
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
+	   !fork_table(&copy.scope_last_symbol, source.scope_last_symbol[:]) ||
+	   !fork_table(&copy.previous_symbol, source.previous_symbol[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
 	   !fork_table(&copy.named_types, source.named_types[:]) ||
 	   !fork_table(&copy.constants, source.constants[:]) ||

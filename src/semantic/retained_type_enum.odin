@@ -139,6 +139,7 @@ retained_enum_add_field :: proc(artifact: Artifact, enum_type, value_type: Type_
 	if reserve(&data.pool, len(data.pool) + pool_extra) != nil ||
 	   reserve(&data.constants, len(data.constants) + 1) != nil ||
 	   member && (reserve(&data.symbols, len(data.symbols) + 1) != nil ||
+	              reserve(&data.previous_symbol, len(data.previous_symbol) + 1) != nil ||
 	              reserve(&data.enum_values, len(data.enum_values) + 1) != nil) {
 		return 0, .Allocation_Failed
 	}
@@ -151,6 +152,7 @@ retained_enum_add_field :: proc(artifact: Artifact, enum_type, value_type: Type_
 		name_offset := u32(len(data.pool))
 		append(&data.pool, string(name_copy))
 		append(&data.symbols, Symbol{name_off = name_offset, name_len = u32(len(name_copy)), scope = info.members, kind = .Constant, type = constant_type, span = span})
+		artifact_index_last_symbol(data, info.members)
 		symbol = Symbol_ID(len(data.symbols))
 		append(&data.enum_values, Enum_Value{enum_type, symbol, constant})
 	}

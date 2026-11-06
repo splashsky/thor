@@ -101,9 +101,13 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		if info.retained_soa &&
 		   (!info.retained_soa_slice && !info.retained_soa_dynamic && !retained_array_count_proven(info.count) ||
 		    !retained_type_proven(data, info.elem_a, path, next)) {return false}
-		for symbol in data.symbols {
-			if symbol.scope != info.members {continue}
-			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
+		for symbol_id := data.scope_last_symbol[int(info.members) - 1]; symbol_id != 0; {
+			if u64(symbol_id) > u64(len(data.symbols)) || u64(symbol_id) > u64(len(data.previous_symbol)) {return false}
+			index := int(symbol_id) - 1
+			symbol := data.symbols[index]
+			if symbol.scope != info.members || symbol.kind != .Variable ||
+			   !retained_type_proven(data, symbol.type, path, next) {return false}
+			symbol_id = data.previous_symbol[index]
 		}
 		return true
 	case .Proc:
@@ -111,28 +115,34 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		   u64(info.params) > u64(len(data.scopes)) || u64(info.results) > u64(len(data.scopes)) {return false}
 		convention, valid_convention := conv_canonical(data, info.conv_off, info.conv_len)
 		if !valid_convention {return false}
-		parameter_count := 0
+		parameter_count, result_count := 0, 0
+		for scope, scope_index in ([2]Scope_ID{info.params, info.results}) {
+			for symbol_id := data.scope_last_symbol[int(scope) - 1]; symbol_id != 0; {
+				if u64(symbol_id) > u64(len(data.symbols)) || u64(symbol_id) > u64(len(data.previous_symbol)) {return false}
+				index := int(symbol_id) - 1
+				symbol := data.symbols[index]
+				if symbol.scope != scope || symbol.kind != .Variable ||
+				   !retained_type_proven(data, symbol.type, path, next) {return false}
+				if scope_index == 0 {parameter_count += 1} else {result_count += 1}
+				symbol_id = data.previous_symbol[index]
+			}
+		}
 		variadic_type := Type_ID(0)
-		result_count := 0
-		sole_result := Type_ID(0)
-		for symbol, symbol_index in data.symbols {
-			if symbol.scope != info.params && symbol.scope != info.results {continue}
-			if symbol.kind != .Variable || !retained_type_proven(data, symbol.type, path, next) {return false}
-			if symbol.scope == info.params {
-				if info.retained_proc_variadic && u64(parameter_count) > u64(info.retained_proc_variadic_index) {
-					found_default := false
-					for value in data.defaults {
-						if value.symbol == Symbol_ID(symbol_index + 1) {found_default = true; break}
-					}
-					if !found_default {return false}
+		parameter_index := parameter_count
+		for symbol_id := data.scope_last_symbol[int(info.params) - 1]; symbol_id != 0; {
+			index := int(symbol_id) - 1
+			parameter_index -= 1
+			if info.retained_proc_variadic && u64(parameter_index) > u64(info.retained_proc_variadic_index) {
+				found_default := false
+				for value in data.defaults {
+					if value.symbol == symbol_id {found_default = true; break}
 				}
-				if u64(parameter_count) == u64(info.retained_proc_variadic_index) {variadic_type = symbol.type}
-				parameter_count += 1
+				if !found_default {return false}
 			}
-			if symbol.scope == info.results {
-				result_count += 1
-				sole_result = symbol.type
+			if u64(parameter_index) == u64(info.retained_proc_variadic_index) {
+				variadic_type = data.symbols[index].type
 			}
+			symbol_id = data.previous_symbol[index]
 		}
 		if info.retained_proc_c_vararg && (!info.retained_proc_variadic || convention == "" || convention == "contextless") {return false}
 		if info.retained_proc_variadic && (parameter_count == 0 ||
@@ -142,14 +152,17 @@ retained_type_proven :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, p
 		if info.retained_proc_diverging && result_count != 0 ||
 		   info.retained_proc_optional && result_count != 2 {return false}
 		if result_count == 0 {return info.elem_a == 0}
-		if result_count == 1 {return info.elem_a == sole_result}
+		if result_count == 1 {
+			return info.elem_a == data.symbols[int(data.scope_last_symbol[int(info.results) - 1]) - 1].type
+		}
 		elements, valid_tuple := retained_tuple_range(data, info.elem_a)
 		if !valid_tuple || len(elements) != result_count {return false}
-		index := 0
-		for symbol in data.symbols {
-			if symbol.scope != info.results {continue}
-			if elements[index].type != symbol.type {return false}
-			index += 1
+		index := result_count
+		for symbol_id := data.scope_last_symbol[int(info.results) - 1]; symbol_id != 0; {
+			symbol_index := int(symbol_id) - 1
+			index -= 1
+			if elements[index].type != data.symbols[symbol_index].type {return false}
+			symbol_id = data.previous_symbol[symbol_index]
 		}
 		return true
 	case .Tuple:

@@ -79,6 +79,13 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	resize(&data.entry_point_uses, saved.entry_point_uses)
 	resize(&data.program_obligations, saved.program_obligations)
 	resize(&data.thread_local_variables, saved.thread_local_variables)
+	for i := len(artifact.symbols); i > saved.symbols; {
+		i -= 1
+		scope := artifact.symbols[i].scope
+		artifact.scope_last_symbol[int(scope) - 1] = artifact.previous_symbol[i]
+	}
+	resize(&artifact.scope_last_symbol, saved.scopes)
+	resize(&artifact.previous_symbol, saved.symbols)
 	resize(&artifact.scopes, saved.scopes)
 	resize(&artifact.symbols, saved.symbols)
 	resize(&artifact.types, saved.types)

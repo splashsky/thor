@@ -133,6 +133,8 @@ Artifact_Data :: struct {
 	retained_layout_bound: bool,
 	scopes:    [dynamic]Scope,
 	symbols:   [dynamic]Symbol,
+	scope_last_symbol: [dynamic]Symbol_ID,
+	previous_symbol: [dynamic]Symbol_ID,
 	types:     [dynamic]Type_Info,
 	named_types: [dynamic]Type_ID,
 	constants:   [dynamic]Constant,
@@ -182,6 +184,8 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	}
 	scopes, scopes_error := make([dynamic]Scope, 0, 8, allocator)
 	symbols, symbols_error := make([dynamic]Symbol, 0, 8, allocator)
+	scope_last_symbol, scope_index_error := make([dynamic]Symbol_ID, 0, 8, allocator)
+	previous_symbol, symbol_index_error := make([dynamic]Symbol_ID, 0, 8, allocator)
 	types, types_error := make([dynamic]Type_Info, 0, 8, allocator)
 	named_types, named_types_error := make([dynamic]Type_ID, 0, 8, allocator)
 	constants, constants_error := make([dynamic]Constant, 0, 8, allocator)
@@ -200,6 +204,8 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	pool, pool_error := make([dynamic]u8, 0, 64, allocator)
 	data.scopes = scopes
 	data.symbols = symbols
+	data.scope_last_symbol = scope_last_symbol
+	data.previous_symbol = previous_symbol
 	data.types = types
 	data.named_types = named_types
 	data.constants = constants
@@ -216,7 +222,7 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.defaults = defaults
 	data.group_members = group_members
 	data.pool = pool
-	if scopes_error != nil || symbols_error != nil || types_error != nil || named_types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || bit_fields_error != nil || tuples_error != nil || tuple_elements_error != nil || field_tags_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
+	if scopes_error != nil || symbols_error != nil || scope_index_error != nil || symbol_index_error != nil || types_error != nil || named_types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || bit_fields_error != nil || tuples_error != nil || tuple_elements_error != nil || field_tags_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
 		return nil, .Allocation_Failed
 	}
 	array_constants, array_constants_error := make([dynamic]Array_Constant_Record, 0, 4, allocator)
@@ -240,6 +246,8 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	allocator := data.allocator
 	delete(data.scopes)
 	delete(data.symbols)
+	delete(data.scope_last_symbol)
+	delete(data.previous_symbol)
 	delete(data.types)
 	delete(data.named_types)
 	delete(data.constants)
@@ -327,10 +335,12 @@ artifact_scope :: proc(artifact: Artifact, parent: Scope_ID, kind: Scope_Kind) -
 	if u64(len(data.scopes)) >= u64(max(u32)) {
 		return 0, .Too_Large
 	}
-	if reserve(&data.scopes, len(data.scopes) + 1) != nil {
+	if reserve(&data.scopes, len(data.scopes) + 1) != nil ||
+	   reserve(&data.scope_last_symbol, len(data.scope_last_symbol) + 1) != nil {
 		return 0, .Allocation_Failed
 	}
 	append(&data.scopes, Scope{parent, kind})
+	append(&data.scope_last_symbol, Symbol_ID(0))
 	return Scope_ID(len(data.scopes)), .None
 }
 
@@ -353,13 +363,21 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	if u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(name)) > u64(max(u32)) {
 		return 0, .Too_Large
 	}
-	if reserve(&data.pool, len(data.pool) + len(name)) != nil || reserve(&data.symbols, len(data.symbols) + 1) != nil {
+	if reserve(&data.pool, len(data.pool) + len(name)) != nil || reserve(&data.symbols, len(data.symbols) + 1) != nil ||
+	   reserve(&data.previous_symbol, len(data.previous_symbol) + 1) != nil {
 		return 0, .Allocation_Failed
 	}
 	off := u32(len(data.pool))
 	append(&data.pool, name)
 	append(&data.symbols, Symbol{name_off = off, name_len = u32(len(name)), scope = scope, kind = kind, type = type, private = private, span = span})
+	artifact_index_last_symbol(data, scope)
 	return Symbol_ID(len(data.symbols)), .None
+}
+
+@(private="package")
+artifact_index_last_symbol :: proc(data: ^Artifact_Data, scope: Scope_ID) {
+	append(&data.previous_symbol, data.scope_last_symbol[int(scope) - 1])
+	data.scope_last_symbol[int(scope) - 1] = Symbol_ID(len(data.symbols))
 }
 
 // Records the no-alias policy on one parameter symbol before publication.
