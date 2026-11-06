@@ -327,6 +327,12 @@ class RetainedCoverageTests(unittest.TestCase):
                 output=retained_coverage.ROOT / "build", config=config, kinds=["File"],
                 target_os="windows", target_arch="amd64", reference_sha256="digest")
         self.assertEqual(environments[0]["THOR_M3_BASE_FEATURES"], "1avx2,sse2")
+        with patch.object(retained_coverage, "reference_microarchitecture_defaults", side_effect=OSError("cannot write")):
+            result = retained_coverage.evaluate(
+                case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                output=retained_coverage.ROOT / "build", config=config, kinds=["File"],
+                target_os="windows", target_arch="amd64", reference_sha256="digest")
+        self.assertEqual((result["construct"], result["tool_failure"]), ("Reference_Failure", True))
 
     def test_string_options_preserve_values_and_reject_unproven_flags(self):
         _, _, data, unsupported = retained_coverage.checking_options(

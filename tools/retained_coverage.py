@@ -782,7 +782,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
                     config["timeouts"]["compile_seconds"],
                     output / "records" / f"{case['id']}-microarch{config['source_suffix']}",
                     output / "records" / f"{case['id']}-microarch-query.json")
-            except ToolError as error:
+            except (ToolError, OSError) as error:
                 return {**record, "status": "uncovered", "construct": "Reference_Failure",
                         "tool_failure": True, "detail": str(error)}
             if defaults is None:
