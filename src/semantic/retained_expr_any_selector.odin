@@ -16,5 +16,15 @@ retained_any_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if error != .None {return {}, error}
 	mode := base.mode
 	if indirect {mode = .Variable}
-	return {mode = mode, type = type, provenance = {input.node, node.span}}, .None
+	writable_indirect := mode == .Variable && (indirect || base.writable_indirect)
+	if mode == .Variable && !writable_indirect && base.symbol != 0 {
+		registered, registered_error := retained_lexical_operand(input.checker, input.scope, base.symbol)
+		if registered_error != .None && registered_error != .Unresolved {return {}, registered_error}
+		if registered_error == .None && registered.mode == .Variable && registered.type == base.type {
+			writable_indirect = true
+		}
+	}
+	return {
+		mode = mode, type = type, provenance = {input.node, node.span}, writable_indirect = writable_indirect,
+	}, .None
 }

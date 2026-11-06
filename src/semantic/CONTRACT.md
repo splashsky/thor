@@ -3088,7 +3088,10 @@ Anonymous or unrenderable union identities remain uncovered.
 Runtime `any` values expose synthetic `data: rawptr` and `id: typeid`
 components. Typed `any` aliases and one pointer layer are followed with the
 same addressing and provenance rules as array components; other names are
-uncovered. The artifact owns the newly created component type handle.
+uncovered. A component of a registered mutable lexical variable, a proven
+writable-indirect value, or a pointer to `any` carries writable provenance for
+assignment. Immutable direct values do not. The artifact owns the newly created
+component type handle.
 Runtime typed quaternion values expose synthetic `w`, `x`, `y`, and `z`
 components of `f16`, `f32`, or `f64` for quaternion64, quaternion128, and
 quaternion256 respectively. Aliases, completed distinct types, and one pointer
