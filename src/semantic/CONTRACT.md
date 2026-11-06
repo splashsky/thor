@@ -5779,8 +5779,10 @@ signature is proven; collisions in either scope remain uncovered.
 Default expressions use a signature scope and the written
 calling convention's context availability. Represented bounds and type-assertion checking tags are
 validated before deferral. Ordinary signatures retain `#no_alias` on proven
-pointer-like parameters and their bodies use the checked signature. Calls
-carrying that policy and invalid parameter types remain uncovered.
+pointer-like parameters and their bodies use the checked signature. A resolved
+non-pointer parameter group reports the reference error at its first name, or
+the first byte of an unnamed type, and drops the policy for recovery. Without
+a diagnostic sink it remains uncovered. Calls carrying the policy remain uncovered.
 Record patterns in these headers resolve the record's authenticated parameter
 list, check positional or named argument association and arity, and register
 symbolic names in the procedure header. A symbolic record value argument can

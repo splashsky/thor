@@ -668,14 +668,11 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			}
 		}
 	}
+	valid_no_alias := part_info.no_alias
 	if part_info.no_alias {
 		valid, valid_error := is_no_alias_parameter_type(checker.artifact, value_type)
 		if valid_error != .None {return valid_error}
-		if !valid {
-			uncovered := input
-			uncovered.node = part
-			return retained_uncovered_node(uncovered, report)
-		}
+		valid_no_alias = valid
 	}
 	valid_any_int := any_int
 	if any_int {
@@ -717,11 +714,15 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	if first_node.kind != .Name_List {
 		if part_info.using_param {return retained_uncovered_node(input, report)}
 		if part_info.default_node != 0 {return retained_uncovered_node(input, report)}
+		if part_info.no_alias && !valid_no_alias {
+			diagnostic_error := retained_no_alias_diagnostic(input, part, first_node.span, false, report)
+			if diagnostic_error != .None {return diagnostic_error}
+		}
 		if any_int && !valid_any_int {
 			diagnostic_error := retained_any_int_diagnostic(input, part, value_type, first_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
-		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int, part_info.no_alias)
+		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span, valid_any_int, valid_no_alias)
 	}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
@@ -754,6 +755,7 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		if after_error != .None {return .Invalid_Value}
 		if after_name != 0 {return retained_uncovered_node(input, report)}
 	}
+	no_alias_reported := false
 	for name != 0 {
 		name_node, name_node_error := syntax.node(input.tree, name)
 		if name_node_error != .None || name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
@@ -822,11 +824,16 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		}
 		if name_node.kind != .Name {return retained_uncovered_node(uncovered, report)}
 		spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+		if part_info.no_alias && !valid_no_alias && !no_alias_reported {
+			diagnostic_error := retained_no_alias_diagnostic(input, part, name_node.span, true, report)
+			if diagnostic_error != .None {return diagnostic_error}
+			no_alias_reported = true
+		}
 		if any_int && !valid_any_int {
 			diagnostic_error := retained_any_int_diagnostic(input, name, value_type, name_node.span, report)
 			if diagnostic_error != .None {return diagnostic_error}
 		}
-		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int, part_info.no_alias)
+		add_error := retained_proc_add(checker.artifact, params, results, result, spelling, value_type, name_node.span, valid_any_int, valid_no_alias)
 		if add_error == .Invalid_Value {return retained_uncovered_node(uncovered, report)}
 		if add_error != .None {return add_error}
 		if part_info.default_node != 0 {
@@ -843,6 +850,23 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 		if name_error != .None {return .Invalid_Value}
 	}
 	return .None
+}
+
+@(private="package", require_results)
+retained_no_alias_diagnostic :: proc(input: Retained_Check_Input, part: syntax.Node_ID, span: source.Span, named: bool, report: ^Uncovered_Report) -> Error {
+	if input.diagnostics == nil {
+		uncovered := input
+		uncovered.node = part
+		return retained_uncovered_node(uncovered, report)
+	}
+	if span.end <= span.start {return .Invalid_Value}
+	primary := span
+	if !named {primary.end = primary.start + 1}
+	return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM017", severity = .Error, primary = primary,
+		message = "'#no_alias' can only be applied to pointer-like type parameters",
+		help = "Use a pointer-like parameter type or remove the prefix.",
+	})
 }
 
 @(private="package", require_results)
